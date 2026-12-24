@@ -1,9 +1,8 @@
 /**
- * Gestes de lot d'une liste de dialogues (story 20.26 lot C) : sélection, validation, aperçu,
+ * Gestes de lot de l'Accueil des scènes (`SceneHome`, story 20.26 lot C) : sélection, validation, aperçu,
  * export et ses options, téléchargement, journal, collections (créer avec la sélection,
  * modifier, supprimer, ajouter la sélection), ouverture depuis le rapport de validation.
- * Une seule logique pour la liste de la section Éditer (`UnityDialogueList`) et l'Accueil des
- * scènes (`SceneHome`) ; les fenêtres qui vont avec : `DialogueBatchDialogs`.
+ * Fenêtres qui vont avec : `DialogueBatchDialogs`.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as collectionsAPI from '../api/collections'
@@ -48,11 +47,8 @@ export interface UseDialogueBatchActionsOptions {
   toast: UseToastFn
   /** Ids des dialogues affichés (filtres compris) : ce que prend « Tout sélectionner ». */
   visibleDocumentIds: string[]
-  /**
-   * Ids de tout le listing : un dialogue qui en disparaît quitte la sélection. Absent : la
-   * sélection n'est jamais élaguée (liste de la section Éditer, comportement d'origine).
-   */
-  listedDocumentIds?: string[]
+  /** Ids de tout le listing : un dialogue qui en disparaît quitte la sélection. */
+  listedDocumentIds: string[]
   /** « Ouvrir » d'une ligne du rapport de validation (nœud fautif optionnel). */
   onOpenFromReport: (documentId: string, focusNodeId?: string) => void
   /** Relit les collections après chaque écriture. */
@@ -124,9 +120,9 @@ export function useDialogueBatchActions({
 
   const { checkedDocumentIds, setCheckedDocumentIds } = batch
 
-  const listedKey = listedDocumentIds ? listedDocumentIds.join('\u0000') : null
+  const listedKey = listedDocumentIds.join('\u0000')
   useEffect(() => {
-    if (listedKey === null || checkedDocumentIds.size === 0) return
+    if (checkedDocumentIds.size === 0) return
     const listed = new Set(listedKey === '' ? [] : listedKey.split('\u0000'))
     const kept = Array.from(checkedDocumentIds).filter((id) => listed.has(id))
     if (kept.length !== checkedDocumentIds.size) setCheckedDocumentIds(new Set(kept))

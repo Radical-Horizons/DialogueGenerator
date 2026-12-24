@@ -1,8 +1,4 @@
-/**
- * Suppression d'un dialogue, partagée par la bibliothèque, la section Éditer et la fiche
- * de scène. La confirmation ne l'est que par la bibliothèque et la fiche : la section
- * Éditer garde la sienne.
- */
+/** Suppression d'un dialogue, partagée par l'Accueil des scènes et la fiche de scène. */
 import * as unityDialoguesAPI from '../api/unityDialogues'
 import { useGraphViewStore } from '../store/graphViewStore'
 

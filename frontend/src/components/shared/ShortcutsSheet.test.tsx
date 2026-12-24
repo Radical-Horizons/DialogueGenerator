@@ -1,12 +1,12 @@
 /**
- * Aide des raccourcis (CTRL+/ ou « ? » de `/`, « ? » de la scène) et Réglages › Raccourcis : même
- * table (`GENERAL_SHORTCUTS`). Ctrl+E y était annoncé sans écouteur monté ; story 20.5 lot C :
+ * Aide des raccourcis (« ? » de la scène) et Réglages › Raccourcis : même table
+ * (`GENERAL_SHORTCUTS`). Ctrl+E y était annoncé sans écouteur monté ; story 20.5 lot C :
  * CTRL+1–4 et CTRL+N (pris par le navigateur) retirés, ALT+N ajouté. Story 20.14 : table par
  * contexte, plusieurs touches par entrée, feuille cherchable (casse et accents ignorés).
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { KeyboardShortcutsHelp } from './KeyboardShortcutsHelp'
+import { ShortcutsSheet } from './ShortcutsSheet'
 import {
   GENERAL_SHORTCUTS,
   SHORTCUT_CONTEXTS,
@@ -18,40 +18,32 @@ import {
 const allKeys = () => GENERAL_SHORTCUTS.flatMap((s) => s.keys)
 
 function renderHelp() {
-  render(<KeyboardShortcutsHelp isOpen onClose={vi.fn()} />)
+  render(<ShortcutsSheet />)
 }
 const shownKeyLabels = () => screen.getAllByTestId('shortcuts-key').map((dt) => dt.textContent ?? '')
 
-describe('KeyboardShortcutsHelp — raccourcis annoncés', () => {
+describe('ShortcutsSheet — raccourcis annoncés', () => {
   it("n'annonce plus Ctrl+E, qu'aucun composant monté n'enregistre", () => {
     expect(allKeys()).not.toContain('ctrl+e')
     renderHelp()
     expect(shownKeyLabels()).not.toContain('CTRL+E')
   })
 
-  it('annonce ALT+N (nouvelle scène) et CTRL+\\ (mode focus de la scène, mode écriture de `/`)', () => {
+  it('annonce ALT+N (nouvelle scène) et CTRL+\\ (mode focus de la scène)', () => {
     renderHelp()
     const labels = shownKeyLabels()
     expect(labels).toContain('ALT+N')
     expect(labels).toContain('CTRL+\\')
     expect(screen.getByText('Nouvelle scène')).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        'Scène : mode focus (classeur, fiche et fil masqués, en-tête atténué) ; sections Éditer et Graphe : mode écriture',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Mode focus (classeur, fiche et fil masqués, en-tête atténué)')).toBeInTheDocument()
   })
 
   it("n'annonce plus les raccourcis que le navigateur prend : CTRL+1–4, CTRL+N", () => {
     for (const key of ['ctrl+1', 'ctrl+2', 'ctrl+3', 'ctrl+4', 'ctrl+n']) expect(allKeys()).not.toContain(key)
   })
 
-  it("CTRL+/ n'est pas dans la table : il ne vient que de `Dashboard` qui l'enregistre (groupe « Cet écran »)", () => {
-    expect(allKeys()).not.toContain('ctrl+/')
-    const merged = collectHelpShortcuts([{ key: 'ctrl+/', description: "Afficher l'aide des raccourcis" }])
-    expect(merged.filter((s) => s.keys.includes('ctrl+/'))).toEqual([
-      { context: 'Cet écran', keys: ['ctrl+/'], description: "Afficher l'aide des raccourcis" },
-    ])
+  it("n'annonce ni « / » ni CTRL+/, qu'aucun écran n'écoute", () => {
+    for (const key of ['/', 'ctrl+/']) expect(allKeys()).not.toContain(key)
   })
 
   it('chaque entrée a un contexte connu ; une touche n’apparaît qu’une fois par contexte', () => {

@@ -11,14 +11,9 @@ import { useGraphStore } from '../store/graphStore'
 
 function mountGraphEditor() {
   vi.spyOn(dialogueLoader, 'useDialogueLoader').mockReturnValue({
-    selectedDialogue: null,
-    setSelectedDialogue: () => {},
     isLoadingDialogue: false,
     activeDialogueFilename: 'test.json',
-    activeDialogueTitle: 'Test',
     hasActiveDialogue: true,
-    handleSave: async () => {},
-    dialogueListRef: { current: null },
   })
 
   vi.spyOn(graphToolbar, 'useGraphToolbar').mockReturnValue(
@@ -41,7 +36,7 @@ function mountGraphEditor() {
   const qc = new QueryClient()
   render(
     <QueryClientProvider client={qc}>
-      <GraphEditor mode="embedded" />
+      <GraphEditor />
     </QueryClientProvider>
   )
 }

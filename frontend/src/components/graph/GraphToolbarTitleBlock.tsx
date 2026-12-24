@@ -1,7 +1,6 @@
 /**
- * Zone titre / sélecteur dialogue du header graphe (Story 17.9).
- * Confort (écran 2e) : sélecteur + compteurs mono `N NŒUDS · M LIENS`,
- * séparateur vertical, undo/redo nus. La recherche vit dans la rangée outils.
+ * Zone titre du header graphe (Story 17.9). Confort (écran 2e) : compteurs mono
+ * `N NŒUDS · M LIENS`, séparateur vertical, undo/redo nus. La recherche vit dans la rangée outils.
  */
 import { redesignFont, redesignHairline, redesignText } from '../../theme/redesignTokens'
 import type { GraphToolbarTitleBlockProps } from './graphToolbarTypes'
@@ -11,7 +10,6 @@ export type { GraphToolbarTitleBlockProps }
 
 export function GraphToolbarTitleBlock({
   isNarrowToolbar,
-  headerSelector,
   chrome,
   chromeStyles,
   canEditGraph,
@@ -37,17 +35,9 @@ export function GraphToolbarTitleBlock({
         minWidth: 0,
       }}
     >
-      {isNarrowToolbar ? (
+      {!isNarrowToolbar && (
         <>
-          {headerSelector && (
-            <div data-testid="graph-editor-header-selector" style={{ width: '100%', minWidth: 0 }}>
-              {headerSelector}
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          {(headerSelector || hasCounts) && (
+          {hasCounts && (
             <div
               style={{
                 display: 'flex',
@@ -57,25 +47,18 @@ export function GraphToolbarTitleBlock({
                 flexShrink: 0,
               }}
             >
-              {headerSelector && (
-                <div data-testid="graph-editor-header-selector" style={{ minWidth: 0 }}>
-                  {headerSelector}
-                </div>
-              )}
-              {hasCounts && (
-                <span
-                  data-testid="graph-toolbar-counts"
-                  style={{
-                    fontFamily: redesignFont.mono,
-                    fontSize: '10.5px',
-                    color: redesignText.label,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {nodeCount} {nodeCount === 1 ? 'NŒUD' : 'NŒUDS'} · {edgeCount}{' '}
-                  {edgeCount === 1 ? 'LIEN' : 'LIENS'}
-                </span>
-              )}
+              <span
+                data-testid="graph-toolbar-counts"
+                style={{
+                  fontFamily: redesignFont.mono,
+                  fontSize: '10.5px',
+                  color: redesignText.label,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {nodeCount} {nodeCount === 1 ? 'NŒUD' : 'NŒUDS'} · {edgeCount}{' '}
+                {edgeCount === 1 ? 'LIEN' : 'LIENS'}
+              </span>
             </div>
           )}
 

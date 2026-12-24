@@ -100,9 +100,6 @@ function matchesShortcut(event: KeyboardEvent, parsed: ReturnType<typeof parseSh
   if (parsed.key.length === 1 && eventKey === parsed.key) return true
   if (parsed.key.length > 1 && eventKey === parsed.key) return true
   
-  // Gérer le cas spécial "/" qui peut être pressé directement
-  if (parsed.key === '/' && eventKey === '/' && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) return true
-  
   return false
 }
 
@@ -131,9 +128,7 @@ function handleKeyDown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement
   const isInputElement = isTextEntryElement(target)
 
-  // Certains raccourcis doivent fonctionner même dans les inputs (ex: Ctrl+S, Ctrl+E)
-  // Note: "/" n'est PAS autorisé dans les inputs car c'est un caractère normal de saisie
-  const allowedInInputs = ['ctrl+s', 'ctrl+e', 'ctrl+k', 'ctrl+shift+enter', 'ctrl+shift+f', 'ctrl+alt+f', 'escape', 'ctrl+/']
+  const allowedInInputs = ['ctrl+k', 'ctrl+shift+enter', 'ctrl+shift+f', 'ctrl+alt+f', 'escape']
 
   const isAllowedInInput = allowedInInputs.some(allowed => {
     const parsed = parseShortcut(allowed)

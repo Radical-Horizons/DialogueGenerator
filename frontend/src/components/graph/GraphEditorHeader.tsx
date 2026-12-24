@@ -2,7 +2,7 @@
  * En-tête de l'éditeur de graphe : barre d'outils complète.
  * JSX presentation extrait en sous-composants (Story 17.9) ; layout narrow/confort via hook 17.10.
  */
-import { useCallback, type ReactNode } from 'react'
+import { useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useGraphStore } from '../../store/graphStore'
 import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
@@ -33,14 +33,10 @@ interface GraphEditorHeaderProps {
   canEditGraph: boolean
   /** Ouverture menu Actions (export) même en lecture seule invité. */
   canOpenGraphActions?: boolean
-  /** Bureau : les outils du menu Qualités s'ouvrent dans l'inspecteur. */
-  inspectorAvailable?: boolean
   /** « Jouer » de la barre : ouvre la vue Jouer de la scène (story 20.24, lot C). */
   onToggleScenarioPlaythrough?: () => void
   /** « Preview scénario » de Qualités ▾ : même destination. */
   onToggleDialoguePreview?: () => void
-  /** Slot titre narrow — sélecteur dialogue (Story 17.7). */
-  headerSelector?: ReactNode
   /**
    * Vue Graphe d'une scène (story 20.5) : sans titre, retour ni état d'enregistrement ;
    * ↶ ↷ et Actions ▾ partent dans la barre de vue de l'enveloppe, par ce portail.
@@ -59,10 +55,8 @@ export function GraphEditorHeader({
   handleBatchDeleteSelection,
   canEditGraph,
   canOpenGraphActions,
-  inspectorAvailable = false,
   onToggleDialoguePreview,
   onToggleScenarioPlaythrough,
-  headerSelector,
   scene,
 }: GraphEditorHeaderProps) {
   const inScene = scene !== undefined
@@ -163,7 +157,6 @@ export function GraphEditorHeader({
     revealCanvas: scene?.revealCanvas,
     onRenameMechanic: inScene && renameAllowed && graphWritable ? openRename : undefined,
     onSceneVersions: inScene && versionsAllowed ? openSceneVersions : undefined,
-    inspectorAvailable,
     onToggleDialoguePreview,
     nodes,
     selectedNodeId,
@@ -339,7 +332,6 @@ export function GraphEditorHeader({
     >
       <GraphToolbarTitleBlock
         isNarrowToolbar={isNarrowToolbar}
-        headerSelector={headerSelector}
         chrome={chrome}
         chromeStyles={chromeStyles}
         canEditGraph={canEditGraph}

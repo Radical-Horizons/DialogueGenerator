@@ -1,13 +1,10 @@
 /**
  * Barre de vue d'une scène (boards `Main` et `Graphe`) : SCRIPT · GRAPHE · JOUER, puis
  * l'emplacement où la vue active rend ↶ ↷ et Actions ▾. SCRIPT (20.6) pose son fil d'Ariane
- * après les onglets et « FIL ▾ » à droite sous 1280 px ; JOUER (20.24) son fil et ses outils ;
- * ÉDITER renvoie à la section Éditer de `/`, seulement avec le réglage « Ancien éditeur » (story
- * 20.15 ; GÉNÉRER est parti avec la page Générer, story 20.11 lot D). Vue Script (story 20.16) :
- * A− / A+ (taille des répliques, réglage d'apparence) et « Focus CTRL+\ ».
+ * après les onglets et « FIL ▾ » à droite sous 1280 px ; JOUER (20.24) son fil et ses outils.
+ * Vue Script (story 20.16) : A− / A+ (taille des répliques, réglage d'apparence) et « Focus CTRL+\ ».
  * Au téléphone (story 20.18 lot A, board `Mobile`) : les onglets en grille de trois colonnes de
- * 42 px, puis une rangée de 44 px pour ↶ ↷, Actions ▾, le fil et ÉDITER (réglage « Ancien éditeur »
- * affiché seulement), qui défile seule.
+ * 42 px, puis une rangée de 44 px pour ↶ ↷, Actions ▾ et le fil, qui défile seule.
  */
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 import type { CSSProperties } from 'react'
@@ -44,16 +41,6 @@ const tabBase: CSSProperties = {
   fontSize: '10px',
   letterSpacing: '0.08em',
   background: 'transparent',
-}
-
-const legacyLinkStyle: CSSProperties = {
-  textDecoration: 'none',
-  padding: '0 2px',
-  fontFamily: redesignFont.mono,
-  fontSize: '10px',
-  letterSpacing: '0.08em',
-  color: redesignText.secondary,
-  whiteSpace: 'nowrap',
 }
 
 const readingButtonStyle: CSSProperties = {
@@ -137,11 +124,8 @@ export interface SceneViewBarProps {
   actionsSlotRef: (element: HTMLDivElement | null) => void
   /** Vues Script et Jouer : emplacement du fil d'Ariane, entre les onglets et ↶ ↷. */
   crumbSlotRef?: (element: HTMLDivElement | null) => void
-  /** Vue Script : « FIL ▾ » ; vue Jouer : revenir, rejouer, ouvrir dans le script. Avant ÉDITER. */
+  /** Vue Script : « FIL ▾ » ; vue Jouer : revenir, rejouer, ouvrir dans le script. */
   toolsSlotRef?: (element: HTMLDivElement | null) => void
-  /** Lien ÉDITER vers la section Éditer de `/` : absent sans le réglage « Ancien éditeur ». */
-  editHref?: string
-  onOpenEdit?: () => void
   /** Sous 768 px : onglets en grille et rangée de commandes de 44 px qui défile (board `Mobile`). */
   compact?: boolean
   /** Vue Script : A− / A+ et Focus. */
@@ -156,8 +140,6 @@ export function SceneViewBar({
   actionsSlotRef,
   crumbSlotRef,
   toolsSlotRef,
-  editHref,
-  onOpenEdit,
   compact = false,
   readingTools = false,
   focusActive = false,
@@ -171,8 +153,6 @@ export function SceneViewBar({
         actionsSlotRef={actionsSlotRef}
         crumbSlotRef={crumbSlotRef}
         toolsSlotRef={toolsSlotRef}
-        editHref={editHref}
-        onOpenEdit={onOpenEdit}
       />
     )
   }
@@ -249,26 +229,13 @@ export function SceneViewBar({
       {toolsSlotRef && (
         <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
       )}
-      {editHref && onOpenEdit && (
-        <a
-          href={editHref}
-          onClick={(event) => {
-            event.preventDefault()
-            onOpenEdit()
-          }}
-          style={legacyLinkStyle}
-          title="Ouvrir ce dialogue dans l'écran Éditer"
-        >
-          ÉDITER
-        </a>
-      )}
     </div>
   )
 }
 
 /**
  * Fil d'Ariane de la rangée du téléphone : de quoi lire « START › 0… ». Plus étroit, il se lisait
- * « S… », pris pour un bouton coupé (capture du lot A, réglage « Ancien éditeur » affiché).
+ * « S… », pris pour un bouton coupé.
  */
 export const PHONE_CRUMB_MIN_WIDTH_PX = 64
 
@@ -282,11 +249,9 @@ function PhoneViewBar({
   actionsSlotRef,
   crumbSlotRef,
   toolsSlotRef,
-  editHref,
-  onOpenEdit,
 }: Pick<
   SceneViewBarProps,
-  'view' | 'onSelectView' | 'actionsSlotRef' | 'crumbSlotRef' | 'toolsSlotRef' | 'editHref' | 'onOpenEdit'
+  'view' | 'onSelectView' | 'actionsSlotRef' | 'crumbSlotRef' | 'toolsSlotRef'
 >) {
   return (
     <div
@@ -363,26 +328,6 @@ function PhoneViewBar({
         {!crumbSlotRef && <span style={{ flex: 1 }} />}
         {toolsSlotRef && (
           <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
-        )}
-        {editHref && onOpenEdit && (
-          <a
-            href={editHref}
-            onClick={(event) => {
-              event.preventDefault()
-              onOpenEdit()
-            }}
-            style={{
-              ...legacyLinkStyle,
-              minHeight: SCENE_TOUCH_TARGET_PX,
-              display: 'flex',
-              alignItems: 'center',
-              padding: '0 9px',
-              flex: 'none',
-            }}
-            title="Ouvrir ce dialogue dans l'écran Éditer"
-          >
-            ÉDITER
-          </a>
         )}
       </div>
     </div>

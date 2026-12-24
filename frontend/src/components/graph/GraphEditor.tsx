@@ -1,23 +1,18 @@
 /**
- * Éditeur de graphe narratif avec sélecteur de dialogue.
- * Orchestrateur léger : délègue la logique aux hooks et les blocs JSX aux composants dédiés.
- * Structure : Liste de dialogues à gauche, graphe à droite.
+ * Graphe d'une scène : barre d'outils, canvas à cartes de texte et panneaux d'analyse flottants.
+ * Orchestrateur léger : délègue la logique aux hooks et les blocs JSX aux composants dédiés. Le
+ * classeur, le titre, la fiche et l'état d'enregistrement appartiennent à l'enveloppe (`SceneShell`).
  */
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
-  useState,
-  type MutableRefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { ReactFlowProvider } from 'reactflow'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
-import { UnityDialogueList } from '../unityDialogues/UnityDialogueList'
-import { DialogueCombobox } from '../unityDialogues/DialogueCombobox'
 import { GraphCanvas } from './GraphCanvas'
 import { JumpToNodeModal } from './JumpToNodeModal'
 import { NodePromptViewer } from './NodePromptViewer'
@@ -27,31 +22,18 @@ import { GraphEditorHeader } from './GraphEditorHeader'
 import { GraphHistoryAnnouncer } from './GraphHistoryAnnouncer'
 import { GraphSaveStatusAnnouncer } from './GraphSaveStatusAnnouncer'
 import { GraphContextBreadcrumb } from './GraphContextBreadcrumb'
-import { SceneSheetBar } from '../scene/SceneSheetBar'
 import { SceneFirstSlot } from '../scene/SceneFirstSlot'
 import { JournalRecoveryBanner } from './JournalRecoveryBanner'
 import { ExportDownloadBanner } from '../unityDialogues/ExportDownloadBanner'
-import { BatchExportProgressBanner } from '../unityDialogues/BatchExportProgressBanner'
 import { ExportPreviewModal } from '../unityDialogues/ExportPreviewModal'
-import { NodeEditorPanel } from './NodeEditorPanel'
 import { GraphValidationPanel } from './GraphValidationPanel'
-import {
-  GraphInspector,
-  GraphInspectorEmpty,
-  GraphInspectorNodeHeading,
-  GraphInspectorPrimaryAction,
-  type GraphInspectorTabDef,
-} from './GraphInspector'
-import { GraphInspectorNodeSummary } from './GraphInspectorNodeSummary'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { GraphQualityLlmPanel } from './GraphQualityLlmPanel'
 import { GraphAiSlopPanel } from './GraphAiSlopPanel'
 import { GraphContextDroppingPanel } from './GraphContextDroppingPanel'
 import { FlowSimulationPanel } from './FlowSimulationPanel'
-import { ScenePlayRedirect } from './ScenePlayRedirect'
-import { SceneWriteSlotRedirect, useSceneWriteSlots } from './sceneWriteSlots'
-import { Link, useInRouterContext } from 'react-router-dom'
-import { buildSceneHref, SCENE_PATH } from '../scene/shell/sceneRoute'
+import { useSceneWriteSlots } from './sceneWriteSlots'
+import { Link } from 'react-router-dom'
+import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { GameSystemsIntegrationPanel } from './systems/GameSystemsIntegrationPanel'
 import { SceneDrawerModal } from '../scene/shell/SceneDrawerModal'
 import { ContextRulesEditor } from '../context/ContextRulesEditor'
@@ -60,17 +42,12 @@ import { BatchValidationReportModal } from './BatchValidationReportModal'
 import { DialogueCostModal } from './DialogueCostModal'
 import { GraphExportFormatDialog } from './GraphExportFormatDialog'
 import { useGraphStore } from '../../store/graphStore'
-import { cardIdOf } from '../../utils/textCardGraph'
 import { textCardsDirection } from '../../utils/textCardLayout'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useGenerationStore } from '../../store/generationStore'
 import { useToast } from '../shared'
 import { theme } from '../../theme'
 import { redesignAccent, redesignMonoLabelStyle, redesignSpacing, redesignText } from '../../theme/redesignTokens'
-import {
-  unityDialogueListColumnStyle,
-  unityDialogueWorkspaceColumnStyle,
-} from '../../theme/unityDialogueListShell'
 import { resolveGraphRouteTarget } from './graphEditorStandalone'
 import { useDialogueLoader } from '../../hooks/useDialogueLoader'
 import { useGraphToolbar } from '../../hooks/useGraphToolbar'
@@ -79,43 +56,29 @@ import { useBatchOperations } from '../../hooks/useBatchOperations'
 import { useBatchGenerateFromNodes } from '../../hooks/useBatchGenerateFromNodes'
 import { BatchGenerateFromNodesModal } from './BatchGenerateFromNodesModal'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
-import {
-  GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX,
-  PANEL_COMFORT_MIN_WIDTH_PX,
-} from '../../theme/responsiveChrome'
-import type { UnityDialogueMetadata } from '../../types/api'
+import { GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
 import { usageDialogueId } from '../../utils/usageDialogueId'
 import { SceneLoading } from '../scene/shell/SceneLoading'
 
-/** Marge des outils sans cadre propre dans l'inspecteur (valeurs des rangées 2e). */
-const GRAPH_INSPECTOR_TOOL_PADDING = { padding: '0 18px 12px' } as const
-
 interface GraphEditorProps {
-  /**
-   * `scene` : vue Graphe de l'enveloppe d'une scène (story 20.5). Le classeur, le titre,
-   * la fiche et l'état d'enregistrement appartiennent à l'enveloppe ; ↶ ↷ et Actions ▾
-   * vont dans `sceneViewBarSlot`.
-   */
-  mode?: 'embedded' | 'scene'
   routeDialogueId?: string
   onActiveDialogueDeleted?: () => void
-  /** Mode `scene` : emplacement de la barre de vue où rendre ↶ ↷ et Actions ▾. */
+  /** Emplacement de la barre de vue où rendre ↶ ↷ et Actions ▾. */
   sceneViewBarSlot?: HTMLElement | null
   /**
-   * Mode `scene` : vue active de l'enveloppe. Hors Graphe, le canvas est masqué : ses
+   * Vue active de l'enveloppe. Hors Graphe, le canvas est masqué : ses
    * raccourcis (Suppr, flèches, CTRL+J…) se taisent et l'export image disparaît d'Actions ▾.
    */
   sceneView?: 'script' | 'graphe' | 'jouer'
-  /** Mode `scene` : montrer la vue Graphe (une commande d'Actions ▾ s'y ouvre). */
+  /** Montre la vue Graphe (une commande d'Actions ▾ s'y ouvre). */
   onShowGraphView?: () => void
-  /** Mode `scene` : la liste des scènes est à relire (titre changé, enregistrement, génération). */
+  /** La liste des scènes est à relire (titre changé, enregistrement, génération). */
   onDialogueListChanged?: () => void
-  /** Mode `scene` : répliques annoncées par le classeur, pour « CHARGEMENT · n RÉPLIQUES ». */
+  /** Répliques annoncées par le classeur, pour « CHARGEMENT · n RÉPLIQUES ». */
   sceneReplyCount?: number | null
 }
 
 export function GraphEditor({
-  mode = 'embedded',
   routeDialogueId,
   onActiveDialogueDeleted,
   sceneViewBarSlot = null,
@@ -124,17 +87,12 @@ export function GraphEditor({
   onDialogueListChanged,
   sceneReplyCount = null,
 }: GraphEditorProps) {
-  const isScene = mode === 'scene'
-  const legacyInspector = useUiLayoutStore((s) => s.legacyInspector)
-
-  // Cartes de texte et positions de la scène (story 20.7) en scène seulement. Effet de mise en
-  // page : il passe avant le chargement du dialogue, que lancent les effets ordinaires.
+  // Effet de mise en page : les cartes de texte et leurs positions passent avant le chargement du
+  // dialogue, que lancent les effets ordinaires.
   useLayoutEffect(() => {
-    useGraphStore.getState().setTextCardsMode(isScene)
-    return () => {
-      if (isScene) useGraphStore.getState().setTextCardsMode(false)
-    }
-  }, [isScene])
+    useGraphStore.getState().setTextCardsMode(true)
+    return () => useGraphStore.getState().setTextCardsMode(false)
+  }, [])
   const toast = useToast()
   const queryClient = useQueryClient()
   const contextDroppingWarning = useGenerationStore((s) => s.contextDroppingWarning)
@@ -154,26 +112,13 @@ export function GraphEditor({
   )
 
   const {
-    setSelectedDialogue,
     isLoadingDialogue,
     activeDialogueFilename,
     hasActiveDialogue,
-    dialogueListRef,
-  } = useDialogueLoader(toast, routeTarget, onActiveDialogueDeleted)
-
-  // Sans bibliothèque dans la scène, c'est le classeur de l'enveloppe qui se relit.
-  useEffect(() => {
-    if (!isScene) return
-    const ref = dialogueListRef as MutableRefObject<{ refresh: () => void } | null>
-    ref.current = { refresh: () => onDialogueListChanged?.() }
-    return () => {
-      ref.current = null
-    }
-  }, [isScene, dialogueListRef, onDialogueListChanged])
+  } = useDialogueLoader(toast, routeTarget, { onActiveDialogueDeleted, onDialogueListChanged })
 
   const {
     nodes,
-    selectedNodeId,
     selectedNodeIds,
     validationErrors: graphValidationErrors,
     loreExplicitValidationSummary,
@@ -183,69 +128,19 @@ export function GraphEditor({
 
   const loreDialogueScopeKey = activeDialogueFilename ?? graphDocumentId ?? 'untitled'
 
-  /**
-   * 2e : l'onglet NŒUD s'ouvre en lecture ; « éditer » bascule sur le formulaire.
-   * Changer de nœud ramène la lecture — on regarde d'abord, on modifie ensuite.
-   * Hors scène, une demande d'édition (`nodeEditRequest` — nœud créé à la main, « Éditer »
-   * du menu contextuel) ouvre le formulaire, y compris sur le nœud déjà sélectionné. En scène,
-   * elle va au champ d'écriture de la carte ou du bloc (story 18.5b) : jamais au panneau.
-   */
-  const [nodeInspectorEditing, setNodeInspectorEditing] = useState(false)
-  // Lu par l'effet de vérification de la scène, posé à chaque rendu (plus bas).
-  const inspectorShownRef = useRef(false)
-  const openNodeEditor = useCallback(() => {
-    useUiLayoutStore.getState().setInspectorTab('node')
-    setNodeInspectorEditing(true)
-  }, [])
-  const nodeEditRequest = useGraphViewStore((s) => s.nodeEditRequest)
-  // En scène, la réplique d'un nœud de dialogue s'écrit dans son champ (carte ou bloc du Script),
-  // qui sert la demande ; les autres nœuds (test…) n'ont que le formulaire.
-  const editRequestGoesToForm = useCallback(
-    (nodeId: string) =>
-      !isScene ||
-      useGraphStore.getState().nodes.find((n) => n.id === nodeId)?.type !== 'dialogueNode',
-    [isScene]
-  )
-  useEffect(() => {
-    const { nodeEditRequest, clearNodeEditRequest } = useGraphViewStore.getState()
-    const toForm = nodeEditRequest != null && editRequestGoesToForm(nodeEditRequest)
-    if (toForm) clearNodeEditRequest()
-    if (toForm && nodeEditRequest === selectedNodeId) {
-      openNodeEditor()
-    } else {
-      setNodeInspectorEditing(false)
-    }
-  }, [selectedNodeId, openNodeEditor, editRequestGoesToForm])
-  // Une demande visant un autre nœud attend sa sélection : l'effet ci-dessus la traitera.
-  useEffect(() => {
-    if (nodeEditRequest == null || nodeEditRequest !== selectedNodeId) return
-    if (!editRequestGoesToForm(nodeEditRequest)) return
-    useGraphViewStore.getState().clearNodeEditRequest()
-    openNodeEditor()
-  }, [nodeEditRequest, selectedNodeId, openNodeEditor, editRequestGoesToForm])
-
-  const canvasHidden = isScene && sceneView !== 'graphe'
+  const canvasHidden = sceneView !== 'graphe'
   const savedCardsDirection = useGraphStore((s) => textCardsDirection(s.layout))
   const toolbar = useGraphToolbar(
     toast,
     activeDialogueFilename,
     isLoadingDialogue,
     canvasHidden,
-    isScene ? savedCardsDirection : 'TB'
+    savedCardsDirection
   )
   const { ref: workspaceRef, isNarrow: isWorkspaceNarrow } = useNarrowInlineSize(
     GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX,
     { measureParentClientWidth: true }
   )
-  const {
-    ref: graphEditorContainerRef,
-    isNarrow: isGraphEditorNarrow,
-  } = useNarrowInlineSize(PANEL_COMFORT_MIN_WIDTH_PX)
-  // Réglage « Ancien éditeur » (story 20.15) : sans lui, aucun inspecteur, scène ou section Graphe.
-  const inspectorShown = !isGraphEditorNarrow && legacyInspector
-  inspectorShownRef.current = inspectorShown
-
-
   const {
     showValidationPanel,
     showQualityLlmPanel,
@@ -284,28 +179,18 @@ export function GraphEditor({
   const canOpenGraphActions =
     hasActiveDialogue && !isGraphLoading && !isLoadingDialogue
 
-  // P, « Jouer » et « Preview scénario » ouvrent la vue Jouer de la scène (story 20.24, lot C) :
-  // l'enveloppe de scène sert la demande, `ScenePlayRedirect` y mène depuis `/`. Invité compris.
-  const inRouter = useInRouterContext()
-  const openPlayView = useCallback(() => {
-    if (!isScene && !inRouter) {
-      if (activeDialogueFilename) window.location.assign(buildSceneHref(activeDialogueFilename, 'jouer'))
-      return
-    }
-    useGraphViewStore.getState().requestPlayView()
-  }, [isScene, inRouter, activeDialogueFilename])
+  // P, « Jouer » et « Preview scénario » ouvrent la vue Jouer : l'enveloppe sert la demande. Invité compris.
+  const openPlayView = useCallback(() => useGraphViewStore.getState().requestPlayView(), [])
 
   // Un résultat posé change le coût du dialogue et la liste des scènes.
   const onWriteSlotArrival = useCallback(() => {
-    dialogueListRef.current?.refresh()
+    onDialogueListChanged?.()
     if (activeDialogueFilename) {
       queryClient.invalidateQueries({ queryKey: ['dialogue-costs', usageDialogueId(activeDialogueFilename)] })
     }
     queryClient.invalidateQueries({ queryKey: ['all-dialogues-costs'] })
-  }, [dialogueListRef, activeDialogueFilename, queryClient])
+  }, [onDialogueListChanged, activeDialogueFilename, queryClient])
   useSceneWriteSlots({
-    isScene,
-    inRouter,
     filename: activeDialogueFilename ?? null,
     loading: isGraphLoading || isLoadingDialogue,
     toast,
@@ -320,20 +205,17 @@ export function GraphEditor({
     const view = useGraphViewStore.getState()
     view.clearSceneCheckRequest(sceneCheckRequest.seq)
     const { kind } = sceneCheckRequest
-    const layout = useUiLayoutStore.getState()
     if (kind === 'cycles' || kind === 'lore') {
       const graph = useGraphStore.getState()
       void (kind === 'lore' ? graph.validateLoreExplicit() : graph.validateGraph())
-      if (inspectorShownRef.current) layout.setInspectorTab('health')
       toolbar.setShowValidationPanel(true)
     } else if (kind === 'quality') {
-      if (inspectorShownRef.current) layout.setInspectorTab('quality')
-      else toolbar.setShowQualityLlmPanel(true)
+      toolbar.setShowQualityLlmPanel(true)
     } else {
       toolbar.setShowContextDroppingPanel(true)
     }
-    if (isScene) view.requestRevealGraph()
-  }, [sceneCheckRequest, toolbar, isScene])
+    view.requestRevealGraph()
+  }, [sceneCheckRequest, toolbar])
 
   useKeyboardShortcuts(
     [
@@ -341,11 +223,11 @@ export function GraphEditor({
         key: 'p',
         handler: () => openPlayView(),
         description: 'Vue Jouer de la scène',
-        enabled: canOpenGraphActions && (!isScene || sceneView !== 'jouer'),
+        enabled: canOpenGraphActions && sceneView !== 'jouer',
         preventDefault: true,
       },
     ],
-    [openPlayView, canOpenGraphActions, isScene, sceneView],
+    [openPlayView, canOpenGraphActions, sceneView],
   )
 
   const {
@@ -373,29 +255,6 @@ export function GraphEditor({
     showValidationPanel &&
     (graphValidationErrors.length > 0 || Boolean(loreExplicitValidationSummary))
 
-  /**
-   * Onglets de l'inspecteur (écran 2e). Le contenu réutilise les panneaux existants :
-   * seul leur contenant change (colonne fixe au lieu d'overlay empilable).
-   */
-  const selectedGraphNode = selectedNodeId
-    ? nodes.find((n) => n.id === selectedNodeId) ?? null
-    : null
-  const selectedNodeData = (selectedGraphNode?.data ?? null) as
-    | { speaker?: string; line?: string; choices?: unknown[] }
-    | null
-
-  const healthIssueCount =
-    graphValidationErrors.length + (schemaValidationErrorCount ?? 0)
-
-  // Scène : le problème d'une barre de test, jamais dessinée, est celui de la carte de sa réponse.
-  const selectedNodeIssues = selectedNodeId
-    ? graphValidationErrors.filter(
-        (e) => e.node_id && (isScene ? cardIdOf(e.node_id, nodes) : e.node_id) === selectedNodeId
-      )
-    : []
-  const selectedNodeErrorCount = selectedNodeIssues.filter((e) => e.severity === 'error').length
-  const selectedNodeWarningCount = selectedNodeIssues.length - selectedNodeErrorCount
-
   const schemaValidationPanelProps = {
     isLoading: schemaValidationLoading,
     isValid: schemaValidationIsValid,
@@ -407,125 +266,9 @@ export function GraphEditor({
     onIssueClick: handleSchemaIssueClick,
   }
 
-  /** Le menu Qualités et l'export ouvrent ce résultat : sur bureau, il vit dans SANTÉ. */
-  useEffect(() => {
-    if (showSchemaValidationPanel && inspectorShown) {
-      useUiLayoutStore.getState().setInspectorTab('health')
-    }
-  }, [showSchemaValidationPanel, inspectorShown])
-
-  const inspectorTabs: GraphInspectorTabDef[] = [
-    {
-      id: 'node',
-      label: 'Nœud',
-      content: selectedGraphNode ? (
-        <>
-          <GraphInspectorNodeHeading
-            nodeLabel={`Nœud ${selectedGraphNode.id}${
-              selectedNodeData?.speaker ? ` · ${selectedNodeData.speaker}` : ''
-            }`}
-            line={selectedNodeData?.line}
-          />
-          {/* 2e : vue lecture par défaut ; « éditer » ouvre le formulaire complet,
-              qui reste la seule surface d'édition du graphe. */}
-          {nodeInspectorEditing ? (
-            // Même gouttière que l'en-tête et la vue lecture : sinon les champs collent au bord.
-            <div data-testid="graph-inspector-node-editor" style={{ padding: '0 18px 14px' }}>
-              <NodeEditorPanel />
-            </div>
-          ) : (
-            <GraphInspectorNodeSummary
-              node={selectedGraphNode}
-              errorCount={selectedNodeErrorCount}
-              warningCount={selectedNodeWarningCount}
-              onEdit={openNodeEditor}
-              onShowHealth={() => useUiLayoutStore.getState().setInspectorTab('health')}
-            />
-          )}
-        </>
-      ) : (
-        <GraphInspectorEmpty>
-          Aucun nœud sélectionné. Clique un nœud du graphe pour voir sa réplique, ses réponses
-          et son origine.
-        </GraphInspectorEmpty>
-      ),
-    },
-    {
-      id: 'health',
-      label: 'Santé',
-      count: healthIssueCount,
-      content: (
-        <>
-          {showSchemaValidationPanel ? (
-            <div style={GRAPH_INSPECTOR_TOOL_PADDING}>
-              <SchemaValidationPanel variant="inspector" isOpen {...schemaValidationPanelProps} />
-            </div>
-          ) : null}
-          {graphValidationErrors.length > 0 || loreExplicitValidationSummary ? (
-            <div style={GRAPH_INSPECTOR_TOOL_PADDING}>
-              <GraphValidationPanel
-                validationErrors={graphValidationErrors}
-                loreExplicitSummary={loreExplicitValidationSummary}
-                loreDialogueScopeKey={loreDialogueScopeKey}
-                variant="inspector"
-              />
-            </div>
-          ) : (
-            <GraphInspectorEmpty>
-              Aucune erreur ni contradiction détectée sur ce dialogue.
-            </GraphInspectorEmpty>
-          )}
-        </>
-      ),
-    },
-    {
-      id: 'quality',
-      label: 'Qualité',
-      content: (
-        <div style={GRAPH_INSPECTOR_TOOL_PADDING}>
-          <GraphQualityLlmPanel variant="inspector" />
-        </div>
-      ),
-    },
-    {
-      id: 'slop',
-      label: 'Slop',
-      content: (
-        <div style={GRAPH_INSPECTOR_TOOL_PADDING}>
-          <GraphAiSlopPanel variant="inspector" />
-        </div>
-      ),
-    },
-    {
-      id: 'cost',
-      label: 'Coût',
-      content: activeDialogueFilename ? (
-        <DialogueCostModal filename={activeDialogueFilename} variant="inspector" />
-      ) : (
-        <GraphInspectorEmpty>
-          Ouvre un dialogue pour voir son coût de génération.
-        </GraphInspectorEmpty>
-      ),
-    },
-  ]
-
-  const inspectorFooter = selectedGraphNode ? (
-    <GraphInspectorPrimaryAction
-      label="Générer la suite"
-      shortcut="CTRL+G"
-      onClick={() => useGraphViewStore.getState().requestWriteSlot(selectedGraphNode.id)}
-    />
-  ) : null
-
-  const handleSelectDialogue = useCallback(
-    (dialogue: UnityDialogueMetadata | null) => setSelectedDialogue(dialogue),
-    [setSelectedDialogue]
-  )
-
   return (
     <div
       data-testid="graph-editor"
-      ref={graphEditorContainerRef}
       style={{
         display: 'flex',
         height: '100%',
@@ -538,21 +281,14 @@ export function GraphEditor({
     >
       <GraphHistoryAnnouncer />
       <GraphSaveStatusAnnouncer />
-      {/* Panneau gauche : Liste des dialogues (≤25 % ; droit prioritaire ~75 %) — caché en narrow (Story 17.7) */}
-      {!isGraphEditorNarrow && !isScene && (
-        <div style={{ ...unityDialogueListColumnStyle, height: '100%' }}>
-          <UnityDialogueList
-            ref={dialogueListRef}
-            onSelectDialogue={handleSelectDialogue}
-            selectedFilename={activeDialogueFilename || null}
-          />
-        </div>
-      )}
-
-      {/* Panneau droit : Graphe */}
       <div
         style={{
-          ...unityDialogueWorkspaceColumnStyle,
+          boxSizing: 'border-box',
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          overflow: 'hidden',
+          backgroundColor: theme.background.panel,
           display: 'flex',
           flexDirection: 'column',
         }}
@@ -569,22 +305,10 @@ export function GraphEditor({
           handleBatchDeleteSelection={handleBatchDeleteSelection}
           canEditGraph={canEditGraph}
           canOpenGraphActions={canOpenGraphActions}
-          inspectorAvailable={inspectorShown}
           onToggleScenarioPlaythrough={openPlayView}
           onToggleDialoguePreview={openPlayView}
-          scene={isScene ? { viewBarSlot: sceneViewBarSlot, canvasHidden, revealCanvas: onShowGraphView } : undefined}
-          headerSelector={
-            isGraphEditorNarrow && !isScene ? (
-              <DialogueCombobox
-                ref={dialogueListRef}
-                selectedFilename={activeDialogueFilename || null}
-                onSelect={handleSelectDialogue}
-              />
-            ) : undefined
-          }
+          scene={{ viewBarSlot: sceneViewBarSlot, canvasHidden, revealCanvas: onShowGraphView }}
         />
-
-        {!isScene && <SceneSheetBar />}
 
         <GraphContextBreadcrumb />
 
@@ -596,8 +320,6 @@ export function GraphEditor({
             onDismiss={toolbar.dismissExportDownload}
           />
         )}
-
-        <BatchExportProgressBanner />
 
         <ExportPreviewModal
           isOpen={toolbar.previewOpen}
@@ -612,8 +334,8 @@ export function GraphEditor({
         />
 
         {/* Contenu graphe */}
-        {isScene && (isLoadingDialogue || isGraphLoading) ? (
-          /* Scène : même chargement que le Script, en filets (board `Etats` 05, story 20.10). */
+        {isLoadingDialogue || isGraphLoading ? (
+          /* Même chargement que le Script, en filets (board `Etats` 05, story 20.10). */
           <SceneLoading replyCount={sceneReplyCount} />
         ) : !hasActiveDialogue && nodes.length === 0 ? (
           /* Panneau vide du design system : ni emoji ni icône — une étiquette mono,
@@ -651,17 +373,10 @@ export function GraphEditor({
               }}
             >
               {/* État vide qui dit quoi faire (story 20.18 lot C, board `Gestes` n° 06). */}
-              {isGraphEditorNarrow ? 'Choisissez une scène dans le menu ci-dessus' : 'Choisissez une scène dans la liste à gauche'}
-              , ou ouvrez-en une depuis{' '}
-              {inRouter ? (
-                <Link to={SCENE_PATH} style={{ color: redesignAccent.text }}>
-                  l'Accueil
-                </Link>
-              ) : (
-                <a href={SCENE_PATH} style={{ color: redesignAccent.text }}>
-                  l'Accueil
-                </a>
-              )}
+              Choisissez une scène dans la liste à gauche, ou ouvrez-en une depuis{' '}
+              <Link to={SCENE_PATH} style={{ color: redesignAccent.text }}>
+                l'Accueil
+              </Link>
               {' '}: son graphe s'affichera ici, prêt à lire et à modifier.
             </p>
           </div>
@@ -677,61 +392,35 @@ export function GraphEditor({
               flexDirection: 'column',
             }}
           >
-            {isLoadingDialogue || isGraphLoading ? (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  height: '100%',
-                  color: theme.text.secondary,
-                }}
-              >
-                Chargement du graphe...
-              </div>
-            ) : (
-              <>
-                {/* Écran 2e : le canvas partage la rangée avec l'inspecteur fixe ;
-                    plus aucun panneau consultatif ne recouvre le graphe. */}
-                <div style={{ flex: 1, minHeight: 0, display: 'flex', minWidth: 0 }}>
-                <div
-                  data-testid="graph-canvas"
-                  style={{
-                    flex: 1,
-                    minHeight: 0,
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    position: 'relative',
+            <div
+              data-testid="graph-canvas"
+              style={{
+                flex: 1,
+                minHeight: 0,
+                minWidth: 0,
+                overflow: 'hidden',
+                position: 'relative',
+              }}
+            >
+              {toolbar.showSearchBar && !isWorkspaceNarrow && (
+                <GraphSearchBar
+                  onClose={() => {
+                    toolbar.setShowSearchBar(false)
                   }}
-                >
-                {toolbar.showSearchBar && !isWorkspaceNarrow && (
-                  <GraphSearchBar
-                    onClose={() => {
-                      toolbar.setShowSearchBar(false)
-                    }}
-                  />
-                )}
-                  <ReactFlowProvider>
-                    <GraphCanvas hidden={canvasHidden} />
-                  </ReactFlowProvider>
-                  <SceneFirstSlot />
-                  <JournalRecoveryBanner />
-                </div>
-                {inspectorShown && (
-                  <GraphInspector tabs={inspectorTabs} footer={inspectorFooter} />
-                )}
-                </div>
-                  {showGameSystemsIntegrationPanel ? (
-                    <GameSystemsIntegrationPanel
-                      onClose={() => setShowGameSystemsIntegrationPanel(false)}
-                    />
-                  ) : null}
-              </>
-            )}
-            {/* Validation, qualité, slop et coût vivent dans l'inspecteur (onglets SANTÉ /
-                QUALITÉ / SLOP / COÛT) — voir `inspectorTabs` plus haut. Sans inspecteur (colonne
-                étroite, scène depuis 20.9 lot C), ils s'ouvrent en panneaux flottants. */}
-            {!inspectorShown && showValidationOverlay && (
+                />
+              )}
+              <ReactFlowProvider>
+                <GraphCanvas hidden={canvasHidden} />
+              </ReactFlowProvider>
+              <SceneFirstSlot />
+              <JournalRecoveryBanner />
+            </div>
+            {showGameSystemsIntegrationPanel ? (
+              <GameSystemsIntegrationPanel
+                onClose={() => setShowGameSystemsIntegrationPanel(false)}
+              />
+            ) : null}
+            {showValidationOverlay && (
               <GraphValidationPanel
                 validationErrors={graphValidationErrors}
                 loreExplicitSummary={loreExplicitValidationSummary}
@@ -739,12 +428,12 @@ export function GraphEditor({
                 onClose={() => toolbar.setShowValidationPanel(false)}
               />
             )}
-            {!inspectorShown && showQualityLlmPanel && (
+            {showQualityLlmPanel && (
               <GraphQualityLlmPanel
                 onClose={() => toolbar.setShowQualityLlmPanel(false)}
               />
             )}
-            {!inspectorShown && showAiSlopPanel && (
+            {showAiSlopPanel && (
               <GraphAiSlopPanel onClose={() => toolbar.setShowAiSlopPanel(false)} />
             )}
             {showContextDroppingPanel && (
@@ -758,10 +447,10 @@ export function GraphEditor({
               />
             )}
             <SchemaValidationPanel
-              isOpen={!inspectorShown && showSchemaValidationPanel}
+              isOpen={showSchemaValidationPanel}
               {...schemaValidationPanelProps}
             />
-            {!inspectorShown && showCostBreakdown && activeDialogueFilename && (
+            {showCostBreakdown && activeDialogueFilename && (
               <DialogueCostModal
                 filename={activeDialogueFilename}
                 onClose={() => setShowCostBreakdown(false)}
@@ -822,10 +511,7 @@ export function GraphEditor({
         onCancel={cancelBatchGenerate}
         onRetryFailed={() => void retryFailedParents()}
       />
-      {/* Hors scène, chaque nœud ouvre encore la sienne (`DialogueNode`, `TestNode`). */}
-      {isScene && <NodePromptViewer />}
-      {!isScene && inRouter && <ScenePlayRedirect filename={activeDialogueFilename ?? null} />}
-      {!isScene && inRouter && <SceneWriteSlotRedirect filename={activeDialogueFilename ?? null} />}
+      <NodePromptViewer />
     </div>
   )
 }

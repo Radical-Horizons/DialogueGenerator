@@ -1,7 +1,7 @@
 /**
  * Santé de la scène (story 20.14, board `Problemes`) : textes du popover tirés des diagnostics
- * continus (`utils/sceneDiagnostics.ts`). La validation serveur du graphe (`validateGraph`,
- * `GraphHealthBadge` de la section Graphe de `/`) n'y entre plus.
+ * continus (`utils/sceneDiagnostics.ts`). La validation serveur du graphe (`validateGraph`) n'y
+ * entre pas.
  */
 import type { SceneDiagnostics } from '../../../utils/sceneDiagnostics'
 import { warningCount } from '../../../utils/sceneDiagnostics'

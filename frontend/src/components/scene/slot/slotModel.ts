@@ -65,7 +65,7 @@ export function openCardWriteSlot(nodeId: string, choiceIndex: number | null, ou
 }
 
 /** La carte et son emplacement, ensemble dans la vue au palier « écrire ». */
-export function bringCardSlotIntoView(nodeId: string, choiceIndex: number | null, outcome: TestOutcomeHandle | null): void {
+function bringCardSlotIntoView(nodeId: string, choiceIndex: number | null, outcome: TestOutcomeHandle | null): void {
   const node = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
   if (!node) {
     bringCardToWriteTier(nodeId)

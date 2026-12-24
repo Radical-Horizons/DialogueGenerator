@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
 import * as graphAPI from '../api/graph'
 import * as documentsAPI from '../api/documents'
 
@@ -55,12 +56,9 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-const listed = (filename: string) => ({
-  filename,
-  file_path: '',
-  size_bytes: 0,
-  modified_time: '2026-01-01T00:00:00Z',
-})
+const routeTo = (id: string) => ({ normalizedDialogueId: id, decodedDialogueId: id })
+const ROUTE_A = routeTo('a')
+const ROUTE_B = routeTo('b')
 
 const generated = {
   node: { id: 'SUITE', speaker: 'PNJ', line: 'Suite payée pour le dialogue A' },
@@ -95,8 +93,9 @@ describe('useDialogueLoader — réponse arrivée pendant l’enregistrement ava
 
   /** Génération en vol dans A, saisie en attente, puis passage à B avec le PUT retenu. */
   async function switchWhileSaving() {
-    const hook = renderHook(() => useDialogueLoader(toast, null))
-    act(() => hook.result.current.setSelectedDialogue(listed('a.json')))
+    const hook = renderHook(({ target }) => useDialogueLoader(toast, target), {
+      initialProps: { target: ROUTE_A },
+    })
     await waitFor(() => expect(hook.result.current.isLoadingDialogue).toBe(false))
     await waitFor(() => expect(useGraphStore.getState().documentId).toBe('a'))
 
@@ -112,7 +111,7 @@ describe('useDialogueLoader — réponse arrivée pendant l’enregistrement ava
     vi.mocked(documentsAPI.putDocument).mockReturnValueOnce(firstPut.promise)
     act(() => {
       useGraphStore.getState().markDirty()
-      hook.result.current.setSelectedDialogue(listed('b.json'))
+      hook.rerender({ target: ROUTE_B })
     })
     await waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1))
     return { hook, call, generation, firstPut }
@@ -143,7 +142,8 @@ describe('useDialogueLoader — réponse arrivée pendant l’enregistrement ava
       await generation
       firstPut.resolve({ revision: 2 } as PutDocument)
     })
-    await waitFor(() => expect(hook.result.current.selectedDialogue?.filename).toBe('a.json'))
+    await waitFor(() => expect(useGraphViewStore.getState().routeDialogueRevert).toBe('a'))
+    expect(hook.result.current.isLoadingDialogue).toBe(false)
 
     expect(useGraphStore.getState().documentId).toBe('a')
     expect(useGraphStore.getState().nodes.map((n) => n.id)).toContain('SUITE')

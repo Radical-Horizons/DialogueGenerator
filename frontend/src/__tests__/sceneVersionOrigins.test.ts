@@ -268,10 +268,9 @@ describe('lot de sélection : la scène change pendant l’enregistrement ou se 
   it('job serveur fini hors de la scène : posé au remontage de son éditeur', async () => {
     leave()
     pendingReport()
-    const onDeleted = vi.fn()
     const toast = vi.fn()
     const { unmount } = renderHook(() => {
-      useDialogueLoader(toast, null, onDeleted)
+      useDialogueLoader(toast, null)
       return useBatchGenerateFromNodes(toast)
     })
     await vi.waitFor(() => expect(nodeIds()).toEqual(expect.arrayContaining(['g1', 'g2'])))

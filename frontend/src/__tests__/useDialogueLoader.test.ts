@@ -4,20 +4,10 @@ import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useGenerationStore } from '../store/generationStore'
-import type { UnityDialogueMetadata } from '../types/api'
 
 const toastMock = vi.fn()
 
-function unityDialogueFixture(
-  partial: Pick<UnityDialogueMetadata, 'filename'> & Partial<UnityDialogueMetadata>
-): UnityDialogueMetadata {
-  return {
-    file_path: `/mock/${partial.filename}`,
-    size_bytes: 0,
-    modified_time: '2020-01-01T00:00:00Z',
-    ...partial,
-  }
-}
+const routeTo = (id: string) => ({ normalizedDialogueId: id, decodedDialogueId: id })
 const getUnityDialogueMock = vi.fn()
 
 vi.mock('../api/unityDialogues', () => ({
@@ -39,29 +29,19 @@ describe('useDialogueLoader', () => {
   it('initial state: no dialogue loaded', () => {
     const { result } = renderHook(() => useDialogueLoader(toastMock, null))
 
-    expect(result.current.selectedDialogue).toBeNull()
     expect(result.current.isLoadingDialogue).toBe(false)
     expect(result.current.activeDialogueFilename).toBeNull()
     expect(result.current.hasActiveDialogue).toBe(false)
   })
 
-  it('loads dialogue when selectedDialogue changes', async () => {
+  it('loads the dialogue of the address', async () => {
     const loadDialogueByDocumentIdMock = vi.fn().mockResolvedValue(undefined)
     const validateGraphMock = vi.fn().mockResolvedValue(undefined)
     useGraphStore.setState({ loadDialogueByDocumentId: loadDialogueByDocumentIdMock, validateGraph: validateGraphMock })
 
-    const { result } = renderHook(() => useDialogueLoader(toastMock, null))
-
-    act(() => {
-      result.current.setSelectedDialogue(
-        unityDialogueFixture({
-          filename: 'test.json',
-          title: 'Test Dialogue',
-          node_count: 0,
-          edge_count: 0,
-        })
-      )
-    })
+    const target = routeTo('test')
+    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
+    expect(result.current.isLoadingDialogue).toBe(true)
 
     await waitFor(() => {
       expect(result.current.isLoadingDialogue).toBe(false)
@@ -86,18 +66,9 @@ describe('useDialogueLoader', () => {
     const validateGraphMock = vi.fn().mockResolvedValue(undefined)
     useGraphStore.setState({ loadDialogueByDocumentId: loadDialogueByDocumentIdMock, validateGraph: validateGraphMock })
 
-    const { result } = renderHook(() => useDialogueLoader(toastMock, null))
-
-    act(() => {
-      result.current.setSelectedDialogue(
-        unityDialogueFixture({
-          filename: 'other.json',
-          title: 'Other',
-          node_count: 0,
-          edge_count: 0,
-        })
-      )
-    })
+    const target = routeTo('other')
+    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
+    expect(result.current.isLoadingDialogue).toBe(true)
 
     await waitFor(() => {
       expect(result.current.isLoadingDialogue).toBe(false)
@@ -117,18 +88,9 @@ describe('useDialogueLoader', () => {
       validateGraph: vi.fn().mockResolvedValue(undefined),
     })
 
-    const { result } = renderHook(() => useDialogueLoader(toastMock, null))
-
-    act(() => {
-      result.current.setSelectedDialogue(
-        unityDialogueFixture({
-          filename: 'fail.json',
-          title: 'Fail',
-          node_count: 0,
-          edge_count: 0,
-        })
-      )
-    })
+    const target = routeTo('fail')
+    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
+    expect(result.current.isLoadingDialogue).toBe(true)
 
     await waitFor(() => {
       expect(result.current.isLoadingDialogue).toBe(false)
@@ -159,18 +121,9 @@ describe('useDialogueLoader', () => {
       validateGraph: validateGraphMock,
     })
 
-    const { result } = renderHook(() => useDialogueLoader(toastMock, null))
-
-    act(() => {
-      result.current.setSelectedDialogue(
-        unityDialogueFixture({
-          filename: 'legacy.json',
-          title: 'Legacy',
-          node_count: 1,
-          edge_count: 0,
-        }),
-      )
-    })
+    const target = routeTo('legacy')
+    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
+    expect(result.current.isLoadingDialogue).toBe(true)
 
     await waitFor(() => {
       expect(result.current.isLoadingDialogue).toBe(false)
@@ -207,18 +160,9 @@ describe('useDialogueLoader', () => {
     })
     getUnityDialogueMock.mockRejectedValue(new Error('unity down'))
 
-    const { result } = renderHook(() => useDialogueLoader(toastMock, null))
-
-    act(() => {
-      result.current.setSelectedDialogue(
-        unityDialogueFixture({
-          filename: 'broken.json',
-          title: 'Broken',
-          node_count: 0,
-          edge_count: 0,
-        }),
-      )
-    })
+    const target = routeTo('broken')
+    const { result } = renderHook(() => useDialogueLoader(toastMock, target))
+    expect(result.current.isLoadingDialogue).toBe(true)
 
     await waitFor(() => {
       expect(result.current.isLoadingDialogue).toBe(false)
@@ -265,7 +209,7 @@ describe('useDialogueLoader', () => {
     ).toBe(true)
   })
 
-  it('handleSave still calls saveDialogue when flush times out (best-effort persist)', async () => {
+  it('requestSave still calls saveDialogue when flush times out (best-effort persist)', async () => {
     vi.useFakeTimers()
     // Un formulaire monté qui ne confirme jamais.
     const unregister = useGraphViewStore.getState().registerFlushListener()
@@ -291,24 +235,12 @@ describe('useDialogueLoader', () => {
       hasUnsavedChanges: false,
     })
 
-    const { result } = renderHook(() => useDialogueLoader(toastMock, null))
+    renderHook(() => useDialogueLoader(toastMock, null))
 
+    act(() => useGraphViewStore.getState().requestSave())
     await act(async () => {
-      result.current.setSelectedDialogue(
-        unityDialogueFixture({
-          filename: 'd.json',
-          title: 'D',
-          node_count: 1,
-          edge_count: 0,
-        })
-      )
-    })
-
-    await act(async () => {
-      const savePromise = result.current.handleSave()
       // FLUSH_WAIT_MS dans useDialogueLoader (5s) + marge
       await vi.advanceTimersByTimeAsync(6000)
-      await savePromise
     })
 
     expect(saveDialogueMock).toHaveBeenCalled()
@@ -344,14 +276,6 @@ describe('useDialogueLoader', () => {
       return saveDialogueMock
     }
 
-    async function openDialogue(result: { current: ReturnType<typeof useDialogueLoader> }) {
-      await act(async () => {
-        result.current.setSelectedDialogue(
-          unityDialogueFixture({ filename: 'd.json', title: 'D', node_count: 1, edge_count: 0 })
-        )
-      })
-    }
-
     afterEach(() => {
       useGraphViewStore.getState().resetFlush()
       vi.useRealTimers()
@@ -365,11 +289,10 @@ describe('useDialogueLoader', () => {
       const unsub = useGraphViewStore.subscribe((st) => {
         if (st.flushRequested) flushRequests.push(true)
       })
-      const { result } = renderHook(() => useDialogueLoader(toastMock, null))
-      await openDialogue(result)
+      renderHook(() => useDialogueLoader(toastMock, null))
 
+      act(() => useGraphViewStore.getState().requestSave())
       await act(async () => {
-        useGraphViewStore.getState().requestSave()
         // Bien en deçà des 5 s d'attente du flush.
         await vi.advanceTimersByTimeAsync(50)
       })
@@ -383,11 +306,10 @@ describe('useDialogueLoader', () => {
       vi.useFakeTimers()
       const saveDialogueMock = seedSavableDialogue()
       const unregister = useGraphViewStore.getState().registerFlushListener()
-      const { result } = renderHook(() => useDialogueLoader(toastMock, null))
-      await openDialogue(result)
+      renderHook(() => useDialogueLoader(toastMock, null))
 
+      act(() => useGraphViewStore.getState().requestSave())
       await act(async () => {
-        useGraphViewStore.getState().requestSave()
         await vi.advanceTimersByTimeAsync(1000)
       })
       expect(useGraphViewStore.getState().flushRequested).toBe(true)
@@ -412,12 +334,9 @@ describe('useDialogueLoader', () => {
           useGraphViewStore.getState().confirmFlush()
         }
       })
-      const { result } = renderHook(() => useDialogueLoader(toastMock, null))
-      await openDialogue(result)
+      renderHook(() => useDialogueLoader(toastMock, null))
 
-      await act(async () => {
-        useGraphViewStore.getState().requestSave()
-      })
+      act(() => useGraphViewStore.getState().requestSave())
       // Bien en deçà des 5 s d'attente du flush.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(50)
@@ -430,36 +349,24 @@ describe('useDialogueLoader', () => {
     })
   })
 
-  it('dispatches unity-dialogue-deleted and clears dialogue when matching', async () => {
-    const loadDialogueByDocumentIdMock = vi.fn().mockResolvedValue(undefined)
-    const validateGraphMock = vi.fn().mockResolvedValue(undefined)
+  it('dialogue supprimé : la liste est relue ; le graphe ne se vide que si c’était le sien', () => {
     const resetGraphMock = vi.fn()
-    useGraphStore.setState({
-      loadDialogueByDocumentId: loadDialogueByDocumentIdMock,
-      validateGraph: validateGraphMock,
-      resetGraph: resetGraphMock,
-    })
-    getUnityDialogueMock.mockResolvedValue({ json_content: '[]' })
-
-    const { result } = renderHook(() => useDialogueLoader(toastMock, null))
+    useGraphStore.setState({ resetGraph: resetGraphMock, documentId: 'will-delete' })
+    const events = { onActiveDialogueDeleted: vi.fn(), onDialogueListChanged: vi.fn() }
+    renderHook(() => useDialogueLoader(toastMock, null, events))
 
     act(() => {
-      result.current.setSelectedDialogue(
-        unityDialogueFixture({
-          filename: 'will-delete.json',
-          title: 'Will Delete',
-          node_count: 0,
-          edge_count: 0,
-        })
-      )
+      useGraphViewStore.getState().notifyDialogueDeleted('autre.json')
     })
+    expect(resetGraphMock).not.toHaveBeenCalled()
+    expect(events.onActiveDialogueDeleted).not.toHaveBeenCalled()
 
     act(() => {
       useGraphViewStore.getState().notifyDialogueDeleted('will-delete.json')
     })
-
-    expect(result.current.selectedDialogue).toBeNull()
     expect(resetGraphMock).toHaveBeenCalled()
+    expect(events.onActiveDialogueDeleted).toHaveBeenCalledOnce()
+    expect(events.onDialogueListChanged).toHaveBeenCalledTimes(2)
   })
 
   describe('quitter la page (pas de sauvegarde manuelle)', () => {

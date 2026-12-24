@@ -1,5 +1,5 @@
 /**
- * Table unique des raccourcis (story 20.14) : l'aide « ? » de la scène, la fenêtre CTRL+/ de `/`,
+ * Table unique des raccourcis (story 20.14) : l'aide « ? » de la scène,
  * Réglages › Raccourcis et la palette CTRL+K la lisent toutes. Une entrée = une action dans un
  * contexte, avec une ou plusieurs touches (`keys`, notation de `useKeyboardShortcuts`).
  *
@@ -50,7 +50,6 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   { context: 'Partout', keys: ['?'], description: 'Afficher les raccourcis, hors d’un champ' },
   { context: 'Partout', keys: ['ctrl+,'], description: 'Ouvrir les réglages' },
   { context: 'Partout', keys: ['alt+n'], description: 'Nouvelle scène' },
-  { context: 'Partout', keys: ['/'], description: 'Filtrer dans le panneau de gauche' },
   { context: 'Partout', keys: ['escape'], description: 'Fermer la fenêtre, le panneau, le popover ou le menu ouvert' },
   // Scène
   { context: 'Scène', keys: ['alt+1'], description: 'Vue Script de la scène' },
@@ -59,8 +58,7 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   {
     context: 'Scène',
     keys: ['ctrl+\\'],
-    description:
-      'Scène : mode focus (classeur, fiche et fil masqués, en-tête atténué) ; sections Éditer et Graphe : mode écriture',
+    description: 'Mode focus (classeur, fiche et fil masqués, en-tête atténué)',
   },
   { context: 'Scène', keys: ['ctrl+enter'], description: 'Emplacement à écrire : générer la réplique avec l’IA' },
   {

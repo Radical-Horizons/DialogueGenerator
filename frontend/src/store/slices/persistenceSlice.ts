@@ -1205,9 +1205,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           lastSavedAt: Date.now(),
           syncStatus: 'synced',
         })
-        useGraphViewStore
-          .getState()
-          .notifyDocumentSaved({ documentId, revision: docRes.revision, source: 'graph' })
+        useGraphViewStore.getState().notifyDocumentSaved({ documentId, revision: docRes.revision })
         const validateAfterSave = async () => {
           try {
             await get().validateGraph()

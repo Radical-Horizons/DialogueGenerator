@@ -26,42 +26,6 @@ vi.mock('../hooks/useKeyboardShortcuts', async (importOriginal) => ({
   useKeyboardShortcuts: () => undefined,
 }))
 
-// Mock UnityDialogueList: sélectionne automatiquement un dialogue au montage
-vi.mock('../components/unityDialogues/UnityDialogueList', () => {
-  type UnityDialogueListRef = { refresh: () => void }
-  type UnityDialogueListItem = {
-    filename: string
-    title: string
-    modified_time: string
-    size_bytes: number
-  }
-  type UnityDialogueListProps = {
-    onSelectDialogue: (item: UnityDialogueListItem) => void
-  }
-  return {
-    UnityDialogueList: React.forwardRef(function UnityDialogueListMock(
-      props: UnityDialogueListProps,
-      ref: React.ForwardedRef<UnityDialogueListRef>
-    ) {
-      const { onSelectDialogue } = props
-
-      React.useImperativeHandle(ref, () => ({ refresh: () => undefined }))
-      const didSelectRef = React.useRef(false)
-      React.useEffect(() => {
-        if (didSelectRef.current) return
-        didSelectRef.current = true
-        onSelectDialogue({
-          filename: 'Dialogue_Unity.json',
-          title: 'Dialogue Unity',
-          modified_time: new Date().toISOString(),
-          size_bytes: 123,
-        })
-      }, [onSelectDialogue])
-      return React.createElement('div', { 'data-testid': 'unity-dialogue-list' })
-    }),
-  }
-})
-
 // Mock API documents : 404 axios-like pour basculer sur getUnityDialogue + loadDialogueFromRawJson.
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn().mockRejectedValue({ response: { status: 404 } }),
@@ -83,7 +47,8 @@ vi.mock('../api/unityDialogues', () => ({
 describe('GraphEditor autosave (ADR-006)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    // Reset store à un état minimal et contrôlé.
+    // Reset store à un état minimal et contrôlé : un dialogue déjà chargé ne serait pas relu.
+    useGraphStore.getState().resetGraph()
     useGraphStore.setState({
       nodes: [
         { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'START', speaker: 'PNJ', line: 'Hello', choices: [] } },
@@ -103,7 +68,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
     vi.restoreAllMocks()
   })
 
-  it('déclenche saveDialogue automatiquement quand hasUnsavedChanges=true et dialogue sélectionné', async () => {
+  it('déclenche saveDialogue automatiquement quand hasUnsavedChanges=true et dialogue ouvert', async () => {
     const saveDialogueMock: GraphState['saveDialogue'] = vi
       .fn()
       .mockResolvedValue({ success: true, filename: 'doc' } as SaveGraphResponse)
@@ -122,7 +87,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
     const queryClient = makeQueryClient()
     render(
       React.createElement(QueryClientProvider, { client: queryClient },
-        React.createElement(GraphEditor)
+        React.createElement(GraphEditor, { routeDialogueId: 'Dialogue_Unity' })
       )
     )
 
@@ -151,22 +116,6 @@ describe('GraphEditor autosave (ADR-006)', () => {
     expect(saveDialogueMock).toHaveBeenCalled()
   })
 
-  it('monte la fiche de scène en tête du dialogue ouvert', async () => {
-    useGraphStore.setState({ documentId: 'doc', saveDialogue: vi.fn(), hasUnsavedChanges: false })
-
-    const { getByTestId } = render(
-      React.createElement(QueryClientProvider, { client: makeQueryClient() },
-        React.createElement(GraphEditor)
-      )
-    )
-    await act(async () => {
-      await vi.runAllTimersAsync()
-    })
-
-    expect(useGraphStore.getState().documentId).toBeTruthy()
-    expect(getByTestId('scene-sheet')).toBeInTheDocument()
-  })
-
   it('un dialogue sans réplique propose la première, jusqu’à ce qu’elle existe', async () => {
     useGraphStore.setState({
       saveDialogue: vi.fn().mockResolvedValue({ success: true, filename: 'doc' }),
@@ -174,7 +123,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
     })
     const { queryByRole } = render(
       React.createElement(QueryClientProvider, { client: makeQueryClient() },
-        React.createElement(GraphEditor)
+        React.createElement(GraphEditor, { routeDialogueId: 'Dialogue_Unity' })
       )
     )
     await act(async () => {
@@ -206,7 +155,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
 
     render(
       React.createElement(QueryClientProvider, { client: makeQueryClient() },
-        React.createElement(GraphEditor)
+        React.createElement(GraphEditor, { routeDialogueId: 'Dialogue_Unity' })
       )
     )
     await act(async () => {

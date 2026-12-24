@@ -79,7 +79,6 @@ import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../utils/graphE
 import { MAX_REPLY_OPTIONS } from '../utils/editJournalModel'
 import { choiceKeyOf, stableChoiceId } from '../utils/stableChoiceId'
 import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
-import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
 import { estimateTextCardHeight, textCardChildPosition, textCardsDirection } from '../utils/textCardLayout'
 import { createStallWatchdog, SSE_HEARTBEAT_EVENT } from '../utils/sseStallWatchdog'
 import { isPageUnloading } from '../utils/pageUnload'
@@ -164,15 +163,6 @@ type PersistedJob = Pick<
   | 'expectedTokens'
   | 'startedAt'
 > & { streamUrl: string }
-
-/** Demande d'emplacement venue d'hors de la scène, servie quand la scène a chargé ce dialogue. */
-export interface PendingSlotRequest {
-  filename: string
-  nodeId: string
-  /** Absent : première cible ouverte de la réplique. */
-  choiceIndex?: number | null
-  outcome?: TestOutcomeHandle | null
-}
 
 /** Texte reçu d'une réplique générée, et ce qu'a coûté l'appel. */
 export interface GeneratedProvenance {
@@ -298,7 +288,6 @@ interface WriteSlotState {
   replies: Record<string, ReplyOptions>
   /** Résultats posés depuis le chargement : les coûts affichés se relisent à chaque arrivée. */
   arrivals: number
-  pendingSlot: PendingSlotRequest | null
 
   setInstructions: (key: string, text: string) => void
   /** Ouvre le champ « Consigne » de la prochaine variante, prérempli par celle de l'option affichée. */
@@ -341,15 +330,12 @@ interface WriteSlotState {
   resumeJobs: (dialogueId: string) => void
   /** Textes en attente du dialogue ouvert, replacés ou mis sans place après un changement de la scène. */
   settleWaiting: () => void
-  requestPendingSlot: (request: PendingSlotRequest) => void
   /**
    * Résultat d'un lot (story 20.12) posé comme une arrivée d'emplacement : À VALIDER, une étape
    * d'undo, option et provenance « généré ». Rien n'est posé (ni effacé) si le dialogue n'est pas
    * ouvert, si le nœud existe déjà ou si la cible n'attend plus de suite.
    */
   applyLotArrival: (arrival: LotArrival) => Promise<LotArrivalOutcome>
-  /** Retire et rend la demande différée si elle vise ce dialogue. */
-  takePendingSlot: (filename: string) => PendingSlotRequest | null
   reset: () => void
 }
 
@@ -1874,7 +1860,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     generated: {},
     replies: {},
     arrivals: 0,
-    pendingSlot: null,
 
     setInstructions: (key, text) =>
       set((state) => {
@@ -2361,15 +2346,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 
     settleWaiting,
 
-    requestPendingSlot: (request) => set({ pendingSlot: request }),
-
-    takePendingSlot: (filename) => {
-      const pending = get().pendingSlot
-      if (!pending || normalizeDialogueFilenameKey(pending.filename) !== normalizeDialogueFilenameKey(filename)) return null
-      set({ pendingSlot: null })
-      return pending
-    },
-
     reset: () => {
       for (const key of [...runners.keys()]) closeRunner(key)
       set({
@@ -2381,7 +2357,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         generated: {},
         replies: {},
         arrivals: 0,
-        pendingSlot: null,
       })
     },
   }

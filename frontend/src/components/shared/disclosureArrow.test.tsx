@@ -6,21 +6,10 @@
  * illisibles (« Réglages du modèle », « Outils du contexte », sections de prompt).
  * Ces tests échouent si un composant réintroduit une taille en dur.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { BrowserRouter } from 'react-router-dom'
+import { describe, it, expect } from 'vitest'
+import { render } from '@testing-library/react'
 import { StyledSelect, SELECT_ARROW_FONT_SIZE } from './StyledSelect'
-import { Header } from '../layout/Header'
 import { redesignDisclosureArrow } from '../../theme/redesignTokens'
-import { useUnityBatchExportMenuStore } from '../../store/unityBatchExportMenuStore'
-import { useAuthStore } from '../../store/authStore'
-
-vi.mock('../../store/authStore')
-vi.mock('../auth/ChangePasswordModal', () => ({
-  ChangePasswordModal: () => null,
-}))
-
-const mockUseAuthStore = vi.mocked(useAuthStore)
 
 /** Le seul glyphe descendant du conteneur, quelle que soit la profondeur. */
 function arrowSpan(root: HTMLElement): HTMLElement {
@@ -64,51 +53,5 @@ describe('Flèches de dépliage — taille lisible (token partagé)', () => {
     // sur le texte de l'option (déjà vu sur le tri « RÉCENTS »).
     const gutterRem = parseFloat(select.style.paddingRight)
     expect(gutterRem * 14).toBeGreaterThan(parseFloat(redesignDisclosureArrow.solid))
-  })
-
-  describe('Header — menu Actions', () => {
-    beforeEach(() => {
-      mockUseAuthStore.mockReturnValue({
-        user: { id: 1, username: 'admin', role: 'admin', email: null },
-        isAuthenticated: true,
-        logout: vi.fn(),
-      } as unknown as ReturnType<typeof useAuthStore>)
-
-      // Le menu Actions ne se monte que pour un utilisateur non-invité, quand la liste
-      // des dialogues a publié ses exports par lot.
-      useUnityBatchExportMenuStore.getState().registerMenu({
-        filteredCount: 3,
-        checkedCount: 1,
-        isBatchExporting: false,
-        batchProgressLabel: null,
-        allSelected: false,
-        showBatchOptionsPanel: false,
-        showDownloadOptionsPanel: false,
-        actions: {
-          onToggleSelectAll: vi.fn(),
-          onStartExport: vi.fn(),
-          onStartPreview: vi.fn(),
-          onCancelExport: vi.fn(),
-          onToggleBatchOptions: vi.fn(),
-          onOpenExportLogs: vi.fn(),
-          onToggleDownloadOptions: vi.fn(),
-        },
-      })
-    })
-
-    afterEach(() => {
-      useUnityBatchExportMenuStore.getState().unregisterMenu()
-    })
-
-    it('dimensionne son ▼ sur le token', () => {
-      render(
-        <BrowserRouter>
-          <Header />
-        </BrowserRouter>
-      )
-
-      const trigger = screen.getByTestId('header-actions-dropdown')
-      expect(arrowSpan(trigger).style.fontSize).toBe(redesignDisclosureArrow.solid)
-    })
   })
 })

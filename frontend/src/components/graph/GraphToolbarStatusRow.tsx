@@ -8,7 +8,6 @@ import { redesignAccent, redesignFont, redesignText } from '../../theme/redesign
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useJournalAvailability } from '../../utils/graphJournal'
 import { deriveGraphSaveStatus } from '../../utils/graphSaveStatus'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { BatchOperationsMenu } from './BatchOperationsMenu'
 import {
   formatGraphWarningBadgeLabel,
@@ -114,12 +113,7 @@ function GraphHealthBadge({
       title={title}
       onClick={
         canToggle
-          ? () => {
-              // Écran 2e : le badge santé ouvre l'onglet SANTÉ de l'inspecteur.
-              // Le booléen historique reste piloté pour la variante narrow (overlay).
-              useUiLayoutStore.getState().toggleInspectorTab('health')
-              setShowValidationPanel((v) => !v)
-            }
+          ? () => setShowValidationPanel((v) => !v)
           : undefined
       }
       style={{

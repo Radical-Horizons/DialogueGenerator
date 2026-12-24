@@ -11,7 +11,7 @@ export function SettingsShortcutsSection() {
     <SettingsBlock
       id="shortcuts"
       title="RACCOURCIS CLAVIER"
-      hint="Une touche seule (L, J, K, G, R, D, P, 1–9, ?) ne part jamais d'un champ de saisie ; CTRL+K, ÉCHAP et CTRL+/ fonctionnent aussi dans un champ. ? ouvre cette liste dans une scène."
+      hint="Une touche seule (L, J, K, G, R, D, P, 1–9, ?) ne part jamais d'un champ de saisie ; CTRL+K et ÉCHAP fonctionnent aussi dans un champ. ? ouvre cette liste dans une scène."
     >
       <table style={{ width: '100%', maxWidth: 900, borderCollapse: 'collapse' }}>
         <thead>

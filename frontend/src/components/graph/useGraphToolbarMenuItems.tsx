@@ -5,7 +5,6 @@ import { useCallback, useMemo, type CSSProperties } from 'react'
 import type { Node, ReactFlowInstance } from 'reactflow'
 import { theme } from '../../theme'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useUiLayoutStore, type InspectorTab } from '../../store/uiLayoutStore'
 import { manualNodePositionInView } from '../../utils/manualNodePlacement'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
@@ -63,8 +62,6 @@ export interface GraphToolbarMenuItemsParams {
    */
   canvasHidden?: boolean
   revealCanvas?: () => void
-  /** Bureau : l'inspecteur est visible, les outils s'y ouvrent au lieu d'une fenêtre flottante. */
-  inspectorAvailable: boolean
   onToggleDialoguePreview?: () => void
   nodes: Node[]
   selectedNodeId: string | null
@@ -135,7 +132,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     revealCanvas,
     onRenameMechanic,
     onSceneVersions,
-    inspectorAvailable,
     onToggleDialoguePreview,
     nodes,
     selectedNodeId,
@@ -168,21 +164,12 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     showCostBreakdown,
   } = params
 
-  const inspectorTab = useUiLayoutStore((s) => s.inspectorTab)
-  const qualityActive = inspectorAvailable ? inspectorTab === 'quality' : showQualityLlmPanel
-  const slopActive = inspectorAvailable ? inspectorTab === 'slop' : showAiSlopPanel
-  const costActive = inspectorAvailable ? inspectorTab === 'cost' : showCostBreakdown
-
-  const openToolPanel = useCallback(
-    (tab: InspectorTab, setFloatingOpen: (next: (v: boolean) => boolean) => void) => {
+  const toggleToolPanel = useCallback(
+    (setFloatingOpen: (next: (v: boolean) => boolean) => void) => {
       setShowValidationToolsDropdown(false)
-      if (inspectorAvailable) {
-        useUiLayoutStore.getState().setInspectorTab(tab)
-      } else {
-        setFloatingOpen((v) => !v)
-      }
+      setFloatingOpen((v) => !v)
     },
-    [inspectorAvailable, setShowValidationToolsDropdown]
+    [setShowValidationToolsDropdown]
   )
 
   const allActionDescriptors = useMemo<GraphActionDescriptor[]>(
@@ -405,14 +392,14 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           type="button"
           role="menuitem"
           data-testid="btn-quality-llm"
-          onClick={() => openToolPanel('quality', setShowQualityLlmPanel)}
+          onClick={() => toggleToolPanel(setShowQualityLlmPanel)}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, qualityActive, !hasActiveDialogue)}
+          style={dropdownItemStyle(chrome, showQualityLlmPanel, !hasActiveDialogue)}
           onMouseEnter={(e) => {
             if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = qualityActive
+            e.currentTarget.style.backgroundColor = showQualityLlmPanel
               ? theme.button.default.background
               : 'transparent'
           }}
@@ -423,14 +410,14 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           type="button"
           role="menuitem"
           data-testid="btn-ai-slop"
-          onClick={() => openToolPanel('slop', setShowAiSlopPanel)}
+          onClick={() => toggleToolPanel(setShowAiSlopPanel)}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, slopActive, !hasActiveDialogue)}
+          style={dropdownItemStyle(chrome, showAiSlopPanel, !hasActiveDialogue)}
           onMouseEnter={(e) => {
             if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = slopActive
+            e.currentTarget.style.backgroundColor = showAiSlopPanel
               ? theme.button.default.background
               : 'transparent'
           }}
@@ -503,15 +490,15 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           type="button"
           role="menuitem"
           data-testid="btn-cost-breakdown"
-          onClick={() => openToolPanel('cost', setShowCostBreakdown)}
+          onClick={() => toggleToolPanel(setShowCostBreakdown)}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, costActive, !hasActiveDialogue)}
+          style={dropdownItemStyle(chrome, showCostBreakdown, !hasActiveDialogue)}
           title="Afficher le breakdown des coûts LLM pour ce dialogue"
           onMouseEnter={(e) => {
             if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = costActive
+            e.currentTarget.style.backgroundColor = showCostBreakdown
               ? theme.button.default.background
               : 'transparent'
           }}
@@ -522,12 +509,12 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     )
   }, [
     chrome,
-    costActive,
+    showCostBreakdown,
     handleToggleSchemaValidation,
     hasActiveDialogue,
     onToggleDialoguePreview,
-    openToolPanel,
-    qualityActive,
+    toggleToolPanel,
+    showQualityLlmPanel,
     setShowAiSlopPanel,
     setShowContextDroppingPanel,
     setShowCostBreakdown,
@@ -535,7 +522,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     setShowValidationToolsDropdown,
     showContextDroppingPanel,
     showSchemaValidationPanel,
-    slopActive,
+    showAiSlopPanel,
   ])
 
   return { renderActionsMenuItems, renderQualityMenuItems }

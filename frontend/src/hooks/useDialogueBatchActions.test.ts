@@ -1,5 +1,5 @@
 /**
- * Story 20.26 lot C — gestes de lot partagés par la liste de la section Éditer et l'Accueil.
+ * Story 20.26 lot C — gestes de lot de l'Accueil des scènes.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
@@ -25,6 +25,7 @@ function setup(overrides: Partial<UseDialogueBatchActionsOptions> = {}) {
   const props: UseDialogueBatchActionsOptions = {
     toast,
     visibleDocumentIds: ['a', 'b', 'c'],
+    listedDocumentIds: ['a', 'b', 'c', 'd'],
     onOpenFromReport: vi.fn(),
     refreshCollections: vi.fn().mockResolvedValue(undefined),
     ...overrides,
@@ -81,13 +82,6 @@ describe('useDialogueBatchActions — sélection', () => {
     act(() => result.current.setChecked('a', true))
     rerender({ ...props, visibleDocumentIds: [] })
     act(() => result.current.toggleSelectAll())
-    expect(result.current.isChecked('a')).toBe(true)
-  })
-
-  it('sans listing transmis (section Éditer) : la sélection n’est jamais élaguée', () => {
-    const { result, rerender, props } = setup()
-    act(() => result.current.setChecked('a', true))
-    rerender({ ...props, visibleDocumentIds: [] })
     expect(result.current.isChecked('a')).toBe(true)
   })
 })

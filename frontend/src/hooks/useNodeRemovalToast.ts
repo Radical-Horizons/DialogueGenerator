@@ -7,7 +7,7 @@
  * CTRL+Z), il ne fait rien. Supprimer une scène, elle, garde sa confirmation.
  *
  * Le toast se pose dans la région de la scène quand elle est montée, sinon dans le conteneur
- * global (section Graphe de `/`, réglage « Ancien éditeur »).
+ * global.
  */
 import { toastManager, UNDO_TOAST_MS } from '../components/shared/Toast'
 import { useGraphStore } from '../store/graphStore'

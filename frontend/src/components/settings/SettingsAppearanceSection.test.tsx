@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsAppearanceSection } from './SettingsAppearanceSection'
 import { useAppearanceStore } from '../../store/appearanceStore'
 import { useAuthStore } from '../../store/authStore'
-import { LEGACY_INSPECTOR_STORAGE_KEY, useUiLayoutStore } from '../../store/uiLayoutStore'
 import { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE } from '../../utils/appearance'
 import { settingsSaveLabel, type SettingsSaveState } from './settingsModel'
 
@@ -22,7 +21,6 @@ const root = document.documentElement
 
 beforeEach(() => {
   localStorage.clear()
-  useUiLayoutStore.setState({ legacyInspector: false })
   putUserSettingsNamespace.mockReset()
   putUserSettingsNamespace.mockResolvedValue({})
   useAuthStore.setState({ user: { id: 'w', username: 'marc', role: 'writer', is_active: true } as never, isAuthenticated: true })
@@ -128,42 +126,5 @@ describe('SettingsAppearanceSection', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Papier' }))
     expect(root.getAttribute('data-theme')).toBe('papier')
     expect(putUserSettingsNamespace).not.toHaveBeenCalled()
-  })
-
-  describe('« Ancien éditeur » (story 20.15)', () => {
-    it('R9-1 : masqué par défaut, après la grille et avant l’aperçu', () => {
-      render(<SettingsAppearanceSection />)
-      const group = screen.getByRole('radiogroup', { name: 'Ancien éditeur' })
-      expect(group).toHaveAttribute('data-testid', 'appearance-legacy-editor')
-      const options = within(group).getAllByRole('radio')
-      expect(options.map((o) => o.textContent)).toEqual(['Masqué', 'Affiché'])
-      expect(options[0]).toHaveAttribute('aria-checked', 'true')
-      const motion = screen.getByRole('radiogroup', { name: 'Mouvement réduit' })
-      const preview = screen.getByRole('region', { name: 'Aperçu' })
-      expect(motion.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(group.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    })
-
-    it('R9-3 / R9-4 : « Affiché » pose `ui.legacyInspector = 1`, « Masqué » la retire ; rien au compte', () => {
-      render(<SettingsAppearanceSection />)
-      const group = screen.getByRole('radiogroup', { name: 'Ancien éditeur' })
-      fireEvent.click(within(group).getByRole('radio', { name: 'Affiché' }))
-      expect(localStorage.getItem(LEGACY_INSPECTOR_STORAGE_KEY)).toBe('1')
-      expect(useUiLayoutStore.getState().legacyInspector).toBe(true)
-      expect(within(group).getByRole('radio', { name: 'Affiché' })).toHaveAttribute('aria-checked', 'true')
-
-      fireEvent.click(within(group).getByRole('radio', { name: 'Masqué' }))
-      expect(localStorage.getItem(LEGACY_INSPECTOR_STORAGE_KEY)).toBeNull()
-      expect(useUiLayoutStore.getState().legacyInspector).toBe(false)
-      expect(putUserSettingsNamespace).not.toHaveBeenCalled()
-    })
-
-    it('R6-1 : réglage déjà affiché sur ce poste, la case « Affiché » est cochée', () => {
-      useUiLayoutStore.setState({ legacyInspector: true })
-      render(<SettingsAppearanceSection />)
-      expect(
-        within(screen.getByRole('radiogroup', { name: 'Ancien éditeur' })).getByRole('radio', { name: 'Affiché' }),
-      ).toHaveAttribute('aria-checked', 'true')
-    })
   })
 })

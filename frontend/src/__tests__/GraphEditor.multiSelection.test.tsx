@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, waitFor } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import type { GraphState } from '../store/graphStore'
 import { useGraphStore } from '../store/graphStore'
 import { GraphEditor } from '../components/graph/GraphEditor'
@@ -37,12 +38,6 @@ vi.mock('../utils/graphExport', () => ({
 vi.mock('../hooks/useKeyboardShortcuts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useKeyboardShortcuts')>()),
   useKeyboardShortcuts: () => undefined,
-}))
-
-vi.mock('../components/unityDialogues/UnityDialogueList', () => ({
-  UnityDialogueList: React.forwardRef(function UnityDialogueListMock() {
-    return React.createElement('div', { 'data-testid': 'unity-dialogue-list' })
-  }),
 }))
 
 vi.mock('../components/shared', async (importOriginal) => {
@@ -86,7 +81,7 @@ function renderGraphEditor() {
     React.createElement(
       QueryClientProvider,
       { client: queryClient },
-      React.createElement(GraphEditor)
+      React.createElement(MemoryRouter, null, React.createElement(GraphEditor))
     )
   )
 }

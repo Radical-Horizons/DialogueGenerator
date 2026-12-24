@@ -13,7 +13,6 @@ import { GENERAL_SHORTCUTS, isSingleCharacterShortcut } from '../components/shar
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { PlayView } from '../components/scene/play/PlayView'
 import { SceneLotReview } from '../components/scene/lot/SceneLotReview'
-import { ContextList } from '../components/context/ContextList'
 import { SceneShell } from '../components/scene/shell/SceneShell'
 import { listUnityDialogues } from '../api/unityDialogues'
 import { useAuthStore } from '../store/authStore'
@@ -95,7 +94,6 @@ function keyInit(key: string): KeyboardEventInit {
   if (/^[1-9]$/.test(key)) return { key, code: `Digit${key}` }
   if (/^[a-z]$/.test(key)) return { key, code: `Key${key.toUpperCase()}` }
   if (key === '?') return { key, code: 'Comma', shiftKey: true }
-  if (key === '/') return { key, code: 'Slash' }
   return { key }
 }
 
@@ -331,7 +329,7 @@ const sceneShellScreen: Screen = {
 
 // P et W / A / S / D n'ont pas d'écouteur à eux : ce sont des entrées du registre
 // (`useKeyboardShortcuts`, P de `GraphEditor`, W / A / S / D du canvas), dont la garde « champ de
-// texte » est celle que ce témoin exerce. « ? » de `/` (Dashboard) passe par le même registre.
+// texte » est celle que ce témoin exerce.
 function registryScreen(key: string): Screen {
   return {
     mount: async () => {
@@ -346,27 +344,9 @@ function registryScreen(key: string): Screen {
   }
 }
 
-// Filtre du panneau de gauche (« / », `ContextList`).
-const contextListScreen: Screen = {
-  mount: async () => {
-    render(
-      <ContextList
-        items={[]}
-        selectedItems={[]}
-        onItemClick={vi.fn()}
-        onItemToggle={vi.fn()}
-        selectedDetail={null}
-        onSelectDetail={vi.fn()}
-      />,
-    )
-    return { observe: () => (document.activeElement as HTMLElement | null)?.outerHTML ?? '' }
-  },
-}
-
 /** Un cas par contexte et touche seule de la table. */
 const CASES: Record<string, Screen> = {
   'Partout|?': sceneShellScreen,
-  'Partout|/': contextListScreen,
   'Scène|p': registryScreen('p'),
   'Graphe|l': sceneShellScreen,
   'Graphe|w': registryScreen('w'),

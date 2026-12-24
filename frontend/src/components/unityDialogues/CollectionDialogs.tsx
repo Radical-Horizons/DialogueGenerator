@@ -1,8 +1,5 @@
-/**
- * Filtre Collections intégré à la barre de la liste Unity (Story 8.5 / FR84).
- * Un seul volet avec la liste : plus de rail latéral dédié.
- */
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+/** Fenêtres des collections de l'Accueil des scènes : formulaire et confirmation de suppression. */
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { DialogueCollection } from '../../api/collections'
 import { theme } from '../../theme'
 import {
@@ -14,33 +11,8 @@ import {
 } from '../../theme/redesignTokens'
 import { remSize } from '../../theme/uiTypography'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
-import { StyledSelect } from '../shared/StyledSelect'
 import { COLLECTION_ICON_PALETTE } from './collectionIconPalette'
 import { getErrorMessage } from '../../types/errors'
-
-export interface CollectionManagerProps {
-  collections: DialogueCollection[]
-  activeCollectionId: string | null
-  isGuest?: boolean
-  isLoading?: boolean
-  /** Dialogues cochés dans la liste (sélection batch) : seedent la collection à sa création. */
-  checkedCount?: number
-  onSelect: (collection: DialogueCollection | null) => void
-  onCreate: (payload: {
-    name: string
-    description: string | null
-    icon: string | null
-  }) => Promise<void>
-  onUpdate: (
-    collectionId: string,
-    payload: {
-      name: string
-      description: string | null
-      icon: string | null
-    }
-  ) => Promise<void>
-  onDelete: (collection: DialogueCollection) => Promise<void>
-}
 
 interface CollectionFormState {
   name: string
@@ -52,230 +24,6 @@ const EMPTY_FORM: CollectionFormState = {
   name: '',
   description: '',
   icon: '',
-}
-
-/**
- * Hauteur explicite partagée par le `<select>` de filtre collection et le
- * bouton « + » voisin. Un `<select>` et un `<button>` ne convergent jamais
- * pile au pixel près en ne s'accordant que sur padding/bordure/line-height —
- * vécu : plusieurs tentatives ont laissé un écart ~7.5px résiduel malgré des
- * valeurs identiques sur les deux. Fixer la même hauteur explicite aux deux
- * évite de dépendre de ce mystère de rendu, quel que soit l'écran/la largeur.
- */
-const SELECT_ROW_HEIGHT = '2.02rem'
-
-const iconButtonStyle: CSSProperties = {
-  appearance: 'none',
-  WebkitAppearance: 'none',
-  border: `1px solid ${theme.button.default.border}`,
-  borderRadius: '6px',
-  backgroundColor: theme.button.default.background,
-  color: theme.text.secondary,
-  cursor: 'pointer',
-  padding: '0 0.5rem',
-  fontSize: remSize('small'),
-  height: SELECT_ROW_HEIGHT,
-  boxSizing: 'border-box',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  flexShrink: 0,
-}
-
-/**
- * Sélecteur de collection + CRUD modal, destiné à la toolbar de la liste.
- */
-export function CollectionManager({
-  collections,
-  activeCollectionId,
-  isGuest = false,
-  isLoading = false,
-  checkedCount = 0,
-  onSelect,
-  onCreate,
-  onUpdate,
-  onDelete,
-}: CollectionManagerProps) {
-  const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null)
-  const [editing, setEditing] = useState<DialogueCollection | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<DialogueCollection | null>(
-    null
-  )
-
-  const activeCollection =
-    activeCollectionId == null
-      ? null
-      : collections.find((c) => c.id === activeCollectionId) ?? null
-
-  const closeForm = () => {
-    setModalMode(null)
-    setEditing(null)
-  }
-
-  return (
-    <div
-      data-testid="collection-manager"
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        // `flex-start`, pas `center` : le select et le bouton ont maintenant
-        // la même hauteur explicite (SELECT_ROW_HEIGHT), mais `center` les
-        // centrait quand même différemment l'un de l'autre (constaté : 3.75px
-        // d'écart vertical malgré des hauteurs identiques — un <label> et un
-        // <button> flex ne partagent pas le même calcul de hauteur
-        // hypothétique pré-alignement). Aligner les deux au même bord haut
-        // élimine le problème sans dépendre de ce calcul.
-        alignItems: 'flex-start',
-        gap: '0.35rem',
-        width: '100%',
-        minWidth: 0,
-      }}
-    >
-      <label
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.35rem',
-          flex: '1 1 10rem',
-          minWidth: 0,
-          fontSize: remSize('small'),
-          color: theme.text.secondary,
-        }}
-      >
-        <span style={{ flexShrink: 0, fontWeight: 600 }}>Collection</span>
-        <StyledSelect
-          data-testid="collection-filter-select"
-          aria-label="Filtrer par collection"
-          disabled={isLoading}
-          value={activeCollectionId ?? ''}
-          onChange={(e) => {
-            const value = e.target.value
-            if (!value) {
-              onSelect(null)
-              return
-            }
-            const next = collections.find((c) => c.id === value) ?? null
-            onSelect(next)
-          }}
-          style={{
-            width: '100%',
-            padding: '0 0.5rem',
-            border: `1px solid ${theme.input.border}`,
-            borderRadius: '6px',
-            backgroundColor: theme.input.background,
-            color: theme.input.color,
-            fontSize: remSize('small'),
-            // Hauteur explicite partagée avec le bouton « + » (SELECT_ROW_HEIGHT) :
-            // ne pas laisser chacun dériver sa propre hauteur de son propre
-            // padding/line-height, qui ne convergent jamais pile au pixel près
-            // entre un <select> et un <button> (voir le commentaire de la constante).
-            height: SELECT_ROW_HEIGHT,
-            boxSizing: 'border-box',
-          }}
-          wrapperStyle={{ flex: 1, minWidth: 0 }}
-        >
-          <option data-testid="collection-filter-all" value="">
-            Tous
-          </option>
-          {collections.map((collection) => (
-            <option
-              key={collection.id}
-              data-testid={`collection-select-${collection.id}`}
-              value={collection.id}
-            >
-              {collection.icon ? `${collection.icon} ` : ''}
-              {collection.name} ({collection.dialogue_ids.length})
-            </option>
-          ))}
-        </StyledSelect>
-      </label>
-
-      <button
-        type="button"
-        data-testid="collection-create-button"
-        onClick={() => {
-          setEditing(null)
-          setModalMode('create')
-        }}
-        disabled={isGuest}
-        title={
-          isGuest
-            ? 'Connectez-vous pour créer une collection'
-            : checkedCount > 0
-              ? `Créer une collection avec ${checkedCount} dialogue${checkedCount > 1 ? 's' : ''} sélectionné${checkedCount > 1 ? 's' : ''}`
-              : 'Nouvelle collection'
-        }
-        aria-label="Nouvelle collection"
-        style={{
-          // Action secondaire (créer une collection) : jamais le bleu plein
-          // réservé à l'action primaire de l'écran — juste l'état
-          // désactivé/actif du style par défaut, comme les autres boutons
-          // de la toolbar (Métadonnées, Annuler…).
-          ...iconButtonStyle,
-          cursor: isGuest ? 'not-allowed' : 'pointer',
-          opacity: isGuest ? 0.5 : 1,
-        }}
-      >
-        +
-      </button>
-
-      {!isGuest && activeCollection && (
-        <>
-          <button
-            type="button"
-            data-testid={`collection-edit-${activeCollection.id}`}
-            aria-label={`Modifier ${activeCollection.name}`}
-            title={`Modifier ${activeCollection.name}`}
-            onClick={() => {
-              setEditing(activeCollection)
-              setModalMode('edit')
-            }}
-            style={iconButtonStyle}
-          >
-            Modifier
-          </button>
-          <button
-            type="button"
-            data-testid={`collection-delete-${activeCollection.id}`}
-            aria-label={`Supprimer ${activeCollection.name}`}
-            title={`Supprimer ${activeCollection.name}`}
-            onClick={() => setPendingDelete(activeCollection)}
-            style={iconButtonStyle}
-          >
-            ×
-          </button>
-        </>
-      )}
-
-      {isLoading && (
-        <span
-          style={{
-            fontSize: remSize('small'),
-            color: theme.text.tertiary,
-          }}
-        >
-          Chargement…
-        </span>
-      )}
-
-      {modalMode && (
-        <CollectionFormDialog
-          mode={modalMode}
-          collection={modalMode === 'edit' ? editing : null}
-          onSubmit={(payload) =>
-            modalMode === 'edit' && editing ? onUpdate(editing.id, payload) : onCreate(payload)
-          }
-          onClose={closeForm}
-        />
-      )}
-
-      <CollectionDeleteDialog
-        collection={pendingDelete}
-        onConfirm={onDelete}
-        onClose={() => setPendingDelete(null)}
-      />
-    </div>
-  )
 }
 
 type CollectionPayload = {
@@ -295,8 +43,7 @@ export interface CollectionFormDialogProps {
 
 /**
  * Formulaire de collection (nom, description, icône) en fenêtre modale. ÉCHAP ou clic dehors
- * ferme ; le focus revient à l'élément qui l'a ouverte. Partagé par `CollectionManager` et le
- * menu Collection de l'Accueil des scènes.
+ * ferme ; le focus revient à l'élément qui l'a ouverte.
  */
 export function CollectionFormDialog({ mode, collection = null, onSubmit, onClose }: CollectionFormDialogProps) {
   // Lu au premier rendu : à la validation, `autoFocus` a déjà mis le focus dans le formulaire.

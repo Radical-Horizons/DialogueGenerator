@@ -6,7 +6,6 @@ import { act, renderHook } from '@testing-library/react'
 import { useDialogueLoader } from './useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import type { UnityDialogueListRef } from '../components/unityDialogues/UnityDialogueList'
 
 vi.mock('../api/unityDialogues', () => ({
   getUnityDialogue: vi.fn(),
@@ -44,11 +43,8 @@ describe('useDialogueLoader — fiche de scène', () => {
       return { success: true, filename: 'dial', titleChanged: true }
     })
     loaded({ saveDialogue: saveDialogue as unknown as SaveDialogue, hasUnsavedChanges: true })
-    const { result } = renderHook(() => useDialogueLoader(toast, null))
     const refresh = vi.fn()
-    ;(result.current.dialogueListRef as { current: UnityDialogueListRef | null }).current = {
-      refresh,
-    }
+    renderHook(() => useDialogueLoader(toast, null, { onDialogueListChanged: refresh }))
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100)
@@ -73,7 +69,7 @@ describe('useDialogueLoader — fiche de scène', () => {
   it('dialogue affiché supprimé : le graphe se vide et l’appelant est prévenu', () => {
     const onDeleted = vi.fn()
     loaded()
-    renderHook(() => useDialogueLoader(toast, null, onDeleted))
+    renderHook(() => useDialogueLoader(toast, null, { onActiveDialogueDeleted: onDeleted }))
 
     act(() => useGraphViewStore.getState().notifyDialogueDeleted('autre.json'))
     expect(onDeleted).not.toHaveBeenCalled()

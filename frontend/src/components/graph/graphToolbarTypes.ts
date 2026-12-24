@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 import type { graphToolbarChrome } from '../../theme/responsiveChrome'
 
 /** Tokens chrome toolbar confort ou narrow (Story 17.9). */
@@ -14,10 +14,9 @@ export interface GraphToolbarChromeStyles {
   effectiveButtonFontSizeRem: number
 }
 
-/** Slot titre / retour / sélecteur dialogue (Story 17.7). */
+/** Bloc titre : compteurs et undo/redo. */
 export interface GraphToolbarTitleBlockProps {
   isNarrowToolbar: boolean
-  headerSelector?: ReactNode
   chrome: GraphToolbarChromeTokens
   chromeStyles: GraphToolbarChromeStyles
   canEditGraph: boolean

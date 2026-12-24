@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { useGraphStore } from '../store/graphStore'
 
@@ -35,13 +36,6 @@ vi.mock('../utils/graphExport', () => ({
 vi.mock('../hooks/useKeyboardShortcuts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useKeyboardShortcuts')>()),
   useKeyboardShortcuts: () => undefined,
-}))
-
-vi.mock('../components/unityDialogues/UnityDialogueList', () => ({
-  UnityDialogueList: React.forwardRef(function UnityDialogueListMock(_props, ref) {
-    React.useImperativeHandle(ref, () => ({ refresh: () => undefined }))
-    return React.createElement('div', { 'data-testid': 'unity-dialogue-list' })
-  }),
 }))
 
 const { getUnityDialogueMock } = vi.hoisted(() => ({
@@ -87,7 +81,7 @@ function renderGraphEditor(props?: Partial<React.ComponentProps<typeof GraphEdit
     React.createElement(
       QueryClientProvider,
       { client: queryClient },
-      React.createElement(GraphEditor, props ?? {})
+      React.createElement(MemoryRouter, null, React.createElement(GraphEditor, props ?? {}))
     )
   )
 }
@@ -131,10 +125,7 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
       true
     )
 
-    renderGraphEditor({
-      mode: 'scene',
-      routeDialogueId: 'route%20dialogue.json',
-    })
+    renderGraphEditor({ routeDialogueId: 'route%20dialogue.json' })
 
     await waitFor(() => {
       expect(getUnityDialogueMock).toHaveBeenCalledWith('route dialogue.json')
@@ -173,10 +164,7 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
       true
     )
 
-    renderGraphEditor({
-      mode: 'scene',
-      routeDialogueId: 'route-dialogue',
-    })
+    renderGraphEditor({ routeDialogueId: 'route-dialogue' })
 
     await waitFor(() => {
       expect(loadDialogueByDocumentIdMock).toHaveBeenCalledWith('route-dialogue')
@@ -251,7 +239,8 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
       true
     )
 
-    renderGraphEditor()
+    const viewBar = document.body.appendChild(document.createElement('div'))
+    renderGraphEditor({ sceneViewBarSlot: viewBar })
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /actions/i }))
@@ -269,5 +258,6 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
 
     createElementSpy.mockRestore()
     vi.unstubAllGlobals()
+    viewBar.remove()
   })
 })

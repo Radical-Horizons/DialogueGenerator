@@ -3,9 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MainLayout } from './components/layout/MainLayout'
 import { LoginForm } from './components/auth/LoginForm'
-import { Dashboard } from './components/layout/Dashboard'
-import { DashboardRoute } from './components/layout/DashboardRoute'
 import { UsageDashboard } from './components/usage/UsageDashboard'
+import { RootRedirect } from './components/scene/shell/RootRedirect'
 import { SceneShell } from './components/scene/shell/SceneShell'
 import { SCENE_HOME_HREF } from './components/scene/shell/legacyRoutes'
 import { buildSceneHref } from './components/scene/shell/sceneRoute'
@@ -116,11 +115,7 @@ function AppRoutes() {
           path="/"
           element={
             <ProtectedRoute>
-              <DashboardRoute>
-                <MainLayout>
-                  <Dashboard />
-                </MainLayout>
-              </DashboardRoute>
+              <RootRedirect />
             </ProtectedRoute>
           }
         />

@@ -50,7 +50,6 @@ const DEFAULT_GAME_SYSTEMS_PREVIEW_STATE: PreviewGameSystemsState = {
 export interface DocumentSavedSignal {
   documentId: string
   revision: number
-  source: 'graph' | 'edition'
 }
 
 /**
@@ -133,8 +132,8 @@ export interface GraphViewState {
   edgeLabelEditRequest: { edgeId: string } | null
 
   /**
-   * Nœud à ouvrir directement en édition dans l'inspecteur, au lieu de la vue lecture
-   * (2e). Posé par la création manuelle : un nœud vide n'a rien à lire (Story 1.6 AC#2).
+   * Nœud dont le champ de réplique s'ouvre, dans la carte ou le bloc du Script (« Éditer »,
+   * création manuelle, demandes du popover Santé).
    */
   nodeEditRequest: string | null
 
@@ -170,8 +169,7 @@ export interface GraphViewState {
   // --- Emplacement à écrire ---
   /**
    * « Générer nœud », CTRL+G, « Générer » d'un menu (story 20.11 lot D) : emplacement demandé.
-   * Servi par `GraphEditor` : dans la scène, l'emplacement s'ouvre sur la carte ; dans la section
-   * Graphe de `/`, la vue Graphe de la même scène s'ouvre avec lui.
+   * Servi par `GraphEditor` : l'emplacement s'ouvre sur la carte.
    */
   writeSlotRequest: WriteSlotRequest | null
 
@@ -188,10 +186,7 @@ export interface GraphViewState {
   // --- Dialogue deleted notification ---
   dialogueDeleted: string | null
 
-  /**
-   * Dernier enregistrement d'un document par le graphe ou par la section Éditer :
-   * l'autre vue recharge sa copie (ou prévient si elle a une saisie en cours).
-   */
+  /** Dernier enregistrement d'un document : le classeur et ses versions se relisent. */
   documentSaved: DocumentSavedSignal | null
 
   /** Le graphe n'a pas pu quitter ce dialogue : l'URL doit revenir dessus. */

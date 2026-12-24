@@ -1,7 +1,6 @@
 /**
  * Composant Header avec authentification et barre de recherche.
  */
-import { useState, useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
@@ -10,30 +9,10 @@ import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { settingsHref } from '../settings/settingsModel'
 import { useOpenSettings } from '../../hooks/useOpenSettings'
 import { AccountMenu } from './AccountMenu'
-import { UnityBatchExportActionsMenuItems } from '../unityDialogues/UnityBatchExportActionsMenuItems'
-import { useUnityBatchExportMenuStore } from '../../store/unityBatchExportMenuStore'
 import { theme } from '../../theme'
-import {
-  redesignAccent,
-  redesignDisclosureArrow,
-  redesignFont,
-  redesignShadow,
-  redesignText,
-} from '../../theme/redesignTokens'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
-import type { CenterPanelTab } from '../../store/uiLayoutStore'
+import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { formatShortcut } from '../../utils/platformShortcut'
-
-/**
- * Sections de la barre supérieure. L'ancienne page Générer n'y est plus (story 20.11, lot D) :
- * on génère dans la scène. Éditer et Graphe n'y sont qu'avec le réglage « Ancien éditeur »
- * (story 20.15).
- */
-const SECTION_NAV_ITEMS: ReadonlyArray<{ id: CenterPanelTab; label: string }> = [
-  { id: 'edition', label: 'Éditer' },
-  { id: 'graph', label: 'Graphe' },
-]
 
 /**
  * Libellé de la barre supérieure (écran 1c) : mono, capitales, sans contour.
@@ -61,45 +40,19 @@ const headerMonoLinkStyle: CSSProperties = {
 }
 
 export function Header() {
-  const writingMode = useUiLayoutStore((s) => s.writingMode)
-  const centerPanelTab = useUiLayoutStore((s) => s.centerPanelTab)
-  const setCenterPanelTab = useUiLayoutStore((s) => s.setCenterPanelTab)
-  // Sections Éditer · Graphe : seulement avec le réglage « Ancien éditeur » (story 20.15).
-  const legacyEditor = useUiLayoutStore((s) => s.legacyInspector)
   const { user, isAuthenticated } = useAuthStore()
   const commandPalette = useCommandPalette()
-  const unityBatchExportMenu = useUnityBatchExportMenuStore((s) => s.menu)
-  
   const { openSettings } = useOpenSettings()
   // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
   const canOpenSettings = Boolean(isAuthenticated && user && user.role !== 'guest')
-  const [isActionsDropdownOpen, setIsActionsDropdownOpen] = useState(false)
-  const actionsDropdownRef = useRef<HTMLDivElement>(null)
-
-  // Fermer les dropdowns quand on clique ailleurs
-  useEffect(() => {
-    const handleClickOutside = (event: Event) => {
-      const t = event.target as Node
-      if (actionsDropdownRef.current && !actionsDropdownRef.current.contains(t)) {
-        setIsActionsDropdownOpen(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside)
-    document.addEventListener('pointerdown', handleClickOutside)
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('pointerdown', handleClickOutside)
-    }
-  }, [])
-
-  const handleSearchClick = () => {
-    commandPalette.open()
-  }
-
-  // Story 20.27 : les réglages sont l'écran `/reglages` ; le graphe ouvert s'enregistre avant.
   useKeyboardShortcuts(
     [
+      {
+        key: 'ctrl+k',
+        handler: () => commandPalette.open(),
+        description: 'Ouvrir la palette de commandes',
+        enabled: isAuthenticated,
+      },
       {
         key: 'ctrl+,',
         handler: openSettings,
@@ -107,7 +60,7 @@ export function Header() {
         enabled: canOpenSettings,
       },
     ],
-    [canOpenSettings, openSettings]
+    [canOpenSettings, openSettings, isAuthenticated, commandPalette]
   )
 
   return (
@@ -126,11 +79,8 @@ export function Header() {
       width: '100%',
       boxSizing: 'border-box',
     }}>
-      {/* Section gauche : Titre + navigation.
-          `flex: 1` valait `flex: 1 1 0%` : l'espace se repartissait 50/50 avec le
-          bloc droit sans regarder le contenu, et la navigation debordait sur la
-          recherche. Base `auto` + `wrap` : elle prend ce qu'il lui faut, et passe
-          a la ligne plutot que de chevaucher. */}
+      {/* Base `auto` + `wrap` : le bloc prend ce qu'il lui faut et passe a la ligne plutot que
+          de chevaucher la recherche. */}
       <div
         style={{
           flex: '0 1 auto',
@@ -194,67 +144,15 @@ export function Header() {
             flexShrink: 0,
           }}
         />
-
-        {/* Écran 1c : la navigation applicative suit le logo dans la barre
-            supérieure. La section active est soulignée à l'accent, pas encadrée.
-            2c : elle s'efface avec le reste du chrome — on écrit, on ne navigue pas. */}
-        {isAuthenticated && !writingMode && legacyEditor && (
-          <nav
-            data-testid="header-section-nav"
-            aria-label="Sections"
-            style={{ display: 'flex', gap: 20, flexShrink: 0, marginLeft: 4 }}
-          >
-            {SECTION_NAV_ITEMS.map((item) => {
-              const active = centerPanelTab === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-testid={`header-section-${item.id}`}
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => setCenterPanelTab(item.id)}
-                  style={{
-                    border: 'none',
-                    background: 'none',
-                    padding: 0,
-                    // FR119 : cible tactile conservée malgré le libellé nu.
-                    minHeight: TOUCH_TARGET_MIN_PX,
-                    minWidth: TOUCH_TARGET_MIN_PX,
-                    boxSizing: 'border-box',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    fontSize: '13px',
-                    color: active ? theme.text.primary : redesignText.secondary,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {/* Le filet appartient au mot, pas à la cible tactile : posé sur
-                      le bouton (44 px de haut), il se dessinait bien en dessous du
-                      texte et débordait de chaque côté. */}
-                  <span
-                    style={{
-                      paddingBottom: 2,
-                      boxShadow: active ? `inset 0 -1px 0 ${redesignAccent.base}` : 'none',
-                    }}
-                  >
-                    {item.label}
-                  </span>
-                </button>
-              )
-            })}
-          </nav>
-        )}
       </div>
       
       {/* Recherche : alignée à droite avec Réglages / avatar (écran 1c). */}
-      {isAuthenticated && !writingMode && (
+      {isAuthenticated && (
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
           {/* Écran 1c : la recherche est un libellé mono, pas un champ. */}
           <button
             type="button"
-            onClick={handleSearchClick}
+            onClick={() => commandPalette.open()}
             aria-label="Rechercher une action, un personnage, un lieu"
             style={{
               display: 'flex',
@@ -286,44 +184,9 @@ export function Header() {
         </div>
       )}
       
-      {/* 2c : le chrome applicatif s'efface — il ne reste que le repère de scène
-          et le rappel du mode, cliquable pour en sortir. */}
-      {writingMode && (
-        <div
-          data-testid="header-writing-mode"
-          style={{
-            marginLeft: 'auto',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.9rem',
-            minWidth: 0,
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => useUiLayoutStore.getState().setWritingMode(false)}
-            title="Quitter le mode écriture"
-            style={{
-              border: 'none',
-              background: 'none',
-              padding: 0,
-              cursor: 'pointer',
-              fontFamily: redesignFont.mono,
-              fontSize: '10px',
-              letterSpacing: '0.06em',
-              color: redesignText.label,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            MODE ÉCRITURE · CTRL+\ POUR SORTIR
-          </button>
-        </div>
-      )}
-
-      {/* Section droite : Reglages, Actions, Utilisateur.
-          Meme correctif que le bloc gauche : base `auto`, sinon le contenu deborde
-          par-dessus la navigation en dessous de ~400 px. */}
-      <div style={{ flex: '1 1 auto', display: writingMode ? 'none' : 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
+      {/* Section droite : Reglages, Utilisateur. Base `auto`, sinon le contenu deborde par-dessus
+          le titre en dessous de ~400 px. */}
+      <div style={{ flex: '1 1 auto', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
         {canOpenSettings && (
           <Link
             to={settingsHref()}
@@ -340,60 +203,6 @@ export function Header() {
             Réglages
           </Link>
         )}
-        {/* Actions uniquement s'il y a des exports batch à proposer */}
-        {isAuthenticated && user && user.role !== 'guest' && unityBatchExportMenu && (
-          <div
-            ref={actionsDropdownRef}
-            style={{
-              position: 'relative',
-              display: 'inline-block',
-            }}
-          >
-            <button
-              data-testid="header-actions-dropdown"
-              onClick={(e) => {
-                e.stopPropagation()
-                setIsActionsDropdownOpen(!isActionsDropdownOpen)
-              }}
-              style={{ ...headerMonoLinkStyle, gap: '0.3rem' }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = theme.text.secondary
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = redesignText.label
-              }}
-            >
-              Actions
-              <span
-                aria-hidden
-                style={{ fontSize: redesignDisclosureArrow.solid, lineHeight: 1 }}
-              >
-                ▼
-              </span>
-            </button>
-            {isActionsDropdownOpen && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 0.25rem)',
-                  right: 0,
-                  backgroundColor: theme.background.panel,
-                  border: `1px solid ${theme.border.primary}`,
-                  borderRadius: '4px',
-                  boxShadow: `0 4px 12px ${redesignShadow.a30}`,
-                  zIndex: 1000,
-                  minWidth: '220px',
-                }}
-              >
-                <UnityBatchExportActionsMenuItems
-                  batch={unityBatchExportMenu}
-                  onClose={() => setIsActionsDropdownOpen(false)}
-                />
-              </div>
-            )}
-          </div>
-        )}
-        
         <AccountMenu />
       </div>
     </header>

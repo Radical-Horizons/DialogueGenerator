@@ -1,8 +1,7 @@
 /**
  * Fenêtres des gestes de lot (story 20.26 lot C) : options d'export, options de téléchargement,
  * aperçu de l'export, rapport de validation, journal d'export, progression de l'export, schéma
- * d'un dialogue. Une seule copie pour la liste de la section Éditer et l'Accueil des scènes,
- * pilotée par `useDialogueBatchActions`.
+ * d'un dialogue. Pilotées par `useDialogueBatchActions`.
  */
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { theme } from '../../theme'

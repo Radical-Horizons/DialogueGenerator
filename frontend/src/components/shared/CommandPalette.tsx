@@ -1,5 +1,5 @@
 /**
- * Palette de commandes avec recherche globale (Ctrl+K ou /).
+ * Palette de commandes avec recherche globale (Ctrl+K).
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
