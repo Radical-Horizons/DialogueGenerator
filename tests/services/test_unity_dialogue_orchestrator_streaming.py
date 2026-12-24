@@ -3,9 +3,8 @@
 import pytest
 from unittest.mock import Mock, AsyncMock, patch, MagicMock
 from services.unity_dialogue_generation_service import TRUNCATED_ANSWER_MESSAGE, UNUSABLE_ANSWER_MESSAGE
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator, GenerationEvent
+from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 from api.schemas.dialogue import GenerateUnityDialogueRequest, ContextSelection
-from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse, UnityDialogueNodeContent
 from core.llm.openai.stream_parser import StreamChunk
 
 
@@ -85,7 +84,6 @@ def mock_llm_client_with_streaming():
     # Ajouter la méthode generate_variants_streaming
     async def mock_streaming(prompt, k=1, response_model=None, **kwargs):
         # Simuler des chunks streaming
-        from core.llm.openai.stream_parser import StreamChunk
         
         # Chunks de texte
         yield StreamChunk(
@@ -168,7 +166,6 @@ async def test_orchestrator_uses_native_streaming_when_available(orchestrator, s
     
     # Ajouter generate_variants_streaming
     async def mock_streaming(prompt, k=1, response_model=None, **kwargs):
-        from core.llm.openai.stream_parser import StreamChunk
         yield StreamChunk(
             event_type="response.output_text.delta",
             data={"text": "Test", "type": "text"},
@@ -318,7 +315,6 @@ async def test_orchestrator_streaming_with_function_call_chunks(orchestrator, sa
     mock_llm_client.reasoning_trace = None
     
     async def mock_streaming(prompt, k=1, response_model=None, **kwargs):
-        from core.llm.openai.stream_parser import StreamChunk
         
         # Chunks de function call
         yield StreamChunk(
@@ -409,7 +405,6 @@ async def test_orchestrator_streaming_cancellation(orchestrator, sample_request_
     mock_llm_client.top_p = None
     
     async def mock_streaming(prompt, k=1, response_model=None, **kwargs):
-        from core.llm.openai.stream_parser import StreamChunk
         yield StreamChunk(
             event_type="response.output_text.delta",
             data={"text": "Chunk 1", "type": "text"},

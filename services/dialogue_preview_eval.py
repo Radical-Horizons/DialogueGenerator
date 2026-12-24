@@ -6,7 +6,7 @@ Alignée sur ``frontend/src/utils/visibilityConditions.ts`` et les schémas Pyda
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, Mapping, Union
+from typing import Any, Mapping, Union
 
 from api.schemas.visibility_conditions import (
     ComparisonOperator,

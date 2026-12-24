@@ -11,7 +11,7 @@ from api.dependencies import get_export_log_service, get_request_id
 from api.exceptions import InternalServerException
 from api.routers.auth import get_current_user
 from api.schemas.export_log import ExportLogEntryResponse, ExportLogsResponse
-from services.export_log_service import ExportLogService, ExportStatus
+from services.export_log_service import ExportLogService
 
 logger = logging.getLogger(__name__)
 

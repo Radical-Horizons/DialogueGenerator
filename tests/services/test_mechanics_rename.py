@@ -19,7 +19,6 @@ from services.document_persistence_service import (
     PersistedEditJournal,
 )
 from services.mechanics_rename import (
-    CatalogName,
     MechanicRenameSourceError,
     MechanicsRenameService,
     MechanicTargetNotInCatalogError,

@@ -188,7 +188,7 @@ class GraphConversionService:
             logger.error(f"Erreur de parsing JSON: {e}")
             raise ValueError(f"JSON invalide: {e}")
         except Exception as e:
-            logger.exception(f"Erreur lors de la conversion Unity → ReactFlow")
+            logger.exception("Erreur lors de la conversion Unity → ReactFlow")
             raise ValueError(f"Erreur de conversion: {e}")
     
     @staticmethod
@@ -396,7 +396,7 @@ class GraphConversionService:
             return json_content
             
         except Exception as e:
-            logger.exception(f"Erreur lors de la conversion ReactFlow → Unity")
+            logger.exception("Erreur lors de la conversion ReactFlow → Unity")
             raise ValueError(f"Erreur de conversion: {e}")
 
     @staticmethod

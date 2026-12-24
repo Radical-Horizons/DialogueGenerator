@@ -1,8 +1,6 @@
 """Service pour valider la qualité narrative des dialogues générés."""
 import logging
-from typing import List, Dict, Any, Optional
-from collections import Counter
-import re
+from typing import List
 
 # Interaction et DialogueLineElement supprimés - système obsolète
 # Ce service est obsolète et doit être migré pour utiliser Unity JSON si nécessaire

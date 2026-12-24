@@ -6,21 +6,16 @@ pour récupérer les données et les stocker dans le cache local.
 import json
 import logging
 import re
-from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any
 
 # Ajouter le répertoire parent au path pour les imports
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from services.notion_import_service import (
-    NotionImportService,
-    VOCABULARY_DATA_SOURCE_ID,
-    DIALOGUE_GUIDE_PAGE_ID,
-    NARRATIVE_GUIDE_PAGE_ID
+    NotionImportService
 )
-from api.utils.notion_cache import get_notion_cache
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

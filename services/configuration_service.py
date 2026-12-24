@@ -102,7 +102,7 @@ class ConfigurationService:
         
         # If app_config.json doesn't exist, try to migrate from ui_settings.json
         if UI_SETTINGS_FILE_LEGACY.exists():
-            logger.info(f"Migrating from legacy ui_settings.json to app_config.json")
+            logger.info("Migrating from legacy ui_settings.json to app_config.json")
             legacy_config = self._load_json_file(UI_SETTINGS_FILE_LEGACY, default={})
             
             # Extract only the unity_dialogues_path from legacy config
@@ -114,7 +114,7 @@ class ConfigurationService:
             # Save the migrated config
             if migrated_config:
                 self._save_json_file(APP_CONFIG_FILE, migrated_config)
-                logger.info(f"Created app_config.json with migrated settings")
+                logger.info("Created app_config.json with migrated settings")
             
             return migrated_config
         

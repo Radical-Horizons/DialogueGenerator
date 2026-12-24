@@ -1,7 +1,6 @@
 """Tests pour la logique de retry."""
 import os
 import pytest
-import asyncio
 from unittest.mock import patch, AsyncMock
 from openai import APIConnectionError, APIStatusError, RateLimitError, APITimeoutError
 import httpx

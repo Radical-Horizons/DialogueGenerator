@@ -5,7 +5,6 @@ permettant une meilleure gestion du cycle de vie et facilitant les tests.
 """
 import functools
 import logging
-import os
 import threading
 from pathlib import Path
 from typing import Callable, Dict, Optional, TYPE_CHECKING, TypeVar

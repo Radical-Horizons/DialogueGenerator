@@ -1,7 +1,7 @@
 """Tests pour le service ElementLinker."""
 import pytest
 from services.element_linker import ElementLinker
-from services.element_repository import ElementRepository, ElementCategory
+from services.element_repository import ElementRepository
 from services.element_resolver import ElementResolver
 from services.gdd_loader import GDDData
 

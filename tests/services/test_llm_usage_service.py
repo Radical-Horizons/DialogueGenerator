@@ -1,7 +1,7 @@
 """Tests pour le service de tracking d'utilisation LLM."""
 import pytest
 from datetime import date, datetime, timedelta, UTC
-from unittest.mock import Mock, MagicMock
+from unittest.mock import Mock
 from services.llm_usage_service import LLMUsageService
 from services.llm_pricing_service import LLMPricingService
 from models.llm_usage import LLMUsageRecord

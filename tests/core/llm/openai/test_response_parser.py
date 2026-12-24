@@ -1,8 +1,7 @@
 """Tests unitaires pour OpenAIResponseParser."""
 
-import pytest
 from unittest.mock import MagicMock
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 from core.llm.openai.response_parser import OpenAIResponseParser
 
 

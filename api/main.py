@@ -22,8 +22,7 @@ from api.middleware import (
 from api.middleware.billable_user_context import BillableUserContextMiddleware
 from api.middleware.cost_governance import CostGovernanceMiddleware
 from api.authz import deny_guest_by_default, require_admin_user
-from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE, ValidationException
-from api.dependencies import get_request_id
+from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE
 from api.config.security_config import get_security_config
 from services.scene_backup_scheduler import run_scene_backups
 from services.scene_backup_service import SceneBackupService
@@ -421,7 +420,6 @@ app.add_middleware(BillableUserContextMiddleware)
 # Aucune réponse de l'API n'est gardée en cache, sauf les URL versionnées (images GDD)
 if not is_production_env:
     from starlette.middleware.base import BaseHTTPMiddleware
-    from starlette.responses import Response
     
     class DevNoCacheMiddleware(BaseHTTPMiddleware):
         """Middleware qui désactive le cache en développement pour garantir le rafraîchissement."""

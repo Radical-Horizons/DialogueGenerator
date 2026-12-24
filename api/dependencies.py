@@ -6,8 +6,6 @@ Les singletons globaux ont été supprimés pour unifier le système d'injection
 import asyncio
 import logging
 import os
-import sys
-import json
 from pathlib import Path
 from typing import Annotated, AsyncIterator, Optional
 
@@ -38,7 +36,6 @@ from services.narrative_guides_service import NarrativeGuidesService
 from services.notion_import_service import NotionImportService
 from services.context_rule_service import ContextRuleService
 from services.context_dropping_rules_service import ContextDroppingRulesService
-from services.prompt_enricher import PromptEnricher
 from services.skill_catalog_service import SkillCatalogService
 from api.services.batch_validation_job_manager import BatchValidationJobManager
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager
@@ -70,7 +67,7 @@ from services.dialogue_metadata_service import DialogueMetadataService
 from services.audit_log_service import AuditLogService
 from services.gdd_system_pages import GddSystemPagesReader
 from services.gdd_passage_selector import GddPassageSelector, create_selection_client
-from constants import FilePaths, Defaults
+from constants import FilePaths
 
 logger = logging.getLogger(__name__)
 

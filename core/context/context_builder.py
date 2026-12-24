@@ -9,7 +9,6 @@ from typing import List, Optional, Dict, Any, TYPE_CHECKING
 import time
 
 if TYPE_CHECKING:
-    import xml.etree.ElementTree as ET
     from models.prompt_structure import PromptStructure
     from services.gdd_loader import GDDLoader, GDDData
     from services.element_repository import ElementRepository
@@ -48,8 +47,6 @@ _EVENT_LOOP_WARNING_INTERVAL_SECONDS = 5.0
 _last_event_loop_warning_time: Dict[str, float] = {}
 
 from services.context_construction_service import (
-    ElementBuildResult,
-    CategoryBuildResult,
     ContextBuildResult
 )
 
@@ -1039,7 +1036,7 @@ if __name__ == '__main__':
     # ... (autres prints de test)
 
     if cb.vision_data:
-        print(f"\n--- Vision Data ---")
+        print("\n--- Vision Data ---")
         print(f"  Clés dans Vision: {list(cb.vision_data.keys())}")
 
     if tiktoken and cb.characters and cb.locations:

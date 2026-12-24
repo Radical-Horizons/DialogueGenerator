@@ -1,8 +1,7 @@
 """Service pour valider que context_config.json ne référence que des champs existants."""
 import logging
-from typing import Dict, List, Set, Optional, Any, Tuple
+from typing import Dict, List, Optional, Any
 from dataclasses import dataclass
-from pathlib import Path
 
 from services.context_field_detector import ContextFieldDetector, FieldInfo
 from core.context.context_builder import ContextBuilder
@@ -308,7 +307,7 @@ class ContextFieldValidator:
                 total_errors += errors
                 total_warnings += warnings
         
-        report_lines.append(f"\n=== RÉSUMÉ ===")
+        report_lines.append("\n=== RÉSUMÉ ===")
         report_lines.append(f"Erreurs critiques: {total_errors}")
         report_lines.append(f"Avertissements: {total_warnings}")
         

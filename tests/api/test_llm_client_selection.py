@@ -13,9 +13,7 @@ from core.llm.openai.client import OpenAIClient
 def client_with_real_config():
     """Fixture avec configuration réelle pour tester la sélection du client."""
     from api.dependencies import (
-        get_dialogue_generation_service,
-# get_interaction_service supprimé - système obsolète
-        get_config_service
+        get_dialogue_generation_service
     )
     from services.dialogue_generation_service import DialogueGenerationService
     # InteractionService supprimé - système obsolète

@@ -1,7 +1,7 @@
 """Tests pour les endpoints de contexte GDD."""
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock
 from core.context.context_builder import ContextBuilder
 
 
@@ -69,7 +69,7 @@ def mock_context_builder():
 def client(monkeypatch, mock_context_builder):
     """Fixture pour créer un client de test avec mocks."""
     from api.main import app
-    from api.dependencies import get_context_builder, get_linked_selector_service
+    from api.dependencies import get_context_builder
     
     app.dependency_overrides[get_context_builder] = lambda: mock_context_builder
     

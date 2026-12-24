@@ -1,7 +1,7 @@
 """Tests pour la structure JSON du prompt."""
 import pytest
 from core.context.context_builder import ContextBuilder
-from models.prompt_structure import PromptStructure, PromptSection, ContextCategory, ContextItem
+from models.prompt_structure import PromptStructure
 
 
 @pytest.fixture

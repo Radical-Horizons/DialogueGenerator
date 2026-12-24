@@ -4,8 +4,6 @@ import pytest
 from unittest.mock import patch, MagicMock
 from factories.llm_factory import LLMClientFactory
 from core.llm.llm_client import DummyLLMClient
-from core.llm.openai.client import OpenAIClient
-from core.llm.mistral_client import MistralClient
 
 
 class TestLLMClientFactory:

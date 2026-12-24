@@ -1,7 +1,7 @@
 """Test d'intégration pour vérifier l'absence de doublons dans les prompts générés."""
 import pytest
 import re
-from typing import Dict, List, Set
+from typing import Dict, List
 from collections import Counter
 
 

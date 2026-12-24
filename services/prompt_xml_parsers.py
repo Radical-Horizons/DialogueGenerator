@@ -5,7 +5,6 @@ et peuvent être réutilisées par PromptEngine et PromptBuilder.
 """
 import logging
 import xml.etree.ElementTree as ET
-from typing import Optional
 
 from utils.xml_utils import clean_xml_text
 

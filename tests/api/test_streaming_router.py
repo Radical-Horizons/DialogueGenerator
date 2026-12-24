@@ -3,7 +3,7 @@ import pytest
 import json
 from pathlib import Path
 from fastapi.testclient import TestClient
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import patch, MagicMock
 
 from api.exceptions import AllLLMProvidersUnavailableError, ValidationException
 from api.main import app

@@ -1,5 +1,4 @@
 """Configuration pour la validation des exports Unity."""
-import os
 import logging
 import sys
 from typing import Tuple

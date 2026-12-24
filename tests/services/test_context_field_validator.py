@@ -3,7 +3,6 @@ import pytest
 from unittest.mock import MagicMock
 from services.context_field_validator import (
     ContextFieldValidator,
-    ValidationIssue,
     ValidationResult
 )
 from services.context_field_detector import FieldInfo

@@ -12,7 +12,7 @@ from services.gdd_category_entity_lookup import _find_shard_dir
 from services.gdd_loader import GDDLoader
 from services.gdd_name_resolver import GddNameResolver
 from services.gdd_notion_sync_mapper import extract_page_title
-from services.gdd_notion_sync_utils import category_stem_to_list_category_key, normalize_notion_id
+from services.gdd_notion_sync_utils import category_stem_to_list_category_key
 from services.gdd_shard_filenames import (
     build_gdd_shard_filename,
     notion_page_id_from_shard_stem,

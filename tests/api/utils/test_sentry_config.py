@@ -1,5 +1,4 @@
 """Tests pour la configuration Sentry."""
-import pytest
 from unittest.mock import patch, MagicMock
 from api.utils.sentry_config import init_sentry, filter_sensitive_data, capture_exception
 
