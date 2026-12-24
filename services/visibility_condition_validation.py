@@ -5,7 +5,7 @@ Couche pure + service injectable ; les routers restent minces.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, MutableMapping, Union
+from typing import Any, Mapping, MutableMapping, Union
 
 from api.schemas.visibility_conditions import (
     FlagBoolCondition,

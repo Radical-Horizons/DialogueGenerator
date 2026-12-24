@@ -1,5 +1,4 @@
 """Tests pour le middleware de logging context."""
-import pytest
 import logging
 from unittest.mock import MagicMock
 from fastapi import Request

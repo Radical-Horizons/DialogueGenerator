@@ -7,7 +7,7 @@ La CI est déclenchée sur **pull request** vers `main` ou `dev`, sur **push** v
 - **Fichier** : `.github/workflows/ci.yml`
 - **Jobs** :
   - **Frontend lint (ESLint)** : Node 24, `npm ci` puis `npm run lint` — baseline **zéro erreur**
-  - **Backend** : Python 3.11, `pip install -r requirements.txt`, pytest
+  - **Backend** : Python 3.11, `pip install -r requirements-dev.lock`, `ruff check` (bloquant), `pip-audit` (informatif), pytest
   - **Frontend** : Node 24, `npm ci` puis Vitest
   - **PWA** : build Vite + smoke Playwright (`npm run test:e2e:pwa`)
 
@@ -73,9 +73,12 @@ Valeurs factices pour exécuter les tests sans secrets :
 
 Pas de secrets GitHub requis pour cette CI. **Aucune clé API payante** (Anthropic, etc.) n’est consommée en CI.
 
-## Dépendances épinglées (compat TestClient)
+## Dépendances Python verrouillées
 
-`requirements.txt` borne **Starlette** (`starlette>=0.40.0,<0.51.0`) et **FastAPI** (`<0.129.0`) pour rester compatible avec `starlette.testclient.TestClient` utilisé par pytest.
+La CI, `npm run setup` et le déploiement installent des versions exactes, vérifiées par empreinte :
+`requirements-dev.lock` (tests) et `requirements.lock` (production). Seuls `requirements.txt` et
+`requirements-dev.txt` s'écrivent à la main ; après un changement, `npm run deps:lock` (demande `uv`).
+`npm run deps:lock -- --upgrade` monte toutes les versions permises : à faire dans une PR à part.
 
 ## Health check
 

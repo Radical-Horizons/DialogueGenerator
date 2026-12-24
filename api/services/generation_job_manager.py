@@ -213,7 +213,7 @@ class GenerationJobManager:
         # Calculer durée de génération (fix: gestion erreur format date - Issue #7)
         try:
             created_at = datetime.fromisoformat(job['created_at'])
-        except (ValueError, TypeError) as e:
+        except (ValueError, TypeError):
             logger.warning(f"Invalid date format for job {job_id}: {job.get('created_at')}, using current time", extra={'job_id': job_id})
             created_at = datetime.now(timezone.utc)
         
@@ -257,7 +257,7 @@ class GenerationJobManager:
         """Vérifie si un job a expiré."""
         try:
             expires_at = datetime.fromisoformat(job['expires_at'])
-        except (ValueError, TypeError) as e:
+        except (ValueError, TypeError):
             logger.warning(f"Invalid expires_at format for job {job.get('job_id', 'unknown')}, considering expired")
             return True  # Considérer comme expiré si format invalide
         return datetime.now(timezone.utc) > expires_at

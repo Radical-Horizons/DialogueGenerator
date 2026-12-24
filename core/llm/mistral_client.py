@@ -15,7 +15,7 @@ try:
     from mistralai.client.models import ChatCompletionResponse
 except ImportError:
     from mistralai import Mistral
-    from mistralai.models import SDKError, ChatCompletionResponse
+    from mistralai.models import ChatCompletionResponse, SDKError  # noqa: F401  (repris par les tests)
 
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
@@ -310,7 +310,7 @@ class MistralClient(ILLMClient):
                         )
                         logger.error(error_msg)
                         generated_results.append(f"Erreur: {error_msg}")
-                        error_message = f"Structured output not supported: model returned text instead of tool_calls"
+                        error_message = "Structured output not supported: model returned text instead of tool_calls"
                         success = False
 
                     elif response.choices and response.choices[0].message.content:

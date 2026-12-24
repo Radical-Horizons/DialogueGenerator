@@ -2,7 +2,7 @@
 import asyncio
 import logging
 from typing import Annotated, Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from api.authz import require_admin_user
 from api.routers.auth import get_current_user
@@ -23,16 +23,11 @@ from api.schemas.config import (
     ContextPreviewRequest,
     ContextPreviewResponse,
     DefaultFieldConfigResponse,
-    SceneInstructionTemplate,
-    SceneInstructionTemplatesResponse,
-    AuthorProfileTemplate,
-    AuthorProfileTemplatesResponse,
     TemplateFilePathsResponse,
 )
 from services.configuration_service import ConfigurationService, CONFIG_DIR
 from services.context_field_detector import ContextFieldDetector, FieldInfo as DetectorFieldInfo
 from services.field_suggestion_service import FieldSuggestionService
-from services.context_organizer import ContextOrganizer
 from api.utils.context_field_cache import get_context_field_cache
 from core.context.context_builder import ContextBuilder
 from services.llm_pricing_service import LLMPricingService

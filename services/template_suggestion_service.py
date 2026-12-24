@@ -192,7 +192,6 @@ class TemplateSuggestionService:
             template_service.list_templates(),
             current_user,
         )
-        visible_ids = {item.id for item in visible}
 
         pending: list[_RankedItem] = []
         for template in visible:

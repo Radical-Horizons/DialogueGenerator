@@ -6,7 +6,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from jose import JWTError, jwt
+import jwt
 
 from api.config.security_config import get_security_config
 from api.services.auth_service import AuthService
@@ -74,7 +74,7 @@ def verify_sse_job_token(
             secret_key,
             algorithms=[ALGORITHM],
         )
-    except JWTError as e:
+    except jwt.InvalidTokenError as e:
         logger.debug("SSE token invalide: %s", e)
         return None
     if payload.get("typ") != SSE_TOKEN_TYPE or "exp" not in payload:

@@ -1,4 +1,3 @@
-import pytest
 
 # Import du service
 try:

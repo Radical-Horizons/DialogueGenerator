@@ -6,7 +6,7 @@ et le parser en structures Python (dict/list).
 import json
 import re
 import logging
-from typing import Any, Optional, Dict, List
+from typing import Optional, Dict, List
 
 logger = logging.getLogger(__name__)
 

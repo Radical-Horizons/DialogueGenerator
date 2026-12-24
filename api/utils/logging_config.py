@@ -4,7 +4,6 @@ import sys
 import logging
 import json
 from typing import Any, Dict
-from pathlib import Path
 
 from api.utils.timestamps import utc_now_iso
 from constants import current_environment, is_production_environment

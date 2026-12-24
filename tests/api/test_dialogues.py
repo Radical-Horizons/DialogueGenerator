@@ -26,7 +26,6 @@ from unittest.mock import MagicMock, AsyncMock
 from api.main import app
 from services.dialogue_generation_service import DialogueGenerationService
 # InteractionService et Interaction supprimés - système obsolète
-from models.dialogue_structure.dialogue_elements import DialogueLineElement
 
 
 @pytest.fixture
@@ -238,7 +237,6 @@ class TestGenerateUnityDialogue:
     async def test_generate_unity_dialogue_success(self, client, mock_dialogue_service, monkeypatch):
         """Test de génération Unity dialogue avec succès."""
         from api.schemas.dialogue import GenerateUnityDialogueResponse
-        from unittest.mock import AsyncMock
         import json
         
         # Mock UnityDialogueOrchestrator qui est utilisé dans le router

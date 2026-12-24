@@ -1,5 +1,4 @@
 """Tests pour les endpoints de validation du graphe."""
-import pytest
 from fastapi.testclient import TestClient
 from api.main import app
 

@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 
 from api.main import app
 from api.dependencies import get_config_service
-from api.exceptions import NotFoundException, ValidationException
 
 
 @pytest.fixture

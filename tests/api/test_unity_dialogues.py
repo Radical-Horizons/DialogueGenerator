@@ -3,12 +3,10 @@ import json
 import pytest
 from pathlib import Path
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, patch
-from datetime import datetime
+from unittest.mock import MagicMock
 
 from api.main import app
 from api.dependencies import get_config_service
-from api.exceptions import ValidationException, NotFoundException, InternalServerException
 
 
 @pytest.fixture

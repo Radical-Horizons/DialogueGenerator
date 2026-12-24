@@ -1,4 +1,3 @@
-import pytest
 from models.dialogue_structure.dialogue_elements import (
     DialogueLineElement, PlayerChoiceOption, PlayerChoicesBlockElement, CommandElement
 )

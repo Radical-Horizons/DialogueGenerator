@@ -10,7 +10,6 @@ from typing import Any, Dict, List, Optional, Set
 
 from services.gdd_loader import GDDLoader
 from services.gdd_shard_filenames import build_gdd_shard_filename
-from services.gdd_notion_sync_utils import normalize_notion_id
 
 logger = logging.getLogger(__name__)
 

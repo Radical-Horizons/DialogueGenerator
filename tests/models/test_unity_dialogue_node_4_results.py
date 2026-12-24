@@ -1,8 +1,6 @@
 """Tests pour les modèles Unity avec 4 résultats de test."""
-import pytest
 from models.dialogue_structure.unity_dialogue_node import (
-    UnityDialogueChoiceContent,
-    UnityDialogueNodeContent
+    UnityDialogueChoiceContent
 )
 
 

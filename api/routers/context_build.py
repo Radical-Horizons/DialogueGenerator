@@ -36,14 +36,14 @@ from utils.xml_utils import extract_text_from_element
 from services.skill_catalog_service import SkillCatalogService
 from services.trait_catalog_service import TraitCatalogService
 from services.prompt_catalog_loader import load_prompt_catalogs
-from services.scene_dramatis import resolve_scene_dramatis
+from services.scene_dramatis import SceneDramatis, resolve_scene_dramatis
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-def _resolve_dramatis(request_data: EstimateTokensRequest) -> "SceneDramatis":
+def _resolve_dramatis(request_data: EstimateTokensRequest) -> SceneDramatis:
     """Résout PJ/PNJ selon les règles Alteir."""
     return resolve_scene_dramatis(
         player_character_id=request_data.player_character_id,

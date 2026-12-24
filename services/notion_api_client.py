@@ -1,5 +1,4 @@
 """Client pour l'API Notion officielle."""
-import json
 import os
 import logging
 from typing import List, Dict, Any, Optional, Mapping, Tuple

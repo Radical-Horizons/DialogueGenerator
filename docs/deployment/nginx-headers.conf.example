@@ -1,0 +1,9 @@
+# En-têtes de sécurité de DialogueGenerator, à copier dans /etc/nginx/snippets/dialogue-generator-headers.conf.
+# Un `add_header` dans une `location` annule tous ceux du niveau au-dessus : ce fichier s'inclut donc
+# dans chaque `location` de l'app, jamais au niveau `server`.
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Strict-Transport-Security "max-age=31536000" always;
+# Seuls les sites auto-diffusion.net peuvent afficher l'app dans une page. Les scripts ne sont pas
+# restreints : index.html pose le thème par un script en ligne.
+add_header Content-Security-Policy "frame-ancestors 'self' https://auto-diffusion.net https://*.auto-diffusion.net; base-uri 'self'; object-src 'none'" always;

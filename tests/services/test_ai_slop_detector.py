@@ -1,6 +1,5 @@
 """Tests unitaires AISlopDetector (FR43)."""
 
-import pytest
 
 from services.ai_slop_detector import AISlopDetector, AiSlopDetectionOptionsData
 

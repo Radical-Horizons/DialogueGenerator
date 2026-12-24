@@ -1,5 +1,4 @@
 """Tests pour les métriques Prometheus."""
-import pytest
 from unittest.mock import MagicMock, patch
 from fastapi import FastAPI
 from api.utils.metrics import setup_prometheus_metrics

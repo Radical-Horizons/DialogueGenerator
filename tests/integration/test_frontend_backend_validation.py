@@ -268,7 +268,7 @@ class TestPydanticValidators:
         
         # WHEN: Création de GenerateUnityDialogueRequest
         try:
-            request = GenerateUnityDialogueRequest(
+            GenerateUnityDialogueRequest(
                 user_instructions="Test",
                 context_selections=context_selection,
                 llm_model_identifier="gpt-5.6-luna"

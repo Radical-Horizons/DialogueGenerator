@@ -17,13 +17,13 @@ Pour exécuter les tests d'intégration (avec vraies données) :
 import pytest
 import json
 from pathlib import Path
-from unittest.mock import patch, mock_open
+from unittest.mock import patch
 import logging
 
 # Adjust imports based on your project structure
 # Assuming pytest is run from the project root (Notion_Scrapper)
 # or that DialogueGenerator is in PYTHONPATH.
-from core.context.context_builder import ContextBuilder, DEFAULT_CONFIG_FILE
+from core.context.context_builder import ContextBuilder
 # get_project_root is not in config_manager, it's usually a local helper or part of sys.path setup.
 
 # If the above direct import fails, this block can help if tests are run from other locations

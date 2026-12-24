@@ -11,6 +11,7 @@ from api.schemas.context import (
     SuggestionsResponse,
     SuggestionItem,
 )
+from api.schemas.dialogue import ContextSelection
 from api.dependencies import (
     get_context_builder,
     get_linked_selector_service,
@@ -74,7 +75,7 @@ async def get_linked_elements(
         )
 
 
-def _resolve_already_selected(already_selected: "ContextSelection | None") -> dict[str, set[str]]:
+def _resolve_already_selected(already_selected: ContextSelection | None) -> dict[str, set[str]]:
     """Construit un mapping type → noms sélectionnés à partir de la sélection courante.
 
     Args:

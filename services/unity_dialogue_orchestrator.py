@@ -24,7 +24,7 @@ from services.generation_stream import (
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
-from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
+from core.prompt.prompt_engine import PromptEngine, PromptInput
 from services.skill_catalog_service import SkillCatalogService
 from services.prompt_catalog_loader import load_prompt_catalogs
 from services.trait_catalog_service import TraitCatalogService

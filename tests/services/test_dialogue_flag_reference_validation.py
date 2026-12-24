@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
 
 from services.dialogue_flag_reference_validation import (
     analyze_dialogue_flag_references,

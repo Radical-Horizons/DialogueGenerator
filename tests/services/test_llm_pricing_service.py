@@ -1,6 +1,5 @@
 """Tests pour le service de pricing LLM."""
 import pytest
-from pathlib import Path
 from services.llm_pricing_service import LLMPricingService
 
 

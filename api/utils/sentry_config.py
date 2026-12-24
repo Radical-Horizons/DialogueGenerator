@@ -120,7 +120,7 @@ def capture_exception(error: Exception, **kwargs) -> None:
             return
         
         # Ajouter le contexte
-        with sentry_sdk.push_scope() as scope:
+        with sentry_sdk.new_scope() as scope:
             for key, value in kwargs.items():
                 scope.set_tag(key, value)
             

@@ -17,7 +17,6 @@ from api.dependencies import (
     get_context_builder,
     get_graph_prompt_context_factory,
     get_llm_pricing_service,
-    get_llm_usage_service,
     get_request_id,
     get_token_estimation_service,
     require_non_guest,

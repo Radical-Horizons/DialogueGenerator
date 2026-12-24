@@ -163,7 +163,6 @@ def test_middleware_ignores_non_generation_endpoints():
 
 def test_middleware_concurrent_requests_under_budget(temp_budget_file):
     """Teste le middleware avec requêtes concurrentes sous le budget."""
-    from datetime import datetime
     
     # Configurer un budget (0€ dépensés sur 1000€ pour permettre plusieurs requêtes)
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))

@@ -15,21 +15,11 @@ import pytest
 import json
 from pathlib import Path
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from api.main import app
 from api.dependencies import get_config_service
 from api.routers import graph_io
-from api.schemas.graph import (
-    LoadGraphRequest,
-    LoadGraphResponse,
-    SaveGraphRequest,
-    SaveGraphResponse,
-    ValidateGraphRequest,
-    ValidateGraphResponse,
-    CalculateLayoutRequest,
-    CalculateLayoutResponse
-)
 
 # IDs conformes schéma Unity v1.2.0 (32 hex) — utilisés par sample_graph_nodes_edges
 _SAMPLE_NODE_A = "node-a1b2c3d4e5f6789012345678abcdef01"

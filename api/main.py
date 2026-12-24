@@ -22,8 +22,7 @@ from api.middleware import (
 from api.middleware.billable_user_context import BillableUserContextMiddleware
 from api.middleware.cost_governance import CostGovernanceMiddleware
 from api.authz import deny_guest_by_default, require_admin_user
-from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE, ValidationException
-from api.dependencies import get_request_id
+from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE
 from api.config.security_config import get_security_config
 from services.scene_backup_scheduler import run_scene_backups
 from services.scene_backup_service import SceneBackupService
@@ -235,50 +234,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 _startup_timer.log_report()
                 raise
         
-        # Debug: Liste TOUTES les routes réelles au runtime (seulement si DEBUG_ROUTES=true)
-        if os.getenv("DEBUG_ROUTES", "false").lower() in ("true", "1", "yes"):
-            from fastapi.routing import APIRoute
-            import sys
-            log_routes = logging.getLogger("uvicorn.error")
-            log_routes.warning("=== TOUTES LES ROUTES API AU RUNTIME ===")
-            routes_by_path = {}
-            for r in app.routes:
-                if isinstance(r, APIRoute):
-                    endpoint_str = str(r.endpoint)
-                    # Extraire le nom du fichier et de la fonction depuis l'endpoint
-                    if hasattr(r.endpoint, '__module__') and hasattr(r.endpoint, '__name__'):
-                        endpoint_str = f"{r.endpoint.__module__}.{r.endpoint.__name__}"
-                    methods_str = ', '.join(sorted(r.methods)) if r.methods else 'N/A'
-                    route_key = f"{methods_str} {r.path}"
-                    if route_key not in routes_by_path:
-                        routes_by_path[route_key] = []
-                    routes_by_path[route_key].append(endpoint_str)
-            
-            # Trier par chemin pour un affichage ordonné
-            for route_key in sorted(routes_by_path.keys()):
-                endpoints = routes_by_path[route_key]
-                for endpoint in endpoints:
-                    log_routes.warning("ROUTE: %s -> %s", route_key, endpoint)
-                    print(f"ROUTE: {route_key} -> {endpoint}", file=sys.stderr, flush=True)
-            
-            log_routes.warning("=== TOTAL: %d routes API ===", len(routes_by_path))
-            print(f"=== TOTAL: {len(routes_by_path)} routes API ===", file=sys.stderr, flush=True)
-            
-            # Liste spécifique pour estimate-tokens
-            log_routes.warning("=== ROUTES ESTIMATE-TOKENS ===")
-            found_any = False
-            for r in app.routes:
-                if isinstance(r, APIRoute) and "estimate-tokens" in r.path:
-                    found_any = True
-                    endpoint_str = str(r.endpoint)
-                    if hasattr(r.endpoint, '__module__') and hasattr(r.endpoint, '__name__'):
-                        endpoint_str = f"{r.endpoint.__module__}.{r.endpoint.__name__}"
-                    log_routes.warning("ROUTE: %s %s -> %s", r.methods, r.path, endpoint_str)
-                    print(f"ROUTE: {r.methods} {r.path} -> {endpoint_str}", file=sys.stderr, flush=True)
-            if not found_any:
-                log_routes.warning("AUCUNE ROUTE estimate-tokens trouvée!")
-                print("AUCUNE ROUTE estimate-tokens trouvée!", file=sys.stderr, flush=True)
-            log_routes.warning("=== FIN LISTE ROUTES ===")
         _startup_timer.mark("before_job_manager_cleanup_task")
 
         # Démarrer la tâche de cleanup des jobs de génération (Story 0.2)
@@ -465,7 +420,6 @@ app.add_middleware(BillableUserContextMiddleware)
 # Aucune réponse de l'API n'est gardée en cache, sauf les URL versionnées (images GDD)
 if not is_production_env:
     from starlette.middleware.base import BaseHTTPMiddleware
-    from starlette.responses import Response
     
     class DevNoCacheMiddleware(BaseHTTPMiddleware):
         """Middleware qui désactive le cache en développement pour garantir le rafraîchissement."""

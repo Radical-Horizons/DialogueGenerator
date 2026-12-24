@@ -1,6 +1,5 @@
 from typing import List, Optional, Union, Literal
 from pydantic import BaseModel, Field
-from abc import ABC, abstractmethod
 
 class DialogueLineElement(BaseModel):
     element_type: Literal["dialogue_line"] = Field("dialogue_line", description="Type de l'élément : ligne de dialogue.")

@@ -1,9 +1,7 @@
 """Tests pour le cache GDD avec invalidation basée sur mtime."""
 import os
 import time
-import pytest
-from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from api.utils.gdd_cache import (
     GDDCache,
     GDDCacheEntry,

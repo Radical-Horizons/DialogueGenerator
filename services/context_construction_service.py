@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from services.context_organizer import ContextOrganizer
     from services.context_formatter import ContextFormatter
     from services.context_truncator import ContextTruncator
-    from models.prompt_structure import PromptStructure, PromptSection, ContextCategory, PromptMetadata, ContextItem, ItemSection
+    from models.prompt_structure import PromptStructure
 
 logger = logging.getLogger(__name__)
 

@@ -1,7 +1,6 @@
 """Tests pour services/prompt_enricher.py"""
 import pytest
 from unittest.mock import Mock, patch
-from typing import List, Dict, Any
 
 from services.prompt_enricher import PromptEnricher
 
