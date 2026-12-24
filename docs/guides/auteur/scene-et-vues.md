@@ -66,7 +66,7 @@ L'outil garde seul des versions de la scène entière : une toutes les 10 minute
 
 Choisissez une version pour lire ce qui a changé depuis : répliques retirées, ajoutées ou modifiées, mot à mot quand vous en ouvrez une. « Nommer… » lui donne un nom ; une version nommée est gardée tant que la scène existe, les autres jusqu'à 50.
 
-« Restaurer cette version » remet toute la scène dans cet état : répliques, liens, titre, fiche et positions. CTRL+Z, ou « Annuler » dans le message, revient en arrière, et l'état remplacé est lui aussi gardé comme version. Une scène supprimée ne se retrouve pas ainsi : ses versions partent avec elle.
+« Restaurer cette version » remet toute la scène dans cet état : répliques, liens, titre, fiche et positions. CTRL+Z, ou « Annuler » dans le message, revient en arrière, et l'état remplacé est lui aussi gardé comme version. Une scène supprimée ne se retrouve pas ainsi, car ses versions partent avec elle : la récupérer dans Réglages › Sauvegardes.
 
 ## Mode Focus
 

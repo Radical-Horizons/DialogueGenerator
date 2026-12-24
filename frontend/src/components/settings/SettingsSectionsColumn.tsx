@@ -9,7 +9,7 @@ import { redesignAccent, redesignFont, redesignText } from '../../theme/redesign
 import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { profilesHref } from '../profiles/profilesModel'
-import { SETTINGS_SECTIONS, settingsHref, type SettingsSectionId } from './settingsModel'
+import { settingsHref, visibleSettingsSections, type SettingsSectionId } from './settingsModel'
 import { settingsHairline, settingsMonoLabel } from './settingsStyles'
 
 export interface SettingsSectionsColumnProps {
@@ -17,9 +17,10 @@ export interface SettingsSectionsColumnProps {
   /** Sous-titre mono par section (nom du modèle, « n FICHES », « REPRISE »). */
   subtitles: Partial<Record<SettingsSectionId, string>>
   stacked: boolean
+  isGuest: boolean
 }
 
-export function SettingsSectionsColumn({ currentId, subtitles, stacked }: SettingsSectionsColumnProps) {
+export function SettingsSectionsColumn({ currentId, subtitles, stacked, isGuest }: SettingsSectionsColumnProps) {
   const touchRow: CSSProperties = stacked ? { minHeight: TOUCH_TARGET_MIN_PX, alignItems: 'center' } : {}
   const navLinkStyle: CSSProperties = {
     display: 'flex',
@@ -50,7 +51,7 @@ export function SettingsSectionsColumn({ currentId, subtitles, stacked }: Settin
         <span style={settingsMonoLabel}>RÉGLAGES</span>
       </div>
       <nav aria-label="Réglages" style={{ display: 'flex', flexDirection: 'column', borderBottom: settingsHairline }}>
-        {SETTINGS_SECTIONS.map((section) => {
+        {visibleSettingsSections(isGuest).map((section) => {
           const current = section.id === currentId
           const sub = subtitles[section.id]
           return (

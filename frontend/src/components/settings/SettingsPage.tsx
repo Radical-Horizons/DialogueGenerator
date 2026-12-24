@@ -26,6 +26,7 @@ import { SceneSearchButton } from '../scene/shell/SceneHeader'
 import { ScenePalette } from '../scene/palette/ScenePalette'
 import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
+import { BackupsSettings } from './BackupsSettings'
 import { SettingsAccountSection } from './SettingsAccountSection'
 import { SettingsAppearanceSection } from './SettingsAppearanceSection'
 import { effectiveTheme, useAppearanceStore } from '../../store/appearanceStore'
@@ -41,6 +42,7 @@ import {
   resolveSettingsSection,
   settingsHref,
   settingsSaveLabel,
+  settingsSectionHint,
   type SettingsSaveState,
 } from './settingsModel'
 
@@ -117,6 +119,7 @@ export function SettingsPage() {
   const [saveState, setSaveState] = useState<SettingsSaveState>({ status: 'idle' })
   const onSaveStateChange = useCallback((state: SettingsSaveState) => setSaveState(state), [])
 
+  const hint = settingsSectionHint(section.id)
   const locked = isGuest && !GUEST_OPEN_SETTINGS_SECTIONS.has(section.id)
 
   return (
@@ -188,7 +191,7 @@ export function SettingsPage() {
       </header>
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: stacked ? 'column' : 'row' }}>
-        <SettingsSectionsColumn currentId={section.id} subtitles={subtitles} stacked={stacked} />
+        <SettingsSectionsColumn currentId={section.id} subtitles={subtitles} stacked={stacked} isGuest={isGuest} />
         <main
           aria-label={section.label}
           style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: stacked ? 'visible' : 'auto', padding: stacked ? '20px 16px 0' : '26px 40px 0' }}
@@ -206,11 +209,7 @@ export function SettingsPage() {
             >
               {section.label}
             </h1>
-            {!locked && section.id !== 'raccourcis' && (
-              <span style={{ fontSize: '13px', color: redesignText.secondary }}>
-                Chaque réglage s'applique aussitôt et s'enregistre seul.
-              </span>
-            )}
+            {!locked && hint && <span style={{ fontSize: '13px', color: redesignText.secondary }}>{hint}</span>}
           </div>
           {locked ? (
             <div data-testid="settings-guest" style={{ borderTop: settingsHairline, padding: '20px 0', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'flex-start' }}>
@@ -228,6 +227,7 @@ export function SettingsPage() {
               )}
               {section.id === 'modeles' && <SettingsModelsSection onSaveStateChange={onSaveStateChange} />}
               {section.id === 'notion' && <SettingsNotionSection notionResumeAvailable={notionResumeAvailable} />}
+              {section.id === 'sauvegardes' && <BackupsSettings stacked={stacked} />}
               {section.id === 'raccourcis' && <SettingsShortcutsSection />}
               {section.id === 'compte' && <SettingsAccountSection />}
             </>

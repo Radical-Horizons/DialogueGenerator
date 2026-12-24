@@ -57,6 +57,7 @@ from services.repositories.sqlite import (
     UserSettingsRepository,
 )
 from services.document_persistence_service import DocumentPersistenceService
+from services.scene_backup_service import SceneBackupService
 from services.dialogue_sharing_service import DialogueSharingService
 from services.template_access_service import TemplateAccessService
 from services.owned_item_access import OwnedItemAccessService
@@ -127,6 +128,11 @@ def get_dialogues_index_repository(request: Request) -> DialoguesIndexRepository
 def get_document_persistence_service(request: Request) -> DocumentPersistenceService:
     """Retourne l'autorité de persistance et d'accès des dialogues."""
     return get_service_container(request).get_document_persistence_service()
+
+
+def get_scene_backup_service(request: Request) -> SceneBackupService:
+    """Retourne les sauvegardes de toutes les scènes."""
+    return get_service_container(request).get_scene_backup_service()
 
 
 def get_dialogue_sharing_service(request: Request) -> DialogueSharingService:

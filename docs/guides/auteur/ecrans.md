@@ -28,7 +28,7 @@ La liste des scènes, avec leur extrait, leur état et les suites à écrire, et
 
 ## Réglages
 
-À gauche, les sections : Modèles et budget, Notion et GDD, Raccourcis, Compte. À droite, la section ouverte ; tout s'enregistre seul, l'état s'affiche dans la barre du bas.
+À gauche, les sections : Apparence, Modèles et budget, Notion et GDD, Sauvegardes, Raccourcis, Compte. À droite, la section ouverte ; tout s'enregistre seul, l'état s'affiche dans la barre du bas.
 
 ## Profils d'auteur
 
