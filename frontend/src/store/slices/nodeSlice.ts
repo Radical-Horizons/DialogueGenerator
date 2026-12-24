@@ -164,6 +164,19 @@ function updateTestNodeInDocumentSoT(
   return reprojectDocument(doc, state)
 }
 
+/**
+ * Rend à chaque nœud reconstruit la taille déjà mesurée. Sans elle, React Flow masque toutes les
+ * cartes jusqu'à la mesure suivante, et la carte qui avait le focus le perd.
+ */
+function withMeasuredSizes(rebuilt: Node[], previous: Node[]): Node[] {
+  const before = new Map(previous.map((node) => [node.id, node]))
+  return rebuilt.map((node) => {
+    const known = before.get(node.id)
+    if (!known?.width || !known.height || known.type !== node.type) return node
+    return { ...node, width: known.width, height: known.height }
+  })
+}
+
 /** Graphe, layout et compteurs reprojetés depuis un document modifié (document source de vérité). */
 function reprojectDocument(doc: Record<string, unknown>, state: GraphState): Partial<GraphState> {
   const layoutPositions = state.layout as { nodes?: Record<string, { x: number; y: number }> }
@@ -172,7 +185,7 @@ function reprojectDocument(doc: Record<string, unknown>, state: GraphState): Par
   return {
     document: doc,
     layout: mergeLayoutWithNodePositions(state.layout, normalized.nodes),
-    nodes: normalized.nodes,
+    nodes: withMeasuredSizes(normalized.nodes, state.nodes),
     edges: normalized.edges,
     dialogueMetadata: {
       ...state.dialogueMetadata,

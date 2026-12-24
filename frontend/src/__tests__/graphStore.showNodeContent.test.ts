@@ -52,4 +52,12 @@ describe('showNodeContent', () => {
 
     expect(docNodeOf('d1').nextNode).toBe('d2')
   })
+
+  it('garde la taille mesurée des cartes : aucune n’est masquée le temps d’une mesure', () => {
+    useGraphStore.setState((s) => ({ nodes: s.nodes.map((n) => ({ ...n, width: 360, height: 150 })) }))
+
+    state().showNodeContent('d1', { title: '', line: 'Autre ouverture', choices: [] })
+
+    expect(state().nodes.map((n) => [n.width, n.height])).toEqual(state().nodes.map(() => [360, 150]))
+  })
 })

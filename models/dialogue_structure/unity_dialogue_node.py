@@ -51,10 +51,6 @@ class UnityDialogueChoiceContent(BaseModel):
     influenceThreshold: Optional[int] = Field(None, description="Seuil d'influence requis")
     influenceDelta: Optional[int] = Field(None, description="Modification d'influence (peut être négatif)")
     respectDelta: Optional[int] = Field(None, description="Modification de respect (peut être négatif)")
-    condition: Optional[str] = Field(
-        None, 
-        description="Condition d'affichage (format: 'FLAG_NAME', 'NOT FLAG_NAME', ou 'startState == 1')"
-    )
 
 
 class UnityDialogueNodeContent(BaseModel):
