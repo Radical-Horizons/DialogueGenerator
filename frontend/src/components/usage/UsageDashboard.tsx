@@ -24,9 +24,13 @@ export const USAGE_EMPTY_TEXT = 'Aucun appel pour cette période, ce modèle et 
 
 export function UsageDashboard() {
   const isGuest = useAuthStore(selectIsGuest)
+  const reader = useAuthStore((state) => state.user?.id ?? '')
   return (
     <div className="usage" role="region" aria-label="Usage et coûts">
-      <div className="usage__inner">{isGuest ? <UsageGuestNotice /> : <UsageContent />}</div>
+      <div className="usage__inner">
+        {/* `key` : `keepPreviousData` garderait sinon les lignes du compte précédent. */}
+        {isGuest ? <UsageGuestNotice /> : <UsageContent key={reader} reader={reader} />}
+      </div>
     </div>
   )
 }
@@ -63,7 +67,8 @@ interface UsageView {
   page: number
 }
 
-function UsageContent() {
+/** @param reader Compte connecté : le cache des requêtes survit à une déconnexion. */
+function UsageContent({ reader }: { reader: string }) {
   const [view, setView] = useState<UsageView>(() => {
     const { start, end } = defaultPeriod()
     return { filters: { startDate: start, endDate: end, model: '', account: '' }, sort: 'date_desc', page: 1 }
@@ -73,16 +78,16 @@ function UsageContent() {
   const setFilter = (change: Partial<UsageFilters>) =>
     setView((v) => ({ ...v, filters: { ...v.filters, ...change }, page: 1 }))
 
-  const budget = useQuery({ queryKey: ['usage', 'budget'], queryFn: getBudget, retry: false })
-  const month = useQuery({ queryKey: ['usage', 'month'], queryFn: getUsage, retry: false })
+  const budget = useQuery({ queryKey: ['usage', reader, 'budget'], queryFn: getBudget, retry: false })
+  const month = useQuery({ queryKey: ['usage', reader, 'month'], queryFn: getUsage, retry: false })
   const statistics = useQuery({
-    queryKey: ['usage', 'statistics', filters],
+    queryKey: ['usage', reader, 'statistics', filters],
     queryFn: () => getUsageStatistics(filters),
     placeholderData: keepPreviousData,
     retry: false,
   })
   const history = useQuery({
-    queryKey: ['usage', 'history', filters, sort, page],
+    queryKey: ['usage', reader, 'history', filters, sort, page],
     queryFn: () => getUsageHistory(filters, { sort, page, pageSize: USAGE_PAGE_SIZE }),
     placeholderData: keepPreviousData,
     retry: false,

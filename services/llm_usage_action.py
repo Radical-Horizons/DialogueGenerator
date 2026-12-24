@@ -19,8 +19,8 @@ from models.llm_usage import (
     SCENE_REVIEW_ENDPOINT,
     SELECT_CONTEXT_ENDPOINT,
     TEMPLATE_TEST_ENDPOINT,
-    LLMUsageRecord,
 )
+from services.repositories.llm_usage_repository import LLMUsageCostLine
 
 UsageAction = Literal[
     "continuation",
@@ -85,7 +85,7 @@ def action_for_new_call(endpoint: str) -> Optional[str]:
     return _current_action.get() or _ACTION_BY_ENDPOINT.get(endpoint)
 
 
-def action_of(record: LLMUsageRecord) -> Optional[str]:
+def action_of(record: LLMUsageCostLine) -> Optional[str]:
     """Type d'un appel inscrit, déduit de l'endpoint s'il n'en porte pas ; ``None`` s'il est inconnu."""
     if record.action in USAGE_ACTION_LABELS:
         return record.action

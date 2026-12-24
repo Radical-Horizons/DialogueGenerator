@@ -460,6 +460,8 @@ export interface GenerateUnityDialogueRequest extends BasePromptRequest {
   reasoning_summary?: 'auto' | null
   /** Dialogue auquel rattacher le nœud créé (coût par nœud, conversations IA). */
   dialogue_id?: string | null
+  /** Autre option d'une première réplique déjà écrite (type d'action au suivi d'usage). */
+  variant?: boolean
 }
 
 export interface ReasoningTrace {

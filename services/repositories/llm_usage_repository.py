@@ -17,17 +17,24 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class LLMUsageCostLine:
-    """Ce que les agrégats de coûts lisent d'un appel, sans le prompt ni la réponse (90 % du volume).
+    """Ce que les agrégats et l'écran d'usage lisent d'un appel, sans le prompt ni la réponse (90 % du volume).
 
     Figée, et distincte de :class:`LLMUsageRecord` : gardée en mémoire, elle ne doit jamais
     servir à réécrire un relevé, dont elle effacerait le prompt et la réponse.
     """
 
+    request_id: str
+    call_id: Optional[str]
     dialogue_id: Optional[str]
     node_id: Optional[str]
     timestamp: datetime
     model_name: str
     endpoint: str
+    action: Optional[str]
+    interrupted: bool
+    k_variants: int
+    error_message: Optional[str]
+    option_rank: Optional[int]
     prompt_tokens: int
     completion_tokens: int
     total_tokens: int
@@ -424,12 +431,15 @@ class FileLLMUsageRepository:
             Liste des enregistrements correspondants.
         """
         all_records = []
-
-        # Les fichiers présents, pas les jours de la plage : une année à demi tapée dans un
-        # champ de date (« 0002 ») en ferait parcourir des centaines de milliers.
-        for file_date in self._dated_files_newest_first():
-            if start_date <= file_date <= end_date:
-                all_records.extend(self._load_records_for_date(file_date))
+        
+        # Parcourir toutes les dates dans la plage
+        current_date = start_date
+        while current_date <= end_date:
+            records = self._load_records_for_date(current_date)
+            all_records.extend(records)
+            # Passer à la date suivante
+            from datetime import timedelta
+            current_date += timedelta(days=1)
         
         # Filtrer par modèle si demandé
         if model_name:

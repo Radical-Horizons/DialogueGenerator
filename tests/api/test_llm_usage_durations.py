@@ -22,7 +22,7 @@ from services.configuration_service import ConfigurationService
 from services.document_persistence_service import DocumentPersistenceService
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
-from services.repositories.llm_usage_repository import FileLLMUsageRepository
+from services.repositories.llm_usage_repository import FileLLMUsageRepository, LLMUsageCostLine
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import DialoguesIndexRepository
 
@@ -45,6 +45,7 @@ class Usage:
         self.service = LLMUsageService(self.repository, LLMPricingService())
         self.scenes = tmp_path / "Dialogue"
         self.scenes.mkdir()
+        self.journals = tmp_path / "Journal"
         self.persistence = DocumentPersistenceService(DialoguesIndexRepository(database))
         self.reader = _user("auteur-a")
         self._count = 0
@@ -81,6 +82,14 @@ class Usage:
             _user(owner),
         )
 
+    def journal(self, scene_id: str, node_id: str, *options: Dict[str, Any], shown: int = 0) -> None:
+        """Écrit les options d'une réplique au journal d'édition, comme `setReplyState` du front."""
+        source = {"kind": "continuation", "parentNodeId": "p", "choiceKey": "choice_0", "outcome": None, "speaker": "PNJ"}
+        entry = {"variants": {"source": source, "options": list(options), "shown": shown}}
+        self.persistence.write_edit_journal(
+            self.scenes, self.journals, scene_id, {"entries": {node_id: entry}}, 1, self.reader
+        )
+
     def history(self, **params: Any) -> Dict[str, Any]:
         response = self.client.get(f"{USAGE}/history", params={**PERIOD, **params})
         assert response.status_code == 200, response.text
@@ -110,6 +119,7 @@ def usage(client: TestClient, tmp_path: Path, isolated_app_database: DatabaseCon
     state = Usage(client, tmp_path, isolated_app_database)
     config = MagicMock(spec=ConfigurationService)
     config.get_unity_dialogues_path.return_value = state.scenes
+    config.get_unity_journal_path.return_value = state.journals
     app.dependency_overrides[get_llm_usage_service] = lambda: state.service
     app.dependency_overrides[get_document_persistence_service] = lambda: state.persistence
     app.dependency_overrides[get_config_service] = lambda: config
@@ -128,6 +138,21 @@ def usage(client: TestClient, tmp_path: Path, isolated_app_database: DatabaseCon
 
 def _node(node_id: str, **extra: Any) -> Dict[str, Any]:
     return {"id": node_id, "speaker": "PNJ", "line": "Bonjour.", **extra}
+
+
+def _option(record: LLMUsageRecord, line: str) -> Dict[str, Any]:
+    """Option d'une réplique (`ReplyOption` du front)."""
+    return {
+        "title": "Accueil",
+        "line": line,
+        "choices": [],
+        "instructions": "Suite",
+        "costUsd": 0.01,
+        "durationMs": 1000,
+        "callId": record.call_id,
+        "model": "modele-a",
+        "received": {"line": line, "choices": {}},
+    }
 
 
 @pytest.mark.p1
@@ -178,10 +203,12 @@ def test_tri_par_duree_sur_toute_la_periode(usage: Usage) -> None:
 
 def test_page_de_plus_de_cent_lignes(usage: Usage) -> None:
     """``page_size=200`` rend bien 200 lignes, comme le nombre de pages l'annonce."""
-    usage.repository.get_by_date_range = lambda **_: [  # type: ignore[method-assign]
-        LLMUsageRecord(
-            request_id=f"r{i}", timestamp=NOON, model_name="modele-a", prompt_tokens=1, completion_tokens=1,
-            total_tokens=2, estimated_cost=0.0, duration_ms=1, success=True, endpoint="unknown",
+    usage.repository.get_cost_lines = lambda *_: [  # type: ignore[method-assign]
+        LLMUsageCostLine.from_record(
+            LLMUsageRecord(
+                request_id=f"r{i}", timestamp=NOON, model_name="modele-a", prompt_tokens=1, completion_tokens=1,
+                total_tokens=2, estimated_cost=0.0, duration_ms=1, success=True, endpoint="unknown",
+            )
         )
         for i in range(250)
     ]
@@ -250,10 +277,83 @@ def test_option_non_gardee(usage: Usage) -> None:
     usage.scene("lac", "Le passeur", _node("n1"))
     link = {"dialogue_id": "lac", "node_id": "n1"}
     usage.call(minutes=1, **link)
+    usage.call(minutes=2, action="variant", dialogue_id="lac", node_id="node-variante-ecartee")
+    usage.call(minutes=3, action="variant", option_rank=3, option_count=3, **link)
+    usage.call(minutes=4, endpoint=REWRITE_SPAN_ENDPOINT, action="rewrite", **link)
+    assert [r["state"] for r in usage.replies()] == ["missing", "missing", "present", "present"]
+
+
+@pytest.mark.p1
+def test_option_gardee_deux_fois(usage: Usage) -> None:
+    """Gardée, puis remplacée par une option plus récente, gardée à son tour : elle n'est plus là."""
+    usage.scene("lac", "Le passeur", _node("n1"))
+    link = {"dialogue_id": "lac", "node_id": "n1"}
+    usage.call(minutes=1, option_rank=1, option_count=2, **link)
     usage.call(minutes=2, action="variant", option_rank=2, option_count=2, **link)
-    usage.call(minutes=3, endpoint=REWRITE_SPAN_ENDPOINT, action="rewrite", **link)
-    usage.call(minutes=4, action="variant", **link)
-    assert [r["state"] for r in usage.replies()] == ["missing", "present", "present", "present"]
+    assert [r["state"] for r in usage.replies()] == ["missing", "present"]
+
+
+@pytest.mark.p1
+def test_option_gardee_hors_des_filtres(usage: Usage) -> None:
+    """L'état d'une réplique ne dépend ni de la période, ni du modèle, ni du compte affichés."""
+    usage.scene("lac", "Le passeur", _node("n1"))
+    link = {"dialogue_id": "lac", "node_id": "n1"}
+    usage.call(**link)
+    usage.call(
+        timestamp=NOON + timedelta(days=15),
+        model_name="modele-b",
+        billable_user_id="auteur-b",
+        option_rank=2,
+        option_count=2,
+        **link,
+    )
+    history = usage.history(model="modele-a", account="auteur-a")
+    assert [r["reply"]["state"] for r in history["records"]] == ["missing"]
+
+
+@pytest.mark.p1
+def test_variante_pas_encore_validee(usage: Usage, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rattachée à un identifiant neuf, elle mène à la réplique dont le journal la dit option."""
+    usage.scene("lac", "Le passeur", _node("n1", title="Le prix"))
+    first = usage.call(minutes=1, dialogue_id="lac", node_id="n1")
+    pending = [
+        usage.call(minutes=minute, action="variant", dialogue_id="lac", node_id=f"node-neuf-{minute}")
+        for minute in (2, 3)
+    ]
+    usage.call(minutes=4, action="variant", dialogue_id="lac", node_id="node-ecartee")
+    usage.journal("lac", "n1", *(_option(call, f"Texte {i}") for i, call in enumerate([first, *pending])), shown=2)
+    read = MagicMock(wraps=usage.persistence.read_edit_journal)
+    monkeypatch.setattr(usage.persistence, "read_edit_journal", read)
+
+    replies = usage.replies()
+    assert [r["state"] for r in replies] == ["present", "present", "present", "missing"]
+    assert [(r["node_id"], r["node_title"]) for r in replies[:3]] == [("n1", "Le prix")] * 3
+    assert read.call_count == 1
+
+
+def test_variante_d_une_replique_supprimee(usage: Usage) -> None:
+    """Le journal garde l'entrée d'une réplique supprimée : ses options ne sont nulle part."""
+    usage.scene("lac", "Le passeur", _node("n1"))
+    call = usage.call(action="variant", dialogue_id="lac", node_id="node-neuf")
+    usage.journal("lac", "supprimee", _option(call, "Texte"))
+    assert [r["state"] for r in usage.replies()] == ["missing"]
+
+
+def test_periode_par_defaut(usage: Usage, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sans borne : 30 jours UTC, aujourd'hui compris."""
+
+    class Clock(datetime):
+        """Horloge arrêtée à midi UTC."""
+
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return NOON.astimezone(tz)
+
+    monkeypatch.setattr("api.routers.llm_usage.datetime", Clock)
+    usage.call(timestamp=NOON - timedelta(days=29))
+    usage.call(timestamp=NOON - timedelta(days=30))
+    stats = usage.client.get(f"{USAGE}/statistics").json()
+    assert (stats["start_date"], stats["end_date"], stats["calls_count"]) == ("2026-11-11", "2026-12-10", 1)
 
 
 @pytest.mark.p0

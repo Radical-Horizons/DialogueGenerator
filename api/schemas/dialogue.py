@@ -479,6 +479,13 @@ class GenerateUnityDialogueRequest(BasePromptRequest):
             "(coût par nœud, prompt historique, conversations IA)."
         ),
     )
+    variant: bool = Field(
+        False,
+        description=(
+            "Job d'ouverture : autre option d'une première réplique déjà écrite "
+            "(type « Variante » au suivi d'usage)"
+        ),
+    )
 
     @field_validator("llm_model_identifier", mode="before")
     @classmethod

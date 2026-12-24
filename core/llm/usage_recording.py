@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
-from typing import Callable, Optional
+from typing import Callable, Final, Optional
 
 
 _RECORDED_MARK = "_call_already_recorded"
+
+CALL_CANCELLED_MESSAGE: Final = "Appel interrompu avant la fin."
+"""Raison inscrite d'un appel annulé en vol (arrêt du serveur, requête abandonnée)."""
 
 
 def cancelled_after_recording(exc: BaseException) -> bool:

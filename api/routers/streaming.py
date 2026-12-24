@@ -57,6 +57,7 @@ from services.generation_stream import (
     stream_generation_to,
 )
 from services.llm_call_provenance import collect_node_provenance
+from services.llm_usage_action import usage_action
 
 logger = logging.getLogger(__name__)
 
@@ -487,7 +488,10 @@ async def stream_generation(
     if job.get("status") == "queued":
         claimed = await job_manager.try_claim_stream_job(job_id)
         if claimed:
-            task = asyncio.create_task(run_generation(job_id, orchestrator))
+            is_variant = (job.get("params") or {}).get("variant") is True
+            # La tâche copie le contexte à sa création : le type vaut pour l'appel et pour sa ligne d'arrêt.
+            with usage_action("variant" if is_variant else "opening"):
+                task = asyncio.create_task(run_generation(job_id, orchestrator))
             job_manager.register_task(job_id, task)
         elif job.get("status") == "queued":
             logger.warning(

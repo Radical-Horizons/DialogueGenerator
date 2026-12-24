@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Callable, Dict, Final, List, Literal, Optional, Sequence
 
-from models.llm_usage import SELECT_CONTEXT_ENDPOINT, LLMUsageRecord
+from models.llm_usage import SELECT_CONTEXT_ENDPOINT
 from services.llm_usage_action import UNKNOWN_LABEL, action_label, action_of
+from services.repositories.llm_usage_repository import LLMUsageCostLine
 
 UsageOutcome = Literal["success", "failure", "interrupted"]
 UsageSort = Literal["date_desc", "date_asc", "duration_desc", "duration_asc"]
@@ -29,7 +30,7 @@ _ACCOUNT_NOT_RECORDED: Final = "default_user"
 class UsageCall:
     """Un appel tel que l'auteur le compte : une recherche de fiches en est un seul, tous tours compris."""
 
-    record: LLMUsageRecord
+    record: LLMUsageCostLine
     """Record inscrit, le dernier d'une recherche : il en porte l'issue."""
     timestamp: datetime
     action: Optional[str]
@@ -66,20 +67,20 @@ def aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
 
 
-def _account_of(record: LLMUsageRecord) -> Optional[str]:
+def _account_of(record: LLMUsageCostLine) -> Optional[str]:
     """Compte de l'appel, ``None`` s'il n'a pas été enregistré."""
     account = record.billable_user_id
     return account if account and account != _ACCOUNT_NOT_RECORDED else None
 
 
-def _outcome_of(record: LLMUsageRecord) -> UsageOutcome:
+def _outcome_of(record: LLMUsageCostLine) -> UsageOutcome:
     """Issue d'un appel."""
     if record.success:
         return "success"
     return "interrupted" if record.interrupted else "failure"
 
 
-def _call_of(records: Sequence[LLMUsageRecord]) -> UsageCall:
+def _call_of(records: Sequence[LLMUsageCostLine]) -> UsageCall:
     """Réunit les records d'un même appel, du plus ancien au plus récent."""
     last = records[-1]
     return UsageCall(
@@ -96,7 +97,7 @@ def _call_of(records: Sequence[LLMUsageRecord]) -> UsageCall:
     )
 
 
-def group_calls(records: Sequence[LLMUsageRecord]) -> List[UsageCall]:
+def group_calls(records: Sequence[LLMUsageCostLine]) -> List[UsageCall]:
     """Convertit des records en appels ; les tours d'une même recherche de fiches n'en font qu'un.
 
     Args:
@@ -106,7 +107,7 @@ def group_calls(records: Sequence[LLMUsageRecord]) -> List[UsageCall]:
         Les appels, du plus récent au plus ancien.
     """
     ordered = sorted(records, key=lambda r: aware(r.timestamp))
-    searches: Dict[str, List[LLMUsageRecord]] = defaultdict(list)
+    searches: Dict[str, List[LLMUsageCostLine]] = defaultdict(list)
     calls: List[UsageCall] = []
     for record in ordered:
         if record.endpoint == SELECT_CONTEXT_ENDPOINT:

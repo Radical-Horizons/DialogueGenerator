@@ -11,16 +11,16 @@ function Location() {
   return <div data-testid="location">{pathname + search}</div>
 }
 
-export function setUsageRole(role: 'writer' | 'guest') {
+export function setUsageRole(role: 'writer' | 'guest', id = '1') {
   useAuthStore.setState({
     isAuthenticated: true,
-    user: { id: '1', username: role === 'guest' ? 'invité' : 'camille', role, is_active: true } as never,
+    user: { id, username: role === 'guest' ? 'invité' : 'camille', role, is_active: true } as never,
   })
 }
 
-export function renderUsage() {
+export function renderUsage(client = new QueryClient()) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/usage']}>
         <Routes>
           <Route path="/usage" element={<UsageDashboard />} />

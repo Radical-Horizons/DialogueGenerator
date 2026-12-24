@@ -29,11 +29,12 @@ from services.llm_usage_stats import (
     p95,
     sort_calls,
 )
+from services.repositories.llm_usage_repository import LLMUsageCostLine
 
 NOON = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 
 
-def _record(duration_ms: int = 1000, *, minutes: float = 0, **extra: Any) -> LLMUsageRecord:
+def _record(duration_ms: int = 1000, *, minutes: float = 0, **extra: Any) -> LLMUsageCostLine:
     """Appel réussi ; ``minutes`` après midi."""
     values: dict[str, Any] = {
         "request_id": f"r-{minutes}-{duration_ms}",
@@ -49,7 +50,7 @@ def _record(duration_ms: int = 1000, *, minutes: float = 0, **extra: Any) -> LLM
         "action": "continuation",
         "billable_user_id": "auteur-a",
     }
-    return LLMUsageRecord(**{**values, **extra})
+    return LLMUsageCostLine.from_record(LLMUsageRecord(**{**values, **extra}))
 
 
 @pytest.mark.parametrize(

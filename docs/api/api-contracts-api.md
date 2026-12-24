@@ -418,6 +418,9 @@ Preview the full prompt that would be sent to LLM.
 ### POST `/dialogues/generate/unity-dialogue`
 Generate Unity dialogue nodes using LLM.
 
+Le job d'ouverture d'une scène (`POST /dialogues/generate/jobs`) prend le même corps ; `variant: true` y inscrit
+l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique ».
+
 **Request Body:** `GenerateUnityDialogueRequest`
 ```json
 {
@@ -1573,7 +1576,7 @@ Toutes ces routes, comme `/api/v1/costs/*`, répondent `403` à un invité.
 Chiffres et durées des appels, tous comptes confondus.
 
 **Query Parameters:**
-- `start_date`, `end_date` (optional): jours UTC inclus, 30 derniers jours par défaut
+- `start_date`, `end_date` (optional): jours UTC inclus ; par défaut 30 jours, aujourd'hui compris
 - `model` (optional): modèle
 - `account` (optional): compte, une valeur de `accounts[].value`
 
@@ -1592,6 +1595,9 @@ Les mêmes appels, un par ligne.
 **Response:** `records`, `total`, `total_pages`. Chaque ligne porte `action`, `action_label`, `account_label`,
 `outcome` (`success`, `failure`, `interrupted`) et `reply` : `null` si l'appel n'a écrit aucune réplique, sinon
 `state` `present` (avec identifiants et titres), `missing` ou `forbidden` (scène non partagée, sans titre).
+Une option pas encore gardée mène à sa réplique, d'après le journal d'édition de la scène ; dès qu'une option plus
+récente de la même réplique est gardée, l'appel est `missing`, quels que soient la période et les filtres.
+Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`.
 
 ---
 

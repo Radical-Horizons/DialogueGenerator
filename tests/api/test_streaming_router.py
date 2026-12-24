@@ -468,8 +468,9 @@ def test_get_job_status_forbidden_for_non_owner(client: TestClient, monkeypatch)
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("extra", "action"), [({}, "opening"), ({"variant": True}, "variant")])
 async def test_cancel_returns_draft_and_engaged_cost_and_records_usage(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, extra: dict[str, bool], action: str
 ) -> None:
     """Page Générer, interruption en plein flux : brouillon et coût engagé rendus, usage `success=False` inscrit."""
     import asyncio
@@ -511,7 +512,7 @@ async def test_cancel_returns_draft_and_engaged_cost_and_records_usage(
 
     manager = get_job_manager()
     job_id = manager.create_job(
-        {**_minimal_job_request(), "llm_model_identifier": "gpt-6.2-sol"}, owner_username="admin"
+        {**_minimal_job_request(), "llm_model_identifier": "gpt-6.2-sol", **extra}, owner_username="admin"
     )
     reader = asyncio.create_task(
         _collect(streaming_mod.stream_generation(job_id, SlowOrchestrator()))
@@ -530,7 +531,7 @@ async def test_cancel_returns_draft_and_engaged_cost_and_records_usage(
     assert events[-1]["cost_engaged_usd"] == body["cost_engaged_usd"]
     assert any(event["type"] == "draft" for event in events)
     records = usage.repository.get_all()
-    assert [(record.success, record.interrupted, record.action) for record in records] == [(False, True, "opening")]
+    assert [(record.success, record.interrupted, record.action) for record in records] == [(False, True, action)]
     assert records[0].completion_tokens > 0
 
 

@@ -32,14 +32,6 @@ class NodeGenerationLookup:
     ``update()`` a pu y recopier l'appel d'un nœud voisin, le lien n'est pas fiable."""
 
 
-@dataclass(frozen=True)
-class UsagePeriod:
-    """Appels d'une période, et records lus autour d'elle."""
-
-    calls: List[UsageCall]
-    records: List[LLMUsageRecord]
-
-
 class LLMUsageService:
     """Service principal pour le tracking de l'utilisation LLM.
     
@@ -588,26 +580,25 @@ class LLMUsageService:
             "total_cost_eur": total_cost_eur,
         }
 
-    def get_period(self, start_date: date, end_date: date) -> UsagePeriod:
-        """Lit les appels d'une période, tous comptes confondus.
+    def get_period_calls(self, start_date: date, end_date: date) -> List[UsageCall]:
+        """Appels d'une période, tous comptes confondus, sans prompt ni réponse.
 
-        Un jour de marge de chaque côté : une recherche à cheval sur minuit reste un seul
-        appel, et l'option gardée d'une réplique est inscrite après l'appel qu'elle remplace.
+        Un jour de marge de chaque côté : une recherche à cheval sur minuit reste un seul appel.
 
         Args:
             start_date: Premier jour UTC, inclus.
             end_date: Dernier jour UTC, inclus.
         """
         margin = timedelta(days=1)
-        records = self.repository.get_by_date_range(
-            start_date=start_date - margin if start_date > date.min else start_date,
-            end_date=end_date + margin if end_date < date.max else end_date,
-            model_name=None,
+        lines = self.repository.get_cost_lines(
+            start_date - margin if start_date > date.min else start_date,
+            end_date + margin if end_date < date.max else end_date,
         )
-        return UsagePeriod(
-            calls=calls_in_period(group_calls(records), start_date, end_date),
-            records=records,
-        )
+        return calls_in_period(group_calls(lines), start_date, end_date)
+
+    def get_kept_options(self) -> List[LLMUsageCostLine]:
+        """Appels dont l'auteur a gardé l'option, toutes périodes et tous comptes confondus."""
+        return [line for line in self.repository.get_cost_lines() if line.option_rank is not None]
 
     def get_record_for_dialogue_node(
         self,

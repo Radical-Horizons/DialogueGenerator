@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Tuple, Union
 
-from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
+from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS
 from services.document_id_validation import validate_document_id
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
@@ -16,6 +16,7 @@ from services.document_persistence_service import (
     DocumentPersistenceService,
 )
 from services.llm_usage_stats import aware
+from services.repositories.llm_usage_repository import LLMUsageCostLine
 from services.unity_dialogue_search_fields import extract_document_title
 
 logger = logging.getLogger(__name__)
@@ -52,27 +53,31 @@ class UsageReplyResolver:
         self,
         persistence_service: DocumentPersistenceService,
         base_dir: Optional[Path],
+        journal_base_dir: Optional[Path],
         current_user: Mapping[str, object],
-        records: Sequence[LLMUsageRecord],
+        kept_options: Sequence[LLMUsageCostLine],
     ) -> None:
         """Prépare la résolution.
 
         Args:
             persistence_service: Lecture des scènes, droits compris.
             base_dir: Dossier des scènes ; ``None`` s'il n'est pas configuré.
+            journal_base_dir: Dossier des journaux d'édition ; ``None`` s'il n'est pas configuré.
             current_user: Lecteur de l'écran.
-            records: Appels voisins, où chercher l'option gardée d'une réplique.
+            kept_options: Appels dont l'option a été gardée, quelle que soit la période affichée.
         """
         self._persistence = persistence_service
         self._base_dir = base_dir
+        self._journal_base_dir = journal_base_dir
         self._user = current_user
         self._scenes: Dict[str, _SceneState] = {}
+        self._pending: Dict[str, Mapping[str, str]] = {}
         self._kept: Dict[Tuple[str, str], List[datetime]] = defaultdict(list)
-        for record in records:
-            if record.option_rank is not None and record.dialogue_id and record.node_id:
+        for record in kept_options:
+            if record.dialogue_id and record.node_id:
                 self._kept[self._reply_key(record.dialogue_id, record.node_id)].append(aware(record.timestamp))
 
-    def resolve(self, record: LLMUsageRecord) -> Optional[UsageReply]:
+    def resolve(self, record: LLMUsageCostLine) -> Optional[UsageReply]:
         """Réplique d'un appel, ``None`` s'il n'en a écrit aucune (bloquant)."""
         if not record.dialogue_id or not record.node_id:
             return None
@@ -82,15 +87,20 @@ class UsageReplyResolver:
         scene = self._scenes[dialogue_id]
         if isinstance(scene, str):
             return UsageReply(state=scene)
-        node = scene.nodes.get(record.node_id)
-        if node is None or self._replaced(record):
+        node_id: Optional[str] = record.node_id
+        if node_id not in scene.nodes:
+            node_id = self._pending_reply(dialogue_id, record.call_id)
+        elif self._replaced(record):
+            node_id = None
+        node = scene.nodes.get(node_id) if node_id else None
+        if node_id is None or node is None:
             return UsageReply(state="missing")
         return UsageReply(
             state="present",
             dialogue_id=dialogue_id,
-            node_id=record.node_id,
+            node_id=node_id,
             scene_title=scene.title,
-            node_title=_node_title(node, record.node_id),
+            node_title=_node_title(node, node_id),
         )
 
     @staticmethod
@@ -98,12 +108,46 @@ class UsageReplyResolver:
         """Clé d'une réplique, quelle que soit la forme de l'identifiant de la scène."""
         return dialogue_id.removesuffix(".json"), node_id
 
-    def _replaced(self, record: LLMUsageRecord) -> bool:
+    def _pending_reply(self, dialogue_id: str, call_id: Optional[str]) -> Optional[str]:
+        """Réplique dont une option pas encore gardée sort de cet appel.
+
+        Une variante est rattachée à l'identifiant neuf de sa génération, que la scène ne reçoit
+        jamais : seules les options du journal d'édition disent à quelle réplique elle appartient.
+        """
+        if not call_id:
+            return None
+        if dialogue_id not in self._pending:
+            self._pending[dialogue_id] = self._read_pending(dialogue_id)
+        return self._pending[dialogue_id].get(call_id)
+
+    def _read_pending(self, dialogue_id: str) -> Mapping[str, str]:
+        """``call_id → réplique`` des options gardées au journal d'une scène."""
+        if self._base_dir is None or self._journal_base_dir is None:
+            return {}
+        try:
+            journal = self._persistence.read_edit_journal(
+                self._base_dir, self._journal_base_dir, dialogue_id, self._user
+            ).journal
+        except (DialogueAccessDeniedError, DialogueNotFoundError, ValueError, OSError):
+            logger.warning("Journal de %s illisible pour le suivi d'usage", dialogue_id, exc_info=True)
+            return {}
+        entries = journal.get("entries")
+        pending: Dict[str, str] = {}
+        for node_id, entry in entries.items() if isinstance(entries, Mapping) else ():
+            variants = entry.get("variants") if isinstance(entry, Mapping) else None
+            options = variants.get("options") if isinstance(variants, Mapping) else None
+            for option in options if isinstance(options, list) else ():
+                call_id = option.get("callId") if isinstance(option, Mapping) else None
+                if isinstance(call_id, str):
+                    pending[call_id] = str(node_id)
+        return pending
+
+    def _replaced(self, record: LLMUsageCostLine) -> bool:
         """Vrai si l'auteur a gardé une option plus récente à la place de ce texte.
 
         La réplique garde l'identifiant de sa première option : sa présence ne suffit pas.
         """
-        if record.option_rank is not None or record.endpoint in NOT_NODE_GENERATION_ENDPOINTS:
+        if record.endpoint in NOT_NODE_GENERATION_ENDPOINTS:
             return False
         kept = self._kept.get(self._reply_key(record.dialogue_id or "", record.node_id or ""), [])
         return any(moment > aware(record.timestamp) for moment in kept)

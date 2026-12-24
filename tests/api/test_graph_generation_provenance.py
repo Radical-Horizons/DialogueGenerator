@@ -379,7 +379,7 @@ def test_untracked_client_generates_without_annotation(graph_client: Dict[str, A
 def test_regenerate_annotates_with_path_node_id(
     graph_client: Dict[str, Any], usage: LLMUsageService
 ) -> None:
-    """Régénération : le record porte l'id du chemin, pas l'id généré."""
+    """Régénération : le record porte l'id du chemin, pas l'id généré, et son type d'action."""
     client: TestClient = graph_client["client"]
     response = client.post(
         f"{GRAPH}/nodes/NODE_KEPT/regenerate",
@@ -399,7 +399,9 @@ def test_regenerate_annotates_with_path_node_id(
     entries = _generation_logs(client, "current")
     assert [entry["node_id"] for entry in entries] == ["NODE_KEPT"]
     assert _line_of_record(entries[0]) == node["line"]
-    assert usage.repository.get_by_dialogue_id("current")[0].context_relevance is not None
+    [record] = usage.repository.get_by_dialogue_id("current")
+    assert record.context_relevance is not None
+    assert record.action == "regeneration"
 
 
 def test_sibling_record_survives_annotation_via_api(graph_client: Dict[str, Any], usage: LLMUsageService) -> None:
@@ -498,6 +500,7 @@ async def test_batch_job_annotates_every_node_on_its_call(
     assert len(nodes) == 10
     entries = usage.get_generation_logs("D")["entries"]
     _assert_each_node_on_its_record(nodes, entries)
+    assert {record.action for record in usage.repository.get_all()} == {"lot"}
 
 
 @pytest.mark.asyncio
@@ -674,9 +677,9 @@ async def test_batch_job_annotates_parents_delivered_before_a_crash(
 
 @pytest.mark.parametrize("persist", [False, True])
 def test_expand_tree_route_annotates_every_node(
-    graph_client: Dict[str, Any], persist: bool
+    graph_client: Dict[str, Any], usage: LLMUsageService, persist: bool
 ) -> None:
-    """expand-tree via l'API : START et enfants annotés sur leur appel, persisté ou non."""
+    """expand-tree via l'API : START et enfants annotés sur leur appel, persisté ou non, en « Lot »."""
     client: TestClient = graph_client["client"]
     graph_client["state"]["delays"] = [0.03, 0.0]
     response = client.post(
@@ -706,6 +709,7 @@ def test_expand_tree_route_annotates_every_node(
         if node["id"] != "START":
             assert _line_of_record(by_node[node["id"]]) == node["line"]
     assert (graph_client["dialogue_dir"] / "arbre_test.json").exists() is persist
+    assert [record.action for record in usage.repository.get_all()] == ["lot"] * 3
 
 
 class StreamingStartClient:
@@ -856,21 +860,27 @@ def test_opening_rest_without_dialogue_id_annotates_nothing(
     assert len(usage.repository.get_all()) == 1
 
 
+@pytest.mark.parametrize(("extra", "action"), [({}, "opening"), ({"variant": True}, "variant")])
 def test_opening_job_streams_drafts_and_annotates_start(
-    graph_client: Dict[str, Any], usage: LLMUsageService, monkeypatch: pytest.MonkeyPatch
+    graph_client: Dict[str, Any],
+    usage: LLMUsageService,
+    monkeypatch: pytest.MonkeyPatch,
+    extra: Dict[str, Any],
+    action: str,
 ) -> None:
-    """Job de la page Générer : `draft` et coût engagé en plus des `chunk`, START annoté."""
+    """Job d'ouverture : `draft` et coût engagé en plus des `chunk`, START annoté, type d'action."""
     clients: List[StreamingStartClient] = []
     orchestrator = _real_start_orchestrator(usage, monkeypatch, clients)
     app.dependency_overrides[streaming_mod._get_stream_orchestrator] = lambda: orchestrator
     client: TestClient = graph_client["client"]
 
-    created = client.post("/api/v1/dialogues/generate/jobs", json=_opening_request(dialogue_id="D"))
+    created = client.post("/api/v1/dialogues/generate/jobs", json=_opening_request(dialogue_id="D", **extra))
     assert created.status_code == 201, created.text
     stream = client.get(created.json()["stream_url"])
     events = [
         json.loads(line[6:]) for line in stream.text.splitlines() if line.startswith("data: ")
     ]
+    assert [record.action for record in usage.repository.get_all()] == [action]
 
     types = [event["type"] for event in events]
     assert "chunk" in types and "draft" in types and types[-1] == "complete"

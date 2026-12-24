@@ -1,6 +1,7 @@
 /** Usage et coûts (story 13.1) : libellés du board, filtres, tri, pagination, état des répliques. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as costsAPI from '../../api/costs'
 import * as usageAPI from '../../api/llmUsage'
@@ -191,6 +192,34 @@ describe('Usage et coûts', () => {
     await userEvent.click(within(table).getByRole('link'))
     expect(screen.getByTestId('location')).toHaveTextContent('/scene?scene=lac&vue=graphe')
     expect(consumePendingValidationFocus()).toBe('n1')
+  })
+
+  it('un autre compte ne voit rien du précédent, même gardé en cache', async () => {
+    const client = new QueryClient()
+    vi.mocked(usageAPI.getUsageHistory).mockResolvedValue({
+      records: [
+        record({
+          reply: { state: 'present', dialogue_id: 'lac', node_id: 'n1', scene_title: 'Titre réservé', node_title: 'Prix' },
+        }),
+      ],
+      total: 1,
+      page: 1,
+      page_size: 50,
+      total_pages: 1,
+    })
+    renderUsage(client)
+    expect(await screen.findByText(/Titre réservé/)).toBeInTheDocument()
+    expect(screen.getByText(/18,40/)).toBeInTheDocument()
+
+    const never = new Promise<never>(() => {})
+    vi.mocked(costsAPI.getBudget).mockReturnValue(never)
+    vi.mocked(costsAPI.getUsage).mockReturnValue(never)
+    vi.mocked(usageAPI.getUsageStatistics).mockReturnValue(never)
+    vi.mocked(usageAPI.getUsageHistory).mockReturnValue(never)
+    act(() => setUsageRole('writer', '2'))
+    expect(screen.getByText('Chargement…')).toBeInTheDocument()
+    expect(screen.queryByText(/Titre réservé/)).toBeNull()
+    expect(screen.queryByText(/18,40/)).toBeNull()
   })
 
   it('une lecture refusée se dit, sans masquer les autres', async () => {

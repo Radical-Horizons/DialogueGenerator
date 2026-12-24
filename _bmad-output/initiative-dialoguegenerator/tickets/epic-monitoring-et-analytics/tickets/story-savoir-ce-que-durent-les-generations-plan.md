@@ -3,7 +3,7 @@ title: 'Savoir ce que durent les générations'
 type: feature
 ticket: '1'
 created: '2026-12-24'
-status: in-review
+status: done
 baseline_revision: 'fa4f30b403850beeff51c5132b0a9e28a6fc2240'
 route: full
 route_source: auto
@@ -103,7 +103,8 @@ Déjà livré par la PR 250 (v1.14.7), à ne pas refaire : écritures refusées 
 
 - **Type d'action** : la `ContextVar` de `services/llm_usage_action.py` l'emporte sur le type déduit d'`endpoint` ; les libellés viennent du serveur.
 - **Arrêts d'avant ce champ** : `interrupted` absent, donc comptés en échecs.
-- **Option non gardée** : appel sans `option_rank` quand un appel de la même réplique en porte un ; « Réplique absente de la scène ».
+- **Option non gardée** : un appel est remplacé dès qu'une option plus récente de la même réplique est gardée, quelle que soit la période affichée. Une variante pas encore gardée mène à sa réplique, trouvée par `callId` dans le journal d'édition (`variants`).
+- **Lignes de coût** : chiffres et historique lisent `get_cost_lines()` (arrivé de `main` pendant la story), jamais les prompts ni les réponses.
 - **Scène supprimée** : l'absence du fichier est lue avant le droit, sinon elle passerait pour « non partagée ».
 - **Tri à l'ouverture** : du plus récent au plus ancien ; le board montre l'état trié par durée.
 - **Invité** : le listing des scènes et le détail d'un dialogue lui rendent un coût nul (`null`), en plus des quatre lectures fermées.

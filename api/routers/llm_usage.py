@@ -2,7 +2,7 @@
 import asyncio
 import logging
 from dataclasses import asdict
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -109,9 +109,9 @@ def _context_section_usage_to_response(
 
 
 def _period_bounds(start_date: Optional[date], end_date: Optional[date]) -> tuple[date, date]:
-    """Bornes de la période, 30 jours jusqu'à aujourd'hui par défaut."""
-    end = end_date or date.today()
-    return start_date or end - timedelta(days=30), end
+    """Bornes UTC de la période, incluses : par défaut 30 jours, aujourd'hui compris."""
+    end = end_date or datetime.now(UTC).date()
+    return start_date or end - timedelta(days=29), end
 
 
 def _reply_response(reply: Optional[UsageReply]) -> Optional[UsageReplyResponse]:
@@ -169,11 +169,11 @@ def get_usage_history(
     request_id: Annotated[str, Depends(get_request_id)],
     start_date: Optional[date] = Query(
         default=None,
-        description="Date de début (incluse). Par défaut: 30 jours avant aujourd'hui."
+        description="Premier jour UTC (inclus). Par défaut: 29 jours avant end_date, soit 30 jours en tout."
     ),
     end_date: Optional[date] = Query(
         default=None,
-        description="Date de fin (incluse). Par défaut: aujourd'hui."
+        description="Dernier jour UTC (inclus). Par défaut: aujourd'hui."
     ),
     model: Optional[str] = Query(
         default=None,
@@ -212,12 +212,17 @@ def get_usage_history(
 
     def read() -> LLMUsageHistoryResponse:
         """Lit les fichiers d'usage, puis les scènes de la seule page servie."""
-        period = usage_service.get_period(start, end)
-        calls = sort_calls(filter_calls(period.calls, model, account), sort)
+        period_calls = usage_service.get_period_calls(start, end)
+        calls = sort_calls(filter_calls(period_calls, model, account), sort)
         served = calls[(page - 1) * page_size : page * page_size]
         base_dir = config_service.get_unity_dialogues_path()
+        journal_dir = config_service.get_unity_journal_path()
         replies = UsageReplyResolver(
-            persistence_service, Path(base_dir) if base_dir else None, current_user, period.records
+            persistence_service,
+            Path(base_dir) if base_dir else None,
+            Path(journal_dir) if isinstance(journal_dir, (str, Path)) else None,
+            current_user,
+            usage_service.get_kept_options(),
         )
         return LLMUsageHistoryResponse(
             records=[_call_response(call, replies.resolve(call.record)) for call in served],
@@ -654,11 +659,11 @@ def get_usage_statistics(
     request_id: Annotated[str, Depends(get_request_id)],
     start_date: Optional[date] = Query(
         default=None,
-        description="Date de début (incluse). Par défaut: 30 jours avant aujourd'hui."
+        description="Premier jour UTC (inclus). Par défaut: 29 jours avant end_date, soit 30 jours en tout."
     ),
     end_date: Optional[date] = Query(
         default=None,
-        description="Date de fin (incluse). Par défaut: aujourd'hui."
+        description="Dernier jour UTC (inclus). Par défaut: aujourd'hui."
     ),
     model: Optional[str] = Query(
         default=None,
@@ -686,7 +691,7 @@ def get_usage_statistics(
 
     def read() -> LLMUsageStatisticsResponse:
         """Lit les fichiers d'usage et calcule les chiffres."""
-        period_calls = usage_service.get_period(start, end).calls
+        period_calls = usage_service.get_period_calls(start, end)
         calls = filter_calls(period_calls, model, account)
         overall = duration_figures(calls)
         interrupted = sum(1 for c in calls if c.outcome == "interrupted")
