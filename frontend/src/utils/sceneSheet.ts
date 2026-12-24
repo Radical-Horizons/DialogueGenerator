@@ -166,9 +166,11 @@ function isLinkedEntry(value: unknown): value is SceneLinkedEntry {
 /** Fiche GDD d'un nom (accents, apostrophes puis alias) et son identifiant stable. */
 export function sceneRefFor(name: string, catalog: GddCatalogEntry[]): SceneRef {
   const key = speakerKey(name)
-  const entry =
-    catalog.find((item) => speakerKey(item.name) === key) ??
-    catalog.find((item) => item.name === resolveGddCanonicalName(name, catalog))
+  let entry = catalog.find((item) => speakerKey(item.name) === key)
+  if (!entry) {
+    const canonical = resolveGddCanonicalName(name, catalog)
+    entry = catalog.find((item) => item.name === canonical)
+  }
   if (!entry) return { entryId: null, name }
   const pageId = entry.data?.notion_page_id
   return { entryId: typeof pageId === 'string' ? pageId : null, name: entry.name }

@@ -1,7 +1,7 @@
 /**
  * Fiche de scène : déduction, graphies, contexte de génération (story 20.4 lot A).
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { ContextSelection } from '../types/api'
@@ -20,8 +20,10 @@ import {
   parseSceneSheet,
   SCENE_DEFAULT_INSTRUCTION,
   type SceneSheet,
+  sceneRefFor,
 } from './sceneSheet'
 import type { DramatisGraphNode } from './sceneDramatis'
+import * as gddEntityNames from './gddEntityNames'
 
 const STRAIGHT = "Grish T'vok"
 const CURLY = 'Grish T’vok'
@@ -65,6 +67,38 @@ function emptyColumn(patch: Partial<ContextSelection> = {}): ContextSelection {
     ...patch,
   }
 }
+
+describe('sceneRefFor', () => {
+  const entry = (name: string, id: string, alias = '') => ({
+    name,
+    data: { Nom: name, notion_page_id: id, values: { Alias: alias } },
+  })
+  const catalog = [
+    entry('Uresaïr', 'id-uresair', 'Le Veilleur, Ur'),
+    entry("Grish T'vok", 'id-grish'),
+    entry('Valkazer Reniv', 'id-valkazer', 'Valk'),
+  ]
+
+  it.each([
+    ['Uresaïr', 'id-uresair', 'Uresaïr'],
+    ['URESAIR', 'id-uresair', 'Uresaïr'],
+    ['Grish T’vok', 'id-grish', "Grish T'vok"],
+    ['Le Veilleur', 'id-uresair', 'Uresaïr'],
+    ['Valk Valkazer Reniv', 'id-valkazer', 'Valkazer Reniv'],
+    ['Valkazer Reniv, Valk', 'id-valkazer', 'Valkazer Reniv'],
+    ['Voknir', null, 'Voknir'],
+    ['', null, ''],
+  ])('« %s » → %s', (name, entryId, expected) => {
+    expect(sceneRefFor(name, catalog)).toEqual({ entryId, name: expected })
+  })
+
+  it('cherche un nom inconnu une seule fois dans le catalogue', () => {
+    const resolve = vi.spyOn(gddEntityNames, 'resolveGddCanonicalName')
+    sceneRefFor('Voknir', catalog)
+    expect(resolve).toHaveBeenCalledTimes(1)
+    resolve.mockRestore()
+  })
+})
 
 describe('deduceSceneSheet', () => {
   it('réunit les graphies en un PNJ, lit le PJ, sans lieu ni brief', () => {
