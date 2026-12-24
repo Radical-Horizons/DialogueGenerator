@@ -1,7 +1,6 @@
 """Tests pour prompt_engine.py"""
 import pytest
-from unittest.mock import Mock, patch, MagicMock
-from typing import List, Dict, Any, Optional
+from unittest.mock import Mock, patch
 
 from core.prompt.prompt_engine import PromptEngine, PromptInput
 

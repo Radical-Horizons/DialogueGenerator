@@ -1,6 +1,4 @@
 """Tests pour le nettoyage des logs."""
-import pytest
-from pathlib import Path
 from datetime import date, timedelta
 from api.utils.log_cleanup import cleanup_old_logs, cleanup_on_startup
 

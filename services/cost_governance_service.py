@@ -1,7 +1,7 @@
 """Service de gouvernance des coûts LLM."""
 import logging
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from constants import Defaults
 from services.repositories.cost_budget_repository import ICostBudgetRepository, budget_for_month

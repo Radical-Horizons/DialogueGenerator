@@ -1,0 +1,11 @@
+# Seules les fautes qui cassent ou qui trompent : noms inconnus, imports et variables morts, syntaxe.
+target-version = "py311"
+extend-exclude = ["_bmad", ".claude", "data"]
+
+[lint]
+select = ["F", "E9"]
+
+[lint.per-file-ignores]
+# Une fixture importée est redéfinie par le paramètre du test qui l'utilise.
+"tests/**" = ["F811"]
+"**/__init__.py" = ["F401"]

@@ -2,8 +2,6 @@
 
 import pytest
 import json
-from pathlib import Path
-from typing import List
 
 from services.json_renderer import UnityJsonRenderer
 # Imports d'Interaction supprimés - système obsolète

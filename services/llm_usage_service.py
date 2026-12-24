@@ -1,6 +1,5 @@
 """Service de tracking de l'utilisation des LLM."""
 import logging
-import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, UTC
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple

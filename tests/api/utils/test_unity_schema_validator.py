@@ -3,7 +3,6 @@
 Story 16.1 : schéma v1.1.0 (racine objet, schemaVersion, choiceId requis).
 """
 import builtins
-import json
 import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock

@@ -8,7 +8,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from models.prompt_structure import PromptMetadata, PromptStructure
 from services.gdd_context_precompile import (
     SCHEMA_VERSION,
     PrecompiledFicheVariant,

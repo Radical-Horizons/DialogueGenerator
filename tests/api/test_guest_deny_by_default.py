@@ -12,12 +12,12 @@ from __future__ import annotations
 import re
 
 import pytest
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from api.authz import GUEST_ALLOWED_WRITES, GUEST_DENIED_READS, SAFE_METHODS
 from api.config.security_config import get_security_config
 from api.main import app
+from api.utils.route_table import api_routes
 
 #: Seules routes publiques : session, santé, et une route de diagnostic qui répond 404 en production.
 ROUTES_SANS_JETON: frozenset[str] = frozenset(
@@ -38,8 +38,7 @@ def _routes(*, ecriture: bool) -> list[tuple[str, str]]:
     """Couples (méthode, chemin déclaré) de toutes les routes de l'application."""
     couples = {
         (method, route.path)
-        for route in app.routes
-        if isinstance(route, APIRoute)
+        for route in api_routes(app)
         for method in route.methods
         if (method not in SAFE_METHODS) is ecriture
     }
@@ -155,3 +154,9 @@ def test_un_compte_n_est_pas_concerne(
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code not in (401, 403)
+
+
+def test_une_route_inconnue_de_la_table_est_refusee(invite: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Chemin déclaré introuvable : la garde refuse, elle ne laisse jamais passer par défaut."""
+    monkeypatch.setattr("api.authz.declared_paths", lambda _app, _endpoint: frozenset())
+    assert invite.get("/api/v1/unity-dialogues").status_code == 403

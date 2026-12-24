@@ -811,7 +811,7 @@ def put_edit_journal(
     encoded_size = len(json.dumps(journal, ensure_ascii=False).encode("utf-8"))
     if encoded_size > EDIT_JOURNAL_MAX_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail={
                 "code": "edit_journal_too_large",
                 "document_id": document_id,

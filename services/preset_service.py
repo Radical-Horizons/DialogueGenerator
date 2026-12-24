@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from api.schemas.preset import (
     Preset, PresetMetadata, PresetConfiguration, 
-    PresetCreate, PresetUpdate, PresetValidationResult
+    PresetValidationResult
 )
 from services.atomic_io import write_text_atomic
 from services.configuration_service import ConfigurationService

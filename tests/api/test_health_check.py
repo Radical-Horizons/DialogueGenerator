@@ -1,6 +1,5 @@
 """Tests pour les health checks."""
 import os
-import pytest
 from unittest.mock import patch, MagicMock
 from pathlib import Path
 from api.app_version import APP_VERSION
@@ -10,7 +9,6 @@ from api.utils.health_check import (
     HealthCheckResult,
     check_config,
     check_storage,
-    check_gdd_files,
     check_llm_connectivity,
     perform_health_checks
 )

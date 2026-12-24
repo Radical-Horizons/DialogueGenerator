@@ -1,5 +1,4 @@
 """Tests pour GraphConversionService avec 4 résultats de test."""
-import pytest
 import json
 from services.graph_conversion_service import GraphConversionService
 

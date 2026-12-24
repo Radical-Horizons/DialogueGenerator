@@ -17,7 +17,6 @@ Pour exécuter uniquement les tests unitaires (plus rapides) :
 """
 import pytest
 from core.context.context_builder import ContextBuilder
-from pathlib import Path
 
 
 @pytest.fixture
@@ -113,7 +112,7 @@ class TestContextBuilderRealData:
             f"Contexte: {context[:500]}"
         )
         
-        print(f"\n✓ Contexte construit avec succès")
+        print("\n✓ Contexte construit avec succès")
         print(f"  Longueur: {len(context)} caractères")
         print(f"  Début: {context[:200]}...")
     
@@ -168,7 +167,7 @@ class TestContextBuilderRealData:
                 assert context2 is not None, "Le contexte construit est None (nom normalisé)"
                 assert len(context2) > 0, "Le contexte construit est vide (nom normalisé)"
             
-            print(f"\n[OK] Contexte avec champs personnalises construit")
+            print("\n[OK] Contexte avec champs personnalises construit")
             print(f"  Longueur: {len(context1)} caracteres")
             print(f"  Contient 'Nom': {'Nom' in context1}")
             print(f"  Contient 'Resume': {'Résumé' in context1 or 'Resume' in context1}")

@@ -1,9 +1,8 @@
 """Tests unitaires pour UnityDialogueOrchestrator."""
 import pytest
 from unittest.mock import Mock, AsyncMock, patch
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator, GenerationEvent
+from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 from api.schemas.dialogue import GenerateUnityDialogueRequest, GenerateUnityDialogueResponse, ContextSelection
-from api.exceptions import ValidationException, InternalServerException
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 
 

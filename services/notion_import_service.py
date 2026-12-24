@@ -89,7 +89,6 @@ class NotionImportService:
         Returns:
             Dictionnaire avec le terme formaté ou None si invalide.
         """
-        import json
         import re
         
         try:

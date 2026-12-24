@@ -1,6 +1,5 @@
 """Parser pour les événements streaming de l'API OpenAI Responses."""
 
-import json
 import logging
 from typing import Dict, Any, Optional, Callable, Coroutine, AsyncIterator
 from enum import Enum

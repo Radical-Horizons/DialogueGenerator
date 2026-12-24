@@ -1,7 +1,7 @@
 """Tests unitaires pour OpenAIReasoningExtractor."""
 
 import pytest
-from unittest.mock import MagicMock, AsyncMock
+from unittest.mock import MagicMock
 from core.llm.openai.reasoning_extractor import OpenAIReasoningExtractor
 
 

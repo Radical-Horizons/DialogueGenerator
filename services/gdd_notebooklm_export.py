@@ -700,10 +700,6 @@ def _coalesce_thematic_chunks(
         idx += 1
 
     return merged
-    """Nom de fichier pour la partie ``part_index`` (1-based) d'un bucket."""
-    if part_index <= 1:
-        return f"{slug}.md"
-    return f"{slug}-part{part_index:02d}.md"
 
 
 def _pack_bucket_markdown_files(

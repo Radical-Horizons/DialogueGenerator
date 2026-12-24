@@ -135,7 +135,7 @@ def test_estimate_tokens_raw_prompt_with_character(real_client):
         # Vérifier qu'il y a du contenu dans le contexte
         characters_elem = context_elem.find("characters")
         if characters_elem is not None:
-            print(f"\nContenu <context> (premiers 500 caractères):")
+            print("\nContenu <context> (premiers 500 caractères):")
             context_text = ET.tostring(context_elem, encoding='unicode', method='xml')
             print(context_text[:500].encode('utf-8', errors='replace').decode('utf-8', errors='replace'))
     else:

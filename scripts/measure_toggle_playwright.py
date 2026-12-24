@@ -1,5 +1,4 @@
 """Mesure navigateur: toggle fiche + estimate-tokens."""
-import json
 import time
 from playwright.sync_api import sync_playwright
 

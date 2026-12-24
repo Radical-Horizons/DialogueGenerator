@@ -3,7 +3,7 @@ import threading
 
 import pytest
 from datetime import datetime
-from unittest.mock import Mock, MagicMock
+from unittest.mock import Mock
 from constants import Defaults
 from services.cost_governance_service import CostGovernanceService
 from services.repositories.cost_budget_repository import (

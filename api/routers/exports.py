@@ -11,7 +11,7 @@ from api.dependencies import get_export_log_service, get_request_id
 from api.exceptions import InternalServerException
 from api.routers.auth import get_current_user
 from api.schemas.export_log import ExportLogEntryResponse, ExportLogsResponse
-from services.export_log_service import ExportLogService, ExportStatus
+from services.export_log_service import ExportLogService
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ async def get_export_logs(
             success_count=result.success_count,
             failure_count=result.failure_count,
         )
-    except Exception as exc:
+    except Exception:
         logger.exception("Erreur GET export logs (request_id: %s)", request_id)
         raise InternalServerException(
             message="Erreur lors de la récupération des logs d'export",
