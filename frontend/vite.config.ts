@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
@@ -83,8 +83,10 @@ export default defineConfig({
     },
     // Désactiver le cache en développement pour garantir des changements toujours visibles
     fs: {
-      // Permettre l'accès aux fichiers en dehors de la racine si nécessaire
-      strict: false,
+      // Le serveur écoute sur toutes les interfaces : hors de cette liste, tout fichier du poste
+      // serait lisible depuis le réseau local. `.env` reste refusé (liste `deny` par défaut de Vite).
+      // Dans un worktree, node_modules est une jonction : son vrai chemin est hors du dépôt.
+      allow: [resolve(__dirname, '..'), realpathSync(resolve(__dirname, 'node_modules'))],
       // true = moins de stat() répétés → démarrage / résolution de modules plus rapide (Vite recommandé en dev)
       cachedChecks: true,
     },
