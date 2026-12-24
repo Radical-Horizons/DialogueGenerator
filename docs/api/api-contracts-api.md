@@ -49,8 +49,23 @@ Get current authenticated user information. `role` ∈ `admin` | `writer` | `gue
 
 **Response:** `UserResponse` including `role` (`admin | writer | guest`) and `is_active`.
 
+### POST `/auth/me/password`
+Changes the password of the signed-in account (`admin` or `writer`; guests receive `403`).
+Every token issued before the change is revoked. The caller gets new ones: the access token
+in the body, the refresh token in the cookie.
+
+**Request Body:** `{ "current_password": "string", "new_password": "string" }`
+
+**Response:** `TokenResponse`. A wrong current password returns `401`.
+
 ### POST `/auth/logout`
-Logout and invalidate refresh token.
+Clears the refresh cookie of this device. Other devices stay signed in.
+
+**Response:** `204 No Content`
+
+### POST `/auth/logout-everywhere`
+Revokes every access and refresh token of the account, on all its devices, including the
+caller's. Guests receive `403`.
 
 **Response:** `204 No Content`
 
@@ -1595,9 +1610,9 @@ List available log files.
 ### POST `/logs/frontend`
 Receive frontend log entries.
 
-**Request Body:** Frontend log data
+**Request Body:** Frontend log data (`level`, `message`, `logger`, `error`, `context`). Une entrée trop longue est tronquée, un niveau inconnu vaut `INFO`.
 
-**Response:** `204 No Content`
+**Response:** `200` `{"status": "ok", ...}` ; `429` au-delà de 120 entrées par minute et par adresse
 
 ---
 
@@ -1642,8 +1657,11 @@ All endpoints may return standard error responses:
 {
   "error": {
     "code": "INTERNAL_ERROR",
-    "message": "Internal server error",
+    "message": "Une erreur interne s'est produite",
+    "details": {},
     "request_id": "string"
   }
 }
 ```
+
+En production, ce message remplace toujours celui de l'exception ; le texte réel est au journal, sous le même `request_id`.

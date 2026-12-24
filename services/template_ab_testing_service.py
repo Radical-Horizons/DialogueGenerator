@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
 
+from api.exceptions import generation_error_message, public_error_message
 from api.schemas.dialogue import ContextSelection
 from api.schemas.dialogue_quality import EvaluateDialogueQualityResponse
 from api.schemas.template import TemplateConfiguration
@@ -473,7 +474,7 @@ class TemplateABTestingService:
         except Exception as exc:
             logger.exception("A/B test %s échoué", test_id)
             payload["status"] = "failed"
-            payload["error"] = str(exc)
+            payload["error"] = public_error_message(exc)
             self._write_results(test_id, payload)
             raise
 
@@ -561,7 +562,7 @@ class TemplateABTestingService:
                 index,
                 exc,
             )
-            row["error"] = str(exc)
+            row["error"] = generation_error_message(exc)
         row["durationMs"] = int((time.perf_counter() - started) * 1000)
         row["costEur"] = round(self._usage_usd(usage_service, cost_started) * _USD_TO_EUR_RATE, 8)
         return row

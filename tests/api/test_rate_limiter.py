@@ -4,6 +4,7 @@ import pytest
 from unittest.mock import patch, MagicMock
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
+from limits import parse
 from slowapi.errors import RateLimitExceeded
 from api.middleware.rate_limiter import (
     get_rate_limiter,
@@ -91,8 +92,7 @@ def test_rate_limit_exception_handler():
     request.state.request_id = "test-request-id"
     
     # Créer une exception RateLimitExceeded (slowapi attend un objet Limit, pas une string)
-    limit = MagicMock()
-    limit.error_message = ""
+    limit = MagicMock(error_message="", limit=parse("120/minute"))
     exc = RateLimitExceeded(limit)
     
     # Appeler le handler
@@ -103,6 +103,7 @@ def test_rate_limit_exception_handler():
     assert response.status_code == 429
     data = response.body
     assert b"RATE_LIMIT_EXCEEDED" in data
+    assert "Limite : 120 requêtes par 60 secondes" in data.decode("utf-8")
     assert b"test-request-id" in data
 
 

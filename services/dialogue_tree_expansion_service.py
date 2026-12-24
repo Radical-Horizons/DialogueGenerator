@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
+from api.exceptions import generation_error_message
 from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueRequest
 from core.llm.llm_client import ILLMClient
 from services.document_choice_id_service import ensure_document_choice_ids
@@ -342,7 +343,7 @@ class DialogueTreeExpansionService:
                         failure = TreeExpansionParentFailure(
                             parent_id=parent_id,
                             round_num=round_num,
-                            error=str(exc),
+                            error=generation_error_message(exc),
                         )
                         logger.error(
                             "Échec expansion parent %s (round %s): %s",

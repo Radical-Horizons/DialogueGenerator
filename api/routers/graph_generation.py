@@ -30,6 +30,7 @@ from api.exceptions import (
     InternalServerException,
     NotFoundException,
     ValidationException,
+    public_error_message,
 )
 from api.routers.auth import get_current_user
 from api.routers.graph_cost import estimate_requests_tokens, fingerprint_for_selections_safe
@@ -668,7 +669,7 @@ async def start_batch_generate_from_nodes_job(
                 job_id,
                 request_id,
             )
-            job_manager.complete(job_id, status="error", error=str(exc))
+            job_manager.complete(job_id, status="error", error=public_error_message(exc))
 
     task = asyncio.create_task(_runner())
     job_manager.register_task(job_id, task)

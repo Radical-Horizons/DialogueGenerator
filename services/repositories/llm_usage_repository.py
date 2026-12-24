@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Protocol
 
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
+from services.atomic_io import write_text_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -289,37 +290,15 @@ class FileLLMUsageRepository:
             "records": records_data
         }
         
-        temp_path = file_path.with_name(f"{file_path.name}.tmp")
+        text = json.dumps(data, indent=2, ensure_ascii=False, default=str)
         with self._lock:
             try:
-                # Écriture atomique : un lecteur voit l'ancien fichier complet ou le
-                # nouveau, jamais un fichier tronqué en cours d'écriture.
-                with open(temp_path, 'w', encoding='utf-8') as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False, default=str)
-                self._replace_with_retry(temp_path, file_path)
+                # Une écriture par appel LLM : pas d'attente du disque.
+                write_text_atomic(file_path, text, fsync=False)
                 logger.debug(f"Enregistrements sauvegardés dans {file_path} ({len(records)} enregistrements)")
             except IOError as e:
                 logger.error(f"Erreur lors de la sauvegarde dans {file_path}: {e}")
                 raise
-
-    @staticmethod
-    def _replace_with_retry(source: Path, target: Path, attempts: int = 5) -> None:
-        """``os.replace`` avec quelques reprises : sous Windows, un lecteur d'un autre
-        processus qui tient le fichier ouvert fait échouer le remplacement.
-
-        Args:
-            source: Fichier temporaire complet.
-            target: Fichier du jour à remplacer.
-            attempts: Nombre d'essais avant d'abandonner.
-        """
-        for attempt in range(attempts):
-            try:
-                os.replace(source, target)
-                return
-            except PermissionError:
-                if attempt == attempts - 1:
-                    raise
-                time.sleep(0.05 * (attempt + 1))
 
     def save(self, record: LLMUsageRecord) -> None:
         """Sauvegarde un enregistrement d'utilisation.

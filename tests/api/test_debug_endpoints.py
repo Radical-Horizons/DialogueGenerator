@@ -27,14 +27,16 @@ DEBUG_RAW_JSON_PAYLOAD = {
         ("post", "/api/v1/dialogues/debug/raw-json", DEBUG_RAW_JSON_PAYLOAD),
     ],
 )
+@pytest.mark.parametrize("environment", ["production", "Production", " PRODUCTION "])
 def test_debug_endpoints_return_404_when_disabled(
     client: TestClient,
+    environment: str,
     method: str,
     path: str,
     payload: dict[str, object] | None,
 ) -> None:
-    """En production, les endpoints de debug sont masqués (404 + enveloppe API)."""
-    with patch.dict(os.environ, {"ENVIRONMENT": "production"}, clear=False):
+    """En production, quelle que soit la casse, les endpoints de debug sont masqués (404 + enveloppe API)."""
+    with patch.dict(os.environ, {"ENVIRONMENT": environment}, clear=False):
         request_method = getattr(client, method)
         response = (
             request_method(path, json=payload)

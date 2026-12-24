@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Union
 
+from api.exceptions import generation_error_message
 from core.llm.llm_client import ILLMClient
 from services.graph_choice_slots import count_open_slots
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
@@ -304,7 +305,7 @@ class BatchNodeGenerationService:
                     BatchParentResult(
                         parent_node_id=parent.parent_node_id,
                         status="error",
-                        error=str(exc),
+                        error=generation_error_message(exc),
                     )
                 )
 

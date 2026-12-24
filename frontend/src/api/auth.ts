@@ -27,9 +27,12 @@ export async function loginAsGuest(): Promise<TokenResponse> {
   return response.data
 }
 
-/**
- * Déconnexion utilisateur.
- */
+/** Ferme toutes les sessions du compte, celle-ci comprise. */
+export async function logoutEverywhere(): Promise<void> {
+  await apiClient.post('/api/v1/auth/logout-everywhere')
+}
+
+/** Déconnexion de cet appareil. */
 export async function logout(): Promise<void> {
   await apiClient.post('/api/v1/auth/logout')
   localStorage.removeItem('access_token')
@@ -65,8 +68,12 @@ export interface ChangePasswordRequest {
 
 /**
  * Change le mot de passe du compte connecté (admin / writer).
+ *
+ * Le serveur révoque tous les jetons du compte et en rend de nouveaux : l'access ici,
+ * le refresh dans le cookie. Sans cette prise en compte, l'auteur serait déconnecté.
  */
 export async function changePassword(payload: ChangePasswordRequest): Promise<void> {
-  await apiClient.post('/api/v1/auth/me/password', payload)
+  const response = await apiClient.post<TokenResponse>('/api/v1/auth/me/password', payload)
+  localStorage.setItem('access_token', response.data.access_token)
 }
 

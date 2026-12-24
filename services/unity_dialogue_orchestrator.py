@@ -35,7 +35,7 @@ from services.dialogue_dramatic_progression import (
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 from services.unity_node_validation_service import infer_choices_mode
 from api.schemas.dialogue import GenerateUnityDialogueRequest, GenerateUnityDialogueResponse
-from api.exceptions import InternalServerException, ValidationException
+from api.exceptions import InternalServerException, ValidationException, generation_error_message
 from factories.llm_factory import LLMClientFactory
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 
@@ -90,7 +90,8 @@ class GenerationEvent:
             - 'metadata' : Métadonnées de génération (tokens, coût, etc.)
             - 'chunk' : Chunk de contenu streamé (texte ou JSON delta)
             - 'complete' : Génération terminée avec résultat
-            - 'error' : Erreur survenue pendant la génération
+            - 'error' : Erreur survenue pendant la génération ; ``message`` est montré à
+              l'auteur, ``log_message`` (s'il existe) garde le texte réel pour l'usage
         data: Données associées à l'événement, format dépendant du type.
     """
     type: str
@@ -504,7 +505,10 @@ class UnityDialogueOrchestrator:
             raise
         except Exception as e:
             logger.exception(f"Erreur génération Unity (request_id: {self.request_id}): {e}")
-            yield GenerationEvent(type='error', data={'message': str(e)})
+            # Même tri que le flux du graphe : une ValueError (réponse du modèle refusée, panne du
+            # fournisseur) s'adresse à l'auteur.
+            message = generation_error_message(e)
+            yield GenerationEvent(type='error', data={'message': message, 'log_message': str(e)})
     
     async def generate(
         self,

@@ -44,7 +44,7 @@ from api.dependencies import (
 )
 from services.document_persistence_service import DocumentPersistenceService
 from services.llm_usage_service import LLMUsageService
-from api.exceptions import AuthenticationException
+from api.exceptions import AuthenticationException, public_error_message
 from api.config.security_config import get_security_config
 from api.utils.sse_job_token import create_sse_job_token, verify_sse_job_token
 from api.middleware.billable_user_context import push_billable_user_id, reset_billable_user_id
@@ -158,11 +158,9 @@ async def authenticate_sse_stream(
     if credentials is not None:
         pl = auth_service.verify_token(credentials.credentials, token_type="access")
         if pl is not None:
-            username = pl.get("sub")
-            if isinstance(username, str) and username:
-                user = auth_service.get_user_by_username(username)
-                if user:
-                    return SSEStreamAuth(user=user, authenticated_via_sse_token=False)
+            user = auth_service.get_user_from_payload(pl)
+            if user:
+                return SSEStreamAuth(user=user, authenticated_via_sse_token=False)
 
     raise AuthenticationException(
         message="Authentification requise pour le flux SSE (sse_token ou Bearer)",
@@ -330,7 +328,8 @@ async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -
             )) as events:
                 async for event in events:
                     if event.type == 'error':
-                        _record_interrupted(job_id, orchestrator, str(event.data.get("message", "")))
+                        reason = event.data.get("log_message") or event.data.get("message", "")
+                        _record_interrupted(job_id, orchestrator, str(reason))
                     if await _handle_generation_event(job_id, job, event, provenance):
                         return
 
@@ -363,8 +362,9 @@ async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -
     except Exception as e:
         logger.exception(f"Error streaming job {job_id}: {e}")
         _record_interrupted(job_id, orchestrator, str(e))
-        job_manager.update_status(job_id, "error", error=str(e))
-        job_manager.append_event(job_id, {"type": "error", "message": str(e), **_sink_state(job)})
+        message = public_error_message(e)
+        job_manager.update_status(job_id, "error", error=message)
+        job_manager.append_event(job_id, {"type": "error", "message": message, **_sink_state(job)})
     finally:
         if job_id in job_manager._tasks:
             job_manager.unregister_task(job_id)

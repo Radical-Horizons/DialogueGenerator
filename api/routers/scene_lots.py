@@ -47,7 +47,12 @@ from api.dependencies import (
     get_token_estimation_service,
     require_non_guest,
 )
-from api.exceptions import APIException, NotFoundException, ValidationException
+from api.exceptions import (
+    APIException,
+    NotFoundException,
+    ValidationException,
+    generation_error_message,
+)
 from api.middleware.billable_user_context import (
     get_billable_user_id,
     push_billable_user_id,
@@ -506,8 +511,8 @@ async def _run_scene_lot(
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001 - un emplacement en échec n'arrête pas le lot
-                message = str(exc.detail) if isinstance(exc, APIException) else str(exc)
-                logger.warning("Lot %s : emplacement %s en échec : %s", job_id, slot.key, message)
+                message = generation_error_message(exc)
+                logger.warning("Lot %s : emplacement %s en échec : %s", job_id, slot.key, exc, exc_info=True)
                 result.update(
                     status="error",
                     error=message or type(exc).__name__,
@@ -524,7 +529,7 @@ async def _run_scene_lot(
         raise
     except Exception as exc:  # noqa: BLE001
         logger.exception("Lot de scène %s échoué", job_id)
-        job_manager.complete(job_id, status="error", error=str(exc))
+        job_manager.complete(job_id, status="error", error=generation_error_message(exc))
     finally:
         reset_billable_user_id(token)
 

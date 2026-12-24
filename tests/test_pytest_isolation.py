@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 
 from api.llm_usage_factory import create_llm_usage_service
+from api.main import app
 from core.context.context_builder import PROJECT_ROOT_DIR
 from services.export_log_service import _default_logs_dir
 from services.gdd_entity_history import entity_history_path
@@ -65,3 +66,20 @@ def test_logs_are_written_outside_the_repository() -> None:
     assert not any(_is_under(p, REPO_DATA_DIR) for p in sync_files)
     # Journal métier des exports Unity : l'historique d'exports affiché dans l'app.
     assert not _is_under(_default_logs_dir(), REPO_DATA_DIR)
+
+
+def test_validation_rules_are_written_outside_the_repository() -> None:
+    """Les règles d'oubli de contexte réglées dans l'app ne sont ni lues ni effacées par un test.
+
+    Un test supprimait le vrai ``data/validation-rules/context-dropping.json`` à chaque run.
+    """
+    service = app.state.container.get_cd_rules_service()
+
+    assert not _is_under(service._storage_file, REPO_DATA_DIR)
+
+
+def test_templates_are_written_outside_the_repository() -> None:
+    """L'import des templates livrés, joué au démarrage de l'app, n'écrit pas dans ``data/``."""
+    service = app.state.container.get_template_service()
+
+    assert not _is_under(service.templates_dir, REPO_DATA_DIR)

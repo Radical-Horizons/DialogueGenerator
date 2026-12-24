@@ -30,6 +30,7 @@ class UserRecord(TypedDict):
     is_active: bool
     created_at: str
     updated_at: str
+    token_version: int
 
 
 class DuplicateUsernameError(ValueError):
@@ -79,7 +80,11 @@ class IUserRepository(Protocol):
         ...
 
     def update_password(self, user_id: str, hashed_password: str) -> UserRecord | None:
-        """Met à jour le hash du mot de passe d'un compte."""
+        """Met à jour le hash du mot de passe d'un compte et révoque ses jetons."""
+        ...
+
+    def revoke_tokens(self, user_id: str) -> bool:
+        """Révoque tous les jetons émis pour un compte."""
         ...
 
 
@@ -122,6 +127,7 @@ class UserRepository:
             "is_active": bool(user_data.get("is_active", True)),
             "created_at": str(user_data.get("created_at") or now),
             "updated_at": str(user_data.get("updated_at") or now),
+            "token_version": 0,
         }
         try:
             with self.database.transaction(immediate=True) as connection:
@@ -171,7 +177,7 @@ class UserRepository:
         rows = self.database.execute_fetchall(
             """
             SELECT id, username, email, hashed_password, role,
-                   is_active, created_at, updated_at
+                   is_active, created_at, updated_at, token_version
             FROM users
             WHERE username = ? COLLATE NOCASE
             LIMIT 1
@@ -184,7 +190,7 @@ class UserRepository:
                 for row in self.database.execute_fetchall(
                     """
                     SELECT id, username, email, hashed_password, role,
-                           is_active, created_at, updated_at
+                           is_active, created_at, updated_at, token_version
                     FROM users
                     """
                 )
@@ -199,7 +205,7 @@ class UserRepository:
         rows = self.database.execute_fetchall(
             """
             SELECT id, username, email, hashed_password, role,
-                   is_active, created_at, updated_at
+                   is_active, created_at, updated_at, token_version
             FROM users
             WHERE id = ?
             LIMIT 1
@@ -213,7 +219,7 @@ class UserRepository:
         rows = self.database.execute_fetchall(
             """
             SELECT id, username, email, hashed_password, role,
-                   is_active, created_at, updated_at
+                   is_active, created_at, updated_at, token_version
             FROM users
             ORDER BY username COLLATE NOCASE
             """
@@ -230,7 +236,8 @@ class UserRepository:
         """Met à jour un compte en préservant au moins un admin actif.
 
         La transaction ``IMMEDIATE`` sérialise le comptage et l'écriture entre
-        connexions SQLite concurrentes.
+        connexions SQLite concurrentes. Désactiver un compte révoque ses jetons,
+        pour qu'une réactivation ne les rende pas.
         """
         if role is not None and role not in SUPPORTED_USER_ROLES:
             raise ValueError(f"Rôle utilisateur non supporté: {role}")
@@ -239,7 +246,7 @@ class UserRepository:
             row = connection.execute(
                 """
                 SELECT id, username, email, hashed_password, role,
-                       is_active, created_at, updated_at
+                       is_active, created_at, updated_at, token_version
                 FROM users
                 WHERE id = ?
                 """,
@@ -278,24 +285,27 @@ class UserRepository:
                     )
 
             updated_at = datetime.now(timezone.utc).isoformat()
+            deactivated = current["is_active"] and not next_is_active
+            token_version = current["token_version"] + int(deactivated)
             connection.execute(
                 """
                 UPDATE users
-                SET role = ?, is_active = ?, updated_at = ?
+                SET role = ?, is_active = ?, updated_at = ?, token_version = ?
                 WHERE id = ?
                 """,
-                (next_role, int(next_is_active), updated_at, user_id),
+                (next_role, int(next_is_active), updated_at, token_version, user_id),
             )
             updated: UserRecord = {
                 **current,
                 "role": next_role,
                 "is_active": next_is_active,
                 "updated_at": updated_at,
+                "token_version": token_version,
             }
             return updated, True
 
     def update_password(self, user_id: str, hashed_password: str) -> UserRecord | None:
-        """Remplace le hash bcrypt du compte ciblé.
+        """Remplace le hash bcrypt du compte ciblé et révoque ses jetons.
 
         Args:
             user_id: Identifiant du compte.
@@ -309,7 +319,7 @@ class UserRepository:
             row = connection.execute(
                 """
                 SELECT id, username, email, hashed_password, role,
-                       is_active, created_at, updated_at
+                       is_active, created_at, updated_at, token_version
                 FROM users
                 WHERE id = ?
                 """,
@@ -317,20 +327,38 @@ class UserRepository:
             ).fetchone()
             if row is None:
                 return None
+            current = self._row_to_record(tuple(row))
+            token_version = current["token_version"] + 1
             connection.execute(
                 """
                 UPDATE users
-                SET hashed_password = ?, updated_at = ?
+                SET hashed_password = ?, updated_at = ?, token_version = ?
                 WHERE id = ?
                 """,
-                (hashed_password, updated_at, user_id),
+                (hashed_password, updated_at, token_version, user_id),
             )
-            current = self._row_to_record(tuple(row))
             return {
                 **current,
                 "hashed_password": hashed_password,
                 "updated_at": updated_at,
+                "token_version": token_version,
             }
+
+    def revoke_tokens(self, user_id: str) -> bool:
+        """Révoque tous les jetons émis pour un compte en incrémentant leur version.
+
+        Args:
+            user_id: Identifiant du compte.
+
+        Returns:
+            ``False`` si le compte est absent.
+        """
+        with self.database.transaction(immediate=True) as connection:
+            cursor = connection.execute(
+                "UPDATE users SET token_version = token_version + 1 WHERE id = ?",
+                (user_id,),
+            )
+            return cursor.rowcount > 0
 
     @staticmethod
     def _row_to_record(row: tuple[object, ...]) -> UserRecord:
@@ -344,4 +372,5 @@ class UserRepository:
             "is_active": bool(row[5]),
             "created_at": str(row[6]),
             "updated_at": str(row[7]),
+            "token_version": int(row[8]),  # type: ignore[arg-type]
         }
