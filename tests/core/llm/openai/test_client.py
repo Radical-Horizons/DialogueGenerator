@@ -322,14 +322,14 @@ class TestOpenAIClient:
     
     @pytest.mark.asyncio
     async def test_generate_variants_streaming_error_handling(self, mock_api_key, client_config):
-        """Test gestion d'erreur dans le streaming."""
-        from core.llm.openai.stream_parser import StreamChunk
-        
+        """Un échec annoncé dans le flux lève une erreur typée, sa raison gardée pour le journal."""
+        from core.llm.errors import LLMProviderError
+
         client = OpenAIClient(api_key=mock_api_key, config=client_config)
         
         mock_failed = MagicMock()
         mock_failed.type = "response.failed"
-        mock_failed.error = {"code": "server_error", "message": "API error"}
+        mock_failed.response.error = MagicMock(code="server_error", message="API error")
         mock_failed.sequence_number = 1
         
         async def mock_stream():
@@ -338,18 +338,12 @@ class TestOpenAIClient:
         with patch.object(client, '_make_api_call_streaming', new_callable=AsyncMock) as mock_stream_call:
             mock_stream_call.return_value = mock_stream()
             
-            chunks = []
-            results = []
-            async for item in client.generate_variants_streaming("Test prompt", k=1):
-                if isinstance(item, StreamChunk):
-                    chunks.append(item)
-                else:
-                    results.append(item)
-            
-            # Vérifier qu'une erreur est retournée
-            assert len(results) == 1
-            assert isinstance(results[0], str)
-            assert "Erreur" in results[0] or "error" in results[0].lower()
+            with pytest.raises(LLMProviderError) as caught:
+                async for _ in client.generate_variants_streaming("Test prompt", k=1):
+                    pass
+
+            assert caught.value.status == 500
+            assert "API error" in caught.value.provider_detail
 
 @pytest.mark.asyncio
 async def test_generate_variants_text_mode_with_real_sdk_response(tmp_path) -> None:

@@ -2,8 +2,10 @@
 import os
 import logging
 import time
-from typing import Callable, TypeVar, Optional, Any
+from typing import Callable, Dict, TypeVar, Optional, Any
 from enum import Enum
+
+from core.llm.errors import provider_error_from
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +25,9 @@ class CircuitBreaker:
     Le circuit breaker s'ouvre après un certain nombre d'échecs consécutifs,
     bloquant les appels pendant un délai, puis passant en half-open pour tester
     si le service est de nouveau disponible.
+
+    Seuls comptent les échecs qui disent quelque chose du service : saturation (429), panne
+    (5xx), délai dépassé, connexion impossible. Une demande refusée (400) n'en dit rien.
     """
     
     def __init__(
@@ -85,7 +90,7 @@ class CircuitBreaker:
             
         except Exception as e:
             # Échec
-            self._on_failure()
+            self._on_failure(e)
             raise
     
     async def call_async(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
@@ -126,7 +131,7 @@ class CircuitBreaker:
             
         except Exception as e:
             # Échec
-            self._on_failure()
+            self._on_failure(e)
             raise
     
     def _on_success(self) -> None:
@@ -144,8 +149,15 @@ class CircuitBreaker:
             self.failure_count = 0
             self.last_failure_time = None
     
-    def _on_failure(self) -> None:
-        """Gère un échec."""
+    def _on_failure(self, error: Exception) -> None:
+        """Gère un échec.
+
+        Args:
+            error: Erreur de l'appel ; ignorée si elle ne vient pas de l'état du service.
+        """
+        failure = provider_error_from(error)
+        if failure is None or not failure.retryable:
+            return
         self.failure_count += 1
         self.last_failure_time = time.time()
         
@@ -189,38 +201,40 @@ class CircuitBreakerOpenError(Exception):
     pass
 
 
-# Instance globale du circuit breaker LLM
-_llm_circuit_breaker: Optional[CircuitBreaker] = None
+# Un disjoncteur par modèle : la panne de l'un ne doit pas bloquer son modèle de repli.
+_llm_circuit_breakers: Dict[str, CircuitBreaker] = {}
 
 
-def get_llm_circuit_breaker() -> Optional[CircuitBreaker]:
-    """Retourne l'instance globale du circuit breaker LLM.
+def get_llm_circuit_breaker(model_name: str) -> Optional[CircuitBreaker]:
+    """Retourne le circuit breaker d'un modèle, partagé par tous ses clients.
+
+    Args:
+        model_name: Modèle appelé.
     
     Returns:
         Instance de CircuitBreaker ou None si désactivé.
     """
-    global _llm_circuit_breaker
-    
     enabled = os.getenv("LLM_CIRCUIT_BREAKER_ENABLED", "true").lower() in ("true", "1", "yes")
     
     if not enabled:
         return None
     
-    if _llm_circuit_breaker is None:
+    if model_name not in _llm_circuit_breakers:
         failure_threshold = int(os.getenv("LLM_CIRCUIT_BREAKER_FAILURE_THRESHOLD", "5"))
         timeout = float(os.getenv("LLM_CIRCUIT_BREAKER_TIMEOUT", "60.0"))
         
-        _llm_circuit_breaker = CircuitBreaker(
+        _llm_circuit_breakers[model_name] = CircuitBreaker(
             failure_threshold=failure_threshold,
             timeout=timeout,
-            name="llm_circuit"
+            name=model_name
         )
         
         logger.info(
-            f"Circuit breaker LLM initialisé: threshold={failure_threshold}, timeout={timeout}s"
+            f"Circuit breaker LLM initialisé ({model_name}): "
+            f"threshold={failure_threshold}, timeout={timeout}s"
         )
     
-    return _llm_circuit_breaker
+    return _llm_circuit_breakers[model_name]
 
 
 

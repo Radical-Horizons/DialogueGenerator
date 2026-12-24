@@ -29,10 +29,6 @@ from services.unity_export_normalizer import normalize_unity_export_document
 logger = logging.getLogger(__name__)
 
 
-class ProviderFailureError(ValueError):
-    """Le fournisseur LLM a signalé un échec en cours de diffusion (``response.failed``)."""
-
-
 def native_streaming_method(llm_client: Any) -> Optional[Callable[..., Any]]:
     """``generate_variants_streaming`` du client s'il diffuse vraiment, sinon ``None``.
 
@@ -157,7 +153,7 @@ class UnityDialogueGenerationService:
         """Appel diffusé : chaque ``StreamChunk`` va au puits, le dernier élément est le résultat.
 
         Raises:
-            ProviderFailureError: Le fournisseur signale un échec en cours de flux.
+            LLMProviderError: Le fournisseur n'a pas répondu, ou échoue en cours de flux.
             ValueError: Le flux finit sans résultat.
         """
         system_prompt = system_prompt_override or getattr(llm_client, "system_prompt_template", None)
@@ -180,12 +176,11 @@ class UnityDialogueGenerationService:
                 async for item in items:
                     if isinstance(item, StreamChunk):
                         sink.feed(item)
-                        if item.event_type == "response.failed":
-                            raise ProviderFailureError(
-                                f"Le fournisseur LLM a signalé un échec : {item.data.get('error')}"
-                            )
                     else:
                         result = item
+        except Exception as exc:
+            sink.fail_call(exc)
+            raise
         finally:
             sink.flush()
         sink.end_call(result is not None and not isinstance(result, str))

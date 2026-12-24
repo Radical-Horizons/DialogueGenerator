@@ -49,23 +49,16 @@ class _Probe:
 
 @pytest.mark.asyncio
 async def test_generate_streamed_closes_provider_stream_on_failure() -> None:
-    """Un échec signalé en cours de flux referme le flux avant de remonter."""
+    """Un échec en cours de lecture referme le flux avant de remonter."""
     from services.generation_stream import GenerationStreamSink
-    from services.unity_dialogue_generation_service import (
-        ProviderFailureError,
-        UnityDialogueGenerationService,
-    )
+    from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 
-    probe = _Probe(
-        [
-            _delta("Bon", 0),
-            StreamChunk(event_type="response.failed", data={"error": "boom"}, sequence=1),
-        ]
-    )
+    probe = _Probe([_delta("Bon", 0)])
     sink = Mock(spec=GenerationStreamSink)
+    sink.feed.side_effect = RuntimeError("boom")
     service = UnityDialogueGenerationService()
 
-    with pytest.raises(ProviderFailureError):
+    with pytest.raises(RuntimeError, match="boom"):
         await service._generate_streamed(Mock(), probe.stream, sink, "prompt", None)
 
     assert probe.closed is True

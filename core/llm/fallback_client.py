@@ -1,11 +1,11 @@
-"""Client LLM avec retry et fallback vers des providers alternatifs (Story 1.16)."""
+"""Client LLM qui se replie sur des modèles alternatifs (Story 1.16)."""
 import inspect
 from contextlib import aclosing
 import logging
 from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Type, Union
 from pydantic import BaseModel
 
-from api.utils.retry import retry_with_backoff
+from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
 from core.llm.tool_calling import ToolTurn
 from api.exceptions import AllLLMProvidersUnavailableError
@@ -70,12 +70,19 @@ class _FallbackUsageWrapper:
         return getattr(self._inner, name)
 
 
-class FallbackLLMClient(ILLMClient):
-    """Client qui essaie une chaîne de modèles avec retry puis fallback.
+def _failure_reason(error: LLMProviderError) -> str:
+    """Raison d'un repli, pour le journal et le suivi d'usage."""
+    kind = "délai dépassé" if error.timed_out else f"statut {error.status}" if error.status else "connexion"
+    return f"{kind}: {error.provider_detail}"[:200]
 
-    Pour chaque appel: retry (3x, backoff) sur le client principal, puis
-    essai des clients suivants. En cas de succès après fallback, track_usage
-    est appelé avec fallback_from et fallback_reason.
+
+class FallbackLLMClient(ILLMClient):
+    """Client qui essaie une chaîne de modèles dans l'ordre.
+
+    Chaque client fait ses propres relances (``core.llm.provider_call``). Le modèle suivant ne
+    prend la main que sur un échec passager du fournisseur (429, 5xx, délai, connexion) et si
+    rien n'a encore été rendu : une demande refusée le serait aussi ailleurs. En cas de succès
+    après fallback, track_usage est appelé avec fallback_from et fallback_reason.
     """
 
     def __init__(
@@ -217,8 +224,13 @@ class FallbackLLMClient(ILLMClient):
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
     ) -> List[Union[str, BaseModel]]:
-        """Génère k variantes en essayant chaque provider (retry puis fallback)."""
-        last_error: Optional[Exception] = None
+        """Génère k variantes avec le premier modèle de la chaîne qui répond.
+
+        Raises:
+            LLMProviderError: La demande est refusée.
+            AllLLMProvidersUnavailableError: Aucun modèle de la chaîne ne répond.
+        """
+        failures: List[LLMProviderError] = []
         last_reason = "Unknown"
         for i in range(len(self._model_ids)):
             client = self._get_client(
@@ -226,16 +238,15 @@ class FallbackLLMClient(ILLMClient):
                 fallback_from=self._model_ids[0] if i > 0 else None,
                 fallback_reason=last_reason if i > 0 else None,
             )
+            if self._stands_in_for_real_model(i, client):
+                continue
             try:
-                result = await retry_with_backoff(
-                    client.generate_variants,
+                result = await client.generate_variants(
                     prompt=prompt,
                     k=k,
                     response_model=response_model,
                     previous_dialogue_context=previous_dialogue_context,
                     user_system_prompt_override=user_system_prompt_override,
-                    max_attempts=3,
-                    base_delay=1.0,
                 )
                 if i > 0:
                     self._last_used_fallback = (self._model_ids[0], self._model_ids[i])
@@ -247,17 +258,35 @@ class FallbackLLMClient(ILLMClient):
                     )
                 self._sync_last_usage_from(client)
                 return result
-            except Exception as e:  # noqa: BLE001
-                last_error = e
-                last_reason = f"{type(e).__name__}: {str(e)}"[:200]
+            except LLMProviderError as e:
+                if not e.retryable:
+                    raise
+                failures.append(e)
+                last_reason = _failure_reason(e)
                 logger.warning(
                     "Provider %s a échoué (tentative %s): %s",
                     self._model_ids[i],
                     i + 1,
                     last_reason,
                 )
-        raise AllLLMProvidersUnavailableError(
-            message="Tous les providers LLM sont indisponibles",
+        raise self._exhausted(failures) from failures[-1]
+
+    def _stands_in_for_real_model(self, index: int, client: ILLMClient) -> bool:
+        """Client factice (clé absente) à la place d'un modèle de repli : son texte n'est pas une réponse."""
+        return index > 0 and getattr(client, "simulated", False) is True and not self.simulated
+
+    def _exhausted(self, failures: List[LLMProviderError]) -> AllLLMProvidersUnavailableError:
+        """Erreur d'une chaîne épuisée, à lever ``from`` l'échec du dernier modèle.
+
+        Args:
+            failures: Échec de chaque modèle essayé, dans l'ordre.
+        """
+        last = failures[-1]
+        # Un seul appel peut-être facturé et pas encore inscrit suffit pour compter l'ensemble.
+        last.recorded = all(failure.refused or failure.recorded for failure in failures)
+        last.refused = all(failure.refused for failure in failures)
+        return AllLLMProvidersUnavailableError(
+            message=str(last),
             request_id=self._request_id or None,
         )
 
@@ -306,7 +335,14 @@ class FallbackLLMClient(ILLMClient):
         user_system_prompt_override: Optional[str] = None,
         chunk_callback: Optional[Callable[..., Any]] = None,
     ) -> AsyncIterator[Any]:
-        """Streaming: essaie le premier client avec retry, puis fallback (streaming ou non)."""
+        """Streaming: premier modèle qui répond, diffusé ou non.
+
+        Raises:
+            LLMProviderError: La demande est refusée, ou le flux échoue après un premier morceau.
+            AllLLMProvidersUnavailableError: Aucun modèle de la chaîne ne répond.
+        """
+        failures: List[LLMProviderError] = []
+        emitted = False
         last_reason = "Unknown"
         for i in range(len(self._model_ids)):
             client = self._get_client(
@@ -314,6 +350,8 @@ class FallbackLLMClient(ILLMClient):
                 fallback_from=self._model_ids[0] if i > 0 else None,
                 fallback_reason=last_reason if i > 0 else None,
             )
+            if self._stands_in_for_real_model(i, client):
+                continue
             streaming_attr = getattr(client, "generate_variants_streaming", None)
             has_streaming = (
                 streaming_attr is not None
@@ -345,19 +383,17 @@ class FallbackLLMClient(ILLMClient):
                         )
                     ) as items:
                         async for item in items:
+                            emitted = True
                             yield item
                     self._sync_last_usage_from(client)
                     return
                 # Pas de streaming sur ce client: dégrader en generate_variants
-                result = await retry_with_backoff(
-                    client.generate_variants,
+                result = await client.generate_variants(
                     prompt=prompt,
                     k=k,
                     response_model=response_model,
                     previous_dialogue_context=previous_dialogue_context,
                     user_system_prompt_override=user_system_prompt_override,
-                    max_attempts=3,
-                    base_delay=1.0,
                 )
                 if i > 0:
                     self._last_used_fallback = (self._model_ids[0], self._model_ids[i])
@@ -371,15 +407,15 @@ class FallbackLLMClient(ILLMClient):
                 for r in result:
                     yield r
                 return
-            except Exception as e:  # noqa: BLE001
-                last_reason = f"{type(e).__name__}: {str(e)}"[:200]
+            except LLMProviderError as e:
+                if emitted or not e.retryable:
+                    raise
+                failures.append(e)
+                last_reason = _failure_reason(e)
                 logger.warning(
                     "Provider %s a échoué (streaming, tentative %s): %s",
                     self._model_ids[i],
                     i + 1,
                     last_reason,
                 )
-        raise AllLLMProvidersUnavailableError(
-            message="Tous les providers LLM sont indisponibles",
-            request_id=self._request_id or None,
-        )
+        raise self._exhausted(failures) from failures[-1]

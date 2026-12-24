@@ -16,7 +16,9 @@ except ImportError:
     from mistralai import Mistral
     from mistralai.models import SDKError, ChatCompletionResponse
 
+from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
+from core.llm.provider_call import call_deadline, call_provider, read_provider_stream
 from core.llm.tracking_format import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
 from models.dialogue_structure.unity_dialogue_node import is_unity_generation_model
 
@@ -103,7 +105,11 @@ class MistralClient(ILLMClient):
             stream: Si True, utilise le streaming (compatible Story 0.2).
 
         Returns:
-            Liste de k éléments, chaque élément étant une variante ou une instance de response_model.
+            Liste de k éléments, chaque élément étant une variante ou une instance de response_model
+            (``Erreur…`` si la réponse, facturée, est inutilisable).
+
+        Raises:
+            LLMProviderError: Le fournisseur n'a pas rendu de réponse.
         """
         generated_results = []
 
@@ -172,9 +178,14 @@ class MistralClient(ILLMClient):
                 # Streaming
                 if stream:
                     accumulated_content = ""
-                    response_stream = await self.client.chat.stream_async(**chat_params)
+                    deadline = call_deadline()
+                    response_stream = await call_provider(
+                        self.model_name,
+                        lambda: self.client.chat.stream_async(**chat_params),
+                        deadline=deadline,
+                    )
 
-                    async for chunk in response_stream:
+                    async for chunk in read_provider_stream(response_stream, deadline=deadline):
                         if chunk.choices and chunk.choices[0].delta:
                             delta_content = getattr(chunk.choices[0].delta, "content", None)
                             if delta_content:
@@ -207,7 +218,9 @@ class MistralClient(ILLMClient):
                     self.last_usage_completion_tokens = int(completion_tokens)
                 else:
                     # Appel API sans streaming
-                    response: ChatCompletionResponse = await self.client.chat.complete_async(**chat_params)
+                    response: ChatCompletionResponse = await call_provider(
+                        self.model_name, lambda: self.client.chat.complete_async(**chat_params)
+                    )
                     raw_response_str = response.model_dump_json() if hasattr(response, "model_dump_json") else str(response)
 
                     # Extraire les métriques d'utilisation
@@ -311,14 +324,15 @@ class MistralClient(ILLMClient):
                         error_message = error_msg
                         success = False
 
-            except SDKError as e:
-                logger.error(f"Erreur API Mistral lors de la génération de la variante {i+1}: {e}")
-                generated_results.append(f"Mistral API unavailable: {e}")
-                error_message = str(e)
+            except LLMProviderError as e:
+                error_message = e.provider_detail
+                if e.timed_out:
+                    # L'entrée est partie : comptée, par la même estimation que le flux.
+                    prompt_tokens = total_tokens = max(1, len(full_prompt_str) // 4)
+                raise
             except Exception as e:
-                logger.error(f"Erreur inattendue lors de la génération de la variante {i+1}: {e}", exc_info=True)
-                generated_results.append(f"Erreur: {e}")
                 error_message = str(e)
+                raise
             finally:
                 # Calculer la durée
                 duration_ms = int((time.time() - start_time) * 1000)

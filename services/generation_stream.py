@@ -12,6 +12,7 @@ Générer) le lit, l'orchestrateur du graphe et son aiguillage n'en savent rien.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import numbers
@@ -21,6 +22,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
+from api.exceptions import APIException
+from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
 from services.context_truncator import ContextTruncator
 from services.token_estimation_service import count_prompt_tokens_for_model
@@ -32,6 +35,9 @@ OUTPUT_TEXT_DELTA = "response.output_text.delta"
 REASONING_SUMMARY_DELTA = "response.reasoning_summary_text.delta"
 REASONING_SUMMARY_DONE = "response.reasoning_summary_text.done"
 RESPONSE_COMPLETED = "response.completed"
+RESPONSE_INCOMPLETE = "response.incomplete"
+
+INTERNAL_ERROR_MESSAGE = "Erreur lors de la génération de nœud."
 
 DEFAULT_DRAFT_INTERVAL_SECONDS = 0.15
 """Écart minimal entre deux brouillons publiés : chaque brouillon relit tout le JSON reçu."""
@@ -424,6 +430,9 @@ class GenerationStreamSink:
         elif event_type == RESPONSE_COMPLETED and data.get("response"):
             # Sans objet ``response``, le client n'inscrit pas l'usage : l'appel reste à compter.
             self.completed = True
+        elif event_type == RESPONSE_INCOMPLETE and getattr(data.get("response"), "usage", None):
+            # Réponse coupée par l'API : le client inscrit son usage réel s'il est donné.
+            self.completed = True
 
     def end_call(self, succeeded: bool) -> None:
         """Le flux est allé au bout ; s'il a rendu un résultat, le client a inscrit l'usage réel.
@@ -432,6 +441,23 @@ class GenerationStreamSink:
             succeeded: Le flux a rendu une réponse exploitable.
         """
         if succeeded:
+            self.completed = True
+
+    def fail_call(self, error: BaseException) -> None:
+        """L'appel a échoué : décide s'il reste un usage à estimer.
+
+        Refusé par le fournisseur, il n'a rien coûté ; inscrit par le client, il est déjà
+        compté. Dans tous les autres cas, le prompt est parti et l'estimation reste due.
+
+        Args:
+            error: Erreur levée par le client.
+        """
+        failure = provider_failure(error)
+        if failure is None:
+            return
+        if failure.refused:
+            self.prompt_tokens = 0
+        if failure.refused or failure.recorded:
             self.completed = True
 
     def flush(self) -> None:
@@ -493,11 +519,30 @@ def current_generation_sink() -> Optional[GenerationStreamSink]:
     return _current_sink.get()
 
 
+def describe_generation_error(exc: BaseException) -> Tuple[str, str]:
+    """(message pour l'auteur, code d'événement) d'une génération en échec.
+
+    Args:
+        exc: Erreur remontée de la génération.
+    """
+    failure = provider_failure(exc)
+    if failure is not None:
+        return str(failure), failure.event_code
+    if isinstance(exc, APIException):
+        return str(exc.detail), str(exc.code).lower()
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+        return "Le modèle n'a pas répondu à temps.", "timeout"
+    if isinstance(exc, ValueError):
+        return str(exc), "validation"
+    # Le détail d'une erreur imprévue reste dans le journal serveur.
+    return INTERNAL_ERROR_MESSAGE, "internal"
+
+
 def interrupted_usage_estimate(sink: GenerationStreamSink) -> Optional[Tuple[int, int]]:
     """Tokens (prompt, réponse) à inscrire pour un appel coupé avant sa fin.
 
-    Rien (``None``) si l'appel n'est pas parti, s'il est factice, ou si le fournisseur a
-    rendu sa réponse complète : le client a alors inscrit lui-même l'usage réel.
+    Rien (``None``) si l'appel n'est pas parti, s'il est factice, si le fournisseur l'a
+    refusé, ou si le client a inscrit lui-même son usage (réponse complète ou tronquée).
     """
     if not sink.started or sink.simulated or sink.completed:
         return None

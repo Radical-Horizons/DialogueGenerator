@@ -299,11 +299,19 @@ class OpenAIStreamParser:
                         )
                 
                 elif event_type == "response.failed":
-                    # Erreur
-                    error_data = event_data.get("error", {})
+                    # La raison et l'usage sont dans ``response`` : l'événement n'a pas d'``error``.
+                    response_obj = event_data.get("response")
                     yield StreamChunk(
                         event_type=event_type,
-                        data={"error": error_data},
+                        data={"error": getattr(response_obj, "error", None), "response": response_obj},
+                        sequence=sequence_number
+                    )
+
+                elif event_type == StreamEventType.ERROR.value:
+                    # Erreur du service hors réponse : ``code`` et ``message`` sont sur l'événement.
+                    yield StreamChunk(
+                        event_type=StreamEventType.RESPONSE_FAILED.value,
+                        data={"error": event, "response": None},
                         sequence=sequence_number
                     )
 
