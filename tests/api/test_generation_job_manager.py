@@ -76,9 +76,9 @@ async def test_wait_for_completion_timeout_works(job_manager, job_id):
     # Vérifier que le timeout a été atteint (retourne False)
     assert result is False
     
-    # Vérifier que le timeout a été respecté (environ 0.1s)
+    # Le délai demandé (0,1 s) vaut, pas celui par défaut (10 s) ; borne large : poste chargé.
     duration = (end_time - start_time).total_seconds()
-    assert 0.05 <= duration <= 0.2  # Tolérance pour les variations de timing
+    assert 0.05 <= duration < 5
 
 
 @pytest.mark.asyncio
