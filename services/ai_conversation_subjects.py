@@ -15,9 +15,7 @@ des mêmes extraits. Sa réponse finit par ``SOURCES : 1, 3`` ; ``split_cited_so
 cette ligne et rend les sources citées connues de la graine (jamais une source inventée).
 
 Écart au plan : les extraits GDD ne passent pas par ``ContextBuilder`` mais par le texte de
-l'écran Fiches. Le ``ContextBuilder`` est un singleton qui garde l'état « dialogue précédent »
-d'une génération en cours (il partirait dans les extraits), et une source citée doit ouvrir le
-texte même que le modèle a lu.
+l'écran Fiches : une source citée doit ouvrir le texte même que le modèle a lu.
 """
 from __future__ import annotations
 

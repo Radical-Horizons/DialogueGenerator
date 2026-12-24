@@ -308,8 +308,8 @@ Le serveur la fusionne avec les fiches de la scène en un seul endroit, `service
 - fiche choisie par le modèle : envoyée avec ses passages, dans leur texte du jour ; si l'auteur l'ajoute lui-même ensuite (même id de page), sa règle l'emporte ;
 - fiche choisie dont toutes les sections ou tous les passages ont disparu du GDD : extrait habituel, pages système comprises ; fiche absente du GDD : omise, sans erreur ;
 - fiche de `full_ids` : entière, sans filtre ; sous une recherche, cela vaut aussi pour les PNJ, le PJ, le lieu, sa région et les fiches liées ;
-- fiches gardées seules (`searched: false`) : elles s'ajoutent au contexte d'une scène sans recherche, figurant tiré au sort et « dialogue précédent » compris ; `full_ids` ne vaut alors que pour elles ;
-- flags et règles du jeu : après les fiches ; sous une recherche, ni figurant tiré au sort, ni « dialogue précédent » d'une autre génération.
+- fiches gardées seules (`searched: false`) : elles s'ajoutent au contexte d'une scène sans recherche, figurant tiré au sort compris ; `full_ids` ne vaut alors que pour elles ;
+- flags et règles du jeu : après les fiches ; sous une recherche, pas de figurant tiré au sort.
 
 Clé absente ou `null` : contexte identique à celui d'avant, à l'octet près. `POST …/graph/prompt-preview` rend alors aussi, et seulement avec cette clé, `items[].chosen` (fiches choisies ou gardées), `items[].fiche_id` (toutes les fiches qui ont une page), `abridged_fiches` et `removed_fiches` (fiches coupées par le budget, nommées).
 

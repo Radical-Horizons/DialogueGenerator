@@ -326,17 +326,14 @@ def _build_prompt_from_request(
         scene_type=getattr(request_data, "scene_type", None),
     )
 
-    # 3. Construire le contexte GDD via ContextBuilder (set dialogue précédent +
-    # build atomiques : ce ContextBuilder est un singleton partagé, et cette
-    # fonction s'exécute déjà dans un thread déporté par ses appelants — voir
-    # ContextBuilder.build_context_json_with_previous_dialogue).
+    # 3. Construire le contexte GDD via ContextBuilder (bloquant : cette fonction
+    # s'exécute dans un thread déporté par ses appelants)
     structured_context = build_scene_context(
         context_builder,
         enriched_context,
         scene_instruction=scene_instruction,
         organization_mode=request_data.organization_mode or "narrative",
         max_tokens=Defaults.MAX_CONTEXT_TOKENS,
-        previous_dialogue_preview=request_data.previous_dialogue_preview,
         field_configs=request_data.field_configs,
     )
     # Sérialiser en texte pour le LLM puis appliquer le plafond (aligné orchestrateur SSE)
@@ -417,7 +414,6 @@ async def preview_prompt(
             narrative_tags=request_data.narrative_tags,
             vocabulary_config=request_data.vocabulary_config,
             include_narrative_guides=request_data.include_narrative_guides,
-            previous_dialogue_preview=request_data.previous_dialogue_preview,
             field_configs=request_data.field_configs,
             organization_mode=request_data.organization_mode,
             in_game_flags=request_data.in_game_flags  # Ajouter les flags
@@ -529,14 +525,6 @@ async def estimate_tokens(
             raise
 
         context_builder = dialogue_service.context_builder
-        # Écriture verrouillée (set_previous_dialogue_context_locked) : cette
-        # fonction ne relit pas la valeur elle-même (metrics réutilise
-        # structured_context déjà construit via _build_prompt_from_request), mais
-        # l'écriture doit rester exclusive vis-à-vis des autres threads déportés
-        # qui posent/lisent le dialogue précédent sur ce ContextBuilder partagé.
-        if request_data.previous_dialogue_preview:
-            context_builder.set_previous_dialogue_context_locked(request_data.previous_dialogue_preview)
-
         metrics = compute_context_selection_token_metrics(
             context_builder,
             full_selection=request_data.context_selections,
@@ -1484,8 +1472,7 @@ async def get_raw_json_context(
     """
     def _run() -> RawJsonContextResponse:
         """Corps synchrone déporté sur un thread (build contexte + prompt via ContextBuilder, bloquant)."""
-        # Construire le contexte JSON (même logique que estimate-tokens). Set +
-        # build atomiques (voir ContextBuilder.build_context_json_with_previous_dialogue).
+        # Construire le contexte JSON (même logique que estimate-tokens)
         context_builder = dialogue_service.context_builder
         structured_context = build_scene_context(
             context_builder,
@@ -1493,7 +1480,6 @@ async def get_raw_json_context(
             scene_instruction=request_data.user_instructions,
             organization_mode=request_data.organization_mode or "narrative",
             max_tokens=request_data.max_context_tokens,
-            previous_dialogue_preview=request_data.previous_dialogue_preview,
             field_configs=request_data.field_configs,
         )
 

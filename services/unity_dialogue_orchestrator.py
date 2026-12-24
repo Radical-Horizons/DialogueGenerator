@@ -216,12 +216,7 @@ class UnityDialogueOrchestrator:
                 self.skill_service, self.trait_service
             )
             
-            # 3. Construire le contexte GDD (JSON obligatoire, plus de fallback).
-            # Set du dialogue précédent + build déportés ensemble dans le même
-            # thread worker (build_context_json_with_previous_dialogue) : poser
-            # set_previous_dialogue_context() ici sur la boucle event puis attendre
-            # le build en thread séparé laisserait une fenêtre où un autre thread
-            # concurrent pourrait écraser le dialogue précédent avant la lecture.
+            # 3. Construire le contexte GDD (JSON obligatoire, plus de fallback)
             structured_context = await asyncio.to_thread(
                 build_scene_context,
                 context_builder,
@@ -229,7 +224,6 @@ class UnityDialogueOrchestrator:
                 scene_instruction=scene_instruction,
                 organization_mode=request_data.organization_mode or "narrative",
                 max_tokens=request_data.max_context_tokens,
-                previous_dialogue_preview=request_data.previous_dialogue_preview,
             )
             # Sérialiser en texte pour le LLM, puis appliquer le plafond utilisateur (budget contexte)
             serialized_context = _coerce_context_text(
