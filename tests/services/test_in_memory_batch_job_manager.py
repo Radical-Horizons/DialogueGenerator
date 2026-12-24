@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import os
+from pathlib import Path
 
 import pytest
 
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager
 from api.services.batch_validation_job_manager import BatchValidationJobManager
 from api.services.in_memory_batch_job_manager import InMemoryBatchJobManager
+from api.services.scene_lot_job_manager import SceneLotJobManager
 
 
 @pytest.mark.asyncio
@@ -72,3 +76,40 @@ def test_batch_node_generation_job_manager_inherits_cleanup() -> None:
     assert job["parent_ids"] == ["n1", "n2"]
     assert job["detail"] == "Nœud 1/2"
     assert hasattr(manager, "start_cleanup_task")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b'{"job-1": {"status": "comple', b"[]"],
+    ids=["tronque", "liste"],
+)
+def test_unreadable_state_is_set_aside_not_overwritten(tmp_path: Path, content: bytes) -> None:
+    """Un état illisible porte peut-être des textes payés : il est renommé, jamais écrasé."""
+    storage = tmp_path / "scene_lot_jobs.json"
+    storage.write_bytes(content)
+
+    manager = SceneLotJobManager(storage_path=storage)
+    manager._register("job-2", {"total": 1})
+
+    (aside,) = [p for p in tmp_path.iterdir() if p.is_file() and p != storage]
+    assert aside.name.startswith("scene_lot_jobs.json.corrupt-")
+    assert aside.read_bytes() == content
+    assert list(json.loads(storage.read_text(encoding="utf-8"))) == ["job-2"]
+
+
+def test_unreadable_state_that_cannot_be_moved_stops_the_manager(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Impossible à mettre de côté : le gestionnaire ne démarre pas, plutôt que d'écraser."""
+    storage = tmp_path / "scene_lot_jobs.json"
+    storage.write_bytes(b"{")
+
+    def _held(_source: Path, _target: Path) -> None:
+        raise PermissionError("fichier tenu par un autre processus")
+
+    monkeypatch.setattr(os, "replace", _held)
+
+    with pytest.raises(PermissionError):
+        SceneLotJobManager(storage_path=storage)
+
+    assert storage.read_bytes() == b"{"

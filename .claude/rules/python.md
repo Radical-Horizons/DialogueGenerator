@@ -13,6 +13,7 @@ paths:
 - Erreurs: messages utiles + logging contextualisé; pas de `except Exception` silencieux. Le système de logs archive automatiquement dans `data/logs/` (voir `.claude/rules/logging.md`).
 - Config/secrets: aucun secret en dur; passer par variables d'environnement et config existante (ex: `OPENAI_API_KEY`, `config/*.json`).
 - Chemins GDD: utiliser `data/GDD_categories/` (lien symbolique). Voir `.claude/rules/gdd_paths.md`.
+- Fichier d'état réécrit sur place : `write_text_atomic` (`services/atomic_io.py`), jamais `open(…, "w")` ni un `.tmp` maison. Illisible n'est pas vide : `data/cost_budgets.json` lève `CostBudgetUnreadableError` et reste en place (le renommer rouvrirait le quota par défaut), un état de lot est renommé `….corrupt-<horodatage>`, un fichier de config illisible au démarrage n'est plus réécrit.
 - Classification champs: métadonnées (avant "Introduction") vs contexte narratif, champs essentiels (MINIMAL_FIELDS). Voir `.claude/rules/field_classification.md`.
 
 - Migration web terminée (API REST FastAPI + Frontend React):

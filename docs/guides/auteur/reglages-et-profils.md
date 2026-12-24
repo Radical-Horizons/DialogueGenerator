@@ -8,7 +8,7 @@ CTRL+, ouvre les réglages depuis la scène, l'écran Fiches ou l'Accueil ; le l
 
 ## Modèles et budget
 
-Le modèle utilisé pour générer, le budget mensuel (quota en dollars) et l'effort de raisonnement. Quand le budget est atteint, aucun appel ne part : les tiroirs et emplacements le disent avant l'appel, jamais après.
+Le modèle utilisé pour générer, le budget mensuel (quota en dollars) et l'effort de raisonnement. Chaque mois, la dépense repart de zéro et votre quota reste. Quand le budget est atteint, aucun appel ne part : les tiroirs et emplacements le disent avant l'appel, jamais après.
 
 Le segment MODÈLE de la barre d'état ouvre aussi ce choix.
 

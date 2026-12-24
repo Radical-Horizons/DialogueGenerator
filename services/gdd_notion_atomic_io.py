@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from services.atomic_io import write_text_atomic
+
 logger = logging.getLogger(__name__)
 
 
@@ -22,12 +24,9 @@ def write_json_atomic(path: Path, data: Any, *, indent: int = 2) -> None:
         OSError: En cas d'échec d'écriture ou de renommage.
         TypeError: Si la sérialisation JSON échoue.
     """
-    path = path.resolve()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
     payload = json.dumps(data, ensure_ascii=False, indent=indent)
-    tmp.write_text(payload, encoding="utf-8")
-    tmp.replace(path)
+    # Une sync écrit des centaines de fiches, qu'une nouvelle sync sait refaire.
+    write_text_atomic(path, payload, fsync=False)
     try:
         os.chmod(path, 0o644)
     except OSError:

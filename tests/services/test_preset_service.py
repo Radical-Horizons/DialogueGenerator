@@ -1,5 +1,6 @@
 """Tests unitaires pour PresetService."""
 import json
+import os
 import pytest
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
@@ -163,6 +164,22 @@ class TestPresetServiceList:
         assert "Preset 1" in preset_names
         assert "Preset 2" in preset_names
     
+    def test_list_presets_order_does_not_depend_on_disk(
+        self, preset_service: PresetService, sample_preset_data: dict
+    ) -> None:
+        """Given: un disque qui rend les fichiers dans un ordre quelconque (ext4)
+        When: list_presets est appelé
+        Then: même ordre partout — l'import en templates garde le premier de deux homonymes
+        """
+        for name in ("Preset 1", "Preset 2", "Preset 3"):
+            preset_service.create_preset({**sample_preset_data, "name": name})
+        files = sorted(preset_service.presets_dir.glob("*.json"))
+
+        with patch.object(Path, "glob", return_value=iter(reversed(files))):
+            presets = preset_service.list_presets()
+
+        assert [f"{preset.id}.json" for preset in presets] == [file.name for file in files]
+
     def test_list_presets_skips_corrupted_files(self, preset_service: PresetService, sample_preset_data: dict):
         """Given: un fichier JSON corrompu dans dossier presets
         When: list_presets est appelé
@@ -415,6 +432,25 @@ class TestPresetServiceErrorHandling:
         with patch("builtins.open", side_effect=OSError("No space left on device")):
             with pytest.raises(OSError, match="No space left on device"):
                 preset_service.create_preset(sample_preset_data)[0]
+
+    def test_failed_write_keeps_the_previous_preset(
+        self,
+        preset_service: PresetService,
+        sample_preset_data: dict,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Une mise à jour qui échoue à l'écriture laisse le preset d'avant, entier."""
+        preset, _ = preset_service.create_preset(sample_preset_data)
+
+        def _disk_full(_source: Path, _target: Path) -> None:
+            raise OSError("disque plein")
+
+        monkeypatch.setattr(os, "replace", _disk_full)
+
+        with pytest.raises(OSError, match="disque plein"):
+            preset_service.update_preset(preset.id, {"name": "Perdu"})
+
+        assert preset_service.load_preset(preset.id).name == "Test Preset"
 
 
 class TestPresetReferenceResolution:
