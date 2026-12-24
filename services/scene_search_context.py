@@ -19,6 +19,7 @@ Des fiches gardées sans recherche (``searched`` faux) s'ajoutent à un contexte
 """
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
@@ -41,6 +42,11 @@ from services.selected_context_service import (
 )
 
 _IMPOSED = "hint_explicit"
+
+# ``build_context_json`` n'attend le verrou de rechargement du GDD que 0,2 s, puis lit sans lui. Une
+# construction dure plus : sans cette file, des générations simultanées se priveraient l'une l'autre
+# du verrou, et un rechargement pourrait commencer pendant leur lecture.
+_BUILD_QUEUE = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -87,6 +93,8 @@ def build_scene_context(
 ) -> PromptStructure:
     """Construit le contexte GDD d'une génération (bloquant : à appeler hors boucle event).
 
+    Les générations simultanées construisent le leur l'une après l'autre.
+
     Args:
         context_builder: Constructeur de contexte partagé, GDD chargé.
         selection: Sélection enrichie pour la scène (PJ, PNJ, lieu).
@@ -104,16 +112,18 @@ def build_scene_context(
         "include_dialogue_type": True,
     }
     if selection.gdd_search is None:
-        return context_builder.build_context_json(
-            selected_elements=service_dict, element_modes=service_dict.get("_element_modes"), **common
-        )
+        with _BUILD_QUEUE:
+            return context_builder.build_context_json(
+                selected_elements=service_dict, element_modes=service_dict.get("_element_modes"), **common
+            )
     merged = merge_scene_search(selection, context_builder)
-    structure = context_builder.build_context_json(
-        selected_elements=merged.selected_elements,
-        element_modes=merged.element_modes,
-        section_filters=merged.section_filters,
-        **common,
-    )
+    with _BUILD_QUEUE:
+        structure = context_builder.build_context_json(
+            selected_elements=merged.selected_elements,
+            element_modes=merged.element_modes,
+            section_filters=merged.section_filters,
+            **common,
+        )
     return _with_system_pages(structure, merged, context_builder)
 
 

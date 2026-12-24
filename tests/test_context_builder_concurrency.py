@@ -6,6 +6,8 @@ Vérifie le comportement du verrou tel que conçu par le plan v3 (§1) :
 - ``build_context_json()`` (lecture) se replie sans verrou après un timeout court
   (``_GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS``) en cas de contention avec une
   écriture en cours, plutôt que d'attendre indéfiniment.
+- ``build_scene_context()`` fait passer les générations une par une : entre elles, aucune n'use ce
+  repli, réservé à un vrai rechargement.
 
 Contrôle déterministe des threads simulés via ``threading.Event`` (jamais un
 ``time.sleep`` fixe côté test) : évite la flakiness liée au timing. Le "writer"
@@ -19,16 +21,18 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from typing import Any, Iterator
+from typing import Any, Iterator, List
 from unittest.mock import MagicMock
 
 import pytest
 
+from api.schemas.dialogue import ContextSelection
 from core.context.context_builder import (
     _GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS,
     ContextBuilder,
 )
 from services.gdd_loader import GDDData
+from services.scene_search_context import build_scene_context
 
 
 @pytest.fixture
@@ -169,3 +173,40 @@ def test_build_context_json_uses_lock_when_uncontended(
     # Le verrou doit être libre après l'appel (acquis puis relâché normalement).
     assert builder._reload_lock.acquire(blocking=False)
     builder._reload_lock.release()
+
+
+def test_simultaneous_generations_queue_instead_of_contending_the_reload_lock(
+    builder: ContextBuilder,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Deux générations de plus de 0,2 s : la seconde attend, sans lire hors verrou ni accuser un rechargement."""
+    first_started = threading.Event()
+    second_started = threading.Event()
+    overlaps: List[bool] = []
+
+    def _slow_build(**_kwargs: Any) -> str:
+        if first_started.is_set():
+            second_started.set()
+        else:
+            first_started.set()
+            overlaps.append(second_started.wait(timeout=_GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS * 4))
+        return "fake-structured-context"
+
+    builder._context_construction_service = MagicMock(build_context_json=_slow_build)
+    caplog.set_level(logging.WARNING, logger="core.context.context_builder")
+
+    def _generate() -> None:
+        build_scene_context(
+            builder, ContextSelection(), scene_instruction="", organization_mode="narrative", max_tokens=1000
+        )
+
+    first, second = threading.Thread(target=_generate), threading.Thread(target=_generate)
+    first.start()
+    assert first_started.wait(timeout=5.0), "la première génération n'a jamais démarré"
+    second.start()
+    first.join(timeout=5.0)
+    second.join(timeout=5.0)
+
+    assert overlaps == [False], "la seconde construction a commencé pendant la première"
+    assert second_started.is_set(), "la seconde génération n'a jamais eu son tour"
+    assert not [record for record in caplog.records if "rechargement GDD" in record.getMessage()]

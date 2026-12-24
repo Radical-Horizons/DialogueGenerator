@@ -1,6 +1,8 @@
 """Tests pour le service ContextOrganizer."""
 import pytest
+from services import context_organizer
 from services.context_organizer import ContextOrganizer
+from tests.fixtures.racing_cache import RacingCache
 
 
 class TestContextOrganizer:
@@ -210,3 +212,23 @@ def test_json_follows_a_renamed_relation() -> None:
 
     assert "Brume" in rendered("Brume")
     assert "Brune" in rendered("Brune")
+
+
+def test_cached_item_survives_an_eviction_by_another_generation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Une autre construction chasse la fiche pendant qu'on la relit : la génération ne tombe pas."""
+    cache = RacingCache()
+    monkeypatch.setattr(context_organizer, "_ORGANIZE_JSON_CACHE", cache)
+    monkeypatch.setattr(context_organizer, "_ORGANIZE_JSON_CACHE_MAX", 1)
+
+    def rendered(name: str) -> str:
+        item = ContextOrganizer().organize_context_json({"Nom": name}, "character", ["Nom"])
+        assert item is not None
+        return item.model_dump_json()
+
+    first = rendered("Ambre")
+    cache.rival = lambda: rendered("Brume")
+
+    assert rendered("Ambre") == first
+    assert cache.rival_thread is not None
+    cache.rival_thread.join(timeout=5.0)
+    assert len(cache) == 1
