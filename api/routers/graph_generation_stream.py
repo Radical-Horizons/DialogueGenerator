@@ -37,7 +37,7 @@ from api.dependencies import (
     get_request_id,
     get_token_estimation_service,
 )
-from api.exceptions import APIException, NotFoundException, ValidationException
+from api.exceptions import NotFoundException, ValidationException
 from api.middleware.billable_user_context import (
     get_billable_user_id,
     push_billable_user_id,
@@ -78,6 +78,7 @@ from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
 from services.generation_stream import (
     GenerationStreamSink,
+    describe_generation_error,
     empty_draft,
     record_interrupted_usage,
     stream_generation_to,
@@ -90,7 +91,6 @@ from services.graph_choice_slots import (
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_node_orchestrator import _targets_tested_choice as targets_tested_choice
 from services.graph_prompt_context import GraphPromptContextFactory
-from services.unity_dialogue_generation_service import ProviderFailureError
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
@@ -110,7 +110,6 @@ MULTI_CALL_TESTED_CHOICE = (
     "(target_outcome) ou passez par generate-node."
 )
 INTERRUPTED_MESSAGE = "Génération interrompue par l'auteur"
-INTERNAL_ERROR_MESSAGE = "Erreur lors de la génération de nœud."
 
 
 def _targets_tested_choice(request_data: GenerateNodeRequest) -> bool:
@@ -207,20 +206,6 @@ def _cancelled_payload(sink: Optional[GenerationStreamSink]) -> Dict[str, Any]:
     }
 
 
-def _describe_error(exc: BaseException) -> tuple[str, str]:
-    """(message lisible, code) d'une génération en échec."""
-    if isinstance(exc, APIException):
-        return str(exc.detail), str(exc.code).lower()
-    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
-        return "Le modèle n'a pas répondu à temps.", "timeout"
-    if isinstance(exc, ProviderFailureError):
-        return str(exc), "api_error"
-    if isinstance(exc, ValueError):
-        return str(exc), "validation"
-    # Le détail d'une erreur imprévue reste dans le journal serveur.
-    return INTERNAL_ERROR_MESSAGE, "internal"
-
-
 async def run_graph_generation_job(
     job_id: str,
     *,
@@ -238,7 +223,8 @@ async def run_graph_generation_job(
 
     Tourne dans sa propre tâche, indépendante des connexions SSE. Interruption ou erreur
     après le départ du prompt : une ligne d'usage ``success=False`` aux tokens estimés
-    est inscrite, pour que le coût engagé compte au budget.
+    est inscrite, pour que le coût engagé compte au budget, sauf appel refusé par le
+    fournisseur ou déjà inscrit par le client à ses tokens réels.
 
     Args:
         job_id: Job à exécuter.
@@ -319,7 +305,7 @@ async def run_graph_generation_job(
             manager.update_status(job_id, "cancelled", error=INTERRUPTED_MESSAGE)
         raise
     except Exception as exc:  # noqa: BLE001 - toute erreur devient un événement du flux
-        message, code = _describe_error(exc)
+        message, code = describe_generation_error(exc)
         if code == "internal":
             logger.exception("Génération diffusée %s en échec", job_id)
         else:

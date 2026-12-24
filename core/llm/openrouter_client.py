@@ -9,10 +9,12 @@ import os
 import time
 from typing import Any, Callable, Coroutine, Dict, List, Optional, Type
 
-from openai import APIError, AsyncOpenAI
+from openai import AsyncOpenAI
 from pydantic import BaseModel, ValidationError
 
+from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
+from core.llm.provider_call import call_deadline, call_provider, read_provider_stream
 from core.llm.tracking_format import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
 from models.dialogue_structure.unity_dialogue_node import is_unity_generation_model
 
@@ -61,10 +63,12 @@ class OpenRouterClient(ILLMClient):
         if app_title:
             default_headers["X-Title"] = app_title
 
+        # Relances et délai global : ``call_provider``, seule couche.
         self.client = AsyncOpenAI(
             api_key=api_key,
             base_url=OPENROUTER_BASE_URL,
             default_headers=default_headers or None,
+            max_retries=0,
         )
 
         self.llm_config = config if config is not None else {}
@@ -111,7 +115,11 @@ class OpenRouterClient(ILLMClient):
             stream: Active le streaming (texte seulement).
 
         Returns:
-            Liste de variantes (modèles Pydantic, str, ou messages d'erreur).
+            Liste de variantes (modèles Pydantic, str, ou ``Erreur…`` si la réponse, facturée,
+            est inutilisable).
+
+        Raises:
+            LLMProviderError: Le fournisseur n'a pas rendu de réponse.
         """
         generated_results: List[Any] = []
 
@@ -174,11 +182,15 @@ class OpenRouterClient(ILLMClient):
 
                 if stream:
                     accumulated_content = ""
-                    response_stream = await self.client.chat.completions.create(
-                        **chat_params,
-                        stream=True,
+                    deadline = call_deadline()
+                    response_stream = await call_provider(
+                        self.model_name,
+                        lambda: self.client.chat.completions.create(**chat_params, stream=True),
+                        deadline=deadline,
                     )
-                    async for chunk in response_stream:
+                    async for chunk in read_provider_stream(
+                        self.model_name, response_stream, deadline=deadline
+                    ):
                         if chunk.choices and chunk.choices[0].delta:
                             delta_content = chunk.choices[0].delta.content
                             if delta_content:
@@ -191,7 +203,9 @@ class OpenRouterClient(ILLMClient):
                     raw_response_str = accumulated_content[:12000] if accumulated_content else None
                     self._update_last_usage(prompt_tokens, completion_tokens)
                 else:
-                    response = await self.client.chat.completions.create(**chat_params)
+                    response = await call_provider(
+                        self.model_name, lambda: self.client.chat.completions.create(**chat_params)
+                    )
                     raw_response_str = response.model_dump_json()
 
                     if response.usage:
@@ -253,19 +267,16 @@ class OpenRouterClient(ILLMClient):
                         error_message = error_msg
                         success = False
 
-            except APIError as exc:
-                logger.error("Erreur API OpenRouter variante %s: %s", i + 1, exc)
-                generated_results.append(f"OpenRouter API unavailable: {exc}")
-                error_message = str(exc)
+            except LLMProviderError as exc:
+                error_message = exc.provider_detail
+                if exc.timed_out:
+                    # L'entrée est partie : comptée, par la même estimation que le flux.
+                    prompt_tokens = total_tokens = max(1, len(full_prompt_str) // 4)
+                    exc.recorded = True
+                raise
             except Exception as exc:
-                logger.error(
-                    "Erreur inattendue OpenRouter variante %s: %s",
-                    i + 1,
-                    exc,
-                    exc_info=True,
-                )
-                generated_results.append(f"Erreur: {exc}")
                 error_message = str(exc)
+                raise
             finally:
                 duration_ms = int((time.time() - start_time) * 1000)
                 if self.usage_service:

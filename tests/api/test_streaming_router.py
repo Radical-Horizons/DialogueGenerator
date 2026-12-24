@@ -5,11 +5,12 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch, MagicMock
 
-from api.exceptions import AllLLMProvidersUnavailableError, INTERNAL_ERROR_MESSAGE, ValidationException
+from api.exceptions import AllLLMProvidersUnavailableError, ValidationException
 from api.main import app
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import ContextSelection
-from services.unity_dialogue_generation_service import ProviderFailureError
+from core.llm.errors import LLMProviderError
+from services.generation_stream import INTERNAL_ERROR_MESSAGE
 
 @pytest.fixture
 def client():
@@ -585,17 +586,16 @@ _DISK_ERROR = PermissionError("[Errno 13] Permission denied: '/srv/app/data/app.
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("environment", "error", "expected"),
+    ("error", "expected"),
     [
-        ("production", _DISK_ERROR, INTERNAL_ERROR_MESSAGE),
-        ("development", _DISK_ERROR, str(_DISK_ERROR)),
-        ("production", ValidationException(message="Aucun PNJ choisi."), "Aucun PNJ choisi."),
-        ("production", AllLLMProvidersUnavailableError(message="Aucun modèle ne répond."), "Aucun modèle ne répond."),
-        ("production", ProviderFailureError("Quota du fournisseur épuisé."), "Quota du fournisseur épuisé."),
+        (_DISK_ERROR, INTERNAL_ERROR_MESSAGE),
+        (ValidationException(message="Aucun PNJ choisi."), "Aucun PNJ choisi."),
+        (AllLLMProvidersUnavailableError(message="gpt-6.1-terra : 503"), str(LLMProviderError(503))),
+        (LLMProviderError(429, provider_detail="org-123 : quota"), str(LLMProviderError(429))),
     ],
 )
-async def test_unexpected_error_text_stays_in_the_log_in_production(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, environment: str, error: Exception, expected: str
+async def test_unexpected_error_text_stays_in_the_log(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, error: Exception, expected: str
 ) -> None:
     """Vrai orchestrateur, appel interrompu : le flux et le statut ne montrent que les messages métier
     et ceux du fournisseur ; la ligne d'usage garde le texte réel."""
@@ -614,7 +614,6 @@ async def test_unexpected_error_text_stays_in_the_log_in_production(
             yield StreamChunk(event_type="response.function_call_arguments.delta", data={"delta": '{"title":"T"'})
             raise error
 
-    monkeypatch.setenv("ENVIRONMENT", environment)
     monkeypatch.setattr(
         "services.unity_dialogue_orchestrator.LLMClientFactory.create_client", lambda **_kwargs: BrokenClient()
     )

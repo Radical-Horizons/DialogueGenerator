@@ -11,7 +11,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from core.llm.errors import LLMProviderError
 from models.dialogue_structure.unity_dialogue_node import (
+    UnityDialogueChoiceContent,
     UnityDialogueGenerationResponse,
     UnityDialogueNodeContent,
 )
@@ -49,13 +51,14 @@ def _tested(**outcomes: Optional[str]) -> Dict[str, Any]:
     return {"text": "Tenter", "test": "Force:10", **outcomes}
 
 
-async def _run(parent: Dict[str, Any], llm_client: MagicMock) -> Dict[str, Any]:
+async def _run(parent: Dict[str, Any], llm_client: MagicMock, **options: Any) -> Dict[str, Any]:
     service = GraphGenerationService(UnityDialogueGenerationService())
     return await service.generate_nodes_for_all_choices(
         parent_node=parent,
         instructions="Continue",
         context={},
         llm_client=llm_client,
+        **options,
     )
 
 
@@ -109,3 +112,52 @@ async def test_batch_pays_one_call_per_open_slot(llm_client: MagicMock) -> None:
     assert len(result["nodes"]) == 5
     assert result["connected_choices_count"] == 1
     assert not any(c["from"] == "test-node-P-choice-0" for c in result["connections"])
+
+
+@pytest.mark.asyncio
+async def test_failed_outcome_keeps_the_others_and_is_reported(llm_client: MagicMock) -> None:
+    """Une issue sur quatre échoue : trois nœuds reliés, et la réponse comptée en échec."""
+    written = llm_client.generate_variants.return_value
+    llm_client.generate_variants = AsyncMock(
+        side_effect=[written, LLMProviderError(503), written, written]
+    )
+
+    result = await _run(_parent(_tested()), llm_client)
+
+    assert len(result["nodes"]) == 3
+    assert {c["to"] for c in result["connections"]} == {n["id"] for n in result["nodes"]}
+    assert result["failed_choices_count"] == 1
+    error = result["failed_choices"][0]["error"]
+    assert "Échec" in error and str(LLMProviderError(503)) in error
+
+
+@pytest.mark.asyncio
+async def test_provider_outage_on_every_choice_is_raised(llm_client: MagicMock) -> None:
+    """Fournisseur en panne pour tout le lot : son erreur remonte, pas un « voir les logs »."""
+    llm_client.generate_variants = AsyncMock(side_effect=LLMProviderError(429))
+
+    with pytest.raises(LLMProviderError):
+        await _run(_parent(_tested(), {"text": "Partir"}), llm_client)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "options", [{"choices_mode": "free"}, {"max_choices": 3}], ids=["libre", "plafond"]
+)
+async def test_outcomes_with_answers_are_kept(llm_client: MagicMock, options: Dict[str, Any]) -> None:
+    """Une issue suit le nombre de réponses demandé : ses réponses ne la font pas rejeter."""
+    llm_client.generate_variants.return_value = [
+        UnityDialogueGenerationResponse(
+            title="Suite",
+            node=UnityDialogueNodeContent(
+                speaker="PNJ",
+                line="« Soit. »",
+                choices=[UnityDialogueChoiceContent(text=text) for text in ("Oui", "Non")],
+            ),
+        )
+    ]
+
+    result = await _run(_parent(_tested()), llm_client, **options)
+
+    assert len(result["nodes"]) == 4
+    assert result["failed_choices_count"] == 0

@@ -61,6 +61,7 @@ from api.routers.graph_router_helpers import annotate_opening_nodes
 from services.llm_call_provenance import collect_node_provenance
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
 from api.exceptions import (
+    APIException,
     InternalServerException,
     NotFoundException,
     OpenAIException,
@@ -644,7 +645,8 @@ async def generate_unity_dialogue(
         return result
         
     except Exception as e:
-        if isinstance(e, ValidationException): raise
+        if isinstance(e, APIException):
+            raise
         logger.exception(f"Erreur lors de la génération Unity JSON (request_id: {request_id})")
         raise InternalServerException(message=str(e), request_id=request_id)
 

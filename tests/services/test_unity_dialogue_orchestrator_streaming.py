@@ -2,6 +2,7 @@
 
 import pytest
 from unittest.mock import Mock, AsyncMock, patch, MagicMock
+from services.unity_dialogue_generation_service import TRUNCATED_ANSWER_MESSAGE, UNUSABLE_ANSWER_MESSAGE
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator, GenerationEvent
 from api.schemas.dialogue import GenerateUnityDialogueRequest, ContextSelection
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse, UnityDialogueNodeContent
@@ -458,3 +459,33 @@ async def test_orchestrator_streaming_cancellation(orchestrator, sample_request_
                 error_events = [e for e in events if e.type == 'error' and 'annulée' in e.data.get('message', '')]
                 # Note: L'annulation peut être détectée à différents moments selon l'implémentation
                 assert len(events) > 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        ("Erreur: Réponse tronquée par l'API (variante 1, max_output_tokens)", TRUNCATED_ANSWER_MESSAGE),
+        ("Erreur: Validation error: https://errors.pydantic.dev/x", UNUSABLE_ANSWER_MESSAGE),
+    ],
+    ids=["tronquée", "hors schéma"],
+)
+async def test_unusable_answer_event_hides_the_technical_text(
+    orchestrator, sample_request_data, mock_services, mock_llm_client_with_streaming, answer, message
+):
+    """Réponse rendue mais inutilisable : l'événement porte une phrase, pas le texte du client."""
+    _wire_context_builder_mock(mock_services['dialogue_service'].context_builder)
+    mock_services['prompt_engine'].build_prompt = Mock(
+        return_value=Mock(raw_prompt="Test prompt", structured_prompt=None, token_count=100, prompt_hash="h")
+    )
+
+    async def unusable(**_):
+        yield answer
+
+    mock_llm_client_with_streaming.generate_variants_streaming = unusable
+    with patch('services.unity_dialogue_orchestrator.LLMClientFactory') as mock_factory:
+        mock_factory.create_client.return_value = mock_llm_client_with_streaming
+        events = [e async for e in orchestrator.generate_with_events(sample_request_data, lambda: False)]
+
+    assert events[-1].type == 'error'
+    assert events[-1].data == {'message': message, 'code': 'validation'}

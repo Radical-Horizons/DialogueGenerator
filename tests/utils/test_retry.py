@@ -3,7 +3,7 @@ import os
 import pytest
 import asyncio
 from unittest.mock import patch, AsyncMock
-from openai import APIError, RateLimitError, APITimeoutError
+from openai import APIConnectionError, APIStatusError, RateLimitError, APITimeoutError
 import httpx
 from api.utils.retry import retry_with_backoff, is_retryable_error, get_retry_config
 
@@ -16,35 +16,39 @@ def test_is_retryable_error_rate_limit():
     assert is_retryable_error(error) is True
 
 
+def _status_error(status: int) -> APIStatusError:
+    """Erreur du SDK pour un statut HTTP."""
+    resp = httpx.Response(status, request=httpx.Request("GET", "https://example.com"))
+    return APIStatusError(f"HTTP {status}", response=resp, body=None)
+
+
+def test_is_retryable_error_connection():
+    """Connexion impossible : rien n'est parti, la relance est sans risque."""
+    error = APIConnectionError(request=httpx.Request("GET", "https://example.com"))
+    assert is_retryable_error(error) is True
+
+
 def test_is_retryable_error_timeout():
-    """Test que APITimeoutError est considéré comme réessayable."""
-    req = httpx.Request("GET", "https://example.com")
-    error = APITimeoutError(req)
-    assert is_retryable_error(error) is True
-
-
-def test_is_retryable_error_api_error_429():
-    """Test qu'une APIError avec code 429 est réessayable."""
-    req = httpx.Request("GET", "https://example.com")
-    error = APIError("Rate limit", req, body=None)
-    error.status_code = 429
-    assert is_retryable_error(error) is True
-
-
-def test_is_retryable_error_api_error_500():
-    """Test qu'une APIError avec code 500 est réessayable."""
-    req = httpx.Request("GET", "https://example.com")
-    error = APIError("Server error", req, body=None)
-    error.status_code = 500
-    assert is_retryable_error(error) is True
-
-
-def test_is_retryable_error_not_retryable():
-    """Test qu'une erreur 400 n'est pas réessayable."""
-    req = httpx.Request("GET", "https://example.com")
-    error = APIError("Bad request", req, body=None)
-    error.status_code = 400
+    """Délai dépassé : l'appel a eu tout son temps et a sans doute été facturé, pas de relance."""
+    error = APITimeoutError(httpx.Request("GET", "https://example.com"))
     assert is_retryable_error(error) is False
+
+
+@pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+def test_is_retryable_error_temporary_status(status: int):
+    """Saturation et pannes sont réessayables."""
+    assert is_retryable_error(_status_error(status)) is True
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 422])
+def test_is_retryable_error_not_retryable(status: int):
+    """Une demande refusée n'est pas réessayable."""
+    assert is_retryable_error(_status_error(status)) is False
+
+
+def test_is_retryable_error_ignores_wording():
+    """Le texte d'une erreur ne dit rien : « timeout » dans un message n'est pas un délai dépassé."""
+    assert is_retryable_error(ValueError("connection timeout, rate limit")) is False
 
 
 def test_get_retry_config_default():
@@ -182,12 +186,9 @@ async def test_retry_with_backoff_not_retryable_error():
     async def func():
         nonlocal call_count
         call_count += 1
-        req = httpx.Request("GET", "https://example.com")
-        error = APIError("Bad request", req, body=None)
-        error.status_code = 400
-        raise error
+        raise _status_error(400)
     
-    with pytest.raises(APIError):
+    with pytest.raises(APIStatusError):
         await retry_with_backoff(func, max_attempts=3, base_delay=0.01)
     
     assert call_count == 1  # Pas de retry pour erreur 400

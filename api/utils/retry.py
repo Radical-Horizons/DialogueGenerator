@@ -4,7 +4,8 @@ import logging
 import asyncio
 from typing import Callable, TypeVar, Optional, Any
 from functools import wraps
-from openai import APIError, RateLimitError, APITimeoutError, APIConnectionError
+
+from core.llm.errors import provider_error_from
 
 logger = logging.getLogger(__name__)
 
@@ -12,7 +13,10 @@ T = TypeVar('T')
 
 
 def is_retryable_error(error: Exception) -> bool:
-    """Détermine si une erreur est réessayable.
+    """Détermine si le même appel vaut d'être refait tout de suite.
+
+    Saturation (429), panne (5xx) et connexion impossible, oui. Un délai dépassé, non : le
+    modèle a déjà eu tout le temps permis et l'appel est sans doute facturé.
     
     Args:
         error: L'exception à vérifier.
@@ -20,22 +24,8 @@ def is_retryable_error(error: Exception) -> bool:
     Returns:
         True si l'erreur est réessayable, False sinon.
     """
-    # Erreurs temporaires qui peuvent être réessayées
-    if isinstance(error, (RateLimitError, APITimeoutError, APIConnectionError)):
-        return True
-    
-    # APIError avec certains codes
-    if isinstance(error, APIError):
-        status_code = getattr(error, "status_code", None)
-        if status_code in (429, 500, 502, 503, 504):
-            return True
-    
-    # Erreurs réseau
-    error_str = str(error).lower()
-    if any(keyword in error_str for keyword in ["timeout", "connection", "network", "rate limit"]):
-        return True
-    
-    return False
+    failure = provider_error_from(error)
+    return failure is not None and failure.retryable and not failure.timed_out
 
 
 def get_retry_config() -> dict:
@@ -59,6 +49,8 @@ async def retry_with_backoff(
     **kwargs: Any
 ) -> Any:
     """Exécute une fonction avec retry et exponential backoff.
+
+    Une attente plus longue demandée par le fournisseur (``Retry-After``) est respectée.
     
     Args:
         func: La fonction async à exécuter.
@@ -103,7 +95,9 @@ async def retry_with_backoff(
                 raise
             
             # Calculer le délai avec exponential backoff
-            delay = base_delay * (2 ** (attempt - 1))
+            failure = provider_error_from(e)
+            asked = failure.retry_after if failure else None
+            delay = max(base_delay * (2 ** (attempt - 1)), asked or 0.0)
             
             logger.info(
                 f"Tentative {attempt}/{max_attempts} échouée: {type(e).__name__}. "

@@ -1,11 +1,12 @@
-"""Texte d'un échec de génération montré à l'auteur, en production."""
+"""Texte d'un échec de génération montré à l'auteur."""
 from __future__ import annotations
 
 import json
 
 import pytest
 
-from api.exceptions import INTERNAL_ERROR_MESSAGE, ValidationException, generation_error_message
+from api.exceptions import ValidationException
+from services.generation_stream import INTERNAL_ERROR_MESSAGE, describe_generation_error
 
 
 def _json_error() -> Exception:
@@ -29,7 +30,6 @@ def _json_error() -> Exception:
     ],
 )
 def test_only_messages_meant_for_the_author_leave_the_server(
-    monkeypatch: pytest.MonkeyPatch, exc: Exception, expected: str
+    exc: Exception, expected: str
 ) -> None:
-    monkeypatch.setenv("ENVIRONMENT", "production")
-    assert generation_error_message(exc) == expected
+    assert describe_generation_error(exc)[0] == expected
