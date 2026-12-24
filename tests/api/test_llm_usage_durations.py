@@ -1,0 +1,310 @@
+"""Chiffres et historique d'usage : filtres, tri, état de chaque réplique (story 13.1, matrice)."""
+from __future__ import annotations
+
+import json
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any, Dict, Iterator, List
+from unittest.mock import MagicMock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.dependencies import (
+    get_config_service,
+    get_document_persistence_service,
+    get_llm_usage_service,
+)
+from api.main import app
+from api.routers.auth import get_current_user
+from models.llm_usage import REWRITE_SPAN_ENDPOINT, SELECT_CONTEXT_ENDPOINT, LLMUsageRecord
+from services.configuration_service import ConfigurationService
+from services.document_persistence_service import DocumentPersistenceService
+from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_service import LLMUsageService
+from services.repositories.llm_usage_repository import FileLLMUsageRepository
+from services.repositories.sqlite.connection import DatabaseConnection
+from services.repositories.sqlite.dialogues_index_repository import DialoguesIndexRepository
+
+USAGE = "/api/v1/llm-usage"
+NOON = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+PERIOD = {"start_date": "2026-12-01", "end_date": "2026-12-20"}
+
+
+def _user(user_id: str) -> Dict[str, object]:
+    return {"id": user_id, "username": user_id, "role": "writer", "is_active": True}
+
+
+class Usage:
+    """Suivi d'usage et scènes réels, dans un dossier temporaire."""
+
+    def __init__(self, client: TestClient, tmp_path: Path, database: DatabaseConnection) -> None:
+        self.client = client
+        self.storage = tmp_path / "usage"
+        self.repository = FileLLMUsageRepository(storage_dir=str(self.storage))
+        self.service = LLMUsageService(self.repository, LLMPricingService())
+        self.scenes = tmp_path / "Dialogue"
+        self.scenes.mkdir()
+        self.persistence = DocumentPersistenceService(DialoguesIndexRepository(database))
+        self.reader = _user("auteur-a")
+        self._count = 0
+
+    def call(self, duration_ms: int = 1000, *, minutes: float = 0, **extra: Any) -> LLMUsageRecord:
+        """Inscrit un appel réussi, ``minutes`` après midi."""
+        self._count += 1
+        values: Dict[str, Any] = {
+            "request_id": f"r{self._count}",
+            "call_id": f"c{self._count}",
+            "timestamp": NOON + timedelta(minutes=minutes),
+            "model_name": "modele-a",
+            "prompt_tokens": 90,
+            "completion_tokens": 10,
+            "total_tokens": 100,
+            "estimated_cost": 0.01,
+            "duration_ms": duration_ms,
+            "success": True,
+            "endpoint": "unknown",
+            "action": "continuation",
+            "billable_user_id": "auteur-a",
+        }
+        record = LLMUsageRecord(**{**values, **extra})
+        self.repository.save(record)
+        return record
+
+    def scene(self, scene_id: str, title: str, *nodes: Dict[str, Any], owner: str = "auteur-a") -> None:
+        """Écrit une scène par la vraie autorité de persistance."""
+        self.persistence.write_document(
+            self.scenes,
+            scene_id,
+            {"schemaVersion": "1.2.0", "title": title, "nodes": list(nodes)},
+            1,
+            _user(owner),
+        )
+
+    def history(self, **params: Any) -> Dict[str, Any]:
+        response = self.client.get(f"{USAGE}/history", params={**PERIOD, **params})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def statistics(self, **params: Any) -> Dict[str, Any]:
+        response = self.client.get(f"{USAGE}/statistics", params={**PERIOD, **params})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def replies(self) -> List[Any]:
+        """Réplique de chaque appel, du plus ancien au plus récent."""
+        return [r["reply"] for r in self.history(sort="date_asc")["records"]]
+
+
+@pytest.fixture
+def usage(client: TestClient, tmp_path: Path, isolated_app_database: DatabaseConnection) -> Iterator[Usage]:
+    """Deux comptes, aucun appel ni scène."""
+    for user_id in ("auteur-a", "auteur-b"):
+        isolated_app_database.execute(
+            """
+            INSERT INTO users(id, username, role, is_active, created_at, updated_at)
+            VALUES (?, ?, 'writer', 1, datetime('now'), datetime('now'))
+            """,
+            (user_id, user_id),
+        )
+    state = Usage(client, tmp_path, isolated_app_database)
+    config = MagicMock(spec=ConfigurationService)
+    config.get_unity_dialogues_path.return_value = state.scenes
+    app.dependency_overrides[get_llm_usage_service] = lambda: state.service
+    app.dependency_overrides[get_document_persistence_service] = lambda: state.persistence
+    app.dependency_overrides[get_config_service] = lambda: config
+    app.dependency_overrides[get_current_user] = lambda: state.reader
+    try:
+        yield state
+    finally:
+        for dependency in (
+            get_llm_usage_service,
+            get_document_persistence_service,
+            get_config_service,
+            get_current_user,
+        ):
+            app.dependency_overrides.pop(dependency, None)
+
+
+def _node(node_id: str, **extra: Any) -> Dict[str, Any]:
+    return {"id": node_id, "speaker": "PNJ", "line": "Bonjour.", **extra}
+
+
+@pytest.mark.p1
+def test_chiffres_et_groupes(usage: Usage) -> None:
+    """Mêmes appels dans les chiffres, les groupes et l'historique."""
+    for index in range(1, 21):
+        usage.call(index * 100, minutes=index)
+    usage.call(5000, minutes=30, action="variant", model_name="modele-b")
+    usage.call(60_000, minutes=31, success=False, error_message="délai dépassé")
+    usage.call(70_000, minutes=32, success=False, interrupted=True)
+    for turn in range(3):
+        usage.call(
+            1000,
+            minutes=40 + turn,
+            request_id="recherche",
+            endpoint=SELECT_CONTEXT_ENDPOINT,
+            action="context_search",
+        )
+
+    stats = usage.statistics()
+    assert stats["calls_count"] == 24 == usage.history()["total"]
+    assert (stats["success_count"], stats["error_count"], stats["interrupted_count"]) == (22, 1, 1)
+    assert stats["total_cost"] == pytest.approx(0.26)
+    assert stats["median_duration_ms"] == 1150
+    assert stats["p95_duration_ms"] == 3000
+    assert [(g["label"], g["calls_count"], g["median_duration_ms"], g["p95_duration_ms"]) for g in stats["by_action"]] == [
+        ("Suite", 22, 1050, 1900),
+        ("Recherche de fiches", 1, 3000, None),
+        ("Variante", 1, 5000, None),
+    ]
+    assert [(g["label"], g["calls_count"]) for g in stats["by_model"]] == [("modele-a", 23), ("modele-b", 1)]
+
+
+@pytest.mark.p1
+def test_tri_par_duree_sur_toute_la_periode(usage: Usage) -> None:
+    """Le tri précède la pagination : la première page porte les plus longs de la période."""
+    for index, duration in enumerate((300, 900, 100, 700, 500)):
+        usage.call(duration, minutes=index)
+    first = usage.history(sort="duration_desc", page_size=2)
+    last = usage.history(sort="duration_desc", page_size=2, page=3)
+    assert [r["duration_ms"] for r in first["records"]] == [900, 700]
+    assert [r["duration_ms"] for r in last["records"]] == [100]
+    assert (first["total"], first["total_pages"]) == (5, 3)
+    assert [r["duration_ms"] for r in usage.history(sort="duration_asc", page_size=2)["records"]] == [100, 300]
+    assert [r["duration_ms"] for r in usage.history()["records"]] == [500, 700, 100, 900, 300]
+    assert usage.client.get(f"{USAGE}/history", params={"sort": "cost"}).status_code == 422
+
+
+def test_page_de_plus_de_cent_lignes(usage: Usage) -> None:
+    """``page_size=200`` rend bien 200 lignes, comme le nombre de pages l'annonce."""
+    usage.repository.get_by_date_range = lambda **_: [  # type: ignore[method-assign]
+        LLMUsageRecord(
+            request_id=f"r{i}", timestamp=NOON, model_name="modele-a", prompt_tokens=1, completion_tokens=1,
+            total_tokens=2, estimated_cost=0.0, duration_ms=1, success=True, endpoint="unknown",
+        )
+        for i in range(250)
+    ]
+    first, second = usage.history(page_size=200), usage.history(page_size=200, page=2)
+    assert (len(first["records"]), len(second["records"]), first["total_pages"]) == (200, 50, 2)
+
+
+@pytest.mark.p1
+def test_filtre_par_compte(usage: Usage) -> None:
+    """Le filtre porte sur tout ; les choix proposés restent ceux de la période."""
+    usage.call(100, minutes=1)
+    usage.call(200, minutes=2, billable_user_id="auteur-b", model_name="modele-b")
+    usage.call(300, minutes=3, billable_user_id=None, action=None)
+    usage.call(400, minutes=4, billable_user_id="default_user", action=None, endpoint=REWRITE_SPAN_ENDPOINT)
+
+    stats = usage.statistics(account="auteur-b")
+    assert (stats["calls_count"], stats["median_duration_ms"]) == (1, 200)
+    assert [g["label"] for g in stats["by_model"]] == ["modele-b"]
+    assert [r["account_label"] for r in usage.history(account="auteur-b")["records"]] == ["auteur-b"]
+    assert [a["label"] for a in stats["accounts"]] == ["auteur-a", "auteur-b", "Autre"]
+    assert stats["models"] == ["modele-a", "modele-b"]
+
+    unknown = stats["accounts"][-1]["value"]
+    records = usage.history(account=unknown, sort="date_asc")["records"]
+    assert [(r["account_label"], r["action_label"]) for r in records] == [("Autre", "Autre"), ("Autre", "Réécriture")]
+
+    empty = usage.statistics(account="personne")
+    assert (empty["calls_count"], empty["median_duration_ms"], empty["by_action"]) == (0, None, [])
+    assert usage.history(account="personne")["total_pages"] == 0
+
+
+@pytest.mark.p1
+def test_etat_de_chaque_replique(usage: Usage) -> None:
+    """Présente, supprimée, scène supprimée, sans réplique, option non gardée."""
+    usage.scene("lac", "Le passeur", _node("n1", title="Le prix"), _node("n2", line="Une très longue phrase " * 9))
+    for minute, link in enumerate(
+        (
+            {"dialogue_id": "lac", "node_id": "n1"},
+            {"dialogue_id": "lac.json", "node_id": "n2"},
+            {"dialogue_id": "lac", "node_id": "supprimee"},
+            {"dialogue_id": "scene-supprimee", "node_id": "n1"},
+            {"dialogue_id": "../dehors", "node_id": "n1"},
+            {},
+        )
+    ):
+        usage.call(minutes=minute, **link)
+
+    replies = usage.replies()
+    assert replies[0] == {
+        "state": "present",
+        "dialogue_id": "lac",
+        "node_id": "n1",
+        "scene_title": "Le passeur",
+        "node_title": "Le prix",
+    }
+    assert replies[1]["state"] == "present" and replies[1]["dialogue_id"] == "lac"
+    assert len(replies[1]["node_title"]) <= 50
+    missing = {"state": "missing", "dialogue_id": None, "node_id": None, "scene_title": None, "node_title": None}
+    assert replies[2:5] == [missing] * 3
+    assert replies[5] is None
+
+
+@pytest.mark.p1
+def test_option_non_gardee(usage: Usage) -> None:
+    """La réplique garde son identifiant : seul l'appel de l'option gardée y mène encore."""
+    usage.scene("lac", "Le passeur", _node("n1"))
+    link = {"dialogue_id": "lac", "node_id": "n1"}
+    usage.call(minutes=1, **link)
+    usage.call(minutes=2, action="variant", option_rank=2, option_count=2, **link)
+    usage.call(minutes=3, endpoint=REWRITE_SPAN_ENDPOINT, action="rewrite", **link)
+    usage.call(minutes=4, action="variant", **link)
+    assert [r["state"] for r in usage.replies()] == ["missing", "present", "present", "present"]
+
+
+@pytest.mark.p0
+def test_scene_non_partagee_sans_titre_ni_identifiant(usage: Usage) -> None:
+    """Mêmes lignes et mêmes chiffres pour tous ; la scène d'un autre ne se nomme pas."""
+    usage.scene("secret-lac", "Titre réservé", _node("n1", title="Réplique réservée"))
+    usage.call(dialogue_id="secret-lac", node_id="n1")
+    figures = usage.statistics()
+
+    usage.reader = _user("auteur-b")
+    history = usage.history()
+    assert history["records"][0]["reply"] == {
+        "state": "forbidden",
+        "dialogue_id": None,
+        "node_id": None,
+        "scene_title": None,
+        "node_title": None,
+    }
+    assert "secret-lac" not in json.dumps(history) and "réservé" not in json.dumps(history, ensure_ascii=False)
+    assert usage.statistics() == figures
+
+
+@pytest.mark.p1
+def test_anciens_fichiers_lus_sans_reecriture(usage: Usage) -> None:
+    """Un appel d'avant ces champs est compté, et son fichier reste identique à l'octet."""
+    usage.storage.mkdir(exist_ok=True)
+    path = usage.storage / "usage_2026-12-10.json"
+    legacy = {
+        "request_id": "ancien",
+        "timestamp": "2026-12-10T08:00:00+00:00",
+        "model_name": "modele-a",
+        "prompt_tokens": 1,
+        "completion_tokens": 1,
+        "total_tokens": 2,
+        "estimated_cost": 0.5,
+        "duration_ms": 800,
+        "success": True,
+        "endpoint": "unknown",
+    }
+    path.write_text(json.dumps({"date": "2026-12-10", "records": [legacy]}), encoding="utf-8")
+    before = path.read_bytes()
+
+    stats = usage.statistics()
+    assert (stats["calls_count"], stats["total_cost"], stats["median_duration_ms"]) == (1, 0.5, 800)
+    record = usage.history()["records"][0]
+    assert (record["action_label"], record["account_label"], record["outcome"]) == ("Autre", "Autre", "success")
+    assert path.read_bytes() == before
+
+
+def test_annee_a_demi_tapee(usage: Usage) -> None:
+    """Un champ de date en cours de frappe (« 0001 ») ne fait ni échouer ni parcourir des siècles."""
+    usage.call()
+    params = {"start_date": date.min.isoformat(), "end_date": date.max.isoformat()}
+    assert usage.client.get(f"{USAGE}/statistics", params=params).json()["calls_count"] == 1

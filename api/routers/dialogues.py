@@ -42,6 +42,7 @@ from api.schemas.batch_validation import (
     BatchValidationItemResponse,
 )
 from api.dependencies import (
+    is_guest,
     get_dialogue_generation_service,
     get_request_id,
     get_prompt_engine,
@@ -196,8 +197,8 @@ async def get_dialogue_metadata(
             created_at=metadata.created_at,
             updated_at=metadata.updated_at,
             node_count=metadata.node_count,
-            total_cost_eur=metadata.total_cost_eur,
-            cost_per_node_eur=metadata.cost_per_node_eur,
+            total_cost_eur=None if is_guest(current_user) else metadata.total_cost_eur,
+            cost_per_node_eur=None if is_guest(current_user) else metadata.cost_per_node_eur,
         )
     except (
         DialogueAccessDeniedError,

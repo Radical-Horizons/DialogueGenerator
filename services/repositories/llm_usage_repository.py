@@ -53,24 +53,6 @@ class ILLMUsageRepository(Protocol):
         """
         ...
     
-    def get_statistics(
-        self,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        model_name: Optional[str] = None
-    ) -> Dict:
-        """Calcule des statistiques agrégées.
-        
-        Args:
-            start_date: Date de début (optionnel).
-            end_date: Date de fin (optionnel).
-            model_name: Filtrer par modèle (optionnel).
-            
-        Returns:
-            Dictionnaire avec les statistiques (total_tokens, total_cost, etc.).
-        """
-        ...
-
     def get_by_call_id(self, call_id: str) -> Optional[LLMUsageRecord]:
         """Récupère l'enregistrement d'un appel LLM précis (tous les fichiers).
 
@@ -357,15 +339,12 @@ class FileLLMUsageRepository:
             Liste des enregistrements correspondants.
         """
         all_records = []
-        
-        # Parcourir toutes les dates dans la plage
-        current_date = start_date
-        while current_date <= end_date:
-            records = self._load_records_for_date(current_date)
-            all_records.extend(records)
-            # Passer à la date suivante
-            from datetime import timedelta
-            current_date += timedelta(days=1)
+
+        # Les fichiers présents, pas les jours de la plage : une année à demi tapée dans un
+        # champ de date (« 0002 ») en ferait parcourir des centaines de milliers.
+        for file_date in self._dated_files_newest_first():
+            if start_date <= file_date <= end_date:
+                all_records.extend(self._load_records_for_date(file_date))
         
         # Filtrer par modèle si demandé
         if model_name:
@@ -632,74 +611,3 @@ class FileLLMUsageRepository:
             if record.dialogue_id:
                 grouped.setdefault(record.dialogue_id, []).append(record)
         return grouped
-
-    def get_statistics(
-        self,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        model_name: Optional[str] = None
-    ) -> Dict:
-        """Calcule des statistiques agrégées.
-        
-        Args:
-            start_date: Date de début (optionnel).
-            end_date: Date de fin (optionnel).
-            model_name: Filtrer par modèle (optionnel).
-            
-        Returns:
-            Dictionnaire avec les statistiques:
-            - total_tokens: int
-            - total_prompt_tokens: int
-            - total_completion_tokens: int
-            - total_cost: float
-            - calls_count: int
-            - success_count: int
-            - error_count: int
-            - success_rate: float
-            - avg_duration_ms: float
-        """
-        # Récupérer les enregistrements
-        if start_date and end_date:
-            records = self.get_by_date_range(start_date, end_date, model_name)
-        else:
-            records = self.get_all(model_name)
-        
-        if not records:
-            return {
-                "total_tokens": 0,
-                "total_prompt_tokens": 0,
-                "total_completion_tokens": 0,
-                "total_cost": 0.0,
-                "calls_count": 0,
-                "success_count": 0,
-                "error_count": 0,
-                "success_rate": 0.0,
-                "avg_duration_ms": 0.0
-            }
-        
-        # Calculer les statistiques
-        total_tokens = sum(r.total_tokens for r in records)
-        total_prompt_tokens = sum(r.prompt_tokens for r in records)
-        total_completion_tokens = sum(r.completion_tokens for r in records)
-        total_cost = sum(r.estimated_cost for r in records)
-        calls_count = len(records)
-        success_count = sum(1 for r in records if r.success)
-        error_count = calls_count - success_count
-        success_rate = (success_count / calls_count * 100) if calls_count > 0 else 0.0
-        avg_duration_ms = sum(r.duration_ms for r in records) / calls_count if calls_count > 0 else 0.0
-        
-        return {
-            "total_tokens": total_tokens,
-            "total_prompt_tokens": total_prompt_tokens,
-            "total_completion_tokens": total_completion_tokens,
-            "total_cost": total_cost,
-            "calls_count": calls_count,
-            "success_count": success_count,
-            "error_count": error_count,
-            "success_rate": success_rate,
-            "avg_duration_ms": avg_duration_ms
-        }
-
-
-
-

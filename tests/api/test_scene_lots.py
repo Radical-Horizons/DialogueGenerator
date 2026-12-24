@@ -31,6 +31,7 @@ from api.routers.auth import get_current_user
 from api.services.scene_lot_job_manager import SceneLotJobManager
 from services.generation_intention import intent_notes_enabled
 from services.graph_node_orchestrator import GenerationResult
+from services.llm_usage_action import action_for_new_call
 from services.scene_slots import enumerate_scene_slots
 
 BASE = "/api/v1/unity-dialogues/graph/scene-lots"
@@ -83,6 +84,7 @@ class FakeOrchestrator:
     def __init__(self) -> None:
         self.calls: List[Dict[str, Any]] = []
         self.intent_notes: List[bool] = []
+        self.usage_actions: List[Optional[str]] = []
         self.fail_on: set[str] = set()
         self.gate: Optional[asyncio.Event] = None
         self.started = asyncio.Event()
@@ -91,6 +93,7 @@ class FakeOrchestrator:
         """Rend un nœud fils du parent, relié par la réponse visée."""
         self.calls.append(kwargs)
         self.intent_notes.append(intent_notes_enabled())
+        self.usage_actions.append(action_for_new_call("unknown"))
         self.started.set()
         if self.gate is not None:
             await self.gate.wait()
@@ -339,6 +342,7 @@ async def test_lot_un_appel_par_emplacement_et_resultats(api: Dict[str, Any]) ->
         ("A", 0, None),
     ]
     assert all(c["generate_all_choices"] is False for c in api["orchestrator"].calls)
+    assert set(api["orchestrator"].usage_actions) == {"lot"}
 
     job = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
     assert job["status"] == "completed"

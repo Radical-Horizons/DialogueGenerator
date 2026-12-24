@@ -349,6 +349,7 @@ async def test_cancel_keeps_draft_and_records_engaged_cost(
     records = usage.repository.get_all()
     assert len(records) == 1
     assert records[0].success is False
+    assert (records[0].action, records[0].interrupted) == ("continuation", True)
     assert records[0].prompt_tokens > 0 and records[0].completion_tokens > 0
 
     again = await api["http"].post(f"{JOBS}/{job_id}/cancel")
@@ -503,6 +504,38 @@ async def test_dialogue_id_annotates_the_usage_record(
     node_id = events[-1]["result"]["node"]["id"]
     annotated = usage.repository.get_by_dialogue_id("D")
     assert [record.node_id for record in annotated] == [node_id]
+
+
+@pytest.mark.parametrize(("extra", "action"), [({}, "continuation"), ({"variant": True}, "variant")])
+async def test_usage_record_carries_its_action(
+    api: Dict[str, Any], usage: LLMUsageService, extra: Dict[str, Any], action: str
+) -> None:
+    """Le type vient de la requête ; sans le champ `variant`, c'est une suite."""
+    api["state"]["make"] = lambda request_id: StreamingNodeClient(usage, request_id)
+    await _drain(await _start(api["http"], _continuation_body(**extra)))
+    assert [(r.action, r.interrupted, r.endpoint) for r in usage.repository.get_all()] == [
+        (action, False, "graph/generate-node")
+    ]
+
+
+async def test_server_stop_is_a_failure_not_an_author_stop(
+    api: Dict[str, Any], usage: LLMUsageService
+) -> None:
+    """Tâche coupée sans demande de l'auteur : échec, coût gardé."""
+    api["state"]["make"] = lambda request_id: StreamingNodeClient(usage, request_id, pause=0.02)
+    job_id = await _start(api["http"], _continuation_body())
+    job = get_graph_job_manager().get_job(job_id)
+    for _ in range(200):
+        if any(event.get("type") == "draft" for event in job["events"]):
+            break
+        await asyncio.sleep(0.01)
+    task = get_graph_job_manager().get_task(job_id)
+    assert task is not None
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    records = usage.repository.get_all()
+    assert [(r.success, r.interrupted) for r in records] == [(False, False)]
+    assert records[0].estimated_cost > 0
 
 
 async def test_cancel_after_the_call_finished_keeps_the_paid_node(

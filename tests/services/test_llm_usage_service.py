@@ -182,28 +182,6 @@ def test_get_usage_history(usage_service, mock_repository):
     )
 
 
-def test_get_statistics(usage_service, mock_repository):
-    """Teste le calcul des statistiques."""
-    mock_stats = {
-        "total_tokens": 15000,
-        "total_prompt_tokens": 10000,
-        "total_completion_tokens": 5000,
-        "total_cost": 0.05,
-        "calls_count": 10,
-        "success_count": 9,
-        "error_count": 1,
-        "success_rate": 90.0,
-        "avg_duration_ms": 2500.0
-    }
-    mock_repository.get_statistics.return_value = mock_stats
-    
-    stats = usage_service.get_statistics()
-    
-    assert stats["total_tokens"] == 15000
-    assert stats["calls_count"] == 10
-    assert stats["success_rate"] == 90.0
-
-
 # ── Tests Story 1.12 ─────────────────────────────────────────────────────────
 
 def test_track_usage_with_dialogue_context(usage_service, mock_repository):

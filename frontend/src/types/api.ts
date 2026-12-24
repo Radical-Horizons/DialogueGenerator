@@ -551,8 +551,9 @@ export interface DialogueMetadataResponse {
   created_at: string
   updated_at: string
   node_count: number
-  total_cost_eur: number
-  cost_per_node_eur: number
+  /** `null` pour un invité. */
+  total_cost_eur: number | null
+  cost_per_node_eur: number | null
 }
 
 export interface UnityDialogueMetadata {

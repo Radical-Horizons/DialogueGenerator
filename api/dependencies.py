@@ -5,9 +5,9 @@ Les singletons globaux ont été supprimés pour unifier le système d'injection
 """
 import asyncio
 import logging
-import os
 import sys
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Annotated, AsyncIterator, Optional
 
@@ -70,7 +70,7 @@ from services.dialogue_metadata_service import DialogueMetadataService
 from services.audit_log_service import AuditLogService
 from services.gdd_system_pages import GddSystemPagesReader
 from services.gdd_passage_selector import GddPassageSelector, create_selection_client
-from constants import FilePaths, Defaults
+from constants import FilePaths, Defaults, resolve_llm_usage_dir
 
 logger = logging.getLogger(__name__)
 
@@ -253,6 +253,11 @@ def require_admin(
     )
 
 
+def is_guest(current_user: Mapping[str, object]) -> bool:
+    """Vrai pour une session invitée."""
+    return current_user.get("role") == "guest"
+
+
 def require_non_guest(
     current_user: dict[str, object],
 ) -> dict[str, object]:
@@ -267,7 +272,7 @@ def require_non_guest(
     Raises:
         HTTPException: Si le rôle est ``guest``.
     """
-    if current_user.get("role") == "guest":
+    if is_guest(current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Mode invité : action non autorisée",
@@ -388,9 +393,7 @@ def get_llm_usage_repository() -> FileLLMUsageRepository:
     Returns:
         Instance de FileLLMUsageRepository.
     """
-    storage_dir = str(DIALOGUE_GENERATOR_DIR / FilePaths.LLM_USAGE_DIR)
-    os.makedirs(storage_dir, exist_ok=True)
-    return FileLLMUsageRepository(storage_dir=storage_dir)
+    return FileLLMUsageRepository(storage_dir=str(resolve_llm_usage_dir()))
 
 
 def get_cost_budget_repository() -> FileCostBudgetRepository:

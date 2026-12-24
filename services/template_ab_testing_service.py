@@ -14,6 +14,7 @@ from api.schemas.dialogue import ContextSelection
 from api.schemas.dialogue_quality import EvaluateDialogueQualityResponse
 from api.schemas.template import TemplateConfiguration
 from constants import ModelNames
+from models.llm_usage import TEMPLATE_TEST_ENDPOINT
 from services.dialogue_tree_expansion_service import (
     DialogueTreeExpansionService,
     TreeExpansionError,
@@ -36,7 +37,7 @@ from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 logger = logging.getLogger(__name__)
 
 PREBUILT_ID_PREFIX = "prebuilt:"
-AB_TEST_USAGE_ENDPOINT = "templates_ab_test"
+AB_TEST_USAGE_ENDPOINT = TEMPLATE_TEST_ENDPOINT
 DEFAULT_GENERATIONS = 3
 DEFAULT_MAX_DEPTH = 2
 DEFAULT_MAX_CHOICES = 3

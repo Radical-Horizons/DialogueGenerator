@@ -1,7 +1,23 @@
 """Schémas Pydantic pour les endpoints de suivi LLM."""
 from datetime import datetime, date
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, ConfigDict, field_serializer, model_validator
+
+
+class UsageReplyResponse(BaseModel):
+    """Réplique qu'un appel a écrite ; titres et identifiants seulement si le lecteur peut l'ouvrir."""
+
+    state: Literal["present", "missing", "forbidden"] = Field(
+        ...,
+        description=(
+            "present : dans sa scène ; missing : réplique ou scène supprimée, option non gardée ; "
+            "forbidden : scène non partagée avec le lecteur"
+        ),
+    )
+    dialogue_id: Optional[str] = Field(default=None, description="Scène, si elle est lisible")
+    node_id: Optional[str] = Field(default=None, description="Réplique, si elle est lisible")
+    scene_title: Optional[str] = Field(default=None, description="Titre de la scène")
+    node_title: Optional[str] = Field(default=None, description="Titre ou début de la réplique")
 
 
 class LLMUsageRecordResponse(BaseModel):
@@ -18,8 +34,15 @@ class LLMUsageRecordResponse(BaseModel):
     endpoint: str = Field(..., description="Endpoint appelé")
     k_variants: int = Field(..., ge=1, description="Nombre de variantes générées")
     error_message: Optional[str] = Field(default=None, description="Message d'erreur si success=False")
-    dialogue_id: Optional[str] = Field(default=None, description="ID du dialogue associé")
-    node_id: Optional[str] = Field(default=None, description="ID du nœud généré associé")
+    action: Optional[str] = Field(default=None, description="Type d'action ; null s'il est inconnu")
+    action_label: str = Field(..., description="Libellé du type d'action")
+    account_label: str = Field(..., description="Compte de l'appel, « Autre » s'il n'est pas enregistré")
+    outcome: Literal["success", "failure", "interrupted"] = Field(
+        ..., description="Issue ; interrupted : arrêt demandé par l'auteur"
+    )
+    reply: Optional[UsageReplyResponse] = Field(
+        default=None, description="Réplique écrite ; null si l'appel n'en a écrit aucune"
+    )
     
     model_config = ConfigDict()
     
@@ -124,6 +147,26 @@ class LLMUsageHistoryResponse(BaseModel):
     total_pages: int = Field(..., ge=0, description="Nombre total de pages")
 
 
+class UsageDurationGroupResponse(BaseModel):
+    """Durées d'un type d'action ou d'un modèle."""
+
+    key: Optional[str] = Field(default=None, description="Type d'action ou modèle ; null : inconnu")
+    label: str = Field(..., description="Libellé affiché")
+    calls_count: int = Field(..., ge=0, description="Nombre d'appels, échecs compris")
+    median_duration_ms: Optional[float] = Field(default=None, description="Durée médiane des appels réussis")
+    p95_duration_ms: Optional[int] = Field(
+        default=None,
+        description="Durée que 95 % des appels réussis ne dépassent pas ; null sous 20 appels réussis",
+    )
+
+
+class UsageAccountOption(BaseModel):
+    """Compte proposé au filtre."""
+
+    value: str = Field(..., description="Valeur du paramètre account")
+    label: str = Field(..., description="Nom affiché")
+
+
 class LLMUsageStatisticsResponse(BaseModel):
     """Statistiques agrégées d'utilisation LLM."""
     total_tokens: int = Field(..., ge=0, description="Nombre total de tokens")
@@ -132,12 +175,22 @@ class LLMUsageStatisticsResponse(BaseModel):
     total_cost: float = Field(..., ge=0.0, description="Coût total estimé en USD")
     calls_count: int = Field(..., ge=0, description="Nombre total d'appels")
     success_count: int = Field(..., ge=0, description="Nombre d'appels réussis")
-    error_count: int = Field(..., ge=0, description="Nombre d'appels en erreur")
+    error_count: int = Field(..., ge=0, description="Appels en échec, hors arrêts de l'auteur")
+    interrupted_count: int = Field(..., ge=0, description="Appels arrêtés par l'auteur")
     success_rate: float = Field(..., ge=0.0, le=100.0, description="Taux de succès en pourcentage")
-    avg_duration_ms: float = Field(..., ge=0.0, description="Durée moyenne en millisecondes")
+    median_duration_ms: Optional[float] = Field(default=None, description="Durée médiane des appels réussis")
+    p95_duration_ms: Optional[int] = Field(
+        default=None,
+        description="Durée que 95 % des appels réussis ne dépassent pas ; null sous 20 appels réussis",
+    )
+    by_action: List[UsageDurationGroupResponse] = Field(..., description="Durées par type d'action")
+    by_model: List[UsageDurationGroupResponse] = Field(..., description="Durées par modèle")
+    models: List[str] = Field(..., description="Modèles appelés sur la période, tous comptes confondus")
+    accounts: List[UsageAccountOption] = Field(..., description="Comptes de la période, tous modèles confondus")
     start_date: Optional[date] = Field(default=None, description="Date de début de la période")
     end_date: Optional[date] = Field(default=None, description="Date de fin de la période")
     model_name: Optional[str] = Field(default=None, description="Modèle filtré (si applicable)")
+    account: Optional[str] = Field(default=None, description="Compte filtré (si applicable)")
     
     model_config = ConfigDict()
     

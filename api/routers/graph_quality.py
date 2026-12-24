@@ -37,6 +37,7 @@ from api.schemas.graph import (
     DetectContextDroppingResponse,
 )
 from api.utils.context_dropping_response import build_detect_context_dropping_response
+from models.llm_usage import QUALITY_ENDPOINT
 from services.ai_slop_detector import (
     AISlopDetector,
     AiSlopDetectionOptionsData,
@@ -54,7 +55,7 @@ from api.routers.graph_router_helpers import create_llm_client_for_router, raise
 
 logger = logging.getLogger(__name__)
 
-_QUALITY_ENDPOINT = "/api/v1/unity-dialogues/graph/evaluate-dialogue-quality"
+_QUALITY_ENDPOINT = QUALITY_ENDPOINT
 
 
 def _ai_slop_options_to_data(

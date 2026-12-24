@@ -3,6 +3,23 @@
  */
 import apiClient from './client'
 
+/** Issue d'un appel ; `interrupted` : arrêt demandé par l'auteur, tout autre arrêt est un échec. */
+export type UsageOutcome = 'success' | 'failure' | 'interrupted'
+
+export type UsageSort = 'date_desc' | 'date_asc' | 'duration_desc' | 'duration_asc'
+
+/**
+ * Réplique écrite par un appel. Identifiants et titres seulement si elle est `present` ; `missing` :
+ * réplique ou scène supprimée, option non gardée ; `forbidden` : scène non partagée.
+ */
+export interface UsageReply {
+  state: 'present' | 'missing' | 'forbidden'
+  dialogue_id: string | null
+  node_id: string | null
+  scene_title: string | null
+  node_title: string | null
+}
+
 export interface LLMUsageRecord {
   request_id: string
   timestamp: string
@@ -16,8 +33,13 @@ export interface LLMUsageRecord {
   endpoint: string
   k_variants: number
   error_message?: string | null
-  dialogue_id?: string | null
-  node_id?: string | null
+  /** Type d'action, `null` s'il est inconnu ; `action_label` est le libellé affiché. */
+  action: string | null
+  action_label: string
+  account_label: string
+  outcome: UsageOutcome
+  /** `null` : l'appel n'a écrit aucune réplique. */
+  reply: UsageReply | null
 }
 
 export interface NodeCostEntry {
@@ -65,6 +87,17 @@ export interface LLMUsageHistoryResponse {
   total_pages: number
 }
 
+/** Durées des appels réussis d'un type d'action ou d'un modèle. */
+export interface UsageDurationGroup {
+  key: string | null
+  label: string
+  /** Échecs et interruptions compris. */
+  calls_count: number
+  median_duration_ms: number | null
+  /** `null` sous 20 appels réussis. */
+  p95_duration_ms: number | null
+}
+
 export interface LLMUsageStatistics {
   total_tokens: number
   total_prompt_tokens: number
@@ -72,9 +105,17 @@ export interface LLMUsageStatistics {
   total_cost: number
   calls_count: number
   success_count: number
+  /** Hors arrêts de l'auteur. */
   error_count: number
+  interrupted_count: number
   success_rate: number
-  avg_duration_ms: number
+  median_duration_ms: number | null
+  p95_duration_ms: number | null
+  by_action: UsageDurationGroup[]
+  by_model: UsageDurationGroup[]
+  /** Modèles et comptes de la période, quel que soit le filtre. */
+  models: string[]
+  accounts: { value: string; label: string }[]
   start_date?: string | null
   end_date?: string | null
   model_name?: string | null
@@ -115,23 +156,32 @@ export interface GetGenerationLogsParams {
   model_name?: string | null
 }
 
-/**
- * Récupère l'historique d'utilisation LLM avec pagination.
- */
-export async function getUsageHistory(
-  startDate?: string | null,
-  endDate?: string | null,
-  model?: string | null,
-  page: number = 1,
-  pageSize: number = 50
-): Promise<LLMUsageHistoryResponse> {
+/** Filtres de l'écran Usage et coûts ; une chaîne vide ne filtre pas. */
+export interface UsageFilters {
+  startDate: string
+  endDate: string
+  model: string
+  account: string
+}
+
+function usageParams(filters: UsageFilters): URLSearchParams {
   const params = new URLSearchParams()
-  if (startDate) params.append('start_date', startDate)
-  if (endDate) params.append('end_date', endDate)
-  if (model) params.append('model', model)
+  if (filters.startDate) params.append('start_date', filters.startDate)
+  if (filters.endDate) params.append('end_date', filters.endDate)
+  if (filters.model) params.append('model', filters.model)
+  if (filters.account) params.append('account', filters.account)
+  return params
+}
+
+/** Une page des appels de la période, triés avant d'être paginés. */
+export async function getUsageHistory(
+  filters: UsageFilters,
+  { sort, page, pageSize }: { sort: UsageSort; page: number; pageSize: number },
+): Promise<LLMUsageHistoryResponse> {
+  const params = usageParams(filters)
+  params.append('sort', sort)
   params.append('page', page.toString())
   params.append('page_size', pageSize.toString())
-
   const response = await apiClient.get(`/api/v1/llm-usage/history?${params.toString()}`)
   return response.data
 }
@@ -166,20 +216,9 @@ export async function markNodeDeleted(nodeId: string, dialogueId?: string): Prom
   )
 }
 
-/**
- * Récupère les statistiques agrégées d'utilisation LLM.
- */
-export async function getUsageStatistics(
-  startDate?: string | null,
-  endDate?: string | null,
-  model?: string | null
-): Promise<LLMUsageStatistics> {
-  const params = new URLSearchParams()
-  if (startDate) params.append('start_date', startDate)
-  if (endDate) params.append('end_date', endDate)
-  if (model) params.append('model', model)
-
-  const response = await apiClient.get(`/api/v1/llm-usage/statistics?${params.toString()}`)
+/** Chiffres et durées des appels que liste `getUsageHistory` avec les mêmes filtres. */
+export async function getUsageStatistics(filters: UsageFilters): Promise<LLMUsageStatistics> {
+  const response = await apiClient.get(`/api/v1/llm-usage/statistics?${usageParams(filters).toString()}`)
   return response.data
 }
 

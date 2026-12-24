@@ -547,6 +547,7 @@ describe('SettingsPage — invité', () => {
     renderPage('/reglages?section=modeles')
     expect(await screen.findByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeInTheDocument()
     expect(screen.queryByLabelText(/Quota mensuel/i)).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Usage et coûts' })).toBeNull()
     expect(getBudget).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Connexion' }))
     expect(location()).toBe('/login')

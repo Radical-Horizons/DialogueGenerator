@@ -511,6 +511,7 @@ def record_interrupted_usage(
     request_id: str,
     endpoint: str,
     error_message: str,
+    interrupted: bool = False,
 ) -> Optional[str]:
     """Inscrit au journal d'usage (``success=False``) un appel interrompu ou en erreur.
 
@@ -523,6 +524,7 @@ def record_interrupted_usage(
         request_id: Requête ou job de la génération.
         endpoint: Libellé d'usage.
         error_message: Raison de l'interruption.
+        interrupted: L'auteur a demandé l'arrêt (sinon : panne, délai, arrêt du serveur).
 
     Returns:
         ``call_id`` de la ligne inscrite, ou ``None`` s'il n'y avait rien à inscrire.
@@ -545,6 +547,7 @@ def record_interrupted_usage(
             endpoint=endpoint,
             error_message=error_message,
             response=sink.json_text or None,
+            interrupted=interrupted,
         )
     except Exception:
         logger.exception("Usage de la génération interrompue %s non inscrit", request_id)

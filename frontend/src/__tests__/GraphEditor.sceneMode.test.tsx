@@ -438,6 +438,7 @@ describe('GraphEditor — mode scène (20.5)', () => {
   })
 
   it('scène sans inspecteur : « Qualités ▾ › Coûts » ouvre le panneau Coûts flottant', () => {
+    useAuthStore.setState({ user: { id: 'w', username: 'camille', role: 'writer' } as never, isAuthenticated: true })
     mountGraphEditor(
       { mode: 'scene' },
       { realToolbar: true, realToolbarOverrides: { showValidationToolsDropdown: true } },

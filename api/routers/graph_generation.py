@@ -77,6 +77,7 @@ from services.graph_prompt_context import GraphPromptContextFactory
 from services.generation_intention import intent_notes, resolve_intent_notes
 from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_action import UsageAction, usage_action
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
 
@@ -228,6 +229,11 @@ def _assert_job_owner(
             resource_id=job_id,
             request_id=request_id,
         )
+
+
+def generation_action(request_data: GenerateNodeRequest) -> UsageAction:
+    """Type d'action d'une demande ``generate-node`` au suivi d'usage."""
+    return "variant" if request_data.variant else "continuation"
 
 
 async def execute_generate_node(
@@ -415,16 +421,17 @@ async def generate_node(
             request_id=request_id,
         )
 
-        return await execute_generate_node(
-            request_data,
-            current_user=_current_user,
-            config_service=config_service,
-            orchestrator=orchestrator,
-            usage_service=usage_service,
-            context_builder=context_builder,
-            persistence_service=persistence_service,
-            request_id=request_id,
-        )
+        with usage_action(generation_action(request_data)):
+            return await execute_generate_node(
+                request_data,
+                current_user=_current_user,
+                config_service=config_service,
+                orchestrator=orchestrator,
+                usage_service=usage_service,
+                context_builder=context_builder,
+                persistence_service=persistence_service,
+                request_id=request_id,
+            )
 
     except ValueError as e:
         logger.warning("Validation error lors de generate-node (request_id: %s): %s", request_id, e)
@@ -606,7 +613,7 @@ async def start_batch_generate_from_nodes_job(
 
             offset = len(done)
             # Posé dans la tâche du job (et non dans la requête qui l'a créée).
-            with collect_node_provenance() as provenance:
+            with usage_action("lot"), collect_node_provenance() as provenance:
 
                 async def on_item(item: BatchParentResult) -> None:
                     """Point de reprise, puis annotation des nœuds de ce parent.

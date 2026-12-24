@@ -66,26 +66,6 @@ def test_get_by_date_range(repository, sample_record):
     assert len(records) == 2
 
 
-def test_get_statistics(repository, sample_record):
-    """Teste le calcul des statistiques."""
-    # Créer plusieurs enregistrements
-    for i in range(5):
-        record = sample_record.model_copy()
-        record.request_id = f"req_{i}"
-        record.total_tokens = 1000 + i * 100
-        record.estimated_cost = 0.001 * (i + 1)
-        record.success = i < 4  # 4 réussis, 1 échec
-        repository.save(record)
-    
-    stats = repository.get_statistics()
-    assert stats["calls_count"] == 5
-    assert stats["success_count"] == 4
-    assert stats["error_count"] == 1
-    assert stats["success_rate"] == 80.0
-    assert stats["total_tokens"] > 0
-    assert stats["total_cost"] > 0
-
-
 def test_filter_by_model(repository, sample_record):
     """Teste le filtrage par modèle."""
     record_gpt4 = sample_record.model_copy()

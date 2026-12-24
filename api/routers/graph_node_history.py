@@ -53,6 +53,7 @@ from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
 from api.routers.graph_router_helpers import (
@@ -345,7 +346,7 @@ async def regenerate_node(
             context_builder=context_builder,
         )
 
-        with collect_node_provenance() as provenance:
+        with usage_action("regeneration"), collect_node_provenance() as provenance:
             result = await orchestrator.generate(
                 llm_client=llm_client,
                 parent_node_id=request_data.parent_node_id,

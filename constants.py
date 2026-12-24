@@ -45,6 +45,12 @@ class FilePaths:
     LLM_CONFIG = "llm_config.json"
 
 
+def resolve_llm_usage_dir() -> Path:
+    """Dossier du suivi d'usage : ``LLM_USAGE_DIR`` s'il est défini, sinon ``<dépôt>/data/llm_usage``."""
+    override = os.getenv("LLM_USAGE_DIR", "").strip()
+    return Path(override) if override else _REPO_ROOT / FilePaths.LLM_USAGE_DIR
+
+
 def resolve_logs_dir() -> Path:
     """Retourne le dossier des logs applicatifs : ``LOG_DIR`` s'il est défini, sinon ``<dépôt>/data/logs``.
 

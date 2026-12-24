@@ -526,9 +526,8 @@ async def test_cancel_returns_draft_and_engaged_cost_and_records_usage(
     assert events[-1]["cost_engaged_usd"] == body["cost_engaged_usd"]
     assert any(event["type"] == "draft" for event in events)
     records = usage.repository.get_all()
-    assert [record.success for record in records] == [False]
+    assert [(record.success, record.interrupted, record.action) for record in records] == [(False, True, "opening")]
     assert records[0].completion_tokens > 0
-
 
 
 @pytest.mark.asyncio

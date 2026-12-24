@@ -2,13 +2,15 @@
 import logging
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, UTC
+from datetime import date, datetime, timedelta, UTC
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
 from services.llm_call_provenance import report_llm_call, report_llm_cost
 from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_action import action_for_new_call
+from services.llm_usage_stats import UsageCall, aware, calls_in_period, group_calls
 from services.repositories.llm_usage_repository import ILLMUsageRepository
 
 logger = logging.getLogger(__name__)
@@ -24,9 +26,12 @@ class NodeGenerationLookup:
     ``update()`` a pu y recopier l'appel d'un nœud voisin, le lien n'est pas fiable."""
 
 
-def _aware(moment: datetime) -> datetime:
-    """Rend comparables les horodatages anciens (naïfs) et récents (UTC)."""
-    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+@dataclass(frozen=True)
+class UsagePeriod:
+    """Appels d'une période, et records lus autour d'elle."""
+
+    calls: List[UsageCall]
+    records: List[LLMUsageRecord]
 
 
 class LLMUsageService:
@@ -76,6 +81,7 @@ class LLMUsageService:
         cached_tokens: int = 0,
         cache_write_tokens: int = 0,
         service_tier: Optional[str] = None,
+        interrupted: bool = False,
     ) -> Optional[str]:
         """Enregistre un appel LLM sous un ``call_id`` unique.
 
@@ -103,6 +109,7 @@ class LLMUsageService:
             cached_tokens: Part de ``prompt_tokens`` relue depuis le cache du fournisseur.
             cache_write_tokens: Part de ``prompt_tokens`` écrite dans ce cache.
             service_tier: Palier servi par le fournisseur (``fast`` : prix majoré).
+            interrupted: L'auteur a demandé l'arrêt de l'appel.
 
         Returns:
             Le ``call_id`` du record persisté, ou None si l'enregistrement a échoué.
@@ -143,6 +150,8 @@ class LLMUsageService:
                 duration_ms=duration_ms,
                 success=success,
                 endpoint=endpoint,
+                action=action_for_new_call(endpoint),
+                interrupted=interrupted,
                 k_variants=k_variants,
                 error_message=error_message,
                 dialogue_id=dialogue_id,
@@ -368,7 +377,7 @@ class LLMUsageService:
         ]
         if not candidates:
             return NodeGenerationLookup(record=None)
-        chosen = max(candidates, key=lambda r: _aware(r.timestamp))
+        chosen = max(candidates, key=lambda r: aware(r.timestamp))
         legacy_ambiguous = chosen.call_id is None and any(
             r is not chosen and r.request_id == chosen.request_id for r in records
         )
@@ -555,26 +564,25 @@ class LLMUsageService:
             "total_cost_eur": total_cost_eur,
         }
 
-    def get_statistics(
-        self,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        model_name: Optional[str] = None
-    ) -> Dict:
-        """Calcule des statistiques agrégées.
-        
+    def get_period(self, start_date: date, end_date: date) -> UsagePeriod:
+        """Lit les appels d'une période, tous comptes confondus.
+
+        Un jour de marge de chaque côté : une recherche à cheval sur minuit reste un seul
+        appel, et l'option gardée d'une réplique est inscrite après l'appel qu'elle remplace.
+
         Args:
-            start_date: Date de début (optionnel).
-            end_date: Date de fin (optionnel).
-            model_name: Filtrer par modèle (optionnel).
-            
-        Returns:
-            Dictionnaire avec les statistiques agrégées.
+            start_date: Premier jour UTC, inclus.
+            end_date: Dernier jour UTC, inclus.
         """
-        return self.repository.get_statistics(
-            start_date=start_date,
-            end_date=end_date,
-            model_name=model_name
+        margin = timedelta(days=1)
+        records = self.repository.get_by_date_range(
+            start_date=start_date - margin if start_date > date.min else start_date,
+            end_date=end_date + margin if end_date < date.max else end_date,
+            model_name=None,
+        )
+        return UsagePeriod(
+            calls=calls_in_period(group_calls(records), start_date, end_date),
+            records=records,
         )
 
     def get_record_for_dialogue_node(

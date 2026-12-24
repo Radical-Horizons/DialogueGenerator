@@ -98,11 +98,20 @@ def test_un_invite_garde_la_lecture_de_la_demonstration(invite: TestClient) -> N
         "/api/v1/templates",
         "/api/v1/collections",
         "/api/v1/config/llm/models",
-        "/api/v1/costs/budget",
-        "/api/v1/llm-usage/dialogues/costs",
     ):
         response = invite.get(path)
         assert response.status_code not in (401, 403), f"GET {path} : {response.status_code}"
+
+
+def test_un_invite_ne_lit_ni_usage_ni_cout(invite: TestClient) -> None:
+    """Toute route d'usage ou de coût, présente ou à venir, est refusée à un invité."""
+    couples = [
+        couple
+        for couple in _routes(ecriture=False) + _routes(ecriture=True)
+        if couple[1].startswith(("/api/v1/llm-usage", "/api/v1/costs"))
+    ]
+    assert len(couples) > 10
+    assert not (ouvertes := _reponses_autres_que_403(invite, couples)), "\n".join(ouvertes)
 
 
 def test_un_invite_garde_les_verifications_sans_ecriture(invite: TestClient) -> None:

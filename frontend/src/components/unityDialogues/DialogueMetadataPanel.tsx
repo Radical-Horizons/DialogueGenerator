@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 
 import * as dialogueMetadataAPI from '../../api/dialogueMetadata'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { theme } from '../../theme'
 import {
@@ -104,6 +105,7 @@ export function DialogueMetadataPanel({
   onClose,
 }: DialogueMetadataPanelProps) {
   const userRole = useAuthStore((state) => state.user?.role)
+  const canReadCosts = !useAuthStore(selectIsGuest)
   const [metadata, setMetadata] = useState<DialogueMetadataResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -209,31 +211,37 @@ export function DialogueMetadataPanel({
                   {metadata.last_modified_by_username ?? 'Inconnu'}
                 </MetadataRow>
                 <MetadataRow label="Nœuds" mono>{formatNumber(metadata.node_count)}</MetadataRow>
-                <MetadataRow label="Coût total" mono testId="dialogue-metadata-total-cost">
-                  {formatCostEur(metadata.total_cost_eur)}
-                </MetadataRow>
-                <MetadataRow label="Coût par nœud" mono>
-                  {formatCostEur(metadata.cost_per_node_eur)}
-                </MetadataRow>
+                {canReadCosts && (
+                  <>
+                    <MetadataRow label="Coût total" mono testId="dialogue-metadata-total-cost">
+                      {formatCostEur(metadata.total_cost_eur)}
+                    </MetadataRow>
+                    <MetadataRow label="Coût par nœud" mono>
+                      {formatCostEur(metadata.cost_per_node_eur)}
+                    </MetadataRow>
+                  </>
+                )}
               </dl>
 
-              <section style={{ marginTop: redesignSpacing.lg }}>
-                <h3 style={{ ...monoLabelStyle, margin: `0 0 ${redesignSpacing.sm}px`, fontWeight: 400 }}>
-                  Coûts LLM
-                </h3>
-                <button
-                  type="button"
-                  style={secondaryButtonStyle}
-                  onClick={() => setShowCosts((current) => !current)}
-                >
-                  {showCosts ? 'Masquer le détail des coûts' : 'Voir le détail des coûts'}
-                </button>
-                {showCosts && (
-                  <div style={{ marginTop: redesignSpacing.md }}>
-                    <DialogueCostBreakdown dialogueId={metadata.document_id} />
-                  </div>
-                )}
-              </section>
+              {canReadCosts && (
+                <section style={{ marginTop: redesignSpacing.lg }}>
+                  <h3 style={{ ...monoLabelStyle, margin: `0 0 ${redesignSpacing.sm}px`, fontWeight: 400 }}>
+                    Coûts LLM
+                  </h3>
+                  <button
+                    type="button"
+                    style={secondaryButtonStyle}
+                    onClick={() => setShowCosts((current) => !current)}
+                  >
+                    {showCosts ? 'Masquer le détail des coûts' : 'Voir le détail des coûts'}
+                  </button>
+                  {showCosts && (
+                    <div style={{ marginTop: redesignSpacing.md }}>
+                      <DialogueCostBreakdown dialogueId={metadata.document_id} />
+                    </div>
+                  )}
+                </section>
+              )}
 
               {userRole !== 'guest' && (
                 <section style={{ marginTop: redesignSpacing.lg }}>

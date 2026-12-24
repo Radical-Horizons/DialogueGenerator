@@ -1,36 +1,14 @@
-/**
- * `/usage` par URL : un invité lit « réservé aux comptes », sans aucune requête (le serveur
- * refuse l'historique et les statistiques, 403).
- */
+/** `/usage` par URL : un invité lit « réservé aux comptes », sans aucune requête (refusées, 403). */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import * as costsAPI from '../../api/costs'
 import * as usageAPI from '../../api/llmUsage'
-import { useAuthStore } from '../../store/authStore'
-import { UsageDashboard, USAGE_GUEST_TEXT } from './UsageDashboard'
+import { USAGE_GUEST_TEXT } from './UsageDashboard'
+import { renderUsage, setUsageRole } from './usageTestUtils'
 
 vi.mock('../../api/llmUsage', () => ({ getUsageStatistics: vi.fn(), getUsageHistory: vi.fn() }))
 vi.mock('../../api/costs', () => ({ getBudget: vi.fn(), getUsage: vi.fn() }))
-
-function setRole(role: 'writer' | 'guest') {
-  useAuthStore.setState({
-    isAuthenticated: true,
-    user: { id: '1', username: role === 'guest' ? 'invité' : 'marc', role, is_active: true } as never,
-  })
-}
-
-function renderUsage() {
-  return render(
-    <MemoryRouter initialEntries={['/usage']}>
-      <Routes>
-        <Route path="/usage" element={<UsageDashboard />} />
-        <Route path="/login" element={<div>page de connexion</div>} />
-      </Routes>
-    </MemoryRouter>,
-  )
-}
 
 describe('UsageDashboard et invité', () => {
   beforeEach(() => {
@@ -43,26 +21,26 @@ describe('UsageDashboard et invité', () => {
   })
 
   it('invité : écran réservé aux comptes, aucune requête, Connexion mène à /login', async () => {
-    setRole('guest')
+    setUsageRole('guest')
     renderUsage()
 
-    expect(screen.getByRole('heading', { name: "Suivi d'utilisation LLM" })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Usage et coûts' })).toBeInTheDocument()
     expect(screen.getByTestId('usage-guest')).toHaveTextContent(USAGE_GUEST_TEXT)
     expect(screen.queryByText(/erreur/i)).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Date de début')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('DU')).not.toBeInTheDocument()
     for (const read of [usageAPI.getUsageStatistics, usageAPI.getUsageHistory, costsAPI.getBudget, costsAPI.getUsage]) {
       expect(read).not.toHaveBeenCalled()
     }
 
     await userEvent.click(screen.getByRole('button', { name: 'Connexion' }))
-    expect(screen.getByText('page de connexion')).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/login')
   })
 
   it('compte : les statistiques sont demandées, sans écran réservé', async () => {
-    setRole('writer')
+    setUsageRole('writer')
     renderUsage()
 
-    expect(await screen.findByText(/^Erreur/)).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Erreur/)
     expect(usageAPI.getUsageStatistics).toHaveBeenCalledOnce()
     expect(screen.queryByTestId('usage-guest')).not.toBeInTheDocument()
   })

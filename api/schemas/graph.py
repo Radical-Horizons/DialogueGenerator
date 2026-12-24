@@ -205,6 +205,10 @@ class GenerateNodeRequest(GraphGenerationSettings):
             "absente = toutes les issues vides. Issue déjà écrite ou choix sans test : 422."
         ),
     )
+    variant: bool = Field(
+        False,
+        description="Autre option d'une réplique déjà écrite (type « Variante » au suivi d'usage)",
+    )
     dialogue_id: Optional[str] = Field(None, description="ID du dialogue (pour annotation post-hoc des coûts)")
     template_id: Optional[str] = Field(
         None,

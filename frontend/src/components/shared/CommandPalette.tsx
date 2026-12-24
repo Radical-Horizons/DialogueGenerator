@@ -19,6 +19,8 @@ import { listItemSelectionStyle } from '../../theme/selectionTokens'
 import { filterCommandPaletteItems, type CommandPaletteItem } from '../../hooks/useCommandPalette'
 import * as contextAPI from '../../api/context'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { useContextStore } from '../../store/contextStore'
 import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
 import { buildSceneHref } from '../scene/shell/sceneRoute'
@@ -48,6 +50,7 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
   const [isLoading, setIsLoading] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const isGuest = useAuthStore(selectIsGuest)
   const { selections, toggleCharacter, toggleLocation, toggleItem } = useContextStore()
 
   // Charger les données au montage ou quand la palette s'ouvre
@@ -79,7 +82,9 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
             },
             keywords: ['scènes', 'unity', 'dialogues', 'accueil'],
           },
-          {
+        )
+        if (!isGuest) {
+          newItems.push({
             id: 'nav:usage',
             label: 'Aller aux Statistiques',
             description: 'Naviguer vers les statistiques d\'usage',
@@ -89,8 +94,8 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
               onClose()
             },
             keywords: ['usage', 'stats', 'statistiques'],
-          }
-        )
+          })
+        }
 
         // Personnages
         const allSelectedCharacters = [
@@ -176,7 +181,7 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
     }
 
     loadData()
-  }, [isOpen, navigate, onClose, selections, toggleCharacter, toggleLocation, toggleItem])
+  }, [isGuest, isOpen, navigate, onClose, selections, toggleCharacter, toggleLocation, toggleItem])
 
   // Filtrer les items
   const filteredItems = useMemo(() => {

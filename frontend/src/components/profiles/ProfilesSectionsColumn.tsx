@@ -18,10 +18,10 @@ export interface ProfilesSectionsColumnProps {
   subtitles: Partial<Record<ProfilesSectionId, string>>
   stacked: boolean
   /** Faux pour l'invité : les réglages sont en écriture. */
-  showSettings: boolean
+  showAccountLinks: boolean
 }
 
-export function ProfilesSectionsColumn({ currentId, subtitles, stacked, showSettings }: ProfilesSectionsColumnProps) {
+export function ProfilesSectionsColumn({ currentId, subtitles, stacked, showAccountLinks }: ProfilesSectionsColumnProps) {
   const touchRow: CSSProperties = stacked ? { minHeight: TOUCH_TARGET_MIN_PX, alignItems: 'center' } : {}
   const navLinkStyle: CSSProperties = {
     display: 'flex',
@@ -110,10 +110,12 @@ export function ProfilesSectionsColumn({ currentId, subtitles, stacked, showSett
         <Link to={profilesHref()} aria-current="page" style={{ ...navLinkStyle, color: redesignText.strong }}>
           Profils d'auteur
         </Link>
-        <Link to="/usage" style={navLinkStyle}>
-          Usage et coûts
-        </Link>
-        {showSettings && (
+        {showAccountLinks && (
+          <Link to="/usage" style={navLinkStyle}>
+            Usage et coûts
+          </Link>
+        )}
+        {showAccountLinks && (
           <Link to={settingsHref()} aria-keyshortcuts="Control+," style={navLinkStyle}>
             Réglages
             <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>

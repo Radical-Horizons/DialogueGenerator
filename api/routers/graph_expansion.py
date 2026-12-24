@@ -59,6 +59,7 @@ from services.document_persistence_service import (
 )
 from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
 from services.unity_dialogue_export_service import unity_export_schema_validator
@@ -301,7 +302,7 @@ async def expand_tree(
         apply_max_completion_tokens(llm_client, request_data.max_completion_tokens)
 
         try:
-            with collect_node_provenance() as provenance:
+            with usage_action("lot"), collect_node_provenance() as provenance:
                 result = await expansion_service.expand(
                     unity_orchestrator=unity_orchestrator,
                     llm_client=llm_client,

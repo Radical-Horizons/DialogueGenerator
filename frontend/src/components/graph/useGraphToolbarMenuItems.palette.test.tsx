@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { Node } from 'reactflow'
+import { useAuthStore } from '../../store/authStore'
 import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
@@ -98,6 +99,23 @@ describe('useGraphToolbarMenuItems — palette', () => {
     const table = GENERAL_SHORTCUTS.flatMap((s) => s.keys)
     for (const command of published()) {
       if (command.shortcut) expect(table).toContain(command.shortcut)
+    }
+  })
+
+  it('« Coûts » : pour un compte, jamais pour un invité (story 13.1)', () => {
+    const { user, isAuthenticated } = useAuthStore.getState()
+    const costs = (role: 'writer' | 'guest') => {
+      useAuthStore.setState({ isAuthenticated: true, user: { id: role, username: role, role, is_active: true } })
+      const { result } = renderHook(() => useGraphToolbarMenuItems(params({ inspectorAvailable: true })))
+      const { unmount } = render(<div>{result.current.renderQualityMenuItems()}</div>)
+      const shown = screen.queryByTestId('btn-cost-breakdown') !== null
+      unmount()
+      return shown
+    }
+    try {
+      expect([costs('writer'), costs('guest')]).toEqual([true, false])
+    } finally {
+      useAuthStore.setState({ user, isAuthenticated })
     }
   })
 

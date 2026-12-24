@@ -1,143 +1,139 @@
-/**
- * Tableau d'historique d'utilisation LLM.
- */
-import { useState, useEffect, useCallback } from 'react'
-import { getUsageHistory, type LLMUsageRecord } from '../../api/llmUsage'
-import { getErrorMessage } from '../../types/errors'
-import { formatCurrency, formatDurationMs, formatNumber } from '../../utils/formatCurrency'
-import './UsageHistoryTable.css'
+/** Historique des appels au modèle : tri par date ou par durée, lien vers la réplique écrite. */
+import { Link } from 'react-router-dom'
+import type {
+  LLMUsageHistoryResponse,
+  LLMUsageRecord,
+  UsageReply,
+  UsageSort,
+} from '../../api/llmUsage'
+import { EMPTY_NUMBER, formatCost, formatDurationMs, formatNumber } from '../../utils/formatCurrency'
+import { setPendingValidationFocus } from '../../utils/pendingValidationFocus'
+import { buildSceneHref } from '../scene/shell/sceneRoute'
+import { formatCallDate, nextSort, OUTCOME_LABELS, sortState, type UsageSortColumn } from './usageModel'
 
 interface UsageHistoryTableProps {
-  startDate?: string | null
-  endDate?: string | null
-  model?: string | null
+  history: LLMUsageHistoryResponse
+  sort: UsageSort
+  onSort: (sort: UsageSort) => void
+  onPage: (page: number) => void
 }
 
-export function UsageHistoryTable({
-  startDate,
-  endDate,
-  model,
-}: UsageHistoryTableProps) {
-  const [records, setRecords] = useState<LLMUsageRecord[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [page, setPage] = useState(1)
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-  const pageSize = 50
-
-  const loadHistory = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const response = await getUsageHistory(startDate, endDate, model, page, pageSize)
-      setRecords(response.records)
-      setTotal(response.total)
-      setTotalPages(response.total_pages)
-    } catch (err: unknown) {
-      setError(getErrorMessage(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [startDate, endDate, model, page])
-
-  useEffect(() => {
-    void loadHistory()
-  }, [loadHistory])
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString('fr-FR', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  }
-
-  // Coût d'un appel, en dollars : six décimales fixes, un appel coûte souvent moins d'un centime.
-  const formatCallCost = (cost: number) =>
-    formatCurrency(cost, 'USD', { minimumFractionDigits: 6, maximumFractionDigits: 6 })
-
-  if (loading) {
-    return <div className="usage-history-loading">Chargement...</div>
-  }
-
-  if (error) {
-    return <div className="usage-history-error">Erreur: {error}</div>
-  }
-
+export function UsageHistoryTable({ history, sort, onSort, onPage }: UsageHistoryTableProps) {
+  const { records, page, total, total_pages: totalPages } = history
   return (
-    <div className="usage-history-table">
-      <div className="usage-history-table__header">
-        <h3>Historique des appels LLM</h3>
-        <div className="usage-history-table__pagination-info">
-          Page {page} sur {totalPages} ({formatNumber(total)} enregistrements)
-        </div>
+    <section className="usage__section">
+      <div className="usage__history-head">
+        <h2 className="usage__label">HISTORIQUE DES APPELS</h2>
+        <span className="usage__num usage__secondary" data-testid="usage-history-count">
+          PAGE {page} SUR {Math.max(1, totalPages)} · {formatNumber(total)} {total > 1 ? 'APPELS' : 'APPEL'}
+        </span>
       </div>
-
-      {records.length === 0 ? (
-        <div className="usage-history-empty">
-          Aucun appel sur cette période. Chaque génération s&apos;inscrira ici avec son coût et sa durée.
+      <div role="table" aria-label="Historique des appels">
+        <div role="row" className="usage__call usage__call--head usage__label">
+          <SortHeader column="date" label="DATE" sort={sort} onSort={onSort} />
+          <span role="columnheader">ACTION</span>
+          <span role="columnheader">MODÈLE</span>
+          <span role="columnheader">COMPTE</span>
+          <span role="columnheader">RÉPLIQUE</span>
+          <span role="columnheader" className="usage__right">TOKENS</span>
+          <span role="columnheader" className="usage__right">COÛT</span>
+          <SortHeader column="duration" label="DURÉE" sort={sort} onSort={onSort} />
+          <span role="columnheader">STATUT</span>
         </div>
-      ) : (
-        <>
-          <div className="usage-history-table__scroll">
-            <table className="usage-history-table__table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Modèle</th>
-                  <th>Endpoint</th>
-                  <th className="num-cell">Tokens</th>
-                  <th className="num-cell">Coût</th>
-                  <th className="num-cell">Durée</th>
-                  <th className="num-cell">Variantes</th>
-                  <th>Statut</th>
-                </tr>
-              </thead>
-              <tbody>
-                {records.map((record) => (
-                  <tr key={record.request_id} className={record.success ? '' : 'error-row'}>
-                    <td className="date-cell">{formatDate(record.timestamp)}</td>
-                    <td className="model-cell">{record.model_name}</td>
-                    <td className="endpoint-cell">{record.endpoint}</td>
-                    <td className="num-cell">{formatNumber(record.total_tokens)}</td>
-                    <td className="num-cell">{formatCallCost(record.estimated_cost)}</td>
-                    <td className="num-cell">{formatDurationMs(record.duration_ms, 2)}</td>
-                    <td className="num-cell">{record.k_variants}</td>
-                    <td>
-                      <span className={`status-badge ${record.success ? 'success' : 'error'}`}>
-                        {record.success ? 'Succès' : 'Échec'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="usage-history-table__pagination">
-            <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1}
-              className="pagination-button"
-            >
-              Précédent
-            </button>
-            <span className="pagination-page">
-              Page {page} / {totalPages}
-            </span>
-            <button
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
-              className="pagination-button"
-            >
-              Suivant
-            </button>
-          </div>
-        </>
+        {records.map((record, index) => (
+          // Les appels d'un même lot partagent leur `request_id`.
+          <CallRow key={`${record.request_id}-${record.timestamp}-${index}`} record={record} />
+        ))}
+      </div>
+      {totalPages > 1 && (
+        <nav className="usage__pager" aria-label="Pages de l'historique">
+          <button type="button" className="usage__button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            Précédent
+          </button>
+          <span className="usage__num usage__secondary">
+            {page} / {totalPages}
+          </span>
+          <button type="button" className="usage__button" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>
+            Suivant
+          </button>
+        </nav>
       )}
+    </section>
+  )
+}
+
+const SORT_MARKS = { ascending: '▲', descending: '▼', none: '↕' } as const
+
+function SortHeader({
+  column,
+  label,
+  sort,
+  onSort,
+}: {
+  column: UsageSortColumn
+  label: string
+  sort: UsageSort
+  onSort: (sort: UsageSort) => void
+}) {
+  const state = sortState(sort, column)
+  return (
+    <span role="columnheader" aria-sort={state} className={`usage__sort usage__sort--${column}`}>
+      <button type="button" className="usage__label" data-active={state !== 'none'} onClick={() => onSort(nextSort(sort, column))}>
+        {label} <span aria-hidden="true">{SORT_MARKS[state]}</span>
+      </button>
+    </span>
+  )
+}
+
+function CallRow({ record }: { record: LLMUsageRecord }) {
+  const outcome = OUTCOME_LABELS[record.outcome]
+  return (
+    <div role="row" className="usage__call">
+      <span role="cell" className="usage__num usage__call-date" title={new Date(record.timestamp).toLocaleString('fr-FR')}>
+        {formatCallDate(record.timestamp)}
+      </span>
+      <span role="cell" className="usage__name usage__call-action">{record.action_label}</span>
+      <span role="cell" className="usage__num usage__call-model">{record.model_name}</span>
+      <span role="cell" className="usage__call-account">{record.account_label}</span>
+      <span role="cell" className="usage__call-reply" data-empty={record.reply === null}>
+        <Reply reply={record.reply} />
+      </span>
+      <span role="cell" className="usage__num usage__right usage__call-tokens">{formatNumber(record.total_tokens)}</span>
+      <span role="cell" className="usage__num usage__right usage__call-cost">{formatCost(record.estimated_cost, 'USD')}</span>
+      <span role="cell" className="usage__num usage__strong usage__right usage__call-duration">
+        {formatDurationMs(record.duration_ms)}
+      </span>
+      <span
+        role="cell"
+        className="usage__label usage__outcome"
+        data-outcome={record.outcome}
+        title={record.outcome === 'failure' ? (record.error_message ?? undefined) : undefined}
+      >
+        <span aria-hidden="true">{outcome.mark}</span>
+        {outcome.label}
+      </span>
     </div>
+  )
+}
+
+function Reply({ reply }: { reply: UsageReply | null }) {
+  if (!reply) return <span className="usage__secondary">{EMPTY_NUMBER}</span>
+  if (reply.state === 'forbidden') return <span className="usage__secondary">Scène non partagée avec vous</span>
+  if (reply.state === 'missing' || !reply.dialogue_id || !reply.node_id) {
+    return <span className="usage__secondary">Réplique absente de la scène</span>
+  }
+  const { dialogue_id: dialogueId, node_id: nodeId } = reply
+  const label = `${reply.scene_title} · ${reply.node_title}`
+  return (
+    <Link
+      to={buildSceneHref(dialogueId, 'graphe')}
+      title={label}
+      onClick={(event) => {
+        // Un nouvel onglet ne lit pas cette demande : elle resterait pour la prochaine scène ouverte ici.
+        if (!(event.ctrlKey || event.metaKey || event.shiftKey)) setPendingValidationFocus(nodeId)
+      }}
+    >
+      {label} ›
+    </Link>
   )
 }

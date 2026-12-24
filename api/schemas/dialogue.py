@@ -715,11 +715,13 @@ class DialogueMetadataResponse(BaseModel):
         description="Date de dernière modification indexée (ISO-8601 UTC)",
     )
     node_count: int = Field(..., ge=0, description="Nombre de nœuds du document")
-    total_cost_eur: float = Field(..., ge=0, description="Coût LLM total en euros")
-    cost_per_node_eur: float = Field(
+    total_cost_eur: Optional[float] = Field(
+        ..., ge=0, description="Coût LLM total en euros ; null pour un invité"
+    )
+    cost_per_node_eur: Optional[float] = Field(
         ...,
         ge=0,
-        description="Coût LLM total divisé par le nombre de nœuds du document",
+        description="Coût LLM total divisé par le nombre de nœuds du document ; null pour un invité",
     )
 
 

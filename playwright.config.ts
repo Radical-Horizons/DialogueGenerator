@@ -25,6 +25,8 @@ if (process.env.E2E_API_PORT && !process.env.API_BASE) process.env.API_BASE = `h
 
 // Archives de scènes du serveur e2e : jamais dans le dossier de l'auteur, jamais envoyées.
 const SCENE_BACKUP_DIR = path.join(os.tmpdir(), `dialogue-generator-e2e-backups-${API_PORT}`)
+// Suivi d'usage du serveur e2e : `usage-durations.spec.ts` y écrit ses appels, jamais dans `data/llm_usage`.
+const LLM_USAGE_DIR = path.join(os.tmpdir(), `dialogue-generator-e2e-usage-${API_PORT}`)
 // Tours du modèle de recherche joué, relus par le serveur à chaque tour : une spec écrit le fichier avant de chercher.
 const DUMMY_TOOL_SCRIPT = path.resolve(__dirname, 'tmp', 'e2e-search-script.json')
 
@@ -83,6 +85,7 @@ export default defineConfig({
         // Évite les timeouts sur auth.spec / setup quand la suite déclenche plusieurs POST /login.
         AUTH_RATE_LIMIT_ENABLED: 'false',
         SCENE_BACKUP_DIR,
+        LLM_USAGE_DIR,
         SCENE_BACKUP_GIT_URL: '',
         SCENE_BACKUP_GIT_SSH_KEY: '',
         ...(DUMMY_LLM
