@@ -3,15 +3,18 @@
  * (en haut) à la version actuelle (en bas), le diff de la version choisie à la version actuelle et
  * « Restaurer cette version » (une étape d'undo, une version « Restaurée » de plus, rien n'est
  * retiré). Section « DISCUSSIONS · n » : chaque discussion de la réplique s'ouvre dans la Discussion.
+ * « Voir le prompt » ouvre la même fenêtre que le menu de la carte (`NodePromptViewer`).
  * Invité ou lecture seule : tout se lit, pied « LECTURE SEULE » sans bouton. Cadre et en-tête des
  * tiroirs de conversation (`discussionParts`), ÉCHAP et focus par `useModalDrawer`.
  */
 import { useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { NO_PROMPT_REASON, useNodePromptAvailability } from '../../../hooks/useNodePrompt'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { restoreLineVersion, useEditJournalStore } from '../../../store/editJournalStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useLLMStore } from '../../../store/llmStore'
 import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import {
@@ -34,7 +37,7 @@ import { countWords } from '../../../utils/sceneWordCount'
 import { lineDiffCounts } from '../../../utils/wordDiff'
 import { LineDiff, LineDiffLegend } from '../../shared/LineDiff'
 import { speakerColor } from '../script/scriptModel'
-import { monoCaps } from '../shell/contextDrawerStyles'
+import { drawerLinkStyle, monoCaps } from '../shell/contextDrawerStyles'
 import { useModalDrawer } from '../shell/useModalDrawer'
 import { DrawerBody, DrawerFrame, DrawerHeader } from '../discussion/discussionParts'
 import { messageTimeLabel } from '../discussion/discussionLabels'
@@ -144,6 +147,33 @@ function RowButton({
         {row.at ? versionTime(row.at) : ''}
       </span>
     </button>
+  )
+}
+
+function PromptRow({ nodeId }: { nodeId: string }) {
+  const availability = useNodePromptAvailability(nodeId)
+  if (availability === 'absent') return null
+  const available = availability === 'available'
+  return (
+    <div
+      data-testid="versions-prompt"
+      style={{ flex: 'none', padding: '9px 20px', borderBottom: sectionRule, display: 'flex', alignItems: 'baseline', gap: 14 }}
+    >
+      <button
+        type="button"
+        disabled={!available}
+        onClick={() => useGraphViewStore.getState().openPromptViewer(nodeId)}
+        style={{
+          ...drawerLinkStyle,
+          flex: 'none',
+          minHeight: 24,
+          ...(available ? {} : { color: redesignText.muted, cursor: 'default' }),
+        }}
+      >
+        {L.prompt}
+      </button>
+      {!available && <span style={{ fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>{NO_PROMPT_REASON}</span>}
+    </div>
   )
 }
 
@@ -362,7 +392,8 @@ export function VersionsDrawer({ onClose, inertRootRef }: VersionsDrawerProps) {
   const returnFocusRef = useRef<HTMLElement | null>(
     typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null,
   )
-  useModalDrawer({ panelRef, onClose, returnFocusRef, inertRootRef })
+  const promptOpen = useGraphViewStore((s) => s.promptViewerNodeId !== null)
+  useModalDrawer({ panelRef, onClose, returnFocusRef, inertRootRef, active: !promptOpen })
 
   const nodeId = useVersionsDrawerStore((s) => s.nodeId)
   const status = useEditJournalStore((s) => s.status)
@@ -396,6 +427,7 @@ export function VersionsDrawer({ onClose, inertRootRef }: VersionsDrawerProps) {
           ) : null
         }
       />
+      {nodeId && <PromptRow nodeId={nodeId} />}
       {status === 'loading' || status === 'idle' ? (
         <p role="status" data-testid="versions-loading" style={statusStyle}>
           {L.loading}

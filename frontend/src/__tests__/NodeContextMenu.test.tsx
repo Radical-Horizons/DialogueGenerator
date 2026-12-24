@@ -5,12 +5,15 @@
  * AC #2 : clic "Éditer" appelle setSelectedNode(id), requestNodeEdit(id) et onClose().
  * AC #4.4 : non-régression — options existantes toujours présentes.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { ReactFlowProvider } from 'reactflow'
 import { NodeContextMenu } from '../components/graph/NodeContextMenu'
 import { useGraphViewStore } from '../store/graphViewStore'
+import { useGraphStore } from '../store/graphStore'
+import { useAuthStore } from '../store/authStore'
+import { useDiscussionStore } from '../store/discussionStore'
 
 const mockSetSelectedNode = vi.fn()
 const mockDuplicateNode = vi.fn()
@@ -23,14 +26,6 @@ const TESTED_NODES = [
     data: { choices: [{ text: 'Saluer' }, { text: 'Forcer', test: 'Force:12' }] },
   },
 ]
-
-vi.mock('../store/graphStore', () => ({
-  useGraphStore: () => ({
-    setSelectedNode: mockSetSelectedNode,
-    duplicateNode: mockDuplicateNode,
-    nodes: TESTED_NODES,
-  }),
-}))
 
 vi.mock('../hooks/useNodeRemovalToast', () => ({
   removeNodesWithUndoToast: (ids: string[]) => mockRemoveNodes(ids),
@@ -46,6 +41,19 @@ vi.mock('reactflow', async (importOriginal) => {
       getNode: mockGetNode,
     }),
   }
+})
+
+const realGraph = useGraphStore.getState()
+
+beforeEach(() => {
+  useGraphStore.setState({ setSelectedNode: mockSetSelectedNode, duplicateNode: mockDuplicateNode, nodes: TESTED_NODES, documentId: 'forge' })
+  useAuthStore.setState({ isAuthenticated: true, user: { id: 1, username: 'marc', role: 'admin' } as never })
+  useDiscussionStore.getState().reset('forge')
+})
+
+afterEach(() => {
+  useGraphStore.setState({ setSelectedNode: realGraph.setSelectedNode, duplicateNode: realGraph.duplicateNode, nodes: [], documentId: null })
+  useAuthStore.setState({ isAuthenticated: false, user: null })
 })
 
 function renderMenu(id = 'node-abc', onClose = vi.fn()) {
@@ -152,6 +160,39 @@ describe('NodeContextMenu — Story 2.12', () => {
     expect(screen.getByText('Voir le prompt')).toBeTruthy()
     expect(screen.getByText('Dupliquer')).toBeTruthy()
     expect(screen.getByText('Supprimer')).toBeTruthy()
+  })
+})
+
+describe('NodeContextMenu — Voir le prompt', () => {
+  const entry = () => screen.queryByRole('menuitem', { name: 'Voir le prompt' })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetNode.mockReturnValue({ type: 'dialogueNode' })
+    useGraphViewStore.getState().closePromptViewer()
+  })
+
+  it('réplique générée : ouvre la fenêtre et ferme le menu', () => {
+    useDiscussionStore.getState().setGenerated('forge', new Set(['node-abc']))
+    const onClose = vi.fn()
+    renderMenu('node-abc', onClose)
+    fireEvent.click(entry()!)
+    expect(useGraphViewStore.getState().promptViewerNodeId).toBe('node-abc')
+    expect(onClose).toHaveBeenCalled()
+    useGraphViewStore.getState().closePromptViewer()
+  })
+
+  it('réplique jamais générée : désactivée, avec la raison', () => {
+    useDiscussionStore.getState().setGenerated('forge', new Set(['START']))
+    renderMenu()
+    expect(entry()).toBeDisabled()
+    expect(entry()).toHaveAttribute('title', expect.stringContaining('Aucune génération enregistrée'))
+  })
+
+  it('invité : absente', () => {
+    useAuthStore.setState({ user: { id: 2, username: 'invite', role: 'guest' } as never })
+    renderMenu()
+    expect(entry()).toBeNull()
   })
 })
 

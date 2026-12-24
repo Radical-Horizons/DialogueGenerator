@@ -6,6 +6,7 @@ import { useReactFlow } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
+import { NO_PROMPT_REASON, useNodePromptAvailability } from '../../hooks/useNodePrompt'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
@@ -64,6 +65,9 @@ export function NodeContextMenu({
   const isDialogueNode = node?.type === 'dialogueNode'
   const isTestNode = node?.type === 'testNode'
   const showGenerate = isDialogueNode || isTestNode
+  const promptAvailability = useNodePromptAvailability(id)
+  // Une barre de test (section Graphe) n'a pas de génération à elle : son prompt est toujours reconstruit.
+  const promptAvailable = isTestNode || promptAvailability === 'available'
 
   const handleGenerate = useCallback(() => {
     if (node?.type === 'testNode') {
@@ -245,36 +249,40 @@ export function NodeContextMenu({
               <span>{VERSIONS_LABELS.contextMenu}</span>
             </button>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={(e) => {
-              e.stopPropagation()
-              useGraphViewStore.getState().openPromptViewer(id)
-              onClose()
-            }}
-            style={{
-              width: '100%',
-              padding: '8px 12px',
-              textAlign: 'left',
-              backgroundColor: 'transparent',
-              border: 'none',
-              color: theme.text.primary,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = theme.state.hover.background
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'transparent'
-            }}
-          >
-            <span>Voir le prompt</span>
-          </button>
+          {promptAvailability !== 'absent' && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!promptAvailable}
+              title={promptAvailable ? undefined : NO_PROMPT_REASON}
+              onClick={(e) => {
+                e.stopPropagation()
+                useGraphViewStore.getState().openPromptViewer(id)
+                onClose()
+              }}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                textAlign: 'left',
+                backgroundColor: 'transparent',
+                border: 'none',
+                color: promptAvailable ? theme.text.primary : theme.text.tertiary,
+                fontSize: '0.9rem',
+                cursor: promptAvailable ? 'pointer' : 'not-allowed',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+              onMouseEnter={(e) => {
+                if (promptAvailable) e.currentTarget.style.backgroundColor = theme.state.hover.background
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent'
+              }}
+            >
+              <span>Voir le prompt</span>
+            </button>
+          )}
         </>
       )}
 

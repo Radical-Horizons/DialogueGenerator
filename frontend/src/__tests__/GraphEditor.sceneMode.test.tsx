@@ -232,6 +232,30 @@ describe('GraphEditor — mode scène (20.5)', () => {
       selectedNodeIds: ['START'],
     })
 
+  it('« Voir le prompt » : la fenêtre est montée une fois par le graphe d’une scène', async () => {
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'START', speaker: 'Grish', line: 'Oui.' } }],
+    })
+    // Texte sans appel enregistré (modèle factice) : reconstruit sans interroger le serveur.
+    useWriteSlotStore.setState({
+      replies: {
+        'forgeron.json|START': {
+          dialogueId: 'forgeron.json',
+          nodeId: 'START',
+          source: { kind: 'opening', speaker: 'Grish' },
+          options: [{ title: '', line: 'Oui.', choices: [], instructions: '', costUsd: 0, durationMs: 0, callId: null, received: { line: 'Oui.', choices: {} } }],
+          shown: 0,
+          folded: false,
+        },
+      },
+    })
+    mountGraphEditor({ mode: 'scene' })
+    act(() => useGraphViewStore.getState().openPromptViewer('START'))
+    expect(await screen.findByRole('dialog', { name: 'PROMPT RECONSTRUIT' })).toBeInTheDocument()
+    expect(screen.getAllByTestId('prompt-viewer')).toHaveLength(1)
+  })
+
   describe('gestes de génération → emplacement à écrire (20.11 lot D)', () => {
     beforeEach(() => {
       useWriteSlotStore.getState().reset()
