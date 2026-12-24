@@ -74,6 +74,7 @@ class OpenAIStreamParser:
             reasoning_callback: Callback optionnel pour notifier les chunks de reasoning.
         """
         self.reasoning_callback = reasoning_callback
+        self.received_text = ""  # tout ce que le modèle a écrit : texte, arguments, raisonnement
         self.function_call_buffer: Dict[str, str] = {}  # call_id -> accumulated arguments
         self.reasoning_buffer: Dict[str, str] = {}  # item_id -> accumulated content
         self.completed_response: Optional[Dict[str, Any]] = None
@@ -120,6 +121,8 @@ class OpenAIStreamParser:
                     event_data["response"] = getattr(event, "response")
                 if hasattr(event, "error"):
                     event_data["error"] = getattr(event, "error")
+                if event_type.endswith(".delta"):
+                    self.received_text += event_data.get("delta") or ""
                 
                 # Parser selon le type d'événement (format Responses API)
                 if event_type == "response.output_text.delta":

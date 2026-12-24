@@ -30,6 +30,11 @@ from services.unity_node_validation_service import validate_enriched_node
 
 logger = logging.getLogger(__name__)
 
+TRUNCATED_ANSWER_MESSAGE = (
+    "La réponse du modèle a été coupée : augmentez la longueur maximale dans les Réglages."
+)
+UNUSABLE_ANSWER_MESSAGE = "La réponse du modèle est inutilisable. Réessayez."
+
 
 def native_streaming_method(llm_client: Any) -> Optional[Callable[..., Any]]:
     """``generate_variants_streaming`` du client s'il diffuse vraiment, sinon ``None``.
@@ -76,6 +81,16 @@ def resolve_generated_display_name(
         if first_line:
             return first_line
     return start_id
+
+
+def unusable_answer_message(answer: str) -> str:
+    """Phrase pour l'auteur quand le modèle a répondu sans rendre de nœud.
+
+    Args:
+        answer: Texte rendu par le client (``Erreur: …`` ou texte libre), pour le journal seulement.
+    """
+    # Raison d'une réponse ``incomplete`` (``OpenAIResponseParser.truncation_message``).
+    return TRUNCATED_ANSWER_MESSAGE if "max_output_tokens" in answer else UNUSABLE_ANSWER_MESSAGE
 
 
 def unwritten_outcomes_message(failed_outcomes: List[Dict[str, str]]) -> str:
@@ -216,29 +231,18 @@ class UnityDialogueGenerationService:
         Args:
             result: Réponse brute retournée par le client LLM.
             max_choices: Nombre maximum de choix autorisé.
-            model_name: Modèle utilisé, cité dans les erreurs.
+            model_name: Modèle utilisé, cité dans le journal.
             response_model: Schéma demandé (avec ou sans intention) ; un dict y est validé.
 
         Returns:
             Réponse Pydantic validée et éventuellement tronquée.
 
         Raises:
-            ValueError: Si la réponse n'est pas un structured output valide.
+            ValueError: Si la réponse n'est pas un structured output valide (phrase pour l'auteur).
         """
-        model_label = f"Le modèle '{model_name}'" if model_name else "Le modèle"
         if isinstance(result, str):
-            if result.startswith("Erreur:"):
-                error_msg = (
-                    f"{model_label} n'a pas retourné de structured output (JSON structuré). "
-                    f"Détails techniques: {result}"
-                )
-            else:
-                error_msg = (
-                    f"{model_label} a retourné du texte libre au lieu d'un structured output (JSON). "
-                    f"Réponse reçue (premiers 200 caractères): {result[:200]}"
-                )
-            logger.error(error_msg)
-            raise ValueError(error_msg)
+            logger.error("Réponse inutilisable du modèle %s : %s", model_name, result[:500])
+            raise ValueError(unusable_answer_message(result))
 
         if isinstance(result, dict):
             logger.warning(
@@ -247,21 +251,12 @@ class UnityDialogueGenerationService:
             try:
                 result = response_model.model_validate(result)
             except Exception as exc:
-                logger.error(
-                    "Erreur lors de la conversion du dict en UnityDialogueGenerationResponse: %s",
-                    exc,
-                )
-                raise ValueError(
-                    "Impossible de convertir le résultat en UnityDialogueGenerationResponse: "
-                    f"{exc}"
-                ) from exc
+                logger.error("Réponse hors schéma du modèle %s : %s", model_name, exc)
+                raise ValueError(UNUSABLE_ANSWER_MESSAGE) from exc
 
         if not isinstance(result, UnityDialogueGenerationResponse):
-            raise ValueError(
-                "Type de réponse inattendu: "
-                f"{type(result)}. Attendu: UnityDialogueGenerationResponse."
-                + (f" Modèle utilisé: {model_name}." if model_name else "")
-            )
+            logger.error("Type de réponse inattendu du modèle %s : %s", model_name, type(result))
+            raise ValueError(UNUSABLE_ANSWER_MESSAGE)
 
         node = result.node
         if not node.choices and not node.line:

@@ -185,7 +185,9 @@ class MistralClient(ILLMClient):
                         deadline=deadline,
                     )
 
-                    async for chunk in read_provider_stream(response_stream, deadline=deadline):
+                    async for chunk in read_provider_stream(
+                        self.model_name, response_stream, deadline=deadline
+                    ):
                         if chunk.choices and chunk.choices[0].delta:
                             delta_content = getattr(chunk.choices[0].delta, "content", None)
                             if delta_content:
@@ -329,6 +331,7 @@ class MistralClient(ILLMClient):
                 if e.timed_out:
                     # L'entrée est partie : comptée, par la même estimation que le flux.
                     prompt_tokens = total_tokens = max(1, len(full_prompt_str) // 4)
+                    e.recorded = True
                 raise
             except Exception as e:
                 error_message = str(e)

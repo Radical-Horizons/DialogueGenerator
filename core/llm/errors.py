@@ -30,7 +30,7 @@ class LLMProviderError(APIException):
         status: Statut HTTP rendu par le fournisseur, ``None`` s'il n'a pas répondu.
         retryable: La même demande peut aboutir plus tard ou sur un autre modèle.
         timed_out: Le délai de l'appel est dépassé ; le prompt est parti, donc sans doute facturé.
-        refused: Appel refusé avant tout traitement : rien n'est facturé.
+        refused: Appel refusé avant tout traitement, ou jamais parti : rien n'est facturé.
         recorded: Le client a déjà inscrit cet appel à l'usage : l'appelant ne l'estime pas.
         provider_detail: Message du fournisseur, pour les journaux seulement.
         retry_after: Attente demandée par le fournisseur, en secondes.
@@ -100,11 +100,13 @@ def provider_error_from(exc: BaseException) -> Optional[LLMProviderError]:
         return exc
     detail = str(exc) or type(exc).__name__
     # Connexion jamais établie : rien n'est parti, ce n'est pas un modèle trop lent.
-    unreachable = isinstance(exc.__cause__ or exc, (httpx.ConnectTimeout, httpx.PoolTimeout))
+    unreachable = isinstance(
+        exc.__cause__ or exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+    )
     if isinstance(exc, (APITimeoutError, httpx.TimeoutException, TimeoutError)) and not unreachable:
         return LLMProviderError(None, timed_out=True, provider_detail=detail)
     if isinstance(exc, (APIConnectionError, httpx.TransportError)):
-        return LLMProviderError(None, provider_detail=detail)
+        return LLMProviderError(None, refused=unreachable, provider_detail=detail)
     # ``response`` pour le SDK OpenAI, ``raw_response`` pour celui de Mistral.
     response = getattr(exc, "response", None) or getattr(exc, "raw_response", None)
     if isinstance(response, httpx.Response):

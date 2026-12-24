@@ -85,20 +85,24 @@ class CircuitBreaker:
             result = func(*args, **kwargs)
             
             # Succès
-            self._on_success()
+            self.record_success()
             return result
             
         except Exception as e:
             # Échec
-            self._on_failure(e)
+            self.record_failure(e)
             raise
     
-    async def call_async(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    async def call_async(
+        self, func: Callable[..., Any], *args: Any, opens_stream: bool = False, **kwargs: Any
+    ) -> Any:
         """Exécute une fonction async avec protection du circuit breaker.
         
         Args:
             func: La fonction async à exécuter.
             *args: Arguments positionnels.
+            opens_stream: ``func`` ouvre un flux : sa réussite ne se note qu'à la fin de la
+                lecture, par ``record_success``.
             **kwargs: Arguments nommés.
             
         Returns:
@@ -126,16 +130,20 @@ class CircuitBreaker:
             result = await func(*args, **kwargs)
             
             # Succès
-            self._on_success()
+            if not opens_stream:
+                self.record_success()
             return result
             
         except Exception as e:
             # Échec
-            self._on_failure(e)
+            self.record_failure(e)
             raise
     
-    def _on_success(self) -> None:
-        """Gère un succès."""
+    def record_success(self) -> None:
+        """Note un succès.
+
+        Circuit ouvert, la réussite d'un appel parti avant l'ouverture ne le referme pas.
+        """
         if self.state == CircuitState.HALF_OPEN:
             self.success_count += 1
             # Si plusieurs succès consécutifs en half-open, fermer le circuit
@@ -144,13 +152,13 @@ class CircuitBreaker:
                 self.state = CircuitState.CLOSED
                 self.failure_count = 0
                 self.last_failure_time = None
-        else:
+        elif self.state == CircuitState.CLOSED:
             # Réinitialiser le compteur d'échecs en cas de succès
             self.failure_count = 0
             self.last_failure_time = None
     
-    def _on_failure(self, error: Exception) -> None:
-        """Gère un échec.
+    def record_failure(self, error: Exception) -> None:
+        """Note un échec.
 
         Args:
             error: Erreur de l'appel ; ignorée si elle ne vient pas de l'état du service.

@@ -39,7 +39,8 @@ async def call_provider(
     Args:
         model_name: Modèle appelé, dont le disjoncteur s'applique.
         call: Appel du SDK, refait à chaque tentative.
-        deadline: Fin du délai global (défaut : ``CALL_DEADLINE_SECONDS`` à partir de maintenant).
+        deadline: Fin du délai global d'un flux à lire ensuite par ``read_provider_stream``. Sans
+            lui, l'appel rend sa réponse entière, en ``CALL_DEADLINE_SECONDS`` au plus.
 
     Returns:
         Réponse ou flux ouvert du SDK.
@@ -63,7 +64,9 @@ async def call_provider(
 
     breaker = get_llm_circuit_breaker(model_name)
     try:
-        return await retry_with_backoff(partial(breaker.call_async, attempt) if breaker else attempt)
+        return await retry_with_backoff(
+            partial(breaker.call_async, attempt, opens_stream=deadline is not None) if breaker else attempt
+        )
     except CircuitBreakerOpenError as exc:
         logger.warning("Modèle %s suspendu : %s", model_name, exc)
         raise LLMProviderError(
@@ -79,10 +82,16 @@ async def call_provider(
         raise
 
 
-async def read_provider_stream(stream: AsyncIterator[T], *, deadline: float) -> AsyncIterator[T]:
+async def read_provider_stream(
+    model_name: str, stream: AsyncIterator[T], *, deadline: float
+) -> AsyncIterator[T]:
     """Rend les événements d'un flux ouvert, sous le délai global de son appel.
 
+    Le disjoncteur du modèle apprend ici l'issue de l'appel ; un flux que l'appelant quitte
+    avant la fin ne dit rien de la santé du modèle.
+
     Args:
+        model_name: Modèle appelé, celui passé à ``call_provider``.
         stream: Flux du SDK.
         deadline: Fin du délai global, celle passée à ``call_provider``.
 
@@ -92,6 +101,7 @@ async def read_provider_stream(stream: AsyncIterator[T], *, deadline: float) -> 
     Raises:
         LLMProviderError: Délai dépassé ou flux coupé par le fournisseur.
     """
+    breaker = get_llm_circuit_breaker(model_name)
     events = aiter(stream)
     while True:
         try:
@@ -99,11 +109,17 @@ async def read_provider_stream(stream: AsyncIterator[T], *, deadline: float) -> 
             async with asyncio.timeout_at(deadline):
                 event = await anext(events)
         except StopAsyncIteration:
+            if breaker:
+                breaker.record_success()
             return
         except Exception as exc:
             error = provider_error_from(exc)
             if error is None:
                 raise
-            logger.error("Flux du modèle interrompu (statut %s) : %s", error.status, error.provider_detail)
+            if breaker:
+                breaker.record_failure(error)
+            logger.error(
+                "Flux du modèle %s interrompu (statut %s) : %s", model_name, error.status, error.provider_detail
+            )
             raise error from exc
         yield event

@@ -152,6 +152,19 @@ async def test_circuit_breaker_closes_after_success_in_half_open():
     assert cb.state == CircuitState.CLOSED
 
 
+@pytest.mark.asyncio
+async def test_late_success_leaves_an_open_circuit_open():
+    """Un appel parti avant l'ouverture et qui réussit ensuite ne relance pas le trafic."""
+    cb = CircuitBreaker(failure_threshold=1, timeout=60.0)
+    cb.record_failure(LLMProviderError(503))
+
+    cb.record_success()
+
+    assert cb.state == CircuitState.OPEN
+    with pytest.raises(CircuitBreakerOpenError):
+        await cb.call_async(asyncio.sleep, 0)
+
+
 def test_circuit_breaker_reset():
     """Test que reset() réinitialise le circuit breaker."""
     cb = CircuitBreaker(failure_threshold=2, timeout=1.0)

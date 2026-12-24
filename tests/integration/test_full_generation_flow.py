@@ -323,7 +323,7 @@ class TestErrorHandlingAndFallback:
         
         # WHEN: Génération
         # THEN: ValueError doit être levé avec message clair
-        with pytest.raises(ValueError, match="structured output"):
+        with pytest.raises(ValueError, match="La réponse du modèle est inutilisable"):
             await unity_service.generate_dialogue_node(
                 llm_client=mock_llm_client,
                 prompt="Test prompt"

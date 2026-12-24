@@ -19,6 +19,7 @@ from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.generation_stream import describe_generation_error
 from services.unity_dialogue_generation_service import (
+    UNUSABLE_ANSWER_MESSAGE,
     UnityDialogueGenerationService,
     generate_stable_node_id,
     unwritten_outcomes_message,
@@ -191,7 +192,7 @@ class GraphGenerationService:
                             [],
                             [],
                             {
-                                "error": "No nodes from choice_with_test",
+                                "error": UNUSABLE_ANSWER_MESSAGE,
                                 "choice_text": choice.get("text", ""),
                             },
                         )
@@ -258,7 +259,7 @@ class GraphGenerationService:
                         choice_index,
                         [],
                         [],
-                        {"error": "No enriched nodes returned", "choice_text": choice_text},
+                        {"error": UNUSABLE_ANSWER_MESSAGE, "choice_text": choice_text},
                     )
                 generated_node = enriched_nodes[0]
                 if not generated_node.get("id"):
@@ -267,7 +268,7 @@ class GraphGenerationService:
                         choice_index,
                         [],
                         [],
-                        {"error": "No ID generated", "choice_text": choice_text},
+                        {"error": UNUSABLE_ANSWER_MESSAGE, "choice_text": choice_text},
                     )
                 validate_enriched_node(
                     generated_node,

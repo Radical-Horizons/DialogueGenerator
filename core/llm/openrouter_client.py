@@ -188,7 +188,9 @@ class OpenRouterClient(ILLMClient):
                         lambda: self.client.chat.completions.create(**chat_params, stream=True),
                         deadline=deadline,
                     )
-                    async for chunk in read_provider_stream(response_stream, deadline=deadline):
+                    async for chunk in read_provider_stream(
+                        self.model_name, response_stream, deadline=deadline
+                    ):
                         if chunk.choices and chunk.choices[0].delta:
                             delta_content = chunk.choices[0].delta.content
                             if delta_content:
@@ -270,6 +272,7 @@ class OpenRouterClient(ILLMClient):
                 if exc.timed_out:
                     # L'entrée est partie : comptée, par la même estimation que le flux.
                     prompt_tokens = total_tokens = max(1, len(full_prompt_str) // 4)
+                    exc.recorded = True
                 raise
             except Exception as exc:
                 error_message = str(exc)

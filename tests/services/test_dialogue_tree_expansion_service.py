@@ -2,18 +2,28 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
+from typing import Any, List, Optional
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueResponse
+from models.dialogue_structure.unity_dialogue_node import (
+    UnityDialogueChoiceContent,
+    UnityDialogueGenerationResponse,
+    UnityDialogueNodeContent,
+)
 from services.dialogue_tree_expansion_service import (
     DialogueTreeExpansionService,
     TreeExpansionError,
+    TreeExpansionResult,
     _apply_connections,
     estimate_tree_llm_calls,
 )
 from services.graph_node_orchestrator import GenerationResult
+from services.json_renderer.unity_json_renderer import UnityJsonRenderer
+from services.unity_export_validation_service import validate_unity_export_document
 
 
 class TestEstimateTreeLlmCalls:
@@ -208,3 +218,115 @@ async def test_expand_fail_fast_on_parent_error() -> None:
             llm_model_identifier="gpt-5.6-luna",
             allow_partial=False,
         )
+
+
+OUTCOME_FIELDS = (
+    "testCriticalFailureNode",
+    "testFailureNode",
+    "testSuccessNode",
+    "testCriticalSuccessNode",
+)
+
+
+async def _expand_with_tests(
+    max_depth: int, *, max_llm_calls: Optional[int] = None
+) -> tuple[TreeExpansionResult, MagicMock]:
+    """Arbre à 2 réponses par nœud, la première à test : vrai service, modèle factice."""
+    unity_orchestrator = MagicMock()
+    unity_orchestrator.generate = AsyncMock(
+        return_value=GenerateUnityDialogueResponse(
+            json_content=json.dumps(
+                [
+                    {
+                        "id": "START",
+                        "speaker": "PNJ",
+                        "line": "Bonjour",
+                        "choices": [
+                            {"text": "Tenter", "test": "Raison+Diplomatie:8", "targetNode": "END"},
+                            {"text": "Partir", "targetNode": "END"},
+                        ],
+                    }
+                ]
+            ),
+            title="Test",
+            raw_prompt="prompt",
+            prompt_hash="hash",
+            estimated_tokens=100,
+        )
+    )
+    unity_orchestrator.dialogue_service.context_builder.get_characters_names.return_value = ["Uresaïr"]
+
+    client = MagicMock()
+
+    async def write_node(*_args: Any, **_kwargs: Any) -> List[UnityDialogueGenerationResponse]:
+        return [
+            UnityDialogueGenerationResponse(
+                title="Suite",
+                node=UnityDialogueNodeContent(
+                    speaker="PNJ",
+                    line="« Soit. »",
+                    choices=[
+                        UnityDialogueChoiceContent(text="Tenter", test="Raison+Diplomatie:8"),
+                        UnityDialogueChoiceContent(text="Partir"),
+                    ],
+                ),
+            )
+        ]
+
+    client.generate_variants = AsyncMock(side_effect=write_node)
+    result = await DialogueTreeExpansionService().expand(
+        unity_orchestrator=unity_orchestrator,
+        llm_client=client,
+        user_instructions="Scène de test",
+        context_selections=ContextSelection(characters_full=["Uresaïr"]),
+        max_depth=max_depth,
+        max_choices=2,
+        llm_model_identifier="gpt-6-luna",
+        max_llm_calls=max_llm_calls,
+    )
+    return result, client
+
+
+def _unreachable(document: dict[str, Any]) -> set[str]:
+    """Nœuds qu'aucun chemin ne relie à ``START``."""
+    nodes = {node["id"]: node for node in document["nodes"]}
+    seen: set[str] = set()
+    stack = ["START"]
+    while stack:
+        node_id = stack.pop()
+        if node_id in seen or node_id not in nodes:
+            continue
+        seen.add(node_id)
+        for choice in nodes[node_id].get("choices") or []:
+            stack.extend(choice[f] for f in ("targetNode", *OUTCOME_FIELDS) if choice.get(f))
+    return set(nodes) - seen
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("max_depth", "llm_calls"), [(1, 6), (2, 11), (3, 16)])
+async def test_expand_keeps_test_outcomes_as_linked_leaves(max_depth: int, llm_calls: int) -> None:
+    """Les 4 issues d'un test sont reliées et ne se développent pas : pas d'arbre qui explose."""
+    result, client = await _expand_with_tests(max_depth)
+
+    assert client.generate_variants.await_count + 1 == llm_calls
+    assert result.llm_calls == llm_calls
+    assert result.node_count == llm_calls
+    assert _unreachable(result.document) == set()
+    start = next(node for node in result.document["nodes"] if node["id"] == "START")
+    outcomes = Counter(start["choices"][0][field] for field in OUTCOME_FIELDS)
+    assert len(outcomes) == 4
+    assert result.expansion_status == "complete"
+    assert validate_unity_export_document(result.document).is_valid
+    assert UnityJsonRenderer().validate_nodes(result.document["nodes"]) == (True, [])
+
+
+@pytest.mark.asyncio
+async def test_expand_stops_at_the_call_ceiling() -> None:
+    """Un parent qui ferait dépasser le plafond n'est pas développé ; le statut le dit."""
+    result, client = await _expand_with_tests(3, max_llm_calls=12)
+
+    assert client.generate_variants.await_count + 1 == 11
+    assert result.llm_calls == 11
+    assert _unreachable(result.document) == set()
+    assert result.expansion_status == "partial"
+    assert result.failed_parents == []

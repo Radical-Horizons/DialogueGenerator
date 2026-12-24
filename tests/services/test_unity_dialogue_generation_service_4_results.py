@@ -6,11 +6,20 @@ import pytest
 from unittest.mock import MagicMock, AsyncMock
 
 from core.llm.errors import LLMProviderError
-from services.unity_dialogue_generation_service import UnityDialogueGenerationService
+from core.llm.openai.response_parser import OpenAIResponseParser
+from services.unity_dialogue_generation_service import (
+    TRUNCATED_ANSWER_MESSAGE,
+    UNUSABLE_ANSWER_MESSAGE,
+    UnityDialogueGenerationService,
+)
 from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueGenerationResponse,
     UnityDialogueNodeContent,
     UnityDialogueChoiceContent
+)
+
+TRUNCATED = OpenAIResponseParser.truncation_message(
+    MagicMock(incomplete_details=MagicMock(reason="max_output_tokens"))
 )
 
 
@@ -207,10 +216,14 @@ async def _four_outcomes(service: UnityDialogueGenerationService, *replies: Any)
     ("reply", "reason"),
     [
         (LLMProviderError(503, provider_detail="req_1"), str(LLMProviderError(503))),
-        (["Erreur: Réponse tronquée"], "Réponse tronquée"),
+        ([f"Erreur: {TRUNCATED}"], TRUNCATED_ANSWER_MESSAGE),
+        (["Erreur: Validation error: 1 validation error\nhttps://errors.pydantic.dev/x"], UNUSABLE_ANSWER_MESSAGE),
+        (["Erreur de validation: champ manquant - Données: {}"], UNUSABLE_ANSWER_MESSAGE),
+        (["Bien sûr, voici la suite."], UNUSABLE_ANSWER_MESSAGE),
+        ([{"title": "Suite"}], UNUSABLE_ANSWER_MESSAGE),
         (_outcome("Une seule réponse", choices=1), "seulement 1 choix"),
     ],
-    ids=["fournisseur", "tronquée", "hors règle"],
+    ids=["fournisseur", "tronquée", "hors schéma", "hors schéma Mistral", "texte libre", "dict invalide", "hors règle"],
 )
 async def test_one_failed_outcome_keeps_the_three_others(
     unity_service: UnityDialogueGenerationService, reply: Any, reason: str
@@ -225,6 +238,30 @@ async def test_one_failed_outcome_keeps_the_three_others(
     (failed,) = result["failed_outcomes"]
     assert (failed["outcome"], failed["label"]) == ("failure", "Échec")
     assert reason in failed["error"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        (f"Erreur: {TRUNCATED}", TRUNCATED_ANSWER_MESSAGE),
+        ("Erreur: Structured output not received from Responses API", UNUSABLE_ANSWER_MESSAGE),
+        ({"title": "Suite"}, UNUSABLE_ANSWER_MESSAGE),
+        (42, UNUSABLE_ANSWER_MESSAGE),
+    ],
+    ids=["tronquée", "sans appel d'outil", "dict invalide", "autre type"],
+)
+def test_unusable_answer_is_told_in_plain_french(
+    unity_service: UnityDialogueGenerationService,
+    answer: Any,
+    message: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """L'auteur lit une phrase ; ce que le modèle a rendu reste dans le journal."""
+    with caplog.at_level("ERROR"), pytest.raises(ValueError) as caught:
+        unity_service.normalize_generation_response(answer, model_name="gpt-6-luna")
+
+    assert str(caught.value) == message
+    assert "gpt-6-luna" in caplog.text
 
 
 @pytest.mark.asyncio

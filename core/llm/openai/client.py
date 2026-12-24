@@ -174,7 +174,7 @@ class OpenAIClient(ILLMClient):
             start_time = time.time()
             success = False
             error_message = None
-            timed_out = False
+            received_text: Optional[str] = None
             response: Optional[Any] = None
 
             try:
@@ -220,8 +220,9 @@ class OpenAIClient(ILLMClient):
                     
             except LLMProviderError as e:
                 error_message = e.provider_detail
-                timed_out = e.timed_out
-                e.recorded = e.recorded or timed_out
+                if e.timed_out:
+                    received_text = ""
+                    e.recorded = True
                 raise
             except Exception as e:
                 error_message = str(e)
@@ -229,7 +230,7 @@ class OpenAIClient(ILLMClient):
             finally:
                 self._track_variant(
                     response,
-                    timed_out=timed_out,
+                    received_text=received_text,
                     prompt=full_prompt_str,
                     duration_ms=int((time.time() - start_time) * 1000),
                     success=success,
@@ -243,7 +244,7 @@ class OpenAIClient(ILLMClient):
         self,
         response: Optional[Any],
         *,
-        timed_out: bool = False,
+        received_text: Optional[str] = None,
         prompt: str,
         duration_ms: int,
         success: bool,
@@ -254,7 +255,8 @@ class OpenAIClient(ILLMClient):
 
         Args:
             response: Réponse de l'API, ``None`` si l'appel n'en a pas rendu.
-            timed_out: Délai dépassé sans réponse : l'entrée, partie, est comptée par estimation.
+            received_text: Texte reçu (vide si aucun) d'un appel parti mais resté sans réponse
+                finale : l'entrée et ce texte sont comptés par estimation.
             prompt: Prompt envoyé, instructions système comprises.
             duration_ms: Durée de l'appel.
             success: La réponse est exploitable.
@@ -265,9 +267,11 @@ class OpenAIClient(ILLMClient):
             return
         try:
             usage = OpenAIUsageTracker.extract_usage_metrics(response)
-            if timed_out:
-                usage["prompt_tokens"] = usage["total_tokens"] = count_literal_tokens(prompt)
-            raw_response = None
+            if received_text is not None:
+                usage["prompt_tokens"] = count_literal_tokens(prompt)
+                usage["completion_tokens"] = count_literal_tokens(received_text)
+                usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
+            raw_response = received_text or None
             if response is not None:
                 raw_response = (
                     response.model_dump_json() if hasattr(response, "model_dump_json") else str(response)
@@ -369,13 +373,14 @@ class OpenAIClient(ILLMClient):
             start_time = time.time()
             success = False
             error_message = None
-            timed_out = False
             emitted = False
+            received_text: Optional[str] = None
             parsed_output: Optional[Union[BaseModel, str]] = None
             # Réponse finale, terminée ou non : c'est elle qui porte l'usage facturé.
             final_response: Optional[Any] = None
             stream: Optional[Any] = None
             chunks: Optional[AsyncGenerator[StreamChunk, None]] = None
+            stream_parser = OpenAIStreamParser(reasoning_callback=self.reasoning_callback)
 
             try:
                 logger.info(f"Début de la génération streaming de la variante {i+1}/{k} pour le prompt.")
@@ -385,11 +390,12 @@ class OpenAIClient(ILLMClient):
                 stream = await self._make_api_call_streaming(responses_params, deadline)
                 
                 # Parser le stream
-                stream_parser = OpenAIStreamParser(reasoning_callback=self.reasoning_callback)
                 function_call_arguments: Optional[str] = None
                 item_id: Optional[str] = None
                 
-                chunks = stream_parser.parse_stream(read_provider_stream(stream, deadline=deadline))
+                chunks = stream_parser.parse_stream(
+                    read_provider_stream(self.model_name, stream, deadline=deadline)
+                )
                 async for chunk in chunks:
                     # Avant le ``yield`` : l'appelant peut s'arrêter sur ce morceau.
                     if chunk.event_type == StreamEventType.RESPONSE_COMPLETED.value:
@@ -460,9 +466,11 @@ class OpenAIClient(ILLMClient):
                     
             except LLMProviderError as e:
                 error_message = e.provider_detail
-                # Un texte déjà rendu, l'appelant le compte lui-même (voir ci-dessous).
-                timed_out = e.timed_out and not emitted
-                e.recorded = e.recorded or timed_out
+                # Sans réponse finale, personne d'autre ne compte ce que le modèle a déjà facturé :
+                # tous les appelants n'ont pas de puits de diffusion.
+                if final_response is None and (e.timed_out or emitted):
+                    received_text = stream_parser.received_text
+                    e.recorded = True
                 raise
             except Exception as e:
                 error_message = str(e)
@@ -471,12 +479,12 @@ class OpenAIClient(ILLMClient):
                 # Sortie anticipée de l'appelant : fermer ici le parseur et la connexion
                 # HTTP du SDK, pas à la collecte du générateur dans une autre tâche.
                 await _close_stream(chunks, stream)
-                # Flux coupé sans réponse finale : l'appelant estime l'usage de ce qu'il a reçu
-                # (``record_interrupted_usage``).
-                if final_response is not None or timed_out:
+                # Flux quitté par l'appelant avant la réponse finale : c'est lui qui estime
+                # l'usage de ce qu'il a reçu (``record_interrupted_usage``).
+                if final_response is not None or received_text is not None:
                     self._track_variant(
                         final_response,
-                        timed_out=timed_out,
+                        received_text=received_text,
                         prompt=full_prompt_str,
                         duration_ms=int((time.time() - start_time) * 1000),
                         success=success,

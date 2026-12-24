@@ -9,7 +9,7 @@ import asyncio
 from collections import Counter
 from contextlib import aclosing
 import json
-from typing import Any, Callable, Dict, Iterator, List, Optional
+from typing import Any, AsyncIterator, Callable, Dict, Iterator, List, Optional
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
@@ -124,6 +124,37 @@ async def _silent(_: Dict[str, Any]) -> httpx.Response:
     raise AssertionError("jamais atteint")
 
 
+def _broken_after_some_text(ending: Callable[[], Any]) -> Handler:
+    """Flux qui rend un premier morceau, puis s'arrête comme ``ending``."""
+
+    async def body() -> AsyncIterator[bytes]:
+        yield f"data: {json.dumps({'sequence_number': 0, **TEXT_DELTA})}\n\n".encode()
+        await ending()
+
+    return lambda _: httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body())
+
+
+async def _cut() -> None:
+    """Connexion perdue en cours de lecture."""
+    raise httpx.ReadError("connexion perdue")
+
+
+_stalled = _broken_after_some_text(lambda: asyncio.Event().wait())
+_disconnected = _broken_after_some_text(_cut)
+broken_streams = pytest.mark.parametrize(
+    "reply", [_stalled, _disconnected], ids=["délai dépassé", "connexion perdue"]
+)
+
+
+def _raising(error: Exception) -> Handler:
+    """Fournisseur que la requête n'atteint pas."""
+
+    def fail(_: Dict[str, Any]) -> httpx.Response:
+        raise error
+
+    return fail
+
+
 def _usage() -> MagicMock:
     """Suivi d'usage : les lignes inscrites se lisent par ``_rows``."""
     usage = MagicMock()
@@ -224,11 +255,7 @@ async def test_refused_request_is_neither_retried_nor_replaced(streaming: bool, 
 @both_paths
 async def test_unreachable_provider_is_retried_then_replaced(streaming: bool) -> None:
     """Connexion impossible : relance, puis modèle suivant."""
-
-    def unreachable(_: Dict[str, Any]) -> httpx.Response:
-        raise httpx.ConnectError("no route")
-
-    provider = _Provider(terra=unreachable)
+    provider = _Provider(terra=_raising(httpx.ConnectError("no route")))
 
     assert await _collect(provider.chain(), streaming) == [f"Réponse de {LUNA}"]
     assert provider.requests == {TERRA: 3, LUNA: 1}
@@ -253,14 +280,7 @@ async def test_silent_model_is_cut_by_the_overall_deadline(streaming: bool, monk
 async def test_stream_that_stalls_midway_is_cut_by_the_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     """Le délai couvre aussi la lecture du flux, pas seulement son ouverture."""
     monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.1)
-
-    async def body() -> Any:
-        yield f"data: {json.dumps({'sequence_number': 0, **TEXT_DELTA})}\n\n".encode()
-        await asyncio.Event().wait()
-
-    provider = _Provider(
-        terra=lambda _: httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body())
-    )
+    provider = _Provider(terra=_stalled)
 
     with pytest.raises(LLMProviderError) as caught:
         await _collect(provider.client(), streaming=True)
@@ -348,6 +368,35 @@ async def test_breaker_of_one_model_leaves_the_other_alone() -> None:
     assert provider.requests == {TERRA: 5, LUNA: 3}
 
 
+@broken_streams
+async def test_breaker_counts_streams_broken_while_read(reply: Handler, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un flux qui s'ouvre puis casse est un échec : au cinquième, le modèle est suspendu."""
+    monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.3)
+    provider = _Provider(terra=reply)
+    for _ in range(5):
+        with pytest.raises(LLMProviderError):
+            await _collect(provider.client(), streaming=True)
+
+    assert circuit_breaker.get_llm_circuit_breaker(TERRA).get_state()["state"] == "open"
+
+
+async def test_breaker_is_reset_by_a_stream_read_to_its_end_only() -> None:
+    """L'ouverture d'un flux ne prouve rien ; sa lecture entière efface les échecs."""
+    provider = _Provider(terra=_disconnected)
+    breaker = circuit_breaker.get_llm_circuit_breaker(TERRA)
+    for _ in range(2):
+        with pytest.raises(LLMProviderError):
+            await _collect(provider.client(), streaming=True)
+
+    provider.handlers[TERRA] = _answer
+    async with aclosing(provider.client().generate_variants_streaming("prompt")) as items:
+        await anext(items)
+    assert breaker.get_state()["failure_count"] == 2
+
+    await _collect(provider.client(), streaming=True)
+    assert breaker.get_state()["failure_count"] == 0
+
+
 # --- facturation --------------------------------------------------------------------------
 
 
@@ -413,13 +462,13 @@ async def test_failure_before_any_output_moves_on_and_stays_billed() -> None:
     assert [(row["model_name"], row["success"]) for row in _rows(usage)] == [(TERRA, False), (LUNA, True)]
 
 
-async def _run_streamed_job(provider: _Provider, usage: MagicMock) -> GenerationStreamSink:
+async def _run_streamed_job(client: Any, usage: MagicMock) -> GenerationStreamSink:
     """Génération sous un puits, puis inscription de l'interruption, comme le job du graphe."""
     sink = GenerationStreamSink(model_name=TERRA, pricing_service=usage.pricing_service)
-    with stream_generation_to(sink), pytest.raises((LLMProviderError, ValueError)):
-        await UnityDialogueGenerationService().generate_dialogue_node(
-            provider.client(usage_service=usage), "prompt"
-        )
+    with stream_generation_to(sink), pytest.raises(
+        (LLMProviderError, AllLLMProvidersUnavailableError, ValueError)
+    ):
+        await UnityDialogueGenerationService().generate_dialogue_node(client, "prompt")
     record_interrupted_usage(sink, usage, request_id="job", endpoint="test", error_message="échec")
     return sink
 
@@ -428,17 +477,49 @@ async def _run_streamed_job(provider: _Provider, usage: MagicMock) -> Generation
 async def test_streamed_job_does_not_bill_twice(reply: Handler) -> None:
     """Usage réel inscrit par le client : le job n'y ajoute pas son estimation."""
     usage = _usage()
-    await _run_streamed_job(_Provider(terra=reply), usage)
+    await _run_streamed_job(_Provider(terra=reply).client(usage_service=usage), usage)
 
     (row,) = _rows(usage)
     assert row["prompt_tokens"] == 13000
 
 
-@pytest.mark.parametrize("status", [400, 429])
-async def test_refused_call_costs_nothing(status: int) -> None:
-    """Refus avant toute réponse : ni ligne estimée, ni coût engagé."""
+@pytest.mark.parametrize("in_job", [False, True], ids=["sans puits", "sous un puits"])
+@broken_streams
+async def test_stream_broken_after_some_text_is_billed_once(
+    reply: Handler, in_job: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Flux cassé sans réponse finale : l'entrée et le texte reçu comptent, avec ou sans puits."""
+    monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.3)
     usage = _usage()
-    sink = await _run_streamed_job(_Provider(terra=lambda _: _refuse(status)), usage)
+    client = _Provider(terra=reply).client(usage_service=usage)
+    if in_job:
+        await _run_streamed_job(client, usage)
+    else:
+        with pytest.raises(LLMProviderError):
+            await _collect(client, streaming=True)
+
+    (row,) = _rows(usage)
+    assert row["success"] is False
+    assert row["prompt_tokens"] > 0 and row["completion_tokens"] > 0
+    assert row["total_tokens"] == row["prompt_tokens"] + row["completion_tokens"]
+    assert row["response"] == "Bonsoir"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        lambda _: _refuse(400),
+        lambda _: _refuse(429),
+        _raising(httpx.ConnectError("no route")),
+        _raising(httpx.ConnectTimeout("no route")),
+        _raising(httpx.PoolTimeout("no route")),
+    ],
+    ids=["400", "429", "hôte injoignable", "connexion trop lente", "file d'attente pleine"],
+)
+async def test_refused_call_costs_nothing(reply: Handler) -> None:
+    """Refus, ou connexion jamais établie : ni ligne estimée, ni coût engagé."""
+    usage = _usage()
+    sink = await _run_streamed_job(_Provider(terra=reply).client(usage_service=usage), usage)
 
     assert _rows(usage) == []
     assert sink.cost_engaged_usd == 0.0
@@ -448,10 +529,53 @@ async def test_timed_out_call_stays_counted(monkeypatch: pytest.MonkeyPatch) -> 
     """Délai dépassé : le prompt est parti, son entrée estimée compte au budget."""
     monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.05)
     usage = _usage()
-    await _run_streamed_job(_Provider(terra=_silent), usage)
+    await _run_streamed_job(_Provider(terra=_silent).client(usage_service=usage), usage)
 
     (row,) = _rows(usage)
     assert row["success"] is False and row["prompt_tokens"] > 0
+
+
+def _silent_openrouter(usage_service: Any) -> OpenRouterClient:
+    """Client OpenRouter dont le fournisseur ne répond jamais."""
+    client = OpenRouterClient(api_key="test", usage_service=usage_service)
+    client.client = client.client.copy(http_client=httpx.AsyncClient(transport=httpx.MockTransport(_silent)))
+    return client
+
+
+def _silent_mistral(usage_service: Any) -> MistralClient:
+    """Client Mistral dont le fournisseur ne répond jamais."""
+    client = MistralClient(api_key="test", usage_service=usage_service)
+    client.client = MagicMock()
+    client.client.chat.complete_async = _silent_call
+    return client
+
+
+async def _silent_call(**_: Any) -> None:
+    """Appel du SDK Mistral sans réponse."""
+    await asyncio.Event().wait()
+
+
+@pytest.mark.parametrize("second", [_silent_openrouter, _silent_mistral], ids=["openrouter", "mistral"])
+async def test_timed_out_chain_is_counted_once_per_model(
+    second: Callable[[Any], Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Chaque client inscrit son délai dépassé : le job n'y ajoute pas une troisième ligne."""
+    monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.05)
+    usage = _usage()
+    provider = _Provider(terra=_silent)
+    chain = FallbackLLMClient(
+        model_ids=[TERRA, "autre"],
+        create_client_fn=lambda model_id, usage_service, **_: (
+            provider.client(usage_service=usage_service) if model_id == TERRA else second(usage_service)
+        ),
+        create_client_kwargs={},
+        usage_service=usage,
+    )
+
+    await _run_streamed_job(chain, usage)
+
+    assert [row["success"] for row in _rows(usage)] == [False, False]
+    assert all(row["prompt_tokens"] > 0 for row in _rows(usage))
 
 
 # --- autres fournisseurs ------------------------------------------------------------------

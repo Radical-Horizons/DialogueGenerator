@@ -14,6 +14,7 @@ from services.dialogue_generation_service import DialogueGenerationService
 from services.unity_dialogue_generation_service import (
     UnityDialogueGenerationService,
     native_streaming_method,
+    unusable_answer_message,
 )
 from services.generation_stream import (
     current_generation_sink,
@@ -401,7 +402,10 @@ class UnityDialogueOrchestrator:
                                     # Réponse rendue mais inutilisable (tronquée, hors schéma).
                                     if item.startswith("Erreur:") or item.startswith("Erreur "):
                                         logger.error(f"Erreur dans la génération: {item}")
-                                        yield GenerationEvent(type='error', data={'message': item, 'code': 'validation'})
+                                        yield GenerationEvent(
+                                            type='error',
+                                            data={'message': unusable_answer_message(item), 'code': 'validation'},
+                                        )
                                         return
                                     logger.warning(f"Chaîne inattendue reçue du stream: {item[:200]}")
                     except Exception as exc:
