@@ -14,9 +14,15 @@ from services.dialogue_generation_service import DialogueGenerationService
 from services.unity_dialogue_generation_service import (
     UnityDialogueGenerationService,
     native_streaming_method,
+    unusable_answer_message,
 )
-from services.generation_stream import current_generation_sink, is_simulated_client
+from services.generation_stream import (
+    current_generation_sink,
+    describe_generation_error,
+    is_simulated_client,
+)
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
+from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
 from services.skill_catalog_service import SkillCatalogService
@@ -35,7 +41,7 @@ from services.dialogue_dramatic_progression import (
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 from services.unity_node_validation_service import infer_choices_mode
 from api.schemas.dialogue import GenerateUnityDialogueRequest, GenerateUnityDialogueResponse
-from api.exceptions import InternalServerException, ValidationException, generation_error_message
+from api.exceptions import InternalServerException, ValidationException
 from factories.llm_factory import LLMClientFactory
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 
@@ -90,12 +96,14 @@ class GenerationEvent:
             - 'metadata' : Métadonnées de génération (tokens, coût, etc.)
             - 'chunk' : Chunk de contenu streamé (texte ou JSON delta)
             - 'complete' : Génération terminée avec résultat
-            - 'error' : Erreur survenue pendant la génération ; ``message`` est montré à
-              l'auteur, ``log_message`` (s'il existe) garde le texte réel pour l'usage
+            - 'error' : Erreur survenue pendant la génération ; ``message`` est montré à l'auteur
         data: Données associées à l'événement, format dépendant du type.
+        error: Erreur à l'origine d'un événement 'error', pour l'usage et les journaux ; jamais
+            envoyée au client.
     """
     type: str
     data: Dict[str, Any]
+    error: Optional[Exception] = None
 
 
 class UnityDialogueOrchestrator:
@@ -208,12 +216,7 @@ class UnityDialogueOrchestrator:
                 self.skill_service, self.trait_service
             )
             
-            # 3. Construire le contexte GDD (JSON obligatoire, plus de fallback).
-            # Set du dialogue précédent + build déportés ensemble dans le même
-            # thread worker (build_context_json_with_previous_dialogue) : poser
-            # set_previous_dialogue_context() ici sur la boucle event puis attendre
-            # le build en thread séparé laisserait une fenêtre où un autre thread
-            # concurrent pourrait écraser le dialogue précédent avant la lecture.
+            # 3. Construire le contexte GDD (JSON obligatoire, plus de fallback)
             structured_context = await asyncio.to_thread(
                 build_scene_context,
                 context_builder,
@@ -221,7 +224,6 @@ class UnityDialogueOrchestrator:
                 scene_instruction=scene_instruction,
                 organization_mode=request_data.organization_mode or "narrative",
                 max_tokens=request_data.max_context_tokens,
-                previous_dialogue_preview=request_data.previous_dialogue_preview,
             )
             # Sérialiser en texte pour le LLM, puis appliquer le plafond utilisateur (budget contexte)
             serialized_context = _coerce_context_text(
@@ -388,20 +390,23 @@ class UnityDialogueOrchestrator:
                                             )
                                             sequence_counter += 1
 
-                                    elif item.event_type == "response.failed":
-                                        error_data = item.data.get("error", {})
-                                        yield GenerationEvent(type='error', data={'message': str(error_data), 'code': 'api_error'})
-                                        return
-
                                 elif isinstance(item, (UnityDialogueGenerationResponse, dict)):
                                     # Un dict (repli du client factice) passe par la normalisation.
                                     generation_response = item
                                 elif isinstance(item, str):
+                                    # Réponse rendue mais inutilisable (tronquée, hors schéma).
                                     if item.startswith("Erreur:") or item.startswith("Erreur "):
                                         logger.error(f"Erreur dans la génération: {item}")
-                                        yield GenerationEvent(type='error', data={'message': item, 'code': 'generation_error'})
+                                        yield GenerationEvent(
+                                            type='error',
+                                            data={'message': unusable_answer_message(item), 'code': 'validation'},
+                                        )
                                         return
                                     logger.warning(f"Chaîne inattendue reçue du stream: {item[:200]}")
+                    except Exception as exc:
+                        if sink is not None:
+                            sink.fail_call(exc)
+                        raise
                     finally:
                         if sink is not None:
                             sink.flush()
@@ -410,7 +415,7 @@ class UnityDialogueOrchestrator:
 
                     if not generation_response:
                         logger.error("Aucune réponse générée après le stream complet")
-                        yield GenerationEvent(type='error', data={'message': 'Aucune réponse générée', 'code': 'no_response'})
+                        yield GenerationEvent(type='error', data={'message': 'Aucune réponse générée', 'code': 'validation'})
                         return
                     generation_response = unity_service.normalize_generation_response(
                         generation_response,
@@ -505,10 +510,8 @@ class UnityDialogueOrchestrator:
             raise
         except Exception as e:
             logger.exception(f"Erreur génération Unity (request_id: {self.request_id}): {e}")
-            # Même tri que le flux du graphe : une ValueError (réponse du modèle refusée, panne du
-            # fournisseur) s'adresse à l'auteur.
-            message = generation_error_message(e)
-            yield GenerationEvent(type='error', data={'message': message, 'log_message': str(e)})
+            message, code = describe_generation_error(e)
+            yield GenerationEvent(type='error', data={'message': message, 'code': code}, error=e)
     
     async def generate(
         self,
@@ -524,18 +527,23 @@ class UnityDialogueOrchestrator:
             
         Raises:
             ValidationException: Si validation échoue.
+            LLMProviderError, AllLLMProvidersUnavailableError: Si le fournisseur n'a pas répondu.
             InternalServerException: Si génération échoue.
         """
         result = None
         error_message = None
+        error: Optional[Exception] = None
         
         async for event in self.generate_with_events(request_data, lambda: False):
             if event.type == 'complete':
                 result = GenerateUnityDialogueResponse(**event.data['result'])
             elif event.type == 'error':
                 error_message = event.data['message']
+                error = event.error
         
         if result is None:
+            if error is not None and provider_failure(error) is not None:
+                raise error
             if error_message:
                 raise InternalServerException(message=error_message, request_id=self.request_id)
             else:

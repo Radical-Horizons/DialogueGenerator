@@ -170,12 +170,12 @@ class TestOpenAIStreamParser:
     
     @pytest.mark.asyncio
     async def test_parse_response_failed(self, parser):
-        """Test parsing d'un événement response.failed."""
-        mock_error = {"code": "server_error", "message": "API error"}
+        """La raison d'un échec et son usage sont dans ``response``, pas sur l'événement."""
+        mock_error = MagicMock(code="server_error", message="API error")
         
         mock_event = MagicMock()
         mock_event.type = "response.failed"
-        mock_event.error = mock_error
+        mock_event.response.error = mock_error
         mock_event.sequence_number = 1
         
         async def mock_stream():
@@ -188,6 +188,7 @@ class TestOpenAIStreamParser:
         assert len(chunks) == 1
         assert chunks[0].event_type == "response.failed"
         assert chunks[0].data["error"] == mock_error
+        assert chunks[0].data["response"] is mock_event.response
     
     @pytest.mark.asyncio
     async def test_parse_multiple_events(self, parser):

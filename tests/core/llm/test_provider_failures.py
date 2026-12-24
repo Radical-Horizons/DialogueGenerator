@@ -1,0 +1,616 @@
+"""Échecs du fournisseur : erreur typée, relance, repli, disjoncteur et facturation.
+
+Les clients sont les vrais, SDK compris ; seul le transport HTTP est faux, pour compter les
+requêtes réellement parties.
+"""
+from __future__ import annotations
+
+import asyncio
+from collections import Counter
+from contextlib import aclosing
+import json
+from typing import Any, AsyncIterator, Callable, Dict, Iterator, List, Optional
+from unittest.mock import AsyncMock, MagicMock
+
+import httpx
+import pytest
+
+from api.exceptions import AllLLMProvidersUnavailableError
+from api.utils import circuit_breaker
+from core.llm import provider_call
+from core.llm.errors import LLMProviderError, provider_failure
+from core.llm.fallback_client import FallbackLLMClient
+from core.llm.mistral_client import MistralClient, SDKError
+from core.llm.openai.client import OpenAIClient
+from core.llm.openai.stream_parser import StreamChunk
+from core.llm.openrouter_client import OpenRouterClient
+from services.generation_stream import (
+    GenerationStreamSink,
+    record_interrupted_usage,
+    stream_generation_to,
+)
+from services.unity_dialogue_generation_service import UnityDialogueGenerationService
+
+TERRA = "gpt-6.1-terra"
+LUNA = "gpt-6-luna"
+SECRET = "org-1234 a dépassé 30000 TPM"
+USAGE = {
+    "input_tokens": 13000,
+    "output_tokens": 5000,
+    "total_tokens": 18000,
+    "input_tokens_details": {"cached_tokens": 9000, "cache_write_tokens": 1000},
+    "output_tokens_details": {"reasoning_tokens": 4000},
+}
+
+Handler = Callable[[Dict[str, Any]], Any]
+
+
+@pytest.fixture(autouse=True)
+def _fresh_breakers() -> Iterator[None]:
+    """Un disjoncteur ouvert par un test ne doit pas en bloquer un autre."""
+    circuit_breaker._llm_circuit_breakers.clear()
+    yield
+    circuit_breaker._llm_circuit_breakers.clear()
+
+
+@pytest.fixture(autouse=True)
+def sleeps(monkeypatch: pytest.MonkeyPatch) -> List[float]:
+    """Attentes entre deux tentatives, sans attendre."""
+    waited: List[float] = []
+
+    async def record(delay: float) -> None:
+        waited.append(delay)
+
+    monkeypatch.setattr("api.utils.retry.asyncio.sleep", record)
+    return waited
+
+
+def _response_body(model: str, **fields: Any) -> Dict[str, Any]:
+    """Objet ``response`` de l'API, terminé et en texte libre sauf mention contraire."""
+    return {
+        "id": "resp_1",
+        "object": "response",
+        "created_at": 0,
+        "model": model,
+        "status": "completed",
+        "parallel_tool_calls": True,
+        "tool_choice": "auto",
+        "tools": [],
+        "output": [
+            {
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "status": "completed",
+                "content": [{"type": "output_text", "text": f"Réponse de {model}", "annotations": []}],
+            }
+        ],
+        "usage": USAGE,
+        **fields,
+    }
+
+
+def _sse(*events: Dict[str, Any]) -> httpx.Response:
+    """Flux d'événements de la Responses API."""
+    body = "".join(
+        f"event: {event['type']}\ndata: {json.dumps({'sequence_number': i, **event}, ensure_ascii=False)}\n\n"
+        for i, event in enumerate(events)
+    )
+    return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body.encode())
+
+
+TEXT_DELTA: Dict[str, Any] = {
+    "type": "response.output_text.delta", "item_id": "msg_1", "output_index": 0, "content_index": 0,
+    "delta": "Bonsoir", "logprobs": [],
+}
+
+
+def _answer(request: Dict[str, Any]) -> httpx.Response:
+    """Réponse réussie, d'un bloc ou diffusée selon la demande."""
+    body = _response_body(request["model"])
+    if request.get("stream"):
+        return _sse(TEXT_DELTA, {"type": "response.completed", "response": body})
+    return httpx.Response(200, json=body)
+
+
+def _refuse(status: int, headers: Optional[Dict[str, str]] = None) -> httpx.Response:
+    """Refus du fournisseur, avec un détail que l'auteur ne doit pas lire."""
+    return httpx.Response(status, headers=headers, json={"error": {"message": SECRET, "type": "x", "code": None}})
+
+
+async def _silent(_: Dict[str, Any]) -> httpx.Response:
+    """Fournisseur qui ne répond jamais."""
+    await asyncio.Event().wait()
+    raise AssertionError("jamais atteint")
+
+
+def _broken_after_some_text(ending: Callable[[], Any]) -> Handler:
+    """Flux qui rend un premier morceau, puis s'arrête comme ``ending``."""
+
+    async def body() -> AsyncIterator[bytes]:
+        yield f"data: {json.dumps({'sequence_number': 0, **TEXT_DELTA})}\n\n".encode()
+        await ending()
+
+    return lambda _: httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body())
+
+
+async def _cut() -> None:
+    """Connexion perdue en cours de lecture."""
+    raise httpx.ReadError("connexion perdue")
+
+
+_stalled = _broken_after_some_text(lambda: asyncio.Event().wait())
+_disconnected = _broken_after_some_text(_cut)
+broken_streams = pytest.mark.parametrize(
+    "reply", [_stalled, _disconnected], ids=["délai dépassé", "connexion perdue"]
+)
+
+
+def _raising(error: Exception) -> Handler:
+    """Fournisseur que la requête n'atteint pas."""
+
+    def fail(_: Dict[str, Any]) -> httpx.Response:
+        raise error
+
+    return fail
+
+
+def _usage() -> MagicMock:
+    """Suivi d'usage : les lignes inscrites se lisent par ``_rows``."""
+    usage = MagicMock()
+    usage.pricing_service.calculate_cost.side_effect = (
+        lambda *, prompt_tokens, completion_tokens, **_: (prompt_tokens + completion_tokens) / 1e6
+    )
+    usage.track_usage.return_value = "call-1"
+    return usage
+
+
+def _rows(usage: MagicMock) -> List[Dict[str, Any]]:
+    """Lignes d'usage inscrites."""
+    return [call.kwargs for call in usage.track_usage.call_args_list]
+
+
+class _Provider:
+    """Faux fournisseur : une fonction par modèle, et le compte des requêtes reçues."""
+
+    def __init__(self, **handlers: Handler) -> None:
+        """Associe ``terra`` et ``luna`` à leur comportement (réussite par défaut)."""
+        self.handlers = {TERRA: handlers.get("terra", _answer), LUNA: handlers.get("luna", _answer)}
+        self.requests: Counter[str] = Counter()
+
+    async def _handle(self, request: httpx.Request) -> httpx.Response:
+        """Compte la requête puis la confie au modèle visé."""
+        body = json.loads(request.content)
+        self.requests[body["model"]] += 1
+        outcome = self.handlers[body["model"]](body)
+        return await outcome if asyncio.iscoroutine(outcome) else outcome
+
+    def client(self, model_id: str = TERRA, usage_service: Any = None, **_: Any) -> OpenAIClient:
+        """Vrai client OpenAI branché sur ce fournisseur."""
+        client = OpenAIClient(
+            api_key="sk-test", config={"default_model": model_id}, usage_service=usage_service, endpoint="test"
+        )
+        client.client = client.client.copy(
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(self._handle))
+        )
+        return client
+
+    def chain(self, usage: Any = None) -> FallbackLLMClient:
+        """Chaîne Terra → Luna de production."""
+        return FallbackLLMClient(
+            model_ids=[TERRA, LUNA],
+            create_client_fn=self.client,
+            create_client_kwargs={},
+            usage_service=usage or _usage(),
+        )
+
+
+async def _collect(client: Any, streaming: bool) -> List[Any]:
+    """Résultats d'un appel, diffusé ou non, sans les morceaux de flux."""
+    if not streaming:
+        return await client.generate_variants("prompt", k=1)
+    async with aclosing(client.generate_variants_streaming("prompt", k=1)) as items:
+        return [item async for item in items if not isinstance(item, StreamChunk)]
+
+
+both_paths = pytest.mark.parametrize("streaming", [False, True], ids=["bloc", "flux"])
+
+
+# --- repli et relance ---------------------------------------------------------------------
+
+
+@both_paths
+@pytest.mark.parametrize("status", [429, 500, 503])
+async def test_saturated_model_is_retried_then_replaced(streaming: bool, status: int) -> None:
+    """429 et 5xx : trois requêtes en tout au premier modèle, puis le suivant répond."""
+    provider = _Provider(terra=lambda _: _refuse(status))
+
+    assert await _collect(provider.chain(), streaming) == [f"Réponse de {LUNA}"]
+    assert provider.requests == {TERRA: 3, LUNA: 1}
+
+
+@both_paths
+async def test_passing_failure_is_absorbed_by_the_same_model(streaming: bool) -> None:
+    """Une seule saturation : la relance suffit, le modèle choisi garde la main."""
+    replies = iter([_refuse(429)])
+    provider = _Provider(terra=lambda body: next(replies, None) or _answer(body))
+
+    assert await _collect(provider.chain(), streaming) == [f"Réponse de {TERRA}"]
+    assert provider.requests == {TERRA: 2}
+
+
+@both_paths
+@pytest.mark.parametrize("status", [400, 401, 403, 404])
+async def test_refused_request_is_neither_retried_nor_replaced(streaming: bool, status: int) -> None:
+    """Une demande refusée le serait partout : l'erreur remonte tout de suite."""
+    provider = _Provider(terra=lambda _: _refuse(status))
+
+    with pytest.raises(LLMProviderError) as caught:
+        await _collect(provider.chain(), streaming)
+
+    assert (caught.value.status, caught.value.retryable) == (status, False)
+    assert provider.requests == {TERRA: 1}
+
+
+@both_paths
+async def test_unreachable_provider_is_retried_then_replaced(streaming: bool) -> None:
+    """Connexion impossible : relance, puis modèle suivant."""
+    provider = _Provider(terra=_raising(httpx.ConnectError("no route")))
+
+    assert await _collect(provider.chain(), streaming) == [f"Réponse de {LUNA}"]
+    assert provider.requests == {TERRA: 3, LUNA: 1}
+
+
+@both_paths
+async def test_silent_model_is_cut_by_the_overall_deadline(streaming: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un modèle muet s'arrête au délai global, sans relance qui le paierait deux fois."""
+    # Assez pour que la requête parte même sur un poste chargé.
+    monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 1.0)
+    provider = _Provider(terra=_silent, luna=_silent)
+
+    with pytest.raises(AllLLMProvidersUnavailableError) as caught:
+        await _collect(provider.chain(), streaming)
+
+    assert provider.requests == {TERRA: 1, LUNA: 1}
+    failure = provider_failure(caught.value)
+    assert failure is not None and failure.timed_out
+    assert failure.event_code == "timeout"
+
+
+async def test_stream_that_stalls_midway_is_cut_by_the_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Le délai couvre aussi la lecture du flux, pas seulement son ouverture."""
+    monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.1)
+    provider = _Provider(terra=_stalled)
+
+    with pytest.raises(LLMProviderError) as caught:
+        await _collect(provider.client(), streaming=True)
+
+    assert caught.value.timed_out
+
+
+async def test_no_replacement_once_something_was_emitted() -> None:
+    """Un flux coupé après un premier morceau n'est pas rejoué : l'auteur a déjà lu ce début."""
+    provider = _Provider(
+        terra=lambda _: _sse(TEXT_DELTA, {"type": "error", "code": "server_error", "message": SECRET, "param": None})
+    )
+    seen: List[Any] = []
+
+    with pytest.raises(LLMProviderError) as caught:
+        async for item in provider.chain().generate_variants_streaming("prompt"):
+            seen.append(item)
+
+    assert [item.data["text"] for item in seen] == ["Bonsoir"]
+    assert caught.value.status == 500
+    assert provider.requests == {TERRA: 1}
+
+
+async def test_retry_waits_as_long_as_the_provider_asks(sleeps: List[float]) -> None:
+    """``Retry-After`` l'emporte sur l'attente par défaut, s'il reste raisonnable."""
+    replies = iter([_refuse(429, {"retry-after": "7"}), _refuse(429, {"retry-after": "86400"})])
+    provider = _Provider(terra=lambda body: next(replies, None) or _answer(body))
+
+    await _collect(provider.client(), streaming=False)
+
+    assert sleeps == [7.0, 2.0]
+
+
+async def test_simulated_client_never_replaces_a_real_model() -> None:
+    """Sans clé pour le modèle de repli, la fabrique rend un client factice : son texte n'est pas une réponse."""
+    provider = _Provider(terra=lambda _: _refuse(503))
+    dummy = MagicMock(simulated=True)
+    dummy.generate_variants = AsyncMock(return_value=["texte factice"])
+    chain = FallbackLLMClient(
+        model_ids=[TERRA, "autre"],
+        create_client_fn=lambda model_id, **kwargs: provider.client(model_id) if model_id == TERRA else dummy,
+        create_client_kwargs={},
+        usage_service=_usage(),
+    )
+
+    with pytest.raises(AllLLMProvidersUnavailableError):
+        await _collect(chain, streaming=False)
+
+    dummy.generate_variants.assert_not_called()
+
+
+async def test_message_is_readable_and_hides_the_provider_detail() -> None:
+    """L'auteur lit une phrase française ; le détail reste dans ``provider_detail`` et l'usage."""
+    usage = _usage()
+    provider = _Provider(terra=lambda _: _refuse(400))
+
+    with pytest.raises(LLMProviderError) as caught:
+        await _collect(provider.client(usage_service=usage), streaming=False)
+
+    assert SECRET not in str(caught.value) and SECRET not in caught.value.detail
+    assert SECRET in caught.value.provider_detail
+    assert SECRET in _rows(usage)[0]["error_message"]
+
+
+# --- disjoncteur --------------------------------------------------------------------------
+
+
+async def test_breaker_ignores_refused_requests() -> None:
+    """Cinq demandes invalides ne disent rien de la santé du modèle."""
+    provider = _Provider(terra=lambda _: _refuse(400))
+    for _ in range(5):
+        with pytest.raises(LLMProviderError):
+            await _collect(provider.client(), streaming=False)
+
+    provider.handlers[TERRA] = _answer
+    assert await _collect(provider.client(), streaming=False) == [f"Réponse de {TERRA}"]
+
+
+async def test_breaker_of_one_model_leaves_the_other_alone() -> None:
+    """Terra en panne : au cinquième échec elle n'est plus appelée, Luna répond toujours."""
+    provider = _Provider(terra=lambda _: _refuse(503))
+    for _ in range(3):
+        assert await _collect(provider.chain(), streaming=False) == [f"Réponse de {LUNA}"]
+
+    assert provider.requests == {TERRA: 5, LUNA: 3}
+
+
+@broken_streams
+async def test_breaker_counts_streams_broken_while_read(reply: Handler, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un flux qui s'ouvre puis casse est un échec : au cinquième, le modèle est suspendu."""
+    monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.3)
+    provider = _Provider(terra=reply)
+    for _ in range(5):
+        with pytest.raises(LLMProviderError):
+            await _collect(provider.client(), streaming=True)
+
+    assert circuit_breaker.get_llm_circuit_breaker(TERRA).get_state()["state"] == "open"
+
+
+async def test_breaker_is_reset_by_a_stream_read_to_its_end_only() -> None:
+    """L'ouverture d'un flux ne prouve rien ; sa lecture entière efface les échecs."""
+    provider = _Provider(terra=_disconnected)
+    breaker = circuit_breaker.get_llm_circuit_breaker(TERRA)
+    for _ in range(2):
+        with pytest.raises(LLMProviderError):
+            await _collect(provider.client(), streaming=True)
+
+    provider.handlers[TERRA] = _answer
+    async with aclosing(provider.client().generate_variants_streaming("prompt")) as items:
+        await anext(items)
+    assert breaker.get_state()["failure_count"] == 2
+
+    await _collect(provider.client(), streaming=True)
+    assert breaker.get_state()["failure_count"] == 0
+
+
+# --- facturation --------------------------------------------------------------------------
+
+
+def _incomplete(_: Dict[str, Any]) -> httpx.Response:
+    """Flux coupé par le plafond de tokens."""
+    body = _response_body(TERRA, status="incomplete", incomplete_details={"reason": "max_output_tokens"})
+    return _sse(TEXT_DELTA, {"type": "response.incomplete", "response": body})
+
+
+def _failed(_: Dict[str, Any]) -> httpx.Response:
+    """Flux en échec après un début de réponse."""
+    body = _response_body(TERRA, status="failed", error={"code": "server_error", "message": SECRET}, output=[])
+    return _sse(TEXT_DELTA, {"type": "response.failed", "response": body})
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"), [(_incomplete, "max_output_tokens"), (_failed, SECRET)], ids=["incomplet", "échec"]
+)
+@pytest.mark.parametrize("leaves_early", [False, True], ids=["lu en entier", "quitté au dernier morceau"])
+async def test_unfinished_stream_is_billed_at_its_real_usage(
+    reply: Handler, reason: str, leaves_early: bool
+) -> None:
+    """Une réponse coupée ou en échec est facturée : une ligne, aux tokens rendus par l'API."""
+    usage = _usage()
+    client = _Provider(terra=reply).client(usage_service=usage)
+
+    async with aclosing(client.generate_variants_streaming("prompt")) as items:
+        try:
+            async for item in items:
+                if leaves_early and getattr(item, "event_type", None) == "response.incomplete":
+                    break
+        except LLMProviderError:
+            pass
+
+    (row,) = _rows(usage)
+    assert row["success"] is False
+    assert (row["prompt_tokens"], row["completion_tokens"]) == (13000, 5000)
+    assert (row["cached_tokens"], row["cache_write_tokens"]) == (9000, 1000)
+    assert reason in row["error_message"]
+
+
+async def test_failed_answer_without_stream_is_an_error_billed_once() -> None:
+    """Même échec rendu d'un bloc : erreur typée, usage réel inscrit une fois."""
+    usage = _usage()
+    body = _response_body(TERRA, status="failed", error={"code": "server_error", "message": SECRET}, output=[])
+    client = _Provider(terra=lambda _: httpx.Response(200, json=body)).client(usage_service=usage)
+
+    with pytest.raises(LLMProviderError) as caught:
+        await _collect(client, streaming=False)
+
+    assert caught.value.retryable
+    (row,) = _rows(usage)
+    assert (row["success"], row["prompt_tokens"], row["completion_tokens"]) == (False, 13000, 5000)
+
+
+async def test_failure_before_any_output_moves_on_and_stays_billed() -> None:
+    """Flux ouvert mais en échec avant tout texte : Luna répond, Terra reste facturée."""
+    usage = _usage()
+    body = _response_body(TERRA, status="failed", error={"code": "server_error", "message": SECRET}, output=[])
+    provider = _Provider(terra=lambda _: _sse({"type": "response.failed", "response": body}))
+
+    assert await _collect(provider.chain(usage), streaming=True) == [f"Réponse de {LUNA}"]
+    assert [(row["model_name"], row["success"]) for row in _rows(usage)] == [(TERRA, False), (LUNA, True)]
+
+
+async def _run_streamed_job(client: Any, usage: MagicMock) -> GenerationStreamSink:
+    """Génération sous un puits, puis inscription de l'interruption, comme le job du graphe."""
+    sink = GenerationStreamSink(model_name=TERRA, pricing_service=usage.pricing_service)
+    with stream_generation_to(sink), pytest.raises(
+        (LLMProviderError, AllLLMProvidersUnavailableError, ValueError)
+    ):
+        await UnityDialogueGenerationService().generate_dialogue_node(client, "prompt")
+    record_interrupted_usage(sink, usage, request_id="job", endpoint="test", error_message="échec")
+    return sink
+
+
+@pytest.mark.parametrize("reply", [_incomplete, _failed], ids=["incomplet", "échec"])
+async def test_streamed_job_does_not_bill_twice(reply: Handler) -> None:
+    """Usage réel inscrit par le client : le job n'y ajoute pas son estimation."""
+    usage = _usage()
+    await _run_streamed_job(_Provider(terra=reply).client(usage_service=usage), usage)
+
+    (row,) = _rows(usage)
+    assert row["prompt_tokens"] == 13000
+
+
+@pytest.mark.parametrize("in_job", [False, True], ids=["sans puits", "sous un puits"])
+@broken_streams
+async def test_stream_broken_after_some_text_is_billed_once(
+    reply: Handler, in_job: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Flux cassé sans réponse finale : l'entrée et le texte reçu comptent, avec ou sans puits."""
+    monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.3)
+    usage = _usage()
+    client = _Provider(terra=reply).client(usage_service=usage)
+    if in_job:
+        await _run_streamed_job(client, usage)
+    else:
+        with pytest.raises(LLMProviderError):
+            await _collect(client, streaming=True)
+
+    (row,) = _rows(usage)
+    assert row["success"] is False
+    assert row["prompt_tokens"] > 0 and row["completion_tokens"] > 0
+    assert row["total_tokens"] == row["prompt_tokens"] + row["completion_tokens"]
+    assert row["response"] == "Bonsoir"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        lambda _: _refuse(400),
+        lambda _: _refuse(429),
+        _raising(httpx.ConnectError("no route")),
+        _raising(httpx.ConnectTimeout("no route")),
+        _raising(httpx.PoolTimeout("no route")),
+    ],
+    ids=["400", "429", "hôte injoignable", "connexion trop lente", "file d'attente pleine"],
+)
+async def test_refused_call_costs_nothing(reply: Handler) -> None:
+    """Refus, ou connexion jamais établie : ni ligne estimée, ni coût engagé."""
+    usage = _usage()
+    sink = await _run_streamed_job(_Provider(terra=reply).client(usage_service=usage), usage)
+
+    assert _rows(usage) == []
+    assert sink.cost_engaged_usd == 0.0
+
+
+async def test_timed_out_call_stays_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Délai dépassé : le prompt est parti, son entrée estimée compte au budget."""
+    monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.05)
+    usage = _usage()
+    await _run_streamed_job(_Provider(terra=_silent).client(usage_service=usage), usage)
+
+    (row,) = _rows(usage)
+    assert row["success"] is False and row["prompt_tokens"] > 0
+
+
+def _silent_openrouter(usage_service: Any) -> OpenRouterClient:
+    """Client OpenRouter dont le fournisseur ne répond jamais."""
+    client = OpenRouterClient(api_key="test", usage_service=usage_service)
+    client.client = client.client.copy(http_client=httpx.AsyncClient(transport=httpx.MockTransport(_silent)))
+    return client
+
+
+def _silent_mistral(usage_service: Any) -> MistralClient:
+    """Client Mistral dont le fournisseur ne répond jamais."""
+    client = MistralClient(api_key="test", usage_service=usage_service)
+    client.client = MagicMock()
+    client.client.chat.complete_async = _silent_call
+    return client
+
+
+async def _silent_call(**_: Any) -> None:
+    """Appel du SDK Mistral sans réponse."""
+    await asyncio.Event().wait()
+
+
+@pytest.mark.parametrize("second", [_silent_openrouter, _silent_mistral], ids=["openrouter", "mistral"])
+async def test_timed_out_chain_is_counted_once_per_model(
+    second: Callable[[Any], Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Chaque client inscrit son délai dépassé : le job n'y ajoute pas une troisième ligne."""
+    monkeypatch.setattr(provider_call, "CALL_DEADLINE_SECONDS", 0.05)
+    usage = _usage()
+    provider = _Provider(terra=_silent)
+    chain = FallbackLLMClient(
+        model_ids=[TERRA, "autre"],
+        create_client_fn=lambda model_id, usage_service, **_: (
+            provider.client(usage_service=usage_service) if model_id == TERRA else second(usage_service)
+        ),
+        create_client_kwargs={},
+        usage_service=usage,
+    )
+
+    await _run_streamed_job(chain, usage)
+
+    assert [row["success"] for row in _rows(usage)] == [False, False]
+    assert all(row["prompt_tokens"] > 0 for row in _rows(usage))
+
+
+# --- autres fournisseurs ------------------------------------------------------------------
+
+
+async def test_mistral_failure_is_typed_and_recorded_once() -> None:
+    """Mistral : trois tentatives, une erreur typée, une seule ligne d'usage."""
+    usage = _usage()
+    client = MistralClient(api_key="test", usage_service=usage)
+    client.client = MagicMock()
+    client.client.chat.complete_async = AsyncMock(side_effect=SDKError(SECRET, httpx.Response(503)))
+
+    with pytest.raises(LLMProviderError) as caught:
+        await client.generate_variants("prompt")
+
+    assert (caught.value.status, caught.value.retryable) == (503, True)
+    assert client.client.chat.complete_async.await_count == 3
+    assert [row["success"] for row in _rows(usage)] == [False]
+
+
+async def test_openrouter_failure_is_typed_and_recorded_once() -> None:
+    """OpenRouter : trois requêtes en tout, une erreur typée, une seule ligne d'usage."""
+    usage = _usage()
+    requests: List[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return _refuse(429)
+
+    client = OpenRouterClient(api_key="test", usage_service=usage)
+    client.client = client.client.copy(http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle)))
+
+    with pytest.raises(LLMProviderError) as caught:
+        await client.generate_variants("prompt")
+
+    assert (caught.value.status, caught.value.retryable) == (429, True)
+    assert len(requests) == 3
+    assert [row["success"] for row in _rows(usage)] == [False]

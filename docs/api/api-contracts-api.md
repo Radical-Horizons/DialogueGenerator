@@ -9,7 +9,7 @@ All endpoints (except `/auth/login` and `/auth/guest`) require JWT authenticatio
 
 **Session invité** : toute requête non `GET` répond `403`, sauf la liste `GUEST_ALLOWED_WRITES` de `api/authz.py` (connexion, journaux du front, validations et aperçus sans écriture ni coût) ; les lectures de `GUEST_DENIED_READS` (journaux, prompts, configuration Notion et LLM) aussi. `PUT /config/llm` est réservé à l'administrateur.
 
-**Routes payantes** : `expand-tree` (500 appels au modèle au plus, sinon `422`), `evaluate-dialogue-quality`, `regenerate` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
+**Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality`, `regenerate` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
 
 ---
 
@@ -308,8 +308,8 @@ Le serveur la fusionne avec les fiches de la scène en un seul endroit, `service
 - fiche choisie par le modèle : envoyée avec ses passages, dans leur texte du jour ; si l'auteur l'ajoute lui-même ensuite (même id de page), sa règle l'emporte ;
 - fiche choisie dont toutes les sections ou tous les passages ont disparu du GDD : extrait habituel, pages système comprises ; fiche absente du GDD : omise, sans erreur ;
 - fiche de `full_ids` : entière, sans filtre ; sous une recherche, cela vaut aussi pour les PNJ, le PJ, le lieu, sa région et les fiches liées ;
-- fiches gardées seules (`searched: false`) : elles s'ajoutent au contexte d'une scène sans recherche, figurant tiré au sort et « dialogue précédent » compris ; `full_ids` ne vaut alors que pour elles ;
-- flags et règles du jeu : après les fiches ; sous une recherche, ni figurant tiré au sort, ni « dialogue précédent » d'une autre génération.
+- fiches gardées seules (`searched: false`) : elles s'ajoutent au contexte d'une scène sans recherche, figurant tiré au sort compris ; `full_ids` ne vaut alors que pour elles ;
+- flags et règles du jeu : après les fiches ; sous une recherche, pas de figurant tiré au sort.
 
 Clé absente ou `null` : contexte identique à celui d'avant, à l'octet près. `POST …/graph/prompt-preview` rend alors aussi, et seulement avec cette clé, `items[].chosen` (fiches choisies ou gardées), `items[].fiche_id` (toutes les fiches qui ont une page), `abridged_fiches` et `removed_fiches` (fiches coupées par le budget, nommées).
 

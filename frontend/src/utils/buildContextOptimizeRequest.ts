@@ -97,7 +97,6 @@ export function buildOptimizeContextRequest(): OptimizeContextRequest {
       ? (vocab.vocabularyConfig as unknown as Record<string, string>)
       : undefined,
     include_narrative_guides: narrative.includeNarrativeGuides,
-    previous_dialogue_preview: undefined,
     field_configs: Object.keys(fieldConfigsWithEssential).length > 0 ? fieldConfigsWithEssential : undefined,
     organization_mode: ctx.organization,
     in_game_flags: inGameFlags.length > 0 ? inGameFlags : undefined,

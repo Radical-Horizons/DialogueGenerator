@@ -103,10 +103,10 @@ def test_without_search_the_builder_gets_the_same_call_as_before() -> None:
         context_builder, selection, scene_instruction="s", organization_mode="narrative", max_tokens=9
     )
 
-    assert result is context_builder.build_context_json_with_previous_dialogue.return_value
+    assert result is context_builder.build_context_json.return_value
     service_dict = selection.to_service_dict()
-    context_builder.build_context_json_with_previous_dialogue.assert_called_once_with(
-        previous_dialogue_preview=None, selected_elements=service_dict, scene_instruction="s", field_configs=None,
+    context_builder.build_context_json.assert_called_once_with(
+        selected_elements=service_dict, scene_instruction="s", field_configs=None,
         organization_mode="narrative", max_tokens=9, include_dialogue_type=True,
         element_modes=service_dict["_element_modes"],
     )
@@ -208,16 +208,6 @@ def test_fiche_gone_from_the_gdd_is_skipped(builder: ContextBuilder) -> None:
     search = {"selected_elements": {"items": {"Lame": chosen(gone)}, "flags": {"Perdu": chosen(gone, "full")}}}
 
     assert set(names(build(builder, scene_selections(search)))) == {"characters", "locations"}
-
-
-def test_dialogue_of_another_generation_is_left_out(builder: ContextBuilder) -> None:
-    """Le ``ContextBuilder`` partagé garde un dialogue : absent, sauf si la requête apporte le sien."""
-    builder.set_previous_dialogue_context("Dialogue d'une autre scène.")
-
-    assert "autre scène" in text(build(builder, scene_selections()))
-    assert "autre scène" not in text(build(builder, scene_selections(scene_search())))
-    own = build(builder, scene_selections(scene_search()), previous_dialogue_preview="Mon dialogue.")
-    assert "Mon dialogue." in text(own)
 
 
 def test_tight_budget_serves_the_cast_first_and_names_the_cuts(builder: ContextBuilder) -> None:
@@ -349,15 +339,13 @@ def test_kept_character_is_never_the_random_extra(builder: ContextBuilder) -> No
     assert all(after != "Brume" and (before == "Brume" or after == before) for before, after in pairs)
 
 
-def test_kept_fiches_alone_keep_the_previous_dialogue_and_no_region(builder: ContextBuilder) -> None:
+def test_kept_fiches_alone_add_no_region(builder: ContextBuilder) -> None:
     """Fiches gardées sans recherche : le reste suit les règles d'une scène sans recherche."""
-    builder.set_previous_dialogue_context("Dialogue d'une autre scène.")
     kept = {"selected_elements": {"game_systems": {"Réputation": chosen(REPUTATION, "full")}}, "searched": False}
     opening = enrich_context_selections_for_scene(scene_selections(kept), DRAMATIS, context_builder=builder)
 
     assert opening.locations_excerpt == []
-    body = text(build(builder, scene_selections(kept)))
-    assert "autre scène" in body and "La réputation change" in body
+    assert "La réputation change" in text(build(builder, scene_selections(kept)))
 
 
 def test_kept_fiche_gone_from_the_gdd_is_skipped(builder: ContextBuilder) -> None:

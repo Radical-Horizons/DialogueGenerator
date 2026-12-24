@@ -7,10 +7,15 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
-from api.exceptions import generation_error_message
 from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueRequest
 from core.llm.llm_client import ILLMClient
 from services.document_choice_id_service import ensure_document_choice_ids
+from services.generation_stream import describe_generation_error
+from services.graph_choice_slots import (
+    TEST_OUTCOMES,
+    count_parent_open_slots,
+    split_test_node_id,
+)
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.scene_dramatis import (
@@ -29,6 +34,9 @@ logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[int, int, int, int], None]
 ExpansionStatus = str
+
+# Type de connexion d'une issue de test → champ de la réponse testée.
+_OUTCOME_FIELDS: Dict[str, str] = {f"test-{name}": choice_field for choice_field, name in TEST_OUTCOMES}
 
 
 @dataclass
@@ -74,7 +82,10 @@ class TreeExpansionResult:
 
 
 def estimate_tree_llm_calls(max_depth: int, max_choices: int) -> int:
-    """Estime le nombre d'appels LLM pour une expansion complète.
+    """Estime le nombre d'appels LLM pour une expansion complète, sans réponse à test.
+
+    Une réponse à test demande quatre appels, un par issue, mais aucun ensuite : ses issues
+    restent des feuilles.
 
     Args:
         max_depth: Nombre de rounds de choix PJ après le START.
@@ -114,18 +125,6 @@ def _find_start_node(nodes: List[Dict[str, Any]]) -> Dict[str, Any]:
     raise ValueError("Aucun nœud dans le dialogue généré.")
 
 
-def _choice_needs_expansion(choice: Dict[str, Any]) -> bool:
-    """Indique si un choix parent n'a pas encore de cible connectée."""
-    target = choice.get("targetNode")
-    return not target or target == "END"
-
-
-def _parent_has_unconnected_choices(node: Dict[str, Any]) -> bool:
-    """Vérifie si le nœud a des choix PJ sans cible."""
-    choices = node.get("choices") or []
-    return any(_choice_needs_expansion(c) for c in choices)
-
-
 def _truncate_choices(node: Dict[str, Any], max_choices: int) -> None:
     """Tronque les choix du nœud au plafond demandé."""
     choices = node.get("choices")
@@ -141,31 +140,43 @@ def _apply_connections(
     connections: List[Dict[str, Any]],
     new_nodes: List[Dict[str, Any]],
 ) -> List[str]:
-    """Applique les connexions suggérées et enregistre les nouveaux nœuds."""
-    new_ids: List[str] = []
+    """Enregistre les nouveaux nœuds et les relie à la réponse dont ils sont la suite.
+
+    Args:
+        node_registry: Nœuds de l'arbre par id, complété sur place.
+        parent_id: Nœud développé.
+        connections: Connexions suggérées par la génération.
+        new_nodes: Nœuds écrits sous le parent.
+
+    Returns:
+        Ids des nœuds à développer au niveau suivant : les suites de réponses sans test. Les
+        issues d'un test sont reliées mais restent des feuilles, sinon chaque test quadruple
+        l'arbre au-delà du nombre d'appels annoncé.
+    """
     for node in new_nodes:
-        node_id = node.get("id")
-        if not node_id:
-            continue
-        node_registry[node_id] = node
-        new_ids.append(node_id)
+        node_registry[node["id"]] = node
 
-    parent = node_registry.get(parent_id)
-    if parent is None:
-        return new_ids
-
+    next_ids: List[str] = []
     for conn in connections:
         source_id = conn.get("from") or conn.get("from_node") or ""
         target_id = conn.get("to") or conn.get("to_node") or ""
         choice_index = conn.get("via_choice_index")
         connection_type = conn.get("connection_type", "choice")
-        if connection_type != "choice" or choice_index is None:
+        target_field = _OUTCOME_FIELDS.get(connection_type)
+        tested_choice = split_test_node_id(source_id) if target_field else None
+        if tested_choice:
+            source_id, choice_index = tested_choice
+        elif connection_type == "choice":
+            target_field = "targetNode"
+        if target_field is None or choice_index is None:
             continue
-        source = node_registry.get(source_id, parent)
+        source = node_registry.get(source_id, node_registry[parent_id])
         choices = source.get("choices") or []
         if 0 <= choice_index < len(choices):
-            choices[choice_index]["targetNode"] = target_id
-    return new_ids
+            choices[choice_index][target_field] = target_id
+            if target_field == "targetNode":
+                next_ids.append(target_id)
+    return next_ids
 
 
 class DialogueTreeExpansionService:
@@ -203,6 +214,7 @@ class DialogueTreeExpansionService:
         game_rules: Optional[str] = None,
         max_completion_tokens: Optional[int] = None,
         reasoning_effort: Optional[str] = None,
+        max_llm_calls: Optional[int] = None,
     ) -> TreeExpansionResult:
         """Génère un dialogue complet par expansion BFS.
 
@@ -224,6 +236,8 @@ class DialogueTreeExpansionService:
             game_rules: Règles du jeu des Réglages, pour le START comme pour les suites.
             max_completion_tokens: Longueur maximale du START (les suites : client du router).
             reasoning_effort: Niveau de raisonnement du START (les suites : client du router).
+            max_llm_calls: Appels au modèle au plus ; un parent qui le ferait dépasser n'est pas
+                développé et le statut devient ``partial`` (``None`` : sans plafond).
 
         Returns:
             Résultat avec document Unity et métriques.
@@ -300,6 +314,7 @@ class DialogueTreeExpansionService:
         failed_parent_details: List[TreeExpansionParentFailure] = []
         frontier = [start_node["id"]]
         levels_expanded = 0
+        ceiling_reached = False
 
         semaphore = asyncio.Semaphore(max(1, max_concurrency))
 
@@ -308,7 +323,7 @@ class DialogueTreeExpansionService:
             parents_to_expand = [
                 node_registry[pid]
                 for pid in frontier
-                if _parent_has_unconnected_choices(node_registry[pid])
+                if count_parent_open_slots(node_registry[pid])
             ]
             if not parents_to_expand:
                 logger.info("Round %s : aucun parent à expandre, arrêt anticipé.", round_num)
@@ -319,8 +334,13 @@ class DialogueTreeExpansionService:
             total_parents = len(parents_to_expand)
 
             async def expand_one_parent(parent: Dict[str, Any], index: int) -> None:
-                nonlocal llm_calls
+                nonlocal llm_calls, ceiling_reached
                 parent_id = parent["id"]
+                parent_calls = count_parent_open_slots(parent)
+                if max_llm_calls is not None and llm_calls + parent_calls > max_llm_calls:
+                    ceiling_reached = True
+                    return
+                llm_calls += parent_calls
                 async with semaphore:
                     try:
                         result = await self._graph_orchestrator.generate(
@@ -343,7 +363,7 @@ class DialogueTreeExpansionService:
                         failure = TreeExpansionParentFailure(
                             parent_id=parent_id,
                             round_num=round_num,
-                            error=generation_error_message(exc),
+                            error=describe_generation_error(exc)[0],
                         )
                         logger.error(
                             "Échec expansion parent %s (round %s): %s",
@@ -354,15 +374,24 @@ class DialogueTreeExpansionService:
                         )
                         if not allow_partial:
                             raise TreeExpansionError(
-                                f"Expansion interrompue sur parent '{parent_id}': {exc}",
+                                f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
                                 failure=failure,
                             ) from exc
                         failed_parents.append(parent_id)
                         failed_parent_details.append(failure)
                         return
 
-                batch_calls = result.generated_choices_count or len(result.nodes) or 0
-                llm_calls += max(batch_calls, 1)
+                if result.failed_choices_count:
+                    failure = TreeExpansionParentFailure(
+                        parent_id=parent_id, round_num=round_num, error=" ".join(result.warnings)
+                    )
+                    if not allow_partial:
+                        raise TreeExpansionError(
+                            f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
+                            failure=failure,
+                        )
+                    failed_parents.append(parent_id)
+                    failed_parent_details.append(failure)
 
                 for generated in result.nodes:
                     if child_max_choices > 0:
@@ -379,16 +408,14 @@ class DialogueTreeExpansionService:
                             choices_mode="capped",
                         )
 
-                new_ids = _apply_connections(
+                next_ids = _apply_connections(
                     node_registry,
                     parent_id,
                     result.suggested_connections,
                     result.nodes,
                 )
                 if child_max_choices > 0:
-                    for nid in new_ids:
-                        if _parent_has_unconnected_choices(node_registry[nid]):
-                            next_frontier.append(nid)
+                    next_frontier.extend(next_ids)
 
                 if progress_callback:
                     progress_callback(round_num, index + 1, total_parents, len(node_registry))
@@ -401,6 +428,11 @@ class DialogueTreeExpansionService:
             )
             frontier = next_frontier
 
+        if ceiling_reached:
+            logger.warning(
+                "Expansion arrêtée à %s appels au modèle (plafond %s).", llm_calls, max_llm_calls
+            )
+
         dialogue_title = start_response.title or title
         document: Dict[str, Any] = ensure_document_choice_ids(
             {
@@ -409,7 +441,7 @@ class DialogueTreeExpansionService:
             }
         )
         expansion_status: ExpansionStatus = (
-            "partial" if failed_parent_details else "complete"
+            "partial" if failed_parent_details or ceiling_reached else "complete"
         )
         return TreeExpansionResult(
             document=document,

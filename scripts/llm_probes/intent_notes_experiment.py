@@ -909,7 +909,7 @@ def build_real_judge(model: str) -> JudgeFn:
         )
         verdict = variants[0]
         if not isinstance(verdict, JudgeVerdict):
-            verdict = JudgeVerdict.model_validate(verdict if isinstance(verdict, dict) else json.loads(str(verdict)))
+            raise RuntimeError(f"Réponse du juge inutilisable : {verdict}")
         return verdict, float(getattr(client, "last_call_cost", 0.0) or 0.0)
 
     return judge

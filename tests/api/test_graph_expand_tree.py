@@ -13,6 +13,7 @@ from api.dependencies import (
     get_unity_dialogue_orchestrator,
 )
 from api.main import app
+from api.routers.graph_expansion import MAX_TREE_LLM_CALLS
 from api.schemas.graph import ExpandTreeResponse
 from services.configuration_service import ConfigurationService
 from services.dialogue_tree_expansion_service import TreeExpansionResult
@@ -183,6 +184,7 @@ async def test_expand_tree_depth_1_with_mock_service(
     assert data.levels_expanded == 1
     assert data.expansion_status == "complete"
     mock_expansion.expand.assert_awaited_once()
+    assert mock_expansion.expand.await_args.kwargs["max_llm_calls"] == MAX_TREE_LLM_CALLS
 
 
 def test_expand_tree_invalid_document_returns_422(

@@ -1,7 +1,9 @@
 """Tests unitaires pour MistralClient."""
+import httpx
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 from pydantic import BaseModel
+from core.llm.errors import LLMProviderError
 from core.llm.mistral_client import MistralClient
 from core.llm.llm_client import ILLMClient
 
@@ -162,25 +164,16 @@ class TestMistralClient:
         except ImportError:
             from mistralai.models import SDKError
 
-        # Mock d'une erreur API (SDKError nécessite un raw_response)
-        mock_response = MagicMock()
-        mock_response.status_code = 503
-        mock_error = SDKError(message="Mistral API unavailable", raw_response=mock_response)
-        
+        mock_error = SDKError(message="Invalid model", raw_response=httpx.Response(400))
         mistral_client.client.chat.complete_async = AsyncMock(
             side_effect=mock_error
         )
         
-        # Appel de la méthode
-        results = await mistral_client.generate_variants(
-            prompt="Test prompt",
-            k=1,
-            response_model=None
-        )
-        
-        # Vérifications: le client doit retourner un message d'erreur clair
-        assert len(results) == 1
-        assert "Mistral API unavailable" in str(results[0])
+        with pytest.raises(LLMProviderError) as caught:
+            await mistral_client.generate_variants(prompt="Test prompt", k=1, response_model=None)
+
+        assert (caught.value.status, caught.value.retryable) == (400, False)
+        assert "Invalid model" in caught.value.provider_detail
 
     @pytest.mark.asyncio
     async def test_generate_variants_with_streaming(self, mistral_client):

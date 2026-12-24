@@ -121,13 +121,11 @@ GET /api/v1/context/locations/regions/{name}/sub-locations  # Sous-lieux d'une r
 - **Ancienne UI** : 
   - Onglet "Continuité" avec widget `PreviousDialogueSelectorWidget` (`ui/left_panel/previous_dialogue_selector_widget.py`)
   - Récupération du chemin complet d'une interaction (parents jusqu'à la racine)
-  - Méthode `ContextBuilder.set_previous_dialogue_context()` pour définir le contexte
-  - Le contexte précédent est inclus dans `build_context()` via `_format_previous_dialogue_for_context()`
-- **API REST** : ✅ Partiellement implémenté
-  - Les endpoints de génération acceptent `previous_dialogue_preview` (texte formaté) dans `BasePromptRequest`
+- **API REST** : ❌ Retiré le 2026-12-24
+  - `previous_dialogue_preview` (`BasePromptRequest`) reste accepté des vieux onglets mais il est ignoré : le texte n'atteignait jamais le modèle (section sans fiches, sautée par la sérialisation XML) et restait sur le `ContextBuilder` partagé d'une requête à l'autre. La continuité d'une scène passe par le chemin du graphe (`services/dialogue_path_context.py`)
   - Endpoint `POST /api/v1/unity-dialogues/preview` pour générer un preview texte depuis un dialogue Unity JSON
   - ⚠️ Pas d'endpoint pour récupérer le chemin complet d'une interaction (parents/enfants)
-- **Impact** : La continuité est possible via preview texte, mais pas de gestion automatique des relations parent/enfant
+- **Impact** : pas de reprise d'un autre dialogue comme contexte d'une génération
 
 **Endpoints disponibles** :
 ```
@@ -135,9 +133,6 @@ POST /api/v1/unity-dialogues/preview  # Génère un preview texte depuis un dial
 Body: { "json_content": "..." }
 Response: { "preview_text": "...", "node_count": 5 }
 ```
-
-**Champ dans les requêtes de génération** :
-- `previous_dialogue_preview: Optional[str]` dans `BasePromptRequest` (utilisé par tous les endpoints de génération)
 
 ---
 

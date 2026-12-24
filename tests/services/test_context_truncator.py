@@ -1,6 +1,39 @@
 """Tests pour le service ContextTruncator."""
+from typing import Iterator, List
+
 import pytest
-from services.context_truncator import ContextTruncator, cap_context_text_to_budget
+import tiktoken
+
+from services import context_truncator
+from services.context_truncator import (
+    ContextTruncator,
+    cap_context_text_to_budget,
+    count_tokens_in_prompt_context_element,
+)
+
+LONG_TEXT = "La Veilleuse garde le phare du détroit. " * 40
+
+
+class CountingTokenizer:
+    """Tokenizer qui retient ce qu'on lui a fait encoder."""
+
+    def __init__(self, tokens_per_text: int = 7) -> None:
+        """Chaque texte vaut ``tokens_per_text`` tokens."""
+        self.tokens_per_text = tokens_per_text
+        self.encoded: List[str] = []
+
+    def encode(self, text: str) -> List[int]:
+        """Note le texte et rend un nombre fixe de tokens."""
+        self.encoded.append(text)
+        return [0] * self.tokens_per_text
+
+
+@pytest.fixture(autouse=True)
+def empty_token_cache() -> Iterator[None]:
+    """Chaque test part d'un cache vide et n'en laisse rien."""
+    context_truncator.clear_token_count_cache()
+    yield
+    context_truncator.clear_token_count_cache()
 
 
 class TestContextTruncatorEstimateTokens:
@@ -40,3 +73,74 @@ class TestCapContextTextToBudget:
         out = cap_context_text_to_budget(words, 5)
         assert len(out) < len(words)
         assert "tronqué" in out
+
+
+class TestTokenCountCache:
+    """Un même texte n'est encodé qu'une fois : la fiche de scène revient à chaque suite d'un lot."""
+
+    def test_same_text_is_encoded_once_across_instances(self) -> None:
+        """Le compte est partagé par tous les tronqueurs d'un même tokenizer."""
+        tokenizer = CountingTokenizer()
+
+        counts = [ContextTruncator(tokenizer).count_tokens(LONG_TEXT) for _ in range(3)]
+
+        assert counts == [7, 7, 7]
+        assert tokenizer.encoded == [LONG_TEXT]
+
+    def test_each_tokenizer_keeps_its_own_counts(self) -> None:
+        """Deux tokenizers ne comptent pas pareil : le compte de l'un ne sert jamais à l'autre."""
+        small, large = CountingTokenizer(3), CountingTokenizer(90)
+
+        assert ContextTruncator(small).count_tokens(LONG_TEXT) == 3
+        assert ContextTruncator(large).count_tokens(LONG_TEXT) == 90
+        assert ContextTruncator(small).count_tokens(LONG_TEXT) == 3
+
+    def test_counts_are_those_of_the_tokenizer(self) -> None:
+        """Avec le vrai tokenizer, au premier appel comme aux suivants, demi-caractère UTF-16 compris."""
+        encoding = tiktoken.get_encoding("cl100k_base")
+        truncator = ContextTruncator()
+
+        for text in ("", "Bref.", LONG_TEXT, LONG_TEXT + "é", LONG_TEXT + "\ud800"):
+            expected = len(encoding.encode(text))
+            assert [truncator.count_tokens(text), truncator.count_tokens(text)] == [expected, expected]
+
+    def test_cache_is_bounded_and_drops_the_least_recently_used(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Une API qui tourne des semaines ne garde pas un compte par texte vu."""
+        monkeypatch.setattr(context_truncator, "_TOKEN_COUNT_CACHE_MAX", 2)
+        tokenizer = CountingTokenizer()
+        truncator = ContextTruncator(tokenizer)
+        first, second, third = (LONG_TEXT + str(i) for i in range(3))
+
+        for text in (first, second, first, third, first, second):
+            truncator.count_tokens(text)
+
+        assert tokenizer.encoded == [first, second, third, second]
+
+    def test_streamed_fragments_never_push_out_a_sheet(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Une réponse diffusée se compte morceau par morceau : ces textes courts restent hors du cache."""
+        monkeypatch.setattr(context_truncator, "_TOKEN_COUNT_CACHE_MAX", 2)
+        tokenizer = CountingTokenizer()
+        truncator = ContextTruncator(tokenizer)
+
+        truncator.count_tokens(LONG_TEXT)
+        for i in range(10):
+            truncator.count_tokens(f"mot {i}")
+        truncator.count_tokens(LONG_TEXT)
+
+        assert tokenizer.encoded.count(LONG_TEXT) == 1
+
+    def test_refused_text_is_refused_every_time(self) -> None:
+        """Un jeton spécial écrit en clair lève la même erreur au second appel."""
+        truncator = ContextTruncator()
+
+        for _ in range(2):
+            with pytest.raises(ValueError):
+                truncator.count_tokens(LONG_TEXT + "<|endoftext|>")
+
+
+def test_context_tokens_include_a_sheet_section_named_context() -> None:
+    """Une section « Contexte » de fiche devient une balise ``<context>`` dans celle du prompt."""
+    inner = f"<characters><context>Bref.</context><voice>{LONG_TEXT}</voice></characters>"
+    prompt = f"<prompt><context>{inner}</context><scene_instructions>Suite.</scene_instructions></prompt>"
+
+    assert count_tokens_in_prompt_context_element(prompt) == ContextTruncator().count_tokens(inner)

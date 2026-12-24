@@ -129,7 +129,6 @@ export interface BasePromptRequest {
   narrative_tags?: string[]
   vocabulary_config?: Record<string, string>
   include_narrative_guides?: boolean
-  previous_dialogue_preview?: string
   in_game_flags?: InGameFlag[]
   /** Aligné backend ``BasePromptRequest.llm_model_identifier`` (estimate / preview). */
   llm_model_identifier?: string

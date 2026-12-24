@@ -7,8 +7,14 @@ from pathlib import Path
 import pytest
 
 from api.utils.gdd_cache import get_gdd_cache
+from constants import FilePaths
 from services.gdd_disk_cache import compute_gdd_fingerprint
 from services.gdd_loader import GDDData, GDDLoader
+from services.gdd_notion_manifest import (
+    GddNotionManifest,
+    load_manifest,
+    save_manifest,
+)
 
 
 def _make_loader(root: Path) -> GDDLoader:
@@ -123,6 +129,25 @@ def test_disk_cache_second_load_uses_pickle(
     d2 = loader2.load_all()
     assert d2.characters == d1.characters
     assert "GDD chargé depuis le cache disque" in caplog.text
+
+
+def test_disk_cache_leaves_the_notion_manifest_intact(
+    monkeypatch: pytest.MonkeyPatch,
+    minimal_gdd_tree: Path,
+) -> None:
+    """Recharger le GDD après une synchro n'efface ni ses dates Notion ni ses empreintes."""
+    monkeypatch.setattr("services.gdd_disk_cache._disk_cache_enabled", lambda: True)
+    manifest_path = minimal_gdd_tree / FilePaths.GDD_NOTION_SYNC_MANIFEST_FILE
+    manifest = GddNotionManifest(
+        entries={"p1": "2026-12-01T00:00:00.000Z"},
+        category_digests={"personnages.json": "abc"},
+    )
+    save_manifest(manifest_path, manifest)
+
+    _make_loader(minimal_gdd_tree).load_all()
+
+    assert (manifest_path.parent / "gdd_data.pkl").is_file()
+    assert load_manifest(manifest_path) == manifest
 
 
 def test_disk_cache_invalidates_when_json_changes(
