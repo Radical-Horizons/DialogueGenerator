@@ -104,15 +104,13 @@ Components are organized by feature domain:
 ### Zustand Stores
 
 **Store Architecture:**
-- **`contextStore`**: Context/GDD element selections
-- **`generationStore`**: Dialogue generation state
+- **`templateSessionStore`**: Template applied to the open scene, A/B comparison
+- **`gddRevisionStore`**: GDD revision, bumped after a Notion sync
 - **`graphStore`**: Graph editor state
 - **`authStore`**: Authentication state
-- **`flagsStore`**: Game mechanics flags
 - **`vocabularyStore`**: Vocabulary entries
 - **`narrativeGuidesStore`**: Narrative guides
 - **`contextConfigStore`**: Context configuration
-- **`generationActionsStore`**: Action history (undo/redo)
 - **`syncStore`**: Synchronization state
 - **`commandPaletteStore`**: Command palette state
 
@@ -157,9 +155,10 @@ Components are organized by feature domain:
 ### React Router
 
 **Route Structure:**
-- `/`: Dashboard (main interface)
-- `/graph`: Graph editor
-- `/unity-dialogues`: Unity dialogue file management
+- `/scene`: Scenes (home, then Script, Graph and Play views of the open scene)
+- `/fiches`: GDD records
+- `/reglages`, `/profils`, `/aide`, `/admin`: settings, author profiles, help, administration
+- `/`, `/unity-dialogues`, `/graph-editor(/:id)`: redirections to `/scene`
 - `/usage`: Usage statistics
 
 **Navigation:**
@@ -244,7 +243,7 @@ Components are organized by feature domain:
 - **Token Storage**: Access tokens in localStorage (consider httpOnly cookies for production)
 - **XSS Protection**: React escapes by default
 - **CSRF Protection**: SameSite cookies
-- **Input Validation**: Zod schemas for form validation
+- **Input Validation**: on the server (Pydantic, Unity schema); scene fields refuse values outside the catalogues
 
 ## Development Tools
 
@@ -262,9 +261,9 @@ Components are organized by feature domain:
 
 ## Responsive UI and PWA (Epic 17)
 
-The shell adapts below **1024px** viewport width (overlay drawers instead of fixed side columns) and individual panels/toolbars adapt to **container width** via `useNarrowInlineSize` and tokens in `frontend/src/theme/responsiveChrome.ts`.
+The shell adapts below **1024px** viewport width (overlay binder and drawers) and individual panels/toolbars adapt to **container width** via `useNarrowInlineSize` and tokens in `frontend/src/theme/responsiveChrome.ts`.
 
-**Full reference**: [Responsive UI and PWA](./responsive-ui.md) — thresholds, `Dashboard` narrow mode, graph toolbar narrow/comfortable (640px), PWA manifest/workbox, tests, and pitfalls.
+**Full reference**: [Responsive UI and PWA](./responsive-ui.md) — thresholds, scene shell, graph toolbar narrow/comfortable (640px), PWA manifest/workbox, tests, and pitfalls.
 
 **Key hooks:**
 
@@ -272,7 +271,7 @@ The shell adapts below **1024px** viewport width (overlay drawers instead of fix
 |------|------|
 | `useViewportMode()` | `mobile` (&lt;768px), `tablet` (&lt;1024px), `desktop` |
 | `useNarrowInlineSize(thresholdPx)` | Container-width narrow detection (`ResizeObserver`) |
-| `useMobileShellKeyboardComfort` | Keyboard inset on narrow shell |
+| `useShellKeyboardFocusScroller` | Keeps the focused field above the software keyboard |
 
 **PWA** (story 17.5): installable via `vite-plugin-pwa`; manifest at `frontend/public/manifest.webmanifest`; service worker disabled in dev; `/api` excluded from Workbox cache. Verify with `npm run test:e2e:pwa`.
 

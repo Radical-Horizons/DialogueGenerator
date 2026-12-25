@@ -600,8 +600,6 @@ Instructions pour la suite:
                     choice_dict["influenceDelta"] = choice_content.influenceDelta
                 if choice_content.respectDelta is not None:
                     choice_dict["respectDelta"] = choice_content.respectDelta
-                if choice_content.condition:
-                    choice_dict["condition"] = choice_content.condition
                 
                 choices_list.append(choice_dict)
             

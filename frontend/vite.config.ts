@@ -23,6 +23,27 @@ const pwaManifest = JSON.parse(readFileSync(pwaManifestPath, 'utf-8')) as Record
 const devPort = Number(process.env.VITE_DEV_PORT) || 3000
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:4243'
 
+const library = (name: string, packages: string) => ({
+  name: `lib-${name}`,
+  // Sans leurs feuilles de style : à part, celle de reactflow passerait après nos règles d'`index.css`.
+  test: new RegExp(`[\\\\/]node_modules[\\\\/](?:${packages})[\\\\/].+js$`),
+  priority: 1,
+})
+/**
+ * Bibliothèques à part : elles changent rarement, une nouvelle version de l'app ne les fait pas
+ * retélécharger. Puis tout ce que le premier écran charge, en un seul fichier au lieu d'une
+ * quarantaine. Le reste se découpe seul, aux `lazyWithReload` et `lazyPage`.
+ */
+const CHUNK_GROUPS = [
+  library('react', 'react|react-dom|scheduler'),
+  library('routes', 'react-router|react-router-dom'),
+  library('donnees', 'axios|@tanstack[\\\\/][^\\\\/]+|zustand|use-sync-external-store'),
+  library('disposition', 'dagre|graphlib|lodash'),
+  // L'Accueil n'utilise que quelques fonctions de reactflow : sans `entriesAware`, il chargerait tout.
+  { ...library('graphe', 'reactflow|@reactflow[\\\\/][^\\\\/]+|d3-[a-z]+|classcat'), entriesAware: true },
+  { name: 'accueil', test: /[\\/]src[\\/]/, tags: ['$initial' as const] },
+]
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
@@ -39,9 +60,8 @@ export default defineConfig({
       manifest: pwaManifest,
       // Ne pas mettre `/api` en cache: le backend est dynamique.
       workbox: {
-        // Le bundle principal (pas de manualChunks, voir `build`) a dépassé les 2 MiB par défaut
-        // en 20.24 : au-delà, Workbox refuse de le précacher et le build échoue.
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // Pas de `maximumFileSizeToCacheInBytes` : au-delà des 2 MiB par défaut, le build échoue, et
+        // c'est voulu. Un fichier de cette taille veut dire qu'un écran n'est plus différé.
         // Les polices en plus du défaut, sauf les alphabets que l'app n'affiche pas.
         globPatterns: ['**/*.{js,wasm,css,html}', '**/*-{latin,symbols2}-*.woff2'],
         navigateFallbackDenylist: [/^\/api(?:\/|$)/],
@@ -194,9 +214,7 @@ export default defineConfig({
         pure_funcs: ['console.log', 'console.debug', 'console.info'],
       },
     },
-    // Code-splitting automatique par Vite (plus fiable que manualChunks)
-    // Laisser Vite gérer automatiquement pour éviter les problèmes d'ordre de chargement
-    // Le warning sur la taille des chunks est acceptable (< 500 KB après minification)
+    rolldownOptions: { output: { codeSplitting: { groups: CHUNK_GROUPS } } },
   },
   // Optimisation pour le développement
   optimizeDeps: {

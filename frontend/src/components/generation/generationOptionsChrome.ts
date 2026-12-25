@@ -7,7 +7,6 @@ import { theme } from '../../theme'
 import {
   redesignAccent,
   redesignControl,
-  redesignFont,
   redesignRadius,
   redesignText,
 } from '../../theme/redesignTokens'
@@ -19,14 +18,6 @@ export const STATUS_LABELS: Record<GenerationOptionSlot['status'], string> = {
   completed: 'PRÊTE',
   error: 'ERREUR',
   cancelled: 'ANNULÉE',
-}
-
-/**
- * Une interruption n'est pas un échec : le texte déjà streamé doit rester lisible,
- * contrairement à une vraie erreur de génération qui remplace le résultat.
- */
-export function isInterruptionNotice(message: string): boolean {
-  return message.includes('Interruption') || message.includes('interrompue')
 }
 
 export function statusColor(status: GenerationOptionSlot['status'], kept: boolean): string {
@@ -54,13 +45,6 @@ export const ghostButtonStyle: CSSProperties = {
   fontSize: '12.5px',
   whiteSpace: 'nowrap',
   flexShrink: 0,
-}
-
-export const monoLabelStyle: CSSProperties = {
-  fontFamily: redesignFont.mono,
-  fontSize: '10px',
-  letterSpacing: '0.12em',
-  color: redesignText.label,
 }
 
 /** Bouton plein « Garder » : l'action primaire de l'option retenue (jamais l'accent `base`). */

@@ -4,9 +4,9 @@
  */
 import apiClient from './client'
 import { API_TIMEOUTS } from '../constants'
+import { ACCESS_TOKEN_KEY } from '../utils/accessToken'
+import { safeStorage } from '../utils/safeStorage'
 import type {
-  DialoguePreviewRequest,
-  DialoguePreviewResponse,
   DocumentGetResponse,
   PutDocumentRequest,
   PutDocumentResponse,
@@ -63,7 +63,7 @@ export async function putKeepalive<T>(path: string, body: unknown): Promise<T | 
   if (keepaliveBytesInFlight + size > KEEPALIVE_BODY_MAX_BYTES) return null
   keepaliveBytesInFlight += size
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  const token = localStorage.getItem('access_token')
+  const token = safeStorage.getItem(ACCESS_TOKEN_KEY)
   if (token) headers.Authorization = `Bearer ${token}`
   let response: Response
   try {
@@ -141,22 +141,6 @@ export async function putLayout(
 ): Promise<PutLayoutResponse> {
   const response = await apiClient.put<PutLayoutResponse>(
     `/api/v1/documents/${encodeURIComponent(documentId)}/layout`,
-    body,
-    { timeout: API_TIMEOUTS.DOCUMENT_IO }
-  )
-  return response.data
-}
-
-/**
- * Preview visibilité pour un état simulé (Story 9.4).
- * POST /api/v1/documents/{id}/preview
- */
-export async function postDocumentPreview(
-  documentId: string,
-  body: DialoguePreviewRequest
-): Promise<DialoguePreviewResponse> {
-  const response = await apiClient.post<DialoguePreviewResponse>(
-    `/api/v1/documents/${encodeURIComponent(documentId)}/preview`,
     body,
     { timeout: API_TIMEOUTS.DOCUMENT_IO }
   )

@@ -4,11 +4,11 @@
  * `<select>` natifs sous un habillage de bouton : clavier et tactile du système. Une ligne de
  * 48 px au bureau ; au téléphone la barre passe à la ligne et chaque cible fait 44 px.
  * Lot C : le menu Collection porte aussi, hors invité, « Nouvelle collection… » et, sur la
- * collection filtrée, « Modifier « X »… » et « Supprimer « X »… » (fenêtres de `CollectionManager`).
+ * collection filtrée, « Modifier « X »… » et « Supprimer « X »… » (fenêtres de `CollectionDialogs`).
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CollectionWritePayload, DialogueCollection } from '../../../api/collections'
-import { CollectionDeleteDialog, CollectionFormDialog } from '../../unityDialogues/CollectionManager'
+import { CollectionDeleteDialog, CollectionFormDialog } from '../../unityDialogues/CollectionDialogs'
 import { DIALOGUE_DATE_PERIOD_LABELS, type DialogueDatePeriod } from '../../../utils/dialogueListFilters'
 import { lastInteractionWasKeyboard } from '../../../utils/inputModality'
 import {

@@ -3,7 +3,7 @@
  */
 import { useCallback, useMemo, useState } from 'react'
 import { useGraphStore } from '../../store/graphStore'
-import { useGenerationStore } from '../../store/generationStore'
+import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { openSceneContext } from '../../store/slices/sceneSlice'
 import { theme } from '../../theme'
 import * as graphAPI from '../../api/graph'
@@ -32,7 +32,7 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
     return openSceneContext({ scene, nodes, edges, selectedNodeId })
   }, [scene, nodes, edges, selectedNodeId])
   const contextSelections = sceneContext.contextSelections
-  const overlay = useGenerationStore((s) => s.contextDroppingRulesOverlay)
+  const overlay = useTemplateSessionStore((s) => s.contextDroppingRulesOverlay)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

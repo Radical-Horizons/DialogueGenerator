@@ -101,7 +101,7 @@ voir `docs/design/refonte-scene/README.md` § 13. Reste :
 |---|---|
 | ~~1c, 2a, 2c, 2d~~ | retirés en 20.11 lot D (fiche de scène, emplacement à écrire `components/scene/slot/`) |
 | **2b** comparaison | `OptionsCompareDialog` (vue côte à côte des options d'une réplique, 20.11 lot C) |
-| **2e** graphe | `uiLayoutStore.inspectorTab`, `GraphInspector`, `GraphInspectorNodeSummary` (section Graphe de `/`) |
+| **2e** graphe | retiré : la vue Graphe de la scène (cartes de texte, `components/graph/`) |
 
 ## Pièges rencontrés — ne pas les refaire
 
@@ -120,9 +120,9 @@ voir `docs/design/refonte-scene/README.md` § 13. Reste :
   génération. (Garde d'origine `GenerationInputTabs.test.tsx`, retirée avec la page en 20.11 lot D.)
 - **Jamais un `set` Zustand par delta SSE.** `EventSource` livre tous les messages d'une
   lecture réseau dans la même tâche, et chaque `set` y déclenche un rendu synchrone des
-  abonnés sans sélecteur, dont `Dashboard`. Dès que le rendu dépasse l'intervalle entre
+  abonnés sans sélecteur. Dès que le rendu dépasse l'intervalle entre
   deltas, plus aucune image : mesuré sur le build de prod (novembre 2026), 247 deltas à
-  25 ms, tâche unique de 9 s, zéro texte peint. L'emplacement à écrire coalesce brouillon et trace à l'image (`writeSlotStore`, `requestAnimationFrame`) ; `createChunkCoalescer` n'a plus d'importeur depuis 20.11 lot D.
+  25 ms, tâche unique de 9 s, zéro texte peint. L'emplacement à écrire coalesce brouillon et trace à l'image (`writeSlotStore`, `requestAnimationFrame`).
 - **`hidden` ne masque pas un élément qui porte un `display` inline.** La règle UA
   `[hidden] { display: none }` perd en spécificité. Calculer le `display`.
 - **`useNarrowInlineSize` : le `ResizeObserver` vit dans un effet**, pas dans la

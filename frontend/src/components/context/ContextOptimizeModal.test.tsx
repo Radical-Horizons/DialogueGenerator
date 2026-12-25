@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import { ContextOptimizeModal } from './ContextOptimizeModal'
-import { useContextStore } from '../../store/contextStore'
+import { ContextOptimizeModal, type ContextOptimizeSource } from './ContextOptimizeModal'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import type { OptimizeContextResponse, ContextSelection } from '../../types/api'
 
@@ -56,16 +55,26 @@ vi.mock('../../api/context', async (importOriginal) => {
   }
 })
 
-vi.mock('../../utils/buildContextOptimizeRequest', () => ({
-  buildOptimizeContextRequest: vi.fn(() => ({ user_instructions: ' ', choices_mode: 'free' })),
-}))
-
 describe('ContextOptimizeModal', () => {
+  const apply = vi.fn()
+  const restore = vi.fn()
+  const source: ContextOptimizeSource = {
+    selections: emptySel,
+    maxTokens: 10_000,
+    buildRequest: () => ({
+      user_instructions: ' ',
+      context_selections: emptySel,
+      max_context_tokens: 10_000,
+      choices_mode: 'free',
+    }),
+    apply,
+    snapshot: () => restore,
+  }
+
   beforeEach(() => {
+    vi.clearAllMocks()
     optimizeContextSelectionMock.mockImplementation(() => Promise.resolve(mockResponse))
-    useContextStore.setState({ selections: emptySel })
     useContextConfigStore.setState({
-      contextTokenBudgetMax: 10_000,
       contextOptimizationPinnedKeys: [],
       contextOptimizationStrategy: 'conservative',
       contextOptimizationProxyThreshold: 50,
@@ -75,7 +84,7 @@ describe('ContextOptimizeModal', () => {
   it('charge la proposition et applique la sélection sur Accepter', async () => {
     const onClose = vi.fn()
     const onApplied = vi.fn()
-    render(<ContextOptimizeModal open onClose={onClose} onApplied={onApplied} />)
+    render(<ContextOptimizeModal open source={source} onClose={onClose} onApplied={onApplied} />)
 
     await waitFor(() => {
       expect(screen.getByText(/Accepter/i)).toBeInTheDocument()
@@ -85,15 +94,12 @@ describe('ContextOptimizeModal', () => {
 
     await waitFor(() => {
       expect(onApplied).toHaveBeenCalled()
-      const sel = useContextStore.getState().selections
-      expect(sel.characters_excerpt).toContain('A')
-      expect(sel.characters_full).not.toContain('A')
     })
+    expect(apply).toHaveBeenCalledWith(mockResponse.proposed_context_selections)
+    expect(restore).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByText(/Annuler \(restaurer la sélection\)/i))
-    await waitFor(() => {
-      expect(useContextStore.getState().selections.characters_full).toContain('A')
-    })
+    expect(restore).toHaveBeenCalledTimes(1)
     expect(onClose).toHaveBeenCalled()
   })
 
@@ -105,7 +111,7 @@ describe('ContextOptimizeModal', () => {
       no_op: false,
     }
     optimizeContextSelectionMock.mockImplementation(() => Promise.resolve(overBudget))
-    render(<ContextOptimizeModal open onClose={vi.fn()} onApplied={vi.fn()} />)
+    render(<ContextOptimizeModal open source={source} onClose={vi.fn()} onApplied={vi.fn()} />)
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeInTheDocument()
@@ -115,7 +121,7 @@ describe('ContextOptimizeModal', () => {
   })
 
   it('ajoute une épingle depuis un sélecteur de fiches actives', async () => {
-    render(<ContextOptimizeModal open onClose={vi.fn()} onApplied={vi.fn()} />)
+    render(<ContextOptimizeModal open source={source} onClose={vi.fn()} onApplied={vi.fn()} />)
 
     await waitFor(() => {
       expect(screen.getByText(/Choisir une fiche active/i)).toBeInTheDocument()

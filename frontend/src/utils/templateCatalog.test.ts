@@ -127,6 +127,61 @@ describe('filterCatalog', () => {
     expect(filterCatalog(items, { context: 'char-inconnu' })).toEqual([])
   })
 
+  it('filtre « Général » sur un template sans catégorie', () => {
+    const [sansCategorie] = buildTemplateCatalog([template({ id: 'sans', category: '  ' })])
+    expect(cle(filterCatalog([sansCategorie, ...items], { category: 'général' }))).toEqual(['sans'])
+  })
+
+  const configuration = template().configuration
+  const contextSelections = {
+    characters_full: [],
+    characters_excerpt: [],
+    locations_full: [],
+    locations_excerpt: [],
+    items_full: [],
+    items_excerpt: [],
+    species_full: [],
+    species_excerpt: [],
+    communities_full: [],
+    communities_excerpt: [],
+    dialogues_examples: [],
+    narrative_structures: [],
+    chapters: [],
+    scenes: [],
+  }
+
+  it.each([
+    ['la région', { region: 'Uresair' }, 'uresair'],
+    ['le sous-lieu', { subLocation: 'atelier-voknir' }, 'atelier'],
+    ['la région choisie', { selectedRegion: 'Daïlon' }, 'Daïlon'],
+    ['un sous-lieu choisi', { selectedSubLocations: ['sub-1'] }, 'sub-1'],
+    [
+      'une fiche liée',
+      { contextSelections: { ...contextSelections, items_full: ['item-relique'] } },
+      'relique',
+    ],
+    [
+      'un protagoniste des anciens templates',
+      {
+        contextSelections: {
+          ...contextSelections,
+          scene_protagonists: { personnage_a: 'Uresaïr', personnage_b: 'Valkazer' },
+        },
+      },
+      'Valkazer',
+    ],
+    [
+      'un lieu des anciens templates',
+      { contextSelections: { ...contextSelections, scene_location: { sous_lieu: 'Atelier de Voknir' } } },
+      'Atelier de',
+    ],
+  ])('le filtre contexte lit %s', (_libelle, extra, context) => {
+    const avec = buildTemplateCatalog([
+      template({ id: 'avec', configuration: { ...configuration, ...extra } }),
+    ])
+    expect(cle(filterCatalog([...avec, ...items], { context }))).toEqual(['avec'])
+  })
+
   it('combine statut et nom', () => {
     expect(cle(filterCatalog(items, { visibility: 'private', name: 'confrontation' }))).toEqual([
       'mien-brouillon',

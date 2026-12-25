@@ -1,6 +1,6 @@
 /* DialogueCostBreakdown — Story 1.12 / FR73, charte refonte 2026.
-   Rendu nu : ni fond, ni cadre, ni rayon — le composant vit dans l'inspecteur du graphe,
-   la modale de coûts et le panneau de métadonnées, qui portent déjà leur surface.
+   Rendu nu : ni fond, ni cadre, ni rayon — le composant vit dans la modale de coûts et le
+   panneau de métadonnées, qui portent déjà leur surface.
    Chiffres en mono, séparations par filets, statuts en pastille 6px + libellé mono. */
 
 .dcb {

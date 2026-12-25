@@ -102,24 +102,6 @@ export async function getNarrativeGuides(): Promise<NarrativeGuideResponse> {
 }
 
 /**
- * Récupère uniquement les règles extraites des guides.
- */
-export async function getExtractedRules(): Promise<{
-  ton: string[]
-  structure: string[]
-  interdits: string[]
-  principes: string[]
-}> {
-  const response = await apiClient.get<{
-    ton: string[]
-    structure: string[]
-    interdits: string[]
-    principes: string[]
-  }>('/api/narrative-guides/rules')
-  return response.data
-}
-
-/**
  * Synchronise les guides narratifs depuis Notion.
  */
 export async function syncNarrativeGuides(): Promise<NarrativeGuidesSyncResponse> {
@@ -128,4 +110,3 @@ export async function syncNarrativeGuides(): Promise<NarrativeGuidesSyncResponse
   )
   return response.data
 }
-

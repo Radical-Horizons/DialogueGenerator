@@ -2,10 +2,7 @@
 import type { CSSProperties } from 'react'
 import { redesignControl, redesignText } from '../../../theme/redesignTokens'
 
-/** Cible tactile sous 1024 px (README § 11). */
-export const SCENE_TOUCH_TARGET_PX = 44
-/** Écart minimal entre deux cibles tactiles voisines (story 20.18 lot B, Epic 18.10). */
-export const SCENE_TOUCH_TARGET_GAP_PX = 8
+export { SCENE_TOUCH_TARGET_GAP_PX, SCENE_TOUCH_TARGET_PX } from '../../../constants'
 
 export const binderIconButtonStyle = (size: number): CSSProperties => ({
   width: size,

@@ -21,8 +21,6 @@ export interface TemplateCreatorModalProps {
   snapshot: TemplateConfiguration | null
   /** Fermeture (Annuler ou overlay). */
   onClose: () => void
-  /** Appelé après un POST 201, avant la fermeture (ex. reset des filtres). */
-  onCreated?: () => void
 }
 
 function uniqueCount(values: string[] | undefined): number {
@@ -33,7 +31,6 @@ export const TemplateCreatorModal: React.FC<TemplateCreatorModalProps> = ({
   isOpen,
   snapshot,
   onClose,
-  onCreated,
 }) => {
   const isNarrow = useTemplatesNarrow()
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable
@@ -130,7 +127,6 @@ export const TemplateCreatorModal: React.FC<TemplateCreatorModalProps> = ({
       } else {
         toast('Template créé avec succès', 'success')
       }
-      onCreated?.()
       onClose()
     } catch (error) {
       const message =

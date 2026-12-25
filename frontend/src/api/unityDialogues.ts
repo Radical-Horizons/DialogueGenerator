@@ -60,7 +60,3 @@ export async function getUnitySchemaReference(): Promise<UnitySchemaReferenceRes
   )
   return response.data
 }
-
-
-
-

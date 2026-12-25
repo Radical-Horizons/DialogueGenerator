@@ -1,5 +1,5 @@
 /**
- * Morceaux communs des tiroirs de conversation (board `Discussion`) : cadre, en-tête, verrou,
+ * Morceaux communs des tiroirs de conversation (board `Discussion`) : en-tête, verrou,
  * messages (puces SOURCES), état du tour et champ. La Discussion d'une réplique (story 20.21) et
  * « Demander » (story 20.22) les partagent ; chacune garde son store et sa logique.
  */
@@ -16,60 +16,14 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
-import { CONTEXT_DRAWER_WIDTH, DRAWER_SHADOW, monoCaps } from '../shell/contextDrawerStyles'
+import { monoCaps } from '../shell/contextDrawerStyles'
 import { DISCUSSION_LABELS as L, RAISED, dollarsLabel, messageTimeLabel } from './discussionLabels'
 import { useModelLabel } from './useModelLabel'
 import { theme } from '../../../theme'
 
-const PULSE = 'dg-discussion-pulse'
+export { DrawerFrame } from '../shell/DrawerFrame'
 
-export function DrawerFrame({
-  panelRef,
-  id,
-  label,
-  testId,
-  children,
-}: {
-  panelRef: RefObject<HTMLElement>
-  id: string
-  label: string
-  testId: string
-  children: ReactNode
-}) {
-  return (
-    <aside
-      ref={panelRef}
-      id={id}
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      aria-keyshortcuts="Escape"
-      tabIndex={-1}
-      data-testid={testId}
-      style={{
-        position: 'fixed',
-        top: 48,
-        right: 0,
-        bottom: 28,
-        width: CONTEXT_DRAWER_WIDTH,
-        maxWidth: '100vw',
-        zIndex: 900,
-        boxSizing: 'border-box',
-        background: redesignSurface.node,
-        borderLeft: `1px solid ${redesignHairline.strong}`,
-        boxShadow: DRAWER_SHADOW,
-        display: 'flex',
-        flexDirection: 'column',
-        color: redesignText.body,
-        fontFamily: redesignFont.sans,
-        outline: 'none',
-      }}
-    >
-      <style>{`@keyframes ${PULSE} { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } } .${PULSE} { animation: ${PULSE} 1.2s ease-out infinite } @media (prefers-reduced-motion: reduce) { .${PULSE} { animation: none } }`}</style>
-      {children}
-    </aside>
-  )
-}
+const PULSE = 'dg-discussion-pulse'
 
 export function DrawerHeader({
   kind,
@@ -391,6 +345,7 @@ export function TurnStatus({
           data-testid={`${testIdPrefix}-pending`}
           style={{ margin: '-14px 20px 20px', display: 'flex', alignItems: 'center', gap: 9, ...monoCaps(10, '0.06em', redesignText.body) }}
         >
+          <style>{`@keyframes ${PULSE} { 0%, 100% { opacity: 1 } 50% { opacity: 0.25 } } .${PULSE} { animation: ${PULSE} 1.2s ease-out infinite } @media (prefers-reduced-motion: reduce) { .${PULSE} { animation: none } }`}</style>
           <span aria-hidden="true" className={PULSE} style={{ width: 6, height: 6, borderRadius: 99, background: redesignAccent.base }} />
           {L.answering(modelLabel)}
         </div>

@@ -1,18 +1,12 @@
-/** Bouton de recentrage sur le nœud sélectionné (Story 17.9) — entrée texte « Nœud » en confort (2e). */
+/** « Nœud » de la barre du graphe : recentre la vue sur le nœud sélectionné. */
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
 
 export function GraphToolbarFocusNodeButton({
-  isNarrowToolbar,
-  chromeStyles,
   selectedNodeId,
   hasActiveDialogue,
-}: Pick<
-  GraphToolbarToolsRowProps,
-  'isNarrowToolbar' | 'chromeStyles' | 'selectedNodeId' | 'hasActiveDialogue'
->) {
-  const { graphChromeTouch, graphChromeTouchNarrow } = chromeStyles
+}: Pick<GraphToolbarToolsRowProps, 'selectedNodeId' | 'hasActiveDialogue'>) {
   const disabled = !selectedNodeId || !hasActiveDialogue
 
   return (
@@ -25,15 +19,11 @@ export function GraphToolbarFocusNodeButton({
           useGraphViewStore.getState().focusNode(selectedNodeId)
         }
       }}
-      style={graphToolbarTextEntryStyle({
-        touch: isNarrowToolbar ? graphChromeTouchNarrow : graphChromeTouch,
-        disabled,
-      })}
+      style={graphToolbarTextEntryStyle({ disabled })}
       title="Recentrer sur le nœud sélectionné (double-clic sur un nœud)"
       aria-label="Recentrer sur le nœud sélectionné"
     >
-      {isNarrowToolbar && <span aria-hidden>◎</span>}
-      <span>Nœud</span>
+      Nœud
     </button>
   )
 }

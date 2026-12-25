@@ -5,33 +5,25 @@
  * catalogue en mode gestion. Sous 1024 px, les colonnes s'empilent. Invité : tout se lit,
  * rien ne s'écrit, la barre d'état le dit.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
-import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useAppPageSize } from '../../hooks/useAppPageSize'
 import { useNewScene } from '../../hooks/useNewScene'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { useAuthStore } from '../../store/authStore'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import { useTemplateStore } from '../../store/templateStore'
-import { redesignAccent, redesignFont, redesignState, redesignSurface, redesignText } from '../../theme/redesignTokens'
-import { AccountMenu } from '../layout/AccountMenu'
+import { redesignText } from '../../theme/redesignTokens'
+import { AppPageSaveState, AppPageShell, AppPageTitle } from '../layout/AppPageShell'
 import { FICHES_PATH } from '../fiches/gddFichesModel'
-import { SCENE_PATH } from '../scene/shell/sceneRoute'
-import { SceneSearchButton } from '../scene/shell/SceneHeader'
-import { ScenePalette } from '../scene/palette/ScenePalette'
-import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
-import { settingsHref, settingsSaveLabel, type SettingsSaveState } from '../settings/settingsModel'
-import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
+import { settingsHref, type SettingsSaveState } from '../settings/settingsModel'
 import { ProfilesSectionsColumn } from './ProfilesSectionsColumn'
 import { TemplatesSection } from './TemplatesSection'
 import { VoicesSection } from './VoicesSection'
 import { PROFILES_SECTION_PARAM, profilesHref, resolveProfilesSection } from './profilesModel'
-
-export const PROFILES_WIDE_QUERY = '(min-width: 1024px)'
-export const PROFILES_COMPACT_QUERY = '(max-width: 767px)'
 
 const SECTION_INTRO = {
   voix: "Une voix décrit la manière d'écrire d'une scène. La fiche de scène en choisit une ; son texte part avec chaque génération.",
@@ -39,11 +31,9 @@ const SECTION_INTRO = {
 } as const
 
 export function ProfilesPage() {
-  const envelopeRef = useRef<HTMLDivElement>(null)
   const [searchParams] = useSearchParams()
   const section = resolveProfilesSection(searchParams.get(PROFILES_SECTION_PARAM))
-  const stacked = !useMediaQuery(PROFILES_WIDE_QUERY)
-  const compact = useMediaQuery(PROFILES_COMPACT_QUERY)
+  const { stacked, compact } = useAppPageSize()
   const navigate = useNavigate()
   const { canCreate, createNewScene } = useNewScene()
   const isGuest = useAuthStore(selectIsGuest)
@@ -102,154 +92,37 @@ export function ProfilesPage() {
   }, [section.id])
 
   return (
-    <div
-      data-testid="profiles-page"
-      style={{
-        height: stacked ? 'auto' : '100vh',
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: stacked ? 'visible' : 'hidden',
-        overflowX: 'hidden',
-        background: redesignSurface.base,
-        color: redesignText.body,
-        fontFamily: redesignFont.sans,
-      }}
-    >
-      {/* Tout sauf le tiroir Demander : `inert` tant qu'il est ouvert (`useModalDrawer`). */}
-      <div ref={envelopeRef} style={{ display: 'contents' }}>
-      <header
-        style={{
-          height: 48,
-          flex: 'none',
-          boxSizing: 'border-box',
-          display: 'grid',
-          gridTemplateColumns: compact ? 'minmax(0, 1fr) auto auto' : 'minmax(0, 1fr) minmax(0, 380px) minmax(0, 1fr)',
-          alignItems: 'center',
-          gap: compact ? 9 : 20,
-          padding: stacked ? '0 14px' : '0 20px',
-          borderBottom: settingsHairline,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, minWidth: 0, overflow: 'hidden' }}>
-          {!stacked && (
-            <Link
-              to={SCENE_PATH}
-              style={{
-                fontFamily: redesignFont.serif,
-                fontSize: '19px',
-                lineHeight: 1,
-                color: redesignText.strong,
-                whiteSpace: 'nowrap',
-                textDecoration: 'none',
-              }}
-            >
-              Dialogue<span style={{ fontStyle: 'italic', color: redesignAccent.base }}>Generator</span>
-            </Link>
-          )}
-          <nav aria-label="Fil d'Ariane" style={{ display: 'flex', alignItems: 'baseline', gap: 9, minWidth: 0 }}>
-            <Link to={profilesHref()} style={{ ...settingsMonoLabel, letterSpacing: '0.1em', whiteSpace: 'nowrap', textDecoration: 'none' }}>
-              PROFILS D'AUTEUR
-            </Link>
-            <span aria-hidden="true" style={{ color: redesignText.label }}>
-              /
-            </span>
-            <span
-              aria-current="page"
-              data-testid="profiles-breadcrumb-section"
-              style={{ fontSize: '13px', color: redesignText.strong, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-            >
-              {section.label}
-            </span>
-          </nav>
-        </div>
-        <SceneSearchButton compact={compact} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <AccountMenu variant="scene" />
-        </div>
-      </header>
-
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: stacked ? 'column' : 'row' }}>
+    <AppPageShell
+      testId="profiles-page"
+      stacked={stacked}
+      compact={compact}
+      home={{ label: "PROFILS D'AUTEUR", to: profilesHref() }}
+      sectionLabel={section.label}
+      sectionTestId="profiles-breadcrumb-section"
+      column={
         <ProfilesSectionsColumn currentId={section.id} subtitles={subtitles} stacked={stacked} showAccountLinks={!isGuest} />
-        <main
-          aria-label={section.label}
-          style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: stacked ? 'visible' : 'auto', padding: stacked ? '20px 16px 0' : '26px 40px 0' }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 14 }}>
-            <h1
-              style={{
-                margin: 0,
-                fontFamily: redesignFont.serif,
-                fontWeight: 400,
-                fontSize: compact ? '28px' : '34px',
-                lineHeight: 1,
-                color: redesignText.strong,
-              }}
-            >
-              {section.label}
-            </h1>
-            <span style={{ fontSize: '13px', lineHeight: 1.5, color: redesignText.secondary }}>
-              {SECTION_INTRO[section.id]}
-              {!isGuest && ' Tout s’enregistre seul.'}
-            </span>
-          </div>
-          {section.id === 'voix' && (
-            <VoicesSection readOnly={isGuest} stacked={stacked} onSaveStateChange={onSaveStateChange} />
-          )}
-          {section.id === 'templates' && <TemplatesSection narrow={compact} />}
-        </main>
-      </div>
-
-      <footer
-        aria-label="État"
-        style={{
-          minHeight: 28,
-          flex: 'none',
-          boxSizing: 'border-box',
-          display: 'flex',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '5px 20px',
-          padding: '0 20px',
-          borderTop: settingsHairline,
-          fontFamily: redesignFont.mono,
-          fontSize: '10.5px',
-          letterSpacing: '0.05em',
-          color: redesignText.muted,
-        }}
-      >
-        {isGuest ? (
+      }
+      status={
+        isGuest ? (
           <span data-testid="profiles-guest-state">LECTURE SEULE · INVITÉ</span>
         ) : (
-          <span role="status" data-testid="profiles-save-state" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            <span
-              aria-hidden="true"
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: 99,
-                background:
-                  saveState.status === 'error'
-                    ? redesignState.error
-                    : saveState.status === 'saving'
-                      ? redesignAccent.base
-                      : redesignState.ok,
-              }}
-            />
-            {settingsSaveLabel(saveState)}
-          </span>
-        )}
-        <span style={{ flex: 1 }} />
-        <Link
-          to={settingsHref('raccourcis')}
-          style={{ color: redesignText.muted, textDecoration: 'none', minHeight: 24, display: 'flex', alignItems: 'center' }}
-        >
-          ? RACCOURCIS
-        </Link>
-      </footer>
+          <AppPageSaveState state={saveState} testId="profiles-save-state" />
+        )
+      }
+      commands={paletteCommands}
+      askScreen="profils"
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 14 }}>
+        <AppPageTitle compact={compact}>{section.label}</AppPageTitle>
+        <span style={{ fontSize: '13px', lineHeight: 1.5, color: redesignText.secondary }}>
+          {SECTION_INTRO[section.id]}
+          {!isGuest && ' Tout s’enregistre seul.'}
+        </span>
       </div>
-      <ScenePalette openSceneId={null} commands={paletteCommands} askScreen="profils" />
-      <AskDrawerHost inertRootRef={envelopeRef} />
-    </div>
+      {section.id === 'voix' && (
+        <VoicesSection readOnly={isGuest} stacked={stacked} onSaveStateChange={onSaveStateChange} />
+      )}
+      {section.id === 'templates' && <TemplatesSection narrow={compact} />}
+    </AppPageShell>
   )
 }

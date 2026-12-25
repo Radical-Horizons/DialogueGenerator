@@ -69,7 +69,7 @@ Désir Principal: ...
 
 ### Tests existants
 
-- `frontend/src/hooks/usePromptPreview.test.ts` : Tests unitaires du parser avec données mockées
+- `frontend/src/utils/promptSections.test.ts` : Tests unitaires du parser avec données mockées
 
 ## Recommandations
 

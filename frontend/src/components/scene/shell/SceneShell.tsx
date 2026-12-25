@@ -24,23 +24,18 @@ import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { playingAt } from '../../../store/playStore'
-import { useUiLayoutStore, SECTION_URL_PARAM } from '../../../store/uiLayoutStore'
 import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts'
 import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import type { UnityDialogueMetadata } from '../../../types/api'
-import { GraphEditor } from '../../graph/GraphEditor'
 import { ScenePalette } from '../palette/ScenePalette'
 import { openScenePaletteUnlessSelection } from '../palette/paletteCommands'
 import type { PaletteCommand } from '../../../store/commandPaletteStore'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { profilesHref } from '../../profiles/profilesModel'
 import { useOpenSettings } from '../../../hooks/useOpenSettings'
-import { SceneSheetBar } from '../SceneSheetBar'
 import { SceneBinder } from './SceneBinder'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
-import { SceneContextDrawer } from './SceneContextDrawer'
-import { SceneLotDrawer } from '../lot/SceneLotDrawer'
 import { LOT_LABELS } from '../lot/sceneLotModel'
 import { useLotAnchor, useLotPendingCount, useOpenSceneLot } from '../lot/useSceneLot'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
@@ -53,22 +48,30 @@ import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
 import { DrawerErrorBoundary, ViewErrorBoundary } from '../../shared/AppErrorBoundary'
 import { SceneLoading } from './SceneLoading'
+import {
+  DiscussionDrawer,
+  GraphEditor,
+  PlayView,
+  preloadScene,
+  preloadSceneExtras,
+  SceneContextDrawer,
+  SceneLotDrawer,
+  SceneLotReview,
+  SceneSheetBar,
+  SceneVersionsDrawer,
+  ScriptView,
+  VersionsDrawer,
+} from './sceneParts'
 import { SceneReadOnlyNote } from './SceneReadOnlyNote'
 import { UnplacedTexts } from '../slot/UnplacedTexts'
 import { SceneFicheStatusChecker } from './SceneFicheStatusChecker'
 import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
-import { ScriptView } from '../script/ScriptView'
-import { SceneLotReview } from '../lot/SceneLotReview'
-import { PlayView } from '../play/PlayView'
 import { readScriptPath, useScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
-import { DiscussionDrawer } from '../discussion/DiscussionDrawer'
 import { AskDrawerHost } from '../discussion/AskDrawerHost'
-import { SceneVersionsDrawer } from '../versions/SceneVersionsDrawer'
-import { VersionsDrawer } from '../versions/VersionsDrawer'
-import { RenameMechanicHost } from '../mechanics/RenameMechanicWindow'
+import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
 import { VERSIONS_LABELS } from '../versions/versionsLabels'
 import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import { useAskStore } from '../../../store/askStore'
@@ -78,6 +81,7 @@ import { openDiscussion, useDiscussionAccess } from '../discussion/discussionAcc
 import { readNodes, resolveScriptPath, scriptNodeTitle, shortestScriptPaths } from '../../../utils/scriptPath'
 import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
+import { useBinderRefreshAfterSave } from './useBinderRefreshAfterSave'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
@@ -92,6 +96,7 @@ import {
   type SceneView,
 } from './sceneRoute'
 import { focusIsInTextEntry } from '../../../utils/keyboardTargets'
+import { whenIdle } from '../../../utils/whenIdle'
 import { useSceneStatusPopoverStore } from '../../../store/sceneStatusPopoverStore'
 
 export { SCENE_BINDER_QUERY_KEY }
@@ -244,10 +249,7 @@ export function SceneShell() {
   }, [queryClient])
 
   // Chaque enregistrement automatique change le nombre de répliques et l'ordre du classeur.
-  const documentSaved = useGraphViewStore((s) => s.documentSaved)
-  useEffect(() => {
-    if (documentSaved) refreshBinder()
-  }, [documentSaved, refreshBinder])
+  useBinderRefreshAfterSave(sceneId, refreshBinder)
 
   const leaveDeletedScene = useCallback(() => {
     refreshBinder()
@@ -584,16 +586,6 @@ export function SceneShell() {
   }, [])
 
   const replyCount = typeof currentEntry?.reply_count === 'number' ? currentEntry.reply_count : null
-  const sceneFilename = currentEntry?.filename ?? (sceneId ? `${sceneId}.json` : null)
-  const editHref = sceneFilename
-    ? `/?${SECTION_URL_PARAM}=edition&dialogue=${encodeURIComponent(sceneFilename)}`
-    : `/?${SECTION_URL_PARAM}=edition`
-  // ÉDITER (section Éditer de `/`) : seulement avec le réglage « Ancien éditeur » (story 20.15).
-  const legacyEditor = useUiLayoutStore((s) => s.legacyInspector)
-  const openEdit = useCallback(() => {
-    useUiLayoutStore.getState().setCenterPanelTab('edition')
-    navigate(editHref)
-  }, [navigate, editHref])
 
   const newScene = useNewScene()
   // Un échec de création ne survit ni à un changement de scène ni à la sortie de l'enveloppe.
@@ -632,6 +624,15 @@ export function SceneShell() {
 
   const sceneOpen = canOpenScene && storeHoldsScene
   sceneOpenRef.current = sceneOpen
+  // Adresse d'une scène : ses morceaux partent sans attendre la liste. Accueil : une fois affiché, au repos.
+  const homeReady = !sceneId && !scenesQuery.isLoading
+  useEffect(() => {
+    if (sceneId) void preloadScene()
+    else if (homeReady) return whenIdle(() => void preloadScene())
+  }, [sceneId, homeReady])
+  useEffect(() => {
+    if (sceneOpen) return whenIdle(() => void preloadSceneExtras())
+  }, [sceneOpen])
   useLotAnchor(sceneId, view, sceneOpen && lotDrawerAllowed)
   const sceneLens = useGraphViewStore((s) => s.sceneLens)
   const whyTarget = useWhyPaletteTarget(sceneOpen ? sceneId : null)
@@ -779,15 +780,17 @@ export function SceneShell() {
         >
           {canOpenScene ? (
             <>
-              {storeHoldsScene && !focusActive && <SceneSheetBar />}
+              {storeHoldsScene && !focusActive && (
+                <ViewErrorBoundary title="La fiche de scène s'est arrêtée">
+                  <SceneSheetBar />
+                </ViewErrorBoundary>
+              )}
               <SceneViewBar
                 view={view}
                 onSelectView={switchView}
                 actionsSlotRef={setViewBarSlot}
                 crumbSlotRef={view === 'script' || view === 'jouer' ? setCrumbSlot : undefined}
                 toolsSlotRef={view === 'script' || view === 'jouer' ? setToolsSlot : undefined}
-                editHref={legacyEditor ? editHref : undefined}
-                onOpenEdit={legacyEditor ? openEdit : undefined}
                 compact={layout.compact}
                 readingTools={view === 'script' && !reviewShown && !layout.compact}
                 focusActive={focusActive}
@@ -796,7 +799,8 @@ export function SceneShell() {
               <SceneReadOnlyNote />
               {storeHoldsScene && <UnplacedTexts />}
               <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}>
-                {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène. */}
+                {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène.
+                    Aucune attente (`Suspense`) ne doit remonter plus haut que lui : voir `sceneParts`. */}
                 <div
                   data-testid="scene-graph-pane"
                   style={{
@@ -807,7 +811,6 @@ export function SceneShell() {
                   }}
                 >
                   <GraphEditor
-                    mode="scene"
                     routeDialogueId={
                       currentEntry ? sceneIdFromFilename(currentEntry.filename) : (sceneId ?? undefined)
                     }

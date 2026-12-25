@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '@/store/graphStore'
-import { useGenerationStore } from '@/store/generationStore'
+import { useTemplateSessionStore } from '@/store/templateSessionStore'
 import * as graphAPI from '@/api/graph'
 import * as documentsAPI from '@/api/documents'
 import type { Node } from 'reactflow'
@@ -11,11 +11,9 @@ import type { Node } from 'reactflow'
 vi.mock('@/api/graph', () => ({
   acceptNode: vi.fn(),
   rejectNode: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
-  loadGraph: vi.fn(),
   validateGraph: vi.fn(),
   calculateLayout: vi.fn(),
 }))
@@ -41,11 +39,16 @@ vi.mock('@/components/shared/Toast', () => ({
   toastManager: { show: vi.fn() },
 }))
 
+const nameDialogue = () =>
+  useGraphStore.setState((state) => ({
+    dialogueMetadata: { ...state.dialogueMetadata, filename: 'test-dialogue.json' },
+  }))
+
 describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().setContextDroppingRulesOverlay(null)
-    useGenerationStore.getState().setContextDroppingWarning(null)
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
+    useTemplateSessionStore.getState().setContextDroppingWarning(null)
     vi.clearAllMocks()
     useGraphStore.setState({
       documentId: 'test-dialogue.json',
@@ -77,7 +80,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
         },
       }
       useGraphStore.getState().addNode(pendingNode)
-      useGraphStore.getState().updateMetadata({ filename: 'test-dialogue.json' })
+      nameDialogue()
       vi.mocked(graphAPI.acceptNode).mockResolvedValue(undefined)
 
       await useGraphStore.getState().acceptNode('node-1')
@@ -107,7 +110,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
         },
       }
       useGraphStore.getState().addNode(pendingNode)
-      useGraphStore.getState().updateMetadata({ filename: 'test-dialogue.json' })
+      nameDialogue()
       vi.mocked(graphAPI.acceptNode).mockResolvedValue(undefined)
       vi.mocked(documentsAPI.putDocument).mockRejectedValue(new Error('Save failed'))
 
@@ -145,7 +148,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       }
       useGraphStore.getState().addNode(pendingNode)
       useGraphStore.getState().addNode(otherNode)
-      useGraphStore.getState().updateMetadata({ filename: 'test-dialogue.json' })
+      nameDialogue()
       vi.mocked(graphAPI.rejectNode).mockResolvedValue(undefined)
 
       await useGraphStore.getState().rejectNode('node-1')
@@ -174,7 +177,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
         },
       }
       useGraphStore.getState().addNode(pendingNode)
-      useGraphStore.getState().updateMetadata({ filename: 'test-dialogue.json' })
+      nameDialogue()
       vi.mocked(graphAPI.rejectNode).mockRejectedValue(new Error('Network error'))
 
       await expect(useGraphStore.getState().rejectNode('node-1')).rejects.toThrow('Network error')
@@ -208,7 +211,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       }
       useGraphStore.getState().addNode(parent)
       useGraphStore.getState().addNode(child)
-      useGraphStore.getState().updateMetadata({ filename: 'test-dialogue.json' })
+      nameDialogue()
       vi.mocked(graphAPI.rejectNode).mockResolvedValue(undefined)
 
       await useGraphStore.getState().rejectNode('child-1')
@@ -248,7 +251,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       }
       useGraphStore.getState().addNode(parent)
       useGraphStore.getState().addNode(child)
-      useGraphStore.getState().updateMetadata({ filename: 'test-dialogue.json' })
+      nameDialogue()
       vi.mocked(graphAPI.rejectNode).mockResolvedValue(undefined)
 
       await useGraphStore.getState().rejectNode('child-2')

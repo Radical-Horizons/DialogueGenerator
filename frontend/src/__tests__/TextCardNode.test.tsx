@@ -11,9 +11,8 @@ import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
-import { useWriteSlotStore } from '../store/writeSlotStore'
+import { useWriteSlotStore, variantKey } from '../store/writeSlotStore'
 import { flushSceneDiagnostics } from '../store/sceneDiagnosticsStore'
 import { OUTCOME_COLUMN_PX, TEXT_CARD_DRAG_HANDLE_CLASS, TEXT_CARD_WIDTH } from '../utils/textCardLayout'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
@@ -137,7 +136,6 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       canEditDocument: true,
     })
     useGraphViewStore.setState({ zoomTier: 'write' })
-    useUiLayoutStore.setState({ inspectorTab: 'node' })
     useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
   })
 
@@ -463,7 +461,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
 
       const footer = screen.getByTestId('text-card-pending-actions')
       const buttons = Array.from(footer.querySelectorAll('button')).map((b) => b.textContent)
-      expect(buttons).toEqual(['Garder', 'Régénérer', 'Rejeter'])
+      expect(buttons).toEqual(['Garder', 'Régénérer', 'Rejeter', 'Consigne'])
       expect((footer.querySelector('button') as HTMLButtonElement).style.height).toBe('26px')
 
       fireEvent.click(screen.getByRole('button', { name: 'Garder' }))
@@ -486,6 +484,106 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       } finally {
         useWriteSlotStore.setState({ regenerate: original })
       }
+    })
+
+    it('Consigne : champ prérempli sous les boutons ; CTRL+↵ régénère avec la saisie, hors du document', async () => {
+      const regenerate = vi.fn().mockResolvedValue(true)
+      const original = useWriteSlotStore.getState().regenerate
+      useWriteSlotStore.setState({ regenerate })
+      useGraphStore.setState({
+        documentId: 'forge',
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }],
+      })
+      try {
+        renderCard(false, pending)
+        expect(screen.queryByTestId('redo-instructions')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Consigne' }))
+        const field = screen.getByTestId('redo-instructions') as HTMLInputElement
+        expect(field.value).toBe('Plus sec.')
+        expect(field).toHaveFocus()
+        act(() => useWriteSlotStore.setState({ blocked: { [variantKey('forge', 'START')]: 'Le coût estimé dépasse le budget.' } }))
+        expect(screen.getByTestId('redo-refusal')).toHaveTextContent('Le coût estimé dépasse le budget.')
+        // Champ et bouton se suivent dans la chaîne de TAB de la carte.
+        fireEvent.keyDown(field, { key: 'Tab', shiftKey: true })
+        expect(screen.getByRole('button', { name: 'Consigne' })).toHaveFocus()
+        fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+        expect(field).toHaveFocus()
+        fireEvent.change(field, { target: { value: 'Il hésite.' } })
+        expect(useWriteSlotStore.getState().instructions[variantKey('forge', 'START')]).toBe('Il hésite.')
+        expect(JSON.stringify(useGraphStore.getState().nodes)).not.toContain('Il hésite.')
+        fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true })
+        await waitFor(() => expect(regenerate).toHaveBeenCalledTimes(1))
+      } finally {
+        useWriteSlotStore.setState({ regenerate: original, instructions: {}, blocked: {} })
+      }
+    })
+
+    describe('champ « Consigne » ouvert', () => {
+      const KEY = variantKey('forge', 'START')
+      const typed = () => useWriteSlotStore.getState().instructions[KEY]
+      const openField = () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Consigne' }))
+        return screen.getByTestId('redo-instructions') as HTMLInputElement
+      }
+      const { acceptNode } = useGraphStore.getState()
+
+      beforeEach(() => {
+        useWriteSlotStore.getState().reset()
+        useGraphStore.setState({
+          documentId: 'forge',
+          nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }],
+        })
+      })
+      afterEach(() => {
+        useWriteSlotStore.getState().reset()
+        useGraphStore.setState({ acceptNode })
+      })
+
+      it('Garder le referme : aucune saisie cachée pour « Régénérer »', async () => {
+        useGraphStore.setState({ acceptNode: vi.fn().mockResolvedValue(undefined) })
+        renderCard(false, pending)
+        fireEvent.change(openField(), { target: { value: 'FANTOME' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Garder' }))
+        await waitFor(() => expect(typed()).toBeUndefined())
+      })
+
+      it('ÉCHAP le referme et rend le focus à la carte', () => {
+        renderCard(false, pending)
+        fireEvent.keyDown(openField(), { key: 'Escape' })
+        expect(screen.queryByTestId('redo-instructions')).toBeNull()
+        expect(typed()).toBeUndefined()
+        expect(cardWrapper()).toHaveFocus()
+      })
+
+      it('la carte reste au palier « écrire » tant qu’il a le focus ; la molette n’y zoome pas', () => {
+        renderCard(false, pending)
+        const field = openField()
+        expect(field.closest('.nowheel')).not.toBeNull()
+        act(() => useGraphViewStore.setState({ zoomTier: 'read' }))
+        expect(card().dataset.tier).toBe('write')
+        expect(screen.getByTestId('redo-instructions')).toHaveFocus()
+        act(() => field.blur())
+        expect(card().dataset.tier).toBe('read')
+        expect(typed()).toBe('Plus sec.')
+      })
+
+      it('CTRL+↵ : le champ parti avec le job rend le focus à la carte', async () => {
+        const original = useWriteSlotStore.getState().regenerate
+        useWriteSlotStore.setState({
+          regenerate: async () => {
+            useWriteSlotStore.getState().closeRedoInstructions('START')
+            return true
+          },
+        })
+        try {
+          renderCard(false, pending)
+          fireEvent.keyDown(openField(), { key: 'Enter', ctrlKey: true })
+          await waitFor(() => expect(screen.queryByTestId('redo-instructions')).toBeNull())
+          await waitFor(() => expect(cardWrapper()).toHaveFocus())
+        } finally {
+          useWriteSlotStore.setState({ regenerate: original })
+        }
+      })
     })
 
     it('absent sans utilisateur et pour un document en lecture seule', () => {
@@ -647,9 +745,8 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(field().className).toContain('nowheel')
       expect(field().style.overflowY).toBe('auto')
       expect(screen.getByTestId('text-card-writing')).toHaveTextContent('EN ÉCRITURE')
-      // Le panneau n'est ni ouvert ni sollicité.
+      // Aucune demande d'édition : le clic a suffi.
       expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
-      expect(useUiLayoutStore.getState().inspectorTab).toBe('node')
     })
 
     it('chaque frappe part au store, seule la réplique change', () => {
@@ -842,6 +939,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
           'Garder',
           'Régénérer',
           'Rejeter',
+          'Consigne',
         ])
         expect(readBox().compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(footer.style.position).toBe('')
@@ -997,6 +1095,44 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       fireEvent.click(addButton()!)
       expect(storeChoices()).toEqual([{ choiceId: 'choice_START_0', text: '', targetNode: 'n2' }])
       expect(screen.queryByText('SUITE →')).not.toBeInTheDocument()
+    })
+
+    it('« SUITE → » : bouton de la chaîne qui relie la suite par son nom', () => {
+      useGraphStore.setState({
+        nodes: [
+          { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [] } },
+          { id: 'n2', type: 'dialogueNode', position: { x: 500, y: 0 }, data: { id: 'n2', title: 'Le marché', line: 'Combien ?' } },
+        ],
+      })
+      const { unmount } = renderStoreCard()
+      const next = screen.getByRole('button', { name: 'Suite de la réplique : à écrire' })
+      expect(next).toHaveTextContent('SUITE →')
+      expect(next).toHaveAttribute('data-chain-stop')
+      expect(next.tabIndex).toBe(-1)
+      fireEvent.click(next)
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: 'marché' } })
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
+      expect(useGraphStore.getState().nodes[0].data.nextNode).toBe('n2')
+      expect(useGraphStore.getState().undoStack).toHaveLength(1)
+      unmount()
+      // Canvas masqué (vue Script) : le popover ne reste pas ouvert derrière.
+      expect(useGraphViewStore.getState().mechanicsPopover).toBeNull()
+    })
+
+    it('invité ou sélection multiple : « SUITE → » se lit, sans bouton', () => {
+      useGraphStore.setState({
+        nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [] } }],
+        selectedNodeIds: ['START', 'n2'],
+      })
+      const { unmount } = renderStoreCard()
+      expect(screen.getByText('SUITE →')).toBeInTheDocument()
+      expect(screen.queryByTestId('next-link')).toBeNull()
+      unmount()
+      useGraphStore.setState({ selectedNodeIds: ['START'], canEditDocument: false })
+      renderStoreCard()
+      expect(screen.getByText('SUITE →')).toBeInTheDocument()
+      expect(screen.queryByTestId('next-link')).toBeNull()
+      useGraphStore.setState({ canEditDocument: true })
     })
 
     it('suppression au survol : bouton de 24 px, toast « Réponse supprimée · Annuler CTRL+Z »', () => {
@@ -1254,7 +1390,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       renderCard(false, { ...baseData, status: 'pending' })
       const buttons = [
         ...screen.getAllByTestId('text-card-to-write'),
-        ...['Garder', 'Régénérer', 'Rejeter'].map((name) => screen.getByRole('button', { name })),
+        ...['Garder', 'Régénérer', 'Rejeter', 'Consigne'].map((name) => screen.getByRole('button', { name })),
       ]
       expect(buttons.length).toBeGreaterThan(3)
       for (const button of buttons) {

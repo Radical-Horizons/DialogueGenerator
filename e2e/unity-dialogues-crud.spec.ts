@@ -35,7 +35,7 @@ async function findOnSceneHome(page: Page, fixtureId: string): Promise<{ home: L
   await page.goto('/scene')
   const home = page.getByTestId('scene-home')
   const search = home.getByTestId('scene-home-search')
-  await expect(search).toBeVisible({ timeout: E2E_MS.dashboardList })
+  await expect(search).toBeVisible({ timeout: E2E_MS.sceneList })
   await search.fill(fixtureId)
   return { home, item: home.getByTestId('scene-home-item') }
 }
@@ -51,7 +51,7 @@ test.describe('Unity Dialogues CRUD Operations [P0]', { tag: '@smoke' }, () => {
 
     const { item } = await findOnSceneHome(page, fixtureId)
 
-    await expect(item).toHaveCount(1, { timeout: E2E_MS.dashboardList })
+    await expect(item).toHaveCount(1, { timeout: E2E_MS.sceneList })
     await expect(item).toContainText(`CRUD ${fixtureId}`)
   })
 
@@ -60,7 +60,7 @@ test.describe('Unity Dialogues CRUD Operations [P0]', { tag: '@smoke' }, () => {
     await seedDocumentWithRetry(request, API_BASE, fixtureId, fixtureDoc(fixtureId))
 
     const { item } = await findOnSceneHome(page, fixtureId)
-    await expect(item).toHaveCount(1, { timeout: E2E_MS.dashboardList })
+    await expect(item).toHaveCount(1, { timeout: E2E_MS.sceneList })
     await item.click()
 
     await expect(page).toHaveURL(new RegExp(`scene=${fixtureId}&vue=graphe`))
@@ -72,7 +72,7 @@ test.describe('Unity Dialogues CRUD Operations [P0]', { tag: '@smoke' }, () => {
     await seedDocumentWithRetry(request, API_BASE, fixtureId, fixtureDoc(fixtureId))
 
     const { item } = await findOnSceneHome(page, fixtureId)
-    await expect(item).toHaveCount(1, { timeout: E2E_MS.dashboardList })
+    await expect(item).toHaveCount(1, { timeout: E2E_MS.sceneList })
 
     await item.click({ button: 'right' })
     const deleteEntry = page.getByTestId('dialogue-list-context-delete')
@@ -80,7 +80,7 @@ test.describe('Unity Dialogues CRUD Operations [P0]', { tag: '@smoke' }, () => {
     page.once('dialog', (dialog) => void dialog.accept())
     await deleteEntry.click()
 
-    await expect(item).toHaveCount(0, { timeout: E2E_MS.dashboardList })
+    await expect(item).toHaveCount(0, { timeout: E2E_MS.sceneList })
     const gone = await request.get(`${API_BASE}/api/v1/documents/${fixtureId}`)
     expect(gone.status()).toBe(404)
   })

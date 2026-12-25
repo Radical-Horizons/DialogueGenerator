@@ -3,16 +3,13 @@
  * Extrait de GraphEditor pour isoler la logique de persistance du rendu.
  */
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
-import type { RefObject } from 'react'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as unityDialoguesAPI from '../api/unityDialogues'
 import { getErrorMessage } from '../types/errors'
 import { API_TIMEOUTS } from '../constants'
-import type { UnityDialogueMetadata } from '../types/api'
 import type { SaveGraphResponse } from '../types/graph'
-import type { UnityDialogueListRef } from '../components/unityDialogues/UnityDialogueList'
 import type { UseToastFn } from '../components/shared'
 import { toastManager } from '../components/shared/Toast'
 import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
@@ -32,9 +29,6 @@ interface RouteTarget {
 /** Délai avant de relancer une sauvegarde après une erreur passagère (réseau, 5xx, 409). */
 const AUTOSAVE_TRANSIENT_RETRY_MS = 3000
 
-const EDITION_SAVED_WHILE_DIRTY_WARNING =
-  "Ce dialogue vient d'être enregistré depuis l'onglet Édition pendant une modification en cours dans le graphe : la version du graphe va le remplacer."
-
 export const JOURNAL_UNAVAILABLE_WARNING =
   "Ce navigateur ne garde pas de copie locale de vos modifications : hors ligne, elles restent dans cet onglet tant qu'il est ouvert."
 
@@ -53,7 +47,7 @@ const MISSING_CHOICE_ID_INFO =
   'Choix sans identifiant stable — ouvert quand même. La prochaine sauvegarde les écrira.'
 
 export const REPLACED_NEWER_VERSION_INFO =
-  "Ce dialogue avait été modifié ailleurs (onglet Édition ou autre onglet) : ces modifications ont été remplacées par celles du graphe, seuls le titre et la fiche de scène que vous n'avez pas modifiés ici ont été conservés"
+  "Ce dialogue avait été modifié ailleurs (autre onglet ou autre poste) : ces modifications ont été remplacées par celles du graphe, seuls le titre et la fiche de scène que vous n'avez pas modifiés ici ont été conservés"
 
 /** Même adoption dans une scène (board `Etats` 04, story 20.10) : deux lignes mono, en bas de la surface d'écriture. */
 export const SCENE_NEWER_VERSION_ADOPTED = 'VERSION PLUS RÉCENTE ADOPTÉE\nSAISIE RÉAPPLIQUÉE'
@@ -123,71 +117,32 @@ async function tryLoadCanonicalDocuments(
   return { loaded: false, missingChoiceId }
 }
 
-const FLUSH_WAIT_MS = 5000
-
-/** Demande au formulaire monté de se vider dans le store et attend sa confirmation (5 s au plus). */
-async function waitForEditorFlush(): Promise<void> {
-  useGraphViewStore.getState().requestFlush()
-  // Laisser un tick au navigateur pour que NodeEditorPanel (useEffect flush) s’exécute avant l’abonnement Zustand.
-  await new Promise<void>((r) => {
-    window.setTimeout(r, 0)
-  })
-  try {
-    await new Promise<void>((resolve, reject) => {
-      let settled = false
-      const timeout = window.setTimeout(() => {
-        if (settled) return
-        settled = true
-        unsub()
-        reject(new Error('Flush timeout: éditeur non synchronisé'))
-      }, FLUSH_WAIT_MS)
-      const settleIfFlushed = (flushCompleted: boolean) => {
-        if (!flushCompleted || settled) return
-        settled = true
-        window.clearTimeout(timeout)
-        unsub()
-        resolve()
-      }
-      const unsub = useGraphViewStore.subscribe((state) => settleIfFlushed(state.flushCompleted))
-      // Le formulaire a pu confirmer pendant le tick ci-dessus, avant l'abonnement.
-      settleIfFlushed(useGraphViewStore.getState().flushCompleted)
-    })
-  } catch (flushErr) {
-    // ConnectionTargetSelect / edgeSlice mettent déjà à jour le store ; sans ce repli,
-    // Ctrl+S peut ne rien persister si le panneau nœud ne confirme pas le flush (E2E Dashboard).
-    console.warn('Flush éditeur incomplet, sauvegarde du graphe courant:', flushErr)
-  }
-}
-
 export interface UseDialogueLoaderReturn {
-  selectedDialogue: UnityDialogueMetadata | null
-  setSelectedDialogue: (d: UnityDialogueMetadata | null) => void
   isLoadingDialogue: boolean
   activeDialogueFilename: string | null
-  activeDialogueTitle: string | undefined
   hasActiveDialogue: boolean
-  handleSave: () => Promise<void>
-  dialogueListRef: RefObject<UnityDialogueListRef>
+}
+
+export interface DialogueLoaderEvents {
+  /** Le dialogue affiché vient d'être supprimé (l'adresse ne doit plus le désigner). */
+  onActiveDialogueDeleted?: () => void
+  /** La liste des scènes est à relire : suppression, renommage, enregistrement demandé. */
+  onDialogueListChanged?: () => void
 }
 
 export function useDialogueLoader(
   toast: UseToastFn,
   routeTarget: RouteTarget | null,
-  /** Le dialogue affiché vient d'être supprimé (l'adresse ne doit plus le désigner). */
-  onActiveDialogueDeleted?: () => void,
+  events: DialogueLoaderEvents = {},
 ): UseDialogueLoaderReturn {
-  const [selectedDialogue, setSelectedDialogue] = useState<UnityDialogueMetadata | null>(null)
   const [isLoadingDialogue, setIsLoadingDialogue] = useState(false)
   /** Valeur courante pour handleSave (évite no-op si le state React n’est pas encore rafraîchi). */
   const isLoadingDialogueRef = useRef(isLoadingDialogue)
   isLoadingDialogueRef.current = isLoadingDialogue
 
-  const dialogueListRef = useRef<UnityDialogueListRef>(null)
-  const prevSelectedDialogueRef = useRef<UnityDialogueMetadata | null>(null)
-  const loadInFlightRef = useRef(false)
   const activeDialogueFilenameRef = useRef<string | null>(null)
-  const onActiveDialogueDeletedRef = useRef(onActiveDialogueDeleted)
-  onActiveDialogueDeletedRef.current = onActiveDialogueDeleted
+  const eventsRef = useRef(events)
+  eventsRef.current = events
   const titleRefreshTimerRef = useRef<number | null>(null)
   const lastNetworkErrorRef = useRef<{ message: string; timestamp: number } | null>(null)
   const saveRetryBlockedUntilRef = useRef<number>(0)
@@ -218,13 +173,13 @@ export function useDialogueLoader(
 
   const resetGraphAndTemplateSession = useCallback(() => {
     resetGraph()
-    useGenerationStore.getState().clearTemplateSession()
+    useTemplateSessionStore.getState().clearTemplateSession()
   }, [resetGraph])
 
   const notifySaveOutcome = useCallback(
     (response: SaveGraphResponse | undefined) => {
       if (response?.replacedNewerVersion) {
-        // Sans région montée (enregistrement résolu après la sortie de la scène), le message de `/`.
+        // Sans région montée (enregistrement résolu après la sortie de la scène), un toast ordinaire.
         if (isTextCardsWorkingLayout(useGraphStore.getState().layout) && toastManager.hasSceneRegion()) {
           toast(SCENE_NEWER_VERSION_ADOPTED, 'info', undefined, undefined, { placement: 'scene', mono: true })
         } else {
@@ -234,7 +189,7 @@ export function useDialogueLoader(
       if (response?.titleChanged) {
         if (titleRefreshTimerRef.current !== null) window.clearTimeout(titleRefreshTimerRef.current)
         titleRefreshTimerRef.current = window.setTimeout(() => {
-          void dialogueListRef.current?.refresh()
+          eventsRef.current.onDialogueListChanged?.()
         }, TITLE_LIST_REFRESH_MS)
       }
     },
@@ -291,13 +246,8 @@ export function useDialogueLoader(
     [],
   )
 
-  // Ne pas utiliser ?? seul : une chaîne vide sur selectedDialogue bloquait le repli documentId (E2E / liste).
-  const activeDialogueFilename =
-    selectedDialogue?.filename?.trim() ||
-    dialogueMetadata.filename?.trim() ||
-    documentId?.trim() ||
-    null
-  const activeDialogueTitle = selectedDialogue?.title ?? dialogueMetadata.title
+  // `||` et non `??` : un nom de fichier vide passe à l'id du document.
+  const activeDialogueFilename = dialogueMetadata.filename?.trim() || documentId?.trim() || null
   const hasActiveDialogue = !!activeDialogueFilename || nodes.length > 0
 
   useEffect(() => {
@@ -308,187 +258,14 @@ export function useDialogueLoader(
   useEffect(() => {
     if (!dialogueDeleted) return
     useGraphViewStore.getState().clearDialogueDeleted()
-    dialogueListRef.current?.refresh()
+    eventsRef.current.onDialogueListChanged?.()
     const state = useGraphStore.getState()
     const loaded = state.dialogueMetadata?.filename ?? state.documentId ?? null
-    const deletedKey = normalizeDialogueFilenameKey(dialogueDeleted)
-    const isSelected =
-      !!selectedDialogue?.filename &&
-      normalizeDialogueFilenameKey(selectedDialogue.filename) === deletedKey
-    if (isSelected || (!!loaded && normalizeDialogueFilenameKey(loaded) === deletedKey)) {
-      setSelectedDialogue(null)
+    if (loaded && normalizeDialogueFilenameKey(loaded) === normalizeDialogueFilenameKey(dialogueDeleted)) {
       resetGraphAndTemplateSession()
-      onActiveDialogueDeletedRef.current?.()
+      eventsRef.current.onActiveDialogueDeleted?.()
     }
-  }, [dialogueDeleted, selectedDialogue?.filename, resetGraphAndTemplateSession])
-
-  const documentSaved = useGraphViewStore((s) => s.documentSaved)
-  useEffect(() => {
-    if (!documentSaved || documentSaved.source !== 'edition') return
-    const state = useGraphStore.getState()
-    const loadedId = state.documentId ?? state.dialogueMetadata?.filename ?? null
-    if (
-      !loadedId ||
-      normalizeDialogueFilenameKey(loadedId) !== normalizeDialogueFilenameKey(documentSaved.documentId) ||
-      (state.documentRevision ?? 0) >= documentSaved.revision
-    ) {
-      return
-    }
-    if (state.hasUnsavedChanges || state.isSaving || state.isGenerating || state.isLoading) {
-      toast(EDITION_SAVED_WHILE_DIRTY_WARNING, 'warning', 8000)
-      return
-    }
-    const selectedNodeId = state.selectedNodeId
-    const loadSeq = incrementLoadSeq()
-    void (async () => {
-      try {
-        await loadDialogueByDocumentId(loadedId)
-      } catch (err) {
-        if (useGraphStore.getState().activeLoadSeq === loadSeq) {
-          toast(`Rechargement du dialogue impossible: ${getErrorMessage(err)}`, 'error')
-        }
-        return
-      }
-      const next = useGraphStore.getState()
-      if (next.activeLoadSeq !== loadSeq) return
-      if (selectedNodeId && next.nodes.some((node) => node.id === selectedNodeId)) {
-        next.setSelectedNode(selectedNodeId)
-      }
-      try {
-        await validateGraph()
-      } catch (err) {
-        console.error('Erreur lors de la validation après rechargement:', err)
-      }
-    })()
-  }, [documentSaved, incrementLoadSeq, loadDialogueByDocumentId, validateGraph, toast])
-
-  useEffect(() => {
-    if (!selectedDialogue) {
-      prevSelectedDialogueRef.current = null
-      return
-    }
-
-    const targetFilename = selectedDialogue.filename
-    
-    const run = async () => {
-      if (loadInFlightRef.current && prevSelectedDialogueRef.current?.filename === targetFilename) {
-        return
-      }
-      loadInFlightRef.current = true
-      setIsLoadingDialogue(true)
-      const previousSelection = prevSelectedDialogueRef.current
-      prevSelectedDialogueRef.current = selectedDialogue
-
-      const state = useGraphStore.getState()
-      const currentFilename = state.dialogueMetadata?.filename ?? state.documentId ?? null
-      const isSameDialogue =
-        !!currentFilename &&
-        !!targetFilename &&
-        normalizeDialogueFilenameKey(currentFilename) === normalizeDialogueFilenameKey(targetFilename)
-
-      if (isSameDialogue) {
-        setIsLoadingDialogue(false)
-        loadInFlightRef.current = false
-        return
-      }
-
-      if (!(await saveBeforeLeaving())) {
-        loadInFlightRef.current = false
-        setIsLoadingDialogue(false)
-        // Le graphe montre toujours l'ancien dialogue : la sélection doit le dire aussi.
-        prevSelectedDialogueRef.current = previousSelection
-        setSelectedDialogue(previousSelection)
-        return
-      }
-
-      const loadSeq = incrementLoadSeq()
-
-      try {
-        const docIdsToTry = /\.json$/i.test(targetFilename)
-          ? [targetFilename.replace(/\.json$/i, ''), targetFilename]
-          : [targetFilename, `${targetFilename}.json`]
-        const { loaded, missingChoiceId } = await tryLoadCanonicalDocuments(
-          docIdsToTry,
-          loadDialogueByDocumentId,
-        )
-
-        if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-          loadInFlightRef.current = false
-          setIsLoadingDialogue(false)
-          return
-        }
-
-        if (!loaded) {
-          const response = await readRawDialogue(targetFilename)
-          if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-            loadInFlightRef.current = false
-            setIsLoadingDialogue(false)
-            return
-          }
-
-          const stem = /\.json$/i.test(targetFilename) ? targetFilename.replace(/\.json$/i, '') : targetFilename
-          await loadDialogueFromRawJson(response.json_content, stem || targetFilename)
-        }
-
-        if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-          loadInFlightRef.current = false
-          setIsLoadingDialogue(false)
-          return
-        }
-
-        useGenerationStore.getState().clearTemplateSession()
-        if (missingChoiceId && !loaded) {
-          toast(MISSING_CHOICE_ID_INFO, 'info')
-        }
-
-        try {
-          await validateGraph()
-        } catch (err) {
-          console.error('Erreur lors de la validation automatique au chargement:', err)
-        }
-        const focusNodeId = consumePendingValidationFocus()
-        if (focusNodeId) {
-          useGraphStore.getState().jumpToNode(focusNodeId)
-        }
-        loadInFlightRef.current = false
-        setIsLoadingDialogue(false)
-        const nextState = useGraphStore.getState()
-        if (nextState.nodes.length > 0 && !nextState.selectedNodeId) {
-          nextState.setSelectedNode(nextState.nodes[0].id)
-        }
-      } catch (err) {
-        if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-          loadInFlightRef.current = false
-          setIsLoadingDialogue(false)
-          return
-        }
-        console.error('Erreur lors du chargement du dialogue:', err)
-        const errorMessage = getErrorMessage(err)
-        const isNetworkError =
-          errorMessage.includes('connexion au serveur') ||
-          errorMessage.includes('connecter au serveur') ||
-          errorMessage.includes('Impossible de se connecter')
-        const displayMessage =
-          isNetworkError || errorMessage.startsWith('Erreur')
-            ? errorMessage
-            : `Erreur: ${errorMessage}`
-        toast(displayMessage, 'error')
-        loadInFlightRef.current = false
-        setIsLoadingDialogue(false)
-      }
-    }
-
-    void run()
-  }, [
-    selectedDialogue,
-    loadDialogueByDocumentId,
-    loadDialogueFromRawJson,
-    saveBeforeLeaving,
-    validateGraph,
-    toast,
-    incrementLoadSeq,
-  ])
-
+  }, [dialogueDeleted, resetGraphAndTemplateSession])
 
   useEffect(() => {
     // Ni sauvegarde manuelle ni avertissement (principe produit) : en quittant la page,
@@ -502,22 +279,14 @@ export function useDialogueLoader(
         })
       }
     }
-    // La page se décharge : un minuteur risquerait de ne jamais s'exécuter.
-    const handlePageHide = () => {
-      useGraphViewStore.getState().requestFlush()
-      persistWithKeepalive()
-    }
-    // Onglet masqué mais vivant : on laisse au panneau nœud un tick pour vider son formulaire.
     const handleVisibilityChange = () => {
-      if (document.visibilityState !== 'hidden') return
-      useGraphViewStore.getState().requestFlush()
-      window.setTimeout(persistWithKeepalive, 0)
+      if (document.visibilityState === 'hidden') persistWithKeepalive()
     }
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    window.addEventListener('pagehide', handlePageHide)
+    window.addEventListener('pagehide', persistWithKeepalive)
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
-      window.removeEventListener('pagehide', handlePageHide)
+      window.removeEventListener('pagehide', persistWithKeepalive)
     }
   }, [saveDialogue])
 
@@ -537,7 +306,6 @@ export function useDialogueLoader(
         console.error('Erreur lors de la validation automatique au chargement:', err)
       }
       if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-        loadInFlightRef.current = false
         setIsLoadingDialogue(false)
         return
       }
@@ -545,7 +313,6 @@ export function useDialogueLoader(
       if (focusNodeId) {
         useGraphStore.getState().jumpToNode(focusNodeId)
       }
-      loadInFlightRef.current = false
       setIsLoadingDialogue(false)
       const state = useGraphStore.getState()
       if (state.nodes.length > 0 && !state.selectedNodeId) {
@@ -554,13 +321,8 @@ export function useDialogueLoader(
     }
 
     const loadFromRoute = async () => {
-      if (loadInFlightRef.current && activeDialogueFilenameRef.current?.replace(/\.json$/i, '') === routeTarget.normalizedDialogueId) {
-        return
-      }
-      loadInFlightRef.current = true
       setIsLoadingDialogue(true)
       if (!(await saveBeforeLeaving())) {
-        loadInFlightRef.current = false
         setIsLoadingDialogue(false)
         const graph = useGraphStore.getState()
         const displayed = graph.dialogueMetadata?.filename || graph.documentId
@@ -579,7 +341,6 @@ export function useDialogueLoader(
         )
 
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-          loadInFlightRef.current = false
           setIsLoadingDialogue(false)
           return
         }
@@ -591,7 +352,6 @@ export function useDialogueLoader(
           const response = await readRawDialogue(filename)
 
           if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-            loadInFlightRef.current = false
             setIsLoadingDialogue(false)
             return
           }
@@ -601,22 +361,19 @@ export function useDialogueLoader(
         }
 
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-          loadInFlightRef.current = false
           setIsLoadingDialogue(false)
           return
         }
-        useGenerationStore.getState().clearTemplateSession()
+        useTemplateSessionStore.getState().clearTemplateSession()
         if (missingChoiceId && !loaded) {
           toast(MISSING_CHOICE_ID_INFO, 'info')
         }
         await finalizeLoad(loadSeq)
       } catch (err) {
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-          loadInFlightRef.current = false
           setIsLoadingDialogue(false)
           return
         }
-        loadInFlightRef.current = false
         setIsLoadingDialogue(false)
         toast(getErrorMessage(err), 'error')
       }
@@ -635,19 +392,9 @@ export function useDialogueLoader(
 
   // Auto-save backend : micro-batch 50 ms (ADR-006, très fréquent pour ne pas perdre d’éditions au changement d’onglet)
   useEffect(() => {
-    // On ne sauvegarde QUE si le dialogue sélectionné dans l'UI correspond au dialogue chargé dans le store.
-    // Cela évite de sauvegarder les restes du dialogue A alors qu'on a déjà cliqué sur le dialogue B.
     const storeFilename = dialogueMetadata.filename || documentId || null
-    const uiFilename = selectedDialogue?.filename || null
-
-    const isSelectionChanging =
-      !!uiFilename &&
-      !!storeFilename &&
-      normalizeDialogueFilenameKey(uiFilename) !== normalizeDialogueFilenameKey(storeFilename)
-
     if (
       !storeFilename ||
-      isSelectionChanging ||
       !hasUnsavedChanges ||
       // Un graphe vide ne s'écrit pas, sauf si la fiche, le titre ou les flags ont changé.
       (nodes.length === 0 && !sceneDirty && !titleDirty && !flagsDirty) ||
@@ -711,7 +458,6 @@ export function useDialogueLoader(
     }, 50)
     return () => clearTimeout(timeoutId)
   }, [
-    selectedDialogue,
     documentId,
     dialogueMetadata.filename,
     hasUnsavedChanges,
@@ -736,7 +482,7 @@ export function useDialogueLoader(
       toast('Aucun dialogue sélectionné', 'warning')
       return
     }
-    // Attendre la fin du chargement (ex. E2E : Ctrl+S / requestSave juste après ouverture dialogue).
+    // Attendre la fin du chargement (`requestSave` juste après l'ouverture d'un dialogue).
     const loadDeadline = Date.now() + 8000
     while (isLoadingDialogueRef.current && Date.now() < loadDeadline) {
       await new Promise<void>((r) => {
@@ -748,7 +494,7 @@ export function useDialogueLoader(
       return
     }
 
-    // Laisser finir une sauvegarde API en cours (autosave ou `API_TIMEOUTS.DOCUMENT_IO`) avant Ctrl+S / E2E requestSave.
+    // Laisser finir une sauvegarde API en cours (autosave ou `API_TIMEOUTS.DOCUMENT_IO`) avant celle-ci.
     const savingDeadline = Date.now() + API_TIMEOUTS.DOCUMENT_IO + 15_000
     while (useGraphStore.getState().isSaving && Date.now() < savingDeadline) {
       await new Promise<void>((r) => {
@@ -762,11 +508,6 @@ export function useDialogueLoader(
 
     try {
       setIsLoadingDialogue(true)
-      // Sans formulaire monté (scène sans inspecteur), personne ne confirmerait : on enregistre aussitôt.
-      if (useGraphViewStore.getState().flushListeners > 0) {
-        await waitForEditorFlush()
-      }
-      useGraphViewStore.getState().resetFlush()
       const saveResponse = await saveDialogue()
       notifySaveOutcome(saveResponse)
       const state = useGraphStore.getState()
@@ -787,9 +528,8 @@ export function useDialogueLoader(
           4000
         )
       }
-      dialogueListRef.current?.refresh()
+      eventsRef.current.onDialogueListChanged?.()
     } catch (err) {
-      useGraphViewStore.getState().resetFlush()
       const fieldErrorCount = useGraphStore.getState().documentFieldErrors.length
       if (fieldErrorCount === 0) {
         toast(`Erreur lors de la sauvegarde: ${getErrorMessage(err)}`, 'error')
@@ -806,14 +546,5 @@ export function useDialogueLoader(
     void handleSave()
   }, [saveRequested, handleSave])
 
-  return {
-    selectedDialogue,
-    setSelectedDialogue,
-    isLoadingDialogue,
-    activeDialogueFilename,
-    activeDialogueTitle,
-    hasActiveDialogue,
-    handleSave,
-    dialogueListRef,
-  }
+  return { isLoadingDialogue, activeDialogueFilename, hasActiveDialogue }
 }

@@ -4,12 +4,8 @@
 import apiClient from './client'
 import { API_TIMEOUTS } from '../constants'
 import type {
-  EstimateTokensRequest,
-  EstimateTokensResponse,
   OptimizeContextRequest,
   OptimizeContextResponse,
-  PrecomputedEntityTokensRequest,
-  PrecomputedEntityTokensResponse,
 } from '../types/api'
 import type {
   CharacterResponse,
@@ -25,14 +21,11 @@ import type {
   NarrativeContextListResponse,
   RegionListResponse,
   SubLocationListResponse,
-  LinkedElementsRequest,
-  LinkedElementsResponse,
   SuggestionsRequest,
   SuggestionsResponse,
   ContextRule,
   CreateRuleRequest,
   UpdateRuleRequest,
-  RulesListResponse,
   DialogueTypeRulesResponse,
 } from '../types/api'
 import type {
@@ -154,16 +147,6 @@ export async function listRegions(): Promise<RegionListResponse> {
 }
 
 /**
- * Récupère les sous-lieux d'une région.
- */
-export async function getSubLocations(regionName: string): Promise<SubLocationListResponse> {
-  const response = await apiClient.get<SubLocationListResponse>(
-    `/api/v1/context/locations/regions/${encodeURIComponent(regionName)}/sub-locations`
-  )
-  return response.data
-}
-
-/**
  * Régions pour la scène principale (typées / parents avec Contient, pas le catalogue plat).
  */
 export async function listSceneRegions(): Promise<RegionListResponse> {
@@ -182,14 +165,6 @@ export async function getSceneSubLocations(regionName: string): Promise<SubLocat
 }
 
 /**
- * Suggère des éléments liés à partir de personnages et lieux.
- */
-export async function getLinkedElements(request: LinkedElementsRequest): Promise<LinkedElementsResponse> {
-  const response = await apiClient.post<LinkedElementsResponse>('/api/v1/context/linked-elements', request)
-  return response.data
-}
-
-/**
  * Retourne des suggestions d'entités GDD liées à l'entité trigger (sélection automatique basée sur règles).
  */
 export async function getSuggestions(request: SuggestionsRequest): Promise<SuggestionsResponse> {
@@ -200,14 +175,6 @@ export async function getSuggestions(request: SuggestionsRequest): Promise<Sugge
 // ---------------------------------------------------------------------------
 // Règles de sélection de contexte — CRUD (Story 3.4)
 // ---------------------------------------------------------------------------
-
-/**
- * Liste toutes les règles de sélection de contexte.
- */
-export async function listRules(): Promise<RulesListResponse> {
-  const response = await apiClient.get<RulesListResponse>('/api/v1/context/rules')
-  return response.data
-}
 
 /**
  * Crée une nouvelle règle de sélection de contexte.
@@ -238,49 +205,6 @@ export async function deleteRule(ruleId: string): Promise<void> {
 export async function getRulesByDialogueType(dialogueType: string): Promise<DialogueTypeRulesResponse> {
   const response = await apiClient.get<DialogueTypeRulesResponse>(
     `/api/v1/context/rules/by-dialogue-type/${encodeURIComponent(dialogueType)}`
-  )
-  return response.data
-}
-
-/**
- * Remplace l'ensemble des règles d'un type de dialogue.
- */
-export async function putRulesByDialogueType(
-  dialogueType: string,
-  rules: CreateRuleRequest[]
-): Promise<DialogueTypeRulesResponse> {
-  const response = await apiClient.put<DialogueTypeRulesResponse>(
-    `/api/v1/context/rules/by-dialogue-type/${encodeURIComponent(dialogueType)}`,
-    rules
-  )
-  return response.data
-}
-
-/**
- * Estime les tokens du contexte + prompt (identique au flux génération, endpoint contexte).
- */
-export async function estimateContextTokens(
-  body: EstimateTokensRequest,
-  signal?: AbortSignal
-): Promise<EstimateTokensResponse> {
-  const response = await apiClient.post<EstimateTokensResponse>('/api/v1/context/estimate-tokens', body, {
-    signal,
-    timeout: API_TIMEOUTS.CONTEXT_ESTIMATION,
-  })
-  return response.data
-}
-
-/**
- * Tokens précompilés par fiche (cache disque) — chemin rapide ajout incrémental.
- */
-export async function fetchPrecomputedEntityTokens(
-  body: PrecomputedEntityTokensRequest,
-  signal?: AbortSignal,
-): Promise<PrecomputedEntityTokensResponse> {
-  const response = await apiClient.post<PrecomputedEntityTokensResponse>(
-    '/api/v1/context/precomputed-entity-tokens',
-    body,
-    { signal, timeout: API_TIMEOUTS.PRECOMPUTED_ENTITY_TOKENS },
   )
   return response.data
 }

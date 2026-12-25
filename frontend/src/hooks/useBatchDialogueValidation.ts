@@ -11,7 +11,7 @@ import {
   type BatchValidateReport,
   type BatchValidationItem,
 } from '../api/batchValidation'
-import type { UseToastFn } from '../components/shared'
+import type { UseToastFn } from '../store/toastStore'
 import { useBatchValidationJobStore } from '../store/batchValidationJobStore'
 import { getErrorMessage } from '../types/errors'
 

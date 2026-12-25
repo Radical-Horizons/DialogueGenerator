@@ -32,7 +32,7 @@ import { countSceneWords, formatSceneReading } from '../../../utils/sceneWordCou
 import { useSceneReplyEstimate } from '../../../hooks/useSceneReplyEstimate'
 import { useSearchStaleReasons } from '../../../hooks/useSceneFicheStatus'
 import { selectContentNodes } from '../../../hooks/useSceneSheet'
-import { GraphSaveStatusIndicator } from '../../graph/GraphToolbarStatusRow'
+import { GraphSaveStatusIndicator } from '../../graph/GraphSaveStatusIndicator'
 import { SceneHealthPopover } from './SceneHealthPopover'
 import { SceneModelPopover } from './SceneModelPopover'
 import { SceneShortcutsPopover } from './SceneShortcutsPopover'

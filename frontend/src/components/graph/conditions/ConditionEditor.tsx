@@ -1,5 +1,5 @@
 /**
- * Éditeur « Conditions de visibilité » (Story 9.2) — nœud ou choix, hors NodeEditorPanel.
+ * Éditeur « Conditions de visibilité » (Story 9.2) — réplique ou réponse.
  *
  * Story 20.19 (R21) : le flag d'une condition vient du catalogue (`FlagCatalog.csv`) ou des flags
  * du dialogue (`dialogueFlags`) ; une saisie inconnue reste dans son champ sans être écrite au
@@ -15,8 +15,8 @@ import { redesignState } from '../../../theme/redesignTokens'
 import { resolveFlag } from '../../../utils/mechanicsCatalog'
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
 import { theme } from '../../../theme'
-import type { DialogueNodeData } from '../../../schemas/nodeEditorSchema'
-import type { ConditionAtomForm } from '../../../schemas/visibilityConditionsSchema'
+import type { DialogueNodeData } from '../../../types/dialogueNode'
+import type { ConditionAtomForm } from '../../../types/visibilityConditions'
 import type { FlagDefinition } from '../../../types/flags'
 import type { CommunityResponse } from '../../../types/api'
 import {

@@ -1,12 +1,7 @@
 /**
- * Menus de la toolbar sur bureau : les outils s'ouvrent dans l'inspecteur, et un nouveau nœud
- * apparaît dans la zone visible.
- *
- * Régression recette : les entrées du menu Qualités basculaient un état que seul le rendu
- * étroit lit, donc rien ne se passait sur bureau.
- *
- * Story 20.15 : dans une scène, « Actions ▾ » ouvre les trois fenêtres ponctuelles (Simulation
- * flow, Systèmes de jeu, Règles de contexte).
+ * Menus de la toolbar : les outils du menu Qualités ouvrent leur panneau flottant, un nouveau
+ * nœud apparaît dans la zone visible, et « Actions ▾ » ouvre les trois fenêtres ponctuelles
+ * (Simulation flow, Systèmes de jeu, Règles de contexte — story 20.15).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
@@ -19,82 +14,42 @@ import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
   calculateLayout: vi.fn(),
 }))
 
-describe('GraphEditorHeader — menus sur bureau', () => {
+describe('GraphEditorHeader — menus', () => {
   beforeEach(() => {
     useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'camille', role: 'writer', is_active: true } })
     useGraphStore.getState().resetGraph()
-    useUiLayoutStore.setState({ inspectorTab: 'node' })
+    useUiLayoutStore.setState({ textCards: true })
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+    useUiLayoutStore.setState({ textCards: false })
     useGraphViewStore.getState().registerCanvasElement(null)
     useGraphViewStore.getState().registerReactFlowInstance(null)
   })
 
   it.each([
-    ['btn-quality-llm', 'quality'],
-    ['btn-ai-slop', 'slop'],
-    ['btn-cost-breakdown', 'cost'],
-  ] as const)('%s ouvre l’onglet %s de l’inspecteur', async (buttonId, tab) => {
+    ['btn-quality-llm', 'setShowQualityLlmPanel'],
+    ['btn-ai-slop', 'setShowAiSlopPanel'],
+    ['btn-cost-breakdown', 'setShowCostBreakdown'],
+  ] as const)('%s ouvre et referme son panneau flottant', async (buttonId, setter) => {
     const user = userEvent.setup()
-    const setShowQualityLlmPanel = vi.fn()
-    const setShowAiSlopPanel = vi.fn()
-    const setShowCostBreakdown = vi.fn()
+    const setOpen = vi.fn()
     renderGraphEditorHeader({
-      narrow: false,
-      inspectorAvailable: true,
-      toolbar: makeMockToolbar({
-        showValidationToolsDropdown: true,
-        setShowQualityLlmPanel,
-        setShowAiSlopPanel,
-        setShowCostBreakdown,
-      }),
+      toolbar: makeMockToolbar({ showValidationToolsDropdown: true, [setter]: setOpen }),
     })
 
     await user.click(screen.getByTestId(buttonId))
 
-    expect(useUiLayoutStore.getState().inspectorTab).toBe(tab)
-    expect(setShowQualityLlmPanel).not.toHaveBeenCalled()
-    expect(setShowAiSlopPanel).not.toHaveBeenCalled()
-    expect(setShowCostBreakdown).not.toHaveBeenCalled()
-  })
-
-  it('recliquer sur l’entrée garde l’onglet ouvert', async () => {
-    const user = userEvent.setup()
-    useUiLayoutStore.setState({ inspectorTab: 'quality' })
-    renderGraphEditorHeader({
-      narrow: false,
-      inspectorAvailable: true,
-      toolbar: makeMockToolbar({ showValidationToolsDropdown: true }),
-    })
-
-    await user.click(screen.getByTestId('btn-quality-llm'))
-
-    expect(useUiLayoutStore.getState().inspectorTab).toBe('quality')
-  })
-
-  it('sans inspecteur, l’entrée garde son panneau flottant', async () => {
-    const user = userEvent.setup()
-    const setShowAiSlopPanel = vi.fn()
-    renderGraphEditorHeader({
-      narrow: false,
-      inspectorAvailable: false,
-      toolbar: makeMockToolbar({ showValidationToolsDropdown: true, setShowAiSlopPanel }),
-    })
-
-    await user.click(screen.getByTestId('btn-ai-slop'))
-
-    expect(setShowAiSlopPanel).toHaveBeenCalledTimes(1)
-    expect(useUiLayoutStore.getState().inspectorTab).toBe('node')
+    expect(setOpen).toHaveBeenCalledTimes(1)
+    const next = setOpen.mock.calls[0][0] as (open: boolean) => boolean
+    expect([next(false), next(true)]).toEqual([true, false])
   })
 
   it('« Nouveau nœud » pose le nœud au centre de la vue et n’empile qu’un snapshot', async () => {
@@ -111,8 +66,6 @@ describe('GraphEditorHeader — menus sur bureau', () => {
       screenToFlowPosition: ({ x, y }: { x: number; y: number }) => ({ x: x + 4000, y: y + 2000 }),
     } as unknown as ReactFlowInstance)
     renderGraphEditorHeader({
-      narrow: false,
-      inspectorAvailable: true,
       toolbar: makeMockToolbar({
         showActionsDropdown: true,
         reactFlowInstance: useGraphViewStore.getState().reactFlowInstance,
@@ -128,11 +81,9 @@ describe('GraphEditorHeader — menus sur bureau', () => {
   })
 
   it.each([false, true])(
-    'scène (canvas masqué : %s) : Actions ▾ ouvre Simulation flow, Systèmes de jeu et Règles de contexte',
+    'canvas masqué : %s, Actions ▾ ouvre Simulation flow, Systèmes de jeu et Règles de contexte',
     async (canvasHidden) => {
       const user = userEvent.setup()
-      const slot = document.createElement('div')
-      document.body.appendChild(slot)
       const setShowFlowSimulationPanel = vi.fn()
       const setShowGameSystemsIntegrationPanel = vi.fn()
       const setShowContextRulesModal = vi.fn()
@@ -141,12 +92,9 @@ describe('GraphEditorHeader — menus sur bureau', () => {
         cb(0)
         return 0
       })
-      renderGraphEditorHeader({
-        narrow: false,
-        inspectorAvailable: false,
-        canOpenGraphActions: true,
-        activeDialogueFilename: 'forgeron.json',
-        scene: { viewBarSlot: slot, canvasHidden, revealCanvas },
+      const { slot } = renderGraphEditorHeader({
+        canvasHidden,
+        revealCanvas,
         toolbar: makeMockToolbar({
           showActionsDropdown: true,
           setShowFlowSimulationPanel,
@@ -168,17 +116,13 @@ describe('GraphEditorHeader — menus sur bureau', () => {
       expect(setShowContextRulesModal).toHaveBeenCalledWith(true)
       // Une fenêtre au-dessus de la scène : le graphe n'a pas à se montrer.
       expect(revealCanvas).not.toHaveBeenCalled()
-      slot.remove()
     },
   )
 
   it('invité : « Règles de contexte » reste grisé (l’éditeur écrit les règles)', () => {
     const setShowContextRulesModal = vi.fn()
     renderGraphEditorHeader({
-      narrow: false,
-      inspectorAvailable: false,
       canEditGraph: false,
-      canOpenGraphActions: true,
       toolbar: makeMockToolbar({ showActionsDropdown: true, setShowContextRulesModal }),
     })
     expect(screen.getByTestId('btn-context-rules')).toBeDisabled()

@@ -11,11 +11,6 @@ import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { maxChoicesOf, nextFreeChoiceId } from '../utils/stableChoiceId'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({
-    nodes: [],
-    edges: [],
-    metadata: { title: 'Test', filename: 'test.json' },
-  }),
 }))
 
 type Mode = 'scene' | 'document'

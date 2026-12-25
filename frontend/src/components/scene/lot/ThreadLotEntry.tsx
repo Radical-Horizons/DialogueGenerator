@@ -6,8 +6,7 @@
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { redesignAccent, redesignFont, redesignHairline, redesignState, redesignText } from '../../../theme/redesignTokens'
 import { drawerLinkStyle } from '../shell/contextDrawerStyles'
-import { LOT_DRAWER_ID } from './SceneLotDrawer'
-import { LOT_LABELS, lotPhase, okCount } from './sceneLotModel'
+import { LOT_DRAWER_ID, LOT_LABELS, lotPhase, okCount } from './sceneLotModel'
 import { useLotPendingCount, useOpenSceneLot } from './useSceneLot'
 
 export function ThreadLotEntry({ onOpen }: { onOpen: () => void }) {

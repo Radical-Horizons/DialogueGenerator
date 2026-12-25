@@ -17,7 +17,6 @@ vi.mock('../api/documents', () => ({
 }))
 vi.mock('../api/graph', () => ({
   validateGraph: vi.fn(),
-  loadGraph: vi.fn(),
 }))
 vi.mock('../utils/graphJournal', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/graphJournal')>()),

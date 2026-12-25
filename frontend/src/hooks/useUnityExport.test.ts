@@ -18,7 +18,7 @@ vi.mock('../api/dialogues', () => ({
 vi.mock('../utils/buildGraphApiPayload', () => ({
   buildGraphSchemaApiPayload: vi.fn(() => ({ nodes: [], edges: [] })),
 }))
-vi.mock('../components/graph/graphEditorStandalone', () => ({
+vi.mock('../utils/unityExportFile', () => ({
   downloadUnityExport: vi.fn(),
 }))
 
@@ -26,7 +26,7 @@ import * as graphAPI from '../api/graph'
 import { previewUnityDialogueExport } from '../api/dialogues'
 import { useGraphStore } from '../store/graphStore'
 import { useAuthStore } from '../store/authStore'
-import { downloadUnityExport } from '../components/graph/graphEditorStandalone'
+import { downloadUnityExport } from '../utils/unityExportFile'
 import { useUnityExport, type UnityExportSchemaState } from './useUnityExport'
 import { useUnityExportPreview } from './useUnityExportPreview'
 

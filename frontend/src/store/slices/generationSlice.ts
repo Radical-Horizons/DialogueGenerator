@@ -5,7 +5,7 @@ import type { StateCreator } from 'zustand'
 import type { Node } from 'reactflow'
 import type { GraphState } from '../types/graphState'
 import type { GenerateNodeRequest, GenerateNodeResponse } from '../../types/graph'
-import type { Choice } from '../../schemas/nodeEditorSchema'
+import type { Choice } from '../../types/dialogueNode'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import {
   captureDialogueOrigin,
@@ -48,7 +48,7 @@ import {
   deriveAutoDisplayName,
   nodeHasStructuralDisplayName,
 } from '../../utils/nodeTargetLabel'
-import { useGenerationStore, getAppliedTemplateLogFields } from '../generationStore'
+import { useTemplateSessionStore, getAppliedTemplateLogFields } from '../templateSessionStore'
 import { toGraphEdgePayloads, toGraphNodePayloads } from '../../utils/graphPayload'
 import {
   rulesToDetectOptions,
@@ -71,11 +71,11 @@ function schedulePostGenerateContextDropDetect(
       options: rulesToDetectOptions(overlay),
     })
     .then((report) => {
-      if (useGenerationStore.getState().contextDroppingRulesOverlay !== overlay) {
+      if (useTemplateSessionStore.getState().contextDroppingRulesOverlay !== overlay) {
         return
       }
       if (report.case_count > 0) {
-        useGenerationStore.getState().setContextDroppingWarning(
+        useTemplateSessionStore.getState().setContextDroppingWarning(
           report.summary || `${report.case_count} cas de context dropping détectés`,
         )
       }
@@ -297,7 +297,7 @@ export async function buildGenerateNodeRequest(
     parentNodeId,
   )
   const contextSelections = generation.contextSelections as unknown as Record<string, unknown>
-  // Plafond passé par l'appel (panneau IA, `null` = libre) : il l'emporte sur les Réglages.
+  // Plafond passé par l'appel (`null` = libre) : il l'emporte sur les Réglages.
   const callMaxChoices =
     'max_choices' in options
       ? typeof options.max_choices === 'number'
@@ -323,7 +323,7 @@ export async function buildGenerateNodeRequest(
       ? (options.onBatchProgress as (current: number, total: number) => void)
       : undefined
 
-  const overlay = useGenerationStore.getState().contextDroppingRulesOverlay
+  const overlay = useTemplateSessionStore.getState().contextDroppingRulesOverlay
   const dialogueIdForCosts = state.dialogueMetadata.filename || undefined
   const dialogueNodesForApi = serializeDialogueNodesForApi(
     reopenedNodeId ? state.nodes.filter((n) => n.id !== reopenedNodeId) : state.nodes,
@@ -817,7 +817,7 @@ export const createGenerationSlice: StateCreator<
       set({ isGenerating: false })
       get().markDirty()
 
-      const overlay = useGenerationStore.getState().contextDroppingRulesOverlay
+      const overlay = useTemplateSessionStore.getState().contextDroppingRulesOverlay
       if (overlay) {
         const detectSelections =
           typeof options.context_selections === 'object' && options.context_selections != null
@@ -975,7 +975,7 @@ export const createGenerationSlice: StateCreator<
       // L'endpoint de régénération lit le PNJ dans scene_protagonists (pas de champ dédié).
       const regenSelections = generation.contextSelections as unknown as Record<string, unknown>
 
-      const overlay = useGenerationStore.getState().contextDroppingRulesOverlay
+      const overlay = useTemplateSessionStore.getState().contextDroppingRulesOverlay
       const authorProfile = generation.authorProfileId
         ? await resolveSceneAuthorProfile(generation.authorProfileId)
         : undefined

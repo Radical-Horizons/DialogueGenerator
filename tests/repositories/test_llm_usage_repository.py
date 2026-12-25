@@ -106,6 +106,19 @@ def test_get_by_dialogue_and_node(repository, sample_record):
     assert repository.get_by_dialogue_and_node("Other", "NODE_1") is None
 
 
+def test_get_by_dialogue_and_node_prefers_the_kept_option(repository, sample_record):
+    """Les options d'une ouverture partagent START : la gardée l'emporte sur celles qu'elle a écartées."""
+    for rank, kept in enumerate([None, 1, None]):
+        record = sample_record.model_copy()
+        record.call_id = f"call-{rank}"
+        record.dialogue_id = "Dialogue_A"
+        record.node_id = "START"
+        record.timestamp = sample_record.timestamp + timedelta(seconds=rank)
+        record.option_rank = kept
+        repository.save(record)
+    assert repository.get_by_dialogue_and_node("Dialogue_A", "START").call_id == "call-1"
+
+
 def test_save_and_load_record_with_prompt_and_response(repository, sample_record):
     """Story 1.15: sauvegarde et rechargement d'un record avec prompt et response."""
     sample_record.prompt = "System: You are a writer."

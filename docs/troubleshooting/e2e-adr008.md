@@ -2,19 +2,9 @@
 
 Ce document décrit les causes de flakiness ou d’échecs rencontrés sur les tests E2E de l’éditeur de graphe (Story 16.6, specs `documents-layout-adr008.spec.ts`, `graph-load-display-nodes.spec.ts`) et les bonnes pratiques pour les éviter.
 
-## 1. Liste des dialogues en double (Édition / Graphe)
+## 1. Ouvrir un dialogue seedé
 
-**Constat** : La liste des dialogues Unity est rendue à la fois dans l’onglet « Édition » et dans l’onglet « Éditeur de Graphe ». C’est volontaire (deux modes d’édition, même liste).
-
-**Problème** : Un sélecteur `page.getByTestId('unity-dialogue-list')` sans scope peut cibler la première instance dans le DOM (celle de l’onglet Édition si elle est encore montée), donc cliquer sur un item ne charge pas le graphe.
-
-**Contournement** : Toujours scoper la liste au contexte de l’onglet actif :
-
-```ts
-page.getByTestId('graph-editor').getByTestId('unity-dialogue-list')
-```
-
-Après avoir cliqué sur l’onglet « Éditeur de Graphe », utiliser ce locator pour attendre et interagir avec la liste. Référence : `.cursor/rules/frontend_testing.mdc`.
+Passer par l'adresse, `gotoSceneGraphAndWaitForDocument(page, documentId)` (`e2e/helpers.ts`) : elle attend la réponse du document, sans dépendre d'une liste.
 
 ---
 

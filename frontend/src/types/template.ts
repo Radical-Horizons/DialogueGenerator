@@ -2,14 +2,46 @@
  * Types TypeScript pour les templates custom de génération (alignés sur api/schemas/template.py).
  */
 
+import type { ContextSelection, ReasoningEffort } from './api'
 import type { ContextDroppingRules } from './graph'
-import type { PresetConfiguration, PresetMetadata } from './preset'
 
-/** Configuration snapshotée : PresetConfiguration + champs LLM optionnels. */
-export interface TemplateConfiguration extends PresetConfiguration {
+export interface TemplateMetadata {
+  created: string
+  modified: string
+}
+
+/**
+ * Configuration gardée par un template, à la forme historique : les réglages LLM
+ * des anciens templates sont conservés, sans être lus par la scène.
+ */
+export interface TemplateConfiguration {
+  characters: string[]
+  locations: string[]
+  region: string
+  subLocation?: string
+  sceneType: string
+  instructions: string
+  fieldConfigs?: Record<string, string[]>
+  contextSelections?: ContextSelection
+  selectedRegion?: string | null
+  selectedSubLocations?: string[]
+  topP?: number | null
+  reasoningEffort?: ReasoningEffort | null
+  maxCompletionTokens?: number | null
+  maxChoices?: number | null
+  llmModel?: string
   llmProvider?: string | null
   temperature?: number | null
+  /** Règles d'abandon de contexte propres au template ; absentes : celles du serveur. */
   contextDroppingRules?: ContextDroppingRules | null
+}
+
+export interface TemplateValidationResult {
+  valid: boolean
+  warnings: string[]
+  obsoleteRefs: string[]
+  /** Ancien libellé → nom canonique du GDD (alias ou nom approché). */
+  resolvedRefs?: Record<string, string>
 }
 
 export type TemplateHistoryAction = 'created' | 'updated' | 'restored'
@@ -25,7 +57,7 @@ export interface Template {
   description: string
   category: string
   icon: string
-  metadata: PresetMetadata
+  metadata: TemplateMetadata
   configuration: TemplateConfiguration
   history?: TemplateHistoryEntry[]
   ownerId?: string | null
@@ -50,9 +82,6 @@ export interface TemplateWriteResponse extends Template {
   warnings: string[]
 }
 
-/** Alias historique (création). */
-export type TemplateCreateResponse = TemplateWriteResponse
-
 export interface TemplateUpdate {
   name?: string
   description?: string
@@ -60,20 +89,6 @@ export interface TemplateUpdate {
   icon?: string
   configuration?: TemplateConfiguration
   visibility?: 'shared' | 'private'
-}
-
-/** Partage d'équipe (pointeur live). */
-export interface TemplateShare {
-  template_id: string
-  user_id: string
-  username: string
-  created_at: string
-  can_edit?: boolean
-}
-
-export interface TemplateShareTarget {
-  id: string
-  username: string
 }
 
 export interface TemplateVersionSummary {
@@ -97,29 +112,6 @@ export interface PrebuiltTemplate {
   examples: string[]
   addedAt: string
   configuration: TemplateConfiguration
-}
-
-/** Fiche marketplace (snapshot publié + notes / usages). */
-export interface MarketplaceListing {
-  id: string
-  sourceTemplateId: string
-  authorId: string
-  authorUsername: string
-  name: string
-  description: string
-  category: string
-  icon: string
-  configuration: TemplateConfiguration
-  createdAt: string
-  usageCount: number
-  ratingAverage: number | null
-  ratingCount: number
-  isAnonymous?: boolean
-  isOfficial?: boolean
-}
-
-export interface MarketplaceRatingRequest {
-  stars: number
 }
 
 export type ABTestThumb = 'up' | 'down' | null
@@ -207,14 +199,6 @@ export interface ABTestCreateResponse {
   total: number
 }
 
-export interface MarketplaceComment {
-  id: string
-  listingId: string
-  authorUsername: string
-  body: string
-  createdAt: string
-}
-
 export type TemplateSuggestionSource = 'custom' | 'prebuilt' | 'marketplace'
 
 export interface TemplateSuggestionRequest {
@@ -242,10 +226,4 @@ export interface TemplateSuggestion {
   casUsage?: string | null
   examples?: string[] | null
   addedAt?: string | null
-}
-
-export interface TemplateSuggestionUsedResponse {
-  source: TemplateSuggestionSource
-  id: string
-  useCount: number
 }

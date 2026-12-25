@@ -64,6 +64,9 @@ export type ConditionAtom =
   | ReputationConditionFr94
   | FactionTitleCondition
 
+/** Conditions que l'éditeur sait écrire ; les autres viennent d'ailleurs et ne sont lues qu'à l'exécution. */
+export type ConditionAtomForm = Exclude<ConditionAtom, ReputationConditionFr94 | FactionTitleCondition>
+
 export interface VisibilityConditionsBlock {
   combinator: VisibilityCombinator
   items: ConditionAtom[]

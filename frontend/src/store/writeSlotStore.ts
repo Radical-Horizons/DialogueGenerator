@@ -38,8 +38,6 @@ import { useLLMStore } from './llmStore'
 import { installEditJournalReplies, useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore, type UnplacedReason } from './receivedTexts'
 import { buildGenerateNodeRequest } from './slices/generationSlice'
-import { openSceneGeneration } from './slices/sceneSlice'
-import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import {
   captureDialogueOrigin,
   isDialogueOpen,
@@ -61,7 +59,6 @@ import {
 import { getBudget } from '../api/costs'
 import { cancelGenerationJob, createGenerationJob } from '../api/dialogues'
 import { postOptionKept } from '../api/llmUsage'
-import type { GenerateUnityDialogueRequest, GenerateUnityDialogueResponse } from '../types/api'
 import type { BudgetResponse } from '../types/costs'
 import type { GenerateNodeResponse } from '../types/graph'
 import type { GraphState } from './types/graphState'
@@ -71,207 +68,121 @@ import { renameMechanicInDocument, type MechanicKind } from '../utils/mechanicsO
 import { formatCost, formatPercent } from '../utils/formatCurrency'
 import { toastManager } from '../components/shared/Toast'
 import { isBudgetReached, isQuotaExceededError } from '../utils/budgetReached'
-import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
-import { currentGraphGenerationSettings, GRAPH_AUTO_CONTEXT_TOKENS } from '../utils/graphGenerationSettings'
-import { choiceHasNonemptyTest, isIntendedEnd, isOpenTarget } from '../utils/graphChoiceLabels'
-import { firstUnityNode } from '../utils/generationOptionDiagnostics'
-import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../utils/graphEdgeBuilders'
+import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
+import type { TestOutcomeHandle } from '../utils/graphEdgeBuilders'
 import { MAX_REPLY_OPTIONS } from '../utils/editJournalModel'
-import { choiceKeyOf, stableChoiceId } from '../utils/stableChoiceId'
-import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
-import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
-import { estimateTextCardHeight, textCardChildPosition, textCardsDirection } from '../utils/textCardLayout'
+import { choiceKeyOf } from '../utils/stableChoiceId'
 import { createStallWatchdog, SSE_HEARTBEAT_EVENT } from '../utils/sseStallWatchdog'
 import { isPageUnloading } from '../utils/pageUnload'
-import { writeContinuation, writeOpening, type WriteTarget } from '../components/scene/script/scriptModel'
+import { writeContinuation, writeOpening } from '../components/scene/script/scriptModel'
 import { OPENING_NODE_ID } from '../utils/scriptPath'
-import type { ScriptOutcome } from '../utils/scriptPath'
+import {
+  ACTIVE_STATUSES,
+  authorInstruction,
+  draftChoicesOf,
+  followShownInstructions,
+  generatedKey,
+  hasDraftText,
+  holdsText,
+  intentionField,
+  intentionForNode,
+  keyOfGeneration,
+  lostStream,
+  OPENING_DEFAULT_INSTRUCTION,
+  openingNodeOf,
+  openingSlotKey,
+  provenanceForOption,
+  receivedContent,
+  receivedOf,
+  resultIntention,
+  resultNodeOf,
+  SLOT_BUSY_MESSAGE,
+  TARGET_CHANGED_MESSAGE,
+  variantKey,
+  writeSlotKey,
+  writtenInstruction,
+  type GeneratedProvenance,
+  type JobMeta,
+  type JobResult,
+  type LotArrival,
+  type LotArrivalOutcome,
+  type RedoOptions,
+  type ReplyContent,
+  type ReplyOption,
+  type ReplyOptions,
+  type ReplySource,
+  type SlotIdentity,
+  type WriteSlotGeneration,
+  type WriteSlotTarget,
+} from './writeSlot/model'
+import {
+  choicesOf,
+  currentDialogueId,
+  freeOutcomesOf,
+  isGroupTarget,
+  lastInstructionsOf,
+  nodeContentOf,
+  resolveTargetIndex,
+  restorableContent,
+  slotChildPosition,
+  slotRef,
+  sourceOfNode,
+  toWriteTarget,
+} from './writeSlot/targets'
+import {
+  type PersistedJob,
+  persistedJobOf,
+  type PersistedResult,
+  persistedResultOf,
+  readPersistedInstructions,
+  readPersistedJobs,
+  readPersistedResults,
+  writePersistedInstructions,
+  writePersistedJobs,
+  writePersistedResults,
+} from './writeSlot/persistence'
+import { buildOpeningRequest } from './writeSlot/openingRequest'
 
-export interface WriteSlotTarget {
-  /** Réplique dont on écrit la suite (la carte, jamais la barre de test). */
-  parentNodeId: string
-  /** `null` : suite directe (`nextNode`) d'une réplique sans réponses. */
-  choiceIndex: number | null
-  /** Issue seule d'une réponse testée. */
-  outcome: TestOutcomeHandle | null
-  /** Locuteur attendu de la suite. */
-  speaker: string
-}
-
-/**
- * `starting` : job demandé ; `streaming` : flux suivi ; `interrupting` : interruption demandée ;
- * `interrupted` / `error` : texte et coût gardés ; `ready` : fini dialogue fermé, le résultat attend.
- */
-export type WriteSlotStatus = 'starting' | 'streaming' | 'interrupting' | 'interrupted' | 'error' | 'ready'
-
-/**
- * `continuation` : suite d'une réponse (job du graphe) ; `opening` : première réplique d'une scène
- * vide (job d'ouverture, `/dialogues/generate/jobs`) ; `variant` : nouvelle option d'une réplique existante.
- */
-export type WriteSlotJobKind = 'continuation' | 'opening' | 'variant'
-
-export interface WriteSlotGeneration {
-  runId: number
-  kind: WriteSlotJobKind
-  /** Requête du job d'ouverture `/dialogues/generate/jobs` (ouverture, ou variante d'une ouverture). */
-  opening: boolean
-  /** Réponse visée (`choiceKeyOf`) : son index se résout à l'application, pas à la demande. */
-  choiceKey: string | null
-  /** Variante : réplique dont on ajoute une option. */
-  nodeId: string | null
-  /** Réessayer : rang (à partir de 0) de l'option remplacée ; `null` = option ajoutée. */
-  replaceIndex: number | null
-  status: WriteSlotStatus
-  dialogueId: string
-  target: WriteSlotTarget
-  /** Consigne envoyée (celle du défaut si l'auteur n'en a pas écrit). */
-  instructions: string
-  /** Modèle demandé (`api_identifier`), cité par la version au journal d'édition. */
-  model?: string
-  jobId: string | null
-  draft: GenerationDraft
-  trace: string
-  costEngagedUsd: number
-  receivedTokens: number
-  /** Tokens de réponse attendus d'après l'estimation, pour « n / ≈ N TOKENS REÇUS ». */
-  expectedTokens: number | null
-  startedAt: number
-  /** `elapsedMs` : temps écoulé depuis la demande, pour « DÉLAI DÉPASSÉ APRÈS 60 S ». */
-  error: { message: string; code: string; elapsedMs: number } | null
-  /** Résultat arrivé dialogue fermé. */
-  result: { response: JobResult; costUsd: number; durationMs: number; callId: string | null } | null
-  /** « Garder ce qui est écrit » pendant l'écriture : la réplique se crée à l'arrêt. */
-  keepOnStop: boolean
-  /** Flux du job (jeton compris), gardé pour la reprise. */
-  streamUrl: string | null
-  /** Rouvert après un rechargement : une fin sans résultat s'oublie sans bruit. */
-  resumed: boolean
-}
-
-/** Ce qu'il faut garder d'un job en cours pour rouvrir son flux après un rechargement. */
-type PersistedJob = Pick<
+export {
+  ACTIVE_STATUSES,
+  generatedCostLabel,
+  generatedKey,
+  intentionForNode,
+  OPENING_DEFAULT_INSTRUCTION,
+  openingSlotKey,
+  SLOT_BUSY_MESSAGE,
+  TARGET_CHANGED_MESSAGE,
+  variantKey,
+  writeSlotKey,
+} from './writeSlot/model'
+export type {
+  GeneratedProvenance,
+  LotArrival,
+  LotArrivalOutcome,
+  RedoOptions,
+  ReplyContent,
+  ReplyOption,
+  ReplyOptions,
+  ReplySource,
+  SlotIdentity,
   WriteSlotGeneration,
-  | 'kind'
-  | 'opening'
-  | 'choiceKey'
-  | 'nodeId'
-  | 'replaceIndex'
-  | 'dialogueId'
-  | 'target'
-  | 'instructions'
-  | 'model'
-  | 'jobId'
-  | 'expectedTokens'
-  | 'startedAt'
-> & { streamUrl: string }
-
-/** Demande d'emplacement venue d'hors de la scène, servie quand la scène a chargé ce dialogue. */
-export interface PendingSlotRequest {
-  filename: string
-  nodeId: string
-  /** Absent : première cible ouverte de la réplique. */
-  choiceIndex?: number | null
-  outcome?: TestOutcomeHandle | null
-}
-
-/** Texte reçu d'une réplique générée, et ce qu'a coûté l'appel. */
-export interface GeneratedProvenance {
-  line: string
-  /** Texte reçu de chaque réponse, par `choiceKeyOf`. */
-  choices: Record<string, string>
-  durationMs: number
-  costUsd: number
-}
-
-export const ACTIVE_STATUSES: ReadonlySet<WriteSlotStatus> = new Set(['starting', 'streaming', 'interrupting'])
-
-/** Résultat d'un job : nœud du graphe, ou dialogue du job d'ouverture. */
-type JobResult = GenerateNodeResponse | GenerateUnityDialogueResponse
-
-/** Durée, coût réel et appel d'une génération finie. */
-interface JobMeta {
-  durationMs: number
-  costUsd: number
-  callId: string | null
-  /** Intention déclarée à la génération (story 20.23), si le serveur en a demandé une. */
-  intention?: string
-}
-
-/** Titre, réplique et réponses d'une réplique : ce qu'une option remplace dans le nœud. */
-export interface ReplyContent {
-  title: string
-  line: string
-  choices: Record<string, unknown>[]
-}
-
-/** Une option d'une réplique générée ; celle qui est affichée vit dans le nœud. */
-export interface ReplyOption extends ReplyContent {
-  /** Consigne de la génération, reprise par Variante et Réessayer. */
-  instructions: string
-  costUsd: number
-  durationMs: number
-  /** Appel LLM qui l'a écrite (suivi d'usage de l'option gardée). */
-  callId: string | null
-  /** Modèle qui l'a écrite (journal d'édition, 20.17). */
-  model?: string
-  /** Intention déclarée par le modèle avant d'écrire cette option (story 20.23). */
-  intention?: string
-  /** Texte reçu, pour la teinte « généré » ; `null` : texte qui n'a pas été généré ici. */
-  received: Pick<GeneratedProvenance, 'line' | 'choices'> | null
-  /** Texte de la réplique avant « Régénérer » (sa provenance n'a pas été posée par une variante). */
-  seed?: true
-}
-
-/** D'où vient la réplique : ce que Variante redemande. */
-export type ReplySource =
-  | {
-      kind: 'continuation'
-      parentNodeId: string
-      /** `null` : suite directe (`nextNode`). */
-      choiceKey: string | null
-      outcome: TestOutcomeHandle | null
-      speaker: string
-    }
-  | { kind: 'opening'; speaker: string }
-
-export interface ReplyOptions {
-  dialogueId: string
-  nodeId: string
-  source: ReplySource
-  options: ReplyOption[]
-  /** Rang (à partir de 0) de l'option affichée, celle qui est dans le nœud. */
-  shown: number
-  /** ÉCHAP : options repliées, gardées. */
-  folded: boolean
-}
+  WriteSlotJobKind,
+  WriteSlotStatus,
+  WriteSlotTarget,
+} from './writeSlot/model'
+export {
+  currentDialogueId,
+  firstOpenTarget,
+  freeOutcomesOf,
+  isGroupTarget,
+  resolveTargetIndex,
+  slotChildPosition,
+  sourceOfNode,
+  toWriteTarget,
+} from './writeSlot/targets'
+export { buildOpeningRequest } from './writeSlot/openingRequest'
 
 export { MAX_REPLY_OPTIONS }
-
-export const TARGET_CHANGED_MESSAGE =
-  'La réponse visée a changé : rien n’a été généré.'
-/** Suite déjà demandée sous un autre rang (réponse déplacée pendant l'écriture) : pas de second appel. */
-export const SLOT_BUSY_MESSAGE = 'Cette suite est déjà en cours de génération : rien n’est relancé.'
-/** Consigne d'une première réplique quand l'auteur n'en écrit pas. */
-export const OPENING_DEFAULT_INSTRUCTION = 'Écris la première réplique de la scène, celle qui l’ouvre.'
-
-/** Résultat `ok` d'un lot, tel que le job le rend. */
-export interface LotArrival {
-  dialogueId: string
-  parentNodeId: string
-  /** Clé de la réponse au lancement (`choice_key` du serveur) : la réponse est retrouvée par elle, jamais par l'index. */
-  choiceKey: string
-  outcome: TestOutcomeHandle | null
-  response: GenerateNodeResponse
-  costUsd: number
-  callId: string | null
-  /** Modèle du lot (`model_id` du job) : la version « Générée » cite celui-là, pas le réglage courant. */
-  model?: string | null
-  /** Aucune réplique du lot n'est encore posée : la pose marque la version « Avant un lot », puis le dit. */
-  onFirstPose?: () => void
-}
-
-/** `applied` : posé ; `exists` : nœud déjà là (déjà posé) ; `target` : plus rien à écrire là ; `closed` : autre dialogue. */
-export type LotArrivalOutcome = 'applied' | 'exists' | 'target' | 'closed'
 
 interface WriteSlotState {
   /** Consigne au repos, par emplacement. */
@@ -289,9 +200,11 @@ interface WriteSlotState {
   replies: Record<string, ReplyOptions>
   /** Résultats posés depuis le chargement : les coûts affichés se relisent à chaque arrivée. */
   arrivals: number
-  pendingSlot: PendingSlotRequest | null
 
   setInstructions: (key: string, text: string) => void
+  /** Ouvre le champ « Consigne » de la prochaine variante, prérempli par celle de l'option affichée. */
+  openRedoInstructions: (nodeId: string) => void
+  closeRedoInstructions: (nodeId: string) => void
   openGraphSlot: (target: WriteSlotTarget) => void
   closeGraphSlot: () => void
   refreshBudget: () => Promise<void>
@@ -306,10 +219,10 @@ interface WriteSlotState {
   generateOpening: (speaker: string, options?: { expectedTokens?: number | null }) => Promise<boolean>
   /** Affiche l'option `index` de la réplique (dialogue ouvert). */
   showOption: (nodeId: string, index: number) => void
-  /** Ajoute une option (même emplacement, même consigne) ; faux si refusé. */
-  variant: (nodeId: string, options?: { expectedTokens?: number | null }) => Promise<boolean>
+  /** Ajoute une option (même emplacement) ; faux si refusé. */
+  variant: (nodeId: string, options?: RedoOptions) => Promise<boolean>
   /** Remplace l'option affichée par une nouvelle génération. */
-  retryOption: (nodeId: string, options?: { expectedTokens?: number | null }) => Promise<boolean>
+  retryOption: (nodeId: string, options?: RedoOptions) => Promise<boolean>
   /** Garde l'option affichée : réplique validée, autres options écartées, rang inscrit. */
   keepOption: (nodeId: string) => Promise<void>
   /** Retire l'option affichée ; la dernière retire la réplique. */
@@ -322,392 +235,20 @@ interface WriteSlotState {
   fold: (nodeId: string) => void
   unfold: (nodeId: string) => void
   /** Régénérer une réplique existante : son texte devient l'option 1, une variante s'ajoute. */
-  regenerate: (nodeId: string) => Promise<boolean>
+  regenerate: (nodeId: string, options?: RedoOptions) => Promise<boolean>
   /** Oublie options et provenance d'une réplique écrite à la main (ouverture tapée). */
   forgetReply: (nodeId: string) => void
   /** Rouvre le flux des jobs gardés pour ce dialogue (rechargement, retour dans la scène). */
   resumeJobs: (dialogueId: string) => void
   /** Textes en attente du dialogue ouvert, replacés ou mis sans place après un changement de la scène. */
   settleWaiting: () => void
-  requestPendingSlot: (request: PendingSlotRequest) => void
   /**
    * Résultat d'un lot (story 20.12) posé comme une arrivée d'emplacement : À VALIDER, une étape
    * d'undo, option et provenance « généré ». Rien n'est posé (ni effacé) si le dialogue n'est pas
    * ouvert, si le nœud existe déjà ou si la cible n'attend plus de suite.
    */
   applyLotArrival: (arrival: LotArrival) => Promise<LotArrivalOutcome>
-  /** Retire et rend la demande différée si elle vise ce dialogue. */
-  takePendingSlot: (filename: string) => PendingSlotRequest | null
   reset: () => void
-}
-
-export function writeSlotKey(dialogueId: string, target: Pick<WriteSlotTarget, 'parentNodeId' | 'choiceIndex' | 'outcome'>): string {
-  return `${dialogueId}|${target.parentNodeId}|${target.choiceIndex ?? '-'}|${target.outcome ?? '-'}`
-}
-
-export function generatedKey(dialogueId: string, nodeId: string): string {
-  return `${dialogueId}|${nodeId}`
-}
-
-/** Job de variante d'une réplique : un seul à la fois. */
-export function variantKey(dialogueId: string, nodeId: string): string {
-  return `${dialogueId}|${nodeId}|variant`
-}
-
-/** Emplacement de la première réplique d'une scène vide. */
-export function openingSlotKey(dialogueId: string): string {
-  return writeSlotKey(dialogueId, { parentNodeId: '', choiceIndex: null, outcome: null })
-}
-
-export function currentDialogueId(): string | null {
-  return openDialogueId(useGraphStore.getState())
-}
-
-/** Cible de « taper » (même création reliée que l'emplacement du Script). */
-export function toWriteTarget(target: WriteSlotTarget): WriteTarget {
-  const outcome =
-    target.outcome === null
-      ? null
-      : (TEST_RESULT_EDGE_CONFIG.findIndex(({ handleId }) => handleId === target.outcome) as ScriptOutcome)
-  return { parentNodeId: target.parentNodeId, choiceIndex: target.choiceIndex, outcome, speaker: target.speaker }
-}
-
-/**
- * Place de la suite d'une réponse sur le canvas des cartes : à droite du parent, dans la rangée de
- * la réponse (mêmes calculs qu'une génération). Hors cartes : `undefined` (place par défaut).
- */
-export function slotChildPosition(target: Pick<WriteSlotTarget, 'parentNodeId' | 'choiceIndex'>): { x: number; y: number } | undefined {
-  const state = useGraphStore.getState()
-  if (!isTextCardsWorkingLayout(state.layout)) return undefined
-  const parent = state.nodes.find((node) => node.id === target.parentNodeId)
-  if (!parent) return undefined
-  const choices = (parent.data?.choices ?? []) as Array<{ targetNode?: string }>
-  const heights = choices.map((choice) => {
-    const existing = state.nodes.find((node) => node.id === choice?.targetNode)
-    return estimateTextCardHeight(existing ?? { data: {} })
-  })
-  return textCardChildPosition({
-    parent,
-    siblingIndex: target.choiceIndex ?? 0,
-    siblingHeights: heights,
-    spacingMode: state.layoutSpacingMode,
-    direction: textCardsDirection(state.layout),
-  })
-}
-
-/** Titre, réplique et réponses du nœud, copiés (une option quittée garde ses retouches et liens). */
-function nodeContentOf(nodeId: string): ReplyContent | null {
-  const node = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
-  if (!node || node.type !== 'dialogueNode') return null
-  const data = (node.data ?? {}) as { title?: unknown; line?: unknown; choices?: unknown }
-  return {
-    title: typeof data.title === 'string' ? data.title : '',
-    line: typeof data.line === 'string' ? data.line : '',
-    choices: Array.isArray(data.choices)
-      ? (JSON.parse(JSON.stringify(data.choices)) as Record<string, unknown>[])
-      : [],
-  }
-}
-
-function receivedOf(content: ReplyContent): Pick<GeneratedProvenance, 'line' | 'choices'> {
-  const choices: Record<string, string> = {}
-  content.choices.forEach((choice, index) => {
-    if (typeof choice.text === 'string') choices[choiceKeyOf(choice, index)] = choice.text
-  })
-  return { line: content.line, choices }
-}
-
-/** Intention d'une génération pour la version du journal ; rien si elle n'en a pas. */
-function intentionField(intention: string | undefined): { intention?: string } {
-  return intention ? { intention } : {}
-}
-
-/**
- * Intention que le serveur a rendue pour la réplique `nodeId` (`intentions` de `generate-node`,
- * story 20.23) ; jamais lue dans le nœud, où elle n'entre pas.
- */
-export function intentionForNode(response: GenerateNodeResponse | null | undefined, nodeId: string | null | undefined): string | undefined {
-  if (!nodeId) return undefined
-  const text = response?.intentions?.[nodeId]
-  return typeof text === 'string' && text.trim() ? text.trim() : undefined
-}
-
-/** Consigne écrite par l'auteur, citée par la version ; rien pour la consigne par défaut. */
-function authorInstruction(instructions: string | undefined): { instruction?: string } {
-  const text = instructions?.trim() ?? ''
-  if (!text || text === GRAPH_DEFAULT_REPLY_INSTRUCTION || text === OPENING_DEFAULT_INSTRUCTION) return {}
-  return { instruction: text }
-}
-
-function provenanceForOption(option: ReplyOption): GeneratedProvenance | null {
-  return option.received ? { ...option.received, durationMs: option.durationMs, costUsd: option.costUsd } : null
-}
-
-/**
- * Ce qu'une option remet dans le nœud : titre, réplique et réponses seulement ; une suite ou une
- * issue retirée depuis que l'option a été quittée ne se relie plus (suite → `END`, issue vidée).
- */
-function restorableContent(option: ReplyContent): ReplyContent {
-  const ids = new Set(useGraphStore.getState().nodes.map((node) => node.id))
-  const gone = (value: unknown) => typeof value === 'string' && value !== 'END' && !ids.has(value)
-  return {
-    title: option.title,
-    line: option.line,
-    choices: option.choices.map((choice) => {
-      const next: Record<string, unknown> = { ...choice }
-      if (gone(next.targetNode)) next.targetNode = 'END'
-      for (const { field } of TEST_RESULT_EDGE_CONFIG) if (gone(next[field])) delete next[field]
-      return next
-    }),
-  }
-}
-
-/**
- * Contenu d'une option reçue pour la réplique `nodeId` : réponses neuves (`choiceId` stables du
- * nœud), aucune suite écrite, issues vides.
- */
-function receivedContent(nodeId: string, raw: Record<string, unknown> | null | undefined): ReplyContent {
-  const choices = Array.isArray(raw?.choices) ? (raw.choices as unknown[]) : []
-  return {
-    title: typeof raw?.title === 'string' ? raw.title : '',
-    line: typeof raw?.line === 'string' ? raw.line : '',
-    choices: choices
-      .filter((choice): choice is Record<string, unknown> => Boolean(choice) && typeof choice === 'object')
-      .map((choice, index) => {
-        const next: Record<string, unknown> = { ...choice, choiceId: stableChoiceId(nodeId, index), targetNode: 'END' }
-        for (const { field } of TEST_RESULT_EDGE_CONFIG) delete next[field]
-        return next
-      }),
-  }
-}
-
-/** Premier nœud d'un dialogue du job d'ouverture (tableau nu ou document). */
-function openingNodeOf(result: JobResult | undefined): Record<string, unknown> | null {
-  const json = (result as GenerateUnityDialogueResponse | undefined)?.json_content
-  if (typeof json !== 'string') return null
-  const node = firstUnityNode(json) as Record<string, unknown> | null
-  if (!node) return null
-  const title = (result as GenerateUnityDialogueResponse).title
-  return typeof node.title === 'string' || typeof title !== 'string' ? node : { ...node, title }
-}
-
-/** Nœud reçu d'un job, quelle que soit sa voie. */
-function resultNodeOf(generation: Pick<WriteSlotGeneration, 'opening'>, result: JobResult | undefined): Record<string, unknown> | null {
-  if (generation.opening) return openingNodeOf(result)
-  const node = (result as GenerateNodeResponse | undefined)?.node
-  return node && typeof node === 'object' ? (node as Record<string, unknown>) : null
-}
-
-/** Intention du nœud reçu d'un job du graphe (l'ouverture n'en a pas), en champ de `JobMeta`. */
-function resultIntention(generation: Pick<WriteSlotGeneration, 'opening'>, result: JobResult | undefined): { intention?: string } {
-  if (generation.opening) return {}
-  const node = resultNodeOf(generation, result)
-  const nodeId = typeof node?.id === 'string' ? node.id : null
-  return intentionField(intentionForNode(result as GenerateNodeResponse | undefined, nodeId))
-}
-
-/** La cible d'une réponse est-elle encore à écrire ? Une carte absente compte comme vide. */
-function isFreeTarget(target: unknown): boolean {
-  if (typeof target !== 'string' || isOpenTarget(target)) return true
-  return !useGraphStore.getState().nodes.some((node) => node.id === target)
-}
-
-/**
- * Index de la réponse visée, résolu dans le graphe actuel : `undefined` si elle a disparu, ou si
- * elle n'attend plus de suite (`expected` = id de la réplique qu'elle doit porter, pour une variante).
- */
-export function resolveTargetIndex(
-  parentNodeId: string,
-  choiceKey: string | null,
-  outcome: TestOutcomeHandle | null,
-  expected: string | null = null,
-): number | null | undefined {
-  const parent = useGraphStore.getState().nodes.find((node) => node.id === parentNodeId)
-  if (!parent) return undefined
-  const data = (parent.data ?? {}) as { choices?: unknown; nextNode?: unknown }
-  const choices = Array.isArray(data.choices) ? (data.choices as Record<string, unknown>[]) : []
-  const holds = (value: unknown) => (expected === null ? isFreeTarget(value) : value === expected)
-  if (choiceKey === null) {
-    if (choices.length > 0) return undefined
-    return holds(data.nextNode) ? null : undefined
-  }
-  let index = choices.findIndex((choice, i) => choiceKeyOf(choice, i) === choiceKey)
-  if (index < 0) {
-    // Réponse alors sans identifiant : une version restaurée la rend avec celui que
-    // l'enregistrement lui a donné.
-    const unnamed = /^__idx_(\d+)$/.exec(choiceKey)
-    const savedKey = unnamed ? stableChoiceId(parentNodeId, Number(unnamed[1])) : null
-    index = choices.findIndex((choice) => savedKey !== null && choice?.choiceId === savedKey)
-  }
-  if (index < 0) return undefined
-  const choice = choices[index]
-  if (outcome) {
-    const field = TEST_RESULT_EDGE_CONFIG.find(({ handleId }) => handleId === outcome)?.field
-    return field && choiceHasNonemptyTest(choice) && holds(choice[field]) ? index : undefined
-  }
-  if (choiceHasNonemptyTest(choice)) return undefined
-  return holds(choice.targetNode) ? index : undefined
-}
-
-function choicesOf(nodeId: string): Record<string, unknown>[] | null {
-  const node = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
-  if (!node || node.type !== 'dialogueNode') return null
-  const choices = node.data?.choices
-  return Array.isArray(choices) ? (choices as Record<string, unknown>[]) : []
-}
-
-/** « 4 ISSUES » : la réponse visée est testée et aucune issue n'est nommée. */
-export function isGroupTarget(target: Pick<WriteSlotTarget, 'parentNodeId' | 'choiceIndex' | 'outcome'>): boolean {
-  if (target.choiceIndex === null || target.outcome !== null) return false
-  const choice = choicesOf(target.parentNodeId)?.[target.choiceIndex]
-  return Boolean(choice) && choiceHasNonemptyTest(choice as Record<string, unknown>)
-}
-
-/** Issues encore à écrire d'une réponse testée, dans l'ordre des issues. */
-export function freeOutcomesOf(parentNodeId: string, choiceIndex: number): TestOutcomeHandle[] {
-  const choice = choicesOf(parentNodeId)?.[choiceIndex]
-  if (!choice || !choiceHasNonemptyTest(choice)) return []
-  return TEST_RESULT_EDGE_CONFIG.filter(({ field }) => isFreeTarget(choice[field])).map(({ handleId }) => handleId)
-}
-
-/**
- * Première cible ouverte d'une réplique : réponse sans suite, sinon issue vide (« 4 ISSUES » si
- * aucune n'est écrite), sinon « SUITE » d'une réplique sans réponse ; `null` : rien à écrire.
- */
-export function firstOpenTarget(nodeId: string): WriteSlotTarget | null {
-  const node = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
-  const choices = choicesOf(nodeId)
-  if (!node || !choices) return null
-  const speaker = typeof node.data?.speaker === 'string' ? node.data.speaker : ''
-  const open = choices.findIndex(
-    (choice) => !choiceHasNonemptyTest(choice) && !isIntendedEnd(choice) && isFreeTarget(choice.targetNode),
-  )
-  if (open >= 0) return { parentNodeId: nodeId, choiceIndex: open, outcome: null, speaker }
-  for (const [index, choice] of choices.entries()) {
-    if (!choiceHasNonemptyTest(choice)) continue
-    const free = freeOutcomesOf(nodeId, index)
-    if (free.length === 0) continue
-    const outcome = free.length === TEST_RESULT_EDGE_CONFIG.length ? null : free[0]
-    return { parentNodeId: nodeId, choiceIndex: index, outcome, speaker }
-  }
-  if (choices.length === 0 && isFreeTarget(node.data?.nextNode)) {
-    return { parentNodeId: nodeId, choiceIndex: null, outcome: null, speaker }
-  }
-  return null
-}
-
-const JOBS_STORAGE_KEY = 'dialogueGenerator.writeSlotJobs.v1'
-
-function readPersistedJobs(): Record<string, PersistedJob> {
-  try {
-    const raw = sessionStorage.getItem(JOBS_STORAGE_KEY)
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, PersistedJob>) : {}
-  } catch {
-    return {}
-  }
-}
-
-function writePersistedJobs(jobs: Record<string, PersistedJob>): void {
-  try {
-    if (Object.keys(jobs).length === 0) sessionStorage.removeItem(JOBS_STORAGE_KEY)
-    else sessionStorage.setItem(JOBS_STORAGE_KEY, JSON.stringify(jobs))
-  } catch {
-    // Stockage refusé : pas de reprise, la génération en cours continue.
-  }
-}
-
-/** Flux perdu, job peut-être fini et payé : il se rouvre au lieu de se relancer. */
-const lostStream = (generation: WriteSlotGeneration) =>
-  generation.status === 'error' && generation.error?.code === 'network' && Boolean(generation.jobId && generation.streamUrl)
-
-function persistedJobOf(generation: WriteSlotGeneration): PersistedJob | null {
-  if (!generation.jobId || !generation.streamUrl) return null
-  if (!ACTIVE_STATUSES.has(generation.status) && !lostStream(generation)) return null
-  return {
-    kind: generation.kind,
-    opening: generation.opening,
-    choiceKey: generation.choiceKey,
-    nodeId: generation.nodeId,
-    replaceIndex: generation.replaceIndex,
-    dialogueId: generation.dialogueId,
-    target: generation.target,
-    instructions: generation.instructions,
-    ...(generation.model ? { model: generation.model } : {}),
-    jobId: generation.jobId,
-    expectedTokens: generation.expectedTokens,
-    startedAt: generation.startedAt,
-    streamUrl: generation.streamUrl,
-  }
-}
-
-const RESULTS_STORAGE_KEY = 'dialogueGenerator.writeSlotResults.v1'
-
-/** Texte payé (résultat, ou texte partiel d'un arrêt), gardé jusqu'à ce qu'il soit posé, retiré ou sans place. */
-type PersistedResult = Omit<PersistedJob, 'streamUrl'> & {
-  draft: GenerationDraft
-  result: WriteSlotGeneration['result']
-  /** Absent d'un résultat gardé avant ces champs : `ready`. */
-  status?: WriteSlotGeneration['status']
-  error?: WriteSlotGeneration['error']
-  costEngagedUsd?: number
-}
-
-function readPersistedResults(): Record<string, PersistedResult> {
-  try {
-    const raw = localStorage.getItem(RESULTS_STORAGE_KEY)
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, PersistedResult>) : {}
-  } catch {
-    return {}
-  }
-}
-
-function writePersistedResults(results: Record<string, PersistedResult>): void {
-  try {
-    if (Object.keys(results).length === 0) localStorage.removeItem(RESULTS_STORAGE_KEY)
-    else localStorage.setItem(RESULTS_STORAGE_KEY, JSON.stringify(results))
-  } catch (error) {
-    console.warn('Résultat reçu non gardé sur ce poste :', error)
-  }
-}
-
-function persistedResultOf(generation: WriteSlotGeneration): PersistedResult | null {
-  if (!(generation.status === 'ready' && generation.result) && !holdsText(generation)) return null
-  return {
-    kind: generation.kind,
-    opening: generation.opening,
-    choiceKey: generation.choiceKey,
-    nodeId: generation.nodeId,
-    replaceIndex: generation.replaceIndex,
-    dialogueId: generation.dialogueId,
-    target: generation.target,
-    instructions: generation.instructions,
-    ...(generation.model ? { model: generation.model } : {}),
-    jobId: generation.jobId,
-    expectedTokens: generation.expectedTokens,
-    startedAt: generation.startedAt,
-    draft: generation.draft,
-    result: generation.result,
-    status: generation.status,
-    error: generation.error,
-    costEngagedUsd: generation.costEngagedUsd,
-  }
-}
-
-const hasDraftText = (draft: GenerationDraft) =>
-  Boolean(draft.line.trim()) || draft.choices.some((text) => text.trim())
-
-/** Texte arrivé (entier ou interrompu) qui attend la décision de l'auteur dans son emplacement. */
-const holdsText = (generation: WriteSlotGeneration) =>
-  !ACTIVE_STATUSES.has(generation.status) && hasDraftText(generation.draft)
-
-/** Une suite désignée par sa réponse, pas par sa position. */
-export interface SlotIdentity {
-  dialogueId: string
-  parentNodeId: string
-  choiceKey: string | null
-  outcome: TestOutcomeHandle | null
 }
 
 /** Raison de refuser une génération isolée, si le lot en cours doit encore écrire cette suite. */
@@ -717,14 +258,6 @@ let lotSlotGuard: LotSlotGuard = () => null
 /** Posé par `sceneLotStore`, qui importe ce module : pas d'import circulaire. */
 export function registerLotSlotGuard(guard: LotSlotGuard): void {
   lotSlotGuard = guard
-}
-
-function slotRef(parentNodeId: string, choiceKey: string, outcome: TestOutcomeHandle | null): SceneLotSlotRef {
-  return {
-    parent_node_id: parentNodeId,
-    choice_key: choiceKey,
-    outcome_rank: outcome === null ? null : TEST_RESULT_EDGE_CONFIG.findIndex(({ handleId }) => handleId === outcome),
-  }
 }
 
 /** Suites du dialogue en génération, ou dont le texte reçu attend : un lot ne les refait pas. */
@@ -748,63 +281,6 @@ export function busySlotRefs(dialogueId: string): SceneLotSlotRef[] {
     }
   }
   return refs
-}
-
-/** D'où vient une réplique existante : la réponse, l'issue ou la suite qui y mène. */
-function sourceOfNode(nodeId: string): ReplySource | null {
-  const { nodes } = useGraphStore.getState()
-  const node = nodes.find((n) => n.id === nodeId)
-  if (!node) return null
-  const speaker = typeof node.data?.speaker === 'string' ? node.data.speaker : ''
-  for (const parent of nodes) {
-    if (parent.type !== 'dialogueNode' || parent.id === nodeId) continue
-    const data = (parent.data ?? {}) as { choices?: unknown; nextNode?: unknown }
-    const choices = Array.isArray(data.choices) ? (data.choices as Record<string, unknown>[]) : []
-    if (choices.length === 0 && data.nextNode === nodeId) {
-      return { kind: 'continuation', parentNodeId: parent.id, choiceKey: null, outcome: null, speaker }
-    }
-    for (const [index, choice] of choices.entries()) {
-      const choiceKey = choiceKeyOf(choice, index)
-      if (choice?.targetNode === nodeId) {
-        return { kind: 'continuation', parentNodeId: parent.id, choiceKey, outcome: null, speaker }
-      }
-      const outcome = TEST_RESULT_EDGE_CONFIG.find(({ field }) => choice?.[field] === nodeId)
-      if (outcome) {
-        return { kind: 'continuation', parentNodeId: parent.id, choiceKey, outcome: outcome.handleId, speaker }
-      }
-    }
-  }
-  return nodeId === OPENING_NODE_ID ? { kind: 'opening', speaker } : null
-}
-
-/**
- * Requête de la première réplique d'une scène (job d'ouverture) : fiche de scène, Réglages, modèle de
- * session, et le dialogue ouvert pour rattacher l'appel au nœud créé.
- */
-export async function buildOpeningRequest(instructions: string): Promise<GenerateUnityDialogueRequest> {
-  const graph = useGraphStore.getState()
-  graph.ensureSceneStored()
-  const current = useGraphStore.getState()
-  const generation = openSceneGeneration({ scene: current.scene, nodes: current.nodes }, OPENING_NODE_ID)
-  const model = useLLMStore.getState().model
-  const settings = currentGraphGenerationSettings(generation.maxContextTokens, model)
-  const authorProfile = generation.authorProfileId
-    ? await resolveSceneAuthorProfile(generation.authorProfileId)
-    : undefined
-  return {
-    ...settings,
-    user_instructions: composeSceneInstructions(generation.brief, instructions),
-    context_selections: generation.contextSelections,
-    npc_speaker_id: generation.npcSpeakerId,
-    player_character_id: generation.playerCharacterId,
-    narrative_tags: generation.narrativeTags,
-    author_profile: authorProfile,
-    max_context_tokens: settings.max_context_tokens ?? GRAPH_AUTO_CONTEXT_TOKENS,
-    choices_mode: settings.choices_mode ?? 'free',
-    llm_model_identifier: model,
-    reasoning_summary: 'auto',
-    dialogue_id: openDialogueId(current),
-  } as GenerateUnityDialogueRequest
 }
 
 // --- Flux SSE ------------------------------------------------------------------------------
@@ -844,8 +320,7 @@ const BUDGET_WARNING_WINDOW_MS = 10_000
 let lastBudgetWarningAt = Number.NEGATIVE_INFINITY
 
 /**
- * Avertissement à 90 % du quota (gouvernance de coût, repris de la page Générer retirée en 20.11
- * lot D) : lu après le départ du job, il ne retarde ni ne bloque rien ; le plafond reste au 429.
+ * Avertissement à 90 % du quota (gouvernance de coût) : lu après le départ du job, il ne retarde ni ne bloque rien ; le plafond reste au 429.
  */
 function warnIfBudgetNear(): void {
   const now = Date.now()
@@ -922,6 +397,9 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       return reply ? { replies: { ...state.replies, [gk]: { ...reply, ...patch } } } : state
     })
   }
+
+  const dropInstructions = (key: string): void =>
+    set((state) => (key in state.instructions ? { instructions: omitKey(state.instructions, key) } : state))
 
   const dropReply = (gk: string): void => {
     set((state) => {
@@ -1054,8 +532,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     set((state) => {
       const generations = { ...state.generations }
       delete generations[key]
+      // La consigne posée referme le champ ; une autre, tapée depuis pour l'essai suivant, reste.
+      const instructions = followShownInstructions(state.instructions, reply, option)
+      const posed = writtenInstruction(instructions[key]) === writtenInstruction(option.instructions)
       return {
         generations,
+        instructions: posed ? omitKey(instructions, key) : instructions,
         arrivals: state.arrivals + 1,
         replies: { ...state.replies, [gk]: { ...reply, options, shown, folded: false } },
         generated: { ...state.generated, [gk]: provenanceForOption(option) as GeneratedProvenance },
@@ -1607,20 +1089,22 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   const startVariant = async (
     nodeId: string,
     replaceIndex: number | null,
-    options: { expectedTokens?: number | null },
+    options: RedoOptions,
   ): Promise<boolean> => {
     const graph = useGraphStore.getState()
     const dialogueId = openDialogueId(graph)
     if (!dialogueId || !graph.nodes.some((node) => node.id === nodeId)) return false
     const gk = generatedKey(dialogueId, nodeId)
+    const vk = variantKey(dialogueId, nodeId)
     const reply = get().replies[gk]
     if (!reply) return false
     if (replaceIndex === null && reply.options.length >= MAX_REPLY_OPTIONS) return false
     const { source } = reply
     const shown = reply.options[reply.shown]
+    const written = (options.instructions ?? get().instructions[vk] ?? shown?.instructions ?? '').trim()
     if (reply.folded) patchReply(gk, { folded: false })
     return launch(
-      variantKey(dialogueId, nodeId),
+      vk,
       {
         kind: 'variant',
         opening: source.kind === 'opening',
@@ -1632,8 +1116,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
           source.kind === 'continuation'
             ? { parentNodeId: source.parentNodeId, choiceIndex: null, outcome: source.outcome, speaker: source.speaker }
             : { parentNodeId: '', choiceIndex: null, outcome: null, speaker: source.speaker },
-        instructions:
-          shown?.instructions || (source.kind === 'opening' ? OPENING_DEFAULT_INSTRUCTION : GRAPH_DEFAULT_REPLY_INSTRUCTION),
+        instructions: written || (source.kind === 'opening' ? OPENING_DEFAULT_INSTRUCTION : GRAPH_DEFAULT_REPLY_INSTRUCTION),
       },
       options.expectedTokens ?? null,
     )
@@ -1659,7 +1142,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       const provenance = provenanceForOption(option)
       if (provenance) generated[gk] = provenance
       else delete generated[gk]
-      return { generated, replies: { ...state.replies, [gk]: { ...reply, options, shown: index } } }
+      return {
+        generated,
+        replies: { ...state.replies, [gk]: { ...reply, options, shown: index } },
+        instructions: followShownInstructions(state.instructions, reply, option),
+      }
     })
   }
 
@@ -1792,8 +1279,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     const content = nodeContentOf(nodeId)
     if (!source || !content) return false
     const provenance = get().generated[gk]
-    const node = useGraphStore.getState().nodes.find((n) => n.id === nodeId)
-    const instructions = typeof node?.data?.lastGenerationInstructions === 'string' ? node.data.lastGenerationInstructions : ''
+    const instructions = lastInstructionsOf(nodeId)
     set((state) => ({
       replies: {
         ...state.replies,
@@ -1823,7 +1309,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   let budgetRequest: Promise<void> | null = null
 
   return {
-    instructions: {},
+    instructions: readPersistedInstructions(),
     generations: {},
     blocked: {},
     reachedBudget: null,
@@ -1831,7 +1317,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     generated: {},
     replies: {},
     arrivals: 0,
-    pendingSlot: null,
 
     setInstructions: (key, text) =>
       set((state) => {
@@ -1839,6 +1324,19 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         delete blocked[key]
         return { instructions: { ...state.instructions, [key]: text }, blocked }
       }),
+
+    openRedoInstructions: (nodeId) => {
+      const dialogueId = currentDialogueId()
+      if (!dialogueId) return
+      const reply = get().replies[generatedKey(dialogueId, nodeId)]
+      const kept = reply ? reply.options[reply.shown]?.instructions : lastInstructionsOf(nodeId)
+      get().setInstructions(variantKey(dialogueId, nodeId), writtenInstruction(kept))
+    },
+
+    closeRedoInstructions: (nodeId) => {
+      const dialogueId = currentDialogueId()
+      if (dialogueId) dropInstructions(variantKey(dialogueId, nodeId))
+    },
 
     openGraphSlot: (target) => {
       const dialogueId = currentDialogueId()
@@ -2050,7 +1548,9 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       }
       const options = { expectedTokens: generation.expectedTokens }
       if (generation.kind === 'variant') {
-        return startVariant(generation.nodeId as string, generation.replaceIndex, options)
+        // La consigne de la variante en échec, corrigée s'il y a lieu, jamais celle de l'option affichée.
+        const instructions = get().instructions[key] ?? generation.instructions
+        return startVariant(generation.nodeId as string, generation.replaceIndex, { ...options, instructions })
       }
       if (generation.kind === 'opening') return get().generateOpening(generation.target.speaker, options)
       return get().generate(generation.target, options)
@@ -2074,9 +1574,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 
     keepOption: async (nodeId) => {
       const dialogueId = currentDialogueId()
-      if (!dialogueId) return
-      const gk = generatedKey(dialogueId, nodeId)
-      const reply = get().replies[gk]
+      const gk = dialogueId ? generatedKey(dialogueId, nodeId) : null
+      const reply = gk ? get().replies[gk] : undefined
       const kept = reply?.options[reply.shown]
       try {
         await useGraphStore.getState().acceptNode(nodeId)
@@ -2085,7 +1584,9 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         console.error('Réplique non validée :', error)
         return
       }
+      if (!dialogueId || !gk) return
       get().discard(variantKey(dialogueId, nodeId))
+      dropInstructions(variantKey(dialogueId, nodeId))
       dropReply(gk)
       if (!reply || !kept?.callId) return
       try {
@@ -2125,6 +1626,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         const gk = generatedKey(dialogueId, nodeId)
         const shown = opened?.options[opened.reply.shown]
         get().discard(variantKey(dialogueId, nodeId))
+        get().closeRedoInstructions(nodeId)
         dropReply(gk)
         // Réplique déjà validée : elle reste ; seule la teinte posée par une variante s'en va.
         if (pending || !shown?.seed) {
@@ -2170,13 +1672,13 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       if (dialogueId) patchReply(generatedKey(dialogueId, nodeId), { folded: false })
     },
 
-    regenerate: async (nodeId) => {
+    regenerate: async (nodeId, options = {}) => {
       const dialogueId = currentDialogueId()
       if (!dialogueId) return false
       const gk = generatedKey(dialogueId, nodeId)
       const created = !get().replies[gk]
       if (!seedReply(dialogueId, nodeId)) return false
-      const started = await startVariant(nodeId, null, {})
+      const started = await startVariant(nodeId, null, options)
       if (!started && created) dropReply(gk)
       return started
     },
@@ -2185,6 +1687,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       const dialogueId = currentDialogueId()
       if (!dialogueId) return
       const gk = generatedKey(dialogueId, nodeId)
+      get().closeRedoInstructions(nodeId)
       dropReply(gk)
       set((state) => {
         if (!(gk in state.generated)) return state
@@ -2300,15 +1803,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 
     settleWaiting,
 
-    requestPendingSlot: (request) => set({ pendingSlot: request }),
-
-    takePendingSlot: (filename) => {
-      const pending = get().pendingSlot
-      if (!pending || normalizeDialogueFilenameKey(pending.filename) !== normalizeDialogueFilenameKey(filename)) return null
-      set({ pendingSlot: null })
-      return pending
-    },
-
     reset: () => {
       for (const key of [...runners.keys()]) closeRunner(key)
       set({
@@ -2320,7 +1814,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         generated: {},
         replies: {},
         arrivals: 0,
-        pendingSlot: null,
       })
     },
   }
@@ -2329,6 +1822,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 // Jobs en cours gardés pour la session : écrits quand un job suit son flux, retirés dès qu'il
 // s'arrête. Seules les clés qui changent sont touchées : un état vide au chargement n'efface rien.
 useWriteSlotStore.subscribe((state, previous) => {
+  if (state.instructions !== previous.instructions) writePersistedInstructions(state.instructions)
   if (state.generations === previous.generations) return
   const keys = new Set([...Object.keys(state.generations), ...Object.keys(previous.generations)])
   let jobs: Record<string, PersistedJob> | null = null
@@ -2371,9 +1865,10 @@ function rememberShownOptions(snapshot: object | undefined): void {
 function followRestoredOptions(snapshot: object | undefined): void {
   const dialogueId = currentDialogueId()
   const recorded = snapshot ? shownAtSnapshot.get(snapshot) : undefined
-  const { replies, generated } = useWriteSlotStore.getState()
+  const { replies, generated, instructions } = useWriteSlotStore.getState()
   const nextReplies = { ...replies }
   const nextGenerated = { ...generated }
+  let nextInstructions = instructions
   let changed = false
   for (const [gk, reply] of Object.entries(replies)) {
     if (reply.dialogueId !== dialogueId) continue
@@ -2385,12 +1880,13 @@ function followRestoredOptions(snapshot: object | undefined): void {
     }
     if (index < 0 || index === reply.shown) continue
     nextReplies[gk] = { ...reply, shown: index }
+    nextInstructions = followShownInstructions(nextInstructions, reply, reply.options[index])
     const provenance = provenanceForOption(reply.options[index])
     if (provenance) nextGenerated[gk] = provenance
     else delete nextGenerated[gk]
     changed = true
   }
-  if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated })
+  if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated, instructions: nextInstructions })
 }
 
 /** Version restaurée (10.5) : aucune étape enregistrée ne correspond, seul le texte du nœud compte. */
@@ -2494,29 +1990,6 @@ useGraphStore.subscribe((state, previous) => {
     useWriteSlotStore.getState().settleWaiting()
   }
 })
-
-/** Clé de la génération dans l'état : emplacement, ouverture ou variante. */
-function keyOfGeneration(generation: WriteSlotGeneration): string {
-  if (generation.kind === 'variant') return variantKey(generation.dialogueId, generation.nodeId as string)
-  if (generation.kind === 'opening') return openingSlotKey(generation.dialogueId)
-  return writeSlotKey(generation.dialogueId, generation.target)
-}
-
-
-/** Textes des réponses du nœud reçu, pour le brouillon d'un résultat en attente. */
-function draftChoicesOf(node: Record<string, unknown> | null): string[] | null {
-  const choices = node?.choices
-  if (!Array.isArray(choices)) return null
-  return choices.map((choice) => {
-    const text = (choice as { text?: unknown } | null)?.text
-    return typeof text === 'string' ? text : ''
-  })
-}
-
-/** « GÉNÉRÉ EN 11 S · 0,02 $ » : coût réel de l'appel, gardé même après retouche du texte. */
-export function generatedCostLabel(generated: { durationMs: number; costUsd: number }): string {
-  return `GÉNÉRÉ EN ${Math.max(1, Math.round(generated.durationMs / 1000))} S · ${formatCost(generated.costUsd, 'USD')}`
-}
 
 /** Génération de cet emplacement dans le dialogue ouvert. */
 export function useWriteSlotGeneration(key: string | null): WriteSlotGeneration | null {

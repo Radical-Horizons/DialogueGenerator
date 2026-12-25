@@ -13,6 +13,8 @@ export const CHAIN_STOP_ATTR = 'data-chain-stop'
 export const CHAIN_OPEN_EVENT = 'dg-chain-open'
 /** Envoyé à l'arrêt que TAB quitte, avant d'entrer dans le suivant : le champ reprend la suggestion surlignée. */
 export const CHAIN_LEAVE_EVENT = 'dg-chain-leave'
+/** Envoyé à l'arrêt qu'ÉCHAP quitte, là où l'hôte prend la touche avant le champ (carte). */
+export const CHAIN_ESCAPE_EVENT = 'dg-chain-escape'
 
 /** Attribut d'un arrêt de la chaîne, à poser sur un bouton ou l'enveloppe d'un champ. */
 export const chainStopProps = { [CHAIN_STOP_ATTR]: '' } as const
@@ -76,6 +78,10 @@ export const useChainOpen = (ref: RefObject<HTMLElement | null>, enabled: boolea
 export const useChainLeave = (ref: RefObject<HTMLElement | null>, enabled: boolean, onLeave: () => void): void =>
   useChainEvent(ref, CHAIN_LEAVE_EVENT, enabled, onLeave)
 
+/** Côté champ facultatif : ÉCHAP de l'hôte le referme aussi. */
+export const useChainEscape = (ref: RefObject<HTMLElement | null>, enabled: boolean, onEscape: () => void): void =>
+  useChainEvent(ref, CHAIN_ESCAPE_EVENT, enabled, onEscape)
+
 /** Entre dans un arrêt : un bouton prend le focus, un champ s'ouvre curseur en fin. */
 export function enterChainStop(stop: HTMLElement): void {
   if (stop.tagName === 'BUTTON') {
@@ -124,6 +130,7 @@ export function handleFieldChainKeyDown(event: KeyboardEvent<HTMLElement>, optio
     // En capture : ni le champ ni le nœud React Flow (qui désélectionnerait) ne la voient.
     event.preventDefault()
     event.stopPropagation()
+    stop.dispatchEvent(new CustomEvent(CHAIN_ESCAPE_EVENT))
     options.onEscape()
     return
   }

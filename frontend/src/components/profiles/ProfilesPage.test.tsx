@@ -30,14 +30,8 @@ let wide = true
 vi.mock('../../hooks/useMediaQuery', () => ({
   useMediaQuery: (query: string) => (query.includes('min-width') ? wide : !wide),
 }))
-vi.mock('../generation/PresetSelector', () => ({
-  PresetSelector: (props: { mode?: string; onTemplateLoaded?: unknown; onPresetLoaded?: unknown }) => (
-    <div
-      data-testid="preset-selector-stub"
-      data-mode={props.mode ?? 'apply'}
-      data-can-apply={String(Boolean(props.onTemplateLoaded || props.onPresetLoaded))}
-    />
-  ),
+vi.mock('../generation/TemplateCatalog', () => ({
+  TemplateCatalog: () => <div data-testid="template-catalog-stub" />,
 }))
 vi.mock('../scene/palette/ScenePalette', async () => {
   const { useCommandPaletteStore: store } = await import('../../store/commandPaletteStore')
@@ -155,9 +149,7 @@ describe('ProfilesPage — coque et sections', () => {
     fireEvent.click(screen.getByTestId('profiles-nav-templates'))
     expect(location()).toBe('/profils?section=templates')
     expect(screen.getByRole('heading', { level: 1, name: 'Templates' })).toBeInTheDocument()
-    const stub = screen.getByTestId('preset-selector-stub')
-    expect(stub).toHaveAttribute('data-mode', 'manage')
-    expect(stub).toHaveAttribute('data-can-apply', 'false')
+    expect(screen.getByTestId('template-catalog-stub')).toBeInTheDocument()
     expect(screen.getByTestId('templates-section')).toHaveTextContent('Enregistrer comme template')
   })
 

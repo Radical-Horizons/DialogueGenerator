@@ -1,6 +1,5 @@
 /**
- * Tons de la scène (board `Fiche`) : une seule source, `scene.tones`, cochée depuis la
- * fiche comme depuis le panneau de génération IA.
+ * Tons de la scène (board `Fiche`) : une seule source, `scene.tones`.
  */
 import { useRef, useState, type CSSProperties } from 'react'
 import { useGraphStore } from '../../store/graphStore'

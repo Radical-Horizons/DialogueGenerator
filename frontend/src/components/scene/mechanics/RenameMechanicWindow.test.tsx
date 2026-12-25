@@ -5,7 +5,8 @@
  */
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { RenameMechanicHost } from './RenameMechanicWindow'
+import { RenameMechanicWindow } from '../shell/sceneParts'
+import { RenameMechanicHost } from './RenameMechanicHost'
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
 import { useGraphStore } from '../../../store/graphStore'
 import { useRenameMechanicStore } from '../../../store/renameMechanicStore'
@@ -18,7 +19,6 @@ import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
 import { applyMechanicRename, previewMechanicRename } from '../../../api/mechanicsRename'
 
 vi.mock('../../../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 vi.mock('../../../api/traitCatalog', () => ({
   getTraitCatalog: vi.fn().mockResolvedValue({
@@ -85,6 +85,7 @@ function openWindow(prefill: { kind: 'trait'; from: string } | null = { kind: 't
 
 describe('RenameMechanicWindow (story 20.19 lot B)', () => {
   beforeAll(async () => {
+    await RenameMechanicWindow.preload()
     await traitCatalogResource.ensureLoaded()
     await flagCatalogResource.ensureLoaded()
   })

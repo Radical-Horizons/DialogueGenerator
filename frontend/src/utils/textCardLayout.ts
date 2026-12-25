@@ -19,7 +19,7 @@ import type { VisibilityConditionsBlock } from '../types/visibilityConditions'
 import type { ChoiceEffect } from '../types/choiceEffects'
 import { EDGE_NEUTRAL_COLOR, outcomeOfHandle, TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { cardIdOf, findFarEdgeIds, projectTextCardGraph, sortByPortOrder } from './textCardGraph'
-import { SCENE_TOUCH_TARGET_GAP_PX, SCENE_TOUCH_TARGET_PX } from '../components/scene/shell/binderStyles'
+import { SCENE_TOUCH_TARGET_GAP_PX, SCENE_TOUCH_TARGET_PX } from '../constants'
 
 export const TEXT_CARD_WIDTH = 360
 /** Zone qui glisse une carte (son en-tête), posée en `dragHandle` sur le nœud par le canvas. */
@@ -65,6 +65,8 @@ export const OUTCOME_COLUMN_TOP_PX = 1
 export const ADD_CHOICE_ROW_PX = 30
 /** Pied d'une carte à valider (board `Carte`, zone 8) : 9 + 26 + 9 px et son filet. */
 export const TEXT_CARD_PENDING_FOOTER_PX = 45
+/** Au doigt, ses boutons passent de 26 à 44 px. */
+const TOUCH_PENDING_FOOTER_EXTRA_PX = SCENE_TOUCH_TARGET_PX - 26
 /** `nodesep` puis `ranksep` : en `LR`, `nodesep` est l'écart vertical entre cartes d'un rang. */
 const TEXT_CARD_SPACING = { x: 48, y: 160 }
 const SPACING_SCALE: Record<DagreSpacingMode, number> = { compact: 0.75, normal: 1, large: 1.5 }
@@ -154,6 +156,9 @@ function testChipLabel(test: string): string {
   return skill && dc ? `Test ${skill} · DD ${dc}` : `Test ${test}`
 }
 
+/** Champ libre `condition` d'une réponse, remplacé par `visibilityConditions` : il se lit et se retire. */
+export const LEGACY_CONDITION_LABEL = 'Condition (ancien format)'
+
 /**
  * Puces mécaniques d'une réponse (board `Carte`, zone 5), sans « ■ FIN ». Une ligne de trait sans
  * nom (en cours d'écriture) n'a pas de puce ; l'ancre d'un trait garde l'index de sa ligne. En vue
@@ -172,6 +177,10 @@ export function mechanicChipItems(choice: TextCardChoice, options: { technical?:
   }
   if (choice.respectDelta) items.push({ anchor: 'respect', label: `Respect ${signed(choice.respectDelta)}` })
   if (choice.influenceDelta) items.push({ anchor: 'influence', label: `Influence ${signed(choice.influenceDelta)}` })
+  const legacyCondition = typeof choice.condition === 'string' ? choice.condition.trim() : ''
+  if (legacyCondition) {
+    items.push({ anchor: 'legacy-condition', label: LEGACY_CONDITION_LABEL, title: `${LEGACY_CONDITION_LABEL} : ${legacyCondition}` })
+  }
   if (options.technical) {
     const condition = formatVisibilityConditionsSummary(choice.visibilityConditions as VisibilityConditionsBlock | undefined)
     if (condition) items.push({ anchor: 'condition', label: `Cond. ${condition}`, title: `Condition : ${condition}` })
@@ -273,9 +282,9 @@ export function estimateTextCardHeight(
     HEADER_PX +
       LINE_BLOCK_PADDING_PX +
       lineHeight +
-      (choices.length > 0 ? choicesHeight : NEXT_FOOTER_PX) +
+      (choices.length > 0 ? choicesHeight : touch ? SCENE_TOUCH_TARGET_PX : NEXT_FOOTER_PX) +
       (touch ? SCENE_TOUCH_TARGET_PX : ADD_CHOICE_ROW_PX) +
-      (data.status === 'pending' ? TEXT_CARD_PENDING_FOOTER_PX : 0)
+      (data.status === 'pending' ? TEXT_CARD_PENDING_FOOTER_PX + (touch ? TOUCH_PENDING_FOOTER_EXTRA_PX : 0) : 0)
   )
 }
 

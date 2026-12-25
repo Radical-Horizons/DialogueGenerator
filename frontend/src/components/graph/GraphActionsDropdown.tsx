@@ -7,16 +7,8 @@ import {
 import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import { redesignShadow } from '../../theme/redesignTokens'
 
-export interface GraphActionsDropdownProps {
-  canEditGraph: boolean
-  /** Si défini, contrôle l’ouverture du menu (ex. invité : export sans édition). */
-  menuEnabled?: boolean
-  isNarrow: boolean
-  disabledReason?: string
-  graphChromeTouch: React.CSSProperties
-  buttonPadding: string
-  buttonFontSizeRem: number
-  groupGapRem: number
+interface GraphActionsDropdownProps {
+  enabled: boolean
   actionsDropdownRef: React.RefObject<HTMLDivElement>
   actionsDropdownBtnRef?: React.RefObject<HTMLButtonElement>
   showActionsDropdown: boolean
@@ -28,8 +20,6 @@ export interface GraphActionsDropdownProps {
   dropdownTestId?: string
   /** title / aria-label du déclencheur. */
   dropdownTitle?: string
-  /** `text` : entrée texte de la rangée 2e (sans bordure, zone tactile conservée). */
-  triggerVariant?: 'default' | 'text'
   /**
    * Menu en position fixe, calé sous le déclencheur : la barre de vue d'une scène défile
    * sous 768 px (story 20.5, lot D) et couperait un menu en position absolue.
@@ -38,12 +28,7 @@ export interface GraphActionsDropdownProps {
 }
 
 export const GraphActionsDropdown = memo(function GraphActionsDropdown({
-  canEditGraph,
-  menuEnabled,
-  isNarrow,
-  graphChromeTouch,
-  buttonPadding,
-  buttonFontSizeRem,
+  enabled,
   actionsDropdownRef,
   actionsDropdownBtnRef,
   showActionsDropdown,
@@ -52,10 +37,8 @@ export const GraphActionsDropdown = memo(function GraphActionsDropdown({
   dropdownLabel = 'Actions',
   dropdownTestId = 'btn-actions-dropdown',
   dropdownTitle = 'Actions sur le graphe',
-  triggerVariant = 'default',
   fixedMenu = false,
 }: GraphActionsDropdownProps) {
-  const isMenuEnabled = menuEnabled ?? canEditGraph
   const ownButtonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const buttonRef = actionsDropdownBtnRef ?? ownButtonRef
@@ -83,27 +66,6 @@ export const GraphActionsDropdown = memo(function GraphActionsDropdown({
       window.removeEventListener('resize', close)
     }
   }, [fixedMenu, showActionsDropdown, setShowActionsDropdown])
-  const triggerStyle =
-    triggerVariant === 'text'
-      ? graphToolbarTextEntryStyle({
-          touch: graphChromeTouch,
-          disabled: !isMenuEnabled,
-          active: showActionsDropdown,
-        })
-      : {
-          ...graphChromeTouch,
-          padding: buttonPadding,
-          border: `1px solid ${theme.border.primary}`,
-          borderRadius: '6px',
-          backgroundColor: theme.button.default.background,
-          color: theme.button.default.color,
-          cursor: isMenuEnabled ? ('pointer' as const) : ('not-allowed' as const),
-          opacity: isMenuEnabled ? 1 : 0.6,
-          fontSize: `${buttonFontSizeRem}rem`,
-          display: 'inline-flex' as const,
-          alignItems: 'center' as const,
-          gap: '0.35rem',
-        }
   return (
     <div
       ref={actionsDropdownRef}
@@ -120,17 +82,13 @@ export const GraphActionsDropdown = memo(function GraphActionsDropdown({
         aria-label={dropdownLabel}
         aria-haspopup="menu"
         aria-expanded={showActionsDropdown}
-        onClick={() => isMenuEnabled && setShowActionsDropdown((v) => !v)}
-        disabled={!isMenuEnabled}
-        style={triggerStyle}
+        onClick={() => setShowActionsDropdown((v) => !v)}
+        disabled={!enabled}
+        style={graphToolbarTextEntryStyle({ disabled: !enabled, active: showActionsDropdown })}
         title={dropdownTitle}
       >
-        {isNarrow ? '⋯' : dropdownLabel}
-        {!isNarrow && (
-          <span style={triggerVariant === 'text' ? graphToolbarChevronStyle : { fontSize: '1.4rem' }}>
-            ▾
-          </span>
-        )}
+        {dropdownLabel}
+        <span style={graphToolbarChevronStyle}>▾</span>
       </button>
 
       {showActionsDropdown && (

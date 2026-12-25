@@ -48,7 +48,7 @@ describe('PromptViewerModal', () => {
       />
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByText('Prompt envoyé au LLM')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'PROMPT RECONSTRUIT' })).toBeInTheDocument()
     // Prompt affiché en sections ou en un seul bloc ; au moins un pre contient le texte
     const pres = document.querySelectorAll('pre')
     const allPreText = Array.from(pres).map((p) => p.textContent ?? '').join(' ')
@@ -133,7 +133,7 @@ describe('PromptViewerModal', () => {
         onClose={mockOnClose}
       />
     )
-    fireEvent.click(screen.getByText('Fermer'))
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
     expect(mockOnClose).toHaveBeenCalledTimes(1)
   })
 
@@ -156,5 +156,48 @@ describe('PromptViewerModal', () => {
     expect(screen.getByText('Instructions pour la suite')).toBeInTheDocument()
     expect(screen.getByText(/PNJ: Bonjour\./)).toBeInTheDocument()
     expect(screen.getByText(/Accepter\./)).toBeInTheDocument()
+  })
+
+  it('prompt envoyé : titre « envoyé », et le début avant la première section reste lisible', () => {
+    render(
+      <PromptViewerModal
+        isOpen
+        data={{
+          ...defaultData,
+          is_historical: true,
+          message: null,
+          raw_prompt: 'Fiche de Grish : forgeron nain.\n\nInstructions pour la suite:\nEcris la suite.',
+        }}
+        error={null}
+        onClose={mockOnClose}
+      />,
+    )
+    expect(screen.getByRole('dialog', { name: 'PROMPT ENVOYÉ AU MODÈLE' })).toBeInTheDocument()
+    expect(screen.getByText(/Fiche de Grish : forgeron nain\./)).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('ÉCHAP ferme, TAB reste dans la fenêtre, le focus revient à l’ouvreur', () => {
+    const outer = vi.fn()
+    const modal = (isOpen: boolean) => (
+      <div onKeyDown={outer}>
+        <button type="button">Ouvreur</button>
+        <PromptViewerModal isOpen={isOpen} data={defaultData} error={null} onClose={mockOnClose} />
+      </div>
+    )
+    const { rerender } = render(modal(false))
+    screen.getByText('Ouvreur').focus()
+    rerender(modal(true))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+    screen.getByText('Copier').focus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+    outer.mockClear()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(mockOnClose).toHaveBeenCalledTimes(1)
+    expect(outer).not.toHaveBeenCalled()
+    rerender(modal(false))
+    expect(screen.getByText('Ouvreur')).toHaveFocus()
   })
 })

@@ -2,7 +2,7 @@
  * État « dernier export téléchargeable » après save-and-write (Story 5.4 / FR52).
  */
 import { useCallback, useState } from 'react'
-import { downloadUnityExport } from '../components/graph/graphEditorStandalone'
+import { downloadUnityExport } from '../utils/unityExportFile'
 import { loadDownloadExportOptions } from '../utils/downloadExportOptions'
 
 export interface LastExportDownload {

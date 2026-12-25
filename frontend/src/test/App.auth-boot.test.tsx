@@ -28,11 +28,6 @@ vi.mock('../components/auth/LoginForm', () => ({
   LoginForm: () => <div>login-form</div>,
 }))
 
-vi.mock('../components/layout/Dashboard', () => ({
-  Dashboard: () => <div>dashboard</div>,
-}))
-
-
 vi.mock('../components/usage/UsageDashboard', () => ({
   UsageDashboard: () => <div>usage</div>,
 }))

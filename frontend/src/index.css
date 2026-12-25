@@ -174,59 +174,18 @@ a:focus-visible,
 }
 
 /**
- * Rangees de liste de dialogues (listbox ou bouton, selon le mode d'affichage).
- *
- * La selection est deja dite par l'accent lateral de `listItemSelectionStyle`.
- * Par-dessus se posait un second surlignement : l'anneau par defaut du navigateur
- * sur `[role=option]`, et sur `<button>` la regle `:focus-visible` ci-dessus avec
- * son `border-radius: 3px` et son `outline-offset: 2px` — d'ou un cadre ARRONDI
- * autour d'une rangee, au milieu d'une refonte qui a aplati toutes les surfaces.
- * Un seul indicateur suffit : l'accent lateral. Le focus reste signale au clavier,
- * mais a plat et a l'interieur de la rangee.
+ * Options d'une liste (listbox) : la selection est deja dite par son accent lateral, l'anneau
+ * par defaut du navigateur en ferait un second. Le focus reste signale au clavier, a plat et a
+ * l'interieur de la rangee.
  */
-[role='option']:focus,
-button[data-list-row]:focus {
+[role='option']:focus {
   outline: none;
 }
 
-[role='option']:focus-visible,
-button[data-list-row]:focus-visible {
+[role='option']:focus-visible {
   outline: 2px solid var(--dg-focus-ring);
   outline-offset: -2px;
   border-radius: 0;
-}
-
-/**
- * Édition de dialogues (UnityDialogueEditor) — toolbar responsive :
- * en mode narrow, on force une grille 2×2 full-width et des labels centrés.
- */
-.unity-dialogue-toolbar-actions[data-actions-narrow="true"] {
-  width: 100%;
-  max-width: 100%;
-}
-
-.unity-dialogue-toolbar-actions[data-actions-narrow="true"] > * {
-  width: 100% !important;
-  max-width: 100% !important;
-}
-
-.unity-dialogue-toolbar-actions[data-actions-narrow="true"] button {
-  width: 100% !important;
-  min-height: 33px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  text-align: center !important;
-  box-sizing: border-box !important;
-  line-height: 1.25 !important;
-}
-
-/**
- * Onglets Contexte GDD : anneau intérieur pour éviter la découpe (outline-offset + parent overflow / bordure basse).
- */
-button.context-gdd-tab:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--dg-focus-ring);
 }
 
 .dg-mechanical-trait-row {
@@ -239,23 +198,11 @@ button.context-gdd-tab:focus-visible {
   margin-bottom: 0.5rem;
 }
 
-:root {
-  --dg-mechanical-sublabel-offset: calc(0.6875rem * 1.2 + 0.25rem);
-}
-
 .dg-mechanical-sublabel {
   display: block;
   margin: 0 0 0.25rem 0 !important;
   font-size: 0.6875rem;
   font-weight: 600;
-  line-height: 1.2;
-}
-
-.dg-mechanical-section-label {
-  display: block;
-  margin: 0 0 0.25rem 0 !important;
-  font-size: 0.8rem;
-  font-weight: 500;
   line-height: 1.2;
 }
 
@@ -314,28 +261,6 @@ button.context-gdd-tab:focus-visible {
   column-gap: 0.65rem;
   row-gap: 0.25rem;
   align-items: center;
-}
-
-.dg-mechanical-test-condition-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.dg-mechanical-condition-input-wrap {
-  max-width: 100%;
-}
-
-.dg-mechanical-delta-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.dg-mechanical-delta-field {
-  min-width: 0;
 }
 
 /* React Flow: sélection multiple type Photoshop (pointillés blancs, sans fond) */

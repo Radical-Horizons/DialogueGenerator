@@ -6,11 +6,6 @@ import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({
-    nodes: [],
-    edges: [],
-    metadata: { title: 'Test', filename: 'test.json' },
-  }),
 }))
 
 describe('graphStore - undo/redo', () => {
@@ -211,8 +206,8 @@ describe('graphStore - undo/redo', () => {
   })
 
   describe('clear on load/reset', () => {
-    it('after loadDialogue(), undoStack and redoStack are empty', async () => {
-      const { addNode, loadDialogue, canUndo, canRedo } = useGraphStore.getState()
+    it('after a load, undoStack and redoStack are empty', async () => {
+      const { addNode, loadDialogueFromRawJson, canUndo, canRedo } = useGraphStore.getState()
       addNode({
         id: 'n1',
         type: 'dialogueNode',
@@ -220,7 +215,7 @@ describe('graphStore - undo/redo', () => {
         data: { id: 'n1', speaker: '', line: '', choices: [] },
       })
       expect(canUndo()).toBe(true)
-      await loadDialogue('[]')
+      await loadDialogueFromRawJson('{"nodes":[]}', 'doc')
       expect(canUndo()).toBe(false)
       expect(canRedo()).toBe(false)
       expect(useGraphStore.getState().undoStack).toHaveLength(0)

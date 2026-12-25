@@ -9,8 +9,8 @@ import { useDialogueLoader } from '../../hooks/useDialogueLoader'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useAuthStore } from '../../store/authStore'
-import { useContextStore } from '../../store/contextStore'
-import { useGenerationStore } from '../../store/generationStore'
+import { useGddRevisionStore } from '../../store/gddRevisionStore'
+import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useTemplateStore } from '../../store/templateStore'
 import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
@@ -36,7 +36,6 @@ vi.mock('../../api/documents', () => ({
 }))
 vi.mock('../../api/graph', () => ({
   validateGraph: vi.fn(),
-  loadGraph: vi.fn(),
   getContextDroppingRules: vi.fn(),
 }))
 vi.mock('../../utils/graphJournal', async (importOriginal) => ({
@@ -193,12 +192,11 @@ beforeEach(() => {
   useAuthStore.setState(INITIAL_AUTH, true)
   signIn('writer')
   useTemplateStore.getState().reset()
-  useGenerationStore.getState().clearTemplateSession()
-  useContextStore.getState().clearSelections()
+  useTemplateSessionStore.getState().clearTemplateSession()
   useSceneCatalogStore.setState({
     characters: [{ name: 'Korga', data: { notion_page_id: 'page-korga' } }],
     places: [{ name: 'La Forge', data: { notion_page_id: 'page-forge' } }],
-    loadedRevision: useContextStore.getState().gddDataRevision,
+    loadedRevision: useGddRevisionStore.getState().revision,
   })
   vi.mocked(documentsAPI.getLayout).mockResolvedValue({
     layout: { nodes: { START: { x: 0, y: 0 } } },
@@ -602,8 +600,8 @@ describe('templates', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Confrontation/ }))
 
-    await waitFor(() => expect(useGenerationStore.getState().appliedTemplateId).toBe(TEMPLATE.id))
-    expect(useGenerationStore.getState()).toMatchObject({
+    await waitFor(() => expect(useTemplateSessionStore.getState().appliedTemplateId).toBe(TEMPLATE.id))
+    expect(useTemplateSessionStore.getState()).toMatchObject({
       appliedTemplateName: 'Confrontation',
       contextDroppingRulesOverlay: rules,
     })
@@ -612,7 +610,7 @@ describe('templates', () => {
   it('un template sans règles retire celles du template appliqué avant lui', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await openFilledScene()
-    useGenerationStore.getState().setContextDroppingRulesOverlay({
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay({
       rules_profile: 'light',
       tolerance: null,
       mandatory_info: ['ancien'],
@@ -622,8 +620,8 @@ describe('templates', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Confrontation/ }))
 
-    await waitFor(() => expect(useGenerationStore.getState().appliedTemplateId).toBe(TEMPLATE.id))
-    expect(useGenerationStore.getState().contextDroppingRulesOverlay).toBeNull()
+    await waitFor(() => expect(useTemplateSessionStore.getState().appliedTemplateId).toBe(TEMPLATE.id))
+    expect(useTemplateSessionStore.getState().contextDroppingRulesOverlay).toBeNull()
   })
 
   it('refusé à la confirmation : fiche inchangée', async () => {
@@ -635,7 +633,7 @@ describe('templates', () => {
 
     await waitFor(() => expect(confirm).toHaveBeenCalled())
     expect(sheet()).toBe(before)
-    expect(useGenerationStore.getState().appliedTemplateId).toBeNull()
+    expect(useTemplateSessionStore.getState().appliedTemplateId).toBeNull()
   })
 
   it('scène changée pendant la lecture du template : rien ne s’applique', async () => {

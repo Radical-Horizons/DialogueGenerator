@@ -93,7 +93,7 @@ Les marqueurs sont ajoutés dans `context_builder.py`, méthode `build_context_w
 
 ### Frontend
 
-Le parsing des marqueurs est effectué dans `frontend/src/hooks/usePromptPreview.ts`, fonction `parseSubSections()`. Le parser détecte d'abord les marqueurs explicites, puis utilise le fallback si aucun marqueur n'est trouvé.
+Le parsing des marqueurs est effectué dans `frontend/src/utils/promptSections.ts`, fonction `parseSubSections()`. Le parser détecte d'abord les marqueurs explicites, puis utilise le fallback si aucun marqueur n'est trouvé.
 
 ## Bénéfices
 
@@ -106,5 +106,5 @@ Le parsing des marqueurs est effectué dans `frontend/src/hooks/usePromptPreview
 ## Références
 
 - Code backend : `context_builder.py` (ligne ~597)
-- Code frontend : `frontend/src/hooks/usePromptPreview.ts` (ligne ~173)
+- Code frontend : `frontend/src/utils/promptSections.ts`
 - Service d'organisation : `services/context_organizer.py`

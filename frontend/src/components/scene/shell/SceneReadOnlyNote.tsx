@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { redesignAccent, redesignHairline, redesignText } from '../../../theme/redesignTokens'
-import { LockIcon } from '../script/ScriptSlot'
+import { LockIcon } from '../script/LockIcon'
 import { monoText } from '../script/scriptModel'
 
 export function SceneReadOnlyNote() {

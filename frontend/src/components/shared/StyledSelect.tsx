@@ -3,12 +3,6 @@ import { theme } from '../../theme'
 import { redesignDisclosureArrow } from '../../theme/redesignTokens'
 
 /**
- * Remplace le `<select>` natif du navigateur par un select stylisé :
- * - Flèche native masquée (`appearance: none`)
- * - Indicateur de liste remplacé par un ▼ triangle plein, visuellement distinct
- *   des chevrons ‹ › utilisés dans les rails latéraux du Dashboard.
- */
-/**
  * Gouttière réservée au ▼ : `right: 0.45rem` + la glyphe + une respiration.
  * Se dimensionne sur `redesignDisclosureArrow.solid` — un ▼ de 16 px pose ~14 px
  * d'encre, qui déborderaient sur le texte de l'option avec l'ancien `1rem`.

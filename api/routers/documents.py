@@ -25,6 +25,7 @@ from api.dependencies import (
     get_document_persistence_service,
     get_request_id,
     get_visibility_condition_validation_service,
+    is_guest,
 )
 from api.routers.auth import get_current_user
 from api.exceptions import APIException, NotFoundException, ValidationException, InternalServerException
@@ -654,6 +655,17 @@ def name_scene_version(
     return _version_item(version)
 
 
+def _journal_without_costs(journal: dict[str, Any]) -> dict[str, Any]:
+    """Copie du journal sans coût de génération : un invité ne voit aucun coût (story 13.1)."""
+    public = deepcopy(journal)
+    for entry in public.get("entries", {}).values():
+        variants = entry.get("variants") or {}
+        for priced in (entry.get("provenance"), *(variants.get("options") or [])):
+            if isinstance(priced, dict):
+                priced.pop("costUsd", None)
+    return public
+
+
 @router.get(
     "/{document_id}/journal",
     response_model=EditJournalGetResponse,
@@ -682,7 +694,10 @@ def get_edit_journal(
             doc_id,
             current_user,
         )
-        return EditJournalGetResponse(journal=persisted.journal, revision=persisted.revision)
+        journal = persisted.journal
+        if is_guest(current_user):
+            journal = _journal_without_costs(journal)
+        return EditJournalGetResponse(journal=journal, revision=persisted.revision)
     except DialogueAccessDeniedError:
         _raise_access_denied(document_id)
     except (FileNotFoundError, DialogueNotFoundError):

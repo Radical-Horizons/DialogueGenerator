@@ -2,7 +2,7 @@
  * Enveloppe d'une scène (story 20.5, lot A) : matrice d'entrée de la spec.
  * Le graphe est remplacé par un témoin : c'est l'enveloppe qui est testée ici.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createPortal } from 'react-dom'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -18,7 +18,6 @@ import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { useUiLayoutStore } from '../../../store/uiLayoutStore'
 import { SCRIPT_PATH_STORAGE_PREFIX, useScriptPathStore } from '../../../store/scriptPathStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import type { SaveGraphResponse } from '../../../types/graph'
@@ -27,6 +26,7 @@ import { usePlayStore } from '../../../store/playStore'
 import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHomeStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneShell } from './SceneShell'
+import { preloadScene, preloadSceneExtras } from './sceneParts'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { useAskStore } from '../../../store/askStore'
 import { openAsk } from '../discussion/openAsk'
@@ -165,6 +165,11 @@ const location = () => screen.getByTestId('location').textContent
 
 let viewport: ViewportMock
 
+// La première ouverture, morceaux non téléchargés, est jugée par `SceneShell.parts.test.tsx`.
+beforeAll(async () => {
+  await Promise.all([preloadScene(), preloadSceneExtras()])
+}, 120_000)
+
 // Le mode Focus vit en mémoire de session : chaque test part sans lui.
 beforeEach(() => useSceneFocusStore.setState({ active: false, block: null }))
 
@@ -210,7 +215,6 @@ describe('SceneShell (story 20.5, lot A)', () => {
 
     const stub = await screen.findByTestId('graph-editor-stub')
     expect(stub).toHaveAttribute('data-route', 'forgeron')
-    expect(graphEditorProps.last?.mode).toBe('scene')
     // « CHARGEMENT · 19 RÉPLIQUES » de la vue Graphe : le compte du classeur (story 20.10).
     expect(stub).toHaveAttribute('data-reply-count', '19')
 
@@ -702,33 +706,6 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(screen.queryByRole('link', { name: /Réglages/ })).toBeNull()
   })
 
-  it('réglage « Ancien éditeur » affiché : ÉDITER renvoie à `/` sur ce dialogue, section Éditer', async () => {
-    useUiLayoutStore.setState({ legacyInspector: true })
-    try {
-      renderShell('/scene?scene=forgeron&vue=graphe')
-      await screen.findByTestId('graph-editor-stub')
-
-      fireEvent.click(screen.getByRole('link', { name: 'ÉDITER' }))
-
-      expect(useUiLayoutStore.getState().centerPanelTab).toBe('edition')
-      await waitFor(() => expect(location()).toBe('/?section=edition&dialogue=forgeron.json'))
-    } finally {
-      useUiLayoutStore.setState({ legacyInspector: false })
-    }
-  })
-
-  it('R9-1 / R9-4 : réglage masqué, pas de lien ÉDITER ; il suit le réglage sans rechargement (20.15)', async () => {
-    useUiLayoutStore.setState({ legacyInspector: false })
-    renderShell('/scene?scene=forgeron&vue=graphe')
-    await screen.findByTestId('graph-editor-stub')
-    expect(screen.queryByRole('link', { name: 'ÉDITER' })).toBeNull()
-
-    act(() => useUiLayoutStore.setState({ legacyInspector: true }))
-    expect(screen.getByRole('link', { name: 'ÉDITER' })).toBeInTheDocument()
-    act(() => useUiLayoutStore.setState({ legacyInspector: false }))
-    expect(screen.queryByRole('link', { name: 'ÉDITER' })).toBeNull()
-  })
-
   it('scène chargée : fil d’Ariane = titre du document, fiche une fois, barre d’état remplie', async () => {
     useGraphStore.setState({
       documentId: 'forgeron.json',
@@ -801,7 +778,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     const calls = vi.mocked(unityDialoguesAPI.listUnityDialogues).mock.calls.length
 
     act(() => {
-      useGraphViewStore.getState().notifyDocumentSaved({ documentId: 'forgeron.json', revision: 2, source: 'graph' })
+      useGraphViewStore.getState().notifyDocumentSaved({ documentId: 'forgeron.json', revision: 2 })
     })
 
     await waitFor(() =>
@@ -1027,29 +1004,23 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
 
   it('téléphone 375, rangée de commandes (story 20.18 lot B) : aucun bouton ne rétrécit, le fil garde de quoi se lire', async () => {
     viewport = mockViewportWidth(375)
-    // ÉDITER affiché : le cas qui réduisait le fil à « S… » (capture du lot A).
-    useUiLayoutStore.setState({ legacyInspector: true })
-    try {
-      useGraphStore.setState({
-        document: { title: 'Forgeron', nodes: [{ id: 'START', line: 'Bonjour.' }] },
-        lastSavedAt: Date.now(),
-      })
-      renderShell('/scene?scene=forgeron&vue=script')
-      await screen.findByTestId('graph-editor-stub')
-      const row = screen.getByTestId('scene-view-bar-row')
-      expect(row).toHaveStyle({ overflowX: 'auto' })
-      expect(within(row).getByTestId('scene-view-bar-crumb')).toHaveStyle({ minWidth: '64px' })
-      const controls = [...within(row).queryAllByRole('button'), ...within(row).queryAllByRole('link')]
-      expect(controls.map((control) => control.textContent)).toEqual(expect.arrayContaining(['ÉDITER']))
-      for (const control of controls) {
-        expect([control.textContent, control.style.textOverflow]).not.toEqual([control.textContent, 'ellipsis'])
-        // Le contrôle, ou l'emplacement qui le porte dans la rangée, ne rétrécit jamais.
-        let item: HTMLElement = control
-        while (item.parentElement && item.parentElement !== row) item = item.parentElement
-        expect([control.textContent, item.style.flexShrink]).toEqual([control.textContent, '0'])
-      }
-    } finally {
-      useUiLayoutStore.setState({ legacyInspector: false })
+    useGraphStore.setState({
+      document: { title: 'Forgeron', nodes: [{ id: 'START', line: 'Bonjour.' }] },
+      lastSavedAt: Date.now(),
+    })
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('graph-editor-stub')
+    const row = screen.getByTestId('scene-view-bar-row')
+    expect(row).toHaveStyle({ overflowX: 'auto' })
+    expect(within(row).getByTestId('scene-view-bar-crumb')).toHaveStyle({ minWidth: '64px' })
+    const controls = [...within(row).queryAllByRole('button'), ...within(row).queryAllByRole('link')]
+    expect(controls.length).toBeGreaterThan(0)
+    for (const control of controls) {
+      expect([control.textContent, control.style.textOverflow]).not.toEqual([control.textContent, 'ellipsis'])
+      // Le contrôle, ou l'emplacement qui le porte dans la rangée, ne rétrécit jamais.
+      let item: HTMLElement = control
+      while (item.parentElement && item.parentElement !== row) item = item.parentElement
+      expect([control.textContent, item.style.flexShrink]).toEqual([control.textContent, '0'])
     }
   })
 
@@ -1169,7 +1140,7 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     fireEvent.click(screen.getByTestId('scene-shortcuts-button'))
     const help = screen.getByRole('dialog', { name: 'Raccourcis' })
     expect(within(help).getByText('CTRL+\\')).toBeInTheDocument()
-    expect(within(help).getByText(/^Scène : mode focus/)).toBeInTheDocument()
+    expect(within(help).getByText(/^Mode focus/)).toBeInTheDocument()
     // Groupée par contexte, cherchable.
     expect(within(help).getByRole('region', { name: 'Revue en série' })).toBeInTheDocument()
     expect(within(help).getByRole('searchbox', { name: 'Chercher un raccourci' })).toBeInTheDocument()

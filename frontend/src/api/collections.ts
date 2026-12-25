@@ -3,7 +3,6 @@
  */
 import apiClient from './client'
 import { API_TIMEOUTS } from '../constants'
-import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
 
 export interface DialogueCollection {
   id: string
@@ -78,39 +77,4 @@ export async function addDialoguesToCollection(
     { timeout: API_TIMEOUTS.DOCUMENT_IO }
   )
   return response.data
-}
-
-export async function removeDialoguesFromCollection(
-  collectionId: string,
-  documentIds: string[]
-): Promise<DialogueCollection> {
-  const response = await apiClient.delete<DialogueCollection>(
-    `/api/v1/collections/${encodeURIComponent(collectionId)}/dialogues`,
-    {
-      data: { document_ids: documentIds },
-      timeout: API_TIMEOUTS.DOCUMENT_IO,
-    }
-  )
-  return response.data
-}
-
-/**
- * Construit une map document_id → collections pour badges / filtre.
- */
-export function buildDocumentCollectionMap(
-  collections: DialogueCollection[]
-): Map<string, DialogueCollection[]> {
-  const map = new Map<string, DialogueCollection[]>()
-  for (const collection of collections) {
-    for (const documentId of collection.dialogue_ids) {
-      const key = normalizeDialogueFilenameKey(documentId)
-      const existing = map.get(key)
-      if (existing) {
-        existing.push(collection)
-      } else {
-        map.set(key, [collection])
-      }
-    }
-  }
-  return map
 }

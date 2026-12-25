@@ -6,7 +6,7 @@ function dialogueNode(id: string, data: Record<string, unknown>): Node {
   return { id, type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id, ...data } }
 }
 
-describe('graphStore - syncNodeDisplayName / syncMissingDisplayNames', () => {
+describe('graphStore - syncMissingDisplayNames', () => {
   beforeEach(() => {
     useGraphStore.setState({
       nodes: [],
@@ -20,7 +20,7 @@ describe('graphStore - syncNodeDisplayName / syncMissingDisplayNames', () => {
     useGraphStore.setState({
       nodes: [dialogueNode('n1', { line: 'Bonjour\nsuite' })],
     })
-    useGraphStore.getState().syncNodeDisplayName('n1')
+    useGraphStore.getState().syncMissingDisplayNames(['n1'])
     const node = useGraphStore.getState().nodes.find((n) => n.id === 'n1')
     expect((node?.data as { displayName?: string }).displayName).toBe('Bonjour')
     expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
@@ -30,7 +30,7 @@ describe('graphStore - syncNodeDisplayName / syncMissingDisplayNames', () => {
     useGraphStore.setState({
       nodes: [dialogueNode('fallback-id', { line: '' })],
     })
-    useGraphStore.getState().syncNodeDisplayName('fallback-id')
+    useGraphStore.getState().syncMissingDisplayNames(['fallback-id'])
     const node = useGraphStore.getState().nodes.find((n) => n.id === 'fallback-id')
     expect((node?.data as { displayName?: string }).displayName).toBe('fallback-id')
   })
@@ -39,7 +39,7 @@ describe('graphStore - syncNodeDisplayName / syncMissingDisplayNames', () => {
     useGraphStore.setState({
       nodes: [dialogueNode('n1', { title: 'Titre', line: 'Ligne' })],
     })
-    useGraphStore.getState().syncNodeDisplayName('n1')
+    useGraphStore.getState().syncMissingDisplayNames(['n1'])
     const node = useGraphStore.getState().nodes.find((n) => n.id === 'n1')
     expect((node?.data as { displayName?: string }).displayName).toBeUndefined()
     expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)

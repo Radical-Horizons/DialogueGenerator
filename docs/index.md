@@ -81,7 +81,6 @@ Located in `[guides/](./guides/)`
 Located in `[troubleshooting/](./troubleshooting/)`
 
 - [Port 4242 Troubleshooting](./troubleshooting/TROUBLESHOOTING_PORT_4242.md) - Port troubleshooting
-- [Scrollbar Fix](./troubleshooting/SCROLLBAR_FIX.md) - Scrollbar issue resolution
 - [Diagnostic Extraction Fiches](./troubleshooting/DIAGNOSTIC_EXTRACTION_FICHES.md) - Diagnostic extraction
 - [Prompt Parsing Issue](./troubleshooting/PROMPT_PARSING_ISSUE.md) - Prompt parsing troubleshooting
 - [E2E avec LLM](./troubleshooting/e2e-llm.md) - Prérequis, preflight, dépannage des tests E2E qui appellent le LLM
@@ -122,11 +121,8 @@ Located in `[mechanics/](./mechanics/)`
 Located in `[features/](./features/)`
 
 - [Graph — livraison cibles de connexion (suivi)](./features/graph-connection-targets-delivery.md) - Synthèse livraison 2026-03 (dropdowns, merge, E2E) ; lien ADR
-- [Current UI Structure](./features/current-ui-structure.md) - Current UI structure documentation (3-column layout, existing components)
 - [V1.0 UX Specs](./features/v1.0-ux-specs.md) - UX specifications for V1.0 features (Progress Feedback, Presets)
-- [Context GDD inter-tab search (v1.8.4)](./features/context-gdd-inter-tab-search.md) - Recherche catalogue au-dessus des onglets, priorisation onglet actif
-- [V1.5 Unified Context Search](./features/v1.5-unified-context-search.md) - Spécification future (FTS serveur, filtres métadonnées) — distinct du livré v1.8.4
-- [Screenshots](./features/screenshots/) - UI screenshots
+- [V1.5 Unified Context Search](./features/v1.5-unified-context-search.md) - Spécification future (FTS serveur, filtres métadonnées)
 
 ### Deployment Configuration
 

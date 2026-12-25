@@ -13,8 +13,6 @@ import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { useReactFlowHandlers } from './useReactFlowHandlers'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),

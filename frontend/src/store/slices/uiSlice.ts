@@ -4,7 +4,6 @@
 import type { StateCreator } from 'zustand'
 import type {
   GraphState,
-  GraphMetadata,
   GraphLayoutSpacingMode,
 } from '../types/graphState'
 import { initialState } from '../types/graphState'
@@ -53,7 +52,6 @@ export type UISlice = Pick<
   | 'markCycleAsIntentional'
   | 'unmarkCycleAsIntentional'
   | 'markDirty'
-  | 'updateMetadata'
   | 'resetGraph'
   | 'setDocumentFieldErrors'
   | 'clearDocumentFieldError'
@@ -183,7 +181,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
     }
   },
 
-  /** Story 2.10 FR31: multi-sélection. selectedNodeId = premier de la liste pour NodeEditorPanel. */
+  /** Story 2.10 FR31: multi-sélection ; `selectedNodeId` est le premier de la liste. */
   setSelectedNodes: (requestedIds) => {
     const state = get()
     const nodeIds = [...new Set(requestedIds.map((id) => selectableId(state, id)))]
@@ -332,16 +330,6 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
       clientSeq: state.clientSeq + 1,
     }))
     // Rien d'autre ici : le journal local s'écrit hors du store, coalescé (`graphJournalWriter`).
-  },
-
-  updateMetadata: (updates: Partial<GraphMetadata>) => {
-    set((state) => ({
-      dialogueMetadata: {
-        ...state.dialogueMetadata,
-        ...updates,
-      },
-    }))
-    get().markDirty()
   },
 
   resetGraph: () => {

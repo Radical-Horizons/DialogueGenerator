@@ -7,7 +7,7 @@
  * - À la souris : les tailles d'aujourd'hui et le × montré au seul survol.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
@@ -133,11 +133,37 @@ describe('TextCardNode — densité tactile (story 20.18 lot B)', () => {
     expect(screen.getByRole('button', { name: '+ Réponse' }).style.height).toBe('44px')
   })
 
+  it('pied « à valider » : boutons et consigne de 44 px au doigt, 26 à la souris', () => {
+    const pending = { ...DATA, status: 'pending' }
+    useGraphStore.setState({ documentId: 'forge', nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }] })
+    const names = ['Garder', 'Régénérer', 'Rejeter', 'Consigne']
+    const heights = () => names.map((name) => screen.getByRole('button', { name }).style.height)
+    stubPointer(true)
+    const { unmount } = renderCard()
+    expect(heights()).toEqual(['44px', '44px', '44px', '44px'])
+    fireEvent.click(screen.getByRole('button', { name: 'Consigne' }))
+    expect(screen.getByTestId('redo-instructions').style.height).toBe('44px')
+    act(() => useWriteSlotStore.getState().closeRedoInstructions('START'))
+    unmount()
+    stubPointer(false)
+    renderCard()
+    expect(heights()).toEqual(['26px', '26px', '26px', '26px'])
+  })
+
   it('au doigt : le × supprime sans survol', () => {
     stubPointer(true)
     renderCard()
     fireEvent.click(removeButton('01'))
     expect((useGraphStore.getState().nodes[0].data.choices as unknown[]).length).toBe(2)
+  })
+
+  it('« SUITE → » d’une réplique sans réponse : 44 px au doigt', () => {
+    stubPointer(true)
+    useGraphStore.setState({
+      nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...DATA, choices: [] } }],
+    })
+    renderCard()
+    expect(screen.getByTestId('next-link').style.height).toBe('44px')
   })
 
   it('à la souris : tailles d’aujourd’hui, × et « ■ Fin » au seul survol', () => {

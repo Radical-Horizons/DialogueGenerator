@@ -6,7 +6,6 @@
 import type { SaveGraphResponse } from '../../types/graph'
 import { API_TIMEOUTS } from '../../constants'
 import { useGraphStore } from '../graphStore'
-import { useGraphViewStore } from '../graphViewStore'
 import { captureDialogueOrigin, isOriginStillOpen } from './dialogueOrigin'
 
 /** Même borne que `handleSave` : un PUT en vol finit ou expire dans ce délai. */
@@ -46,13 +45,8 @@ export async function saveGraphBeforeLeaving(
   const deadline = Date.now() + IN_FLIGHT_SAVE_WAIT_MS
   for (;;) {
     await waitForInFlightSave(deadline - Date.now())
-    // Seul un formulaire monté (inspecteur) confirme un flush : sans lui, le drapeau resterait levé.
-    if (useGraphViewStore.getState().flushListeners > 0) useGraphViewStore.getState().requestFlush()
-    await new Promise<void>((resolve) => {
-      window.setTimeout(resolve, 0)
-    })
     const state = useGraphStore.getState()
-    // Un autre enregistrement (autosave, seconde sortie) est parti pendant le tick : on l'attend.
+    // Un autre enregistrement (autosave, seconde sortie) est parti entre-temps : on l'attend.
     if (state.isSaving && Date.now() < deadline) continue
     const currentFilename = state.dialogueMetadata?.filename ?? state.documentId ?? null
     if (!state.hasUnsavedChanges || !currentFilename || state.clientSeq === sentSeq) return
@@ -66,9 +60,9 @@ export async function saveGraphBeforeLeaving(
 /**
  * Le graphe se démonte (quitter la scène : palette, liens, retour arrière) : on enregistre ce
  * dialogue-là après le PUT et la génération en vol, avec les gardes de l'autosave (document en
- * suppression, graphe vide jamais modifié). Ni minuteur ni flush : une microtâche laisse passer les
- * nettoyages des enfants (un formulaire qui se vide dans le store en se démontant), et
- * l'enregistrement part avant que l'onglet ne puisse se fermer sur un autre écran.
+ * suppression, graphe vide jamais modifié). Pas de minuteur : une microtâche laisse passer ce que le
+ * démontage écrit encore dans le store, et l'enregistrement part avant que l'onglet ne puisse se
+ * fermer sur un autre écran.
  */
 export async function saveGraphOnUnmount(
   onSaved?: (response: SaveGraphResponse | undefined) => void,

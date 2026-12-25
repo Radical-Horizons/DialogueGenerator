@@ -2,6 +2,8 @@
  * Service de logging frontend pour envoyer les logs au backend.
  */
 import apiClient from '../api/client'
+import { ACCESS_TOKEN_KEY } from './accessToken'
+import { safeStorage } from './safeStorage'
 
 export type LogLevel = 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL'
 
@@ -25,7 +27,7 @@ async function sendLogToBackend(
   options: LogOptions = {}
 ): Promise<void> {
   // Endpoint protégé : sans JWT (boot /login) un POST ne ferait que du bruit 401
-  if (!localStorage.getItem('access_token')) {
+  if (!safeStorage.getItem(ACCESS_TOKEN_KEY)) {
     return
   }
 
@@ -127,13 +129,6 @@ class FrontendLogger {
 export const logger = new FrontendLogger('frontend')
 
 /**
- * Crée un logger avec un nom spécifique.
- */
-export function createLogger(name: string): FrontendLogger {
-  return new FrontendLogger(name)
-}
-
-/**
  * Configure le gestionnaire d'erreurs global pour capturer les erreurs non gérées.
  */
 export function setupGlobalErrorHandling(): void {
@@ -170,5 +165,3 @@ export function initLogging(): void {
     logger.info('Système de logging frontend initialisé')
   }
 }
-
-

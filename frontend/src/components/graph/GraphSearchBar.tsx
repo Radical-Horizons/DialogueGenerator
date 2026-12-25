@@ -16,14 +16,9 @@ const SEARCH_DEBOUNCE_MS = 200
 export interface GraphSearchBarProps {
   /** Appelé à la fermeture (Escape ou bouton) : le parent doit appeler setHighlightedNodes([]) et masquer la barre. */
   onClose: () => void
-  /**
-   * Si true, la barre est rendue "embarquée" (dans une toolbar) et ne doit pas se positionner en absolute.
-   * Par défaut, elle se place en overlay dans le canvas.
-   */
-  embedded?: boolean
 }
 
-export function GraphSearchBar({ onClose, embedded = false }: GraphSearchBarProps) {
+export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
   const searchNodes = useGraphStore((s) => s.searchNodes)
   const setHighlightedNodes = useGraphStore((s) => s.setHighlightedNodes)
   const getUniqueSpeakers = useGraphStore((s) => s.getUniqueSpeakers)
@@ -115,10 +110,10 @@ export function GraphSearchBar({ onClose, embedded = false }: GraphSearchBarProp
     <div
       role="search"
       style={{
-        position: embedded ? 'static' : 'absolute',
-        top: embedded ? undefined : 8,
-        left: embedded ? undefined : 12,
-        right: embedded ? undefined : 12,
+        position: 'absolute',
+        top: 8,
+        left: 12,
+        right: 12,
         zIndex: 10,
         display: 'flex',
         flexWrap: 'wrap',

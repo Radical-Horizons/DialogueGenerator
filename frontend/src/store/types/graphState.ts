@@ -51,7 +51,10 @@ export type VersionOrigin = 'lot' | 'rename' | 'restore'
 /** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / test / end). */
 export type NodeType = 'dialogue' | 'test' | 'end'
 
-/** Champs d'une réponse qu'écrit le popover « Mécaniques de la réponse » (story 20.9 lot A). */
+/**
+ * Champs d'une réponse qu'écrit le popover « Mécaniques de la réponse » (story 20.9 lot A).
+ * `condition` : ancien champ libre, que le popover ne sait que retirer.
+ */
 export type ChoiceMechanicsField =
   | 'test'
   | 'traitRequirements'
@@ -59,6 +62,7 @@ export type ChoiceMechanicsField =
   | 'influenceDelta'
   | 'visibilityConditions'
   | 'choiceEffects'
+  | 'condition'
 
 /** Champs d'une réplique qu'écrit le popover « Mécaniques de la réplique » (story 20.9 lot B). */
 /** `test` : test porté par la réplique elle-même (ancien format), écrit par le renommage (20.19 lot B). */
@@ -108,15 +112,14 @@ export interface GraphState {
   // État pending save (auto-save vers backend, pas de draft local)
   hasUnsavedChanges: boolean
   lastSaveError: string | null
-  /** Erreurs validation document mappées sur champs éditables (panneau Détails). */
+  /** Erreurs validation document rattachées au champ du nœud qu'elles visent. */
   documentFieldErrors: DocumentFieldError[]
   lastSavedAt: number | null
 
-  // ADR-006: seq + journal + statut sync
+  // ADR-006: seq + statut sync
   clientSeq: number
   documentId: string | null
   syncStatus: 'synced' | 'offline' | 'error'
-  lastAckSeq: number | null
   activeLoadSeq: number
 
   // Story 16.4 : SoT document + layout (load/save via API documents)
@@ -182,11 +185,6 @@ export interface GraphState {
   historyAnnouncement: { message: string; seq: number } | null
 
   // Actions CRUD
-  loadDialogue: (
-    jsonContent: string,
-    savedPositions?: Record<string, { x: number; y: number }>,
-    filename?: string
-  ) => Promise<void>
   loadDialogueByDocumentId: (documentId: string) => Promise<void>
   /**
    * Cartes de texte de la scène (story 20.7), posé par `GraphEditor` selon son mode : vrai en
@@ -197,11 +195,6 @@ export interface GraphState {
   setTextCardsMode: (on: boolean) => void
   /** Charge depuis le JSON brut (projection frontend uniquement). Utilisé quand l’API documents renvoie 404. */
   loadDialogueFromRawJson: (jsonContent: string, documentId: string) => Promise<void>
-  /**
-   * Applique des nœuds Unity édités (panneau droit) au graphe + document SoT sans recharger.
-   * Préserve les positions existantes et marque dirty pour la sauvegarde.
-   */
-  applyUnityDocumentNodes: (unityNodes: unknown[]) => void
   /** Incrémente la séquence de chargement pour annulation des requêtes obsolètes. */
   incrementLoadSeq: () => number
   /** Applique les résultats d'un chargement si la séquence correspond. */
@@ -285,9 +278,10 @@ export interface GraphState {
   updateNodeMechanics: (nodeId: string, field: NodeMechanicsField, value: unknown) => boolean
   /** Aligner `data.id` sur l'id React Flow (correctif validation missing_stable_id / data.id). */
   syncNodeDocumentId: (nodeId: string) => void
-  /** Remplir `data.displayName` depuis la première ligne ou l'id (correctif missing_display_name). */
-  syncNodeDisplayName: (nodeId: string) => void
-  /** Lot de correctifs displayName ; retourne les ids effectivement mis à jour. */
+  /**
+   * Remplit `data.displayName` depuis la première ligne ou l'id (correctif missing_display_name) ;
+   * retourne les ids effectivement mis à jour.
+   */
   syncMissingDisplayNames: (nodeIds: string[]) => string[]
   /** @param skipMarkDirty Si true, n'appelle pas markDirty (batch: appeler markDirty une fois après). */
   /** @param skipPushUndoSnapshot Si true, ne pousse pas de snapshot (batch: un snapshot avant le lot). */
@@ -347,7 +341,6 @@ export interface GraphState {
   resetFilters: () => void
   setLayoutSpacingMode: (mode: GraphLayoutSpacingMode) => void
   duplicateNode: (nodeId: string) => Node | null
-  duplicateNodes: (nodeIds: string[]) => void
   /** @param skipMarkDirty Si true, n'appelle pas markDirty (batch: appeler markDirty une fois après). */
   /** @param pushUndoSnapshot Si true, pousse un snapshot avant la modification (ex. onNodeDragStop). */
   updateNodePosition: (
@@ -447,9 +440,6 @@ export interface GraphState {
   // Layout
   applyAutoLayout: (algorithm: string, direction: string) => Promise<void>
 
-  // Metadata
-  updateMetadata: (updates: Partial<GraphMetadata>) => void
-
   // Reset
   resetGraph: () => void
 
@@ -529,7 +519,6 @@ export const initialState = {
   clientSeq: 1,
   documentId: null as string | null,
   syncStatus: 'synced' as const,
-  lastAckSeq: null as number | null,
   activeLoadSeq: 0,
   document: null as Record<string, unknown> | null,
   layout: null as Record<string, unknown> | null,

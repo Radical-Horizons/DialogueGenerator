@@ -59,7 +59,3 @@ export function scoreHistorySeries(
 export function prebuiltAbTestId(slug: string): string {
   return `prebuilt:${slug}`
 }
-
-export function marketplaceAbTestId(listingId: string): string {
-  return `marketplace:${listingId}`
-}

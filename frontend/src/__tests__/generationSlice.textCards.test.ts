@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as graphAPI from '../api/graph'
 import { calculateDagreLayout } from '../utils/dagreLayout'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
@@ -16,8 +16,6 @@ vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   regenerateNode: vi.fn(),
   detectContextDropping: vi.fn(),
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   validateGraph: vi.fn(),
   calculateLayout: vi.fn(),
@@ -88,7 +86,7 @@ async function generateBoth() {
 describe('génération depuis une carte de la scène', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().clearTemplateSession()
+    useTemplateSessionStore.getState().clearTemplateSession()
     vi.clearAllMocks()
   })
 

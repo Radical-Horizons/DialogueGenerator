@@ -13,9 +13,6 @@ vi.mock('../../hooks/useCommandPalette', () => ({
 vi.mock('../../hooks/useKeyboardShortcuts', () => ({
   useKeyboardShortcuts: vi.fn(),
 }))
-vi.mock('../../store/unityBatchExportMenuStore', () => ({
-  useUnityBatchExportMenuStore: () => null,
-}))
 vi.mock('../auth/ChangePasswordModal', () => ({
   ChangePasswordModal: () => null,
 }))

@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { pushModal } from '../../hooks/useModalDrawer'
 import { theme } from '../../theme'
 import {
   redesignBackdrop,
@@ -57,7 +58,10 @@ export function SceneWindowFocus({
     const controls = (root: Element) => [...root.querySelectorAll<HTMLElement>(FOCUSABLE)]
     if (!container.contains(document.activeElement)) controls(dialogs()[0] ?? container)[0]?.focus()
 
+    const modal = pushModal()
     const onKeyDown = (event: KeyboardEvent) => {
+      // Une fenêtre ouverte par-dessus (détail d'un coût) lit ses propres touches.
+      if (!modal.isTop()) return
       const open = dialogs()
       const top = open[open.length - 1]
       if (!top) return
@@ -91,6 +95,7 @@ export function SceneWindowFocus({
     window.addEventListener('keydown', onKeyDown, true)
     return () => {
       window.removeEventListener('keydown', onKeyDown, true)
+      modal.remove()
       if (opener?.isConnected) opener.focus()
     }
   }, [trigger])

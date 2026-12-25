@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { useGraphStore } from '../../store/graphStore'
-import { useContextStore } from '../../store/contextStore'
+import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
@@ -39,7 +39,6 @@ import {
 } from '../../utils/sceneAmbiance'
 import {
   findSpeakerIssues,
-  newLinkedEntries,
   removeLinkedEntry,
   sceneRefFor,
   speakerKey,
@@ -428,11 +427,11 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
   const [chosen, setChosen] = useState<boolean | null>(null)
   const expanded = chosen ?? isNewScene
 
-  const gddDataRevision = useContextStore((state) => state.gddDataRevision)
+  const gddRevision = useGddRevisionStore((state) => state.revision)
   const loadCatalog = useSceneCatalogStore((state) => state.load)
   useEffect(() => {
-    void loadCatalog(gddDataRevision ?? 0)
-  }, [gddDataRevision, loadCatalog])
+    void loadCatalog(gddRevision)
+  }, [gddRevision, loadCatalog])
 
   const issues = useMemo(() => findSpeakerIssues(nodes ?? [], sheet), [nodes, sheet])
   const issueCount = issues.spellings.length + (issues.emptyNodeIds.length > 0 ? 1 : 0)
@@ -720,20 +719,6 @@ function SceneSheetFields({
       (item) => speakerKey(item.name) === speakerKey(entry.name),
     ) ?? false
 
-  const selections = useContextStore((state) => state.selections)
-  const items = useContextStore((state) => state.items)
-  const species = useContextStore((state) => state.species)
-  const communities = useContextStore((state) => state.communities)
-  const checked = useMemo(
-    () =>
-      newLinkedEntries(
-        selections,
-        { characters, locations: places, items, species, communities },
-        sheet,
-      ),
-    [selections, characters, places, items, species, communities, sheet],
-  )
-
   const [addingCharacter, setAddingCharacter] = useState(false)
   const [characterDraft, setCharacterDraft] = useState('')
 
@@ -1019,31 +1004,8 @@ function SceneSheetFields({
           <span style={{ fontSize: '12.5px', color: redesignText.muted }}>
             Aucune fiche ajoutée. Celles du PNJ, du PJ et du lieu partent avec la scène ; le
             serveur peut joindre un figurant.
+            {!readOnly && ' Pour en ajouter une : @ dans le brief, ou le tiroir Contexte.'}
           </span>
-        ) : null}
-        {!readOnly ? (
-          <button
-            type="button"
-            disabled={checked.length === 0}
-            title={
-              checked.length === 0
-                ? 'Aucune fiche cochée dans la colonne Contexte GDD qui manque à la scène.'
-                : undefined
-            }
-            onClick={() =>
-              updateScene((current) => ({
-                ...current,
-                linkedEntries: [...current.linkedEntries, ...checked],
-              }))
-            }
-            style={{
-              ...buttonStyle,
-              cursor: checked.length === 0 ? 'default' : 'pointer',
-              opacity: checked.length === 0 ? 0.55 : 1,
-            }}
-          >
-            Reprendre les fiches cochées{checked.length > 0 ? ` (${checked.length})` : ''}
-          </button>
         ) : null}
       </div>
 

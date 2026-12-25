@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import type { Node, Edge } from 'reactflow'
-import type { Choice } from '../schemas/nodeEditorSchema'
+import type { Choice } from '../types/dialogueNode'
 import {
   parseTestNodeId,
   getParentChoiceForTestNode,

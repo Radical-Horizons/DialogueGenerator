@@ -1,29 +1,28 @@
 /**
- * Style des entrées texte de la toolbar graphe une rangée (écran 2e).
- * Visuel : texte 12.5px sans bordure ni fond — mais la zone de clic conserve
- * le minimum tactile FR119 fourni par `touch` (44px confort / 32px narrow).
+ * Style des entrées texte de la barre du graphe (écran 2e) : texte 12.5px sans bordure ni fond,
+ * mais une zone de clic au minimum tactile (FR119).
  */
 import type { CSSProperties } from 'react'
 import { redesignAccent, redesignText } from '../../theme/redesignTokens'
+import { graphToolbarChrome } from '../../theme/responsiveChrome'
 
 export interface GraphToolbarTextEntryOptions {
-  /** Zone tactile minimale (graphChromeTouch / graphChromeTouchNarrow). */
-  touch: CSSProperties
   disabled?: boolean
-  /** Entrée active (dropdown ouvert, mode playthrough…) → accent. */
+  /** Entrée active (menu ouvert, recherche affichée…) → accent. */
   active?: boolean
-  /** Entrée secondaire (aide, recherche) → couleur étiquette. */
+  /** Entrée secondaire (recherche) → couleur étiquette. */
   muted?: boolean
 }
 
 export function graphToolbarTextEntryStyle({
-  touch,
   disabled = false,
   active = false,
   muted = false,
 }: GraphToolbarTextEntryOptions): CSSProperties {
   return {
-    ...touch,
+    minWidth: graphToolbarChrome.touchMinPx,
+    minHeight: graphToolbarChrome.touchMinPx,
+    boxSizing: 'border-box',
     padding: '0 2px',
     border: 'none',
     background: 'none',

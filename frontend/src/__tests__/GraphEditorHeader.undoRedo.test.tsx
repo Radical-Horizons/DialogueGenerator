@@ -1,70 +1,28 @@
 /**
- * Story 2.14 FR35: Undo/Redo buttons in GraphEditorHeader.
+ * Story 2.14 FR35 : ↶ ↷ suivent les piles du store ; « Disposer ▾ » et le badge santé de l'en-tête.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, act } from '@testing-library/react'
+import { screen, act } from '@testing-library/react'
 import { useGraphStore } from '../store/graphStore'
-import { GraphEditorHeader } from '../components/graph/GraphEditorHeader'
 import {
   GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
   GRAPH_TOOL_FLOATING_PANEL_Z_INDEX,
 } from '../components/graph/graphToolbarConstants'
-import { makeMockToolbar } from './graphEditorHeaderTestUtils'
+import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
 
 describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
   })
 
-  it('renders Undo and Redo buttons when canEditGraph is true', () => {
-    const toolbar = makeMockToolbar()
-    render(
-      <GraphEditorHeader
-        toolbar={toolbar}
-
-        hasActiveDialogue={true}
-        activeDialogueFilename="test.json"
-        onBatchTagApply={() => {}}
-        handleBatchValidateSelection={() => {}}
-        handleBatchDeleteSelection={() => {}}
-        canEditGraph={true}
-      />
-    )
-    expect(screen.getByTestId('btn-undo')).toBeInTheDocument()
-    expect(screen.getByTestId('btn-redo')).toBeInTheDocument()
-  })
-
-  it('Undo button is disabled when undo stack is empty', () => {
-    const toolbar = makeMockToolbar()
-    render(
-      <GraphEditorHeader
-        toolbar={toolbar}
-
-        hasActiveDialogue={true}
-        activeDialogueFilename="test.json"
-        onBatchTagApply={() => {}}
-        handleBatchValidateSelection={() => {}}
-        handleBatchDeleteSelection={() => {}}
-        canEditGraph={true}
-      />
-    )
+  it('↶ ↷ désactivés tant que les piles sont vides', () => {
+    renderGraphEditorHeader()
     expect(screen.getByTestId('btn-undo')).toBeDisabled()
     expect(screen.getByTestId('btn-redo')).toBeDisabled()
   })
 
   it('Undo button is enabled after a mutation, Redo disabled; after undo Redo enabled', () => {
-    const toolbar = makeMockToolbar()
-    const props = {
-      toolbar,
-
-      hasActiveDialogue: true,
-      activeDialogueFilename: 'test.json',
-      onBatchTagApply: () => {},
-      handleBatchValidateSelection: () => {},
-      handleBatchDeleteSelection: () => {},
-      canEditGraph: true,
-    }
-    const { rerender } = render(<GraphEditorHeader {...props} />)
+    renderGraphEditorHeader()
     act(() => {
       useGraphStore.getState().addNode({
         id: 'n1',
@@ -73,78 +31,49 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
         data: { id: 'n1', speaker: '', line: '', choices: [] },
       })
     })
-    rerender(<GraphEditorHeader {...props} />)
     expect(screen.getByTestId('btn-undo')).not.toBeDisabled()
     expect(screen.getByTestId('btn-redo')).toBeDisabled()
 
     act(() => {
       screen.getByTestId('btn-undo').click()
     })
-    rerender(<GraphEditorHeader {...props} />)
     expect(screen.getByTestId('btn-redo')).not.toBeDisabled()
   })
 
-  it('allows changing spacing mode from auto-layout dropdown', async () => {
+  it('allows changing spacing mode from auto-layout dropdown', () => {
     const setLayoutSpacingMode = vi.fn()
     const handleAutoLayout = vi.fn().mockResolvedValue(undefined)
-    const toolbar = makeMockToolbar({
-      setLayoutSpacingMode,
-      handleAutoLayout,
-      showAutoLayoutDropdown: true,
+    renderGraphEditorHeader({
+      toolbar: makeMockToolbar({
+        setLayoutSpacingMode,
+        handleAutoLayout,
+        showAutoLayoutDropdown: true,
+      }),
     })
 
-    render(
-      <GraphEditorHeader
-        toolbar={toolbar}
-
-        hasActiveDialogue={true}
-        activeDialogueFilename="test.json"
-        onBatchTagApply={() => {}}
-        handleBatchValidateSelection={() => {}}
-        handleBatchDeleteSelection={() => {}}
-        canEditGraph={true}
-      />
-    )
-
-    const largeButton = screen.getByRole('option', { name: /large/i })
-    largeButton.click()
+    screen.getByRole('option', { name: /large/i }).click()
 
     expect(setLayoutSpacingMode).toHaveBeenCalledWith('large')
     expect(handleAutoLayout).toHaveBeenCalledWith('TB')
   })
 
   it('keeps toolbar dropdowns above graph side and floating panels', () => {
-    const toolbar = makeMockToolbar({
-      showActionsDropdown: true,
-      showGameSystemsIntegrationPanel: true,
-      showQualityLlmPanel: true,
+    renderGraphEditorHeader({
+      toolbar: makeMockToolbar({
+        showActionsDropdown: true,
+        showGameSystemsIntegrationPanel: true,
+        showQualityLlmPanel: true,
+      }),
     })
 
-    render(
-      <GraphEditorHeader
-        toolbar={toolbar}
-        hasActiveDialogue={true}
-        activeDialogueFilename="test.json"
-        onBatchTagApply={() => {}}
-        handleBatchValidateSelection={() => {}}
-        handleBatchDeleteSelection={() => {}}
-        canEditGraph={true}
-      />
-    )
-
-    const actionsMenu = screen.getByRole('menu')
-    expect(GRAPH_TOOLBAR_DROPDOWN_Z_INDEX).toBeGreaterThan(
-      GRAPH_TOOL_FLOATING_PANEL_Z_INDEX
-    )
-    expect(actionsMenu).toHaveStyle({
+    expect(GRAPH_TOOLBAR_DROPDOWN_Z_INDEX).toBeGreaterThan(GRAPH_TOOL_FLOATING_PANEL_Z_INDEX)
+    expect(screen.getByRole('menu')).toHaveStyle({
       zIndex: String(GRAPH_TOOLBAR_DROPDOWN_Z_INDEX),
     })
   })
 
   it('compresses disconnected warning noise into disconnected branches in the badge', () => {
-    const toolbar = makeMockToolbar()
     useGraphStore.setState({
-      ...useGraphStore.getState(),
       nodes: [
         {
           id: 'orphan-root',
@@ -189,19 +118,7 @@ describe('GraphEditorHeader - Undo/Redo (Story 2.14)', () => {
         },
       ],
     })
-
-    render(
-      <GraphEditorHeader
-        toolbar={toolbar}
-
-        hasActiveDialogue={true}
-        activeDialogueFilename="test.json"
-        onBatchTagApply={() => {}}
-        handleBatchValidateSelection={() => {}}
-        handleBatchDeleteSelection={() => {}}
-        canEditGraph={true}
-      />
-    )
+    renderGraphEditorHeader()
 
     expect(screen.getByRole('button', { name: /1 branche déconnectée/i })).toBeInTheDocument()
     expect(screen.queryByText(/3 avertissements/i)).not.toBeInTheDocument()

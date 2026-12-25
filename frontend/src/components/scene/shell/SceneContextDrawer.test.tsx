@@ -9,7 +9,8 @@ import type { Node } from 'reactflow'
 import * as graphAPI from '../../../api/graph'
 import * as contextAPI from '../../../api/context'
 import { useAuthStore } from '../../../store/authStore'
-import { useContextStore } from '../../../store/contextStore'
+import { useContextConfigStore } from '../../../store/contextConfigStore'
+import { useSceneCatalogStore } from '../../../store/sceneCatalogStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useLLMStore } from '../../../store/llmStore'
 import { SCENE_ESTIMATE_DEBOUNCE_MS } from '../../../hooks/useSceneReplyEstimate'
@@ -27,7 +28,7 @@ vi.mock('../../../api/context', () => ({
   estimateSelectContext: vi.fn().mockResolvedValue({ max_cost_eur: 0.039 }),
   cancelSelectContext: vi.fn().mockResolvedValue(undefined),
   chosenFichesStatus: vi.fn().mockResolvedValue({ missing: {}, sections_gone: {} }),
-  listRules: vi.fn().mockResolvedValue({ rules: [] }),
+  listNarrativeContexts: vi.fn(),
 }))
 vi.mock('../../../api/llmUsage', () => ({
   getNodeContextRelevance: vi.fn().mockResolvedValue({ record_present: false }),
@@ -176,7 +177,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
       availableModels: MODELS,
       reasoningEffort: 'default',
     })
-    useContextStore.getState().clearSelections()
+    useContextConfigStore.setState({ loadDefaultConfig: vi.fn().mockResolvedValue(undefined) })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
       estimated_cost_eur: 0.01,
       prompt_tokens: 8110,
@@ -226,6 +227,48 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     expect(within(drawer).getByTestId('context-drawer-cost')).toHaveTextContent('≈ 0,04 € LA SUITE')
     expect(within(drawer).getByTestId('context-drawer-budget-sentence')).toHaveTextContent(
       'AUTO : tout passe tel quel.',
+    )
+  })
+
+  it('charge la configuration des champs : « OPTIMISER » la lit', async () => {
+    const loadDefaultConfig = vi.fn().mockResolvedValue(undefined)
+    useContextConfigStore.setState({ loadDefaultConfig })
+    render(<Harness />)
+    expect(loadDefaultConfig).not.toHaveBeenCalled()
+    await openDrawer()
+    expect(loadDefaultConfig).toHaveBeenCalledTimes(1)
+  })
+
+  it('« Ajouter une fiche » propose structures, chapitres et scènes du GDD ; la fiche ajoutée part avec la génération', async () => {
+    useSceneCatalogStore.setState({ narrativeRevision: null, narrative_structures: [], chapters: [], scenes: [] })
+    vi.mocked(contextAPI.listNarrativeContexts).mockResolvedValue({
+      total: 3,
+      items: [
+        { name: 'Le retour du forgeron', category: 'chapters', label: 'Chapitres', data: { notion_page_id: 'chap-1' } },
+        { name: 'Le retour au seuil', category: 'scenes', label: 'Scènes', data: {} },
+        { name: 'Le retour en trois actes', category: 'narrative_structures', label: 'Structure narrative', data: {} },
+      ],
+    })
+    render(<Harness />)
+    const drawer = await openDrawer()
+    expect(contextAPI.listNarrativeContexts).not.toHaveBeenCalled()
+    fireEvent.click(await within(drawer).findByRole('button', { name: /Ajouter une fiche/ }))
+    fireEvent.change(within(drawer).getByRole('combobox', { name: 'Chercher une fiche du GDD' }), {
+      target: { value: 'le retour' },
+    })
+    const list = within(drawer).getByRole('listbox', { name: 'Fiches du GDD' })
+    expect(await within(list).findByRole('button', { name: /Le retour au seuil/ })).toHaveTextContent('SCÈNES')
+    expect(within(list).getByRole('button', { name: /Le retour en trois actes/ })).toHaveTextContent('STRUCTURES')
+
+    fireEvent.click(within(list).getByRole('button', { name: /Le retour du forgeron/ }))
+    expect(useGraphStore.getState().scene?.linkedEntries).toContainEqual({
+      category: 'chapters',
+      name: 'Le retour du forgeron',
+      entryId: 'chap-1',
+    })
+    elapseDebounce()
+    await waitFor(() =>
+      expect(lastPreviewRequest()?.context_selections).toMatchObject({ chapters: ['Le retour du forgeron'] }),
     )
   })
 
@@ -311,7 +354,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     expect(within(drawer).getByTestId('context-drawer-total')).toBeInTheDocument()
   })
 
-  it('accepter une suggestion ajoute la fiche à la scène, pas au contexte global', async () => {
+  it('accepter une suggestion ajoute la fiche à la scène', async () => {
     vi.mocked(contextAPI.getSuggestions).mockResolvedValue({
       suggestions: [{ type: 'location', name: 'Caravane-atelier' }],
     })
@@ -322,14 +365,13 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     expect(useGraphStore.getState().scene?.linkedEntries).toContainEqual(
       expect.objectContaining({ category: 'locations', name: 'Caravane-atelier', mode: 'full' }),
     )
-    expect(useContextStore.getState().selections.locations_full ?? []).not.toContain('Caravane-atelier')
     expect(vi.mocked(contextAPI.getSuggestions).mock.calls[0][0]).toMatchObject({
       trigger_type: 'character',
       trigger_name: 'Grish',
     })
   })
 
-  it('optimiser : la proposition acceptée change les modes de la fiche, pas le contexte global', async () => {
+  it('optimiser : la proposition acceptée change les modes de la fiche', async () => {
     vi.mocked(contextAPI.optimizeContextSelection).mockResolvedValue({
       proposed_context_selections: { characters_full: ['Grish'], characters_excerpt: ['Uresaïr', 'Ama'] },
       selection_tokens_before: 6000,
@@ -351,12 +393,12 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     fireEvent.click(within(drawer).getByRole('button', { name: 'OPTIMISER' }))
     const accept = await screen.findByRole('button', { name: 'Accepter' })
     await waitFor(() => expect(accept).not.toBeDisabled())
+    expect(screen.getByText(/plafond :/)).toHaveTextContent(/plafond : 40\D?000\)/)
     const body = vi.mocked(contextAPI.optimizeContextSelection).mock.calls[0][0]
     expect(body.context_selections.characters_full).toContain('Ama')
     expect(body.max_context_tokens).toBe(40000)
     fireEvent.click(accept)
     expect(useGraphStore.getState().scene?.linkedEntries[0].mode).toBe('excerpt')
-    expect(useContextStore.getState().selections.characters_excerpt ?? []).not.toContain('Ama')
 
     // Annuler ne rend que les fiches liées : le brief et le budget modifiés entre-temps restent.
     act(() => {

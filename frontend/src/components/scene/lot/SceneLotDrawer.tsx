@@ -20,13 +20,15 @@ import {
 import { groupThousands, pad2 } from '../../../utils/scriptPath'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { useLotPendingCount } from './useSceneLot'
-import { useModalDrawer } from '../shell/useModalDrawer'
-import { DRAWER_SHADOW, drawerLinkStyle, drawerSelectStyle, monoCaps } from '../shell/contextDrawerStyles'
+import { useModalDrawer } from '../../../hooks/useModalDrawer'
+import { drawerLinkStyle, drawerSelectStyle, monoCaps } from '../shell/contextDrawerStyles'
+import { DrawerFrame } from '../shell/DrawerFrame'
 import {
   depthApplies,
   errorCount,
   formatLotEuros,
   interruptionReason,
+  LOT_DRAWER_ID,
   LOT_LABELS,
   lotParentRows,
   lotPhase,
@@ -42,7 +44,6 @@ import {
 } from './sceneLotModel'
 import { theme } from '../../../theme'
 
-export const LOT_DRAWER_ID = 'lot'
 const LOT_DRAWER_WIDTH = 380
 const SCOPES: SceneLotScope[] = ['choice', 'node', 'level', 'scene']
 
@@ -698,34 +699,13 @@ export function SceneLotDrawer({ onClose, returnFocusRef, inertRootRef }: SceneL
   }, [])
 
   return (
-    <aside
-      ref={panelRef}
+    <DrawerFrame
+      panelRef={panelRef}
       id={LOT_DRAWER_ID}
-      role="dialog"
-      aria-modal="true"
-      aria-label={LOT_LABELS.drawerAria}
-      aria-keyshortcuts="Escape"
-      tabIndex={-1}
-      data-testid="scene-lot-drawer"
+      label={LOT_LABELS.drawerAria}
+      testId="scene-lot-drawer"
+      width={LOT_DRAWER_WIDTH}
       data-phase={phase}
-      style={{
-        position: 'fixed',
-        top: 48,
-        right: 0,
-        bottom: 28,
-        width: LOT_DRAWER_WIDTH,
-        maxWidth: '100vw',
-        zIndex: 900,
-        boxSizing: 'border-box',
-        background: redesignSurface.node,
-        borderLeft: `1px solid ${redesignHairline.strong}`,
-        boxShadow: DRAWER_SHADOW,
-        display: 'flex',
-        flexDirection: 'column',
-        color: redesignText.body,
-        fontFamily: redesignFont.sans,
-        outline: 'none',
-      }}
     >
       <div
         style={{
@@ -770,6 +750,6 @@ export function SceneLotDrawer({ onClose, returnFocusRef, inertRootRef }: SceneL
         </p>
       </div>
       {phase === 'setup' ? <SetupBody titleOf={titleOf} /> : <LotBody titleOf={titleOf} />}
-    </aside>
+    </DrawerFrame>
   )
 }

@@ -1,7 +1,7 @@
 """Tests API pour GET /api/v1/unity-dialogues/graph/prompt (Story 1.14 — transparence prompt)."""
 import json
 import pytest
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, UTC
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
@@ -10,6 +10,7 @@ from api.main import app
 from api.dependencies import get_config_service, get_llm_usage_service
 from models.llm_usage import LLMUsageRecord
 from services.dialogue_dramatic_progression import DEFAULT_NODE_SCENE_INSTRUCTIONS
+from services.repositories.llm_usage_repository import FileLLMUsageRepository
 
 
 @pytest.fixture
@@ -268,3 +269,59 @@ class TestGetNodePrompt:
             assert data["completion_tokens"] == 50
         finally:
             app.dependency_overrides.pop(get_llm_usage_service, None)
+
+
+class TestGetNodePromptByCall:
+    """``call_id`` : le prompt d'une option précise, les options d'une ouverture partageant START."""
+
+    URL = "/api/v1/unity-dialogues/graph/prompt"
+
+    @pytest.fixture
+    def calls(self, tmp_path, mock_config_and_usage):
+        """Deux options d'ouverture sous START et un appel d'un autre dialogue."""
+        repository = FileLLMUsageRepository(storage_dir=str(tmp_path / "usage"))
+        start = datetime.now(UTC)
+        for rank, (call_id, dialogue_id) in enumerate(
+            [("call-a", "Test_Dialogue"), ("call-b", "Test_Dialogue"), ("call-other", "Autre")]
+        ):
+            repository.save(
+                LLMUsageRecord(
+                    request_id=f"req-{call_id}",
+                    call_id=call_id,
+                    timestamp=start + timedelta(seconds=rank),
+                    model_name="gpt-6-luna",
+                    prompt_tokens=10,
+                    completion_tokens=5,
+                    total_tokens=15,
+                    estimated_cost=0.0,
+                    duration_ms=1,
+                    success=True,
+                    endpoint="generate/unity-dialogue",
+                    dialogue_id=dialogue_id,
+                    node_id="START",
+                    prompt=f"Prompt de {call_id}",
+                )
+            )
+        usage_service = MagicMock()
+        usage_service.repository = repository
+        app.dependency_overrides[get_llm_usage_service] = lambda: usage_service
+
+    @pytest.mark.parametrize("dialogue_id", ["Test_Dialogue", "Test_Dialogue.json"])
+    def test_call_of_the_dialogue(self, client: TestClient, calls, dialogue_id: str) -> None:
+        """L'appel demandé, pas le plus récent du nœud."""
+        response = client.get(
+            self.URL, params={"dialogue_id": dialogue_id, "node_id": "START", "call_id": "call-a"}
+        )
+        assert response.status_code == 200
+        assert response.json()["raw_prompt"] == "Prompt de call-a"
+        assert response.json()["is_historical"] is True
+
+    @pytest.mark.parametrize("call_id", ["call-other", "inconnu"])
+    def test_call_of_another_dialogue(self, client: TestClient, calls, call_id: str) -> None:
+        """Appel d'un autre dialogue ou inconnu : ni son prompt, ni celui d'une autre option."""
+        response = client.get(
+            self.URL, params={"dialogue_id": "Test_Dialogue", "node_id": "START", "call_id": call_id}
+        )
+        assert response.status_code == 200
+        assert response.json()["is_historical"] is False
+        assert "Prompt de call" not in response.json()["raw_prompt"]

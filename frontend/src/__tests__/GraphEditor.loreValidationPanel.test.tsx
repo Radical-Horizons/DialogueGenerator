@@ -15,7 +15,6 @@ vi.mock('../components/graph/GraphCanvas', () => ({
 
 vi.mock('../components/shared', () => ({
   useToast: () => vi.fn(),
-  SaveStatusIndicator: () => React.createElement('div', { 'data-testid': 'save-status-indicator' }),
   ConfirmDialog: () => null,
   Badge: ({ children }: { children: React.ReactNode }) => React.createElement('span', null, children),
 }))
@@ -30,13 +29,6 @@ vi.mock('../hooks/useKeyboardShortcuts', async (importOriginal) => ({
   useKeyboardShortcuts: () => undefined,
 }))
 
-vi.mock('../components/unityDialogues/UnityDialogueList', () => ({
-  UnityDialogueList: React.forwardRef(function UnityDialogueListMock(_props, ref) {
-    React.useImperativeHandle(ref, () => ({ refresh: () => undefined }))
-    return React.createElement('div', { 'data-testid': 'unity-dialogue-list' })
-  }),
-}))
-
 vi.mock('../hooks/useGraphToolbar', async () => {
   const { makeMockGraphToolbar } = await import('../testFixtures/graphToolbar')
   const toolbar = makeMockGraphToolbar({ showValidationPanel: true })
@@ -45,14 +37,9 @@ vi.mock('../hooks/useGraphToolbar', async () => {
 
 vi.mock('../hooks/useDialogueLoader', () => ({
   useDialogueLoader: () => ({
-    selectedDialogue: null,
-    setSelectedDialogue: vi.fn(),
     isLoadingDialogue: false,
     activeDialogueFilename: 'test-dialogue.json',
-    activeDialogueTitle: 'Test',
     hasActiveDialogue: true,
-    handleSave: async () => {},
-    dialogueListRef: { current: { refresh: vi.fn() } },
   }),
 }))
 
@@ -91,7 +78,7 @@ describe('GraphEditor — panneau validation + résumé lore seul', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={queryClient}>
-        <GraphEditor />
+        <GraphEditor onShowGraphView={() => {}} />
       </QueryClientProvider>
     )
 

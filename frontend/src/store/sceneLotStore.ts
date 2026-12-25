@@ -104,7 +104,8 @@ interface SceneLotState {
   cancel: () => Promise<void>
   resume: () => Promise<void>
   abandon: () => Promise<void>
-  resumeForDialogue: (dialogueId: string, options?: { readOnly?: boolean }) => Promise<void>
+  /** `guest` : les lots sont réservés aux comptes, rien n'est demandé au serveur (403). */
+  resumeForDialogue: (dialogueId: string, options?: { readOnly?: boolean; guest?: boolean }) => Promise<void>
   /** Ouvre la revue sur la première réplique À VALIDER ; ferme le tiroir. */
   openReview: () => void
   closeReview: () => void
@@ -576,6 +577,7 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
           reviewRejected: new Set(),
         })
       }
+      if (options?.guest) return
       try {
         const job = await readLotOf(dialogueId)
         if (get().dialogueId !== dialogueId) return

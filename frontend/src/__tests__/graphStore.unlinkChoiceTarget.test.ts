@@ -10,7 +10,6 @@ import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { computeSceneDiagnostics } from '../utils/sceneDiagnostics'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 
 function load() {
@@ -80,6 +79,51 @@ describe('graphStore — unlinkChoiceTarget (story 20.14)', () => {
     expect(state().unlinkChoiceTarget('node-b', null, 'nextNode')).toBe(true)
     expect(docNode('node-b').nextNode).toBeUndefined()
     expect(errorIds()).not.toContain('missing-target|node-b|-|nextNode')
+  })
+
+  // « Délier » d'un lien valide (menu de la réponse, fil du graphe) : la cible existe et a une arête.
+  describe('lien valide', () => {
+    const targets = () => state().edges.map((edge) => [edge.source, edge.target])
+    const linked = (target: string) => targets().filter(([, to]) => to === target).length
+
+    it('réponse : même état qu’une réponse jamais reliée, l’arête part, la cible reste', () => {
+      state().addChoice('node-b')
+      const neverLinked = (docNode('node-b').choices as Array<Record<string, unknown>>).at(-1)!
+      load()
+      const before = linked('node-b')
+      expect(state().unlinkChoiceTarget('START', 'c-reliee', 'targetNode')).toBe(true)
+      expect(docChoice('c-reliee')).toEqual({ choiceId: 'c-reliee', text: '', targetNode: 'END' })
+      expect(Object.keys(docChoice('c-reliee')).sort()).toEqual(Object.keys(neverLinked).sort())
+      expect(linked('node-b')).toBe(before - 1)
+      expect(docNode('node-b')).toMatchObject({ line: 'Bien' })
+      expect(state().undoStack).toHaveLength(1)
+
+      state().undo()
+      expect(docChoice('c-reliee').targetNode).toBe('node-b')
+      expect(linked('node-b')).toBe(before)
+    })
+
+    it('issue d’un test : son champ et son arête partent, les autres issues restent', () => {
+      const before = linked('node-b')
+      expect(state().unlinkChoiceTarget('START', 'c-test', 'testSuccessNode')).toBe(true)
+      expect(docChoice('c-test')).not.toHaveProperty('testSuccessNode')
+      expect(docChoice('c-test')).toMatchObject({ test: 'Force+Athlétisme:12', testFailureNode: 'node-absente' })
+      expect(linked('node-b')).toBe(before - 1)
+      state().undo()
+      expect(docChoice('c-test').testSuccessNode).toBe('node-b')
+      expect(linked('node-b')).toBe(before)
+    })
+
+    it('suite d’une réplique sans réponse : `nextNode` et son arête partent', () => {
+      state().connectNodes('node-b', 'START', undefined, 'nextNode')
+      expect(targets()).toContainEqual(['node-b', 'START'])
+      expect(state().unlinkChoiceTarget('node-b', null, 'nextNode')).toBe(true)
+      expect(docNode('node-b')).not.toHaveProperty('nextNode')
+      expect(targets()).not.toContainEqual(['node-b', 'START'])
+      state().undo()
+      expect(docNode('node-b').nextNode).toBe('START')
+      expect(targets()).toContainEqual(['node-b', 'START'])
+    })
   })
 
   it('rien à délier : aucune étape d’undo', () => {

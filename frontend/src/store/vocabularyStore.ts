@@ -35,7 +35,6 @@ interface VocabularyState {
   totalTerms: number
   
   // Actions
-  setVocabularyConfig: (config: VocabularyConfig) => void
   setLevelMode: (level: PopularityLevel, mode: VocabularyMode) => void
   loadVocabulary: () => Promise<void>
   loadStats: () => Promise<void>
@@ -61,10 +60,6 @@ export const useVocabularyStore = create<VocabularyState>()(
       vocabularyStats: null,
       totalTerms: 0,
       error: null,
-
-      setVocabularyConfig: (config) => {
-        set({ vocabularyConfig: config })
-      },
 
       setLevelMode: (level, mode) => {
         set((state) => ({

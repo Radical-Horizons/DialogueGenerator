@@ -7,7 +7,8 @@ import { useCallback, useEffect, type RefObject } from 'react'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { useAskStore } from '../../../store/askStore'
 import { SCENE_TABLET_QUERY } from '../shell/useSceneBinderLayout'
-import { AskDrawer } from './AskDrawer'
+import { DrawerErrorBoundary } from '../../shared/AppErrorBoundary'
+import { AskDrawer } from '../shell/sceneParts'
 
 export interface AskDrawerHostProps {
   /** Reste de l'écran, `inert` tant que le tiroir est ouvert. */
@@ -22,5 +23,10 @@ export function AskDrawerHost({ inertRootRef }: AskDrawerHostProps) {
   useEffect(() => () => useAskStore.getState().setDrawerAllowed(false), [])
   const open = useAskStore((s) => s.isOpen && s.drawerAllowed)
   const close = useCallback(() => useAskStore.getState().close(), [])
-  return open ? <AskDrawer onClose={close} inertRootRef={inertRootRef} /> : null
+  if (!open) return null
+  return (
+    <DrawerErrorBoundary onClose={close}>
+      <AskDrawer onClose={close} inertRootRef={inertRootRef} />
+    </DrawerErrorBoundary>
+  )
 }

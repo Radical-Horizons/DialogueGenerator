@@ -1,8 +1,7 @@
 /**
  * E2E : parcours d'écriture complet, sans LLM.
  *
- * Création d'un dialogue au titre accentué dans la section Graphe de `/`, puis tout dans la scène
- * (story 20.9 lot C : plus d'inspecteur) : 4 cartes par « Nouveau nœud » d'Actions ▾, locuteurs et
+ * « Nouvelle scène » de l'Accueil, titre accentué écrit dans la fiche, puis dans la vue Graphe : 4 cartes par « Nouveau nœud » d'Actions ▾, locuteurs et
  * répliques écrits dans les cartes (stories 18.5b, 18.7, 18.9), réponses ajoutées (18.6 lot B),
  * 3 liens tirés des ports des réponses → autosave → F5 sur la scène → tout est relu → export Unity
  * d'Actions ▾. Le second test couvre l'annulation (CTRL+Z), hors du champ, d'un locuteur écrit
@@ -11,8 +10,7 @@
 import { test, expect, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
-import { titleToDocumentId } from '../frontend/src/utils/formatDialogueTitle'
-import { centerOf, disableLegacyEditor, dragPortTo, openGraphSection, sceneCardOf } from './helpers'
+import { centerOf, dragPortTo, openApp, sceneCardOf } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -62,20 +60,16 @@ async function readPersistedDocument(
   return { title: body.document?.title, nodes: body.document?.nodes ?? [] }
 }
 
-/**
- * Section « Graphe » (réglage « Ancien éditeur », story 20.15 : seule création avec un titre
- * choisi) → bouton « nouveau » → `window.prompt` rempli avec le titre. Le réglage est remis à
- * masqué ensuite : la suite du parcours se fait dans la scène, sans inspecteur.
- */
-async function createDialogueFromGraphSection(page: Page, title: string): Promise<Locator> {
-  const graphEditor = await openGraphSection(page)
-  const createButton = graphEditor.getByTestId('create-dialogue-button')
-  await expect(createButton).toBeEnabled({ timeout: E2E_MS.dashboardList })
-  page.once('dialog', (dialog) => void dialog.accept(title))
-  await createButton.click()
-  await expect(graphEditor.getByTestId('btn-actions-dropdown')).toBeEnabled({ timeout: E2E_MS.graphCanvas })
-  await disableLegacyEditor(page)
-  return graphEditor
+/** « Nouvelle scène » de l'Accueil, puis le titre dans sa fiche, dépliée d'office. Rend l'id du document. */
+async function createSceneWithTitle(page: Page, title: string): Promise<string> {
+  await openApp(page)
+  await page.getByTestId('scene-home').getByRole('button', { name: 'Nouvelle scène' }).click()
+  await expect(page).toHaveURL(/\/scene\?scene=scene_[0-9a-f]{8}/, { timeout: E2E_MS.ui })
+  const documentId = new URL(page.url()).searchParams.get('scene') as string
+  await page.getByRole('textbox', { name: 'Titre de la scène' }).fill(title)
+  await expect.poll(() => readStore(page, (api) => api.getState().documentId), { timeout: E2E_MS.graphLoad }).toBe(documentId)
+  await expectSaved(page)
+  return documentId
 }
 
 /** `pick` s'exécute dans la page : il ne doit rien capturer du scope du test. */
@@ -101,7 +95,7 @@ async function openSceneGraph(page: Page, documentId: string): Promise<void> {
 
 /**
  * Actions ▾ → « Nouveau nœud » dans la scène : la carte créée est seule sélectionnée et le curseur
- * est dans sa réplique (story 18.9) ; aucun inspecteur ne s'ouvre.
+ * est dans sa réplique (story 18.9).
  */
 async function addCardInScene(page: Page): Promise<{ id: string; card: Locator }> {
   const before = await readStore(page, (api) => api.getState().nodes.length)
@@ -112,7 +106,6 @@ async function addCardInScene(page: Page): Promise<{ id: string; card: Locator }
   expect(id, 'la carte créée doit être sélectionnée').toBeTruthy()
   const card = sceneCardOf(page, id as string)
   await expect(card.getByRole('textbox')).toBeFocused({ timeout: E2E_MS.graphField })
-  await expect(page.getByTestId('graph-inspector')).toHaveCount(0)
   await expectNoInheritedChoices(page, card, id as string)
   return { id: id as string, card }
 }
@@ -121,8 +114,7 @@ const INHERITED_CHOICES_WINDOW_MS = 1_000
 const INHERITED_CHOICES_SAMPLE_MS = 100
 
 /**
- * Une carte neuve n'hérite d'aucune réponse de la carte écrite juste avant (vécu le 2026-11-12 avec
- * le formulaire de l'inspecteur). La fuite arrivait après le premier rendu : on échantillonne le
+ * Une carte neuve n'hérite d'aucune réponse de la carte écrite juste avant (vécu le 2026-11-12). La fuite arrivait après le premier rendu : on échantillonne le
  * store sur une fenêtre fixe plutôt qu'une assertion auto-attendue qui passerait avant elle.
  */
 async function expectNoInheritedChoices(page: Page, card: Locator, nodeId: string): Promise<void> {
@@ -263,13 +255,7 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
     request,
   }, testInfo) => {
     const title = uniqueTitle(testInfo)
-    documentId = titleToDocumentId(title)
-    await deleteDocument(request, documentId)
-
-    await createDialogueFromGraphSection(page, title)
-    await expect.poll(() => readStore(page, (api) => api.getState().documentId)).toBe(documentId)
-
-    // Tout le reste dans la scène : aucune carte n'y passe par un inspecteur.
+    documentId = await createSceneWithTitle(page, title)
     await openSceneGraph(page, documentId)
     const cards: Record<keyof typeof LINES, string> = { a: '', b: '', c: '', d: '' }
     for (const key of ['a', 'b', 'c', 'd'] as const) {
@@ -369,7 +355,6 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
     await expect(page.locator('[data-card="text"]').filter({ hasText: 'Chambre au fond' })).toBeVisible({
       timeout: E2E_MS.graphCanvas,
     })
-    await expect(page.getByTestId('graph-inspector')).toHaveCount(0)
 
     await page.getByTestId('btn-actions-dropdown').click()
     await page.getByTestId('btn-export-unity').click()
@@ -386,13 +371,9 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
     expect(linksByLine(exported.nodes!)).toEqual(expectedLinks.sort())
   })
 
-  test('Ctrl+Z après une saisie dans la carte restaure le texte précédent', async ({ page, request }, testInfo) => {
+  test('Ctrl+Z après une saisie dans la carte restaure le texte précédent', async ({ page }, testInfo) => {
     const title = `${uniqueTitle(testInfo)} annulation`
-    documentId = titleToDocumentId(title)
-    await deleteDocument(request, documentId)
-
-    await createDialogueFromGraphSection(page, title)
-    await expect.poll(() => readStore(page, (api) => api.getState().documentId)).toBe(documentId)
+    documentId = await createSceneWithTitle(page, title)
     await openSceneGraph(page, documentId)
     const { card } = await addCardInScene(page)
     await page.keyboard.press('Escape')

@@ -11,8 +11,6 @@ import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
 import { useGraphViewStore } from '../store/graphViewStore'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   previewGraphExport: vi.fn(),
   validateSchema: vi.fn(),

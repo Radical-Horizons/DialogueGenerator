@@ -183,7 +183,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
 - **`ui_help {kind, question, screen, shortcuts[]}`** (`UiHelpSubjectResolver`) : `screen` est un id
   fermé (`scene.script`, `scene.graphe`, `scene.jouer`, `accueil`, `fiches`, `reglages`, `profils`),
   sa description vient du guide `ecrans`, jamais du client ; `shortcuts` (80 au plus, 160
-  caractères chacun) vient de `generalShortcuts.ts` (`utils/askScreens.ts`). Seuls les guides de
+  caractères chacun) vient de `utils/generalShortcuts.ts` (`utils/askScreens.ts`). Seuls les guides de
   la liste blanche `docs/guides/auteur/*.md` sont lus (`services/help_guides.py`, id
   `^[a-z0-9][a-z0-9-]{0,63}$` et présent dans le dossier) : section de l'écran d'abord, puis par
   pertinence, budget de 9 000 tokens.

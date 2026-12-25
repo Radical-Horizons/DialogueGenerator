@@ -5,14 +5,6 @@ import {
   type RefCallback,
 } from 'react'
 
-export type UseNarrowInlineSizeOptions = {
-  /**
-   * true : mesurer la coque parente directe (panneau % du ResizablePanels).
-   * false : mesurer à partir du nœud référencé (racine Tabs).
-   */
-  measureParentClientWidth?: boolean
-}
-
 /**
  * Largeur approximative pour le chrome quand jsdom ne remplit pas offsetWidth (flex / %).
  * Parcourt style.width en px ou % jusqu’à un ancêtre dimensionné.
@@ -43,14 +35,10 @@ function readLayoutWidthPx(el: HTMLElement | null): number {
  * `useRef` + `useEffect` seul ne se ré-exécute pas quand `ref.current` passe de `null`
  * à un élément sans changement de dépendances du hook.
  */
-export function useNarrowInlineSize(
-  thresholdPx: number,
-  options?: UseNarrowInlineSizeOptions
-): {
+export function useNarrowInlineSize(thresholdPx: number): {
   ref: RefCallback<HTMLDivElement>
   isNarrow: boolean
 } {
-  const measureParent = options?.measureParentClientWidth === true
   // Nœud en state (pas en ref) : le cycle de vie du ResizeObserver vit dans un effet.
   // Sous React.StrictMode, le démontage simulé exécute le cleanup (disconnect) puis
   // RE-JOUE l'effet — un RO créé dans la callback ref, lui, ne serait jamais recréé
@@ -69,17 +57,12 @@ export function useNarrowInlineSize(
       return
     }
 
-    // IMPORTANT: si on mesure le parent, on doit observer le parent (sinon un resize du parent
-    // peut ne pas redimensionner le nœud immédiatement, et on rate la transition narrow → desktop).
-    const target = ((measureParent ? observedNode.parentElement : observedNode) ??
-      observedNode) as HTMLElement
-
     // Garde anti-course : le rAF imbriqué ne peut pas être annulé par son id parent —
     // sans ce flag, une mesure périmée peut réécrire isNarrow après démontage.
     let cancelled = false
     const measure = () => {
       if (cancelled) return
-      setIsNarrow(readLayoutWidthPx(target) < thresholdPx)
+      setIsNarrow(readLayoutWidthPx(observedNode) < thresholdPx)
     }
 
     measure()
@@ -94,14 +77,14 @@ export function useNarrowInlineSize(
     const ro = new ResizeObserver(() => {
       measure()
     })
-    ro.observe(target)
+    ro.observe(observedNode)
 
     return () => {
       cancelled = true
       cancelAnimationFrame(raf1)
       ro.disconnect()
     }
-  }, [observedNode, thresholdPx, measureParent])
+  }, [observedNode, thresholdPx])
 
   return { ref: attachToNode, isNarrow }
 }

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import apiClient from './client'
 import {
   getAllUserSettings,
-  getUserSettingsNamespace,
   putUserSettingsNamespace,
 } from './userSettings'
 
@@ -30,17 +29,11 @@ describe('userSettings API', () => {
     expect(apiClient.get).toHaveBeenCalledWith('/api/v1/users/me/settings')
   })
 
-  it('lit et fusionne un namespace', async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({
-      data: { author_profile: 'concis' },
-    })
+  it('fusionne un namespace', async () => {
     vi.mocked(apiClient.put).mockResolvedValue({
       data: { author_profile: 'lyrique' },
     })
 
-    await expect(getUserSettingsNamespace('generation')).resolves.toEqual({
-      author_profile: 'concis',
-    })
     await expect(
       putUserSettingsNamespace('generation', { author_profile: 'lyrique' }),
     ).resolves.toEqual({ author_profile: 'lyrique' })

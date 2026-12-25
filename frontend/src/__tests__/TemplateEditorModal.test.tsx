@@ -84,7 +84,6 @@ const sampleTemplate: Template = {
 describe('TemplateEditorModal', () => {
   const mockUpdateTemplate = vi.fn()
   const mockOnClose = vi.fn()
-  const mockCaptureSnapshot = vi.fn()
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -98,11 +97,6 @@ describe('TemplateEditorModal', () => {
       dialogue_type_overrides: {},
       schema_version: '1.0',
     })
-    mockCaptureSnapshot.mockReturnValue({
-      ...sampleTemplate.configuration,
-      instructions: 'Nouveau brief',
-      characters: ['char-beta'],
-    })
     ;(useTemplateStore as unknown as Mock).mockImplementation(
       (selector: (state: { updateTemplate: typeof mockUpdateTemplate }) => unknown) =>
         selector({ updateTemplate: mockUpdateTemplate })
@@ -114,7 +108,7 @@ describe('TemplateEditorModal', () => {
       <TemplateEditorModal
         isOpen
         template={sampleTemplate}
-        captureSnapshot={mockCaptureSnapshot}
+       
         onClose={mockOnClose}
       />
     )
@@ -135,7 +129,7 @@ describe('TemplateEditorModal', () => {
         <TemplateEditorModal
           isOpen
           template={sampleTemplate}
-          captureSnapshot={mockCaptureSnapshot}
+         
           onClose={mockOnClose}
         />
       )
@@ -170,7 +164,7 @@ describe('TemplateEditorModal', () => {
 
   it('enregistre au blur sans attendre les 800 ms', async () => {
     render(
-      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )
     fireEvent.change(screen.getByTestId('template-edit-instructions'), { target: { value: 'Brief neuf' } })
     fireEvent.blur(screen.getByTestId('template-edit-instructions'))
@@ -185,7 +179,7 @@ describe('TemplateEditorModal', () => {
 
   it('« Fermer » enregistre ce qui reste puis ferme', async () => {
     render(
-      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )
     fireEvent.change(screen.getByTestId('template-edit-description'), { target: { value: 'Autre desc' } })
     fireEvent.click(screen.getByTestId('template-editor-close-btn'))
@@ -197,12 +191,12 @@ describe('TemplateEditorModal', () => {
 
   it('nom vide : « Fermer », ÉCHAP et le fond laissent la fenêtre ouverte, l’erreur en place', async () => {
     render(
-      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )
     fireEvent.change(screen.getByTestId('template-edit-description'), { target: { value: 'Gardée' } })
     fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: '' } })
     fireEvent.click(screen.getByTestId('template-editor-close-btn'))
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
     fireEvent.click(screen.getByTestId('template-editor-modal'))
     expect(mockOnClose).not.toHaveBeenCalled()
     expect(screen.getByTestId('template-edit-name-error')).toHaveTextContent(TEMPLATE_NAME_REQUIRED)
@@ -216,7 +210,7 @@ describe('TemplateEditorModal', () => {
   it('échec après « Fermer » : dit par un toast', async () => {
     mockUpdateTemplate.mockRejectedValueOnce(new Error('Serveur indisponible'))
     render(
-      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )
     fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Renommé' } })
     fireEvent.click(screen.getByTestId('template-editor-close-btn'))
@@ -228,7 +222,7 @@ describe('TemplateEditorModal', () => {
 
   it('frappe puis fenêtre démontée avant les 800 ms : la saisie part', async () => {
     const { unmount } = render(
-      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )
     fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Avant de partir' } })
     unmount()
@@ -299,7 +293,7 @@ describe('TemplateEditorModal', () => {
 
   it('nom vide : dit en place, aucun envoi', async () => {
     render(
-      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )
     fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: '   ' } })
     fireEvent.blur(screen.getByTestId('template-edit-name'))
@@ -315,7 +309,7 @@ describe('TemplateEditorModal', () => {
   it('échec : NON ENREGISTRÉ avec la raison, saisie gardée, renvoi au blur', async () => {
     mockUpdateTemplate.mockRejectedValueOnce(new Error('Serveur indisponible'))
     render(
-      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )
     fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Renommé' } })
     fireEvent.blur(screen.getByTestId('template-edit-name'))
@@ -325,38 +319,6 @@ describe('TemplateEditorModal', () => {
     expect(screen.getByTestId('template-edit-name')).toHaveValue('Renommé')
     fireEvent.blur(screen.getByTestId('template-edit-name'))
     await waitFor(() => expect(mockUpdateTemplate).toHaveBeenCalledTimes(2))
-  })
-
-  it('remplace le snapshot par la config actuelle et l’enregistre aussitôt', async () => {
-    render(
-      <TemplateEditorModal
-        isOpen
-        template={sampleTemplate}
-        captureSnapshot={mockCaptureSnapshot}
-        onClose={mockOnClose}
-      />
-    )
-
-    fireEvent.click(screen.getByTestId('template-editor-replace-snapshot-btn'))
-    expect(screen.getByTestId('template-edit-instructions')).toHaveValue('Nouveau brief')
-    expect(screen.getByTestId('template-edit-preview')).toHaveTextContent('char-beta')
-
-    await waitFor(() => {
-      expect(mockUpdateTemplate).toHaveBeenCalledWith(
-        'tpl-001',
-        expect.objectContaining({
-          configuration: expect.objectContaining({
-            instructions: 'Nouveau brief',
-            characters: ['char-beta'],
-          }),
-        }),
-      )
-    })
-  })
-
-  it('sans captureSnapshot (écran Profils d’auteur) : pas de « Remplacer par la config actuelle »', () => {
-    render(<TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />)
-    expect(screen.queryByTestId('template-editor-replace-snapshot-btn')).not.toBeInTheDocument()
   })
 
   it('un seul PUT à la fois : la frappe pendant l’envoi part après lui', async () => {
@@ -372,7 +334,7 @@ describe('TemplateEditorModal', () => {
       <TemplateEditorModal
         isOpen
         template={sampleTemplate}
-        captureSnapshot={mockCaptureSnapshot}
+       
         onClose={mockOnClose}
       />
     )
@@ -393,13 +355,12 @@ describe('TemplateEditorModal', () => {
   it('invité : la fenêtre le dit, aucun champ éditable ni bouton d’écriture', () => {
     useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
     render(
-      <TemplateEditorModal isOpen template={sampleTemplate} captureSnapshot={mockCaptureSnapshot} onClose={mockOnClose} />
+      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
     )
     expect(screen.getByTestId('template-editor-guest')).toHaveTextContent(TEMPLATE_GUEST_TEXT)
     for (const id of ['template-edit-name', 'template-edit-description', 'template-edit-category', 'template-edit-icon', 'template-edit-instructions']) {
       expect(screen.getByTestId(id)).toHaveAttribute('readonly')
     }
-    expect(screen.queryByTestId('template-editor-replace-snapshot-btn')).not.toBeInTheDocument()
     expect(screen.queryByTestId('template-editor-customize-rules-btn')).not.toBeInTheDocument()
     expect(screen.queryByTestId('template-editor-save-state')).not.toBeInTheDocument()
     expect(screen.getByText('LECTURE SEULE · INVITÉ')).toBeInTheDocument()
@@ -410,12 +371,12 @@ describe('TemplateEditorModal', () => {
       <TemplateEditorModal
         isOpen
         template={sampleTemplate}
-        captureSnapshot={mockCaptureSnapshot}
+       
         onClose={mockOnClose}
       />
     )
 
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(mockOnClose).toHaveBeenCalled()
   })
 
@@ -424,7 +385,7 @@ describe('TemplateEditorModal', () => {
       <TemplateEditorModal
         isOpen
         template={sampleTemplate}
-        captureSnapshot={mockCaptureSnapshot}
+       
         onClose={mockOnClose}
       />
     )
@@ -453,7 +414,7 @@ describe('TemplateEditorModal', () => {
       <TemplateEditorModal
         isOpen
         template={sampleTemplate}
-        captureSnapshot={mockCaptureSnapshot}
+       
         onClose={mockOnClose}
       />
     )

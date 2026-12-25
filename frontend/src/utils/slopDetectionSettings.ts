@@ -2,11 +2,13 @@
  * Persistance locale des options « détection AI slop » (FR43, MVP client).
  */
 import type { AiSlopDetectionOptionsState } from '../types/graph'
-import { queueUserSettingUpdate } from '../hooks/useUserSettingsSync'
+import { safeStorage } from './safeStorage'
+import { USER_SETTING_STORAGE_KEYS } from './userSettingsRegistry'
+import { queueUserSettingUpdate } from './userSettingsSync'
 
 export type { AiSlopDetectionOptionsState }
 
-export const SLOP_DETECTION_STORAGE_KEY = 'dialogueGenerator.aiSlopDetection.v1'
+export const SLOP_DETECTION_STORAGE_KEY = USER_SETTING_STORAGE_KEYS.slopDetection
 
 export const defaultSlopDetectionOptions = (): AiSlopDetectionOptionsState => ({
   include_gpt_isms: true,
@@ -16,9 +18,8 @@ export const defaultSlopDetectionOptions = (): AiSlopDetectionOptionsState => ({
 })
 
 export function loadSlopDetectionOptions(): AiSlopDetectionOptionsState {
-  if (typeof localStorage === 'undefined') return defaultSlopDetectionOptions()
   try {
-    const raw = localStorage.getItem(SLOP_DETECTION_STORAGE_KEY)
+    const raw = safeStorage.getItem(SLOP_DETECTION_STORAGE_KEY)
     if (!raw) return defaultSlopDetectionOptions()
     const parsed = JSON.parse(raw) as Partial<AiSlopDetectionOptionsState>
     const base = defaultSlopDetectionOptions()
@@ -40,13 +41,8 @@ export function loadSlopDetectionOptions(): AiSlopDetectionOptionsState {
 }
 
 export function saveSlopDetectionOptions(opts: AiSlopDetectionOptionsState): void {
-  if (typeof localStorage === 'undefined') return
-  try {
-    localStorage.setItem(SLOP_DETECTION_STORAGE_KEY, JSON.stringify(opts))
-    queueUserSettingUpdate('generation', 'slop_detection', opts)
-  } catch {
-    /* ignore quota */
-  }
+  safeStorage.setItem(SLOP_DETECTION_STORAGE_KEY, JSON.stringify(opts))
+  queueUserSettingUpdate('generation', 'slop_detection', opts)
 }
 
 export function parseKeywordLine(input: string): string[] {

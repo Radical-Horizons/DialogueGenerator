@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useScenePromptPreview } from '../../../hooks/useScenePromptPreview'
 import { useSceneGeneration, useSceneSheet } from '../../../hooks/useSceneSheet'
+import { useContextConfigStore } from '../../../store/contextConfigStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneFicheStatusStore } from '../../../store/sceneFicheStatusStore'
 import { DEFAULT_REASONING_EFFORT, useLLMStore } from '../../../store/llmStore'
@@ -14,7 +15,6 @@ import { reasoningEffortOptionsFor } from '../../../constants'
 import {
   redesignFont,
   redesignHairline,
-  redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
 import { modelHasReasoning } from '../../../utils/graphGenerationSettings'
@@ -31,12 +31,11 @@ import { StructuredPromptView } from '../../generation/StructuredPromptView'
 import { SceneContextSearch } from './SceneContextSearch'
 import { SceneContextSections, SectionBar } from './SceneContextSections'
 import { SceneContextTools, type ContextToolModal } from './SceneContextTools'
+import { DrawerFrame } from './DrawerFrame'
 import { SceneDrawerModal } from './SceneDrawerModal'
-import { useModalDrawer } from './useModalDrawer'
+import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import {
   CONTEXT_DRAWER_ID,
-  CONTEXT_DRAWER_WIDTH,
-  DRAWER_SHADOW,
   drawerLinkStyle,
   drawerSelectStyle,
   formatEuros,
@@ -147,6 +146,10 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
   useEffect(() => {
     if (availableModels.length === 0) void loadModels()
   }, [availableModels.length, loadModels])
+  // « OPTIMISER » lit la configuration des champs, que rien d'autre ne charge en scène.
+  useEffect(() => {
+    void useContextConfigStore.getState().loadDefaultConfig()
+  }, [])
   // Une synchro du GDD a pu passer depuis l'ouverture de la scène.
   useEffect(() => {
     void useSceneFicheStatusStore.getState().check()
@@ -161,34 +164,7 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
 
   return (
     <>
-      <aside
-        ref={panelRef}
-        id={CONTEXT_DRAWER_ID}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Contexte de génération"
-        aria-keyshortcuts="Escape"
-        tabIndex={-1}
-        data-testid="scene-context-drawer"
-        style={{
-          position: 'fixed',
-          top: 48,
-          right: 0,
-          bottom: 28,
-          width: CONTEXT_DRAWER_WIDTH,
-          maxWidth: '100vw',
-          zIndex: 900,
-          boxSizing: 'border-box',
-          background: redesignSurface.node,
-          borderLeft: `1px solid ${redesignHairline.strong}`,
-          boxShadow: DRAWER_SHADOW,
-          display: 'flex',
-          flexDirection: 'column',
-          color: redesignText.body,
-          fontFamily: redesignFont.sans,
-          outline: 'none',
-        }}
-      >
+      <DrawerFrame panelRef={panelRef} id={CONTEXT_DRAWER_ID} label="Contexte de génération" testId="scene-context-drawer">
         <div
           style={{
             flex: 'none',
@@ -368,7 +344,7 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
             )}
           </div>
         </div>
-      </aside>
+      </DrawerFrame>
       {promptOpen && data && (
         <SceneDrawerModal title="PROMPT COMPLET DE LA SUITE" onClose={() => setPromptOpen(false)} testId="context-prompt-modal">
           <StructuredPromptView

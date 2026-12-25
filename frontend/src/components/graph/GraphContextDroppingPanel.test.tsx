@@ -6,31 +6,12 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GraphContextDroppingPanel } from './GraphContextDroppingPanel'
 import { useGraphStore } from '../../store/graphStore'
-import { useGenerationStore } from '../../store/generationStore'
+import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { DEFAULT_CONTEXT_DROPPING_RULES, rulesToDetectOptions } from '../../utils/contextDroppingOverlay'
 import type { DetectContextDroppingResponse } from '../../types/graph'
 
 vi.mock('../../api/graph', () => ({
   detectContextDropping: vi.fn(),
-}))
-
-vi.mock('../../store/contextStore', () => ({
-  useContextStore: (selector: (s: { selections: Record<string, unknown> }) => unknown) =>
-    selector({
-      selections: {
-        characters_full: ['Entité Synthétique Quarante'],
-        characters_excerpt: [],
-        locations_full: [],
-        locations_excerpt: [],
-        items_full: [],
-        items_excerpt: [],
-        species_full: [],
-        species_excerpt: [],
-        communities_full: [],
-        communities_excerpt: [],
-        dialogues_examples: [],
-      },
-    }),
 }))
 
 import * as graphAPI from '../../api/graph'
@@ -73,7 +54,7 @@ describe('GraphContextDroppingPanel', () => {
   beforeEach(() => {
     vi.mocked(graphAPI.detectContextDropping).mockReset()
     useGraphStore.setState({ nodes: [], edges: [] })
-    useGenerationStore.getState().setContextDroppingRulesOverlay(null)
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
   })
 
   it('affiche l’encadré entrant (sélections contexte) et le rapport après succès API', async () => {
@@ -143,7 +124,7 @@ describe('GraphContextDroppingPanel', () => {
 
   it('envoie options overlay si un template a posé des règles', async () => {
     seedStoreOneDialogueNode()
-    useGenerationStore.getState().setContextDroppingRulesOverlay({
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay({
       ...DEFAULT_CONTEXT_DROPPING_RULES,
       rules_profile: 'light',
     })

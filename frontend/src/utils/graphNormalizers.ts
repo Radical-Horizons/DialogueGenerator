@@ -3,66 +3,13 @@
  * Extraites de graphStore.ts pour être testables indépendamment.
  */
 import type { Node, Edge } from 'reactflow'
-import type { Choice } from '../schemas/nodeEditorSchema'
+import type { Choice } from '../types/dialogueNode'
 import {
   repositionTestNodesUnderDialogue,
   syncTestNodeFromChoice,
   type StoredNodePositions,
 } from './testNodeSync'
 import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
-
-export const VALID_NODE_TYPES = ['dialogueNode', 'testNode', 'endNode'] as const
-
-/**
- * Garantit qu'un nœud a un type valide et une position numérique.
- */
-export function ensureValidNode(
-  node: { id: string; type: string; position: { x: number; y: number }; data: unknown }
-): Node {
-  const x = typeof node.position?.x === 'number' ? node.position.x : 0
-  const y = typeof node.position?.y === 'number' ? node.position.y : 0
-  const type = VALID_NODE_TYPES.includes(node.type as (typeof VALID_NODE_TYPES)[number])
-    ? node.type
-    : 'dialogueNode'
-  return {
-    id: node.id,
-    type,
-    position: { x, y },
-    data: node.data ?? {},
-  }
-}
-
-/**
- * Normalise les edges chargés depuis l'API (loadGraph) ou un cache legacy :
- * sourceHandle "choice-N" → "choice:__idx_N" pour correspondre aux handles du DialogueNode (ADR-008).
- */
-export function normalizeChoiceHandleInEdges(edges: Edge[], nodes: Node[]): Edge[] {
-  const nodesById = new Map(nodes.map((n) => [n.id, n]))
-  return edges.map((edge) => {
-    const sh = edge.sourceHandle
-    if (!sh || !sh.startsWith('choice-')) {
-      return edge
-    }
-    const idx = parseInt(sh.replace('choice-', ''), 10)
-    if (Number.isNaN(idx)) {
-      return edge
-    }
-    const sourceNode = nodesById.get(edge.source)
-    const choices = (sourceNode?.data as { choices?: unknown[] })?.choices ?? []
-    const choice = choices[idx] as (Choice & { choiceId?: string }) | undefined
-    const stableId = choice?.choiceId ?? `__idx_${idx}`
-    const newSourceHandle = `choice:${stableId}`
-    return {
-      ...edge,
-      sourceHandle: newSourceHandle,
-      data: {
-        ...(edge.data as object),
-        choiceId: stableId,
-        choiceIndex: idx,
-      },
-    }
-  })
-}
 
 /** Premier élément de chaque id, comme le rendrait `find`. */
 function firstById<T extends { id: string }>(items: readonly T[]): Map<string, T> {

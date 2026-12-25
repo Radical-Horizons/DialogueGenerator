@@ -4,7 +4,7 @@
  */
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { settingsHref, type SettingsSectionId } from '../components/settings/settingsModel'
+import { settingsHref, type SettingsSectionId } from '../utils/settingsModel'
 
 export function useOpenSettings(section?: SettingsSectionId) {
   const navigate = useNavigate()

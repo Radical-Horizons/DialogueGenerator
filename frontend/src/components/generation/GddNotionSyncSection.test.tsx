@@ -4,7 +4,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { useContextStore } from '../../store/contextStore'
+import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { GddNotionSyncSection } from './GddNotionSyncSection'
 
 const mockGetStatus = vi.fn()
@@ -88,7 +88,7 @@ describe('GddNotionSyncSection', () => {
         },
       }
     })
-    useContextStore.setState({ gddDataRevision: 0 })
+    useGddRevisionStore.setState({ revision: 0 })
     mockGetStatus.mockResolvedValue({
       last_started_at: null,
       last_finished_at: null,
@@ -169,7 +169,7 @@ describe('GddNotionSyncSection', () => {
       false,
       expect.objectContaining({ includedCategories: [] }),
     )
-    expect(useContextStore.getState().gddDataRevision).toBe(1)
+    expect(useGddRevisionStore.getState().revision).toBe(1)
   })
 
   it('affiche le résumé de configuration chargée depuis l’API', async () => {
@@ -402,7 +402,7 @@ describe('GddNotionSyncSection', () => {
         backup_current: true,
       })
     })
-    expect(useContextStore.getState().gddDataRevision).toBe(1)
+    expect(useGddRevisionStore.getState().revision).toBe(1)
   })
 
   it('restauration refusée : la raison du serveur s’affiche', async () => {
@@ -518,6 +518,6 @@ describe('GddNotionSyncSection', () => {
     await waitFor(() => {
       expect(screen.getByText(/Sync Notion échouée/)).toBeInTheDocument()
     })
-    expect(useContextStore.getState().gddDataRevision).toBe(0)
+    expect(useGddRevisionStore.getState().revision).toBe(0)
   })
 })
