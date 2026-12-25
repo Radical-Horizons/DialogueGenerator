@@ -19,7 +19,6 @@ Enregistrement dans [`api/main.py`](../../../api/main.py). OpenAPI live : `GET /
 | `/api/v1/mechanics/flags` | `mechanics_flags.py` | `flags.ts` | `test_mechanics_flags.py` |
 | `/api/v1/mechanics/systems` | `mechanics_systems.py` | `gameSystemsIntegration.ts` | `test_mechanics_systems_integration.py` |
 | `/api/v1/validation/rules` | `validation_rules.py` | (via graph validate) | `test_validation_rules_*.py` |
-| `/api/v1/presets` | `presets.py` | `presets.ts` | `test_presets*.py` |
 | `/api/v1/gdd-notion-sync` | `gdd_notion_sync.py` | `gddNotionSync.ts` | `test_gdd_notion_sync.py` |
 | `/health`, `/api/v1/healthcheck` | `main.py` | — | `test_health*.py` |
 

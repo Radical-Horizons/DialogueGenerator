@@ -733,7 +733,6 @@ from api.routers import (
     mechanics_flags,
     mechanics_rename,
     mechanics_systems,
-    presets,
     scene_lots,
     templates,
     author_profiles,
@@ -840,8 +839,6 @@ app.include_router(
     dependencies=[Depends(get_current_user)],
 )
 
-# Router pour les presets de génération
-app.include_router(presets.router, prefix="/api/v1/presets", tags=["Presets"])
 
 # Router pour les templates custom de génération (Story 6.1.1)
 app.include_router(templates.router, prefix="/api/v1/templates", tags=["Templates"])
