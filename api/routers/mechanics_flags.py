@@ -1,4 +1,4 @@
-"""Router pour la gestion des flags in-game (mécaniques RPG)."""
+"""Router de lecture du catalogue des flags in-game (mécaniques RPG)."""
 import logging
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, Query, status
@@ -7,10 +7,8 @@ from api.routers.auth import get_current_user
 from api.schemas.flags import (
     FlagsCatalogResponse,
     FlagDefinition,
-    UpsertFlagRequest,
-    UpsertFlagResponse
 )
-from api.exceptions import InternalServerException, ValidationException
+from api.exceptions import InternalServerException
 from api.dependencies import get_request_id
 from services.flag_catalog_service import FlagCatalogService
 
@@ -103,85 +101,6 @@ async def list_flags(
         logger.exception(f"Erreur lors de la récupération des flags (request_id: {request_id})")
         raise InternalServerException(
             message="Erreur lors de la récupération des flags",
-            details={"error": str(e)},
-            request_id=request_id
-        )
-
-
-@router.post(
-    "",
-    response_model=UpsertFlagResponse,
-    status_code=status.HTTP_200_OK
-)
-async def upsert_flag(
-    request_data: UpsertFlagRequest,
-    flag_service: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)] = None,
-    request_id: Annotated[str, Depends(get_request_id)] = None
-) -> UpsertFlagResponse:
-    """Crée ou met à jour une définition de flag dans le catalogue.
-    
-    Args:
-        request_data: Données de la définition du flag.
-        flag_service: Service de catalogue injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Réponse contenant la définition créée/mise à jour.
-        
-    Raises:
-        ValidationException: Si la définition est invalide.
-        InternalServerException: Si l'écriture échoue.
-    """
-    try:
-        # Convertir en dict pour le service
-        definition_dict = request_data.model_dump()
-        
-        # Upsert via le service
-        flag_service.upsert_definition(definition_dict)
-        
-        # Recharger la définition depuis le CSV pour confirmation
-        flag_service.reload()
-        flags = flag_service.search(query=request_data.id)
-        
-        if not flags:
-            raise InternalServerException(
-                message="Le flag a été créé mais n'a pas pu être relu",
-                request_id=request_id
-            )
-        
-        raw = flags[0]
-        updated_flag = FlagDefinition(
-            id=raw.get("id", ""),
-            type=raw.get("type", "bool"),
-            category=raw.get("category", ""),
-            label=raw.get("label", ""),
-            description=raw.get("description"),
-            defaultValue=raw.get("defaultValue", ""),
-            defaultValueParsed=raw.get("defaultValueParsed"),
-            tags=raw.get("tags", []),
-            isFavorite=raw.get("isFavorite", False),
-            semanticType=raw.get("semanticType"),
-            scope=raw.get("scope"),
-            minValue=raw.get("minValue"),
-            maxValue=raw.get("maxValue"),
-            enumValues=list(raw.get("enumValues") or []),
-        )
-        
-        return UpsertFlagResponse(
-            success=True,
-            flag=updated_flag
-        )
-        
-    except ValueError as e:
-        logger.warning(f"Validation error lors de l'upsert de flag (request_id: {request_id}): {e}")
-        raise ValidationException(
-            message=str(e),
-            request_id=request_id
-        )
-    except Exception as e:
-        logger.exception(f"Erreur lors de l'upsert de flag (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de l'upsert du flag",
             details={"error": str(e)},
             request_id=request_id
         )

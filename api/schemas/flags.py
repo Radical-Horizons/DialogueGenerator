@@ -51,37 +51,3 @@ class FlagsCatalogResponse(BaseModel):
     """
     flags: List[FlagDefinition] = Field(..., description="Liste des définitions de flags")
     total: int = Field(..., description="Nombre total de flags")
-
-
-class UpsertFlagRequest(BaseModel):
-    """Requête pour créer ou mettre à jour une définition de flag.
-    
-    Attributes:
-        id: Identifiant unique du flag.
-        type: Type de valeur.
-        category: Catégorie du flag.
-        label: Label lisible.
-        description: Description détaillée.
-        defaultValue: Valeur par défaut.
-        tags: Liste de tags.
-        isFavorite: Si favori.
-    """
-    id: str = Field(..., min_length=1, description="Identifiant unique du flag")
-    type: Literal["bool", "int", "float", "string"] = Field(..., description="Type de valeur")
-    category: str = Field(..., min_length=1, description="Catégorie du flag")
-    label: str = Field(..., min_length=1, description="Label lisible")
-    description: Optional[str] = Field(None, description="Description détaillée")
-    defaultValue: str = Field(..., description="Valeur par défaut (en string)")
-    tags: List[str] = Field(default_factory=list, description="Liste de tags")
-    isFavorite: bool = Field(default=False, description="Si favori")
-
-
-class UpsertFlagResponse(BaseModel):
-    """Réponse pour l'upsert d'un flag.
-    
-    Attributes:
-        success: Si l'opération a réussi.
-        flag: La définition du flag créée/mise à jour.
-    """
-    success: bool = Field(..., description="Si l'opération a réussi")
-    flag: FlagDefinition = Field(..., description="La définition du flag")
