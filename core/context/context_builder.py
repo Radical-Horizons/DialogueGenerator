@@ -1,6 +1,7 @@
 # DialogueGenerator/context_builder.py
 from pathlib import Path
 import asyncio
+import json
 import logging
 import os
 import sys
@@ -13,7 +14,6 @@ if TYPE_CHECKING:
     from services.gdd_loader import GDDLoader, GDDData
     from services.element_repository import ElementRepository
     from services.element_resolver import ElementResolver
-    from services.context_formatter import ContextFormatter
     from services.context_serializer import ContextSerializer
     from services.context_truncator import ContextTruncator
     from services.context_construction_service import (
@@ -101,6 +101,23 @@ def _warn_if_running_on_event_loop(operation: str) -> None:
     )
 
 
+def _load_context_config(config_file_path: Path) -> dict[str, Any]:
+    """Lit ``context_config.json`` ; absent ou illisible, la configuration est vide."""
+    if not config_file_path.exists():
+        logger.warning(f"Fichier de configuration {config_file_path} non trouvé. Utilisation d'une configuration vide.")
+        return {}
+    try:
+        config = json.loads(config_file_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        logger.error(f"Erreur de décodage JSON pour le fichier de configuration {config_file_path}: {e}")
+        return {}
+    except Exception as e:
+        logger.error(f"Erreur inattendue lors du chargement de {config_file_path}: {e}")
+        return {}
+    logger.info(f"Configuration de contexte chargée depuis {config_file_path}")
+    return config
+
+
 class ContextBuilder:
     """Facade léger pour la construction du contexte GDD pour les prompts de génération de dialogues.
     
@@ -117,33 +134,13 @@ class ContextBuilder:
     Cette classe coordonne les services spécialisés pour construire le contexte :
     - GDDLoader : Chargement des fichiers JSON
     - ElementRepository/ElementResolver : Accès et résolution des éléments
-    - ContextFormatter : Formatage des champs
     - ContextOrganizer : Organisation du contexte
     - ContextSerializer : Sérialisation XML/JSON/texte
     - ContextTruncator : Troncature et comptage de tokens
     - ContextFieldManager : Gestion des champs
     - ElementLinker : Gestion des relations entre éléments
     
-    IMPORTANT - Format du prompt généré :
-    Le prompt généré par build_context_with_custom_fields() inclut des marqueurs explicites
-    pour chaque élément dans chaque catégorie :
-    - `--- PNJ 1 ---`, `--- PNJ 2 ---` pour les personnages
-    - `--- LIEU 1 ---`, `--- LIEU 2 ---` pour les lieux
-    - `--- OBJET 1 ---` pour les objets
-    - `--- ESPÈCE 1 ---` pour les espèces
-    - `--- COMMUNAUTÉ 1 ---` pour les communautés
-    - `--- QUÊTE 1 ---` pour les quêtes
-    
-    Ces marqueurs sont ajoutés AVANT le contenu formaté de chaque élément (généré par
-    ContextOrganizer). Ils permettent au frontend de parser la structure de manière fiable
-    et garantissent une source de vérité unique entre le prompt brut et le mode structuré.
-    
-    Format des marqueurs : `--- {LABEL} {NUMÉRO} ---`
-    - Les numéros commencent à 1 et sont séquentiels par catégorie
-    - Le marqueur est sur une ligne complète
-    - Le contenu de l'élément suit immédiatement après le marqueur
-    
-    Voir docs/PROMPT_STRUCTURE.md pour la spécification complète du format.
+    Voir docs/prompts/PROMPT_STRUCTURE.md pour le format du prompt.
     """
     _last_no_config_log_time: dict = {}
     _no_config_log_interval: float = 5.0
@@ -160,7 +157,6 @@ class ContextBuilder:
         gdd_loader: Optional['GDDLoader'] = None,
         element_repository: Optional['ElementRepository'] = None,
         element_resolver: Optional['ElementResolver'] = None,
-        context_formatter: Optional['ContextFormatter'] = None,
         context_serializer: Optional['ContextSerializer'] = None,
         context_truncator: Optional['ContextTruncator'] = None,
         context_field_manager: Optional['ContextFieldManager'] = None,
@@ -177,7 +173,6 @@ class ContextBuilder:
             gdd_loader: Instance de GDDLoader (créée si None).
             element_repository: Instance de ElementRepository (créée après load_gdd_files si None).
             element_resolver: Instance de ElementResolver (créée après load_gdd_files si None).
-            context_formatter: Instance de ContextFormatter (créée si None).
             context_serializer: Instance de ContextSerializer (créée si None).
             context_truncator: Instance de ContextTruncator (créée si None).
             context_field_manager: Instance de ContextFieldManager (créée après load_gdd_files si None).
@@ -189,8 +184,7 @@ class ContextBuilder:
         self._system_pages: Optional['GddSystemPagesReader'] = None
         
         # Charger la configuration
-        from services.context_formatter import ContextFormatter as CF
-        self.context_config = CF.load_config(config_file_path)
+        self.context_config = _load_context_config(config_file_path)
         
         # Configuration des chemins GDD via ConfigManager ou paramètres
         # Priorité : paramètre > ConfigManager > valeur par défaut
@@ -235,13 +229,6 @@ class ContextBuilder:
         # ElementResolver (sera créé après load_gdd_files)
         self._element_resolver: Optional['ElementResolver'] = element_resolver
         
-        # ContextFormatter
-        if context_formatter is None:
-            from services.context_formatter import ContextFormatter
-            self._context_formatter = ContextFormatter(self.context_config, config_file_path)
-        else:
-            self._context_formatter = context_formatter
-
         # ContextSerializer
         if context_serializer is None:
             from services.context_serializer import ContextSerializer
@@ -369,17 +356,11 @@ class ContextBuilder:
                 self._context_construction_service = ContextConstructionService(
                     element_resolver=self._element_resolver,
                     context_field_manager=self._context_field_manager,
-                    context_formatter=self._context_formatter,
-                    context_truncator=self._context_truncator,
-                    context_config=self.context_config
                 )
             else:
                 # Mettre à jour les références si service existe déjà
                 self._context_construction_service._element_resolver = self._element_resolver
                 self._context_construction_service._context_field_manager = self._context_field_manager
-                self._context_construction_service._context_formatter = self._context_formatter
-                self._context_construction_service._context_truncator = self._context_truncator
-                self._context_construction_service._context_config = self.context_config
             self._context_construction_service._context_builder = self
 
             # Invalider les caches dérivés (les données GDD viennent d'être (re)chargées).
@@ -604,54 +585,6 @@ class ContextBuilder:
             return []
         return self._gdd_data_accessor.get_locations_names()
 
-    def get_items_names(self):
-        """Récupère la liste des noms d'objets."""
-        if self._gdd_data_accessor is None:
-            return []
-        return self._gdd_data_accessor.get_items_names()
-
-    def get_species_names(self):
-        """Récupère la liste des noms d'espèces."""
-        if self._gdd_data_accessor is None:
-            return []
-        return self._gdd_data_accessor.get_species_names()
-
-    def get_communities_names(self):
-        """Récupère la liste des noms de communautés."""
-        if self._gdd_data_accessor is None:
-            return []
-        return self._gdd_data_accessor.get_communities_names()
-
-    def get_quests_names(self):
-        """Récupère la liste des noms de quêtes."""
-        if self._gdd_data_accessor is None:
-            return []
-        return self._gdd_data_accessor.get_quests_names()
-
-    def get_narrative_structures(self):
-        """Récupère les structures narratives."""
-        if self._gdd_data_accessor is None:
-            return []
-        return self._gdd_data_accessor.get_narrative_structures()
-
-    def get_macro_structure(self):
-        """Récupère la structure macro."""
-        if self._gdd_data_accessor is None:
-            return None
-        return self._gdd_data_accessor.get_macro_structure()
-
-    def get_micro_structure(self):
-        """Récupère la structure micro."""
-        if self._gdd_data_accessor is None:
-            return None
-        return self._gdd_data_accessor.get_micro_structure()
-        
-    def get_dialogue_examples_titles(self):
-        """Récupère les titres des exemples de dialogues."""
-        if self._gdd_data_accessor is None:
-            return []
-        return self._gdd_data_accessor.get_dialogue_examples_titles()
-
     def get_character_details_by_name(self, name: str) -> dict | None:
         """Récupère les détails d'un personnage par nom."""
         if self._gdd_data_accessor is None:
@@ -690,18 +623,6 @@ class ContextBuilder:
         if self._gdd_data_accessor is None:
             return None
         return self._gdd_data_accessor.get_community_details_by_name(name)
-
-    def get_dialogue_example_details_by_title(self, title: str) -> dict | None:
-        """Récupère les détails d'un exemple de dialogue par titre."""
-        if self._gdd_data_accessor is None:
-            return None
-        return self._gdd_data_accessor.get_dialogue_example_details_by_title(title)
-
-    def get_quest_details_by_name(self, name: str) -> dict | None:
-        """Récupère les détails d'une quête par nom."""
-        if self._gdd_data_accessor is None:
-            return None
-        return self._gdd_data_accessor.get_quest_details_by_name(name)
 
     def get_element_record(self, category_key: str, name: str) -> dict | None:
         """Récupère la fiche GDD brute d'un élément par clé de catégorie de sélection.
@@ -775,34 +696,6 @@ class ContextBuilder:
             logger.warning(message)
             ContextBuilder._last_warning_log_time[log_key] = now
 
-    def build_context_with_custom_fields(
-        self,
-        selected_elements: dict[str, list[str]],
-        scene_instruction: str,
-        field_configs: Optional[Dict[str, List[str]]] = None,
-        organization_mode: str = "default",
-        max_tokens: int = 70000,
-        include_dialogue_type: bool = True,
-        element_modes: Optional[Dict[str, Dict[str, str]]] = None,
-        include_element_markers: bool = True
-    ) -> str:
-        """Construit un résumé contextuel avec champs personnalisés (délègue à ContextConstructionService)."""
-        if self._context_construction_service is None:
-            raise RuntimeError("ContextConstructionService n'est pas initialisé. Appelez load_gdd_files() d'abord.")
-        self._throttled_info_log('start_build_custom', f"Début de la construction du contexte avec champs personnalisés (mode: {organization_mode}).")
-        result = self._context_construction_service.build_context_with_custom_fields(
-            selected_elements=selected_elements,
-            scene_instruction=scene_instruction,
-            field_configs=field_configs,
-            organization_mode=organization_mode,
-            max_tokens=max_tokens,
-            include_dialogue_type=include_dialogue_type,
-            element_modes=element_modes,
-            include_element_markers=include_element_markers
-        )
-        self._throttled_info_log('context_summary_custom', f"Résumé du contexte construit (mode: {organization_mode}). Total tokens: {self._count_tokens(result)}")
-        return result
-
     def build_context_json(
         self,
         selected_elements: dict[str, list[str]],
@@ -854,12 +747,6 @@ class ContextBuilder:
         finally:
             if acquired:
                 self._reload_lock.release()
-    
-
-
-
-
-
 
     def serialize_context_to_text(self, structured_context: 'PromptStructure') -> str:
         """Sérialise une structure de contexte en texte exploitable par les prompts.
@@ -875,19 +762,6 @@ class ContextBuilder:
             Représentation textuelle du contexte.
         """
         return self._context_serializer.serialize_to_text(structured_context)
-
-    def build_context(self, selected_elements: dict[str, list[str]], scene_instruction: str, max_tokens: int = 70000, include_dialogue_type: bool = True) -> str:
-        """Construit un résumé contextuel basé sur les éléments sélectionnés (délègue à ContextConstructionService)."""
-        if self._context_construction_service is None:
-            raise RuntimeError("ContextConstructionService n'est pas initialisé. Appelez load_gdd_files() d'abord.")
-        self._throttled_info_log('start_build', f"Début de la construction du contexte avec max_tokens={max_tokens}.")
-        self._throttled_info_log('selected_elements', f"Éléments sélectionnés: {selected_elements}")
-        return self._context_construction_service.build_context(
-            selected_elements=selected_elements,
-            scene_instruction=scene_instruction,
-            max_tokens=max_tokens,
-            include_dialogue_type=include_dialogue_type
-        )
 
     def get_regions(self) -> list[str]:
         """Retourne les noms du catalogue lieu (régions typées ou toutes les fiches lieux)."""

@@ -125,50 +125,6 @@ class TestGDDDataAccessor:
         assert details is not None
         assert details["Nom"] == "Location 1"
     
-    def test_get_items_names(self, accessor):
-        """Test de récupération des noms d'objets."""
-        names = accessor.get_items_names()
-        assert len(names) == 1
-        assert "Item 1" in names
-    
-    def test_get_species_names(self, accessor):
-        """Test de récupération des noms d'espèces."""
-        names = accessor.get_species_names()
-        assert len(names) == 1
-    
-    def test_get_communities_names(self, accessor):
-        """Test de récupération des noms de communautés."""
-        names = accessor.get_communities_names()
-        assert len(names) == 1
-    
-    def test_get_quests_names(self, accessor):
-        """Test de récupération des noms de quêtes."""
-        names = accessor.get_quests_names()
-        assert len(names) == 1
-    
-    def test_get_dialogue_examples_titles(self, accessor):
-        """Test de récupération des titres d'exemples de dialogues."""
-        titles = accessor.get_dialogue_examples_titles()
-        assert len(titles) == 1
-        assert "Dialogue 1" in titles
-    
-    def test_get_narrative_structures(self, accessor):
-        """Test de récupération des structures narratives."""
-        structures = accessor.get_narrative_structures()
-        assert len(structures) == 1
-    
-    def test_get_macro_structure(self, accessor):
-        """Test de récupération de la structure macro."""
-        structure = accessor.get_macro_structure()
-        assert structure is not None
-        assert structure["Nom"] == "Macro"
-    
-    def test_get_micro_structure(self, accessor):
-        """Test de récupération de la structure micro."""
-        structure = accessor.get_micro_structure()
-        assert structure is not None
-        assert structure["Nom"] == "Micro"
-    
     def test_get_regions(self, accessor):
         """Test de récupération des régions."""
         regions = accessor.get_regions()

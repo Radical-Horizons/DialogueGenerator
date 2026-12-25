@@ -156,35 +156,6 @@ class TestElementResolver:
         assert character is not None
         assert character["Nom"] == "Character 1"
     
-    def test_get_dialogue_examples_titles(self, resolver):
-        """Test de récupération des titres d'exemples de dialogues."""
-        titles = resolver.get_dialogue_examples_titles()
-        
-        assert len(titles) == 1
-        assert "Dialogue 1" in titles
-    
-    def test_get_dialogue_examples_titles_without_repository(self):
-        """Test de récupération des titres sans repository."""
-        resolver = ElementResolver(None)
-        titles = resolver.get_dialogue_examples_titles()
-        
-        assert titles == []
-    
-    def test_get_dialogue_examples_titles_fallback_to_id(self):
-        """Test de fallback vers ID si Nom et Titre absents."""
-        gdd_data = GDDData(
-            dialogues_examples=[
-                {"ID": "dialogue-1"}
-            ]
-        )
-        repository = ElementRepository(gdd_data)
-        resolver = ElementResolver(repository)
-        
-        titles = resolver.get_dialogue_examples_titles()
-        
-        assert len(titles) == 1
-        assert "dialogue-1" in titles
-    
     def test_prioritize_elements(self, resolver):
         """Test de priorisation des éléments selon l'ordre standard."""
         selected_elements = {

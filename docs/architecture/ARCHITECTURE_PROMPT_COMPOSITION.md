@@ -77,7 +77,7 @@ if vocabulary_min_importance:
 **Recommandation** : Séparer en :
 - `GDDLoader` : Chargement des fichiers JSON
 - `ElementRepository` : Accès aux éléments par nom
-- `ContextFormatter` : Formatage des champs
+- `ContextOrganizer` : Organisation et rendu des champs
 - `ContextBuilder` : Orchestration uniquement
 
 ---
@@ -198,7 +198,7 @@ except Exception as e:
         │            ┌────────▼──────────┐
         │            │  GDDLoader        │
         │            │  ElementRepo      │
-        │            │  ContextFormatter │
+        │            │  ContextOrganizer │
         │            └───────────────────┘
         │
 ┌───────▼────────┐
