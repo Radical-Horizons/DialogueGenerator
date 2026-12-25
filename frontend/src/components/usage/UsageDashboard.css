@@ -1,4 +1,4 @@
-/* Usage et coûts (board `Usage`, état `durees`) : un seul fond, sections séparées par des filets,
+/* Usage et coûts (board `Usage`) : un seul fond, sections séparées par des filets,
    étiquettes mono en capitales, aucun chiffre en sans-serif. Valeurs du board en px.
 
    `<main>` du MainLayout est en `overflow: hidden` : l'écran porte son propre défilement. Dans
@@ -131,7 +131,7 @@ select.usage__control {
   font-family: inherit;
 }
 
-.usage :is(.usage__control, button, a):focus-visible {
+.usage :is(.usage__control, button, a, [tabindex]):focus-visible {
   outline: 2px solid var(--dg-accent-base);
   outline-offset: 2px;
 }
@@ -267,40 +267,229 @@ select.usage__control {
   color: var(--dg-text-secondary);
 }
 
-/* ── Coût par jour ───────────────────────────────────────────────────────── */
-
-.usage__month {
-  display: flex;
-  gap: 6px;
-  /* Place des numéros de jour, posés sous la ligne de base. */
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--dg-hairline-chip);
+.usage__figure-delta {
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 11px;
+  color: var(--dg-text-secondary);
 }
 
-.usage__month-day {
-  position: relative;
-  flex: 1;
+.usage__nothing-before {
+  margin: 20px 0 0;
+  font-size: 12.5px;
+  color: var(--dg-text-secondary);
+}
+
+/* ── Évolution par jour ──────────────────────────────────────────────────── */
+
+.usage__charts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 34px;
+}
+
+.usage__chart {
   min-width: 0;
-  height: 88px;
+  margin: 0;
+}
+
+.usage__chart > figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.usage__chart > figcaption button {
+  flex: none;
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dg-accent-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.usage__plot {
+  position: relative;
+  height: 140px;
+  border-bottom: 1px solid var(--dg-hairline-chip);
+  /* Le doigt parcourt les jours ; vers le haut ou le bas, il fait défiler la page. */
+  touch-action: pan-y;
+}
+
+.usage__plot > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.usage__plot path {
+  fill: none;
+  stroke: var(--dg-chart-first);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.usage__grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding-top: 3px;
+  border-top: 1px solid var(--dg-hairline-standard);
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 10px;
+  color: var(--dg-text-muted);
+}
+
+.usage__dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dg-chart-first);
+  box-shadow: 0 0 0 2px var(--dg-surface-base);
+  transform: translate(-50%, -50%);
+}
+
+.usage__dot[data-active="true"] {
+  width: 9px;
+  height: 9px;
+}
+
+.usage__bars {
   display: flex;
   align-items: flex-end;
 }
 
-.usage__month-bar {
-  width: 100%;
-  border-radius: 3px 3px 0 0;
-  background: var(--dg-accent-base);
+.usage__bar {
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  margin: 0 min(1.5px, calc(var(--usage-day-gap) / 2));
 }
 
-.usage__month-number {
+.usage__bar > :first-child {
+  border-radius: 2px 2px 0 0;
+}
+
+.usage__fill--first { background: var(--dg-chart-first); }
+.usage__fill--second { background: var(--dg-chart-second); }
+.usage__fill--third { background: var(--dg-chart-third); }
+.usage__fill--neutral { background: var(--dg-chart-neutral); }
+.usage__fill--failure { background: var(--dg-chart-failure); }
+.usage__fill--others {
+  background: repeating-linear-gradient(45deg, var(--dg-text-secondary) 0 1.5px, transparent 1.5px 4px);
+}
+
+.usage__cursor {
   position: absolute;
-  top: 100%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--dg-hairline-keycap);
+  pointer-events: none;
+}
+
+.usage__tip-row {
+  position: absolute;
+  z-index: 1;
   left: 0;
   right: 0;
-  margin-top: 5px;
-  text-align: center;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.usage__tip {
+  flex: none;
+  box-sizing: border-box;
+  max-width: calc(100% - 18px);
+  margin: 0 9px;
+  padding: 7px 10px;
+  border: 1px solid var(--dg-hairline-strong);
+  border-radius: 6px;
+  background: var(--dg-surface-node-header);
+  color: var(--dg-text-body);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.usage__tip-part {
+  display: block;
+  white-space: nowrap;
+}
+
+.usage__axis {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 6px;
   font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   font-size: 10px;
+  color: var(--dg-text-muted);
+}
+
+.usage__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-top: 6px;
+  font-size: 12px;
+  color: var(--dg-text-secondary);
+}
+
+.usage__legend > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.usage__legend > span > span {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.usage__day-table {
+  height: 172px;
+  overflow: auto;
+  border-bottom: 1px solid var(--dg-hairline-chip);
+}
+
+.usage__day-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.usage__day-table :is(th, td) {
+  height: 24px;
+  padding: 0 0 0 10px;
+  border-top: 1px solid var(--dg-hairline-standard);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.usage__day-table :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.usage__day-table thead th {
+  position: sticky;
+  top: 0;
+  height: auto;
+  padding-bottom: 6px;
+  border-top: none;
+  background: var(--dg-surface-base);
   color: var(--dg-text-muted);
 }
 
@@ -479,6 +668,11 @@ select.usage__control {
   cursor: pointer;
 }
 
+.usage__export {
+  height: 32px;
+  padding: 0 14px;
+}
+
 .usage__button:disabled {
   border: 1px solid transparent;
   color: var(--dg-text-muted);
@@ -534,6 +728,13 @@ select.usage__control {
   }
 }
 
+/* Trois graphiques côte à côte deviendraient illisibles ; à deux, le troisième resterait seul. */
+@container (max-width: 860px) {
+  .usage__charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ── Téléphone ───────────────────────────────────────────────────────────── */
 
 @container (max-width: 640px) {
@@ -578,13 +779,17 @@ select.usage__control {
     font-size: 20px;
   }
 
-  .usage__month {
-    gap: 3px;
+  .usage__export {
+    flex: 1 1 100%;
   }
 
-  /* Un numéro de jour sur deux : sinon ils se touchent. */
-  .usage__month-day:nth-child(even) .usage__month-number {
-    visibility: hidden;
+  .usage__chart > figcaption {
+    align-items: center;
+    margin-bottom: 0;
+  }
+
+  .usage__chart > figcaption button {
+    min-height: 44px;
   }
 
   .usage__duration-row {

@@ -1,43 +1,19 @@
-/** Usage et coûts (story 13.1) : libellés du board, filtres, tri, pagination, état des répliques. */
+/** Usage et coûts (13.1, 13.2) : libellés du board, écarts, filtres, tri, pagination, répliques, export. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as costsAPI from '../../api/costs'
 import * as usageAPI from '../../api/llmUsage'
-import type { LLMUsageRecord, LLMUsageStatistics } from '../../api/llmUsage'
+import type { LLMUsageRecord } from '../../api/llmUsage'
+import { triggerBlobDownload } from '../../utils/downloadBlob'
 import { consumePendingValidationFocus } from '../../utils/pendingValidationFocus'
 import { USAGE_EMPTY_TEXT } from './UsageDashboard'
-import { renderUsage, setUsageRole } from './usageTestUtils'
+import { renderUsage, setUsageRole, STATISTICS, usageDay } from './usageTestUtils'
 
-vi.mock('../../api/llmUsage', () => ({ getUsageStatistics: vi.fn(), getUsageHistory: vi.fn() }))
-vi.mock('../../api/costs', () => ({ getBudget: vi.fn(), getUsage: vi.fn() }))
-
-const STATISTICS: LLMUsageStatistics = {
-  total_tokens: 6_412_380,
-  total_prompt_tokens: 6_000_000,
-  total_completion_tokens: 412_380,
-  total_cost: 21.82,
-  calls_count: 470,
-  success_count: 452,
-  error_count: 9,
-  interrupted_count: 9,
-  success_rate: 96.2,
-  median_duration_ms: 13_800,
-  p95_duration_ms: 33_100,
-  by_action: [
-    { key: 'continuation', label: 'Suite', calls_count: 458, median_duration_ms: 14_200, p95_duration_ms: 31_800 },
-    { key: 'regeneration', label: 'Régénération', calls_count: 12, median_duration_ms: 14_900, p95_duration_ms: null },
-  ],
-  by_model: [
-    { key: 'modele-a', label: 'modele-a', calls_count: 470, median_duration_ms: 13_800, p95_duration_ms: 33_100 },
-  ],
-  models: ['modele-a', 'modele-b'],
-  accounts: [
-    { value: 'camille', label: 'camille' },
-    { value: '__unknown__', label: 'Autre' },
-  ],
-}
+vi.mock('../../api/llmUsage', () => ({ getUsageStatistics: vi.fn(), getUsageHistory: vi.fn(), exportUsage: vi.fn() }))
+vi.mock('../../utils/downloadBlob', () => ({ triggerBlobDownload: vi.fn() }))
+vi.mock('../../api/costs', () => ({ getBudget: vi.fn() }))
 
 function record(extra: Partial<LLMUsageRecord> = {}): LLMUsageRecord {
   return {
@@ -73,7 +49,6 @@ beforeEach(() => {
   consumePendingValidationFocus()
   setUsageRole('writer')
   vi.mocked(costsAPI.getBudget).mockResolvedValue({ quota: 50, amount: 18.4, percentage: 36.8, remaining: 31.6 })
-  vi.mocked(costsAPI.getUsage).mockResolvedValue({ daily_costs: [], total: 0, percentage: 0 })
   vi.mocked(usageAPI.getUsageStatistics).mockResolvedValue(STATISTICS)
   vi.mocked(usageAPI.getUsageHistory).mockImplementation(async (_filters, { page, pageSize }) => ({
     records: [record()],
@@ -92,12 +67,12 @@ describe('Usage et coûts', () => {
       Array.from(div.children).map((child) => text(child as HTMLElement)),
     )
     expect(cells).toEqual([
-      ['DURÉE MÉDIANE', '13,8 s', 'appels réussis'],
-      ['95 % DES APPELS SOUS', '33,1 s', 'appels réussis'],
-      ['APPELS', '470', '452 réussis'],
-      ['ÉCHECS', '9', '1,9 % des appels'],
-      ['INTERROMPUS', '9', "par l'auteur"],
-      ['COÛT', '21,82 $', '6 412 380 tokens'],
+      ['DURÉE MÉDIANE', '13,8 s', 'appels réussis', '+1,2 s sur la période d’avant'],
+      ['95 % DES APPELS SOUS', '33,1 s', 'appels réussis', '+3,4 s'],
+      ['APPELS', '470', '452 réussis', '+61'],
+      ['ÉCHECS', '9', '1,9 % des appels', '−4'],
+      ['INTERROMPUS', '9', "par l'auteur", '+2'],
+      ['COÛT', '21,82 $', '6 412 380 tokens', '+3,05 $'],
     ])
     expect(text(screen.getByRole('region', { name: 'Budget du mois' }))).toBe(
       'BUDGET DU MOIS · VOTRE COMPTE18,40 $ dépensés sur 50,00 $37 %31,60 $ restantsDANS LES LIMITES',
@@ -218,7 +193,6 @@ describe('Usage et coûts', () => {
 
     const never = new Promise<never>(() => {})
     vi.mocked(costsAPI.getBudget).mockReturnValue(never)
-    vi.mocked(costsAPI.getUsage).mockReturnValue(never)
     vi.mocked(usageAPI.getUsageStatistics).mockReturnValue(never)
     vi.mocked(usageAPI.getUsageHistory).mockReturnValue(never)
     act(() => setUsageRole('writer', '2'))
@@ -232,5 +206,121 @@ describe('Usage et coûts', () => {
     renderUsage()
     expect(await screen.findByRole('alert')).toHaveTextContent('Erreur : panne')
     expect(await screen.findByRole('region', { name: 'Budget du mois' })).toBeInTheDocument()
+  })
+
+  it('rien avant : une phrase datée, aucun écart', async () => {
+    vi.mocked(usageAPI.getUsageStatistics).mockResolvedValue({
+      ...STATISTICS,
+      previous: {
+        ...STATISTICS.previous!,
+        calls_count: 0,
+        success_count: 0,
+        median_duration_ms: null,
+        p95_duration_ms: null,
+        total_cost: 0,
+      },
+    })
+    renderUsage()
+    const figures = await screen.findByRole('region', { name: 'Appels de la période' })
+    expect(figures.querySelectorAll('dl > div:first-child > *')).toHaveLength(3)
+    expect(
+      within(figures).getByText(
+        'Aucun appel sur la période d’avant (26 octobre → 24 novembre) : pas d’écart à montrer.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('un filtre changé recalcule écarts et graphiques, plus aucun graphique du mois', async () => {
+    renderUsage()
+    expect(await screen.findByRole('region', { name: 'Évolution par jour' })).toBeInTheDocument()
+    expect(screen.queryByText(/MOIS EN COURS/)).not.toBeInTheDocument()
+
+    vi.mocked(usageAPI.getUsageStatistics).mockResolvedValue({
+      ...STATISTICS,
+      model_name: 'modele-b',
+      calls_count: 3,
+      days: [usageDay('2026-12-11', { calls_count: 3, success_count: 3, median_duration_ms: 2500 })],
+      previous: { ...STATISTICS.previous!, calls_count: 5 },
+    })
+    await userEvent.selectOptions(screen.getByLabelText('MODÈLE'), 'modele-b')
+    expect(await screen.findByText('−2')).toBeInTheDocument()
+    expect(screen.queryByText('modele-c')).not.toBeInTheDocument()
+  })
+
+  it('export : mêmes filtres que l’écran, fichier nommé par la période lue', async () => {
+    const blob = new Blob(['Date'])
+    vi.mocked(usageAPI.exportUsage).mockResolvedValue(blob)
+    renderUsage()
+    await screen.findByRole('region', { name: 'Appels de la période' })
+    await userEvent.selectOptions(screen.getByLabelText('COMPTE'), 'camille')
+    const button = screen.getByRole('button', { name: 'Exporter en CSV' })
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+    expect(usageAPI.exportUsage).toHaveBeenCalledExactlyOnceWith(
+      vi.mocked(usageAPI.getUsageStatistics).mock.calls.at(-1)![0],
+    )
+    expect(vi.mocked(usageAPI.exportUsage).mock.calls[0][0]).toMatchObject({ account: 'camille' })
+    expect(triggerBlobDownload).toHaveBeenCalledExactlyOnceWith({
+      blob,
+      filename: 'usage-ia_2026-11-25_2026-12-24.csv',
+    })
+  })
+
+  it('export en échec : dit à l’écran, puis oublié au filtre suivant', async () => {
+    vi.mocked(usageAPI.exportUsage).mockRejectedValue(new Error('panne'))
+    renderUsage()
+    const button = screen.getByRole('button', { name: 'Exporter en CSV' })
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Export impossible : panne')
+    expect(triggerBlobDownload).not.toHaveBeenCalled()
+    await userEvent.selectOptions(screen.getByLabelText('MODÈLE'), 'modele-b')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  /** Export lancé, puis filtre changé avant sa réponse ; l'écran n'a plus ni chiffres ni période. */
+  async function exportThenFilter() {
+    let resolve!: (blob: Blob) => void
+    let reject!: (error: Error) => void
+    vi.mocked(usageAPI.exportUsage).mockReturnValue(
+      new Promise((res, rej) => {
+        resolve = res
+        reject = rej
+      }),
+    )
+    renderUsage()
+    const button = screen.getByRole('button', { name: 'Exporter en CSV' })
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+    vi.mocked(usageAPI.getUsageStatistics).mockRejectedValue(new Error('chiffres illisibles'))
+    await userEvent.selectOptions(screen.getByLabelText('MODÈLE'), 'modele-b')
+    await screen.findByText('Erreur : chiffres illisibles')
+    return { button, resolve, reject }
+  }
+
+  it('filtre changé pendant l’export : bouton toujours pris, échec dit', async () => {
+    const { button, reject } = await exportThenFilter()
+    expect(button).toHaveTextContent('Export en cours…')
+    await act(async () => reject(new Error('panne')))
+    expect(await screen.findByText('Export impossible : panne')).toBeInTheDocument()
+    expect(usageAPI.exportUsage).toHaveBeenCalledOnce()
+  })
+
+  it('filtre changé pendant l’export : le fichier garde la période du clic', async () => {
+    const { resolve } = await exportThenFilter()
+    await act(async () => resolve(new Blob(['Date'])))
+    await waitFor(() =>
+      expect(triggerBlobDownload).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ filename: 'usage-ia_2026-11-25_2026-12-24.csv' }),
+      ),
+    )
+  })
+
+  it('aucun appel : export inactif, ni graphique ni écart', async () => {
+    vi.mocked(usageAPI.getUsageStatistics).mockResolvedValue({ ...STATISTICS, calls_count: 0, days: [] })
+    renderUsage()
+    await screen.findByText(USAGE_EMPTY_TEXT)
+    expect(screen.getByRole('button', { name: 'Exporter en CSV' })).toBeDisabled()
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 })

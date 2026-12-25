@@ -1,7 +1,7 @@
 """Service de tracking de l'utilisation des LLM."""
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, UTC
+from datetime import date, datetime, tzinfo, UTC
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
@@ -579,21 +579,22 @@ class LLMUsageService:
             "total_cost_eur": total_cost_eur,
         }
 
-    def get_period_calls(self, start_date: date, end_date: date) -> List[UsageCall]:
+    def get_period_calls(self, start_date: date, end_date: date, zone: tzinfo = UTC) -> List[UsageCall]:
         """Appels d'une période, tous comptes confondus, sans prompt ni réponse.
 
-        Un jour de marge de chaque côté : une recherche à cheval sur minuit reste un seul appel.
+        Les fichiers sont datés en UTC : deux jours de marge de chaque côté, un pour le décalage du
+        fuseau, un pour qu'une recherche à cheval sur minuit reste un seul appel.
 
         Args:
-            start_date: Premier jour UTC, inclus.
-            end_date: Dernier jour UTC, inclus.
+            start_date: Premier jour, inclus.
+            end_date: Dernier jour, inclus.
+            zone: Fuseau de l'auteur, où commence et finit chaque jour.
         """
-        margin = timedelta(days=1)
         lines = self.repository.get_cost_lines(
-            start_date - margin if start_date > date.min else start_date,
-            end_date + margin if end_date < date.max else end_date,
+            date.fromordinal(max(start_date.toordinal() - 2, date.min.toordinal())),
+            date.fromordinal(min(end_date.toordinal() + 2, date.max.toordinal())),
         )
-        return calls_in_period(group_calls(lines), start_date, end_date)
+        return calls_in_period(group_calls(lines), start_date, end_date, zone)
 
     def get_kept_options(self) -> List[LLMUsageCostLine]:
         """Appels dont l'auteur a gardé l'option, toutes périodes et tous comptes confondus."""

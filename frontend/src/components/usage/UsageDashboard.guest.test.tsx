@@ -7,8 +7,8 @@ import * as usageAPI from '../../api/llmUsage'
 import { USAGE_GUEST_TEXT } from './UsageDashboard'
 import { renderUsage, setUsageRole } from './usageTestUtils'
 
-vi.mock('../../api/llmUsage', () => ({ getUsageStatistics: vi.fn(), getUsageHistory: vi.fn() }))
-vi.mock('../../api/costs', () => ({ getBudget: vi.fn(), getUsage: vi.fn() }))
+vi.mock('../../api/llmUsage', () => ({ getUsageStatistics: vi.fn(), getUsageHistory: vi.fn(), exportUsage: vi.fn() }))
+vi.mock('../../api/costs', () => ({ getBudget: vi.fn() }))
 
 describe('UsageDashboard et invité', () => {
   beforeEach(() => {
@@ -17,7 +17,6 @@ describe('UsageDashboard et invité', () => {
     vi.mocked(usageAPI.getUsageStatistics).mockRejectedValue(forbidden)
     vi.mocked(usageAPI.getUsageHistory).mockRejectedValue(forbidden)
     vi.mocked(costsAPI.getBudget).mockRejectedValue(forbidden)
-    vi.mocked(costsAPI.getUsage).mockRejectedValue(forbidden)
   })
 
   it('invité : écran réservé aux comptes, aucune requête, Connexion mène à /login', async () => {
@@ -28,7 +27,8 @@ describe('UsageDashboard et invité', () => {
     expect(screen.getByTestId('usage-guest')).toHaveTextContent(USAGE_GUEST_TEXT)
     expect(screen.queryByText(/erreur/i)).not.toBeInTheDocument()
     expect(screen.queryByLabelText('DU')).not.toBeInTheDocument()
-    for (const read of [usageAPI.getUsageStatistics, usageAPI.getUsageHistory, costsAPI.getBudget, costsAPI.getUsage]) {
+    expect(screen.queryByRole('button', { name: /Exporter/ })).not.toBeInTheDocument()
+    for (const read of [usageAPI.getUsageStatistics, usageAPI.getUsageHistory, usageAPI.exportUsage, costsAPI.getBudget]) {
       expect(read).not.toHaveBeenCalled()
     }
 

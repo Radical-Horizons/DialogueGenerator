@@ -32,6 +32,7 @@ from api.routers import auth, costs, dialogues, graph_io, llm_usage, logs
         graph_io.preview_graph_export_route,
         graph_io.save_graph,
         graph_io.save_graph_and_write,
+        llm_usage.export_usage,
         llm_usage.get_all_dialogues_costs,
         llm_usage.get_dialogue_context_relevance_history,
         llm_usage.get_dialogue_costs,

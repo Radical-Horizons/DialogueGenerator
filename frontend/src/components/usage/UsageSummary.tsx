@@ -1,8 +1,9 @@
-/** Haut de l'écran Usage et coûts : budget du mois, chiffres de la période, coût par jour. */
+/** Haut de l'écran Usage et coûts : budget du mois, chiffres de la période et leurs écarts. */
 import type { LLMUsageStatistics } from '../../api/llmUsage'
-import type { BudgetResponse, UsageResponse } from '../../types/costs'
+import type { BudgetResponse } from '../../types/costs'
 import { formatCost, formatDurationMs, formatNumber, formatPercent } from '../../utils/formatCurrency'
-import { budgetStatusOf, monthDays } from './usageModel'
+import { figureDeltas, nothingBeforeText } from './evolutionModel'
+import { budgetStatusOf } from './usageModel'
 
 /** Budget, quota et coûts d'usage sont calculés en dollars. */
 const usd = (cost: number): string => formatCost(cost, 'USD')
@@ -31,6 +32,8 @@ export function UsageBudgetRow({ budget }: { budget: BudgetResponse }) {
 
 export function UsageFigures({ statistics }: { statistics: LLMUsageStatistics }) {
   const { calls_count: calls, success_count: successes, error_count: failures } = statistics
+  const deltas = figureDeltas(statistics)
+  const nothingBefore = nothingBeforeText(statistics.previous)
   const figures = [
     {
       label: 'DURÉE MÉDIANE',
@@ -62,37 +65,16 @@ export function UsageFigures({ statistics }: { statistics: LLMUsageStatistics })
   return (
     <section className="usage__section" aria-label="Appels de la période">
       <dl className="usage__figures">
-        {figures.map((figure) => (
+        {figures.map((figure, index) => (
           <div key={figure.label}>
             <dt className="usage__label">{figure.label}</dt>
             <dd className="usage__figure">{figure.value}</dd>
             <dd className="usage__figure-sub">{figure.sub}</dd>
+            {deltas && <dd className="usage__figure-delta">{deltas[index]}</dd>}
           </div>
         ))}
       </dl>
-    </section>
-  )
-}
-
-export function UsageMonthChart({ usage }: { usage: UsageResponse }) {
-  const now = new Date()
-  const days = monthDays(usage.daily_costs, now)
-  const highest = Math.max(...days.map((d) => d.cost))
-  const month = now.toLocaleDateString('fr-FR', { month: 'long' })
-  return (
-    <section className="usage__section">
-      <h2 className="usage__label usage__title">COÛT PAR JOUR · MOIS EN COURS · VOTRE COMPTE</h2>
-      <div className="usage__month" role="img" aria-label={`Coût par jour, ${usd(usage.total)} depuis le 1er ${month}`}>
-        {days.map(({ day, cost }) => (
-          <span key={day} className="usage__month-day" title={`${day} ${month} : ${usd(cost)}`}>
-            <span
-              className="usage__month-bar"
-              style={{ height: highest > 0 ? `${(cost / highest) * 100}%` : 0, minHeight: cost > 0 ? 2 : 0 }}
-            />
-            <span className="usage__month-number">{day}</span>
-          </span>
-        ))}
-      </div>
+      {nothingBefore && <p className="usage__nothing-before">{nothingBefore}</p>}
     </section>
   )
 }

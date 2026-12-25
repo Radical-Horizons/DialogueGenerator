@@ -161,6 +161,17 @@ export const nightTokens = {
     /** Fondu de la couverture de la carte REPRENDRE vers son texte (lot C, `t.fadeRight`). */
     coverFadeRight: 'linear-gradient(90deg, rgba(23, 23, 27, 0) 60%, rgba(23, 23, 27, 0.9) 100%)',
   },
+  /**
+   * Graphiques par jour (board `Usage`, story 13.2) : modèles du plus cher au moins cher, distincts pour
+   * les daltoniens. Au-delà de trois, « Autres modèles » est hachuré : un gris s'y confond avec le vert.
+   */
+  chart: {
+    first: '#4f7fff',
+    second: '#d9842b',
+    third: '#2fa597',
+    neutral: '#6d6d7a',
+    failure: '#ff6b6b',
+  },
 
   /** États mono de la vue Script (README § 6) et pastilles d'issue (board `Main`). */
   state: {
@@ -432,6 +443,7 @@ export const THEMED_FAMILIES = [
   'palette',
   'speaker',
   'ambiance',
+  'chart',
   'state',
   'generated',
   'nodeBorder',
@@ -551,6 +563,13 @@ export const paperTokens = {
     emptyCover: '#ede8dd',
     coverFadeDown: 'linear-gradient(180deg, rgba(245, 242, 234, 0) 40%, rgba(245, 242, 234, 0.94) 100%)',
     coverFadeRight: 'linear-gradient(90deg, rgba(245, 242, 234, 0) 60%, rgba(245, 242, 234, 0.9) 100%)',
+  },
+  chart: {
+    first: '#2f5bd3',
+    second: '#b8650f',
+    third: '#0b8d80',
+    neutral: '#8d8778',
+    failure: '#b83232',
   },
   state: {
     ok: '#1d7a44',
