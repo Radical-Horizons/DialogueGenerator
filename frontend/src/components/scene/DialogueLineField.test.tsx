@@ -13,13 +13,12 @@ import { useKeyboardShortcuts, type KeyboardShortcut } from '../../hooks/useKeyb
 import { graphUndoRedoShortcuts } from '../../hooks/useGraphToolbar'
 import {
   DialogueLineField,
-  DIALOGUE_LINE_FIELD_HINT,
   DIALOGUE_LINE_FIELD_PLACEHOLDER,
   DIALOGUE_LINE_READ_PLACEHOLDER,
   DIALOGUE_LINE_EMPTY_READONLY,
 } from './DialogueLineField'
 import { caretAfterRestore } from '../../utils/restoredCaret'
-import { InSituTextField } from './InSituTextField'
+import { IN_SITU_FIELD_HINT, InSituTextField } from './InSituTextField'
 import { OptionsNav } from './slot/OptionsBar'
 import { useEditJournalStore } from '../../store/editJournalStore'
 import { generatedKey, useWriteSlotStore, type ReplyOption } from '../../store/writeSlotStore'
@@ -399,7 +398,7 @@ describe('DialogueLineField — états', () => {
     renderField({ label: 'Réplique de Grish' })
     clickInSegment('speech', 0)
     const textarea = screen.getByRole('textbox', { name: 'Réplique de Grish' })
-    expect(textarea).toHaveAccessibleDescription(DIALOGUE_LINE_FIELD_HINT)
+    expect(textarea).toHaveAccessibleDescription(IN_SITU_FIELD_HINT)
     expect(textarea).toHaveAttribute('data-store-undo')
     expect(textarea).toHaveClass('nodrag', 'nopan', 'nowheel')
     expect(document.querySelector('[title]')).toBeNull()

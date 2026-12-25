@@ -9,7 +9,6 @@ import {
   NEXT_EDGE_COLOR,
   truncateChoiceLabel,
   choiceEdgeId,
-  choiceToTestEdgeId,
   buildChoiceEdge,
   buildTestResultEdge,
   edgeStrokeFromSourceHandle,
@@ -58,13 +57,6 @@ describe('choiceEdgeId', () => {
     expect(choiceEdgeId('dialogue-1', 2, 'manual-xyz')).toBe(
       'dialogue-1-choice2->manual-xyz'
     )
-  })
-})
-
-describe('choiceToTestEdgeId', () => {
-  it('should return canonical id for choice → TestNode', () => {
-    expect(choiceToTestEdgeId('node-1', 0)).toBe('node-1-choice-0-to-test')
-    expect(choiceToTestEdgeId('dialogue-1', 2)).toBe('dialogue-1-choice-2-to-test')
   })
 })
 

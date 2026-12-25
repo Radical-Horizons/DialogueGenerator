@@ -10,7 +10,7 @@ import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { buildSavePayload } from '../store/slices/persistenceSlice'
 import { generatedKey, useWriteSlotStore } from '../store/writeSlotStore'
-import { renameMechanicInStore, storeMechanicOccurrences } from '../store/utils/renameMechanic'
+import { renameMechanicInStore } from '../store/utils/renameMechanic'
 import { parseBindingsFromDocument } from '../utils/dialogueFlagBindings'
 
 vi.mock('../api/graph', () => ({
@@ -79,8 +79,6 @@ describe('graphStore — renommer une mécanique (story 20.19 lot B)', () => {
 
   it('trait : toutes les réponses renommées, une seule étape d’undo, CTRL+Z rend l’état d’avant', () => {
     const before = JSON.stringify(saved())
-    expect(storeMechanicOccurrences(state(), 'trait', 'Empatique', 'Empathique')).toHaveLength(2)
-
     expect(renameMechanicInStore(state, 'trait', 'Empatique', 'Empathique')).toBe(2)
     const [c0, c1] = saved().nodes[0].choices!
     expect(c0.traitRequirements![0].trait).toBe('Empathique')

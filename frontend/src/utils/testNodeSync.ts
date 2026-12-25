@@ -38,16 +38,6 @@ export const TEST_HANDLE_TO_CHOICE_FIELD: Record<string, string> = {
 } as const
 
 /**
- * Mapping champ choice → handle TestNode.
- */
-export const CHOICE_FIELD_TO_HANDLE: Record<string, string> = {
-  'testCriticalFailureNode': 'critical-failure',
-  'testFailureNode': 'failure',
-  'testSuccessNode': 'success',
-  'testCriticalSuccessNode': 'critical-success',
-} as const
-
-/**
  * Parse l'ID d'un TestNode pour extraire dialogueNodeId et choiceIndex.
  * Formats supportés (ADR-008) :
  * - test:choiceId (stable) → nécessite nodes pour résoudre le parent

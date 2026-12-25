@@ -217,13 +217,6 @@ export function choiceEdgeId(
 }
 
 /**
- * ID canonique pour un edge choix → TestNode.
- */
-export function choiceToTestEdgeId(sourceId: string, choiceIndex: number): string {
-  return `${sourceId}-choice-${choiceIndex}-to-test`
-}
-
-/**
  * ID stable ADR-008 pour un edge de choix (DialogueNode → cible).
  * Important: n'inclut PAS la cible, afin que retargeter un choix conserve le même edgeId.
  *

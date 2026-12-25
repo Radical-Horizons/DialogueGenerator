@@ -6,13 +6,12 @@
 import { memo, useCallback, useRef } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { IN_SITU_FIELD_HINT, InSituTextField } from './InSituTextField'
+import { InSituTextField } from './InSituTextField'
 import { commitNodeText, readNodeText } from './nodeTextField'
 import { useRewriteAvailable } from './rewrite/useRewriteAvailable'
 import { useReviewHighlights } from '../../store/sceneReviewStore'
 import { beginLineEdit, endLineEdit } from '../../store/editJournalStore'
 
-export const DIALOGUE_LINE_FIELD_HINT = IN_SITU_FIELD_HINT
 export const DIALOGUE_LINE_FIELD_PLACEHOLDER =
   'Ce que dit le personnage. *Une didascalie entre astérisques.*'
 export const DIALOGUE_LINE_READ_PLACEHOLDER = 'Écrire la réplique…'

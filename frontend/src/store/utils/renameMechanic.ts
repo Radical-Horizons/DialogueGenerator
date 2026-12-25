@@ -23,16 +23,6 @@ import { choiceKeyOf } from '../../utils/stableChoiceId'
 
 type Json = Record<string, unknown>
 
-/** Occurrences de `source` dans la scène ouverte (telle que le prochain enregistrement l'écrirait). */
-export function storeMechanicOccurrences(
-  state: GraphState,
-  kind: MechanicKind,
-  source: string,
-  target: string | null,
-): MechanicOccurrence[] {
-  return findMechanicOccurrences(buildSavePayload(state).document, kind, source, target)
-}
-
 function at(document: Json, path: string, depth: number): Json | undefined {
   let holder: unknown = document
   for (const segment of path.split('.').slice(0, depth)) {

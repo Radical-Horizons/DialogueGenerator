@@ -42,10 +42,6 @@ export function parseDialogueLine(line: string): DialogueLineBlock[] {
   return blocks
 }
 
-export function serializeDialogueBlocks(blocks: readonly DialogueLineBlock[]): string {
-  return blocks.map((block) => block.raw).join('')
-}
-
 /** Les blocs qui ont quelque chose à montrer ; les autres ne servent qu'à l'aller-retour. */
 export function visibleDialogueBlocks(blocks: readonly DialogueLineBlock[]): DialogueLineBlock[] {
   return blocks.filter((block) => block.text !== '')

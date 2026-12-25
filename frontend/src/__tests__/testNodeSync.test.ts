@@ -11,7 +11,6 @@ import {
   syncChoiceFromTestNode,
   syncTestNodeResultEdges,
   TEST_HANDLE_TO_CHOICE_FIELD,
-  CHOICE_FIELD_TO_HANDLE,
 } from '../utils/testNodeSync'
 import { normalizeTestBars } from '../utils/graphNormalizers'
 import {
@@ -593,20 +592,6 @@ describe('testNodeSync', () => {
       expect(TEST_HANDLE_TO_CHOICE_FIELD['failure']).toBe('testFailureNode')
       expect(TEST_HANDLE_TO_CHOICE_FIELD['success']).toBe('testSuccessNode')
       expect(TEST_HANDLE_TO_CHOICE_FIELD['critical-success']).toBe('testCriticalSuccessNode')
-    })
-
-    it('should have correct mapping CHOICE_FIELD_TO_HANDLE', () => {
-      expect(CHOICE_FIELD_TO_HANDLE['testCriticalFailureNode']).toBe('critical-failure')
-      expect(CHOICE_FIELD_TO_HANDLE['testFailureNode']).toBe('failure')
-      expect(CHOICE_FIELD_TO_HANDLE['testSuccessNode']).toBe('success')
-      expect(CHOICE_FIELD_TO_HANDLE['testCriticalSuccessNode']).toBe('critical-success')
-    })
-
-    it('should have bidirectional mapping', () => {
-      // Pour chaque handle, le mapping inverse doit être correct
-      Object.entries(TEST_HANDLE_TO_CHOICE_FIELD).forEach(([handle, field]) => {
-        expect(CHOICE_FIELD_TO_HANDLE[field]).toBe(handle)
-      })
     })
   })
 })

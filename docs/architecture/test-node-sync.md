@@ -140,17 +140,6 @@ TEST_HANDLE_TO_CHOICE_FIELD = {
 }
 ```
 
-### Mapping Champ Choice → Handle
-
-```typescript
-CHOICE_FIELD_TO_HANDLE = {
-  'testCriticalFailureNode': 'critical-failure',
-  'testFailureNode': 'failure',
-  'testSuccessNode': 'success',
-  'testCriticalSuccessNode': 'critical-success',
-}
-```
-
 ## Exemples d'utilisation
 
 ### Exemple 1 : Modification d'un TestNode
