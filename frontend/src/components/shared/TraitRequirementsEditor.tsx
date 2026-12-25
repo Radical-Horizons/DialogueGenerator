@@ -114,7 +114,7 @@ function TraitRow({
         style={{
           gridColumn: 1,
           gridRow: 2,
-          border: `1px solid ${invalid ? redesignState.error : theme.border.primary}`,
+          border: `1px solid ${invalid ? redesignState.error : theme.input.filetBorder}`,
           backgroundColor: theme.background.tertiary,
           color: theme.text.primary,
         }}
@@ -131,7 +131,7 @@ function TraitRow({
         style={{
           gridColumn: 2,
           gridRow: 2,
-          border: `1px solid ${theme.border.primary}`,
+          border: `1px solid ${theme.input.filetBorder}`,
           backgroundColor: theme.background.tertiary,
           color: theme.text.primary,
         }}

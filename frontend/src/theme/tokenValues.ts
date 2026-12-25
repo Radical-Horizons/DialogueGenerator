@@ -44,7 +44,7 @@ export const nightTokens = {
   /**
    * Anneau de focus (story 18.9, absorbe 14.2) : `outline` 2 px, décalé de 2 px, en
    * `:focus-visible` seulement, sur une carte de la scène, ses champs et ses boutons, et dans le
-   * bloc du Script. `#8fb0ff` tient 8,9:1 sur le canvas, 7,7:1 sur une carte, 5,5:1 sur un
+   * bloc du Script. `#8fb0ff` tient 8,9:1 sur le canvas, 7,7:1 sur une carte, 6,1:1 sur un
    * en-tête de carte sélectionnée (WCAG 1.4.11 : 3:1). Papier : `#2f5bd3` (README § 10).
    */
   focus: {
@@ -79,8 +79,11 @@ export const nightTokens = {
     panel: '#1c1c22',
     node: '#1f1f26',
     nodeHeader: '#2a2a33',
-    /** En-tête d'une carte de texte sélectionnée (boards `Carte`, `Paliers`). */
-    nodeHeaderSelected: '#1a3a5a',
+    /**
+     * En-tête d'une carte de texte sélectionnée (boards `Carte`, `Paliers`). `#1a3a5a` laissait le
+     * texte secondaire à 4,2:1 (story 14.3) ; les étiquettes y passent en `text.secondary`.
+     */
+    nodeHeaderSelected: '#173250',
     /** Fond du canvas du graphe, seul endroit plus sombre que le fond de l'app. */
     canvas: '#101013',
     /** Voile de la minimap hors de la zone visible : `canvas` à 50 %. */
@@ -105,6 +108,11 @@ export const nightTokens = {
      * tenir 3:1 contre le fond (WCAG 1.4.11), ce que `border` (1,3:1) ne faisait pas.
      */
     inputBorder: '#6a6a78',
+    /**
+     * Listes des tiroirs, cernées comme un bouton avant la story 14.3. Nuit : le contour de champ.
+     * Papier : l'ancien trait, sous 3:1, gardé tel quel (voir `ui.inputFiletBorder`).
+     */
+    selectBorder: '#6a6a78',
     /** Glyphe d'un bouton désactivé (↶ ↷ de la barre du graphe). */
     disabledGlyph: '#3f3f47',
   },
@@ -176,6 +184,8 @@ export const nightTokens = {
   /** États mono de la vue Script (README § 6) et pastilles d'issue (board `Main`). */
   state: {
     ok: '#27ae60',
+    /** « RÉUSSITE » sur l'en-tête relevé d'une carte, où `ok` ne tient que 4,3:1 en Papier. */
+    okOnHeader: '#27ae60',
     /** Cadre d'une puce satisfaite (« EMPATHIQUE ≥ 5 ✓ », board `Jouer`). */
     okBorder: 'rgba(39, 174, 96, 0.4)',
     pending: '#f5a623',
@@ -227,19 +237,54 @@ export const nightTokens = {
      *
      * La maquette donne `#63636c` — soit **3,15:1** sur le fond de l'app, sous le
      * minimum WCAG AA (4,5:1) pour ces libellés de 9,5–10,5 px. Remonté à la
-     * première valeur conforme qui garde la teinte froide : **4,79:1**.
+     * première valeur conforme sur le fond (`#84848f`), puis à celle qui tient aussi sur l'en-tête
+     * d'une carte (story 14.3) : **4,6:1**.
      */
-    label: '#84848f',
+    label: '#92929d',
     /** Texte secondaire : « vider », liens sous le brief, résumé de fiche. */
     secondary: '#9a9aa4',
     /** Libellé de rangée, nom de fiche non sélectionnée. */
     row: '#d5d5dd',
-    /** Valeurs mono en rangée, texte tertiaire. `#7c7c86` valait 4,17:1 — sous AA. */
-    muted: '#8a8a95',
+    /** Valeurs mono en rangée, texte tertiaire. 4,9:1 sur l'en-tête d'une carte. */
+    muted: '#9696a1',
     /** Texte principal sur fond sombre. */
     strong: '#f2f2f5',
     /** Répliques en serif (colonne de lecture) : teinte légèrement chaude. */
     dialogue: '#f0efe9',
+    /**
+     * Vue Jouer : réplique déjà jouée et réponse donnée, plus pâles que la réplique courante mais
+     * jamais sous 4,5:1. Une opacité sur tout le bloc y faisait tomber noms et étiquettes (story 14.3).
+     */
+    past: '#a6a6a2',
+    /** `label` et `muted` sur l'en-tête d'une carte sélectionnée, où ils passeraient sous 4,5:1 en Nuit. */
+    labelOnSelected: '#9a9aa4',
+    mutedOnSelected: '#9a9aa4',
+    pastAnswer: '#b4b4bc',
+    /**
+     * Texte d'invite d'un champ vide. Papier garde le gris par défaut du navigateur (4,1 à 4,4:1) : hors
+     * des quatre corrections décidées le 2026-12-25.
+     */
+    placeholder: '#9696a1',
+  },
+
+  /**
+   * Atténuations de texte actif, en opacité. Au contraste élevé, toutes valent 1. Un contrôle inactif
+   * garde son opacité propre, hors d'ici.
+   */
+  dim: {
+    /** Mode Focus : blocs hors focus et en-tête de la scène (README § 10). */
+    focusBlock: '0.5',
+    focusHeader: '0.4',
+    /** Touche ou prix à l'intérieur d'un bouton plein. */
+    onFill: '1',
+    /** Rangée non choisie d'une liste (`listItemSelectionStyle`). */
+    row: '0.9',
+    /** Réplique rejetée de la revue en série. */
+    rejected: '0.88',
+    /** Filtre du tiroir Lot qui ne retire rien. */
+    idleFilter: '0.88',
+    /** Chiffres d'avant pendant la lecture des nouveaux (`/usage`). */
+    stale: '0.55',
   },
 
   /**
@@ -384,12 +429,21 @@ export const nightTokens = {
     buttonPrimaryBackground: '#3d6ae8',
     buttonPrimaryColor: '#ffffff',
     buttonPrimaryHoverBackground: '#3560d8',
+    /** Action destructive et pastille d'erreur : blanc sur `stateErrorBorder` ne tenait que 3,4:1. */
+    buttonDangerBackground: '#c93636',
+    buttonDangerColor: '#ffffff',
     buttonSecondaryColor: 'rgba(255, 255, 255, 0.87)',
     buttonSecondaryBorder: '#2e2e36',
     buttonSelectedBackground: '#1a3a5a',
     buttonSelectedColor: '#ffffff',
     inputBackground: '#1c1c22',
     inputBorder: '#6a6a78',
+    /**
+     * Champs des panneaux historiques, cernés d'un simple filet avant la story 14.3. Nuit : le contour
+     * de champ. Papier : l'ancien filet, sous 3:1, gardé tel quel (décision du 2026-12-25 : quatre
+     * corrections en Papier, dont le cadre des filtres de Templates, mais pas ces champs).
+     */
+    inputFiletBorder: '#6a6a78',
     inputColor: 'rgba(255, 255, 255, 0.87)',
     inputFocusBorder: '#4f7fff',
     inputFocusOutline: 'rgba(79, 127, 255, 0.25)',
@@ -431,6 +485,7 @@ export const THEMED_FAMILIES = [
   'nodeBorder',
   'nodeShadow',
   'text',
+  'dim',
   'graphEdge',
   'outcome',
   'shadow',
@@ -508,6 +563,7 @@ export const paperTokens = {
   control: {
     border: '#d6d0c3',
     inputBorder: '#8a8477',
+    selectBorder: '#d6d0c3',
     disabledGlyph: '#c2bbad',
   },
   palette: {
@@ -554,6 +610,7 @@ export const paperTokens = {
   },
   state: {
     ok: '#1d7a44',
+    okOnHeader: '#1a6f3e',
     okBorder: 'rgba(29, 122, 68, 0.4)',
     pending: '#9a5b06',
     pendingLine: 'rgba(154, 91, 6, 0.85)',
@@ -586,6 +643,20 @@ export const paperTokens = {
     muted: '#625d53',
     strong: '#1b1916',
     dialogue: '#1f1c18',
+    past: '#5a564d',
+    labelOnSelected: '#6b665b',
+    mutedOnSelected: '#625d53',
+    pastAnswer: '#54514c',
+    placeholder: '#757575',
+  },
+  dim: {
+    focusBlock: '0.5',
+    focusHeader: '0.4',
+    onFill: '0.85',
+    row: '0.82',
+    rejected: '0.45',
+    idleFilter: '0.55',
+    stale: '0.55',
   },
   graphEdge: {
     neutral: 'rgba(28, 25, 20, 0.5)',
@@ -645,12 +716,15 @@ export const paperTokens = {
     buttonPrimaryBackground: '#2f5bd3',
     buttonPrimaryColor: '#ffffff',
     buttonPrimaryHoverBackground: '#284fb8',
+    buttonDangerBackground: '#b83232',
+    buttonDangerColor: '#ffffff',
     buttonSecondaryColor: '#2c2924',
     buttonSecondaryBorder: '#d6d0c3',
     buttonSelectedBackground: '#dde5f6',
     buttonSelectedColor: '#1b1916',
     inputBackground: '#fbfaf6',
     inputBorder: '#8a8477',
+    inputFiletBorder: 'rgba(28, 25, 20, 0.08)',
     inputColor: '#1b1916',
     inputFocusBorder: '#2f5bd3',
     inputFocusOutline: 'rgba(47, 91, 211, 0.25)',
@@ -675,3 +749,244 @@ export const paperTokens = {
     shadowCardInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.6)',
   },
 } as const satisfies ThemeTokens
+
+/** Écarts d'un niveau de contraste : les seules clés qui changent, sur le thème qui les porte. */
+export type ThemeTokenOverrides = {
+  readonly [F in ThemedFamily]?: ThemeTokens[F] extends string ? string : Partial<ThemeTokens[F]>
+}
+
+/** Au contraste élevé, plus aucun texte actif n'est atténué. */
+const NO_DIM = {
+  focusBlock: '1',
+  focusHeader: '1',
+  onFill: '1',
+  row: '1',
+  rejected: '1',
+  idleFilter: '1',
+  stale: '1',
+} as const
+
+/**
+ * Contraste élevé (story 14.3), par-dessus Nuit : texte ≥ 7:1, bords de champ, de carte et de bouton
+ * ≥ 4,5:1 (`highContrast.test.ts`). Les fonds ne bougent pas, sauf la sélection. Le bouton plein
+ * devient clair à texte sombre : un bleu foncé sous texte blanc ne se détacherait pas du fond.
+ */
+export const nightHighTokens = {
+  accent: {
+    base: '#8fb0ff',
+    light: '#d3e0ff',
+    text: '#b9cfff',
+    fill: '#a9c3ff',
+    rewriteStrike: 'rgba(255, 255, 255, 0.8)',
+    chipBorder: '#8fb0ff',
+    outline: '#d3e0ff',
+  },
+  focus: { ring: '#d3e0ff' },
+  hairline: {
+    standard: 'rgba(255, 255, 255, 0.2)',
+    strong: '#9a9aa8',
+    keycap: '#9a9aa8',
+    chip: '#9a9aa8',
+    dashed: '#9a9aa8',
+  },
+  surface: { nodeHeaderSelected: '#142a45' },
+  control: {
+    border: '#9a9aa8',
+    inputBorder: '#9a9aa8',
+    selectBorder: '#9a9aa8',
+  },
+  palette: { border: '#9a9aa8' },
+  speaker: { first: '#7fd6ca', second: '#e0b6e1' },
+  ambiance: { dashed: '#9a9aa8' },
+  state: {
+    ok: '#6fdc9a',
+    okOnHeader: '#6fdc9a',
+    okBorder: '#6fdc9a',
+    pending: '#ffc45c',
+    pendingLine: '#ffc45c',
+    error: '#ffb0b0',
+    criticalSuccess: '#8cc6ff',
+    cycleBorder: '#ffc45c',
+  },
+  generated: { text: '#f4f6ff', secondary: '#cdd1e2' },
+  nodeBorder: { default: '#9a9aa8', strong: '#b4b4c0', selectedRing: '#a5d8ff' },
+  text: {
+    body: '#ececf2',
+    label: '#bebeca',
+    secondary: '#cacad4',
+    row: '#ececf2',
+    muted: '#c4c4cf',
+    strong: '#ffffff',
+    dialogue: '#fbfaf5',
+    past: '#d0d0cc',
+    labelOnSelected: '#cacad4',
+    mutedOnSelected: '#cacad4',
+    pastAnswer: '#dcdce2',
+    placeholder: '#c4c4cf',
+  },
+  dim: NO_DIM,
+  graphEdge: {
+    neutral: 'rgba(255, 255, 255, 0.6)',
+    port: 'rgba(255, 255, 255, 0.85)',
+    portOpen: 'rgba(255, 255, 255, 0.7)',
+  },
+  outcome: {
+    criticalFailure: '#e2705f',
+    failure: '#ffb0b0',
+    success: '#6fdc9a',
+    criticalSuccess: '#8cc6ff',
+  },
+  ui: {
+    textDefault: '#f4f4f8',
+    link: '#b9cfff',
+    linkHover: '#d3e0ff',
+    scrollbarThumb: '#9a9aa8',
+    flowSelection: '#ffffff',
+    borderPrimary: '#9a9aa8',
+    borderSecondary: '#9a9aa8',
+    borderFocus: '#b9cfff',
+    textPrimary: '#ffffff',
+    textSecondary: '#dcdce4',
+    textTertiary: '#c4c4cf',
+    buttonDefaultColor: '#f4f4f8',
+    buttonDefaultBorder: '#9a9aa8',
+    buttonDefaultHoverBorder: '#c4c4cf',
+    buttonPrimaryBackground: '#a9c3ff',
+    buttonPrimaryColor: '#0c0c10',
+    buttonPrimaryHoverBackground: '#c3d5ff',
+    buttonDangerBackground: '#ffb0b0',
+    buttonDangerColor: '#0c0c10',
+    buttonSecondaryColor: '#f4f4f8',
+    buttonSecondaryBorder: '#9a9aa8',
+    buttonSelectedBackground: '#142a45',
+    inputBorder: '#9a9aa8',
+    inputFiletBorder: '#9a9aa8',
+    inputColor: '#ffffff',
+    inputFocusBorder: '#d3e0ff',
+    inputFocusOutline: 'rgba(211, 224, 255, 0.5)',
+    stateErrorColor: '#ffb0b0',
+    stateErrorBorder: '#ffb0b0',
+    stateSuccessColor: '#8fe6a0',
+    stateInfoColor: '#a5d8ff',
+    stateWarningColor: '#ffe27a',
+    stateWarningBorder: '#ffd24d',
+    stateLoreColor: '#f0e4ff',
+    stateLoreBorder: '#d9b3ff',
+    stateSelectedBackground: '#142a45',
+    statePendingBorder: '#ffc45c',
+    stateAcceptedBorder: '#6fdc9a',
+  },
+} as const satisfies ThemeTokenOverrides
+
+/** Contraste élevé par-dessus Papier : encres et bords plus foncés, mêmes fonds, mêmes seuils. */
+export const paperHighTokens = {
+  accent: {
+    base: '#1f3f9a',
+    light: '#16307a',
+    text: '#1b3a8f',
+    fill: '#1f3f9a',
+    rewriteStrike: 'rgba(28, 25, 20, 0.8)',
+    chipBorder: '#1f3f9a',
+    outline: '#16307a',
+  },
+  focus: { ring: '#1f3f9a' },
+  hairline: {
+    standard: 'rgba(28, 25, 20, 0.3)',
+    strong: '#69645a',
+    keycap: '#69645a',
+    chip: '#69645a',
+    dashed: '#69645a',
+  },
+  control: {
+    border: '#69645a',
+    inputBorder: '#69645a',
+    selectBorder: '#69645a',
+  },
+  palette: { border: '#69645a' },
+  speaker: { first: '#12534d', second: '#5f2f60' },
+  ambiance: {
+    braiseAccent: '#693d1b',
+    cuivreAccent: '#6e392b',
+    ocreAccent: '#564705',
+    mousseAccent: '#2f5028',
+    ardoiseAccent: '#1f4e59',
+    violetAccent: '#543e6c',
+    pruneAccent: '#683754',
+    cendreAccent: '#4d473f',
+    dashed: '#69645a',
+  },
+  state: {
+    ok: '#0f4f2a',
+    okOnHeader: '#0f4f2a',
+    okBorder: '#0f4f2a',
+    pending: '#643a02',
+    pendingLine: '#643a02',
+    error: '#861c1c',
+    criticalSuccess: '#143f82',
+    cycleBorder: '#643a02',
+  },
+  generated: { text: '#0f0d0b', secondary: '#3a362f' },
+  nodeBorder: { default: '#69645a', strong: '#504b42', selectedRing: '#1f3f9a' },
+  text: {
+    body: '#1b1916',
+    label: '#46423a',
+    secondary: '#3a362f',
+    row: '#1b1916',
+    muted: '#403c34',
+    strong: '#000000',
+    dialogue: '#0f0d0b',
+    past: '#35312a',
+    labelOnSelected: '#3a362f',
+    mutedOnSelected: '#3a362f',
+    pastAnswer: '#2a2621',
+    placeholder: '#403c34',
+  },
+  dim: NO_DIM,
+  graphEdge: {
+    neutral: 'rgba(28, 25, 20, 0.7)',
+    port: 'rgba(28, 25, 20, 0.85)',
+    portOpen: 'rgba(28, 25, 20, 0.7)',
+  },
+  outcome: {
+    criticalFailure: '#5e160e',
+    failure: '#9c2626',
+    success: '#0f4f2a',
+    criticalSuccess: '#143f82',
+  },
+  ui: {
+    textDefault: '#1b1916',
+    link: '#1b3a8f',
+    linkHover: '#16307a',
+    scrollbarThumb: '#69645a',
+    flowSelection: '#1b1916',
+    borderPrimary: '#69645a',
+    borderSecondary: '#69645a',
+    borderFocus: '#1f3f9a',
+    textPrimary: '#000000',
+    textSecondary: '#2a2621',
+    textTertiary: '#403c34',
+    buttonDefaultColor: '#1b1916',
+    buttonDefaultBorder: '#69645a',
+    buttonDefaultHoverBorder: '#403c34',
+    buttonPrimaryBackground: '#1f3f9a',
+    buttonPrimaryHoverBackground: '#16307a',
+    buttonDangerBackground: '#861c1c',
+    buttonSecondaryColor: '#1b1916',
+    buttonSecondaryBorder: '#69645a',
+    inputBorder: '#69645a',
+    inputFiletBorder: '#69645a',
+    inputColor: '#000000',
+    inputFocusBorder: '#1f3f9a',
+    inputFocusOutline: 'rgba(31, 63, 154, 0.5)',
+    stateErrorColor: '#861c1c',
+    stateErrorBorder: '#861c1c',
+    stateSuccessColor: '#0f4f2a',
+    stateInfoColor: '#1b3a8f',
+    stateWarningColor: '#5e3803',
+    stateWarningBorder: '#643a02',
+    stateLoreColor: '#4f2878',
+    stateLoreBorder: '#6b3d99',
+    statePendingBorder: '#643a02',
+    stateAcceptedBorder: '#0f4f2a',
+  },
+} as const satisfies ThemeTokenOverrides

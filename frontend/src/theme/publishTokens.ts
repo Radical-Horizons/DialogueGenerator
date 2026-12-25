@@ -2,7 +2,7 @@
  * Publie les tokens en variables CSS (`--dg-<famille>-<clé>`) et construit les références
  * `var(--dg-…)` que lisent les composants.
  */
-import { nightTokens, paperTokens } from './tokenValues'
+import { nightHighTokens, nightTokens, paperHighTokens, paperTokens } from './tokenValues'
 
 type TokenValue = string | number
 
@@ -11,10 +11,23 @@ export type TokenSet = Record<string, TokenValue | Readonly<Record<string, Token
 
 const STYLE_ID = 'dg-tokens'
 
-/** Un thème de plus = une entrée de plus, sous `:root[data-theme="…"]`. Nuit est le défaut. */
+const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+
+export function tokenVarName(family: string, key?: string): string {
+  return ['--dg', family, key].filter((part) => part !== undefined).map(kebab).join('-')
+}
+
+/**
+ * Un thème de plus = une entrée de plus, sous `:root[data-theme="…"]`. Nuit est le défaut.
+ *
+ * L'ordre compte : l'élevé de Nuit a la même spécificité que Papier, qui le recouvre en entier parce
+ * qu'il vient après et porte toutes les clés à thème ; l'élevé de Papier l'emporte par ses deux attributs.
+ */
 const THEMES: Record<string, TokenSet> = {
   ':root': nightTokens,
+  ':root[data-contrast="eleve"]': nightHighTokens,
   ':root[data-theme="papier"]': paperTokens,
+  ':root[data-theme="papier"][data-contrast="eleve"]': paperHighTokens,
 }
 
 const REDUCED = [
@@ -49,11 +62,60 @@ export const DENSITY_RULES = [
   ':root[data-density="compact"] {\n  --dg-reading-line: 1.5;\n  --dg-reading-row-pad: 6px;\n  --dg-reading-gap-sm: 7px;\n  --dg-reading-gap-md: 14px;\n}',
 ].join('\n')
 
-const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
-
-export function tokenVarName(family: string, key?: string): string {
-  return ['--dg', family, key].filter((part) => part !== undefined).map(kebab).join('-')
+/**
+ * Couleurs forcées (story 14.3, thèmes de contraste de Windows). Le navigateur remplace fonds, textes et
+ * bords et retire les ombres : se perdent la sélection dite par un fond ou un anneau d'ombre, les pastilles
+ * d'état, et les fils du graphe (SVG, qu'il ne recolore pas). Les tokens qu'ils lisent passent aux couleurs
+ * du système, une sélection et le focus prennent un contour.
+ */
+const FORCED_TOKENS: Record<string, string> = {
+  ...Object.fromEntries(
+    [
+      ['focus', 'ring'],
+      ['accent', 'base'],
+      ['accent', 'light'],
+      ['accent', 'text'],
+      ['accent', 'fill'],
+    ].map(([family, key]) => [tokenVarName(family, key), 'Highlight']),
+  ),
+  ...Object.fromEntries(
+    [
+      ...['neutral', 'port', 'portOpen'].map((key) => ['graphEdge', key]),
+      ...['criticalFailure', 'failure', 'success', 'criticalSuccess'].map((key) => ['outcome', key]),
+      ...['ok', 'okOnHeader', 'pending', 'pendingLine', 'error', 'criticalSuccess'].map((key) => ['state', key]),
+      ...['first', 'second'].map((key) => ['speaker', key]),
+      ...['default', 'strong'].map((key) => ['nodeBorder', key]),
+      ...['strong', 'chip', 'keycap'].map((key) => ['hairline', key]),
+      ['text', 'label'],
+      ...Object.keys(nightTokens.ui)
+        .filter((key) => /^state.*(Color|Border)$/.test(key))
+        .map((key) => ['ui', key]),
+      ...Object.keys(nightTokens.ambiance)
+        .filter((key) => key.endsWith('Accent'))
+        .map((key) => ['ambiance', key]),
+    ].map(([family, key]) => [tokenVarName(family, key), 'CanvasText']),
+  ),
+  [tokenVarName('surface', 'canvasMask')]: 'transparent',
+  ...Object.fromEntries(Object.keys(nightTokens.dim).map((key) => [tokenVarName('dim', key), '1'])),
 }
+
+export const FORCED_COLORS_RULES = [
+  '@media (forced-colors: active) {',
+  `:root {\n${Object.entries(FORCED_TOKENS)
+    .map(([name, value]) => `  ${name}: ${value} !important;`)
+    .join('\n')}\n}`,
+  // Pastilles et jauges : un fond seul, que le navigateur effacerait.
+  'span[aria-hidden="true"]:empty, [role="progressbar"] > span {\n  forced-color-adjust: none;\n}',
+  // La page courante d'un fil d'Ariane n'est pas un choix : seuls les éléments actionnables sont cernés.
+  'a[aria-current]:not([aria-current="false"]), button[aria-current]:not([aria-current="false"]), [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], .react-flow__node.selected {\n  outline: 2px solid Highlight !important;\n  outline-offset: -2px !important;\n}',
+  '.react-flow__node.selected {\n  outline-offset: 2px !important;\n}',
+  '.react-flow__edge.selected .react-flow__edge-path {\n  stroke: Highlight !important;\n}',
+  // Le focus passe après la sélection : trait plus épais et détaché, visible sur un élément déjà choisi.
+  ':focus-visible:not([tabindex="-1"]), [data-chain-stop]:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, .react-flow__node:focus-visible {\n  outline: 3px solid CanvasText !important;\n  outline-offset: 2px !important;\n}',
+  // Segments et options : leur groupe coupe ce qui dépasse, le trait passe à l'intérieur.
+  '[role="radio"]:focus-visible, [role="tab"]:focus-visible, [role="option"]:focus-visible, button[aria-pressed]:focus-visible {\n  outline-offset: -3px !important;\n}',
+  '}',
+].join('\n')
 
 export function tokenRef(family: string, key?: string): string {
   return `var(${tokenVarName(family, key)})`
@@ -80,7 +142,7 @@ export function buildTokenSheet(themes: Record<string, TokenSet> = THEMES): stri
       return `${selector} {\n${lines.join('\n')}\n}`
     })
     .join('\n')
-  return themes === THEMES ? `${sheet}\n${DENSITY_RULES}\n${MOTION_RULES}` : sheet
+  return themes === THEMES ? `${sheet}\n${DENSITY_RULES}\n${MOTION_RULES}\n${FORCED_COLORS_RULES}` : sheet
 }
 
 type TokenDocument = Document & { dgTokenSheet?: CSSStyleSheet }

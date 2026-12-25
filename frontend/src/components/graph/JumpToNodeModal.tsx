@@ -211,7 +211,7 @@ export function JumpToNodeModal({ isOpen, onClose, onSelectNodeId }: JumpToNodeM
             width: '100%',
             padding: '8px 12px',
             fontSize: `${typo.bodyFontRem}rem`,
-            border: `1px solid ${theme.border.primary}`,
+            border: `1px solid ${theme.input.filetBorder}`,
             borderRadius: 6,
             backgroundColor: theme.background.primary,
             color: theme.text.primary,

@@ -5,10 +5,10 @@
 import { memo, useCallback, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { NodePromptResponse } from '../../types/graph'
+import { theme } from '../../theme'
 import {
   redesignControl,
   redesignFont,
-  redesignHairline,
   redesignRadius,
   redesignState,
   redesignSurface,
@@ -31,7 +31,7 @@ const preStyle: CSSProperties = {
   margin: 0,
   padding: '9px 14px',
   background: redesignSurface.canvas,
-  border: `1px solid ${redesignHairline.standard}`,
+  border: `1px solid ${theme.border.primary}`,
   borderRadius: redesignRadius.control,
   fontFamily: redesignFont.mono,
   fontSize: '12px',

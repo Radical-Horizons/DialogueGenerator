@@ -149,7 +149,7 @@ select.usage__control {
 
 /* Les chiffres d'avant restent lisibles pendant la lecture des nouveaux, sans passer pour eux. */
 .usage__results[aria-busy="true"] {
-  opacity: 0.55;
+  opacity: var(--dg-dim-stale);
 }
 
 .usage__empty {

@@ -362,7 +362,7 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
     width: '100%',
     padding: chrome.selectTriggerPadding,
     backgroundColor: theme.background.secondary,
-    border: `1px solid ${theme.border.primary}`,
+    border: `1px solid ${theme.input.filetBorder}`,
     borderRadius: `${redesignRadius.control}px`,
     color: theme.text.primary,
     fontSize: `${chrome.buttonFontRem}rem`,

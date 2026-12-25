@@ -3,7 +3,7 @@
  * premier rendu (`main.tsx`), puis la préférence du compte (`interface.appearance`) à chaque
  * synchronisation. Chaque changement s'applique aussitôt, s'écrit en local, puis part au compte,
  * un envoi à la fois (le dernier réglage arrive le dernier). Invité : local seulement.
- * « Suivre le système » suit `prefers-color-scheme` en direct.
+ * « Suivre le système » suit `prefers-color-scheme` et `prefers-contrast` en direct.
  */
 import { create } from 'zustand'
 import { putUserSettingsNamespace } from '../api/userSettings'
@@ -12,6 +12,7 @@ import type { SettingsSaveState } from '../utils/settingsModel'
 import { useAuthStore } from './authStore'
 import {
   appearanceAttributes,
+  HIGH_CONTRAST_QUERY,
   applyAppearanceAttributes,
   loadLocalAppearance,
   parseAppearance,
@@ -19,6 +20,7 @@ import {
   saveLocalAppearance,
   stepFontSize,
   systemPrefersDark,
+  systemPrefersHighContrast,
   systemPrefersReducedMotion,
   type Appearance,
   type EffectiveTheme,
@@ -29,6 +31,7 @@ export const APPEARANCE_SETTING_KEY = 'appearance'
 interface AppearanceState {
   appearance: Appearance
   systemDark: boolean
+  systemHighContrast: boolean
   systemReducedMotion: boolean
   saveState: SettingsSaveState
   /** Change un ou plusieurs réglages : appliqué, copie locale, puis compte. */
@@ -43,9 +46,14 @@ export function effectiveTheme(state: Pick<AppearanceState, 'appearance' | 'syst
   return resolveTheme(state.appearance.theme, state.systemDark)
 }
 
-function apply(appearance: Appearance, systemDark: boolean): void {
+/** Pose sur `<html>` l'apparence et la préférence système que tient le store. */
+function applyCurrent(): void {
   if (typeof document === 'undefined') return
-  applyAppearanceAttributes(document.documentElement, appearanceAttributes(appearance, systemDark))
+  const { appearance, systemDark, systemHighContrast } = useAppearanceStore.getState()
+  applyAppearanceAttributes(
+    document.documentElement,
+    appearanceAttributes(appearance, { dark: systemDark, highContrast: systemHighContrast }),
+  )
 }
 
 /** Envois au compte : un seul à la fois ; un réglage arrivé pendant l'envoi part juste après. */
@@ -84,13 +92,14 @@ const initial = loadLocalAppearance()
 export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   appearance: initial,
   systemDark: systemPrefersDark(),
+  systemHighContrast: systemPrefersHighContrast(),
   systemReducedMotion: systemPrefersReducedMotion(),
   saveState: { status: 'idle' },
   update: (patch) => {
     const appearance = parseAppearance({ ...get().appearance, ...patch })
     saveLocalAppearance(appearance)
     set({ appearance })
-    apply(appearance, get().systemDark)
+    applyCurrent()
     sendToAccount(appearance)
   },
   stepFontSize: (delta) => {
@@ -101,14 +110,13 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
   setLocal: (appearance) => {
     saveLocalAppearance(appearance)
     set({ appearance })
-    apply(appearance, get().systemDark)
+    applyCurrent()
   },
 }))
 
 /** Avant le premier rendu : la copie locale sur `<html>`, sans flash Nuit → Papier. */
 export function applyInitialAppearance(): void {
-  const { appearance, systemDark } = useAppearanceStore.getState()
-  apply(appearance, systemDark)
+  applyCurrent()
 }
 
 function watchSystem(query: string, onChange: (matches: boolean) => void): void {
@@ -120,9 +128,12 @@ function watchSystem(query: string, onChange: (matches: boolean) => void): void 
 }
 
 watchSystem('(prefers-color-scheme: light)', (light) => {
-  const systemDark = !light
-  useAppearanceStore.setState({ systemDark })
-  apply(useAppearanceStore.getState().appearance, systemDark)
+  useAppearanceStore.setState({ systemDark: !light })
+  applyCurrent()
+})
+watchSystem(HIGH_CONTRAST_QUERY, (systemHighContrast) => {
+  useAppearanceStore.setState({ systemHighContrast })
+  applyCurrent()
 })
 watchSystem('(prefers-reduced-motion: reduce)', (reduce) => {
   useAppearanceStore.setState({ systemReducedMotion: reduce })
@@ -135,7 +146,7 @@ subscribeUserSettingsHydration((server) => {
     // appartenait à un autre compte — jamais l'apparence de l'autre compte restée en mémoire.
     const appearance = loadLocalAppearance()
     useAppearanceStore.setState({ appearance })
-    apply(appearance, useAppearanceStore.getState().systemDark)
+    applyCurrent()
     return
   }
   useAppearanceStore.getState().setLocal(parseAppearance(value))

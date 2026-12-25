@@ -38,6 +38,7 @@ import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import {
   redesignAccent,
   redesignControl,
+  redesignDim,
   redesignFont,
   redesignHairline,
   redesignNodeBorder,
@@ -600,7 +601,7 @@ function RestBody({
             estimateLine && (
               <span
                 data-testid="write-slot-estimate"
-                style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: 0.85 }}
+                style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: redesignDim.onFill }}
               >
                 {estimateLine}
               </span>

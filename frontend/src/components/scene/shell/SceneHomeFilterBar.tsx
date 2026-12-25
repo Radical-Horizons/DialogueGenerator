@@ -206,7 +206,7 @@ const panelSelect = (compact: boolean): CSSProperties => ({
   boxSizing: 'border-box',
   padding: '0 9px',
   borderRadius: 6,
-  border: `1px solid ${redesignControl.border}`,
+  border: `1px solid ${redesignControl.selectBorder}`,
   background: redesignSurface.panel,
   color: redesignText.body,
   fontFamily: redesignFont.sans,

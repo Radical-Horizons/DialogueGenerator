@@ -32,6 +32,7 @@ vi.mock('../theme', () => ({
     background: { primary: '#000', secondary: '#111', panel: '#222' },
     text: { primary: '#fff', secondary: '#ccc' },
     border: { primary: '#444', secondary: '#333' },
+    input: { filetBorder: '#444' },
     button: {
       default: { background: '#333', color: '#fff' },
       primary: { background: '#007bff', color: '#fff' },

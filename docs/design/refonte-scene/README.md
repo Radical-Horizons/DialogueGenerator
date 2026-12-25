@@ -205,7 +205,16 @@ Sources : [`research/ux-refonte-scene-2026-11-19.md`](../../../_bmad-output/init
 
 ## 10. Tokens
 
-**Nuit** : inchangé (valeurs dans `frontend/src/theme/tokenValues.ts`). **Papier** (nouveau), contrastes calculés sur `#f5f2ea` :
+Les valeurs vivent dans `frontend/src/theme/tokenValues.ts`. **Nuit** : inchangé, sauf les gris passés au-dessus de
+4,5:1 et les bords de champ au-dessus de 3:1 (story 14.3), contrastes sur `#17171b` :
+
+| Rôle (Nuit) | Valeur | Contraste |
+|---|---|---|
+| secondaire · atténué · étiquette | `#9a9aa4` · `#9696a1` · `#92929d` | 6,4 · 6,1 · 5,8:1 |
+| contour de champ, listes et champs des panneaux compris | `#6a6a78` | 3,4:1 |
+| en-tête de carte sélectionnée | `#173250` (étiquette et atténué y deviennent secondaire) | — |
+
+**Papier**, contrastes calculés sur `#f5f2ea` :
 
 | Rôle | Valeur | Contraste |
 |---|---|---|
@@ -218,21 +227,48 @@ Sources : [`research/ux-refonte-scene-2026-11-19.md`](../../../_bmad-output/init
 | anneau de focus | `#2f5bd3` (Nuit : `#8fb0ff`, token `focus.ring`) | 5,3 · 5,6 · 4,7:1 |
 
 ⚠ Sur le fond relief `#ebe6da`, validé et à valider tombent à 4,3:1 : n'y poser que du texte fort, corps ou secondaire.
+« RÉUSSITE » sur l'en-tête d'une carte y prend `state.okOnHeader`, `#1a6f3e` (5,0:1).
+
+**Contraste élevé** (story 14.3, board `Reglages`) : réglage Normal / Élevé / Suivre le système (défaut), pour les deux
+thèmes. Mêmes fonds, sauf l'en-tête sélectionné de Nuit (`#142a45`) ; texte ≥ 7:1, bords de champ, de carte et de
+bouton ≥ 4,5:1. Écarts partiels dans `nightHighTokens` et `paperHighTokens` :
+
+| Rôle | Nuit élevé | Papier élevé |
+|---|---|---|
+| texte fort · corps · réplique | `#ffffff` · `#ececf2` · `#fbfaf5` (17,9 · 15,2 · 17,1:1) | `#000000` · `#1b1916` · `#0f0d0b` (18,8 · 15,7 · 17,3:1) |
+| secondaire · atténué · étiquette | `#cacad4` · `#c4c4cf` · `#bebeca` (11,0 · 10,3 · 9,7:1) | `#3a362f` · `#403c34` · `#46423a` (10,7 · 9,8 · 8,9:1) |
+| accent · bouton plein | `#b9cfff` · `#a9c3ff` sous `#0c0c10` (11,4 · 11,1:1) | `#1b3a8f` · `#1f3f9a` sous blanc (9,2 · 9,4:1) |
+| validé · à valider · erreur | `#6fdc9a` · `#ffc45c` · `#ffb0b0` (10,5 · 11,3 · 10,3:1) | `#0f4f2a` · `#643a02` · `#861c1c` (8,6 · 8,7 · 8,5:1) |
+| bords | `#9a9aa8` (6,4:1) | `#69645a` (5,3:1) |
+| anneau de focus | `#d3e0ff` (13,5:1) | `#1f3f9a` (8,4:1) |
+
+Les filets qui séparent deux rangées restent plus légers : ils ne bordent aucun contrôle.
+
+**Couleurs forcées** (thèmes de contraste de Windows) : le système choisit les couleurs. Liens du graphe, ports et
+pastilles passent à celle du texte ; une sélection et le focus prennent un contour (`publishTokens.ts`).
+
+**Jouer** : une réplique passée pâlit par ses couleurs, jamais par une opacité (`text.past`, `text.pastAnswer`) : 7,3:1
+en Nuit, 6,5:1 en Papier, ses étiquettes à 5,8 et 5,1:1.
 
 **Anneau de focus** (story 18.9, absorbe 14.2) : `outline` 2 px, décalé de 2 px, en `:focus-visible` seulement, jamais
 au clic de souris ; sur la carte, ses lectures, ses champs ouverts au clavier et ses boutons, et dans le bloc du Script.
-Nuit : `#8fb0ff`, 8,9:1 sur le canvas, 7,7:1 sur une carte, 5,5:1 sur un en-tête de carte sélectionnée (≥ 3:1,
+Nuit : `#8fb0ff`, 8,9:1 sur le canvas, 7,7:1 sur une carte, 6,1:1 sur un en-tête de carte sélectionnée (≥ 3:1,
 WCAG 1.4.11). Papier (story 20.16) : la valeur du tableau ci-dessus.
 
 **Mode Focus** : les blocs hors focus passent à l'opacité 0,5. La réplique atténuée garde 4,7:1 et le corps 4,2:1.
 Didascalies et puces atténuées descendent à 2,6:1, **volontairement** : elles ne se lisent pas pendant le premier
-jet, et un clic ou une sélection rend la pleine opacité.
+jet, et un clic ou une sélection rend la pleine opacité. Au contraste élevé, rien n'est atténué.
 
 **Locuteur** : un point de couleur par personnage (Grish : `#5fb8ac` Nuit, `#1f7a72` Papier), jamais sur le texte.
 
 ## 11. Accessibilité
 
-- Texte ≥ 4,5:1 dans les deux thèmes, sauf l'atténuation du Focus décrite au § 10.
+- Texte ≥ 4,5:1 et bords de champ ≥ 3:1 dans les deux thèmes, sauf l'atténuation du Focus décrite au § 10 ; au contraste
+  élevé, texte ≥ 7:1 et bords ≥ 4,5:1, sans exception. Contrôles inactifs exemptés (WCAG 1.4.3). Tenu par
+  `nightContrast`, `paperContrast` et `highContrast.test.ts`, et mesuré à l'écran par `e2e/scene-contrast.spec.ts`.
+  Papier au contraste normal garde trois écarts connus, tenus par leurs propres tokens : le texte d'invite d'un champ vide
+  (`text.placeholder`, 4,1:1), le bord des champs des panneaux historiques et des listes de tiroirs (`ui.inputFiletBorder`,
+  `control.selectBorder`, sous 3:1) et trois atténuations (`dim.row`, `dim.rejected`, `dim.idleFilter`).
 - **Plancher typographique** : aucun texte sous 10 px ; les puces cliquables en 10,5 px.
 - **Cibles** : ≥ 24 px partout (WCAG 2.5.8), ≥ 44 px sous 1024 px et dans les barres d'outils ; les puces cliquables du graphe font 24 px.
 - Tout au clavier ; une carte du graphe est un widget composite (Epic 18 D5) ; palette et tiroirs piègent le focus puis le rendent.

@@ -14,7 +14,7 @@ import { DialogueSpeakerField } from '../../../scene/DialogueSpeakerField'
 import { DialogueTitleField } from '../../../scene/DialogueTitleField'
 import { OptionsNav } from '../../../scene/slot/OptionsBar'
 import { useEditingFields } from '../../../scene/useEditingFields'
-import { OUTCOME_TEXT_COLORS } from '../../outcomeColors'
+import { HEADER_OUTCOME_COLORS } from '../../outcomeColors'
 import { TextCardMedallion } from '../textCardAmbiance'
 import { atMostOneCardSelected } from './cardGestures'
 import type { TextCardData } from './cardModel'
@@ -112,6 +112,11 @@ export function CardHeader({
       className={TEXT_CARD_DRAG_HANDLE_CLASS}
       style={{
         ...monoStyle,
+        // Étiquettes et texte atténué passeraient sous 4,5:1 sur l'en-tête sélectionné de Nuit.
+        ...(selected && {
+          '--dg-text-label': redesignText.labelOnSelected,
+          '--dg-text-muted': redesignText.mutedOnSelected,
+        }),
         display: 'flex',
         alignItems: 'center',
         gap: 9,
@@ -176,7 +181,7 @@ export function CardHeader({
               title={`Suite de l'issue : ${label}`}
               style={{
                 whiteSpace: 'nowrap',
-                color: selected ? redesignAccent.light : OUTCOME_TEXT_COLORS[handleId],
+                color: selected ? redesignAccent.light : HEADER_OUTCOME_COLORS[handleId],
               }}
             >
               {shortLabel}

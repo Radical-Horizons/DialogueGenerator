@@ -273,6 +273,19 @@ a:focus-visible,
   border: 2px dashed var(--dg-ui-flow-selection) !important;
 }
 
+::placeholder {
+  color: var(--dg-text-placeholder);
+  opacity: 1;
+}
+
+/* Crédit de React Flow : la feuille de la bibliothèque l'écrit en gris clair sur blanc, dans les deux thèmes. */
+.react-flow .react-flow__attribution {
+  background: var(--dg-surface-canvas-overlay);
+}
+.react-flow .react-flow__attribution a {
+  color: var(--dg-text-muted);
+}
+
 /**
  * Barre de défilement discrète (refonte 2026), pour toute l'app.
  *

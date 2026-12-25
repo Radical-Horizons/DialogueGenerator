@@ -1,5 +1,5 @@
 /**
- * Apparence de l'interface (story 20.16, board `Reglages`) : thème, taille des répliques, mesure de
+ * Apparence de l'interface (story 20.16, board `Reglages`) : thème, contraste, taille des répliques, mesure de
  * lecture, densité, mouvement. Modèle pur — valeurs par défaut, lecture d'une valeur stockée champ
  * par champ, bornes, et ce qui se pose sur `<html>`. L'état vit dans `store/appearanceStore.ts`.
  */
@@ -14,11 +14,16 @@ export type AppearanceMotion = 'systeme' | 'reduire'
  * et couvertures ; Réduite : teinte et initiales, aucune image ; Aucune : l'écran sans ambiance.
  */
 export type AppearanceAmbiance = 'pleine' | 'reduite' | 'aucune'
+/** Contraste (story 14.3, board `Reglages`) : Élevé vise 7:1 pour le texte, 4,5:1 pour les bords. */
+export type AppearanceContrast = 'normal' | 'eleve' | 'systeme'
+/** Contraste réellement affiché. */
+export type EffectiveContrast = 'normal' | 'eleve'
 /** Thème réellement affiché. */
 export type EffectiveTheme = 'nuit' | 'papier'
 
 export interface Appearance {
   theme: AppearanceTheme
+  contrast: AppearanceContrast
   /** Taille des répliques (Script, Jouer), en px. */
   fontSize: number
   /** Caractères par ligne au plus. */
@@ -34,6 +39,7 @@ export const MEASURES = [64, 72, 80] as const
 
 export const DEFAULT_APPEARANCE: Readonly<Appearance> = {
   theme: 'nuit',
+  contrast: 'systeme',
   fontSize: 19,
   measure: 72,
   density: 'confort',
@@ -53,6 +59,7 @@ export const APPEARANCE_STORAGE_KEY = USER_SETTING_STORAGE_KEYS.appearance
 export const READING_CHAR_EM = 640 / (72 * 19)
 
 const THEMES: readonly AppearanceTheme[] = ['nuit', 'papier', 'systeme']
+const CONTRASTS: readonly AppearanceContrast[] = ['normal', 'eleve', 'systeme']
 const DENSITIES: readonly AppearanceDensity[] = ['confort', 'compact']
 const MOTIONS: readonly AppearanceMotion[] = ['systeme', 'reduire']
 export const AMBIANCES: readonly AppearanceAmbiance[] = ['pleine', 'reduite', 'aucune']
@@ -67,6 +74,7 @@ export function parseAppearance(value: unknown): Appearance {
   const size = raw.fontSize
   return {
     theme: pick(raw.theme, THEMES, DEFAULT_APPEARANCE.theme),
+    contrast: pick(raw.contrast, CONTRASTS, DEFAULT_APPEARANCE.contrast),
     fontSize:
       typeof size === 'number' && Number.isInteger(size) && size >= FONT_SIZE_MIN && size <= FONT_SIZE_MAX
         ? size
@@ -88,6 +96,11 @@ export function resolveTheme(theme: AppearanceTheme, systemPrefersDark: boolean)
   return theme
 }
 
+export function resolveContrast(contrast: AppearanceContrast, systemHighContrast: boolean): EffectiveContrast {
+  if (contrast === 'systeme') return systemHighContrast ? 'eleve' : 'normal'
+  return contrast
+}
+
 /** Largeur de lecture en px pour une mesure et une taille. */
 export function measurePx(measure: number, fontSize: number): number {
   return Math.round(measure * READING_CHAR_EM * fontSize)
@@ -100,6 +113,7 @@ export function directionSizePx(fontSize: number): number {
 
 export interface AppearanceAttributes {
   theme: EffectiveTheme
+  contrast: EffectiveContrast
   motion: 'system' | 'reduce'
   density: AppearanceDensity
   ambiance: AppearanceAmbiance
@@ -108,9 +122,16 @@ export interface AppearanceAttributes {
   readingMeasure: string
 }
 
-export function appearanceAttributes(appearance: Appearance, systemPrefersDark: boolean): AppearanceAttributes {
+/** Ce que le système demande, lu par « Suivre le système ». */
+export interface SystemAppearance {
+  dark: boolean
+  highContrast: boolean
+}
+
+export function appearanceAttributes(appearance: Appearance, system: SystemAppearance): AppearanceAttributes {
   return {
-    theme: resolveTheme(appearance.theme, systemPrefersDark),
+    theme: resolveTheme(appearance.theme, system.dark),
+    contrast: resolveContrast(appearance.contrast, system.highContrast),
     motion: appearance.motion === 'reduire' ? 'reduce' : 'system',
     density: appearance.density,
     ambiance: appearance.ambiance,
@@ -123,6 +144,7 @@ export function appearanceAttributes(appearance: Appearance, systemPrefersDark: 
 /** Pose l'apparence sur `<html>` : attributs lus par la feuille des tokens, variables de lecture. */
 export function applyAppearanceAttributes(root: HTMLElement, attributes: AppearanceAttributes): void {
   root.setAttribute('data-theme', attributes.theme)
+  root.setAttribute('data-contrast', attributes.contrast)
   root.setAttribute('data-motion', attributes.motion)
   root.setAttribute('data-density', attributes.density)
   // Pour les tests et un CSS éventuel : les composants lisent le store.
@@ -138,6 +160,14 @@ export function systemPrefersDark(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
   // Aucune préférence déclarée : Nuit, le défaut de l'app.
   return !window.matchMedia('(prefers-color-scheme: light)').matches
+}
+
+/** Requête inconnue du navigateur : `matches` est faux, donc contraste normal. */
+export const HIGH_CONTRAST_QUERY = '(prefers-contrast: more)'
+
+export function systemPrefersHighContrast(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia(HIGH_CONTRAST_QUERY).matches
 }
 
 export function systemPrefersReducedMotion(): boolean {
@@ -187,4 +217,9 @@ export function appearanceSummary(appearance: Appearance, effective: EffectiveTh
 /** Mention sous « Suivre le système » : « NUIT EN CE MOMENT » / « PAPIER EN CE MOMENT ». */
 export function systemThemeHint(systemDark: boolean): string {
   return `${systemDark ? 'NUIT' : 'PAPIER'} EN CE MOMENT`
+}
+
+/** Mention du contraste sous « Suivre le système » : « NORMAL EN CE MOMENT » / « ÉLEVÉ EN CE MOMENT ». */
+export function systemContrastHint(systemHighContrast: boolean): string {
+  return `${systemHighContrast ? 'ÉLEVÉ' : 'NORMAL'} EN CE MOMENT`
 }

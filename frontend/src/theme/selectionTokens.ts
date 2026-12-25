@@ -4,7 +4,7 @@
  */
 import type { CSSProperties } from 'react'
 import { theme } from '../theme'
-import { redesignAccent } from './redesignTokens'
+import { redesignAccent, redesignDim } from './redesignTokens'
 
 /**
  * Styles de liste pour état sélectionné vs non sélectionné.
@@ -23,6 +23,6 @@ export function listItemSelectionStyle(isSelected: boolean): CSSProperties {
   return {
     backgroundColor: 'transparent',
     color: theme.text.secondary,
-    opacity: 0.82,
+    opacity: redesignDim.row,
   }
 }

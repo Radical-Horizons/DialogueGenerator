@@ -119,7 +119,7 @@ export function TemplateCatalog() {
     boxSizing: 'border-box',
     padding: chrome.selectTriggerPadding,
     backgroundColor: theme.background.secondary,
-    border: `1px solid ${theme.border.primary}`,
+    border: `1px solid ${theme.input.border}`,
     borderRadius: `${redesignRadius.control}px`,
     color: theme.text.primary,
     fontSize: `${chrome.buttonFontRem}rem`,

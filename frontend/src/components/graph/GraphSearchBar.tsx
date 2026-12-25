@@ -141,7 +141,7 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
           maxWidth: 260,
           padding: '6px 10px',
           background: theme.input.background,
-          border: `1px solid ${theme.border.primary}`,
+          border: `1px solid ${theme.input.filetBorder}`,
           borderRadius: 6,
           color: theme.input.color,
           fontSize: remSize('body'),
@@ -156,7 +156,7 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
           style={{
             padding: '6px 8px',
             background: theme.input.background,
-            border: `1px solid ${theme.border.primary}`,
+            border: `1px solid ${theme.input.filetBorder}`,
             borderRadius: 6,
             color: theme.input.color,
             fontSize: remSize('body'),
