@@ -220,6 +220,9 @@ jobs:
         run: npm run build
         working-directory: frontend
 
+      - name: Poids du premier écran
+        run: npm run check:bundle
+
       - name: Run PWA Playwright smoke
         env:
           ENVIRONMENT: development
