@@ -71,6 +71,7 @@ export function formatConditionAtomSummary(atom: ConditionAtom): string {
     case 'reputation_fr94':
       return `Réputation ${atom.axis} × ${atom.heroineId} × ${atom.target.kind}:${atom.target.id} (${atom.readMode}) ${atom.operator} ${atom.threshold}`
     case 'faction_title':
+      if (atom.flagId && atom.titleId) return `Titre acquis ${atom.titleId} via ${atom.flagId}`
       return atom.flagId
         ? `Titre acquis via ${atom.flagId}`
         : `Titre acquis ${atom.titleId ?? 'non renseigné'}`

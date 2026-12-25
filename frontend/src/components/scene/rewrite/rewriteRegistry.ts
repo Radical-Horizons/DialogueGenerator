@@ -4,6 +4,7 @@
  * qui porte une sélection non vide (champ ouvert ou texte rendu) ; à défaut, le dernier repli
  * inscrit (revue en série : toute la réplique). Sans rien, la touche passe : la palette s'ouvre.
  */
+import { isComparingReplies } from '../../../store/replyComparisonStore'
 import { useRewriteStore } from '../../../store/rewriteStore'
 import type { RewriteSpanField } from '../../../types/graph'
 
@@ -38,7 +39,7 @@ function consume(event: KeyboardEvent): void {
 }
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (!isRewriteKey(event) || event.defaultPrevented) return
+  if (!isRewriteKey(event) || event.defaultPrevented || isComparingReplies()) return
   const status = useRewriteStore.getState().active?.status
   // Une proposition est ouverte : CTRL+K ne lance ni la palette ni une seconde réécriture.
   if (status === 'compose' || status === 'loading' || status === 'proposal') {

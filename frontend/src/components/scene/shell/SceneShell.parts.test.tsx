@@ -14,10 +14,12 @@ import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useRenameMechanicStore } from '../../../store/renameMechanicStore'
+import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 import { openAsk } from '../discussion/openAsk'
+import * as sceneParts from './sceneParts'
 import { SceneShell } from './SceneShell'
 
 const effects = vi.hoisted(() => ({ log: [] as string[] }))
@@ -68,6 +70,7 @@ vi.mock('../discussion/AskDrawer', chunks.stub('AskDrawer'))
 vi.mock('../versions/VersionsDrawer', chunks.stub('VersionsDrawer'))
 vi.mock('../versions/SceneVersionsDrawer', chunks.stub('SceneVersionsDrawer'))
 vi.mock('../mechanics/RenameMechanicWindow', chunks.stub('RenameMechanicWindow'))
+vi.mock('../compare/ReplyComparisonWindow', chunks.stub('ReplyComparisonWindow'))
 
 let viewport: ViewportMock
 
@@ -119,6 +122,7 @@ it('aucune première ouverture ne démonte le graphe ni ne relance ses effets', 
     ['VersionsDrawer', () => useVersionsDrawerStore.getState().open('START')],
     ['SceneVersionsDrawer', () => useVersionsDrawerStore.getState().openScene()],
     ['RenameMechanicWindow', () => useRenameMechanicStore.getState().openRename()],
+    ['ReplyComparisonWindow', () => useReplyComparisonStore.getState().openPicker('START')],
   ]
   for (const [part, open] of openings) {
     // Accolades : `act` ne doit pas recevoir la promesse d'un ouvreur asynchrone.
@@ -134,4 +138,16 @@ it('aucune première ouverture ne démonte le graphe ni ne relance ses effets', 
     expect(effects.log, `après ${part}`).toEqual(expected)
   }
   expect(useCommandPaletteStore.getState().isOpen).toBe(false)
+})
+
+it('chaque morceau est téléchargé d’avance, avec la scène ou une fois qu’elle est ouverte', async () => {
+  const parts = Object.entries(sceneParts).filter(([, part]) => 'preload' in part)
+  const spies = parts.map(([name, part]) => ({
+    name,
+    preload: vi.spyOn(part as { preload: () => Promise<void> }, 'preload').mockResolvedValue(undefined),
+  }))
+  await Promise.all([sceneParts.preloadScene(), sceneParts.preloadSceneExtras()])
+  expect(spies.filter(({ preload }) => preload.mock.calls.length === 0).map(({ name }) => name)).toEqual([])
+  expect(spies.map(({ name }) => name)).toContain('ReplyComparisonWindow')
+  spies.forEach(({ preload }) => preload.mockRestore())
 })

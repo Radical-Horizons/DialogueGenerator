@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyChanges, diffWords, shiftChanges, tokenizeWords } from './wordDiff'
+import { applyChanges, diffTokens, diffWords, shiftChanges, tokenizeWords } from './wordDiff'
 
 const ORIGINAL = "Vous ne cédez pas la toile, Maîtresse, vous la confiez à quelqu'un qui respecte la trame des cicatrices."
 
@@ -50,6 +50,17 @@ describe('diffWords', () => {
     const replacement = '*Il lâche la lime.*\nBien. Allez.'
     const changes = diffWords(original, replacement)
     expect(applyChanges(original, changes, changes.length)).toBe(replacement)
+  })
+})
+
+describe('diffTokens', () => {
+  it('aligne par l’égalité donnée', () => {
+    const word = (text: string, narration = false) => ({ text, narration })
+    const equals = (a: ReturnType<typeof word>, b: ReturnType<typeof word>) =>
+      a.text === b.text && a.narration === b.narration
+    const ops = diffTokens([word('oui'), word('non')], [word('oui', true), word('non')], equals)
+    expect(ops.filter((op) => op.kind === 'equal').map((op) => op.token.text)).toEqual(['non'])
+    expect(ops.filter((op) => op.kind !== 'equal')).toHaveLength(2)
   })
 })
 

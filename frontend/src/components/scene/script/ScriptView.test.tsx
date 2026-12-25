@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneFocusStore } from '../shell/useSceneFocus'
 import { useAuthStore } from '../../../store/authStore'
+import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { readScriptPath, scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
@@ -1808,6 +1809,29 @@ describe('ScriptView — « Pourquoi ? » dans l’en-tête du bloc (story 20.21
   })
 })
 
+describe('ScriptView : « Comparer avec… » dans l’en-tête du bloc (story 12.2)', () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(scriptPathStorageKey(SCENE))
+    useScriptPathStore.getState().reset()
+    useGraphStore.getState().resetGraph()
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+  })
+  afterEach(() => useReplyComparisonStore.getState().setAllowed(false))
+
+  it('invité compris : ouvre la liste sur la réplique du bloc', async () => {
+    await loadDoc()
+    useReplyComparisonStore.getState().setAllowed(true)
+    renderScript()
+    fireEvent.click(within(block('Réplique Réussite de Grish')).getByRole('button', { name: 'Comparer avec…' }))
+    expect(useReplyComparisonStore.getState()).toMatchObject({ firstId: 'node-a', secondId: null })
+  })
+
+  it('téléphone : absent', async () => {
+    await loadDoc()
+    renderScript()
+    expect(screen.queryByTestId('compare-with-button')).toBeNull()
+  })
+})
 
 describe('ScriptView en mode Focus (story 20.16)', () => {
   beforeEach(() => {

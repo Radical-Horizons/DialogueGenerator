@@ -15,12 +15,16 @@ import { TemplateABTestingModal } from '../components/generation/TemplateABTesti
 import { TemplateEditorModal } from '../components/generation/TemplateEditorModal'
 import { TemplateSuggestionsModal } from '../components/generation/TemplateSuggestionsModal'
 import { NarrowOverlayDrawer } from '../components/layout/NarrowOverlayDrawer'
+import { ReplyComparisonWindow } from '../components/scene/compare/ReplyComparisonWindow'
+import { OptionsCompareDialog } from '../components/scene/slot/OptionsCompareDialog'
 import { SceneDialog } from '../components/scene/SceneWindow'
 import { ConfirmDialog } from '../components/shared/ConfirmDialog'
 import { BatchValidationModal } from '../components/unityDialogues/BatchValidationModal'
 import { CollectionFormDialog } from '../components/unityDialogues/CollectionDialogs'
 import { ExportPreviewModal } from '../components/unityDialogues/ExportPreviewModal'
 import { DialogueCostBreakdown } from '../components/usage/DialogueCostBreakdown'
+import { useGraphStore } from '../store/graphStore'
+import type { ReplyOptions } from '../store/writeSlotStore'
 import type { Template } from '../types/template'
 
 vi.mock('../api/templates', async (importOriginal) => ({
@@ -63,6 +67,26 @@ const TEMPLATE: Template = {
   configuration: { characters: [], locations: [], region: '', sceneType: 'Generic', instructions: '' },
 }
 const noop = () => {}
+
+const REPLIES = [
+  { id: 'START', title: 'Ouverture', speaker: 'Grish', line: 'Bonjour.' },
+  { id: 'node-b', title: 'Suite', speaker: 'Grish', line: 'Bonsoir.' },
+]
+const replyOption = (line: string) => ({
+  title: 'Ouverture',
+  line,
+  choices: [],
+  instructions: '',
+  costUsd: null,
+  durationMs: null,
+  callId: null,
+  received: null,
+})
+const OPTIONS = {
+  source: { speaker: 'Grish' },
+  options: [replyOption('Bonjour.'), replyOption('Bonsoir.')],
+  shown: 0,
+} as unknown as ReplyOptions
 
 type Win = (onClose: () => void) => ReactElement
 
@@ -156,6 +180,15 @@ const WINDOWS: [string, Win][] = [
     'Confirmation',
     (onClose) => <ConfirmDialog isOpen title="Supprimer ?" message="Définitif." onConfirm={noop} onCancel={onClose} />,
   ],
+  [
+    'Comparer deux répliques',
+    (onClose) => <ReplyComparisonWindow firstId="START" secondId="node-b" onClose={onClose} onGoTo={noop} />,
+  ],
+  [
+    'Comparer avec…',
+    (onClose) => <ReplyComparisonWindow firstId="START" secondId={null} onClose={onClose} onGoTo={noop} />,
+  ],
+  ['Comparer les options', (onClose) => <OptionsCompareDialog nodeId="START" reply={OPTIONS} onClose={onClose} />],
   ['Nouvelle collection', (onClose) => <CollectionFormDialog mode="create" onSubmit={async () => {}} onClose={onClose} />],
 ]
 
@@ -211,6 +244,7 @@ function press(key: string, shiftKey = false) {
 describe('clavier des fenêtres', () => {
   beforeEach(() => {
     behind.mockClear()
+    useGraphStore.setState({ document: { schemaVersion: '1.1.0', nodes: REPLIES } as never })
     window.addEventListener('keydown', behind)
   })
   afterEach(() => {

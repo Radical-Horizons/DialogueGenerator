@@ -43,14 +43,16 @@ const EXCERPT_AFTER = 70
  * Segments d'un texte avec la première correspondance surlignée (`<mark>`).
  * `excerpt` : une ligne centrée sur la correspondance (34 caractères avant, coupée au mot ;
  * 70 après), bornée par « … ». Sans correspondance : le texte tel quel.
+ * `foldedText` : `foldSearchText(text)` déjà calculé ; en `excerpt`, d'un texte sans espaces à réduire.
  */
 export function highlightSegments(
   text: string,
   foldedQuery: string,
   mode: 'full' | 'excerpt' = 'full',
+  foldedText?: string,
 ): HighlightSegment[] {
   const source = mode === 'excerpt' ? text.replace(/\s+/g, ' ').trim() : text
-  const index = foldedQuery ? foldSearchText(source).indexOf(foldedQuery) : -1
+  const index = foldedQuery ? (foldedText ?? foldSearchText(source)).indexOf(foldedQuery) : -1
   if (index < 0) return [{ text: source, highlight: false }]
   let start = 0
   let end = source.length

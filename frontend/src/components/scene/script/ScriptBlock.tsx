@@ -58,6 +58,7 @@ import { ScriptResponses } from './ScriptResponses'
 import { NextLinkButton } from '../links/NextLinkButton'
 import { NodeDiagnosticMarks } from '../DiagnosticMark'
 import { WhyButton } from '../discussion/WhyButton'
+import { CompareWithButton } from '../compare/CompareWithButton'
 import { VersionsButton } from '../versions/VersionsButton'
 import { ScriptReviewNotes } from './ScriptReviewNote'
 import { choiceNextSpeaker, monoText, scriptAddChoiceButtonStyle } from './scriptModel'
@@ -103,7 +104,7 @@ export function ScriptSpeakerHeader({
   extra?: ReactNode
   /** À droite, avant le titre : « comparer les N côte à côte › ». */
   aside?: ReactNode
-  /** Après le titre : « VERSIONS · n » (story 20.17), « Pourquoi ? » (story 20.21). */
+  /** Après le titre : « VERSIONS · n » (story 20.17), « Pourquoi ? » (story 20.21), « Comparer avec… » (12.2). */
   trailing?: ReactNode
 }) {
   return (
@@ -287,6 +288,7 @@ export function ScriptBlock({
               <>
                 <VersionsButton nodeId={node.id} />
                 <WhyButton nodeId={node.id} />
+                <CompareWithButton nodeId={node.id} />
               </>
             ) : undefined
           }
