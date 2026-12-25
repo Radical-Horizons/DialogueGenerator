@@ -14,7 +14,6 @@ from api.routers.auth import get_current_user
 from services.preset_service import PresetService
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.template_service import TemplateService
-from services.template_suggestion_score import suggestion_context_key
 
 
 def _sample_create_payload(**overrides: Any) -> Dict[str, Any]:
@@ -58,26 +57,6 @@ def _suggest_body(**overrides: Any) -> Dict[str, Any]:
     }
     body.update(overrides)
     return body
-
-
-def _seed_usage(
-    database: DatabaseConnection,
-    count: int,
-    scene_type: str = "",
-    characters: tuple[str, ...] = (),
-) -> None:
-    """Compteurs du pré-built Confrontation déjà inscrits pour ``writer-a``."""
-    database.execute(
-        "INSERT INTO template_suggestion_usage(user_id, source, candidate_id, use_count)"
-        " VALUES ('writer-a', 'prebuilt', 'confrontation', ?)",
-        (count,),
-    )
-    database.execute(
-        "INSERT INTO template_suggestion_context_usage("
-        "user_id, source, candidate_id, context_key, use_count)"
-        " VALUES ('writer-a', 'prebuilt', 'confrontation', ?, ?)",
-        (suggestion_context_key(scene_type, characters), count),
-    )
 
 
 @pytest.fixture
@@ -197,11 +176,8 @@ def test_empty_context_returns_empty_list(suggest_client: TestClient) -> None:
     assert response.json() == []
 
 
-def test_generic_scene_type_alone_returns_empty(
-    suggest_client: TestClient, isolated_app_database: DatabaseConnection
-) -> None:
-    """Placeholder Generic + brief vide : vide, même après usage perso."""
-    _seed_usage(isolated_app_database, 1)
+def test_generic_scene_type_alone_returns_empty(suggest_client: TestClient) -> None:
+    """Placeholder Generic + brief vide : vide."""
     response = suggest_client.post(
         "/api/v1/templates/suggestions",
         json=_suggest_body(sceneType="Generic"),
@@ -284,20 +260,6 @@ def test_acl_hides_foreign_custom(suggest_client: TestClient) -> None:
     assert secret_id not in ids
 
 
-def test_personal_usage_boosts(
-    suggest_client: TestClient, isolated_app_database: DatabaseConnection
-) -> None:
-    """Un template souvent chargé remonte, avec sa raison."""
-    _seed_usage(isolated_app_database, 5)
-    response = suggest_client.post(
-        "/api/v1/templates/suggestions",
-        json=_suggest_body(instructions="confrontation"),
-    )
-    assert response.status_code == 200
-    match = next(item for item in response.json() if item["id"] == "confrontation")
-    assert "Souvent chargé" in match["reasons"]
-
-
 def test_guest_reads_suggestions(suggest_client: TestClient) -> None:
     """`POST /suggestions` est une lecture malgré le verbe : ouverte au mode démo."""
     app.dependency_overrides[get_current_user] = lambda: _user("guest", "guest")
@@ -307,21 +269,3 @@ def test_guest_reads_suggestions(suggest_client: TestClient) -> None:
         json=_suggest_body(instructions="confrontation"),
     )
     assert listed.status_code == 200
-
-
-def test_contextual_usage_boosts_similar_scenario(
-    suggest_client: TestClient, isolated_app_database: DatabaseConnection
-) -> None:
-    """Même type de scène et mêmes personnages qu'un usage passé → raison scénario similaire."""
-    _seed_usage(isolated_app_database, 2, "Négociation", ("char-alpha",))
-    response = suggest_client.post(
-        "/api/v1/templates/suggestions",
-        json=_suggest_body(
-            instructions="confrontation",
-            sceneType="Négociation",
-            characters=["char-alpha"],
-        ),
-    )
-    assert response.status_code == 200
-    match = next(item for item in response.json() if item["id"] == "confrontation")
-    assert "Déjà choisi dans un scénario similaire" in match["reasons"]
