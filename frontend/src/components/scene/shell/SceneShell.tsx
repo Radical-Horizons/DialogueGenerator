@@ -20,26 +20,22 @@ import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts'
 import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { ScenePalette } from '../palette/ScenePalette'
-import { openScenePaletteUnlessSelection } from '../palette/paletteCommands'
-import type { PaletteCommand } from '../../../store/commandPaletteStore'
-import { FICHES_PATH } from '../../fiches/gddFichesModel'
-import { profilesHref } from '../../profiles/profilesModel'
 import { useDrawerHost } from '../../../hooks/useDrawerHost'
 import { useOpenSettings } from '../../../hooks/useOpenSettings'
 import { SceneBinder } from './SceneBinder'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
-import { LOT_LABELS } from '../lot/sceneLotModel'
-import { useLotAnchor, useLotPendingCount, useOpenSceneLot } from '../lot/useSceneLot'
+import { useLotAnchor } from '../lot/useSceneLot'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneBinderRail } from './SceneBinderRail'
 import { useSceneBinderLayout } from './useSceneBinderLayout'
 import { useSceneFocus, useSceneFocusKeys } from './useSceneFocus'
+import { useScenePaletteCommands } from './useScenePaletteCommands'
+import { useSceneShortcuts } from './useSceneShortcuts'
 import { useSceneViews } from './useSceneViews'
 import { SceneHeader } from './SceneHeader'
 import { SceneStatusBar } from './SceneStatusBar'
@@ -66,17 +62,11 @@ import { UnplacedTexts } from '../slot/UnplacedTexts'
 import { SceneFicheStatusChecker } from './SceneFicheStatusChecker'
 import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
-import { useScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
-import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
 import { AskDrawerHost } from '../discussion/AskDrawerHost'
 import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
-import { VERSIONS_LABELS } from '../versions/versionsLabels'
 import { sceneAskScreen } from '../../../utils/askScreens'
-import { DISCUSSION_LABELS } from '../discussion/discussionLabels'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
-import { readNodes, resolveScriptPath, scriptNodeTitle } from '../../../utils/scriptPath'
-import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
 import { useBinderRefreshAfterSave } from './useBinderRefreshAfterSave'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
@@ -85,69 +75,17 @@ import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
 import type { SceneResume } from '../../../utils/sceneResume'
 import { setPendingValidationFocus } from '../../../utils/pendingValidationFocus'
 import {
-  AVAILABLE_SCENE_VIEWS,
   buildSceneHref,
   isSameScene,
   readSceneLocation,
   sceneIdFromFilename,
-  type SceneView,
 } from './sceneRoute'
-import { focusIsInTextEntry } from '../../../utils/keyboardTargets'
 import { whenIdle } from '../../../utils/whenIdle'
-import { useSceneStatusPopoverStore } from '../../../store/sceneStatusPopoverStore'
 
 export { SCENE_BINDER_QUERY_KEY }
 
 export const MISSING_SCENE_MESSAGE = 'Cette scène est introuvable ou a été supprimée.'
 
-/** Une touche de vue ne tire que vers une vue qui existe, et jamais depuis un champ. */
-function viewShortcutEnabled(view: SceneView): boolean {
-  return AVAILABLE_SCENE_VIEWS.has(view) && !focusIsInField()
-}
-
-/**
- * L (lentille, story 20.9 lot B) ne part ni d'un champ, ni d'un popover, d'un menu ou d'une liste
- * ouverts : dans ceux-là, la lettre appartient à ce qui a le focus.
- */
-function lensShortcutAllowed(): boolean {
-  if (focusIsInField()) return false
-  if (useGraphViewStore.getState().mechanicsPopover) return false
-  const el = document.activeElement as HTMLElement | null
-  if (!el || el === document.body) return true
-  if (el.getAttribute('aria-expanded') === 'true') return false
-  return el.closest('[role="dialog"], [role="menu"], [role="listbox"], [role="combobox"]') === null
-}
-
-/** Une touche de vue ne tire jamais depuis un champ de saisie. */
-const focusIsInField = focusIsInTextEntry
-
-/**
- * Réplique de « Pourquoi cette réplique ? » dans la palette : la carte sélectionnée, sinon la
- * dernière réplique lue du Script.
- */
-function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; label: string } | null {
-  const steps = useScriptPath(sceneId)
-  const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
-  const selected = useGraphStore((s) => {
-    const id = s.selectedNodeId
-    if (!id) return null
-    return parseTestNodeId(id, s.nodes)?.dialogueNodeId ?? id
-  })
-  return useMemo(() => {
-    if (!sceneId) return null
-    const byId = new Map(readNodes(documentNodes).map((node) => [node.id, node]))
-    const titleOf = (nodeId: string) => {
-      const node = byId.get(nodeId)
-      return node ? scriptNodeTitle(node) : nodeId
-    }
-    if (selected && byId.has(selected)) return { nodeId: selected, label: `${titleOf(selected)}, réplique sélectionnée` }
-    const blocks = resolveScriptPath(documentNodes, steps).blocks
-    const last = blocks[blocks.length - 1]
-    return last ? { nodeId: last.node.id, label: `${titleOf(last.node.id)}, dernière réplique lue` } : null
-  }, [sceneId, documentNodes, selected, steps])
-}
-
-const toggleContextDrawer = () => useDrawerStore.getState().toggleDrawer({ kind: 'context' })
 const openLotDrawer = () => useDrawerStore.getState().openDrawer({ kind: 'lot' })
 const closeDrawerOf = {
   context: () => useDrawerStore.getState().closeDrawer('context'),
@@ -234,82 +172,10 @@ export function SceneShell() {
   const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
   // Story 20.27 : les réglages sont un écran, plus une modale par-dessus la scène.
   const { openSettings } = useOpenSettings()
-  // Lu par le raccourci L, déclaré avant que la scène ne soit résolue plus bas.
-  const sceneOpenRef = useRef(false)
   const paletteOpen = useCommandPaletteStore((s) => s.isOpen)
   useEffect(() => {
     if (paletteOpen) closeDrawer()
   }, [paletteOpen, closeDrawer])
-
-  useKeyboardShortcuts(
-    [
-      {
-        key: 'ctrl+k',
-        // Une sélection de texte reste intacte : sa réécriture arrive avec 20.13.
-        handler: openScenePaletteUnlessSelection,
-        description: 'Ouvrir la palette de commandes',
-      },
-      {
-        key: 'ctrl+,',
-        handler: openSettings,
-        description: 'Ouvrir les réglages',
-        enabled: !isGuest,
-      },
-      {
-        key: 'alt+1',
-        handler: () => switchView('script'),
-        description: 'Vue Script de la scène',
-        enabled: () => viewShortcutEnabled('script'),
-      },
-      {
-        key: 'alt+2',
-        handler: () => switchView('graphe'),
-        description: 'Vue Graphe de la scène',
-        enabled: () => viewShortcutEnabled('graphe'),
-      },
-      {
-        key: 'alt+3',
-        handler: () => switchView('jouer'),
-        description: 'Vue Jouer de la scène',
-        enabled: () => viewShortcutEnabled('jouer'),
-      },
-      {
-        key: 'l',
-        handler: (event) => {
-          if (!event.repeat) useGraphViewStore.getState().toggleSceneLens()
-        },
-        description: 'Lentille Technique (vue Graphe)',
-        enabled: () => view === 'graphe' && sceneOpenRef.current && lensShortcutAllowed(),
-      },
-      {
-        key: 'ctrl+shift+enter',
-        handler: () => useDrawerStore.getState().toggleDrawer({ kind: 'lot' }),
-        description: 'Générer en lot : ouvrir le tiroir Lot',
-        enabled: () => useDrawerStore.getState().allowed.lot,
-      },
-      {
-        // Story 20.14 : l'aide des raccourcis, hors d'un champ (le « ? » y reste un caractère).
-        key: '?',
-        handler: (event) => {
-          if (event.repeat) return
-          useDrawerStore.getState().closeDrawer()
-          useSceneStatusPopoverStore.getState().toggle('shortcuts')
-        },
-        description: 'Afficher les raccourcis',
-        enabled: () => sceneOpenRef.current && lensShortcutAllowed(),
-        preventDefault: true,
-      },
-      {
-        // Inscrit pour l'aide « ? RACCOURCIS » seulement : `useSceneFocus` le sert, lui, sur la
-        // touche physique et depuis un champ, ce que le registre ne fait pas.
-        key: 'ctrl+\\',
-        handler: () => {},
-        description: 'Mode Focus : classeur, fiche et fil masqués',
-        enabled: false,
-      },
-    ],
-    [openSettings, isGuest, switchView, view],
-  )
 
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
   const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null)
@@ -340,7 +206,7 @@ export function SceneShell() {
         : sceneId
 
   const sceneOpen = canOpenScene && storeHoldsScene
-  sceneOpenRef.current = sceneOpen
+  useSceneShortcuts({ view, switchView, sceneOpen, isGuest, openSettings })
 
   // Droits, par sorte de tiroir. Au téléphone et sans scène chargée : aucun. Un invité et un lecteur
   // lisent les Versions et voient la Discussion verrouillée ; ils ne règlent ni le Contexte ni le Lot.
@@ -370,8 +236,6 @@ export function SceneShell() {
     if (!useSceneLotStore.getState().reviewOpen) return
     selectView('script')
   }, [selectView])
-  const openReview = useCallback(() => useSceneLotStore.getState().openReview(), [])
-  const reviewPending = useLotPendingCount(useOpenSceneLot())
 
   const replyCount = typeof currentEntry?.reply_count === 'number' ? currentEntry.reply_count : null
 
@@ -420,81 +284,20 @@ export function SceneShell() {
     if (sceneOpen) return whenIdle(() => void preloadSceneExtras())
   }, [sceneOpen])
   useLotAnchor(sceneId, view, lotDrawerAllowed)
-  const sceneLens = useGraphViewStore((s) => s.sceneLens)
-  const whyTarget = useWhyPaletteTarget(sceneOpen ? sceneId : null)
-  const whyAvailable = useDiscussionStore((s) =>
-    whyTarget === null
-      ? false
-      : discussionAccess !== 'writer' || (Boolean(s.generated?.has(whyTarget.nodeId)) && !s.lost.has(whyTarget.nodeId)),
-  )
-  const paletteCommands = useMemo<PaletteCommand[]>(
-    () =>
-      sceneOpen
-        ? [
-            { id: 'scene.view-script', label: 'Vue Script', shortcut: 'alt+1', run: () => switchView('script') },
-            { id: 'scene.view-graph', label: 'Vue Graphe', shortcut: 'alt+2', run: () => switchView('graphe') },
-            { id: 'scene.view-play', label: 'Vue Jouer', shortcut: 'alt+3', run: () => switchView('jouer') },
-            ...(view === 'script'
-              ? [
-                  {
-                    id: 'scene.next-slot',
-                    label: 'Suite vide suivante',
-                    shortcut: 'tab',
-                    run: () => useScriptPathStore.getState().requestNextSlot(),
-                  },
-                ]
-              : []),
-            ...(view === 'graphe'
-              ? [
-                  {
-                    id: 'scene.lens-technical',
-                    // La commande bascule : son libellé dit la lentille où elle mène.
-                    label: sceneLens === 'technique' ? 'Lentille Texte' : 'Lentille Technique',
-                    shortcut: 'l',
-                    run: () => useGraphViewStore.getState().toggleSceneLens(),
-                  },
-                ]
-              : []),
-            ...(readingDrawersAllowed && whyTarget && whyAvailable
-              ? [
-                  {
-                    id: 'scene.why',
-                    label: `${DISCUSSION_LABELS.paletteCommand} — ${whyTarget.label}`,
-                    run: () => void useDiscussionStore.getState().open(whyTarget.nodeId, discussionAccess),
-                  },
-                ]
-              : []),
-            ...(readingDrawersAllowed && whyTarget
-              ? [
-                  {
-                    id: 'scene.versions',
-                    label: `${VERSIONS_LABELS.paletteCommand} — ${whyTarget.label}`,
-                    run: () => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: whyTarget.nodeId }),
-                  },
-                ]
-              : []),
-            { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
-          ]
-        : [],
-    [sceneOpen, switchView, toggleFocus, view, sceneLens, readingDrawersAllowed, whyTarget, whyAvailable, discussionAccess],
-  )
-  const createNewScene = newScene.createNewScene
-  const paletteTrailingCommands = useMemo<PaletteCommand[]>(() => {
-    const list: PaletteCommand[] = []
-    if (newScene.canCreate) {
-      list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
-    }
-    if (!isGuest) list.push({ id: 'scene.settings', label: 'Réglages', shortcut: 'ctrl+,', run: openSettings })
-    if (contextDrawerAllowed) list.push({ id: 'scene.context', label: 'Contexte', run: toggleContextDrawer })
-    if (lotDrawerAllowed) {
-      list.push({ id: 'scene.lot', label: LOT_LABELS.entry, shortcut: 'ctrl+shift+enter', run: openLotDrawer })
-      if (reviewPending > 0) list.push({ id: 'scene.lot-review', label: LOT_LABELS.reviewPalette, run: openReview })
-    }
-    list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
-    list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
-    if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
-    return list
-  }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, lotDrawerAllowed, reviewPending, openReview, navigate])
+  const { commands: paletteCommands, trailingCommands: paletteTrailingCommands } = useScenePaletteCommands({
+    sceneId,
+    view,
+    sceneOpen,
+    switchView,
+    toggleFocus,
+    openSettings,
+    isGuest,
+    canCreateScene: newScene.canCreate,
+    createNewScene: newScene.createNewScene,
+    readingDrawersAllowed,
+    contextDrawerAllowed,
+    lotDrawerAllowed,
+  })
 
   const binderProps = {
     scenes,
