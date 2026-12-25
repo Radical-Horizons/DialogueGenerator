@@ -3,12 +3,9 @@
  * `Ambiance`, `reglage`) : thème, ambiance, taille des répliques, mesure de lecture, densité, mouvement réduit, et un
  * aperçu réel (il lit les mêmes variables que le Script). Chaque choix s'applique aussitôt et
  * s'enregistre seul (`appearanceStore`) ; ouvert à l'invité, pour qui il reste sur ce poste.
- * « Ancien éditeur » (story 20.15) : panneau de droite et onglet Éditer, réglage de ce poste
- * seulement (`uiLayoutStore.legacyInspector`, jamais le compte).
  */
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { effectiveTheme, useAppearanceStore } from '../../store/appearanceStore'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { nightTokens, paperTokens } from '../../theme/tokenValues'
 import {
   redesignAccent,
@@ -364,11 +361,6 @@ const MOTIONS: readonly { value: AppearanceMotion; label: string }[] = [
   { value: 'reduire', label: 'Toujours réduire' },
 ]
 
-const LEGACY_EDITOR_OPTIONS: readonly { value: 'masque' | 'affiche'; label: string }[] = [
-  { value: 'masque', label: 'Masqué' },
-  { value: 'affiche', label: 'Affiché' },
-]
-
 const PREVIEW_RESPONSES = [
   'Je vous tends l’anneau de lumière. Faites ce que vous savez faire.',
   'Approche, alors. Tu peux toucher aussi l’armure — ses griffes me gênent.',
@@ -507,8 +499,6 @@ export function SettingsAppearanceSection({
   const systemReducedMotion = useAppearanceStore((s) => s.systemReducedMotion)
   const saveState = useAppearanceStore((s) => s.saveState)
   const update = useAppearanceStore((s) => s.update)
-  const legacyEditor = useUiLayoutStore((s) => s.legacyInspector)
-  const setLegacyEditor = useUiLayoutStore((s) => s.setLegacyInspector)
 
   useEffect(() => {
     onSaveStateChange?.(saveState)
@@ -683,31 +673,6 @@ export function SettingsAppearanceSection({
           />
         </Row>
       </div>
-
-      <Row
-        labelId="appearance-legacy-editor"
-        label="Ancien éditeur"
-        compact={compact}
-        hint={
-          <span style={hintStyle}>
-            Panneau de droite du graphe et onglet Éditer. Tout s’écrit dans la scène ; ce réglage ne
-            vaut que sur ce poste.
-          </span>
-        }
-        style={{
-          padding: '18px 0',
-          borderTop: settingsHairline,
-          gridTemplateColumns: compact ? 'minmax(0, 1fr)' : '240px minmax(0, 1fr)',
-        }}
-      >
-        <Segmented
-          labelledBy="appearance-legacy-editor"
-          testId="appearance-legacy-editor"
-          value={legacyEditor ? 'affiche' : 'masque'}
-          options={LEGACY_EDITOR_OPTIONS}
-          onPick={(choice) => setLegacyEditor(choice === 'affiche')}
-        />
-      </Row>
 
       <AppearancePreview summary={summary} measureLabel={`${appearance.measure} CAR.`} />
     </div>

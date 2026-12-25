@@ -76,6 +76,7 @@ describe('Champ écrit sur place au doigt (story 20.18 lot B)', () => {
     // Le `mousedown` de compatibilité ne retire pas le focus : le bouton reste sous le doigt.
     const mouseDown = fireEvent.mouseDown(done)
     expect(mouseDown).toBe(false)
+    fireEvent.mouseUp(done)
     fireEvent.click(done)
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.getByTestId('line-read')).toHaveTextContent('Encore toi.')

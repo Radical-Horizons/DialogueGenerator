@@ -14,7 +14,6 @@ import { renameMechanicInStore, storeMechanicOccurrences } from '../store/utils/
 import { parseBindingsFromDocument } from '../utils/dialogueFlagBindings'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 
 const DOCUMENT = {

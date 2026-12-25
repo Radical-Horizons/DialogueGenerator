@@ -1,6 +1,6 @@
 /**
  * « Actions ▾ » et palette CTRL+K (story 20.25, lot C) : une seule liste de commandes rend le
- * menu et, dans une scène, se publie dans la palette — mêmes commandes disponibles, même effet.
+ * menu et se publie dans la palette — mêmes commandes disponibles, même effet.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, renderHook, screen } from '@testing-library/react'
@@ -16,23 +16,21 @@ import {
   useGraphToolbarMenuItems,
   type GraphToolbarMenuItemsParams,
 } from './useGraphToolbarMenuItems'
-import type { GraphToolbarChromeTokens } from './graphToolbarTypes'
 
 const node: Node = { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { line: 'Salut' } }
 
 function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphToolbarMenuItemsParams {
   const setter = () => vi.fn()
   return {
-    chrome: { dropdownItemPadding: '4px', dropdownItemFontSizeRem: 0.9 } as unknown as GraphToolbarChromeTokens,
     hasActiveDialogue: true,
     canEditGraph: true,
-    publishToPalette: true,
-    inspectorAvailable: false,
+    canvasHidden: false,
+    revealCanvas: vi.fn(),
+    onOpenPlayView: vi.fn(),
     nodes: [node],
     selectedNodeId: 'START',
     createEmptyNode: vi.fn(() => ({ ...node, id: 'node-new' })),
     addNode: vi.fn(),
-    setSelectedNode: vi.fn(),
     reactFlowInstance: {} as GraphToolbarMenuItemsParams['reactFlowInstance'],
     setShowActionsDropdown: setter(),
     setShowJumpToNodeModal: setter(),
@@ -44,6 +42,8 @@ function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphTool
     showFlowSimulationPanel: false,
     setShowGameSystemsIntegrationPanel: setter(),
     showGameSystemsIntegrationPanel: false,
+    setShowContextRulesModal: setter(),
+    showContextRulesModal: false,
     setShowValidationToolsDropdown: setter(),
     setShowQualityLlmPanel: setter(),
     showQualityLlmPanel: false,
@@ -84,6 +84,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
       'Filtres',
       'Simulation flow',
       'Systèmes de jeu',
+      'Règles de contexte',
     ])
     expect(published().map((c) => c.label)).toEqual([
       'Nouveau nœud',
@@ -95,6 +96,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
       'Filtres',
       'Simulation flow',
       'Systèmes de jeu',
+      'Règles de contexte',
     ])
     const table = GENERAL_SHORTCUTS.flatMap((s) => s.keys)
     for (const command of published()) {
@@ -106,7 +108,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
     const { user, isAuthenticated } = useAuthStore.getState()
     const costs = (role: 'writer' | 'guest') => {
       useAuthStore.setState({ isAuthenticated: true, user: { id: role, username: role, role, is_active: true } })
-      const { result } = renderHook(() => useGraphToolbarMenuItems(params({ inspectorAvailable: true })))
+      const { result } = renderHook(() => useGraphToolbarMenuItems(params()))
       const { unmount } = render(<div>{result.current.renderQualityMenuItems()}</div>)
       const shown = screen.queryByTestId('btn-cost-breakdown') !== null
       unmount()
@@ -134,7 +136,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
     expect(p.setShowJumpToNodeModal).toHaveBeenNthCalledWith(2, true)
   })
 
-  it('« Nouveau nœud » en scène : la carte seule sélectionnée, sa réplique demandée à la carte (story 18.9)', () => {
+  it('« Nouveau nœud » : la carte seule sélectionnée, sa réplique demandée à la carte (story 18.9)', () => {
     useUiLayoutStore.setState({ textCards: true })
     useGraphViewStore.getState().clearNodeEditRequest()
     try {
@@ -144,22 +146,11 @@ describe('useGraphToolbarMenuItems — palette', () => {
       expect(p.addNode).toHaveBeenCalledTimes(1)
       expect(useGraphStore.getState().selectedNodeIds).toEqual(['node-new'])
       expect(useGraphViewStore.getState().nodeEditRequest).toBe('node-new')
-      expect(p.setSelectedNode).not.toHaveBeenCalled()
     } finally {
       useUiLayoutStore.setState({ textCards: false })
       useGraphViewStore.getState().clearNodeEditRequest()
       useGraphStore.getState().clearSelection()
     }
-  })
-
-  it('« Nouveau nœud » hors scène : demande d’édition au panneau, puis sélection (inchangé)', () => {
-    useGraphViewStore.getState().clearNodeEditRequest()
-    const p = params()
-    renderHook(() => useGraphToolbarMenuItems(p))
-    published().find((c) => c.id === 'graph.new-node')?.run()
-    expect(p.setSelectedNode).toHaveBeenCalledWith('node-new')
-    expect(useGraphViewStore.getState().nodeEditRequest).toBe('node-new')
-    useGraphViewStore.getState().clearNodeEditRequest()
   })
 
   it('invité ou sans sélection : les commandes d’écriture et « Générer nœud » ne sont pas listées', () => {
@@ -208,14 +199,10 @@ describe('useGraphToolbarMenuItems — palette', () => {
     expect(revealCanvas).not.toHaveBeenCalled()
   })
 
-  it('hors scène rien n’est publié ; au démontage la source est retirée', () => {
-    const outside = renderHook(() => useGraphToolbarMenuItems(params({ publishToPalette: false })))
-    expect(published()).toEqual([])
-    outside.unmount()
-
-    const inside = renderHook(() => useGraphToolbarMenuItems(params()))
+  it('au démontage, la source est retirée', () => {
+    const { unmount } = renderHook(() => useGraphToolbarMenuItems(params()))
     expect(published().length).toBeGreaterThan(0)
-    inside.unmount()
+    unmount()
     expect(useCommandPaletteStore.getState().commandSources[GRAPH_ACTIONS_PALETTE_SOURCE]).toBeUndefined()
   })
 })

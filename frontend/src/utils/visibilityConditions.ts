@@ -89,9 +89,6 @@ export function formatVisibilityConditionsSummary(block: VisibilityConditionsBlo
   return inner.join(sep)
 }
 
-/** Alias export (story / naming). */
-export const formatConditionSummary = formatVisibilityConditionsSummary
-
 function evalAtom(atom: ConditionAtom, state: VisibilityEvalState): boolean {
   switch (atom.kind) {
     case 'flag_bool': {
@@ -158,18 +155,4 @@ export function evaluateVisibilityConditions(
   const satisfied =
     block.combinator === 'AND' ? results.every(Boolean) : results.some(Boolean)
   return { satisfied }
-}
-
-/**
- * Legacy : chaîne ``condition`` sur choix (NOT X, FLAG) — hors scope structuré ;
- * si présente seule, on considère non évaluable ici (résumé texte brut).
- */
-export function hasStructuredVisibility(
-  visibilityConditions: VisibilityConditionsBlock | undefined,
-  legacyCondition?: string,
-): boolean {
-  return Boolean(
-    (visibilityConditions?.items?.length ?? 0) > 0 ||
-      (legacyCondition && legacyCondition.trim() !== ''),
-  )
 }

@@ -12,7 +12,7 @@ import {
   type GraphSnapshot,
   type NodeMechanicsField,
 } from '../types/graphState'
-import type { Choice } from '../../schemas/nodeEditorSchema'
+import type { Choice } from '../../types/dialogueNode'
 import type { RegenerationEntry } from '../../types/graph'
 import {
   getParentChoiceForTestNode,
@@ -27,7 +27,7 @@ import { normalizeTestBars } from '../../utils/graphNormalizers'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import { documentToGraph } from '../../utils/documentToGraph'
 import { isTextCardsWorkingLayout, mergeLayoutWithNodePositions, syncDocAndLayout } from '../../utils/syncDocLayout'
-import { applyLinearNextNodeFromGraphEdges } from '../../utils/mergeNodeEditorForm'
+import { applyLinearNextNodeFromGraphEdges } from '../../utils/graphConnectionFields'
 import { pruneGraphValidationDiagnostics } from '../../utils/pruneGraphValidationDiagnostics'
 import {
   deriveAutoDisplayName,
@@ -51,13 +51,11 @@ export type NodeSlice = Pick<
   | 'updateChoiceMechanics'
   | 'updateNodeMechanics'
   | 'syncNodeDocumentId'
-  | 'syncNodeDisplayName'
   | 'syncMissingDisplayNames'
   | 'deleteNode'
   | 'batchDeleteNodes'
   | 'batchTagNodes'
   | 'duplicateNode'
-  | 'duplicateNodes'
   | 'addToRegenerationHistory'
 >
 
@@ -68,8 +66,6 @@ export type NodeSlice = Pick<
 /** Offsets pour la duplication (Story 1.7 - Task 1.3). */
 const DUPLICATE_OFFSET_X = 50
 const DUPLICATE_OFFSET_Y = 50
-const DUPLICATE_OFFSET_STEP = 40
-
 /**
  * Deep-clone les données d'un nœud en supprimant les références de connexion uniquement (AC#2 isolée, AC#3 metadata conservée).
  */
@@ -164,6 +160,19 @@ function updateTestNodeInDocumentSoT(
   return reprojectDocument(doc, state)
 }
 
+/**
+ * Rend à chaque nœud reconstruit la taille déjà mesurée. Sans elle, React Flow masque toutes les
+ * cartes jusqu'à la mesure suivante, et la carte qui avait le focus le perd.
+ */
+function withMeasuredSizes(rebuilt: Node[], previous: Node[]): Node[] {
+  const before = new Map(previous.map((node) => [node.id, node]))
+  return rebuilt.map((node) => {
+    const known = before.get(node.id)
+    if (!known?.width || !known.height || known.type !== node.type) return node
+    return { ...node, width: known.width, height: known.height }
+  })
+}
+
 /** Graphe, layout et compteurs reprojetés depuis un document modifié (document source de vérité). */
 function reprojectDocument(doc: Record<string, unknown>, state: GraphState): Partial<GraphState> {
   const layoutPositions = state.layout as { nodes?: Record<string, { x: number; y: number }> }
@@ -172,7 +181,7 @@ function reprojectDocument(doc: Record<string, unknown>, state: GraphState): Par
   return {
     document: doc,
     layout: mergeLayoutWithNodePositions(state.layout, normalized.nodes),
-    nodes: normalized.nodes,
+    nodes: withMeasuredSizes(normalized.nodes, state.nodes),
     edges: normalized.edges,
     dialogueMetadata: {
       ...state.dialogueMetadata,
@@ -605,6 +614,7 @@ function normalizeMechanicValue(field: ChoiceMechanicsField, value: unknown): un
       const rounded = Math.round(number)
       return rounded === 0 ? undefined : rounded
     }
+    case 'condition':
     case 'test':
       return typeof value === 'string' && value.trim() !== '' ? value : undefined
     case 'visibilityConditions': {
@@ -740,7 +750,7 @@ const UNDO_COALESCE_WINDOW_MS = 1000
 
 /**
  * Forme comparable d'une valeur : ordre des clés ignoré ; absent, null, '', NaN, [], {} et
- * `{ items: [] }` équivalents — ce sont les défauts que le formulaire ajoute à des données brutes.
+ * `{ items: [] }` équivalents — ce sont les défauts qu'un éditeur de mécanique ajoute à des données brutes.
  */
 function canonicalValue(value: unknown): unknown {
   if (value === undefined || value === null || value === '') return ''
@@ -871,17 +881,6 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     get().updateNode(nodeId, { data: d })
   },
 
-  syncNodeDisplayName: (nodeId: string) => {
-    const state = get()
-    const node = state.nodes.find((n) => n.id === nodeId)
-    if (!node?.data || typeof node.data !== 'object') return
-    const data = node.data as Record<string, unknown>
-    if (nodeHasStructuralDisplayName(data)) return
-    const displayName = deriveAutoDisplayName(node)
-    if (!displayName.trim()) return
-    get().updateNode(nodeId, { data: { ...data, displayName } })
-  },
-
   syncMissingDisplayNames: (nodeIds: string[]) => {
     const updated: string[] = []
     const state = get()
@@ -951,9 +950,9 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     const patch = textField
       ? patchTextFieldOnly(nodeId, textField, (updates.data as Record<string, unknown>)[textField], state)
       : computeNodeUpdate(node, updates, state)
-    // Le flush du panneau réécrit en continu des valeurs que le store ne conserve pas (défauts
-    // du formulaire, ligne d'un TestNode reconstruite depuis le choix) : sans changement effectif,
-    // ni étape d'undo, ni redo vidé, ni document marqué modifié.
+    // Un appelant peut réécrire des valeurs que le store ne conserve pas (défauts d'un éditeur,
+    // ligne d'un TestNode reconstruite depuis le choix) : sans changement effectif, ni étape
+    // d'undo, ni redo vidé, ni document marqué modifié.
     const touchesNodeOutsideData = changed.some((key) => !key.startsWith('data.'))
     if (
       !textField &&
@@ -1383,32 +1382,6 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     state.addNode(newNode)
     state.setSelectedNode(id)
     return newNode
-  },
-
-  duplicateNodes: (nodeIds: string[]) => {
-    const state = get()
-    let lastAddedId: string | null = null
-
-    state.runAsSingleUndoStep(() => {
-      nodeIds.forEach((id, index) => {
-        const originalNode = state.nodes.find((n) => n.id === id)
-        if (!originalNode || originalNode.type !== 'dialogueNode') return
-
-        const newId = `manual-${crypto.randomUUID()}`
-        const position = {
-          x: originalNode.position.x + DUPLICATE_OFFSET_STEP * (index + 1),
-          y: originalNode.position.y + DUPLICATE_OFFSET_STEP * (index + 1),
-        }
-        const data = cloneNodeData(originalNode.data as Record<string, unknown>, newId)
-        const newNode: Node = { id: newId, type: 'dialogueNode', position, data }
-        state.addNode(newNode)
-        lastAddedId = newId
-      })
-    })
-
-    if (lastAddedId != null) {
-      get().setSelectedNode(lastAddedId)
-    }
   },
 
   addToRegenerationHistory: (nodeId: string, instructions: string) => {

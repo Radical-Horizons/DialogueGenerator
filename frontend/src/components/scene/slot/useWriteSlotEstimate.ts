@@ -76,7 +76,7 @@ export function useWriteSlotEstimate(
 
 /**
  * Estimation de la première réplique d'une scène vide (story 20.11 lot C) : même fiche, mêmes
- * Réglages et même modèle que la requête du job de la page Générer (`buildOpeningRequest`).
+ * Réglages et même modèle que la requête du job d'ouverture (`buildOpeningRequest`).
  */
 export function useOpeningEstimate(instructions: string, enabled: boolean) {
   const sceneGeneration = useSceneGeneration(OPENING_NODE_ID)

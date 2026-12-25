@@ -141,18 +141,14 @@ describe('saveDialogue — stabilité', () => {
     expect(errors.map((e) => e.field)).toContain('line')
   })
 
-  it('annonce chaque enregistrement à la section Éditer', async () => {
+  it('annonce chaque enregistrement (classeur et versions s’y abonnent)', async () => {
     await loadDirtyDialogue()
     vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 4 })
     vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 3 })
 
     await useGraphStore.getState().saveDialogue()
 
-    expect(useGraphViewStore.getState().documentSaved).toEqual({
-      documentId: 'doc',
-      revision: 4,
-      source: 'graph',
-    })
+    expect(useGraphViewStore.getState().documentSaved).toEqual({ documentId: 'doc', revision: 4 })
   })
 
   it('document lu sur le serveur : l’autosave envoie mustExist, un dialogue supprimé n’est jamais recréé', async () => {

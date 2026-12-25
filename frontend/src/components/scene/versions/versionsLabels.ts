@@ -35,6 +35,7 @@ export const VERSIONS_LABELS = {
   retry: 'RÉESSAYER',
   unavailableHint: 'Le journal des versions n’a pas pu être lu : la scène reste ouverte et s’écrit normalement.',
   empty: 'Aucune version encore : la première génération ou la première retouche de la réplique en créera une.',
+  prompt: 'Voir le prompt',
   paletteCommand: 'Versions de la réplique',
   contextMenu: 'Versions',
 } as const

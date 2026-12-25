@@ -1,5 +1,5 @@
 ---
-description: Erreurs de validation API explicites — jamais de 422 opaque pour un réglage UI valide ; erreurs save Unity → champs inline graphe.
+description: Erreurs de validation API explicites — jamais de 422 opaque pour un réglage UI valide ; enregistrement refusé par le schéma Unity → réplique en faute.
 paths:
   - "api/schemas/**/*.py"
   - "api/utils/unity_schema_validator.py"
@@ -13,10 +13,10 @@ paths:
 - Les handlers FastAPI (`api/main.py` `validation_exception_handler`) renvoient déjà `error.details` par champ : le frontend doit les afficher en prod (`getErrorMessage`), pas seulement en dev.
 - Pour les paramètres simples du panneau génération : proposer une normalisation automatique (`detectGenerationConfigFixes` + bouton « Corriger ») plutôt qu'un échec silencieux.
 
-## Save dialogue Unity (PUT /documents) → inline graphe
+## Save dialogue Unity (PUT /documents) → réplique en faute
 
-- **Source** : `validate_unity_export_document` → `error.details.structured_errors[]` (`code`, `message`, `path`, `node_id`). Ne pas compter sur `validation_errors` string seules pour l'UX inline.
-- **Mapper frontend** : `frontend/src/utils/documentValidationFieldErrors.ts` — `path` `nodes.N.choices` → champ formulaire `choices` ; `nodes.N.choices.I.test` → `choices.I.test`. Fallback si message legacy `champ 'choices' … is too long`.
-- **Application** : `persistenceSlice.applySaveFieldValidationErrors` → `setDocumentFieldErrors` + `setSelectedNode` + `focusNode`. Toast court (`inlineValidationToastMessage`) ; détail sous le champ.
+- **Source** : `validate_unity_export_document` → `error.details.structured_errors[]` (`code`, `message`, `path`, `node_id`). Ne pas compter sur les seules chaînes de `validation_errors`.
+- **Mapper frontend** : `frontend/src/utils/documentValidationFieldErrors.ts` — `path` `nodes.N.choices` → champ `choices` ; `nodes.N.choices.I.test` → `choices.I.test`. Fallback si message legacy `champ 'choices' … is too long`.
+- **Application** : `persistenceSlice.applySaveFieldValidationErrors` → `setDocumentFieldErrors` + `setSelectedNode` + `focusNode`. La barre d'état dit « ÉCHEC D'ENREGISTREMENT » ; le champ en faute n'est pas nommé à l'écran.
 - **Messages backend** : `api/utils/unity_schema_validator._error_to_structured` — jamais dumper l'instance JSON dans le message (`maxItems` choices → texte actionnable). Enrichissement FR : `unity_export_validation_service._enrich_structured_errors`.
-- **Nouvelle erreur schéma** : si mappable sous un champ éditable (`NodeEditorPanel`, `ChoiceEditor`), ajouter le mapping + test Vitest dans `documentValidationFieldErrors.test.ts` ; message FR côté `_error_to_structured` si validator jsonschema brut.
+- **Nouvelle erreur schéma** : si elle désigne un champ d'une réplique, ajouter le mapping + test Vitest dans `documentValidationFieldErrors.test.ts` ; message FR côté `_error_to_structured` si validator jsonschema brut.

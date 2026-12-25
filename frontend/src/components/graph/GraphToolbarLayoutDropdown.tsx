@@ -1,85 +1,48 @@
-/**
- * Menu déroulant auto-layout : espacement et direction Dagre (Story 17.9). Dans la scène
- * (story 20.7), deux directions seulement, pour les cartes de texte.
- */
+/** Menu « Disposer ▾ » : espacement et direction des cartes de texte. */
 import { theme } from '../../theme'
 import { GRAPH_TOOLBAR_DROPDOWN_Z_INDEX } from './graphToolbarConstants'
 import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
 import { redesignShadow } from '../../theme/redesignTokens'
-
-type LayoutDirection = GraphToolbarToolsRowProps['layoutDirection']
-
-const GRAPH_DIRECTIONS: ReadonlyArray<{ value: LayoutDirection; label: string }> = [
-  { value: 'TB', label: 'TB (Haut-Bas)' },
-  { value: 'LR', label: 'LR (Gauche-Droite)' },
-  { value: 'BT', label: 'BT (Bas-Haut)' },
-  { value: 'RL', label: 'RL (Droite-Gauche)' },
-]
+import { graphToolbarChrome } from '../../theme/responsiveChrome'
 
 /** « Ordre d'avant » : frères rangés comme dans le graphe d'avant, cartes recalculées sans chevauchement. */
-const SCENE_DIRECTIONS: ReadonlyArray<{ value: LayoutDirection; label: string }> = [
+const DIRECTIONS = [
   { value: 'LR', label: 'De gauche à droite' },
   { value: 'TB', label: "De haut en bas (ordre d'avant)" },
-]
+] as const
 
-export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
-  const {
-    isNarrowToolbar,
-    chrome,
-    chromeStyles,
-    canEditGraph,
-    showAutoLayoutDropdown,
-    setShowAutoLayoutDropdown,
-    autoLayoutDropdownRef,
-    layoutDirection,
-    textCardsLayout = false,
-    layoutSpacingMode,
-    setLayoutSpacingMode,
-    handleAutoLayout,
-  } = props
-  const { graphChromeTouch, graphChromeTouchNarrow, effectiveButtonPadding, effectiveButtonFontSizeRem } =
-    chromeStyles
-
+export function GraphToolbarLayoutDropdown({
+  canEditGraph,
+  showAutoLayoutDropdown,
+  setShowAutoLayoutDropdown,
+  autoLayoutDropdownRef,
+  layoutDirection,
+  layoutSpacingMode,
+  setLayoutSpacingMode,
+  handleAutoLayout,
+}: Pick<
+  GraphToolbarToolsRowProps,
+  | 'canEditGraph'
+  | 'showAutoLayoutDropdown'
+  | 'setShowAutoLayoutDropdown'
+  | 'autoLayoutDropdownRef'
+  | 'layoutDirection'
+  | 'layoutSpacingMode'
+  | 'setLayoutSpacingMode'
+  | 'handleAutoLayout'
+>) {
   return (
     <div ref={autoLayoutDropdownRef} style={{ position: 'relative' }}>
       <button
         onClick={() => canEditGraph && setShowAutoLayoutDropdown((v) => !v)}
         disabled={!canEditGraph}
-        style={
-          isNarrowToolbar
-            ? {
-                ...graphChromeTouchNarrow,
-                padding: effectiveButtonPadding,
-                border: `1px solid ${theme.border.primary}`,
-                borderRadius: '6px',
-                backgroundColor: theme.button.default.background,
-                color: theme.button.default.color,
-                cursor: canEditGraph ? 'pointer' : 'not-allowed',
-                opacity: canEditGraph ? 1 : 0.6,
-                fontSize: `${effectiveButtonFontSizeRem}rem`,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                fontWeight: 600,
-              }
-            : graphToolbarTextEntryStyle({
-                touch: graphChromeTouch,
-                disabled: !canEditGraph,
-                active: showAutoLayoutDropdown,
-              })
-        }
+        style={graphToolbarTextEntryStyle({ disabled: !canEditGraph, active: showAutoLayoutDropdown })}
         title="Auto-layout (Dagre) — choisir la direction"
         aria-label="Auto-layout (Dagre) — choisir la direction"
       >
-        {!isNarrowToolbar ? (
-          <span>Disposer</span>
-        ) : (
-          <span style={{ textTransform: 'capitalize' }}>{layoutSpacingMode}</span>
-        )}
-        <span style={isNarrowToolbar ? { fontSize: '1.4em', opacity: 0.9 } : graphToolbarChevronStyle}>
-          ▾
-        </span>
+        <span>Disposer</span>
+        <span style={graphToolbarChevronStyle}>▾</span>
       </button>
       {showAutoLayoutDropdown && (
         <div
@@ -103,7 +66,7 @@ export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
           <div
             style={{
               padding: '0.4rem 0.75rem 0.25rem',
-              fontSize: `${chrome.chipFontSizeRem}rem`,
+              fontSize: `${graphToolbarChrome.chipFontSizeRem}rem`,
               fontWeight: 700,
               color: theme.text.secondary,
               textTransform: 'uppercase',
@@ -131,13 +94,13 @@ export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
               style={{
                 display: 'block',
                 width: '100%',
-                padding: chrome.dropdownItemPadding,
+                padding: graphToolbarChrome.dropdownItemPadding,
                 border: 'none',
                 background:
                   layoutSpacingMode === value ? theme.button.default.background : 'transparent',
                 color: theme.input.color,
                 textAlign: 'left',
-                fontSize: `${chrome.dropdownItemFontSizeRem}rem`,
+                fontSize: `${graphToolbarChrome.dropdownItemFontSizeRem}rem`,
                 cursor: 'pointer',
               }}
             >
@@ -149,7 +112,7 @@ export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
           <div
             style={{
               padding: '0.15rem 0.75rem 0.25rem',
-              fontSize: `${chrome.chipFontSizeRem}rem`,
+              fontSize: `${graphToolbarChrome.chipFontSizeRem}rem`,
               fontWeight: 700,
               color: theme.text.secondary,
               textTransform: 'uppercase',
@@ -158,7 +121,7 @@ export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
           >
             Direction
           </div>
-          {(textCardsLayout ? SCENE_DIRECTIONS : GRAPH_DIRECTIONS).map(({ value, label }) => (
+          {DIRECTIONS.map(({ value, label }) => (
             <button
               key={value}
               type="button"
@@ -171,13 +134,13 @@ export function GraphToolbarLayoutDropdown(props: GraphToolbarToolsRowProps) {
               style={{
                 display: 'block',
                 width: '100%',
-                padding: chrome.dropdownItemPadding,
+                padding: graphToolbarChrome.dropdownItemPadding,
                 border: 'none',
                 background:
                   layoutDirection === value ? theme.button.default.background : 'transparent',
                 color: theme.input.color,
                 textAlign: 'left',
-                fontSize: `${chrome.dropdownItemFontSizeRem}rem`,
+                fontSize: `${graphToolbarChrome.dropdownItemFontSizeRem}rem`,
                 cursor: 'pointer',
               }}
             >

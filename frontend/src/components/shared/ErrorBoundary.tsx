@@ -3,13 +3,16 @@
  */
 import { Component, ErrorInfo, ReactNode } from 'react'
 import { theme } from '../../theme'
+import { ChunkLoadError } from '../../utils/chunkLoadError'
 import { logger } from '../../utils/logging'
 
 interface Props {
   children: ReactNode
-  /** Écran de remplacement ; la fonction reçoit de quoi retenter l'affichage. */
-  fallback?: ReactNode | ((retry: () => void) => ReactNode)
+  /** Écran de remplacement ; la fonction reçoit de quoi retenter l'affichage, et l'erreur. */
+  fallback?: ReactNode | ((retry: () => void, error: Error | null) => ReactNode)
   onError?: (error: Error, errorInfo: ErrorInfo) => void
+  /** Change avec l'adresse : quitter un écran qui n'a pas pu être téléchargé retente l'affichage. */
+  resetKey?: string
 }
 
 interface State {
@@ -40,13 +43,26 @@ export class ErrorBoundary extends Component<Props, State> {
     this.props.onError?.(error, errorInfo)
   }
 
+  componentDidUpdate(previousProps: Props, previousState: State): void {
+    // L'erreur arrive dans le même rendu que la nouvelle adresse : seule une adresse changée APRÈS
+    // l'erreur retente, sinon l'écran se relancerait sans fin.
+    if (
+      previousState.hasError &&
+      this.state.hasError &&
+      this.state.error instanceof ChunkLoadError &&
+      previousProps.resetKey !== this.props.resetKey
+    ) {
+      this.retry()
+    }
+  }
+
   private readonly retry = (): void => this.setState({ hasError: false, error: null })
 
   render(): ReactNode {
     if (this.state.hasError) {
       const { fallback } = this.props
       if (fallback) {
-        return typeof fallback === 'function' ? fallback(this.retry) : fallback
+        return typeof fallback === 'function' ? fallback(this.retry, this.state.error) : fallback
       }
 
       return (

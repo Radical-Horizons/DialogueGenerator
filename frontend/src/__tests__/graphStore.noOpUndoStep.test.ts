@@ -7,8 +7,6 @@ import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
@@ -96,13 +94,6 @@ describe('graphStore — pas d’étape d’undo sans changement', () => {
 
   it('une position inchangée ne pousse pas d’étape même si on la demande', () => {
     useGraphStore.getState().updateNodePosition('n1', { x: 0, y: 0 }, false, true)
-
-    expect(useGraphStore.getState().undoStack).toHaveLength(0)
-    expect(useGraphStore.getState().redoStack).toHaveLength(1)
-  })
-
-  it('duplicateNodes sans nœud dialogue ne pousse pas d’étape', () => {
-    useGraphStore.getState().duplicateNodes(['absent'])
 
     expect(useGraphStore.getState().undoStack).toHaveLength(0)
     expect(useGraphStore.getState().redoStack).toHaveLength(1)

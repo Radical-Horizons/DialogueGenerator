@@ -12,7 +12,7 @@ vi.mock('../api/batchValidation', () => ({
   cancelBatchValidateJob: vi.fn(),
 }))
 
-vi.mock('../components/shared/Toast', () => ({
+vi.mock('./toastStore', () => ({
   toastManager: { show: vi.fn() },
 }))
 

@@ -47,7 +47,6 @@ describe('publishTokens', () => {
       expect(compact(rootValue(name)), name).toBe(compact(value))
     }
     expect(rootValue('--dg-spacing-xs')).toBe('5px')
-    expect(rootValue('--dg-rail-width')).toBe('56px')
   })
 
   it('ne pose qu’une feuille quand on publie deux fois', () => {
@@ -105,14 +104,7 @@ describe('références de redesignTokens', () => {
 
   it('ne lit aucune variable qui ne soit publiée', () => {
     publishTokens()
-    const composed = [
-      tokens.redesignListRowStyle(true),
-      tokens.redesignListRowStyle(false),
-      tokens.redesignTab.buttonStyle(true),
-      tokens.redesignTab.buttonStyle(false),
-      tokens.redesignTab.labelStyle(true),
-    ]
-    const names = strings([Object.values(tokens), composed]).flatMap((text) =>
+    const names = strings(Object.values(tokens)).flatMap((text) =>
       [...text.matchAll(/var\((--[\w-]+)\)/g)].map((match) => match[1]),
     )
 
@@ -128,7 +120,6 @@ describe('références de redesignTokens', () => {
     expect(Object.keys(tokens.redesignText)).toEqual(Object.keys(nightTokens.text))
     expect(tokens.redesignSpacing.xs).toBe(5)
     expect(tokens.redesignRadius.chip).toBe(99)
-    expect(tokens.redesignRailWidth).toBe(56)
     expect(tokens.redesignFont.mono).toBe(nightTokens.font.mono)
   })
 })

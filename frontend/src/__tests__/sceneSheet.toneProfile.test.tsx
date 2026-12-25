@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, renderHook, screen, waitFor } from '@testing-library/react'
 import { useGraphStore } from '../store/graphStore'
 import { useAuthStore } from '../store/authStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import { useSceneCatalogStore } from '../store/sceneCatalogStore'
 import { useSceneProfileStore } from '../store/sceneProfileStore'
 import { toastManager } from '../components/shared/Toast'
@@ -28,9 +28,6 @@ vi.mock('../api/authorProfiles', () => ({
 }))
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),
-}))
-vi.mock('../hooks/useCostGovernance', () => ({
-  useCostGovernance: () => ({ checkBudget: vi.fn(), isBlocked: false }),
 }))
 const estimates: Array<EstimateCostRequest | null> = []
 vi.mock('../hooks/useEstimation', () => ({
@@ -85,7 +82,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
   useAuthStore.setState(INITIAL_AUTH, true)
   useGraphStore.getState().resetGraph()
-  useGenerationStore.getState().setContextDroppingRulesOverlay(null)
+  useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
   useSceneCatalogStore.setState({
     characters: [{ name: 'Korga', data: {} }],
     places: [],

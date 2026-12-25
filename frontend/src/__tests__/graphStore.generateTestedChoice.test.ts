@@ -6,12 +6,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as graphAPI from '../api/graph'
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn(),
-  saveGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
@@ -43,7 +41,7 @@ const parent: Node = {
 describe('generateFromNode sur un choix testé', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().setContextDroppingRulesOverlay(null)
+    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
     vi.mocked(graphAPI.generateNode).mockReset()
     useGraphStore.getState().addNode(structuredClone(parent))
     useGraphStore.getState().addNode({

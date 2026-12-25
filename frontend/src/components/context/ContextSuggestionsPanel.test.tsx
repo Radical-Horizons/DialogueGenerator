@@ -1,13 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ContextSuggestionsPanel } from './ContextSuggestionsPanel'
-import { useContextStore } from '../../store/contextStore'
+import { ContextSuggestionsPanel, type ContextSuggestionsSource } from './ContextSuggestionsPanel'
 import type { SuggestionItem } from '../../types/api'
-
-vi.mock('../../store/contextStore')
-
-const mockUseContextStore = vi.mocked(useContextStore)
 
 describe('ContextSuggestionsPanel', () => {
   const mockAcceptSuggestion = vi.fn()
@@ -21,27 +16,21 @@ describe('ContextSuggestionsPanel', () => {
     { type: 'location', name: 'Nef Centrale' },
   ]
 
+  const source: ContextSuggestionsSource = {
+    suggestions: mixedSuggestions,
+    acceptSuggestion: mockAcceptSuggestion,
+    ignoreSuggestion: mockIgnoreSuggestion,
+    acceptAllSuggestionsByType: mockAcceptAllByType,
+    ignoreAllSuggestionsByType: mockIgnoreAllByType,
+    emptyMessage: 'Aucune fiche liée.',
+  }
+
   beforeEach(() => {
     vi.clearAllMocks()
-    mockUseContextStore.mockReturnValue({
-      suggestions: mixedSuggestions,
-      acceptSuggestion: mockAcceptSuggestion,
-      ignoreSuggestion: mockIgnoreSuggestion,
-      acceptAllSuggestionsByType: mockAcceptAllByType,
-      ignoreAllSuggestionsByType: mockIgnoreAllByType,
-    } as ReturnType<typeof useContextStore>)
   })
 
   it('affiche le header avec compteur 0 si suggestions est vide', () => {
-    mockUseContextStore.mockReturnValue({
-      suggestions: [],
-      acceptSuggestion: mockAcceptSuggestion,
-      ignoreSuggestion: mockIgnoreSuggestion,
-      acceptAllSuggestionsByType: mockAcceptAllByType,
-      ignoreAllSuggestionsByType: mockIgnoreAllByType,
-    } as ReturnType<typeof useContextStore>)
-
-    render(<ContextSuggestionsPanel />)
+    render(<ContextSuggestionsPanel source={{ ...source, suggestions: [] }} />)
     const toggle = screen.getByTestId('context-suggestions-panel-toggle')
     expect(toggle).toHaveTextContent(/suggestions/i)
     expect(toggle).toHaveTextContent('0')
@@ -49,21 +38,13 @@ describe('ContextSuggestionsPanel', () => {
 
   it('suggestions vides et panneau ouvert → affiche message placeholder', async () => {
     const user = userEvent.setup()
-    mockUseContextStore.mockReturnValue({
-      suggestions: [],
-      acceptSuggestion: mockAcceptSuggestion,
-      ignoreSuggestion: mockIgnoreSuggestion,
-      acceptAllSuggestionsByType: mockAcceptAllByType,
-      ignoreAllSuggestionsByType: mockIgnoreAllByType,
-    } as ReturnType<typeof useContextStore>)
-
-    render(<ContextSuggestionsPanel />)
+    render(<ContextSuggestionsPanel source={{ ...source, suggestions: [] }} />)
     await user.click(screen.getByTestId('context-suggestions-panel-toggle'))
-    expect(screen.getByText(/sélectionnez une entité/i)).toBeInTheDocument()
+    expect(screen.getByText('Aucune fiche liée.')).toBeInTheDocument()
   })
 
   it('affiche le header replié par défaut (contenu masqué)', () => {
-    render(<ContextSuggestionsPanel />)
+    render(<ContextSuggestionsPanel source={source} />)
     expect(screen.getByTestId('context-suggestions-panel-toggle')).toBeInTheDocument()
     expect(screen.getByText(/akthar/i)).not.toBeVisible()
     expect(screen.getByText(/nef centrale/i)).not.toBeVisible()
@@ -71,7 +52,7 @@ describe('ContextSuggestionsPanel', () => {
 
   it('clic sur le header → déploie le panneau et affiche les suggestions groupées', async () => {
     const user = userEvent.setup()
-    render(<ContextSuggestionsPanel />)
+    render(<ContextSuggestionsPanel source={source} />)
 
     await user.click(screen.getByTestId('context-suggestions-panel-toggle'))
 
@@ -84,7 +65,7 @@ describe('ContextSuggestionsPanel', () => {
 
   it('clic "Accepter" sur une suggestion → acceptSuggestion appelé', async () => {
     const user = userEvent.setup()
-    render(<ContextSuggestionsPanel />)
+    render(<ContextSuggestionsPanel source={source} />)
     await user.click(screen.getByTestId('context-suggestions-panel-toggle'))
 
     await user.click(screen.getByRole('button', { name: /accepter akthar/i }))
@@ -94,7 +75,7 @@ describe('ContextSuggestionsPanel', () => {
 
   it('clic "Ignorer" sur une suggestion → ignoreSuggestion appelé', async () => {
     const user = userEvent.setup()
-    render(<ContextSuggestionsPanel />)
+    render(<ContextSuggestionsPanel source={source} />)
     await user.click(screen.getByTestId('context-suggestions-panel-toggle'))
 
     await user.click(screen.getByRole('button', { name: /ignorer akthar/i }))
@@ -104,7 +85,7 @@ describe('ContextSuggestionsPanel', () => {
 
   it('clic "Accepter tout" pour un groupe → acceptAllSuggestionsByType appelé', async () => {
     const user = userEvent.setup()
-    render(<ContextSuggestionsPanel />)
+    render(<ContextSuggestionsPanel source={source} />)
     await user.click(screen.getByTestId('context-suggestions-panel-toggle'))
 
     await user.click(screen.getByRole('button', { name: /accepter tout personnages/i }))
@@ -114,7 +95,7 @@ describe('ContextSuggestionsPanel', () => {
 
   it('clic "Ignorer tout" pour un groupe → ignoreAllSuggestionsByType appelé', async () => {
     const user = userEvent.setup()
-    render(<ContextSuggestionsPanel />)
+    render(<ContextSuggestionsPanel source={source} />)
     await user.click(screen.getByTestId('context-suggestions-panel-toggle'))
 
     await user.click(screen.getByRole('button', { name: /ignorer tout personnages/i }))
@@ -124,7 +105,7 @@ describe('ContextSuggestionsPanel', () => {
 
   it('second clic sur le header → replie le panneau', async () => {
     const user = userEvent.setup()
-    render(<ContextSuggestionsPanel />)
+    render(<ContextSuggestionsPanel source={source} />)
     await user.click(screen.getByTestId('context-suggestions-panel-toggle'))
     expect(screen.getByText(/akthar/i)).toBeInTheDocument()
 

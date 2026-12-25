@@ -1,7 +1,7 @@
 /**
  * Feuille des raccourcis (story 20.14, board `Gestes` 05) : générée depuis `GENERAL_SHORTCUTS`,
- * champ « Chercher un raccourci » (casse et accents ignorés), groupes par contexte. Partagée par
- * l'aide « ? » de la scène et la fenêtre CTRL+/ de `/`.
+ * champ « Chercher un raccourci » (casse et accents ignorés), groupes par contexte. Montrée par
+ * l'aide « ? » de la scène.
  */
 import { useId, useMemo, useState } from 'react'
 import { getAllShortcuts } from '../../hooks/useKeyboardShortcuts'

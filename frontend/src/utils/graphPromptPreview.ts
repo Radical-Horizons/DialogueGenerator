@@ -1,9 +1,10 @@
 import type { Node } from 'reactflow'
-import type { Choice } from '../schemas/nodeEditorSchema'
 import type { NodePromptResponse } from '../types/graph'
 import { getParentChoiceForTestNode } from './testNodeSync'
 import {
+  buildAncestorPathSteps,
   buildEnrichedGenerationPrompt,
+  formatGenerationPrompt,
   serializeDialogueNodesForApi,
 } from './dialoguePathContext'
 
@@ -15,67 +16,38 @@ function textValue(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-function buildPromptFromGraph(
-  nodes: Node[],
-  parentNode: Node,
-  choiceText?: string,
-): string {
-  const snapshots = serializeDialogueNodesForApi(nodes)
-  return buildEnrichedGenerationPrompt({
-    nodes: snapshots,
-    parentNodeId: parentNode.id,
-    parentSpeaker: textValue(parentNode.data?.speaker) || 'PNJ',
-    parentLine: textValue(parentNode.data?.line),
-    userInstructions: DEFAULT_INSTRUCTIONS,
-    choiceText,
-  })
+function reconstructed(raw_prompt: string, message: string): NodePromptResponse {
+  return { raw_prompt, prompt_tokens: null, completion_tokens: null, timestamp: null, is_historical: false, message }
 }
 
-export function reconstructNodePromptFromGraph(nodeId: string, nodes: Node[]): NodePromptResponse | null {
+/**
+ * Prompt d'une réplique refait depuis le graphe ouvert : le chemin qui y mène et la consigne. Ni
+ * fiches, ni règles : ce n'est jamais le texte envoyé, l'appelant doit le dire. `null` sans la réplique.
+ */
+export function reconstructNodePromptFromGraph(
+  nodeId: string,
+  nodes: Node[],
+  instructions: string = DEFAULT_INSTRUCTIONS,
+): NodePromptResponse | null {
+  const snapshots = serializeDialogueNodesForApi(nodes)
   const testParent = getParentChoiceForTestNode(nodeId, nodes)
   if (testParent) {
-    return {
-      raw_prompt: buildPromptFromGraph(
-        nodes,
-        testParent.dialogueNode,
-        testParent.choice.text || '',
-      ),
-      prompt_tokens: null,
-      completion_tokens: null,
-      timestamp: null,
-      is_historical: false,
-      message: 'Prompt reconstruit depuis le graphe courant (nœud de test)',
-    }
+    const parent = testParent.dialogueNode
+    return reconstructed(
+      buildEnrichedGenerationPrompt({
+        nodes: snapshots,
+        parentNodeId: parent.id,
+        parentSpeaker: textValue(parent.data?.speaker) || 'PNJ',
+        parentLine: textValue(parent.data?.line),
+        userInstructions: instructions,
+        choiceText: testParent.choice.text || '',
+      }),
+      'Prompt reconstruit depuis le graphe courant (nœud de test)',
+    )
   }
 
-  const node = nodes.find((n) => n.id === nodeId)
-  if (!node) return null
-
-  for (const candidateParent of nodes) {
-    const choices = (candidateParent.data?.choices as Choice[] | undefined) ?? []
-    const choice = choices.find((c) => c.targetNode === nodeId)
-    if (choice) {
-      return {
-        raw_prompt: buildPromptFromGraph(
-          nodes,
-          candidateParent,
-          choice.text || '',
-        ),
-        prompt_tokens: null,
-        completion_tokens: null,
-        timestamp: null,
-        is_historical: false,
-        message: 'Prompt reconstruit depuis le graphe courant',
-      }
-    }
-  }
-
-  return {
-    raw_prompt: buildPromptFromGraph(nodes, node),
-    prompt_tokens: null,
-    completion_tokens: null,
-    timestamp: null,
-    is_historical: false,
-    message: 'Prompt reconstruit depuis le nœud courant',
-  }
+  const steps = buildAncestorPathSteps(snapshots, nodeId)
+  if (steps.length === 0) return null
+  // Dernière étape : la réplique elle-même, que le prompt demandait d'écrire.
+  return reconstructed(formatGenerationPrompt(steps.slice(0, -1), instructions), 'Prompt reconstruit depuis le graphe courant')
 }

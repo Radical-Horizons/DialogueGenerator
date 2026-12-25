@@ -1,5 +1,5 @@
 /**
- * Palette de commandes avec recherche globale (Ctrl+K ou /).
+ * Palette de commandes avec recherche globale (Ctrl+K).
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -19,9 +19,9 @@ import { listItemSelectionStyle } from '../../theme/selectionTokens'
 import { filterCommandPaletteItems, type CommandPaletteItem } from '../../hooks/useCommandPalette'
 import * as contextAPI from '../../api/context'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
+import { fichesHref } from '../fiches/gddFichesModel'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
-import { useContextStore } from '../../store/contextStore'
 import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
 import { buildSceneHref } from '../scene/shell/sceneRoute'
 import { scrollBehavior } from '../../utils/appearance'
@@ -51,7 +51,6 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const isGuest = useAuthStore(selectIsGuest)
-  const { selections, toggleCharacter, toggleLocation, toggleItem } = useContextStore()
 
   // Charger les données au montage ou quand la palette s'ouvre
   useEffect(() => {
@@ -97,65 +96,31 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
           })
         }
 
-        // Personnages
-        const allSelectedCharacters = [
-          ...(Array.isArray(selections.characters_full) ? selections.characters_full : []),
-          ...(Array.isArray(selections.characters_excerpt) ? selections.characters_excerpt : [])
-        ]
-        charactersRes.characters.forEach((char) => {
-          const isSelected = allSelectedCharacters.includes(char.name)
-          newItems.push({
-            id: `character:${char.name}`,
-            label: `${isSelected ? '✓ ' : ''}${char.name}`,
-            description: isSelected ? 'Personnage sélectionné (cliquer pour désélectionner)' : 'Personnage (cliquer pour sélectionner)',
-            category: 'character',
-            action: () => {
-              toggleCharacter(char.name)
-              onClose()
-            },
-            keywords: [char.name],
-          })
-        })
-
-        // Lieux
-        const allSelectedLocations = [
-          ...(Array.isArray(selections.locations_full) ? selections.locations_full : []),
-          ...(Array.isArray(selections.locations_excerpt) ? selections.locations_excerpt : [])
-        ]
-        locationsRes.locations.forEach((loc) => {
-          const isSelected = allSelectedLocations.includes(loc.name)
-          newItems.push({
-            id: `location:${loc.name}`,
-            label: `${isSelected ? '✓ ' : ''}${loc.name}`,
-            description: isSelected ? 'Lieu sélectionné (cliquer pour désélectionner)' : 'Lieu (cliquer pour sélectionner)',
-            category: 'location',
-            action: () => {
-              toggleLocation(loc.name)
-              onClose()
-            },
-            keywords: [loc.name],
-          })
-        })
-
-        // Objets
-        const allSelectedItems = [
-          ...(Array.isArray(selections.items_full) ? selections.items_full : []),
-          ...(Array.isArray(selections.items_excerpt) ? selections.items_excerpt : [])
-        ]
-        itemsRes.items.forEach((item) => {
-          const isSelected = allSelectedItems.includes(item.name)
-          newItems.push({
-            id: `item:${item.name}`,
-            label: `${isSelected ? '✓ ' : ''}${item.name}`,
-            description: isSelected ? 'Objet sélectionné (cliquer pour désélectionner)' : 'Objet (cliquer pour sélectionner)',
-            category: 'item',
-            action: () => {
-              toggleItem(item.name)
-              onClose()
-            },
-            keywords: [item.name],
-          })
-        })
+        // Personnages, lieux, objets : chacun ouvre sa fiche
+        const addFiches = (
+          category: 'character' | 'location' | 'item',
+          fichesCategory: string,
+          kind: string,
+          entries: Array<{ name: string; data?: Record<string, unknown> }>,
+        ) => {
+          for (const { name, data } of entries) {
+            const ficheId = data?.notion_page_id
+            newItems.push({
+              id: `${category}:${name}`,
+              label: name,
+              description: `${kind} : ouvrir sa fiche`,
+              category,
+              action: () => {
+                navigate(fichesHref(fichesCategory, typeof ficheId === 'string' ? ficheId : null))
+                onClose()
+              },
+              keywords: [name],
+            })
+          }
+        }
+        addFiches('character', 'personnages', 'Personnage', charactersRes.characters)
+        addFiches('location', 'lieux', 'Lieu', locationsRes.locations)
+        addFiches('item', 'objets', 'Objet', itemsRes.items)
 
         // Dialogues Unity
         dialoguesRes.dialogues.forEach((dialogue) => {
@@ -181,7 +146,7 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
     }
 
     loadData()
-  }, [isGuest, isOpen, navigate, onClose, selections, toggleCharacter, toggleLocation, toggleItem])
+  }, [isGuest, isOpen, navigate, onClose])
 
   // Filtrer les items
   const filteredItems = useMemo(() => {

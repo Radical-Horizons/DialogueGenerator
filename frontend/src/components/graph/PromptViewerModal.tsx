@@ -1,13 +1,21 @@
 /**
- * Modale "Voir le prompt" — affiche le prompt exact ou reconstruit envoyé au LLM (Story 1.14).
- * AC #1 : sections délimitées, syntaxe lisible ; AC #2 : Copier, tokens.
+ * Fenêtre « Voir le prompt » : prompt envoyé au modèle, ou reconstruit (le titre et le message le
+ * disent), par sections, avec Copier et les tokens. Cadre, ÉCHAP et piège à focus : `SceneDrawerModal`.
  */
-import { memo, useCallback, useState } from 'react'
-import { theme } from '../../theme'
-import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
-import { modalTypography } from '../../theme/responsiveChrome'
+import { memo, useCallback, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import type { NodePromptResponse } from '../../types/graph'
-import { redesignBackdrop } from '../../theme/redesignTokens'
+import {
+  redesignControl,
+  redesignFont,
+  redesignHairline,
+  redesignRadius,
+  redesignState,
+  redesignSurface,
+  redesignText,
+} from '../../theme/redesignTokens'
+import { monoCaps } from '../scene/shell/contextDrawerStyles'
+import { SceneDrawerModal } from '../scene/shell/SceneDrawerModal'
 
 export interface PromptViewerModalProps {
   isOpen: boolean
@@ -20,83 +28,57 @@ export interface PromptViewerModalProps {
   onClose: () => void
 }
 
-const modalStyle: React.CSSProperties = {
-  position: 'fixed',
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  backgroundColor: redesignBackdrop.a60,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 2000,
-}
-
-const panelStyle: React.CSSProperties = {
-  backgroundColor: theme.background.elevated,
-  padding: '1.5rem',
-  borderRadius: '8px',
-  minWidth: '420px',
-  width: 'min(90vw, 720px)',
-  maxHeight: '85vh',
-  overflow: 'auto',
-  border: `1px solid ${theme.border.primary}`,
-}
-
-const preStyle: React.CSSProperties = {
+const preStyle: CSSProperties = {
   margin: 0,
-  padding: '1rem',
-  backgroundColor: theme.background.secondary,
-  border: `1px solid ${theme.border.primary}`,
-  borderRadius: '4px',
-  fontSize: '0.75rem',
+  padding: '9px 14px',
+  background: redesignSurface.canvas,
+  border: `1px solid ${redesignHairline.standard}`,
+  borderRadius: redesignRadius.control,
+  fontFamily: redesignFont.mono,
+  fontSize: '12px',
   lineHeight: 1.5,
   whiteSpace: 'pre-wrap',
-  wordBreak: 'break-word',
-  overflow: 'auto',
-  maxHeight: '50vh',
-  color: theme.text.primary,
-  fontFamily: 'ui-monospace, monospace',
+  overflowWrap: 'anywhere',
+  color: redesignText.body,
 }
 
-function formatTimestamp(ts: string | null | undefined): string {
-  if (!ts) return '—'
-  try {
-    const d = new Date(ts)
-    return Number.isNaN(d.getTime()) ? ts : d.toLocaleString()
-  } catch {
-    return ts
-  }
+const noticeStyle = (color: string): CSSProperties => ({
+  margin: 0,
+  padding: '9px 14px',
+  border: `1px solid ${color}`,
+  borderRadius: redesignRadius.control,
+  color: redesignText.body,
+  fontSize: '13px',
+  lineHeight: 1.5,
+})
+
+function formatTimestamp(ts: string): string {
+  const date = new Date(ts)
+  return Number.isNaN(date.getTime()) ? ts : date.toLocaleString()
 }
 
-/** Découpe le prompt en sections pour affichage (AC #1 — sections délimitées). */
 const SECTION_MARKERS = [
+  "Historique du dialogue (du début jusqu'au nœud parent):",
   'Contexte précédent:',
+  'Réponse du joueur (choix à développer):',
   'Réponse du joueur:',
   'Instructions pour la suite:',
 ] as const
 
+/** Sections du prompt ; ce qui précède la première (fiches, règles) en fait une aussi. */
 function parsePromptSections(raw: string): Array<{ title: string; content: string }> {
-  const sections: Array<{ title: string; content: string }> = []
   const text = raw.trim()
-  type Pos = { index: number; label: string }
-  const positions: Pos[] = []
-  for (const label of SECTION_MARKERS) {
-    const idx = text.indexOf(label)
-    if (idx !== -1) positions.push({ index: idx, label })
-  }
-  positions.sort((a, b) => a.index - b.index)
-  for (let i = 0; i < positions.length; i++) {
-    const start = positions[i].index
-    const end = i + 1 < positions.length ? positions[i + 1].index : text.length
-    const block = text.slice(start, end)
-    const colon = block.indexOf(':')
-    const content = (colon >= 0 ? block.slice(colon + 1) : block).trim()
-    if (content) sections.push({ title: positions[i].label.replace(/:$/, ''), content })
-  }
-  if (sections.length === 0) return [{ title: 'Prompt', content: text || raw }]
-  return sections
+  const marks = SECTION_MARKERS.map((label) => ({ label, index: text.indexOf(label) }))
+    .filter(({ index }) => index !== -1)
+    .sort((a, b) => a.index - b.index)
+  if (marks.length === 0) return [{ title: 'Prompt', content: text }]
+  const sections = marks.map(({ label, index }, i) => ({
+    title: label.replace(/:$/, ''),
+    content: text.slice(index + label.length, marks[i + 1]?.index).trim(),
+  }))
+  return [{ title: 'Début du prompt', content: text.slice(0, marks[0].index).trim() }, ...sections].filter(
+    ({ content }) => content,
+  )
 }
 
 export const PromptViewerModal = memo(function PromptViewerModal({
@@ -106,8 +88,6 @@ export const PromptViewerModal = memo(function PromptViewerModal({
   isLoading = false,
   onClose,
 }: PromptViewerModalProps) {
-  const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
-  const typo = isNarrow ? modalTypography.narrow : modalTypography.comfortable
   const [copied, setCopied] = useState(false)
 
   const handleCopy = useCallback(async () => {
@@ -121,170 +101,69 @@ export const PromptViewerModal = memo(function PromptViewerModal({
     }
   }, [data?.raw_prompt])
 
-  const handleBackdropClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) onClose()
-  }
-
   if (!isOpen) return null
 
+  const title = !data ? 'PROMPT DE LA RÉPLIQUE' : data.is_historical ? 'PROMPT ENVOYÉ AU MODÈLE' : 'PROMPT RECONSTRUIT'
   const totalTokens =
-    data?.prompt_tokens != null && data?.completion_tokens != null
-      ? data.prompt_tokens + data.completion_tokens
-      : null
+    data?.prompt_tokens != null && data?.completion_tokens != null ? data.prompt_tokens + data.completion_tokens : null
+  const meta = data
+    ? [
+        data.prompt_tokens != null || data.completion_tokens != null
+          ? `Tokens : prompt ${data.prompt_tokens ?? '—'} · completion ${data.completion_tokens ?? '—'}`
+          : null,
+        totalTokens != null ? `total ${totalTokens}` : null,
+        data.timestamp ? formatTimestamp(data.timestamp) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
 
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="prompt-viewer-modal-title"
-      style={modalStyle}
-      onClick={handleBackdropClick}
-    >
-      <div
-        ref={panelRef}
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          ...panelStyle,
-          padding: isNarrow ? '0.9rem' : panelStyle.padding,
-          minWidth: isNarrow ? 'unset' : panelStyle.minWidth,
-        }}
-      >
-        <h3
-          id="prompt-viewer-modal-title"
-          style={{
-            marginTop: 0,
-            marginBottom: '1rem',
-            color: theme.text.primary,
-            fontSize: `${typo.titleFontRem}rem`,
-          }}
-        >
-          Prompt envoyé au LLM
-        </h3>
-
-        {isLoading && (
-          <p style={{ color: theme.text.secondary, marginBottom: '1rem', fontSize: `${typo.bodyFontRem}rem` }}>
-            Chargement…
-          </p>
-        )}
-
+  return createPortal(
+    <SceneDrawerModal title={title} onClose={onClose} testId="prompt-viewer">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {isLoading && <p style={{ margin: 0, fontSize: '13px', color: redesignText.secondary }}>Chargement…</p>}
         {error && (
-          <p
-            role="alert"
-            style={{
-              marginBottom: '1rem',
-              padding: '0.5rem 0.75rem',
-              backgroundColor: theme.state.error.background,
-              border: `1px solid ${theme.state.error.color}`,
-              borderRadius: '4px',
-              color: theme.text.primary,
-              fontSize: `${typo.bodyFontRem}rem`,
-            }}
-          >
+          <p role="alert" style={noticeStyle(redesignState.error)}>
             {error}
           </p>
         )}
-
         {data?.message && !error && (
-          <p
-            role="status"
-            style={{
-              marginBottom: '1rem',
-              padding: '0.5rem 0.75rem',
-              backgroundColor: theme.state.warning.background,
-              border: `1px solid ${theme.state.warning.color}`,
-              borderRadius: '4px',
-              color: theme.text.primary,
-              fontSize: `${typo.bodyFontRem}rem`,
-            }}
-          >
+          <p role="status" style={noticeStyle(redesignState.pendingLine)}>
             {data.message}
           </p>
         )}
-
         {data?.raw_prompt && !error && (
           <>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '0.5rem',
-                marginBottom: '0.5rem',
-                flexWrap: 'wrap',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: `${typo.smallFontRem}rem`,
-                  color: theme.text.secondary,
-                }}
-              >
-                Tokens : prompt {data.prompt_tokens ?? '—'} · completion{' '}
-                {data.completion_tokens ?? '—'}
-                {totalTokens != null && ` · total ${totalTokens}`}
-                {data.timestamp && ` · ${formatTimestamp(data.timestamp)}`}
-              </span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
+              <span style={{ fontFamily: redesignFont.mono, fontSize: '11px', color: redesignText.muted }}>{meta}</span>
               <button
                 type="button"
                 onClick={handleCopy}
                 style={{
-                  padding: '0.35rem 0.75rem',
-                  backgroundColor: theme.button.default.background,
-                  border: `1px solid ${theme.border.primary}`,
-                  borderRadius: '4px',
-                  color: theme.text.primary,
+                  height: 32,
+                  padding: '0 14px',
+                  border: `1px solid ${redesignControl.border}`,
+                  borderRadius: redesignRadius.control,
+                  background: 'transparent',
+                  color: redesignText.body,
+                  fontFamily: 'inherit',
+                  fontSize: '13px',
                   cursor: 'pointer',
-                  fontSize: `${typo.bodyFontRem}rem`,
                 }}
               >
                 {copied ? 'Copié' : 'Copier'}
               </button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {parsePromptSections(data.raw_prompt).map(({ title, content }) => (
-                <div key={title}>
-                  <div
-                    style={{
-                      fontSize: `${typo.captionFontRem}rem`,
-                      fontWeight: 600,
-                      color: theme.text.secondary,
-                      marginBottom: '0.25rem',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    {title}
-                  </div>
-                  <pre style={{ ...preStyle, fontSize: `${typo.smallFontRem}rem` }}>{content}</pre>
-                </div>
-              ))}
-            </div>
+            {parsePromptSections(data.raw_prompt).map(({ title: section, content }) => (
+              <div key={section} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <span style={{ ...monoCaps(10, '0.08em'), textTransform: 'uppercase', whiteSpace: 'normal' }}>{section}</span>
+                <pre style={preStyle}>{content}</pre>
+              </div>
+            ))}
           </>
         )}
-
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            marginTop: '1.25rem',
-          }}
-        >
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              padding: '0.5rem 1rem',
-              backgroundColor: theme.background.secondary,
-              border: `1px solid ${theme.border.primary}`,
-              borderRadius: '4px',
-              color: theme.text.primary,
-              cursor: 'pointer',
-            }}
-          >
-            Fermer
-          </button>
-        </div>
       </div>
-    </div>
+    </SceneDrawerModal>,
+    document.body,
   )
 })

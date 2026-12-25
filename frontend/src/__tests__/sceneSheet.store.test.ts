@@ -4,8 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
 import { useAuthStore } from '../store/authStore'
-import { useContextStore } from '../store/contextStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import { useLLMStore } from '../store/llmStore'
 import * as documentsAPI from '../api/documents'
 import * as graphAPI from '../api/graph'
@@ -23,7 +22,6 @@ vi.mock('../api/graph', () => ({
   regenerateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
-  loadGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   calculateLayout: vi.fn(),
 }))
@@ -88,7 +86,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   useGraphStore.getState().resetGraph()
   useAuthStore.setState(INITIAL_AUTH, true)
-  useGenerationStore.getState().setContextDroppingRulesOverlay(null)
+  useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
   vi.mocked(documentsAPI.getLayout).mockResolvedValue({
     layout: { nodes: { START: { x: 0, y: 0 } } },
     revision: 1,
@@ -402,21 +400,12 @@ describe('générations du dialogue ouvert', () => {
     expect(useGraphStore.getState().sceneDirty).toBe(false)
   })
 
-  it('scène A après B : colonne remplie par B, la suite dans A ne part qu’avec A', async () => {
+  it('scène A après B : la suite dans A ne part qu’avec A, quoi que passe l’appelant', async () => {
     await open('b', documentOf(['PNJ de B'], sheetOf('PNJ de B', 'Lieu de B', 'Brief de B')))
-    useContextStore.setState((state) => ({
-      selections: {
-        ...state.selections,
-        characters_full: ['PNJ de B', 'Fiche de B'],
-        locations_full: ['Lieu de B'],
-        scene_protagonists: { personnage_a: 'Uresaïr', personnage_b: 'PNJ de B' },
-        scene_location: { lieu: 'Lieu de B' },
-      },
-    }))
     await open('a', documentOf(['PNJ de A'], sheetOf('PNJ de A', 'Lieu de A', 'Brief de A')))
 
     await useGraphStore.getState().generateFromNode('START', 'Plus sec', {
-      context_selections: useContextStore.getState().selections,
+      context_selections: { characters_full: ['PNJ de B', 'Fiche de B'], locations_full: ['Lieu de B'] },
       npc_speaker_id: 'PNJ de B',
       player_character_id: 'Uresaïr',
     })

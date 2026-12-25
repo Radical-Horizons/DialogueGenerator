@@ -10,7 +10,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { generatedKey, useWriteSlotStore } from '../../store/writeSlotStore'
 import { useAuthStore } from '../../store/authStore'
-import { useContextStore } from '../../store/contextStore'
+import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import * as authorProfilesAPI from '../../api/authorProfiles'
@@ -83,7 +83,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   useAuthStore.setState(INITIAL_AUTH, true)
   useGraphStore.getState().resetGraph()
-  useContextStore.getState().clearSelections()
   useSceneProfileStore.setState({ voices: [], status: 'idle' })
   useSceneCatalogStore.setState({
     characters: [
@@ -95,7 +94,7 @@ beforeEach(() => {
     items: [{ name: 'Anneau de Vœu', data: { notion_page_id: 'page-anneau' } }],
     species: [],
     communities: [],
-    loadedRevision: useContextStore.getState().gddDataRevision,
+    loadedRevision: useGddRevisionStore.getState().revision,
   })
   vi.mocked(contextAPI.getCharacter).mockResolvedValue({
     name: GRISH,

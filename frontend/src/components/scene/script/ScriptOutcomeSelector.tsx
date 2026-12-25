@@ -1,7 +1,8 @@
-/** Sélecteur d'issue sous la réponse suivie qui porte un test (board `Main`) ; 44 px au téléphone. */
+/** Sélecteur d'issue sous la réponse suivie qui porte un test (board `Main`) ; 44 px au téléphone et au doigt. */
 import { redesignPalette, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { SCRIPT_OUTCOME_LABELS, type ScriptOutcome } from '../../../utils/scriptPath'
 import { monoText } from './scriptModel'
+import { useTouchDensity } from '../choiceRowGestures'
 import { useScenePhone } from '../shell/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
@@ -19,7 +20,9 @@ export function ScriptOutcomeSelector({
   outcome: ScriptOutcome
   onPick: (outcome: ScriptOutcome) => void
 }) {
-  const phone = useScenePhone()
+  const phoneWidth = useScenePhone()
+  const coarse = useTouchDensity()
+  const phone = phoneWidth || coarse
   return (
     <div
       role="group"

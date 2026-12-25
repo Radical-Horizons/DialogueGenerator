@@ -29,7 +29,7 @@ import { LineDiff, LineDiffLegend } from '../../shared/LineDiff'
 import { DrawerFrame, DrawerHeader } from '../discussion/discussionParts'
 import { focusSceneFallback } from '../focusSceneFallback'
 import { monoCaps } from '../shell/contextDrawerStyles'
-import { useModalDrawer } from '../shell/useModalDrawer'
+import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import {
   CHANGE_PART_LABELS,
   changesSinceLabel,

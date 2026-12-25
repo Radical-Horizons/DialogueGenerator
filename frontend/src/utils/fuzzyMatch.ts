@@ -2,12 +2,6 @@
  * Score de proximité fuzzy pour autocomplétion (insensible casse/accents).
  */
 
-export interface FuzzyScoredOption {
-  value: string
-  label: string
-  score: number
-}
-
 export function normalizeForSearch(text: string): string {
   return text
     .normalize('NFD')

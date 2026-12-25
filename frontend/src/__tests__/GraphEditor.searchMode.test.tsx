@@ -4,21 +4,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as dialogueLoader from '../hooks/useDialogueLoader'
 import * as graphToolbar from '../hooks/useGraphToolbar'
 import * as batchOps from '../hooks/useBatchOperations'
-import * as narrowHook from '../hooks/useNarrowInlineSize'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { makeMockGraphToolbar } from '../testFixtures/graphToolbar'
 import { useGraphStore } from '../store/graphStore'
 
 function mountGraphEditor() {
   vi.spyOn(dialogueLoader, 'useDialogueLoader').mockReturnValue({
-    selectedDialogue: null,
-    setSelectedDialogue: () => {},
     isLoadingDialogue: false,
     activeDialogueFilename: 'test.json',
-    activeDialogueTitle: 'Test',
     hasActiveDialogue: true,
-    handleSave: async () => {},
-    dialogueListRef: { current: null },
   })
 
   vi.spyOn(graphToolbar, 'useGraphToolbar').mockReturnValue(
@@ -32,22 +26,16 @@ function mountGraphEditor() {
     setShowValidationReportForSelection: () => {},
   })
 
-  // First call in GraphEditor: workspace measurement. Return "comfortable" (not narrow).
-  vi.spyOn(narrowHook, 'useNarrowInlineSize').mockReturnValue({
-    ref: () => {},
-    isNarrow: false,
-  })
-
   const qc = new QueryClient()
   render(
     <QueryClientProvider client={qc}>
-      <GraphEditor mode="embedded" />
+      <GraphEditor onShowGraphView={() => {}} />
     </QueryClientProvider>
   )
 }
 
-describe('GraphEditor - Search mode by container width', () => {
-  it('renders canvas overlay search bar only in comfortable', () => {
+describe('GraphEditor — éléments posés sur le graphe', () => {
+  it('« Rech. » ouvert : la barre de recherche s’affiche sur le canvas', () => {
     mountGraphEditor()
     expect(screen.getByRole('search')).toBeInTheDocument()
   })

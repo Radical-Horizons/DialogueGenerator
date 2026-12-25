@@ -2,8 +2,7 @@
  * Inventaire (story 20.27 lot C) : toute requête de génération du graphe (suite, test, lot,
  * régénération, estimation) prend ses réglages — règles du jeu, prompt système, nombre de
  * réponses, longueur maximale — dans `graphGenerationSettings`, qui lit Réglages › Modèles et
- * budget. Aucun fichier du graphe ne fige un mode de réponses ni ne lit les anciens contrôles de la
- * page Générer (retirée en 20.11 lot D). Même principe que l'inventaire du contexte (story 20.4).
+ * budget. Aucun fichier du graphe ne fige un mode de réponses.
  */
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -14,7 +13,6 @@ const SRC = resolve(process.cwd(), 'src')
 
 /** Fichiers qui construisent une requête de génération du graphe. */
 const GRAPH_REQUEST_FILES = [
-  'components/graph/NodeEditorPanel.tsx',
   'components/scene/slot/useWriteSlotEstimate.ts',
   'hooks/useSceneReplyEstimate.ts',
   'store/slices/generationSlice.ts',
@@ -29,10 +27,6 @@ const LOT_REQUEST_USERS = ['hooks/useBatchGenerateFromNodes.ts', 'store/sceneLot
 const GRAPH_REQUEST = /\bparent_node_content:|\bstartBatchGenerateFromNodesJob\(|\bgraphAPI\.(generateNode|regenerateNode)\(/
 const SHARED_SETTINGS = /\b(currentGraphGenerationSettings|graphGenerationSettings)\(/
 const FROZEN_CHOICES_MODE = /choices_mode:\s*['"](capped|free)['"]/
-/** Anciens contrôles de la page Générer, restés dans `generationStore` : la scène ne les lit pas. */
-const GENERATE_PAGE_SETTINGS =
-  /useGenerationStore[\s\S]{0,120}?\b(gameRules|systemPromptOverride|maxChoices|maxCompletionTokens)\b/
-
 /** Hors balayage : clients d'API et types, qui décrivent la requête sans la remplir. */
 const NOT_BUILDERS = /^(api|types)\//
 
@@ -59,10 +53,6 @@ describe('inventaire des réglages de génération du graphe', () => {
 
   it.each(GRAPH_REQUEST_FILES)('%s ne fige aucun mode de réponses', (file) => {
     expect(read(file)).not.toMatch(FROZEN_CHOICES_MODE)
-  })
-
-  it.each(GRAPH_REQUEST_FILES)('%s ne lit pas les réglages de la page Générer', (file) => {
-    expect(read(file)).not.toMatch(GENERATE_PAGE_SETTINGS)
   })
 
   it('tout fichier qui construit une requête du graphe est dans l’inventaire', () => {

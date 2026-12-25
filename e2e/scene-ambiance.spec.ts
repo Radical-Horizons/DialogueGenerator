@@ -260,7 +260,7 @@ test.describe('Ambiance de la scène', () => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/scene')
       const home = page.getByTestId('scene-home')
-      await expect(home).toBeVisible({ timeout: E2E_MS.dashboardList })
+      await expect(home).toBeVisible({ timeout: E2E_MS.sceneList })
       // Image du lieu déposée par l'API (PNG dessiné dans la page) : la couverture la reprend.
       const uploaded = await request.put(`${API_BASE}/api/v1/gdd-images/${placeId}`, {
         multipart: { file: { name: 'lieu.png', mimeType: 'image/png', buffer: await generatedPng(page) } },
@@ -274,11 +274,11 @@ test.describe('Ambiance de la scène', () => {
       await page.reload()
 
       await expect(home.getByRole('button', { name: 'COUVERTURES' })).toHaveAttribute('aria-pressed', 'true', {
-        timeout: E2E_MS.dashboardList,
+        timeout: E2E_MS.sceneList,
       })
       await home.getByTestId('scene-home-search').fill(fixtureId)
       const card = home.getByTestId('scene-home-row').filter({ hasText: fixtureId })
-      await expect(card).toHaveAttribute('data-view', 'couvertures', { timeout: E2E_MS.dashboardList })
+      await expect(card).toHaveAttribute('data-view', 'couvertures', { timeout: E2E_MS.sceneList })
       const cover = card.getByTestId('scene-cover')
       await expect(cover).toHaveAttribute('data-kind', 'illustration', { timeout: E2E_MS.ui })
       await expect(cover.getByTestId('scene-cover-illustration')).toHaveJSProperty('naturalWidth', 960)
@@ -292,7 +292,7 @@ test.describe('Ambiance de la scène', () => {
       await expect(page.getByTestId('scene-home').getByRole('button', { name: 'LISTE' })).toHaveAttribute(
         'aria-pressed',
         'true',
-        { timeout: E2E_MS.dashboardList },
+        { timeout: E2E_MS.sceneList },
       )
       await page.getByTestId('scene-home').getByRole('button', { name: 'COUVERTURES' }).click()
 

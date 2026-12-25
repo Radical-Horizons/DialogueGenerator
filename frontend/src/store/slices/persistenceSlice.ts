@@ -1,13 +1,12 @@
 /**
  * Slice persistance du store graphe.
- * Gère le chargement (loadDialogue, loadDialogueByDocumentId), la sauvegarde (saveDialogue)
+ * Gère le chargement (loadDialogueByDocumentId), la sauvegarde (saveDialogue)
  * et l'export Unity (exportToUnity).
  */
 import type { StateCreator } from 'zustand'
 import type { Node, Edge } from 'reactflow'
 import type { GraphState } from '../types/graphState'
 import type { SaveGraphResponse } from '../../types/graph'
-import * as graphAPI from '../../api/graph'
 import * as documentsAPI from '../../api/documents'
 import { documentToGraph, graphToDocument, buildLayoutFromNodes } from '../../utils/documentToGraph'
 import { calculateDagreLayout, getLayoutNodeHeight } from '../../utils/dagreLayout'
@@ -38,8 +37,6 @@ import {
 } from '../../utils/graphNodeLayout'
 import { useUiLayoutStore } from '../uiLayoutStore'
 import {
-  ensureValidNode,
-  normalizeChoiceHandleInEdges,
   normalizeTestBars,
   normalizeTestBarsAfterLayout,
   documentRequiresChoiceIdMigration,
@@ -57,7 +54,6 @@ import { useGraphViewStore } from '../graphViewStore'
 import {
   blockingDraftReport,
   extractValidationIssuesFromApiError,
-  inlineValidationToastMessage,
   type DocumentFieldError,
 } from '../../utils/documentValidationFieldErrors'
 import {
@@ -433,9 +429,8 @@ async function checkJournalRecovery(
 
 function applySaveFieldValidationErrors(
   get: () => GraphState,
-  set: (partial: Partial<GraphState>) => void,
   error: unknown,
-): { fieldErrors: DocumentFieldError[]; userMessage: string } {
+): { fieldErrors: DocumentFieldError[]; unmappedMessages: string[] } {
   const snap = get()
   const { fieldErrors, unmappedMessages } = extractValidationIssuesFromApiError(
     error,
@@ -452,14 +447,7 @@ function applySaveFieldValidationErrors(
   } else {
     get().clearDocumentFieldErrors()
   }
-  const userMessage =
-    fieldErrors.length > 0
-      ? inlineValidationToastMessage(fieldErrors.length)
-      : (unmappedMessages[0] ?? getErrorMessage(error))
-  if (fieldErrors.length > 0) {
-    set({ lastSaveError: null })
-  }
-  return { fieldErrors, userMessage }
+  return { fieldErrors, unmappedMessages }
 }
 
 function revisionConflictOf(error: unknown): number | null {
@@ -507,10 +495,8 @@ async function putOverwritingRevisionConflict<T>(
 
 export type PersistenceSlice = Pick<
   GraphState,
-  | 'loadDialogue'
   | 'loadDialogueByDocumentId'
   | 'loadDialogueFromRawJson'
-  | 'applyUnityDocumentNodes'
   | 'saveDialogue'
   | 'exportToUnity'
   | 'incrementLoadSeq'
@@ -551,85 +537,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
   set,
   get,
 ) => ({
-  loadDialogue: async (
-    jsonContent: string,
-    savedPositions?: Record<string, { x: number; y: number }>,
-    explicitFilename?: string,
-  ) => {
-    const loadSeq = get().activeLoadSeq
-    set({ isLoading: true })
-    try {
-      const response = await graphAPI.loadGraph({
-        json_content: jsonContent,
-      })
-
-      const filename = explicitFilename || response.metadata.filename
-
-      const nodes: Node[] = response.nodes.map((node) => {
-        const raw = ensureValidNode({
-          id: node.id,
-          type: node.type ?? 'dialogueNode',
-          position: node.position ?? { x: 0, y: 0 },
-          data: node.data,
-        })
-        const position = savedPositions?.[node.id] ?? raw.position
-        return {
-          ...raw,
-          position:
-            typeof position?.x === 'number' && typeof position?.y === 'number'
-              ? position
-              : raw.position,
-        }
-      })
-
-      let edges: Edge[] = response.edges.map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        type: edge.type || 'default',
-        label: edge.label,
-        data: edge.data,
-        ...(edge.sourceHandle && { sourceHandle: edge.sourceHandle }),
-      }))
-      edges = normalizeChoiceHandleInEdges(edges, nodes)
-
-      const normalized = normalizeGraphForLoad(
-        nodes,
-        edges,
-        get,
-        savedPositions ? { nodes: savedPositions } : undefined,
-      )
-      const document = graphToDocument(normalized.nodes, normalized.edges) as unknown as Record<
-        string,
-        unknown
-      >
-      const layout = buildLayoutFromNodes(normalized.nodes) as unknown as Record<string, unknown>
-
-      get().applyLoadResult({
-        nodes: normalized.nodes,
-        edges: normalized.edges,
-        document,
-        layout,
-        metadata: {
-          title: response.metadata.title,
-          node_count: normalized.nodes.length,
-          edge_count: normalized.edges.length,
-          filename,
-        },
-        documentId: filename ?? '',
-        documentRevision: 1,
-        layoutRevision: 1,
-        loadSeq,
-      })
-      get().normalizeEdgeColors({ skipMarkDirty: true })
-    } catch (error) {
-      if (get().activeLoadSeq !== loadSeq) return
-      console.error('Erreur lors du chargement du graphe:', error)
-      set({ isLoading: false })
-      throw error
-    }
-  },
-
   /** Charge depuis le JSON brut (frontend uniquement). Fallback 404 documents ou 422 missing_choice_id. */
   loadDialogueFromRawJson: async (jsonContent: string, documentId: string) => {
     const loadSeq = get().activeLoadSeq
@@ -697,47 +604,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       set({ isLoading: false })
       throw error
     }
-  },
-
-  applyUnityDocumentNodes: (unityNodes: unknown[]) => {
-    if (!Array.isArray(unityNodes)) return
-    const state = get()
-    const existingDoc =
-      state.document && typeof state.document === 'object' && !Array.isArray(state.document)
-        ? { ...(state.document as Record<string, unknown>) }
-        : { schemaVersion: '1.2.0' }
-    const doc: Record<string, unknown> = {
-      ...existingDoc,
-      schemaVersion: String(existingDoc.schemaVersion ?? '1.2.0'),
-      nodes: unityNodes,
-    }
-    const layoutPositions: Record<string, { x: number; y: number }> = {}
-    for (const node of state.nodes) {
-      if (
-        node?.id &&
-        node.position &&
-        typeof node.position.x === 'number' &&
-        typeof node.position.y === 'number'
-      ) {
-        layoutPositions[node.id] = { x: node.position.x, y: node.position.y }
-      }
-    }
-    const { nodes: projectedNodes, edges: projectedEdges } = documentToGraph(
-      doc,
-      Object.keys(layoutPositions).length > 0 ? { nodes: layoutPositions } : undefined,
-    )
-    const dialogueNodeCount = projectedNodes.filter((n) => n.type !== 'testNode').length
-    set({
-      nodes: projectedNodes,
-      edges: projectedEdges,
-      document: doc,
-      dialogueMetadata: {
-        ...state.dialogueMetadata,
-        node_count: dialogueNodeCount,
-        edge_count: projectedEdges.length,
-      },
-    })
-    get().markDirty()
   },
 
   loadDialogueByDocumentId: async (documentId: string) => {
@@ -1000,7 +866,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       lastSaveError: null,
       lastSavedAt: null,
       syncStatus: 'synced',
-      lastAckSeq: null,
       undoStack: [],
       redoStack: [],
       historyAnnouncement: null,
@@ -1205,9 +1070,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           lastSavedAt: Date.now(),
           syncStatus: 'synced',
         })
-        useGraphViewStore
-          .getState()
-          .notifyDocumentSaved({ documentId, revision: docRes.revision, source: 'graph' })
+        useGraphViewStore.getState().notifyDocumentSaved({ documentId, revision: docRes.revision })
         const validateAfterSave = async () => {
           try {
             await get().validateGraph()
@@ -1255,10 +1118,11 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
               : { layoutRevision: serverRevision },
           )
         }
-        const { fieldErrors, userMessage } = applySaveFieldValidationErrors(get, set, error)
+        const { fieldErrors, unmappedMessages } = applySaveFieldValidationErrors(get, error)
         set({
           isSaving: false,
-          lastSaveError: fieldErrors.length > 0 ? null : userMessage,
+          lastSaveError:
+            fieldErrors.length > 0 ? null : (unmappedMessages[0] ?? getErrorMessage(error)),
           syncStatus: isNetworkSaveError(error) ? 'offline' : 'error',
         })
         throw error

@@ -1054,6 +1054,30 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     expect(docNodes().find((n) => n.id === 'START')!.nextNode).toBeUndefined()
   })
 
+  it('« AUCUNE RÉPONSE » : « SUITE → » relie la suite, qui se lit aussitôt ; délier rend l’emplacement', async () => {
+    await loadDoc({ ...DOC, nodes: [{ id: 'START', speaker: 'Grish', line: 'Seul.' }, DOC.nodes[3]] })
+    renderScript()
+    const next = within(opening()).getByRole('button', { name: 'Suite de la réplique : à écrire' })
+    expect(next).toHaveTextContent('SUITE → À ÉCRIRE')
+    fireEvent.click(next)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'node-b' } })
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
+    expect(docNodes().find((n) => n.id === 'START')!.nextNode).toBe('node-b')
+    expect(blockIds()).toEqual(['START', 'node-b'])
+    fireEvent.click(screen.getByRole('button', { name: 'Délier la suite' }))
+    expect(docNodes().find((n) => n.id === 'START')!).not.toHaveProperty('nextNode')
+    expect(blockIds()).toEqual(['START'])
+    expect(within(opening()).getByRole('button', { name: 'Suite de la réplique : à écrire' })).toBeInTheDocument()
+  })
+
+  it('lecture seule : « AUCUNE RÉPONSE » sans bouton de suite', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
+    await loadDoc({ ...DOC, nodes: [{ id: 'START', speaker: 'Grish', line: 'Seul.' }] })
+    renderScript()
+    expect(within(opening()).getByText('AUCUNE RÉPONSE')).toBeInTheDocument()
+    expect(screen.queryByTestId('next-link')).toBeNull()
+  })
+
   it('invité : ni « + Réponse » ni suppression', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
     await loadDoc()
@@ -1561,6 +1585,7 @@ describe('ScriptView — options sur place (story 20.11 lot C)', () => {
     expect(within(generated()).queryByTestId('reply-options-counter')).toBeNull()
     expect(within(generated()).queryByTestId('reply-option-keep')).toBeNull()
     expect(within(generated()).queryByText('PROPOSITION')).toBeNull()
+    expect(within(generated()).queryByTestId('script-generated-cost')).toBeNull()
   })
 
   it('CTRL+Z après les options : la réplique et ses options disparaissent', async () => {

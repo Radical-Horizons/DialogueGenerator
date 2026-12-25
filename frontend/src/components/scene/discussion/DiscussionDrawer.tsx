@@ -17,7 +17,7 @@ import { LineDiff, LineDiffLegend } from '../../shared/LineDiff'
 import { lineDiffCounts } from '../../../utils/wordDiff'
 import { speakerColor } from '../script/scriptModel'
 import { monoCaps } from '../shell/contextDrawerStyles'
-import { useModalDrawer } from '../shell/useModalDrawer'
+import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import {
   DISCUSSION_DRAWER_ID,
   DISCUSSION_LABELS as L,

@@ -12,7 +12,7 @@ import {
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { toastManager } from '../components/shared/Toast'
 import { useGraphStore } from '../store/graphStore'
-import { useGenerationStore } from '../store/generationStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 
 vi.mock('../api/unityDialogues', () => ({
   getUnityDialogue: vi.fn(),
@@ -39,7 +39,7 @@ describe('useDialogueLoader — autosave fiable', () => {
   beforeEach(() => {
     toastMock.mockReset()
     useGraphStore.getState().resetGraph()
-    useGenerationStore.getState().clearTemplateSession()
+    useTemplateSessionStore.getState().clearTemplateSession()
   })
 
   afterEach(() => {

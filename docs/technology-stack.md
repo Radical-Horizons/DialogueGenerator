@@ -11,7 +11,6 @@
 | **Routing** | React Router | 6.20.0 | Navigation SPA |
 | **Data Fetching** | React Query (TanStack) | 5.90.12 | Gestion des requêtes API avec cache |
 | **Forms** | React Hook Form | 7.69.0 | Gestion de formulaires performante |
-| **Validation** | Zod | 4.2.1 | Validation de schémas TypeScript-first |
 | **HTTP Client** | Axios | 1.6.0 | Client HTTP pour appels API |
 | **Graph Visualization** | ReactFlow | 11.11.4 | Éditeur de graphes pour dialogues |
 | **Layout** | Dagre | 0.8.5 | Algorithmes de layout pour graphes |

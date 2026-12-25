@@ -64,7 +64,7 @@ syncTestNodeFromChoice() (pour cohérence)
 TestNode resynchronisé depuis choix
 ```
 
-**Quand** : Modification directe d'un TestNode via NodeEditorPanel
+**Quand** : `updateNode` sur un TestNode. Aucun écran ne modifie la barre elle-même : dans la scène, une issue se relie par `linkTestOutcome`
 
 ## Implémentation dans graphStore
 
@@ -156,7 +156,7 @@ CHOICE_FIELD_TO_HANDLE = {
 ### Exemple 1 : Modification d'un TestNode
 
 ```typescript
-// Utilisateur modifie le test dans NodeEditorPanel
+// La barre est modifiée dans le store
 updateNode('test-node-dialogue-1-choice-0', {
   data: {
     test: 'Force+Combat:10',

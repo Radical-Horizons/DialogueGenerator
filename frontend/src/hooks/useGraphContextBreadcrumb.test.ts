@@ -4,15 +4,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useGraphContextBreadcrumb } from './useGraphContextBreadcrumb'
-import { useContextStore } from '../store/contextStore'
 import { useGraphStore } from '../store/graphStore'
 
 describe('useGraphContextBreadcrumb', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useContextStore.setState((s) => ({
-      selections: { ...s.selections, characters_full: ['Personnage de la colonne'] },
-    }))
     useGraphStore.setState({
       dialogueMetadata: {
         title: 'Révision imprévue auprès de la seigneurie',
@@ -32,7 +28,7 @@ describe('useGraphContextBreadcrumb', () => {
     })
   })
 
-  it('montre le PNJ du dialogue, jamais les personnages de la colonne', () => {
+  it('montre le PNJ du dialogue', () => {
     const { result } = renderHook(() => useGraphContextBreadcrumb())
     expect(result.current.contextLabel).toBe('Avili')
     expect(result.current.dialogueLabel).toBe('Révision imprévue auprès de la seigneurie')

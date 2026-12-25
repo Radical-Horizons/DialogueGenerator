@@ -3,7 +3,7 @@
 **Dernière mise à jour :** 2026-08-23
 **Référence d'implémentation :** le code et les tests font foi (`services/owned_item_access.py`,
 `services/template_service.py`, `services/author_profile_service.py`, `api/routers/templates.py`,
-`api/routers/author_profiles.py`, `frontend/src/components/generation/PresetSelector.tsx`).
+`api/routers/author_profiles.py`, `frontend/src/components/generation/TemplateCatalog.tsx`).
 
 Ce guide décrit le comportement **livré**, qui correspond désormais à la cible de
 l'epic 6 (« Révision — 2026-08-21 : la visibilité devient un statut »).
@@ -150,35 +150,20 @@ Détail, obligations et pièges : `.claude/rules/guest_first_auth.md`.
 
 ## Ce que l'écran affiche
 
-La colonne de génération porte **trois onglets** — `BRIEF`, `FLAGS`, `TEMPLATES` — puis le
-contenu de l'onglet, puis un **tiroir replié** de réglages (`GenerationSettingsDrawer` :
-modèle, profil d'auteur, règles du jeu, prompt système).
+L'écran Profils d'auteur (`TemplateCatalog.tsx`) affiche **une seule liste** de templates, groupée
+par catégorie, avec une pastille de statut par ligne et un filtre `Statut` / `Nom` / `Catégorie` /
+`Contexte`. Aucune section : un statut est une propriété d'un élément, pas un découpage d'écran.
 
-Invariant : **on ne doit jamais perdre la surface d'écriture.** Ouvrir le tiroir n'escamote pas
-le brief ; un onglet ramène toujours à quelque chose d'éditable. C'est la régression qui a
-motivé cette structure — les réglages étaient des onglets à égalité avec le brief, et les
-ouvrir effaçait la zone de saisie.
-
-L'onglet `TEMPLATES` (`PresetSelector.tsx`) affiche **une seule liste**, groupée par
-catégorie, avec une pastille de statut par ligne et un filtre `Statut` / `Nom` /
-`Catégorie` / `Contexte`. Aucune section : un statut est une propriété d'un élément, pas
-un découpage d'écran.
-
-Enregistrer un template se fait **depuis l'onglet Brief** (`BriefTemplateSaver`), sous la
-zone de saisie : c'est le brief qui est capturé, et le bouton le dit.
-
-La **fiche de scène** du graphe en est la seconde porte (`SceneSheetMenu`, story 20.4) :
+Un template naît et s'applique dans la **fiche de scène** (`SceneSheetMenu`, story 20.4) :
 « Enregistrer comme template » garde distribution, lieu, brief et fiches liées (ni tons ni
-profil), sous la forme que cet onglet recharge ; « Appliquer un template… » remplace ces
+profil) ; « Appliquer un template… » remplace ces
 quatre champs de la scène ouverte et ignore les réglages de modèle. À l'enregistrement, le
 serveur retire de `characters` et `locations` les noms absents du GDD : un personnage libre
 n'est donc plus dans la distribution. Un lieu libre est aussi porté par `subLocation`, d'où la
-fiche le reprend tel quel ; la page Générer, elle, le signale comme référence obsolète avant de
-charger, puis l'ignore. Conversion : `frontend/src/utils/sceneTemplate.ts`.
+fiche le reprend tel quel. Conversion : `frontend/src/utils/sceneTemplate.ts`.
 
-Le profil d'auteur vit dans le tiroir (`AuthorProfilePanel`). Sa **valeur active** — le texte
-envoyé au LLM — reste en `localStorage` : ce n'est pas un objet, c'est l'état d'un champ, au
-même titre que le brief en cours de frappe. Seuls les profils **nommés** sont des objets serveur.
+Le profil d'auteur se choisit dans la fiche de scène, qui n'enregistre que son identifiant ; son texte
+est relu avant chaque génération (`sceneProfileStore`).
 
 ### L'écran Profils d'auteur (story 20.27 lot B)
 
@@ -192,15 +177,18 @@ même titre que le brief en cours de frappe. Seuls les profils **nommés** sont 
   clic, Supprimer après confirmation ; un nom vide est dit en place, sans envoi. Une voix fournie
   se lit et se duplique (copie privée). Après chaque écriture, `sceneProfileStore.load()` : le
   sélecteur de la fiche de scène voit la voix aussitôt.
-- **Templates** : `PresetSelector mode="manage"` — filtres, statut, suppression confirmée,
+- **Templates** : `TemplateCatalog` — filtres, statut, suppression confirmée,
   Suggestions (lecture, sans « Charger »), A/B, édition ; ni application, ni création (un template
   naît de la fiche de scène), ni « Remplacer par la config actuelle ».
+- **Essai A/B** : chaque arbre se lit dans la fenêtre (« Lire l'arbre » : un chemin, un clic sur une
+  réponse le suit) ; « Garder comme scène » en crée une vraie scène, titrée du nom du template, et
+  l'ouvre. Rien n'est chargé dans le graphe ouvert.
 - **Éditeur de template** (`TemplateEditorModal`, aussi sur la page Générer) : il s'enregistre
   seul — nom, description, catégorie, icône et instructions à 800 ms et au blur ; configuration,
   règles et Restaurer au changement. Plus de bouton Enregistrer ni Annuler : « Fermer » envoie ce
   qui reste. État mono dans la fenêtre (« ENREGISTRÉ · HH:MM »).
-- **Invité** : listes et textes lisibles, aucun champ ni bouton d'écriture, pas de « Lancer » A/B ;
-  barre d'état « LECTURE SEULE · INVITÉ ».
+- **Invité** : listes et textes lisibles, aucun champ ni bouton d'écriture, ni « Lancer » ni
+  « Garder comme scène » dans l'essai A/B ; barre d'état « LECTURE SEULE · INVITÉ ».
 
 ### Migration depuis le navigateur
 
@@ -253,6 +241,5 @@ marketplace, erreurs non typées dans les deux routeurs.
 | Écran Profils d'auteur, éditeur de voix | `frontend/src/components/profiles/*.test.tsx`, `e2e/author-profiles.spec.ts` |
 | Éditeur de template qui s'enregistre seul | `frontend/src/__tests__/TemplateEditorModal.test.tsx` |
 
-La page Générer et ses tests (`GenerationPanel.integration.test.tsx` compris) sont retirés en 20.11 lot D :
-flux SSE et reprise de l'emplacement à écrire sont couverts par `frontend/src/store/writeSlotStore*.test.ts` et
+Flux SSE et reprise de l'emplacement à écrire sont couverts par `frontend/src/store/writeSlotStore*.test.ts` et
 `e2e/write-slot-streaming.spec.ts`, l'application d'un template à la scène par `e2e/templates-apply.spec.ts`.

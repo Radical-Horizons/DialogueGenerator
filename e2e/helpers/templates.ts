@@ -1,5 +1,5 @@
 /**
- * Aides communes aux specs `templates-*` (story 20.11 lot D : la page Générer n'existe plus).
+ * Aides communes aux specs `templates-*`.
  *
  * Les templates se gèrent dans Profils › Templates (`/profils?section=templates`) et
  * s'appliquent / s'enregistrent depuis le menu « fiche de scène ▾ » d'une scène.
@@ -106,7 +106,7 @@ export async function deleteTemplateViaApi(request: APIRequestContext, id: strin
   if (id) await request.delete(`${API_BASE}/api/v1/templates/${id}`).catch(() => {})
 }
 
-/** Profils › Templates : le catalogue de `PresetSelector` en mode gestion. */
+/** Profils › Templates : le catalogue de templates. */
 export async function openTemplatesSection(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/profils?section=templates')

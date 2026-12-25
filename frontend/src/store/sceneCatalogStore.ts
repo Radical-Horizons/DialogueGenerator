@@ -1,15 +1,15 @@
 /**
  * Catalogue GDD lu par la fiche de scène : les cinq catégories qu'une mention peut citer,
  * réduites à ce qui les identifie (`Nom`, `notion_page_id`, `values.Alias`) ; la fiche entière
- * se demande à l'ouverture de son aperçu. Distinct du panneau de contexte : la fiche et les
- * générations ne lisent pas ses sélections.
+ * se demande à l'ouverture de son aperçu. À part, les catégories narratives, lues seulement
+ * quand l'auteur ajoute une fiche.
  */
 import { create } from 'zustand'
 import * as contextAPI from '../api/context'
 import type { GddCatalogEntry } from '../utils/gddEntityNames'
-import type { MentionCategory } from '../utils/sceneSheet'
+import { NARRATIVE_CATEGORIES, type MentionCategory, type NarrativeCategory } from '../utils/sceneSheet'
 
-interface SceneCatalogState {
+interface SceneCatalogState extends Record<NarrativeCategory, GddCatalogEntry[]> {
   characters: GddCatalogEntry[]
   places: GddCatalogEntry[]
   items: GddCatalogEntry[]
@@ -18,9 +18,13 @@ interface SceneCatalogState {
   /** Révision GDD chargée ; `null` tant qu'aucun chargement complet n'a réussi. */
   loadedRevision: number | null
   load: (revision: number) => Promise<void>
+  /** Révision GDD des structures, chapitres et scènes ; `null` tant qu'ils n'ont pas été lus. */
+  narrativeRevision: number | null
+  loadNarrative: (revision: number) => Promise<void>
 }
 
 let inFlightRevision: number | null = null
+let inFlightNarrativeRevision: number | null = null
 
 const INDEX = { fields: 'index' } as const
 
@@ -51,6 +55,23 @@ export const useSceneCatalogStore = create<SceneCatalogState>((set, get) => ({
       console.warn('[SceneSheet] Catalogue GDD incomplet:', failure.reason)
     } else {
       set({ loadedRevision: revision })
+    }
+  },
+  narrative_structures: [],
+  chapters: [],
+  scenes: [],
+  narrativeRevision: null,
+  loadNarrative: async (revision) => {
+    if (get().narrativeRevision === revision || inFlightNarrativeRevision === revision) return
+    inFlightNarrativeRevision = revision
+    try {
+      const { items } = await contextAPI.listNarrativeContexts()
+      const lists = NARRATIVE_CATEGORIES.map((category) => [category, items.filter((item) => item.category === category)])
+      set({ ...Object.fromEntries(lists), narrativeRevision: revision })
+    } catch (error) {
+      console.warn('[SceneSheet] Structures, chapitres et scènes du GDD illisibles:', error)
+    } finally {
+      inFlightNarrativeRevision = null
     }
   },
 }))

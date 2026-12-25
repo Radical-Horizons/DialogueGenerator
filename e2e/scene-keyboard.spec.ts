@@ -326,7 +326,6 @@ test.describe('Graphe de la scène — clavier (story 18.9)', () => {
     expect(createdBox.x + createdBox.width).toBeLessThanOrEqual(pane.x + pane.width)
     expect(createdBox.y + createdBox.height).toBeLessThanOrEqual(pane.y + pane.height)
     expect(await selectedIds(page)).toEqual([createdId])
-    await expect(page.getByTestId('graph-inspector-node-editor')).toHaveCount(0)
     await expect
       .poll(
         async () => {

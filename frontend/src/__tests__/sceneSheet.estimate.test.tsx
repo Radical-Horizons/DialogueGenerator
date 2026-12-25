@@ -1,24 +1,20 @@
 /**
- * Les estimations de coût mesurent la requête de la fiche de scène (story 20.4).
+ * L'estimation d'un emplacement à écrire mesure la requête de la fiche de scène (story 20.4).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, renderHook } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import type { Node } from 'reactflow'
-import { ReactFlowProvider } from 'reactflow'
 import { useWriteSlotEstimate } from '../components/scene/slot/useWriteSlotEstimate'
-import { NodeEditorPanel } from '../components/graph/NodeEditorPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useContextStore } from '../store/contextStore'
 import { useSceneProfileStore } from '../store/sceneProfileStore'
 
 const captured = vi.hoisted(() => ({
-  editor: null as Record<string, unknown> | null,
+  request: null as Record<string, unknown> | null,
 }))
 
 vi.mock('../hooks/useEstimation', () => ({
   useEstimation: (input: { request: Record<string, unknown> }) => {
-    // L’estimation de lot reste nulle tant que le nœud n’offre pas « tous les choix ».
-    if (input.request) captured.editor = input.request
+    captured.request = input.request
     return {
       result: null,
       state: 'idle',
@@ -29,17 +25,11 @@ vi.mock('../hooks/useEstimation', () => ({
     }
   },
 }))
-vi.mock('../hooks/useCostGovernance', () => ({
-  useCostGovernance: () => ({ checkBudget: vi.fn(), isBlocked: false }),
-}))
 vi.mock('../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn().mockResolvedValue([]),
   listPrebuiltAuthorProfilesApi: vi.fn().mockResolvedValue([
     { id: 'sobre', name: 'Sobre', description: '', content: 'Sois sobre.' },
   ]),
-}))
-vi.mock('../api/config', () => ({
-  listLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),
 }))
 
 const node: Node = {
@@ -65,7 +55,7 @@ const SHEET_REQUEST = {
 }
 
 beforeEach(() => {
-  captured.editor = null
+  captured.request = null
   useGraphStore.getState().resetGraph()
   useSceneProfileStore.setState({
     voices: [
@@ -73,9 +63,6 @@ beforeEach(() => {
     ],
     status: 'ready',
   })
-  useContextStore.setState((state) => ({
-    selections: { ...state.selections, characters_full: ['Personnage de la colonne'] },
-  }))
   useGraphStore.setState({
     nodes: [node],
     selectedNodeId: 'START',
@@ -91,24 +78,13 @@ beforeEach(() => {
   })
 })
 
-describe('estimations : la fiche de scène, jamais la colonne', () => {
-  it('emplacement à écrire (20.11 lot D)', () => {
+describe('estimation : la fiche de scène', () => {
+  it('emplacement à écrire', () => {
     renderHook(() =>
       useWriteSlotEstimate({ parentNodeId: 'START', choiceIndex: null, outcome: null, speaker: 'PNJ de la fiche' }, '', true),
     )
 
-    expect(captured.editor).toMatchObject(SHEET_REQUEST)
-    expect(JSON.stringify(captured.editor)).not.toContain('Personnage de la colonne')
-  })
-
-  it('panneau d’édition du nœud', () => {
-    render(
-      <ReactFlowProvider>
-        <NodeEditorPanel />
-      </ReactFlowProvider>,
-    )
-
-    expect(captured.editor).toMatchObject(SHEET_REQUEST)
-    expect(JSON.stringify(captured.editor)).not.toContain('Personnage de la colonne')
+    expect(captured.request).toMatchObject(SHEET_REQUEST)
+    expect(JSON.stringify(captured.request)).not.toContain('Personnage de la colonne')
   })
 })

@@ -4,7 +4,7 @@ paths:
   - "models/dialogue_structure/**"
   - "services/unity_dialogue_generation_service.py"
 ---
-- **Modèles Pydantic** (`models/dialogue_structure/unity_dialogue_node.py`) : Ne jamais exposer les champs techniques à l'IA. L'IA génère uniquement le contenu créatif (displayName, text, speaker, line, test, traitRequirements, condition, etc.).
+- **Modèles Pydantic** (`models/dialogue_structure/unity_dialogue_node.py`) : Ne jamais exposer les champs techniques à l'IA. L'IA génère uniquement le contenu créatif (displayName, text, speaker, line, test, traitRequirements, etc.). `choice.condition` (ancien format libre) n’est plus demandé au modèle : la scène ne sait que le lire et le retirer.
 - **displayName** : champ créatif obligatoire côté produit ; le LLM doit le fournir. `enrich_with_ids()` / `resolve_generated_display_name()` complètent en secours (title → première ligne de `line` → id).
 - **title = libellé de l'IA** (story 18.7) : `enrich_with_ids()` écrit aussi le `displayName` rendu par l'IA (3 à 5 mots, de quoi parle la réplique) dans `title`, que la scène affiche et que l'auteur corrige. Sans libellé (absent ou blanc), pas de clé `title` : jamais de repli (titre du dialogue, première phrase, « Échec critique »). Une issue de test garde donc `displayName` = l'issue et `title` = son sujet. Suite, issues, lot, régénération et page « Générer » passent tous par là, sans appel LLM de plus.
 - **Champs techniques exclus** : `targetNode`, `nextNode`, `successNode`, `failureNode`, `testSuccessNode`, `testFailureNode` ne doivent PAS être dans les modèles Pydantic exposés à l'IA.

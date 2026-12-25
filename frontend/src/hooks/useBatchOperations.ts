@@ -7,7 +7,7 @@ import { useState, useCallback } from 'react'
 import { useGraphStore } from '../store/graphStore'
 import { getErrorMessage } from '../types/errors'
 import { removeNodesWithUndoToast } from './useNodeRemovalToast'
-import type { UseToastFn } from '../components/shared'
+import type { UseToastFn } from '../store/toastStore'
 
 interface BatchOperationOptions {
   variant?: 'success' | 'warning'

@@ -70,9 +70,6 @@ export const REASONING_EFFORT_MODELS = [
   MODEL_NAMES.GPT_6_LUNA,
 ] as const
 
-/** Modèles à raisonnement complet (effort none … max selon le modèle). */
-export const FULL_REASONING_EFFORT_MODELS = REASONING_EFFORT_MODELS
-
 /** `reasoning.effort = none` refusé (fiches GPT-6.2) : le niveau « Aucun » n'est pas proposé. */
 export const MODELS_WITHOUT_REASONING_NONE: readonly string[] = [
   MODEL_NAMES.GPT_6_2_SOL,
@@ -101,13 +98,6 @@ export function reasoningEffortOptionsFor(model: string): ReadonlyArray<(typeof 
     : REASONING_EFFORT_OPTIONS
 }
 
-/** Libellé compact d'un niveau de raisonnement (résumés, pastille). */
-export const REASONING_EFFORT_SHORT_LABELS: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(REASONING_EFFORT_OPTIONS.map((o) => [o.value, o.short])),
-  /** Ancien palier OpenAI, encore possible dans un draft ou un preset. */
-  minimal: 'minimal',
-}
-
 /**
  * Une ligne de description par modèle, pour le sélecteur compact.
  *
@@ -132,42 +122,6 @@ export const DEFAULT_MODEL = MODEL_NAMES.STANDARD
  * Cible tactile minimale (HIG / WCAG 2.5.5) — chrome shell & toolbar graphe (Story 17.2 FR119).
  */
 export const TOUCH_TARGET_MIN_PX = 44
-
-/**
- * Limites pour les tokens de contexte.
- * 
- * Ces valeurs doivent correspondre à celles définies dans constants.py (Defaults.MAX_CONTEXT_TOKENS, Defaults.MIN_CONTEXT_TOKENS)
- */
-export const CONTEXT_TOKENS_LIMITS = {
-  /** Minimum autorisé (aligné API max_context_tokens et budget contexte FR20 — plancher sérieux LLM) */
-  MIN: 10000,
-  /** Maximum autorisé pour le slider et l'API (300K) */
-  MAX: 300000,
-  /** Pas du slider */
-  STEP: 1000,
-  /** Valeur par défaut (150K) */
-  DEFAULT: 150000,
-} as const
-
-/** Optimisation auto du contexte (FR21) — POST /api/v1/context/optimize. */
-export const CONTEXT_OPTIMIZE_API_ENABLED = true
-
-/**
- * Limites pour les tokens de completion (génération).
- */
-/** Plafond API ``max_completion_tokens`` — aligner ``constants.py`` ``Defaults.MAX_COMPLETION_TOKENS``. */
-export const API_MAX_COMPLETION_TOKENS = 128_000
-
-export const COMPLETION_TOKENS_LIMITS = {
-  /** Minimum autorisé (5K) */
-  MIN: 5000,
-  /** Maximum du slider UI (peut être < plafond API) */
-  MAX: 64000,
-  /** Pas du slider (5K) */
-  STEP: 5000,
-  /** Valeur par défaut (20K) */
-  DEFAULT: 20000,
-} as const
 
 /**
  * Timeouts pour les requêtes HTTP (en millisecondes).
@@ -202,3 +156,8 @@ export const API_TIMEOUTS = {
   /** Lookup tokens précompilés par fiche (cache disque). */
   PRECOMPUTED_ENTITY_TOKENS: 15000,
 } as const
+
+/** Cible tactile sous 1024 px (README § 11). */
+export const SCENE_TOUCH_TARGET_PX = 44
+/** Écart minimal entre deux cibles tactiles voisines (story 20.18 lot B, Epic 18.10). */
+export const SCENE_TOUCH_TARGET_GAP_PX = 8

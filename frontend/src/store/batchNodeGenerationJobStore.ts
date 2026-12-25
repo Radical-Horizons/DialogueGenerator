@@ -9,7 +9,7 @@ import {
   type BatchGenerateJobStatus,
   type BatchGenerateReport,
 } from '../api/batchNodeGeneration'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from './toastStore'
 import {
   MAX_TRANSIENT_POLL_FAILURES,
   TRANSIENT_POLL_DELAY_MS,

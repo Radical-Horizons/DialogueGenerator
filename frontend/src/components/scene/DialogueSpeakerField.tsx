@@ -1,7 +1,6 @@
 /**
  * Champ d'écriture du locuteur d'une réplique (story 18.7), dans l'en-tête de la carte et du bloc
- * de script : seul écrivain de `speaker` dans la scène, que `NodeEditorPanel` et
- * `UnityDialogueEditor` montrent en lecture (A14). Suggestions depuis la distribution de la fiche,
+ * de script : seul écrivain de `speaker` (A14). Suggestions depuis la distribution de la fiche,
  * figées à l'ouverture : une fiche déduite suit les locuteurs du graphe, donc la frappe elle-même.
  */
 import { memo, type CSSProperties } from 'react'

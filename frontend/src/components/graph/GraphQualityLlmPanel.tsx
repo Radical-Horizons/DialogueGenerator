@@ -27,9 +27,7 @@ export const QUALITY_GUEST_TEXT =
 const GUEST_NOTE_ID = 'graph-quality-llm-guest'
 
 interface GraphQualityLlmPanelProps {
-  /** `inspector` : rendu nu dans l'inspecteur de graphe (écran 2e), sans chrome flottant. */
-  variant?: 'floating' | 'inspector'
-  onClose?: () => void
+  onClose: () => void
 }
 
 interface HistoryEntry {
@@ -40,7 +38,7 @@ interface HistoryEntry {
 /**
  * Overlay graphe : lance l’évaluation, affiche le rapport et l’historique session.
  */
-export function GraphQualityLlmPanel({ variant = 'floating', onClose }: GraphQualityLlmPanelProps) {
+export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
   const nodes = useGraphStore((s) => s.nodes)
   const edges = useGraphStore((s) => s.edges)
   const isGuest = useAuthStore(selectIsGuest)
@@ -81,7 +79,6 @@ export function GraphQualityLlmPanel({ variant = 'floating', onClose }: GraphQua
 
   return (
     <GraphToolFloatingShell
-      variant={variant}
       title={<strong>Qualité LLM</strong>}
       onClose={onClose}
       dataTestId="graph-quality-llm-panel"

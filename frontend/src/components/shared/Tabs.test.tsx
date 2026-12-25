@@ -9,7 +9,7 @@ import { segmentedTabTypography } from '../../theme/responsiveChrome'
 const longLabel =
   'Onglet avec un libellé très long pour forcer la troncature dans un rail étroit sans scroll document'
 
-describe('Tabs variant segmented — colonne étroite vs confortable (17.6)', () => {
+describe('Tabs — colonne étroite vs confortable (17.6)', () => {
   it('réduit fontSize et padding du bouton dans un conteneur étroit vs large', () => {
     const tabs = [
       { id: 'a', label: 'Alpha', content: <div /> },
@@ -18,7 +18,7 @@ describe('Tabs variant segmented — colonne étroite vs confortable (17.6)', ()
 
     const { unmount } = render(
       <div style={{ width: 320 }}>
-        <Tabs variant="segmented" activeTabId="a" onTabChange={() => {}} tabs={tabs} />
+        <Tabs activeTabId="a" onTabChange={() => {}} tabs={tabs} />
       </div>
     )
 
@@ -29,7 +29,7 @@ describe('Tabs variant segmented — colonne étroite vs confortable (17.6)', ()
 
     render(
       <div style={{ width: 720 }}>
-        <Tabs variant="segmented" activeTabId="a" onTabChange={() => {}} tabs={tabs} />
+        <Tabs activeTabId="a" onTabChange={() => {}} tabs={tabs} />
       </div>
     )
 
@@ -45,7 +45,6 @@ describe('Tabs variant segmented — colonne étroite vs confortable (17.6)', ()
     render(
       <div style={{ width: 280 }}>
         <Tabs
-          variant="segmented"
           activeTabId="x"
           onTabChange={() => {}}
           tabs={[{ id: 'x', label: 'X', content: <div /> }]}
@@ -57,12 +56,11 @@ describe('Tabs variant segmented — colonne étroite vs confortable (17.6)', ()
   })
 })
 
-describe('Tabs variant segmented — libellés longs (17.6 AC2)', () => {
+describe('Tabs — libellés longs (17.6 AC2)', () => {
   it('expose le libellé complet sur title et évite le débordement horizontal du document', () => {
     render(
       <div style={{ width: 260 }}>
         <Tabs
-          variant="segmented"
           activeTabId="a"
           onTabChange={() => {}}
           tabs={[

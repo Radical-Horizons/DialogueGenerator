@@ -12,12 +12,11 @@ import type {
   TemplateCreate,
   TemplateSuggestion,
   TemplateSuggestionRequest,
-  TemplateSuggestionUsedResponse,
   TemplateUpdate,
+  TemplateValidationResult,
   TemplateVersionSummary,
   TemplateWriteResponse,
 } from '../types/template'
-import type { PresetValidationResult } from '../types/preset'
 
 /**
  * Liste tous les templates custom.
@@ -76,23 +75,13 @@ export async function deleteTemplateApi(id: string): Promise<void> {
 }
 
 /**
- * Clone un template visible en custom owned.
- */
-export async function copyTemplateApi(templateId: string): Promise<TemplateWriteResponse> {
-  const { data } = await apiClient.post<TemplateWriteResponse>(
-    `/api/v1/templates/${templateId}/copy`,
-  )
-  return data
-}
-
-/**
  * Valide les références GDD d’un template (sans muter le JSON).
  *
  * @param id - UUID du template
  * @returns Résultat de validation
  */
-export async function validateTemplateApi(id: string): Promise<PresetValidationResult> {
-  const { data } = await apiClient.get<PresetValidationResult>(
+export async function validateTemplateApi(id: string): Promise<TemplateValidationResult> {
+  const { data } = await apiClient.get<TemplateValidationResult>(
     `/api/v1/templates/${id}/validate`,
   )
   return data
@@ -105,16 +94,6 @@ export async function validateTemplateApi(id: string): Promise<PresetValidationR
  */
 export async function listPrebuiltTemplatesApi(): Promise<PrebuiltTemplate[]> {
   const { data } = await apiClient.get<PrebuiltTemplate[]>('/api/v1/templates/prebuilt')
-  return data
-}
-
-/**
- * Charge une fiche pré-built par slug.
- *
- * @param slug - Identifiant kebab-case
- */
-export async function getPrebuiltTemplateApi(slug: string): Promise<PrebuiltTemplate> {
-  const { data } = await apiClient.get<PrebuiltTemplate>(`/api/v1/templates/prebuilt/${slug}`)
   return data
 }
 
@@ -200,26 +179,6 @@ export async function suggestTemplatesApi(
   const { data } = await apiClient.post<TemplateSuggestion[]>(
     '/api/v1/templates/suggestions',
     body,
-  )
-  return data
-}
-
-/**
- * Incrémente le compteur perso après un Charger réussi.
- */
-export async function recordSuggestionUsedApi(
-  source: TemplateSuggestion['source'],
-  id: string,
-  context?: { sceneType?: string; characters?: string[] },
-): Promise<TemplateSuggestionUsedResponse> {
-  const { data } = await apiClient.post<TemplateSuggestionUsedResponse>(
-    '/api/v1/templates/suggestions/used',
-    {
-      source,
-      id,
-      sceneType: context?.sceneType ?? '',
-      characters: context?.characters ?? [],
-    },
   )
   return data
 }

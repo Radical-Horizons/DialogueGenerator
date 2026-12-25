@@ -220,6 +220,9 @@ jobs:
         run: npm run build
         working-directory: frontend
 
+      - name: Poids du premier écran
+        run: npm run check:bundle
+
       - name: Run PWA Playwright smoke
         env:
           ENVIRONMENT: development
@@ -291,13 +294,14 @@ jobs:
         run: npm run test:e2e:auth
 
   # Refonte « Scène » (rétrospective de l'epic 20, F21) : vrai serveur, client LLM factice, clés
-  # vidées — rien n'est facturé. Trois machines, chacune son serveur et son `data/`.
+  # vidées — rien n'est facturé. Toutes les specs, sauf deux nommées dans `playwright.config.ts`.
+  # Quatre machines, chacune son serveur et son `data/`.
   e2e-scene:
-    name: Scene E2E (${{ matrix.shard }}/3)
+    name: Scene E2E (${{ matrix.shard }}/4)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -355,7 +359,7 @@ jobs:
           ENVIRONMENT: development
           JWT_SECRET_KEY: ci-dummy-secret
           CI: "true"
-        run: npm run test:e2e:scene -- --shard=${{ matrix.shard }}/3
+        run: npm run test:e2e:scene -- --shard=${{ matrix.shard }}/4
 
       - name: Upload Playwright traces
         if: failure()

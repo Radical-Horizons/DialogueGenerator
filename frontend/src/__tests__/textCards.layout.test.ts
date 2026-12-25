@@ -216,6 +216,11 @@ describe('cartes de texte — layout', () => {
     expect(estimateTextCardHeight({ ...card, data: { ...card.data, status: 'pending' } })).toBe(
       kept + TEXT_CARD_PENDING_FOOTER_PX
     )
+    // Au doigt, ses boutons font 44 px au lieu de 26.
+    const pending = { ...card, data: { ...card.data, status: 'pending' } }
+    expect(estimateTextCardHeight(pending, { touch: true })).toBe(
+      estimateTextCardHeight(card, { touch: true }) + TEXT_CARD_PENDING_FOOTER_PX + 18
+    )
   })
 
   it('la rangée « + Réponse » (30 px, board `Carte`) compte dans la hauteur, avec ou sans réponses', () => {
@@ -239,6 +244,10 @@ describe('cartes de texte — layout', () => {
     // Puces et « + » au-delà d'une ligne : une rangée de plus.
     const many = { text: 'Bien.', traitRequirements: [{ trait: 'Empathique', minValue: 5 }, { trait: 'Loyal', minValue: 5 }], respectDelta: 1 }
     expect(height(many) - height({ text: 'Bien.' })).toBe(29)
+    // Ancien champ `condition` : sa puce tient à côté du « + », pas à côté d'une autre.
+    const legacy = { text: 'Bien.', condition: 'FLAG_VU == true' }
+    expect(height(legacy)).toBe(height({ text: 'Bien.' }))
+    expect(height({ ...legacy, respectDelta: 1 }) - height({ text: 'Bien.' })).toBe(29)
   })
 
   it('issues d’un test, colonne à droite du texte : la réponse prend la plus haute des deux colonnes', () => {
@@ -818,6 +827,13 @@ describe('estimateTextCardHeight au doigt (story 20.18 lot B)', () => {
     // Arrondi au pixel supérieur : écart à moins d'un pixel près.
     const delta = estimateTextCardHeight(long, { touch: true }) - estimateTextCardHeight(long, { touch: false })
     expect(Math.abs(delta - (20.25 + (9 + 44 - 29) + (44 - ADD_CHOICE_ROW_PX)))).toBeLessThan(1)
+  })
+
+  it('au doigt : « SUITE → » d’une réplique sans réponse à 44 px, inchangée à la souris', () => {
+    const node = card([])
+    expect(estimateTextCardHeight(node, { touch: true })).toBe(
+      estimateTextCardHeight(node, { touch: false }) + (44 - 28) + (44 - ADD_CHOICE_ROW_PX)
+    )
   })
 
   it('au doigt : puces sur deux rangées, 8 px entre elles', () => {

@@ -5,6 +5,8 @@
 **Artifact implémentation :** [`../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`](../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md).  
 **Détail technique (`docs/`) :** [`../architecture/adr-graph-connection-targets-ui-shell.md`](../architecture/adr-graph-connection-targets-ui-shell.md)
 
+Le formulaire de nœud et ses sélecteurs, décrits ci-dessous, n'existent plus : un lien se pose dans la scène (« Relier à… », port tiré vers une carte).
+
 ## Livré (2026-03)
 
 | Thème | Description |
@@ -16,7 +18,7 @@
 | Resync | `NodeEditorPanel` — empreinte des connexions quand le même nœud reste sélectionné. |
 | Autosave | Comparaison UI/store des ids de dialogue normalisée (`.json` / casse). |
 | Tests | Vitest (merge, labels, `ConnectionTargetSelect`, jump-to, virtualization orphan testNode, autosave mock documents, etc.). |
-| E2E | `e2e/graph-connection-target-dropdown.spec.ts` (Dashboard + combobox Nœud suivant + save + GET document). |
+| E2E | `e2e/graph-suite-link.spec.ts` (suite d'une réplique reliée depuis son port, relue par GET). |
 
 ## Hors périmètre / plus tard
 
@@ -26,4 +28,4 @@
 
 ## Vérification rapide
 
-- `npx vitest run` (frontend) ; `npx playwright test e2e/graph-connection-target-dropdown.spec.ts --project=chromium`.
+- `npx vitest run` (frontend) ; `npx playwright test e2e/graph-suite-link.spec.ts --project=chromium`.

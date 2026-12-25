@@ -1,30 +1,25 @@
 /**
- * Sources « fiche de scène » des fonctions de la colonne Contexte reprises dans le tiroir
- * (story 20.25) : suggestions et optimisation lisent ce qu'envoie la génération du graphe et
- * écrivent dans la fiche, jamais dans le contexte global de la page Générer.
+ * Sources « fiche de scène » des outils du tiroir Contexte (story 20.25) : suggestions et optimisation lisent ce qu'envoie la génération du graphe et
+ * écrivent dans la fiche.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as contextAPI from '../../../api/context'
-import { buildOptimizeContextRequest } from '../../../utils/buildContextOptimizeRequest'
-import { GRAPH_AUTO_CONTEXT_TOKENS } from '../../../utils/graphGenerationSettings'
 import { useGraphStore } from '../../../store/graphStore'
 import { effectiveSceneSheet } from '../../../store/slices/sceneSlice'
 import { mentionCatalogs, useSceneCatalogStore } from '../../../store/sceneCatalogStore'
 import {
   addMentionedEntry,
   applySelectionsToSheet,
-  composeSceneInstructions,
-  GRAPH_DEFAULT_REPLY_INSTRUCTION,
   sceneRefFor,
   speakerKey,
   type MentionCategory,
-  type SceneGeneration,
 } from '../../../utils/sceneSheet'
 import { listFiches, sceneDroppedFiches } from '../../../utils/sceneFicheChoices'
 import { chosenInSelection } from '../../../utils/sceneSearch'
-import type { SuggestionEntityType, SuggestionItem } from '../../../types/api'
+import type { ContextSelection, SuggestionEntityType, SuggestionItem } from '../../../types/api'
 import type { ContextSuggestionsSource } from '../../context/ContextSuggestionsPanel'
 import type { ContextOptimizeSource } from '../../context/ContextOptimizeModal'
+import { buildSceneOptimizeRequest, sceneContextCap, type SceneGenerationWithVoice } from './sceneOptimizeRequest'
 
 const CATEGORY_OF: Record<SuggestionEntityType, MentionCategory> = {
   character: 'characters',
@@ -50,10 +45,8 @@ export function acceptSceneSuggestions(type: SuggestionEntityType, names: string
   )
 }
 
-type Generation = SceneGeneration & { authorProfile: string | undefined }
-
 /** Suggestions liées au PNJ, au PJ et au lieu de la fiche, sauf ce qu'elle envoie déjà et ce que l'auteur a écarté. */
-export function useSceneSuggestionsSource(generation: Generation, enabled: boolean): ContextSuggestionsSource {
+export function useSceneSuggestionsSource(generation: SceneGenerationWithVoice, enabled: boolean): ContextSuggestionsSource {
   const triggers = useMemo(() => {
     const list: Array<[string, string]> = []
     if (generation.npcSpeakerId) list.push(['character', generation.npcSpeakerId])
@@ -74,7 +67,7 @@ export function useSceneSuggestionsSource(generation: Generation, enabled: boole
     if (!key) return
     const { triggers: wanted, selected } = JSON.parse(key) as {
       triggers: Array<[string, string]>
-      selected: SceneGeneration['contextSelections']
+      selected: ContextSelection
     }
     let cancelled = false
     void Promise.allSettled(
@@ -149,19 +142,12 @@ export function useSceneSuggestionsSource(generation: Generation, enabled: boole
 }
 
 /** Optimisation sous le budget de la fiche ; appliquer = modes et retraits dans la fiche. */
-export function useSceneOptimizeSource(generation: Generation): ContextOptimizeSource {
+export function useSceneOptimizeSource(generation: SceneGenerationWithVoice): ContextOptimizeSource {
   return useMemo(
     () => ({
       selections: generation.contextSelections,
-      buildRequest: () => ({
-        ...buildOptimizeContextRequest(),
-        context_selections: generation.contextSelections,
-        user_instructions: composeSceneInstructions(generation.brief, GRAPH_DEFAULT_REPLY_INSTRUCTION),
-        npc_speaker_id: generation.npcSpeakerId,
-        max_context_tokens: generation.maxContextTokens ?? GRAPH_AUTO_CONTEXT_TOKENS,
-        author_profile: generation.authorProfile,
-        narrative_tags: generation.narrativeTags,
-      }),
+      maxTokens: sceneContextCap(generation),
+      buildRequest: () => buildSceneOptimizeRequest(generation),
       apply: (proposed) =>
         useGraphStore.getState().updateScene((sheet) => applySelectionsToSheet(sheet, proposed)),
       // Annuler ne rend que les fiches liées : budget, brief ou PNJ modifiés entre-temps restent.

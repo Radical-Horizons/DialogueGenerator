@@ -9,9 +9,9 @@ import { useAuthStore } from '../../store/authStore'
 import { CommandPalette } from './CommandPalette'
 
 vi.mock('../../api/context', () => ({
-  listCharacters: vi.fn().mockResolvedValue({ characters: [] }),
-  listLocations: vi.fn().mockResolvedValue({ locations: [] }),
-  listItems: vi.fn().mockResolvedValue({ items: [] }),
+  listCharacters: vi.fn().mockResolvedValue({ characters: [{ name: 'Grish T’vok', data: { notion_page_id: 'page-grish' } }] }),
+  listLocations: vi.fn().mockResolvedValue({ locations: [{ name: 'La Forge', data: { notion_page_id: 'page-forge' } }] }),
+  listItems: vi.fn().mockResolvedValue({ items: [{ name: 'Anneau', data: {} }] }),
 }))
 
 vi.mock('../../api/unityDialogues', () => ({
@@ -27,16 +27,6 @@ vi.mock('../../api/unityDialogues', () => ({
     ],
   }),
 }))
-
-// Valeurs stables : la palette recharge ses entrées quand elles changent.
-const contextState = {
-  selections: { characters: [], locations: [], items: [], characters_full: [], characters_excerpt: [] },
-  toggleCharacter: () => {},
-  toggleLocation: () => {},
-  toggleItem: () => {},
-}
-
-vi.mock('../../store/contextStore', () => ({ useContextStore: () => contextState }))
 
 function LocationProbe() {
   const location = useLocation()
@@ -69,6 +59,17 @@ describe('CommandPalette — scènes (20.26 lot C)', () => {
     renderPalette()
     fireEvent.click(await screen.findByText('Rencontre avec Korga'))
     expect(screen.getByTestId('location')).toHaveTextContent('/scene?scene=korga&vue=graphe')
+  })
+
+  it.each([
+    ['Grish T’vok', '/fiches?cat=personnages&fiche=page-grish'],
+    ['La Forge', '/fiches?cat=lieux&fiche=page-forge'],
+    ['Anneau', '/fiches?cat=objets'],
+  ])('« %s » ouvre sa fiche', async (name, href) => {
+    renderPalette()
+    fireEvent.click(await screen.findByText(name))
+    expect(screen.getByTestId('location')).toHaveTextContent(href)
+    expect(onClose).toHaveBeenCalled()
   })
 
   // Story 13.1 : l'usage et les coûts sont réservés aux comptes.

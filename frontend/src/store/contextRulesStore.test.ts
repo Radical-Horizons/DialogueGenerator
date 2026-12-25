@@ -26,23 +26,27 @@ describe('contextRulesStore', () => {
     vi.restoreAllMocks()
   })
 
-  describe('loadRules', () => {
+  describe('loadRulesByDialogueType', () => {
     it('met a jour rules depuis API', async () => {
       const rules = [makeRule(), makeRule({ id: 'rule-2', priority: 2 })]
-      vi.spyOn(contextAPI, 'listRules').mockResolvedValue({ rules, total: 2 })
+      vi.spyOn(contextAPI, 'getRulesByDialogueType').mockResolvedValue({
+        dialogueType: 'salutation',
+        source: 'specific',
+        rules,
+      })
 
       const { result } = renderHook(() => useContextRulesStore())
-      await act(async () => { await result.current.loadRules() })
+      await act(async () => { await result.current.loadRulesByDialogueType('salutation') })
 
       expect(result.current.rules).toEqual(rules)
       expect(result.current.isLoading).toBe(false)
     })
 
     it('positionne error si API echoue', async () => {
-      vi.spyOn(contextAPI, 'listRules').mockRejectedValue(new Error('API error'))
+      vi.spyOn(contextAPI, 'getRulesByDialogueType').mockRejectedValue(new Error('API error'))
 
       const { result } = renderHook(() => useContextRulesStore())
-      await act(async () => { await result.current.loadRules() })
+      await act(async () => { await result.current.loadRulesByDialogueType('salutation') })
 
       expect(result.current.error).toBeTruthy()
       expect(result.current.rules).toEqual([])

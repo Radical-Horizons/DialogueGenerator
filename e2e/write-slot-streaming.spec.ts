@@ -1,8 +1,7 @@
 /**
  * Tests E2E du streaming de génération dans l'emplacement à écrire (story 20.11, lots A à D).
  *
- * Remplace `generation-streaming-inline.spec.ts` (page Générer, écran 2a, retirée au lot D) : le
- * flux se lit désormais dans l'emplacement pointillé de la carte. Même couverture : le brouillon
+ * Le flux se lit dans l'emplacement pointillé de la carte : le brouillon
  * s'affiche au fil de l'eau, la trace se déplie (`TRACE ▸`), « Interrompre » coupe la génération
  * (POST …/cancel), le résultat est un nœud exploitable.
  *

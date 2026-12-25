@@ -6,7 +6,7 @@
  * Le libellé de position se calcule quand la scène est ouverte (document chargé) : l'Accueil n'a
  * que le listing.
  */
-import { AVAILABLE_SCENE_VIEWS, type SceneView } from '../components/scene/shell/sceneRoute'
+import { AVAILABLE_SCENE_VIEWS, type SceneView } from './sceneRoute'
 import { resolveScriptPath, pad2, type ScriptStep } from './scriptPath'
 
 export const SCENE_RESUME_STORAGE_KEY = 'ui.sceneResume'

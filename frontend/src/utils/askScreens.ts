@@ -9,7 +9,7 @@ import {
   formatShortcutLabel,
   GENERAL_SHORTCUTS,
   type ShortcutContext,
-} from '../components/shared/generalShortcuts'
+} from './generalShortcuts'
 
 const SCENE_CONTEXTS: readonly ShortcutContext[] = ['Partout', 'Scène', 'Revue en série', 'Réécriture', 'Discussion']
 

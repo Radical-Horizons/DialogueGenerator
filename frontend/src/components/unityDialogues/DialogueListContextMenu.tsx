@@ -1,5 +1,5 @@
 /**
- * Menu contextuel pour un dialogue dans la liste / combobox (éditeur de graphe).
+ * Menu contextuel d'une scène dans l'Accueil.
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 

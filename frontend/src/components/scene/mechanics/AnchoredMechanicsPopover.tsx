@@ -132,6 +132,7 @@ export function AnchoredMechanicsPopover({
   footer,
   footerTestId,
   footerEmphasis = false,
+  closeLabel = 'Fermer les mécaniques (ÉCHAP)',
   getAnchorElement,
   isInsideOwner,
   getInitialFocus,
@@ -147,6 +148,8 @@ export function AnchoredMechanicsPopover({
   footerTestId: string
   /** Pied qui dit qu'une saisie n'est pas enregistrée : plus contrasté. */
   footerEmphasis?: boolean
+  /** Nom accessible du bouton « ÉCHAP ». */
+  closeLabel?: string
   getAnchorElement: () => HTMLElement | null
   /** Clic dans la rangée de boutons d'origine : ce n'est pas « dehors », le bouton décide. */
   isInsideOwner: (target: Node) => boolean
@@ -292,7 +295,7 @@ export function AnchoredMechanicsPopover({
         </span>
         <button
           type="button"
-          aria-label="Fermer les mécaniques (ÉCHAP)"
+          aria-label={closeLabel}
           onClick={() => onClose(true)}
           style={{
             ...mechanicsLinkButtonStyle,

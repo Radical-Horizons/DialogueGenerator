@@ -1,7 +1,7 @@
 /**
  * Utilitaires partagés pour les tests Playwright E2E.
  */
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import type { APIRequestContext, Locator, Page, Response, TestInfo } from '@playwright/test'
 
 import { E2E_MS } from './timeouts'
@@ -101,48 +101,7 @@ export async function seedDocumentWithRetry(
 }
 
 /**
- * Réglage « Ancien éditeur » des specs (story 20.15). Un seul script d'init par page relit un
- * cookie à chaque navigation et pose ou retire `ui.legacyInspector` (réglage de ce poste : rien
- * n'est écrit au compte partagé des specs). Deux scripts « poser » puis « retirer » dépendraient
- * de leur ordre d'exécution, que Playwright ne garantit pas.
- */
-const LEGACY_EDITOR_COOKIE = 'e2e_legacy_editor'
-const legacyEditorScriptPages = new WeakSet<Page>()
-
-async function setLegacyEditor(page: Page, on: boolean): Promise<void> {
-  const baseURL = test.info().project.use.baseURL ?? new URL(page.url()).origin
-  await page.context().addCookies([{ name: LEGACY_EDITOR_COOKIE, value: on ? '1' : '0', url: baseURL }])
-  if (legacyEditorScriptPages.has(page)) return
-  legacyEditorScriptPages.add(page)
-  await page.addInitScript((cookieName: string) => {
-    const shown = document.cookie.split('; ').includes(`${cookieName}=1`)
-    try {
-      if (shown) window.localStorage.setItem('ui.legacyInspector', '1')
-      else window.localStorage.removeItem('ui.legacyInspector')
-    } catch {
-      // Stockage refusé (about:blank) : rien à poser.
-    }
-  }, LEGACY_EDITOR_COOKIE)
-}
-
-/**
- * Réglage « Ancien éditeur » affiché (Réglages › Apparence) : sections Éditer et Graphe de `/`,
- * inspecteur et `NodeEditorPanel`. À appeler avant le `goto` d'une spec qui éprouve la surface
- * historique ; vaut pour toutes les navigations suivantes de la page.
- */
-export async function enableLegacyEditor(page: Page): Promise<void> {
-  await setLegacyEditor(page, true)
-}
-
-/** Réglage remis à masqué : pour les navigations suivantes et pour la page ouverte. */
-export async function disableLegacyEditor(page: Page): Promise<void> {
-  await setLegacyEditor(page, false)
-  await page.evaluate(() => window.localStorage.removeItem('ui.legacyInspector')).catch(() => {})
-}
-
-/**
- * Ouvre l'app sur l'Accueil des scènes (`/scene`). Les sections de `/` y mènent depuis le
- * retrait du panneau de droite (story 20.15), sauf ancien éditeur affiché (`openLegacyDashboard`).
+ * Ouvre l'app sur l'Accueil des scènes (`/scene`).
  *
  * @param page Page Playwright (session `storageState` de l'e2e).
  */
@@ -151,99 +110,8 @@ export async function openApp(page: Page): Promise<void> {
   await expect(page.getByTestId('scene-home')).toBeVisible({ timeout: E2E_MS.ui })
 }
 
-/**
- * Ouvre une section de `/` avec le réglage « Ancien éditeur » affiché, et attend la barre des
- * sections (écran 1c). Pour les specs qui éprouvent la surface historique.
- */
-export async function openLegacyDashboard(page: Page, section: 'edition' | 'graph' = 'edition'): Promise<void> {
-  await enableLegacyEditor(page)
-  await page.goto(`/?section=${section}`)
-  await expect(page.getByTestId('header-section-nav')).toBeVisible({ timeout: E2E_MS.ui })
-}
-
-/**
- * Barre supérieure → section « Graphe » (`header-section-graph`, écran 1c), réglage « Ancien
- * éditeur » posé ; ouvre `/` d'abord si la barre des sections n'est pas là (Accueil des scènes).
- *
- * @param page Page Playwright (déjà sur l’app, session ok).
- * @returns Le conteneur `graph-editor`, monté au premier passage (keep-alive paresseux).
- */
-export async function openGraphSection(page: Page): Promise<Locator> {
-  const graphSection = page.getByTestId('header-section-graph')
-  if (!(await graphSection.isVisible())) await openLegacyDashboard(page)
-  await expect(graphSection).toBeVisible({ timeout: E2E_MS.graphField })
-  await graphSection.click()
-  const graphEditor = page.getByTestId('graph-editor')
-  await expect(graphEditor).toBeVisible({ timeout: E2E_MS.graphPanel })
-  return graphEditor
-}
-
-/**
- * Inspecteur du graphe (écran 2e) : un nœud sélectionné s'ouvre d'abord en lecture ;
- * « éditer » monte `NodeEditorPanel`. Remplace l'ancien onglet « Édition de nœud ». Exige le
- * réglage « Ancien éditeur » (`openGraphSection` ou `enableLegacyEditor` avant la navigation).
- *
- * @param page Page Playwright, un nœud déjà sélectionné.
- * @returns Le conteneur `graph-inspector`, formulaire de nœud monté.
- */
-export async function openNodeEditor(page: Page): Promise<Locator> {
-  const inspector = page.getByTestId('graph-inspector')
-  await inspector
-    .getByTestId('graph-inspector-node-summary')
-    .getByRole('button', { name: 'éditer' })
-    .first()
-    .click()
-  await expect(inspector.getByTestId('node-editor-speaker')).toBeVisible({ timeout: E2E_MS.graphField })
-  return inspector
-}
-
-/**
- * Section « Graphe » → sélection d’un dialogue dont le nom contient ``documentStem``.
- * Préfère ``data-testid`` + ``hasText`` au ``getByRole(button)`` : le libellé accessible est formaté (underscores, casse).
- * Scopé à `graph-editor` : la liste de la section « Éditer », gardée montée, est cachée mais présente.
- *
- * @param page Page Playwright (déjà sur l’app, session ok).
- * @param documentStem Tronc ou id document (ex. ``e2e-foo-w0-abc``), sans obligation d’extension ``.json``.
- */
-export async function openDashboardGraphTabAndSelectDocument(
-  page: Page,
-  documentStem: string
-): Promise<void> {
-  const needle = documentStem.replace(/\.json$/i, '')
-  const graphEditor = await openGraphSection(page)
-
-  const dialogueList = graphEditor.getByTestId('unity-dialogue-list')
-  const comboboxTrigger = graphEditor.getByTestId('dialogue-combobox-trigger')
-  await expect(dialogueList.or(comboboxTrigger)).toBeVisible({ timeout: E2E_MS.dashboardList })
-  if (await dialogueList.isVisible()) {
-    // « Chercher un dialogue… » depuis la refonte (anciennement « Rechercher… »).
-    const searchInput = dialogueList.getByPlaceholder(/chercher/i)
-    await expect(searchInput).toBeVisible({ timeout: E2E_MS.dashboardList })
-    await searchInput.fill(needle)
-    const item = dialogueList.getByTestId('unity-dialogue-item').first()
-    await expect(item).toBeVisible({ timeout: E2E_MS.dashboardList })
-    await item.click()
-  } else {
-    await comboboxTrigger.click()
-    const comboboxPanel = graphEditor.getByTestId('dialogue-combobox-panel')
-    const searchInput = comboboxPanel.getByTestId('dialogue-combobox-search')
-    await expect(searchInput).toBeVisible({ timeout: E2E_MS.dashboardList })
-    await searchInput.fill(needle)
-    const item = comboboxPanel.getByTestId('unity-dialogue-item').first()
-    await expect(item).toBeVisible({ timeout: E2E_MS.dashboardList })
-    await item.click()
-  }
-
-  // Fin de chargement : mieux vaut un nœud React Flow que « Chargement du graphe » (texte dupliqué / onglets keep-alive).
-  await expect(graphEditor.locator('.react-flow__node').first()).toBeVisible({
-    timeout: E2E_MS.graphFirstNode,
-  })
-}
-
 // ── Gestes de la scène (vue Graphe, cartes de texte) ────────────────────────
-// Depuis 20.9 lot C, la scène n'a plus d'inspecteur : créer, relier, dupliquer et glisser s'y
-// font par la carte, ses ports et son menu. `openNodeEditor` ne vaut qu'avec le réglage « Ancien
-// éditeur » (story 20.15), sur la section Graphe de `/`.
+// Créer, relier, dupliquer et glisser se font par la carte, ses ports et son menu.
 
 export type CardPoint = { x: number; y: number }
 
@@ -322,7 +190,7 @@ export async function dragPortTo(page: Page, port: Locator, target: CardPoint): 
 
 /** Port de suite d'une carte sans réponse (« SUITE → », sans id de poignée). */
 export function nextPortOf(card: Locator): Locator {
-  return card.getByText('SUITE →', { exact: true }).locator('.react-flow__handle.source')
+  return card.getByTestId('text-card-next').locator('.react-flow__handle.source')
 }
 
 /** Port d'entrée d'une carte : on y lâche un lien de suite (pas de repli « lâché sur la carte »). */

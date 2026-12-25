@@ -6,7 +6,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { SceneSheetBar } from './SceneSheetBar'
 import { useGraphStore } from '../../store/graphStore'
 import { useAuthStore } from '../../store/authStore'
-import { useContextStore } from '../../store/contextStore'
+import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useAppearanceStore } from '../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../utils/appearance'
@@ -62,9 +62,8 @@ beforeEach(() => {
       { name: "L'Éthérée", data: {} },
     ],
     places: [{ name: 'La Forge', data: { notion_page_id: 'page-forge' } }],
-    loadedRevision: useContextStore.getState().gddDataRevision,
+    loadedRevision: useGddRevisionStore.getState().revision,
   })
-  useContextStore.getState().clearSelections()
   useGraphStore.setState({
     documentId: 'forgeron',
     document: { schemaVersion: '1.2.0', title: 'Rencontre avec le forgeron' },
@@ -437,23 +436,17 @@ describe('SceneSheetBar', () => {
     })
   })
 
-  it('« Reprendre les fiches cochées » copie la colonne, retirable', () => {
-    useContextStore.setState((state) => ({
-      selections: { ...state.selections, items_excerpt: ['Anneau'] },
+  it('une fiche liée se retire', () => {
+    useGraphStore.getState().updateScene((sheet) => ({
+      ...sheet,
+      linkedEntries: [{ category: 'chapters', name: 'Le seuil', entryId: null }],
     }))
     render(<SceneSheetBar />)
     expand()
 
-    fireEvent.click(screen.getByRole('button', { name: /Reprendre les fiches cochées/ }))
-
-    expect(useGraphStore.getState().scene?.linkedEntries).toEqual([
-      { category: 'items', name: 'Anneau', mode: 'excerpt', entryId: null },
-    ])
-    expect(screen.getByRole('button', { name: /Reprendre les fiches cochées/ })).toBeDisabled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Retirer la fiche Anneau' }))
-
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la fiche Le seuil' }))
     expect(useGraphStore.getState().scene?.linkedEntries).toEqual([])
+    expect(screen.getByText(/Pour en ajouter une : @ dans le brief, ou le tiroir Contexte/)).toBeInTheDocument()
   })
 
   it.each([
@@ -474,9 +467,7 @@ describe('SceneSheetBar', () => {
     expect(screen.getByRole('combobox', { name: 'PJ' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: '+ Personnage' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Écrire «/ })).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: /Reprendre les fiches cochées/ }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/Pour en ajouter une/)).not.toBeInTheDocument()
   })
 })
 

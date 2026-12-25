@@ -264,15 +264,14 @@ Epic 17 (FR118–121) s’appuie sur des tests jsdom qui vérifient la bascule n
 | Domaine | Fichiers exemple |
 |---------|------------------|
 | Hook conteneur | `frontend/src/hooks/useNarrowInlineSize.test.tsx` |
-| Shell / drawers | `frontend/src/components/layout/Dashboard.test.tsx`, `MainLayout.responsive.test.tsx` |
-| Toolbar graphe | `frontend/src/__tests__/GraphEditorHeader.desktopToolbar.test.tsx` |
-| Panneaux narrow | `UnityDialogueEditor.narrow.test.tsx` |
+| Scène, téléphone | `frontend/src/components/scene/shell/*.test.tsx` |
+| Toolbar graphe | `frontend/src/__tests__/GraphEditorHeader.test.tsx` |
 | Tactile (FR119) | `frontend/src/__tests__/fr119-touch.chrome.test.tsx`, `GraphCanvas.touchLongPress.test.tsx` |
 | PWA (manifest, config) | `frontend/src/__tests__/pwa.manifest.test.ts`, `pwa.vitePwaConfig.test.ts`, `pwa.indexHtml.test.ts` |
 
 ```bash
-# Exemple : hook + shell
-cd frontend && npx vitest run src/hooks/useNarrowInlineSize.test.tsx src/components/layout/Dashboard.test.tsx --reporter=dot
+# Exemple : hook + scène
+cd frontend && npx vitest run src/hooks/useNarrowInlineSize.test.tsx src/components/scene/shell --reporter=dot
 
 # PWA unitaires
 cd frontend && npx vitest run src/__tests__/pwa --reporter=dot
@@ -294,9 +293,8 @@ Les specs sous `e2e/*.spec.ts` lancent API + frontend (voir `playwright.config.t
 
 - **Chargement / drag** : `e2e/graph-load-display-nodes.spec.ts`
 - **ADR-008 / documents** : `e2e/documents-layout-adr008.spec.ts`
-- **Combobox de cible (Nœud suivant) + persistance document** : `e2e/graph-connection-target-dropdown.spec.ts`  
-  - Le panneau **`NodeEditorPanel`** n’est monté que par le Dashboard (`/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7)) : ce scénario passe par le **Dashboard** (bouton « Éditeur de Graphe ») puis sélection du document seedé. Détails : [`docs/architecture/adr-graph-connection-targets-ui-shell.md`](../architecture/adr-graph-connection-targets-ui-shell.md).
+- **Relier une suite + persistance du document** : `e2e/graph-suite-link.spec.ts`, `e2e/scene-links.spec.ts`
 
 ```bash
-npx playwright test e2e/graph-connection-target-dropdown.spec.ts --project=chromium
+npx playwright test e2e/graph-suite-link.spec.ts --project=chromium
 ```

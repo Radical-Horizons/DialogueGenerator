@@ -21,9 +21,8 @@ You are a context pipeline specialist reviewing a GDD (Game Design Document) con
 - `core/context/`
 - `services/gdd_*.py`, `services/context_*.py`
 - `api/routers/context.py`, `api/utils/gdd_*`
-- `frontend/src/components/context/` — ContextSelector, token budget UI
-- `frontend/src/store/contextStore.ts`, `contextConfigStore.ts`, `contextRulesStore.ts`
-- `frontend/src/hooks/useContextSelectionTokenEstimate*`
+- `frontend/src/components/scene/shell/SceneContext*.tsx` — tiroir Contexte de la scène ; `frontend/src/components/context/` — modales, budget de tokens
+- `frontend/src/store/sceneSearchStore.ts`, `gddRevisionStore.ts`, `contextConfigStore.ts`, `contextRulesStore.ts`
 
 ## Review checklist
 
@@ -49,8 +48,8 @@ You are a context pipeline specialist reviewing a GDD (Game Design Document) con
 - Is the `data/GDD_categories/` symlink resolved correctly on Windows?
 - Are there any hardcoded `/` separators instead of `Path.joinpath()`?
 
-### Frontend context selector
-- Does `ContextSelector.tsx` use `useRef` for values read inside callbacks (stale closure risk)?
+### Frontend context drawer
+- Do callbacks of the scene Context drawer read current store values (stale closure risk)?
 - Is the token estimate debounced to avoid hammering the estimation endpoint on every keystroke?
 - Does the token budget UI accurately reflect what the backend will actually send to the LLM?
 

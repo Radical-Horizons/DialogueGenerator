@@ -20,7 +20,6 @@ export const nightTokens = {
      * (sélection, jauge, filet d'onglet) restent sur `base`.
      */
     fill: '#3d6ae8',
-    fillHover: '#3560d8',
     selectedBg: 'rgba(79, 127, 255, 0.08)',
     selectedBgStrong: 'rgba(79, 127, 255, 0.05)',
     ring: 'rgba(79, 127, 255, 0.18)',
@@ -32,7 +31,6 @@ export const nightTokens = {
     rewriteStrike: 'rgba(255, 255, 255, 0.5)',
     /** Puce de fiche ou de section retenue (contexte, options de génération) : cadre et fond. */
     chipBorder: 'rgba(79, 127, 255, 0.4)',
-    chipBg: 'rgba(79, 127, 255, 0.1)',
     /** Contour de focus d'une rangée de journal (`GenerationLogsPanel`). */
     outline: 'rgba(79, 127, 255, 0.75)',
     /** Rampe de la barre de répartition du tiroir Contexte (board `Contexte`), une teinte par section. */
@@ -66,7 +64,7 @@ export const nightTokens = {
     subtle: 'rgba(255, 255, 255, 0.05)',
     /** Points de la grille du canvas. */
     grid: 'rgba(255, 255, 255, 0.055)',
-    /** Rangées et pastilles du panneau de validation (section Graphe de `/`). */
+    /** Rangées et pastilles du panneau de validation du graphe. */
     tint: 'rgba(255, 255, 255, 0.1)',
     tintStrong: 'rgba(255, 255, 255, 0.15)',
     tintHover: 'rgba(255, 255, 255, 0.2)',
@@ -191,9 +189,6 @@ export const nightTokens = {
     pendingTint: 'rgba(245, 166, 35, 0.06)',
     pendingTintStrong: 'rgba(245, 166, 35, 0.08)',
     errorTint: 'rgba(255, 107, 107, 0.08)',
-    /** Bandeau d'avertissement (`WarningBanner`) : fond et cadre. */
-    warningTint: 'rgba(255, 212, 59, 0.06)',
-    warningLine: 'rgba(255, 212, 59, 0.25)',
     /** Nœud pris dans un cycle (surlignage de validation du graphe). */
     cycleTint: 'rgba(255, 165, 0, 0.2)',
     /** Cadre du même nœud : le littéral `orange` d'avant. */
@@ -237,13 +232,13 @@ export const nightTokens = {
     label: '#84848f',
     /** Texte secondaire : « vider », liens sous le brief, résumé de fiche. */
     secondary: '#9a9aa4',
-    /** Libellé de rangée (panneau droit), nom de fiche non sélectionnée. */
+    /** Libellé de rangée, nom de fiche non sélectionnée. */
     row: '#d5d5dd',
     /** Valeurs mono en rangée, texte tertiaire. `#7c7c86` valait 4,17:1 — sous AA. */
     muted: '#8a8a95',
     /** Texte principal sur fond sombre. */
     strong: '#f2f2f5',
-    /** Répliques en serif (colonne de lecture, inspecteur) : teinte légèrement chaude. */
+    /** Répliques en serif (colonne de lecture) : teinte légèrement chaude. */
     dialogue: '#f0efe9',
   },
 
@@ -356,24 +351,6 @@ export const nightTokens = {
     mono: '"IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace',
   },
 
-  /** Colonne de lecture centrale (écran 1c / 2a / 2b). 760px en mode écriture, 600px à 1024px. */
-  readingColumn: {
-    default: 660,
-    /**
-     * Marges latérales de la colonne de lecture, hors mode écriture.
-     *
-     * Les colonnes du Dashboard sont en pourcentages : une largeur de lecture **fixe**
-     * laisse donc le vide grandir avec l'écran (88 px de marge à 1440, 218 px à 1890,
-     * 412 px à 2560). C'est la marge qu'il faut borner — la colonne absorbe le reste.
-     */
-    sideGutter: 'clamp(20px, 8%, 120px)',
-    writingMode: 760,
-    tablet: 600,
-  },
-
-  /** Rail replié (contexte GDD ou inspecteur graphe une fois la génération faite). */
-  railWidth: 56,
-
   /**
    * Durées du mouvement (README § 9, board `Gestes` 09) : survol et pression d'un bouton,
    * popover / toast / variante, tiroir et changement de vue. Toujours en ease-out ; sous
@@ -408,7 +385,7 @@ export const nightTokens = {
     borderPrimary: 'rgba(255, 255, 255, 0.06)',
     borderSecondary: 'rgba(255, 255, 255, 0.09)',
     borderFocus: '#4f7fff',
-    /** Anneau des poignées de connexion du graphe historique (section Graphe de `/`). */
+    /** Anneau des poignées de connexion. */
     borderHandleRing: '#ffffff',
     textPrimary: 'rgba(255, 255, 255, 0.95)',
     textSecondary: 'rgba(255, 255, 255, 0.75)',
@@ -501,7 +478,6 @@ export const paperTokens = {
     light: '#1f3f9a',
     text: '#2a52c0',
     fill: '#2f5bd3',
-    fillHover: '#284fb8',
     selectedBg: 'rgba(47, 91, 211, 0.08)',
     selectedBgStrong: 'rgba(47, 91, 211, 0.05)',
     ring: 'rgba(47, 91, 211, 0.18)',
@@ -509,7 +485,6 @@ export const paperTokens = {
     rewriteInsert: 'rgba(47, 91, 211, 0.16)',
     rewriteStrike: 'rgba(28, 25, 20, 0.5)',
     chipBorder: 'rgba(47, 91, 211, 0.4)',
-    chipBg: 'rgba(47, 91, 211, 0.08)',
     outline: 'rgba(47, 91, 211, 0.75)',
     ramp1: 'rgba(42, 82, 192, 1)',
     ramp2: 'rgba(42, 82, 192, 0.72)',
@@ -607,8 +582,6 @@ export const paperTokens = {
     pendingTint: 'rgba(154, 91, 6, 0.06)',
     pendingTintStrong: 'rgba(154, 91, 6, 0.09)',
     errorTint: 'rgba(184, 50, 50, 0.07)',
-    warningTint: 'rgba(138, 82, 5, 0.06)',
-    warningLine: 'rgba(138, 82, 5, 0.35)',
     cycleTint: 'rgba(166, 92, 0, 0.08)',
     cycleBorder: '#9a5b06',
   },

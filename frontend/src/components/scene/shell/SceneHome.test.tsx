@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as collectionsAPI from '../../../api/collections'
 import * as dialogueSearchAPI from '../../../api/dialogueSearch'
+import * as dialoguesAPI from '../../../api/dialogues'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
 import * as batchValidationAPI from '../../../api/batchValidation'
 import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHomeStore'
@@ -47,6 +48,11 @@ vi.mock('../../../api/batchValidation', () => ({
   startBatchValidateJob: vi.fn(),
   getBatchValidateJob: vi.fn(),
   cancelBatchValidateJob: vi.fn(),
+}))
+vi.mock('../../../api/dialogues', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/dialogues')>()),
+  validateDocumentSchema: vi.fn(),
+  batchExportUnityDialogues: vi.fn(),
 }))
 vi.mock('../../../api/exports', () => ({
   getExportLogs: vi.fn().mockResolvedValue({ entries: [], total_count: 0, success_count: 0, failure_count: 0 }),
@@ -757,6 +763,67 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     expect(screen.getByTestId('scene-home-selection-count')).toHaveTextContent('1 SÉLECTIONNÉE')
   })
 
+  const validateFromMenu = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Actions sur « Rencontre avec le forgeron itinérant »' }))
+    fireEvent.click(screen.getByTestId('dialogue-list-context-validate-schema'))
+  }
+
+  it('« Valider le schéma » du menu d’une scène ouvre le verdict', async () => {
+    vi.mocked(dialoguesAPI.validateDocumentSchema).mockResolvedValue({
+      is_valid: false,
+      errors: ['line manquant sur START'],
+      error_count: 1,
+    } as never)
+    renderHome({ canWrite: true })
+    validateFromMenu()
+    expect(dialoguesAPI.validateDocumentSchema).toHaveBeenCalledExactlyOnceWith('forgeron')
+    await waitFor(() =>
+      expect(screen.getByTestId('schema-validation-panel')).toHaveTextContent('line manquant sur START'),
+    )
+  })
+
+  it('validation du schéma en échec : le panneau dit pourquoi', async () => {
+    vi.mocked(dialoguesAPI.validateDocumentSchema).mockRejectedValue(new Error('serveur muet'))
+    renderHome({ canWrite: true })
+    validateFromMenu()
+    await waitFor(() => expect(screen.getByTestId('schema-validation-panel')).toHaveTextContent('serveur muet'))
+  })
+
+  it('export par lot : une scène en échec est nommée, et se réexporte seule', async () => {
+    vi.mocked(dialoguesAPI.batchExportUnityDialogues).mockImplementation(async ({ document_ids: [id] }) =>
+      (id === 'korga'
+        ? { exported: [], failed: [{ id, errors: ['validation'] }] }
+        : { exported: [`${id}.json`], failed: [] }) as never)
+    renderHome({ canWrite: true })
+    checkRows('Rencontre avec le forgeron itinérant', "Rencontre initiale avec Korga l'Effritée")
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(await screen.findByTestId('batch-export-failures-list')).toHaveTextContent('korga')
+    fireEvent.click(screen.getByTestId('batch-export-retry-failures'))
+    await waitFor(() => expect(dialoguesAPI.batchExportUnityDialogues).toHaveBeenCalledTimes(3))
+    expect(vi.mocked(dialoguesAPI.batchExportUnityDialogues).mock.lastCall?.[0].document_ids).toEqual(['korga'])
+    expect(await screen.findByTestId('batch-export-failures-list')).toBeInTheDocument()
+  })
+
+  it('« Arrêter l’export » : les scènes restantes ne partent pas', async () => {
+    let finishFirst = () => {}
+    vi.mocked(dialoguesAPI.batchExportUnityDialogues).mockReturnValue(
+      new Promise((resolve) => (finishFirst = () => resolve({ exported: ['forgeron.json'], failed: [] } as never))),
+    )
+    renderHome({ canWrite: true })
+    checkRows(
+      'Rencontre avec le forgeron itinérant',
+      "Rencontre initiale avec Korga l'Effritée",
+      "Rencontre dans les plis d'ossements",
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
+    expect(await screen.findByTestId('batch-export-progress')).toHaveTextContent('1/3')
+    fireEvent.click(screen.getByRole('button', { name: "Arrêter l'export" }))
+    await act(async () => finishFirst())
+    expect(await screen.findByTestId('batch-export-summary')).toHaveTextContent('Export batch annulé')
+    expect(dialoguesAPI.batchExportUnityDialogues).toHaveBeenCalledOnce()
+    expect(screen.queryByTestId('batch-export-stop')).toBeNull()
+  })
+
   it('invité : ni case, ni barre, ni action de collection ; recherche et ouverture marchent', async () => {
     vi.mocked(collectionsAPI.listCollections).mockResolvedValue([COLLECTION])
     const { onOpenScene } = renderHome({ onCreateScene: undefined })
@@ -917,7 +984,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: "Journal d'export" }))
     const panel = screen.getByRole('dialog', { name: "Logs d'export" })
     expect(panel).toBeInTheDocument()
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: "Logs d'export" })).toBeNull()
     expect(exportsButton).toHaveFocus()
   })
@@ -981,7 +1048,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     const confirm = screen.getByRole('alertdialog', { name: 'Supprimer la collection' })
     expect(confirm).toHaveAccessibleDescription('Supprimer « Acte I » ? Les dialogues ne seront pas effacés.')
     expect(within(confirm).getByTestId('confirm-dialog-cancel')).toHaveFocus()
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(collectionsAPI.deleteCollection).not.toHaveBeenCalled()
     expect(useSceneHomeStore.getState().filters.collectionId).toBe('c1')
@@ -995,7 +1062,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     act(() => select.focus())
     fireEvent.change(select, { target: { value: create.value } })
     expect(screen.getByTestId('collection-form-name')).toHaveFocus()
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Nouvelle collection' })).toBeNull()
     expect(select).toHaveFocus()
   })

@@ -10,7 +10,6 @@ import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { flagCatalogResource } from '../hooks/useFlagCatalog'
@@ -24,7 +23,6 @@ const pendingFlags = vi.hoisted(() => {
 })
 
 vi.mock('../api/graph', () => ({
-  loadGraph: vi.fn().mockResolvedValue({ nodes: [], edges: [], metadata: { title: 'T', filename: 't.json' } }),
 }))
 vi.mock('../api/flags', () => ({ listFlags: vi.fn(() => pendingFlags.promise) }))
 vi.mock('../api/context', () => ({ listCommunities: vi.fn().mockResolvedValue({ communities: [], total: 0 }) }))
@@ -72,7 +70,6 @@ describe('Catalogue lent et ÉCHAP (story 20.19)', () => {
       undoStack: [],
     })
     useGraphViewStore.setState({ zoomTier: 'write', sceneLens: 'technique', mechanicsPopover: null })
-    useUiLayoutStore.setState({ inspectorTab: 'node' })
     useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
   })
 

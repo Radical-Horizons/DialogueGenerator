@@ -1,8 +1,8 @@
 /**
  * Tests E2E pour la sélection multi-provider LLM (Story 0.3, repris en 20.11 lot D).
  *
- * Le choix du modèle vit dans Réglages › Modèles et budget (`/reglages?section=modeles`) depuis le
- * retrait de la page Générer ; il se persiste dans `localStorage` (`llm-model`) et part avec chaque
+ * Le choix du modèle vit dans Réglages › Modèles et budget (`/reglages?section=modeles`) ;
+ * il se persiste dans `localStorage` (`llm-model`) et part avec chaque
  * génération de l'emplacement à écrire (`llm_model_identifier`).
  */
 import { test, expect, type Page } from '@playwright/test'
@@ -19,100 +19,37 @@ async function openModelSettings(page: Page): Promise<void> {
   await page.locator('#model-select').waitFor({ state: 'visible', timeout: E2E_MS.ui })
 }
 
-test.describe('Multi-Provider LLM Selection', () => {
-  test.beforeEach(async ({ page }) => {
-    await openModelSettings(page)
-  })
+/** Un modèle du catalogue autre que celui de départ, une fois la liste reçue de l'API. */
+async function chooseAnotherModel(page: Page): Promise<string> {
+  const select = page.locator('#model-select')
+  await expect.poll(() => select.locator('option[value]').count(), { timeout: E2E_MS.graphField }).toBeGreaterThan(1)
+  const current = await select.inputValue()
+  const values = await select
+    .locator('option[value]')
+    .evaluateAll((nodes: HTMLOptionElement[]) => nodes.map((o) => o.value).filter(Boolean))
+  const chosen = values.find((value) => value !== current)!
+  await select.selectOption(chosen)
+  // Le modèle de session s'écrit aussitôt sous `llm-model` (store LLM).
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('llm-model')), { timeout: E2E_MS.short })
+    .toBe(chosen)
+  return chosen
+}
 
-  test('should display model selector', async ({ page }) => {
-    const modelSelector = page.locator('#model-select')
-    await expect(modelSelector).toBeVisible()
-  })
+test('Réglages › Modèles : le modèle choisi reste choisi après un rechargement', async ({ page }) => {
+  await openModelSettings(page)
+  const chosen = await chooseAnotherModel(page)
 
-  test('should show OpenAI and Mistral providers', async ({ page }) => {
-    await page.waitForFunction(
-      () => (document.querySelector('#model-select') as HTMLSelectElement)?.options?.length ?? 0 > 0,
-      { timeout: E2E_MS.graphField }
-    )
-    const optionCount = await page.locator('#model-select option').count()
-    if (optionCount === 0) {
-      test.skip(true, 'Liste modèles vide — ignorer sans clé / config LLM')
-    }
-    expect(optionCount).toBeGreaterThan(0)
-  })
+  await page.reload()
 
-  test('should change model selection', async ({ page }) => {
-    await page.waitForFunction(
-      () => (document.querySelector('#model-select') as HTMLSelectElement)?.options?.length ?? 0 > 0,
-      { timeout: E2E_MS.graphField }
-    )
-    const mistral = page.locator('#model-select option[value="mistral-large-4"]')
-    if ((await mistral.count()) === 0) {
-      test.skip(true, 'Option mistral-large-4 absente')
-    }
-    await page.selectOption('#model-select', 'mistral-large-4')
-
-    const selectedValue = await page.inputValue('#model-select')
-    expect(selectedValue).toBe('mistral-large-4')
-  })
-
-  test('should persist model selection in localStorage', async ({ page }) => {
-    const select = page.locator('#model-select')
-    // La liste des modèles arrive de l'API : la lire avant voyait < 2 options et sautait le test.
-    await page.waitForFunction(
-      () => ((document.querySelector('#model-select') as HTMLSelectElement)?.options?.length ?? 0) > 1,
-      { timeout: E2E_MS.graphField }
-    )
-    const opts = await select
-      .locator('option[value]')
-      .evaluateAll((nodes: HTMLOptionElement[]) => nodes.map((o) => o.value).filter(Boolean))
-    if (opts.length < 2) {
-      test.skip(true, 'Un seul modèle disponible')
-      return
-    }
-    const valueToSelect = opts[1]
-    await page.selectOption('#model-select', valueToSelect)
-    // Le modèle de session s'écrit aussitôt sous `llm-model` (store LLM).
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('llm-model')), { timeout: E2E_MS.short })
-      .toBe(valueToSelect)
-    await page.reload()
-    await page.locator('#model-select').waitFor({ state: 'visible', timeout: E2E_MS.ui })
-    await page.waitForFunction(
-      () => (document.querySelector('#model-select') as HTMLSelectElement)?.options?.length > 0,
-      { timeout: E2E_MS.medium }
-    )
-    const selectedValue = await page.inputValue('#model-select')
-    if (!selectedValue) {
-      test.skip(true, 'Sélection réinitialisée après reload (liste modèles asynchrone)')
-      return
-    }
-    expect(selectedValue).toBe(valueToSelect)
-  })
-
-  test('should display provider in UI', async ({ page }) => {
-    await page.waitForFunction(
-      () => (document.querySelector('#model-select') as HTMLSelectElement)?.options?.length ?? 0 > 0,
-      { timeout: E2E_MS.graphField }
-    )
-    const mistral = page.locator('#model-select option[value="mistral-large-4"]')
-    if ((await mistral.count()) === 0) {
-      test.skip(true, 'Option mistral-large-4 absente')
-    }
-    await page.selectOption('#model-select', 'mistral-large-4')
-    const selectedValue = await page.inputValue('#model-select')
-    expect(selectedValue).toBeTruthy()
-    const select = page.locator('#model-select')
-    const option = select.locator(`option[value="${selectedValue}"]`)
-    await expect(option).toContainText(/mistral|Mistral/i)
-  })
+  await expect(page.locator('#model-select')).toHaveValue(chosen, { timeout: E2E_MS.ui })
 })
 
 /**
  * Le modèle choisi dans Réglages part avec la génération de l'emplacement à écrire. Job simulé :
  * aucune clé Mistral ni appel réseau (les anciens tests « avec clé » sautés n'avaient plus de page).
  */
-test.describe('Multi-Provider LLM — génération de l’emplacement à écrire (simulée)', () => {
+test.describe('Modèle choisi — génération de l’emplacement à écrire (simulée)', () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
 
   const FIXTURE_DOC = {
@@ -133,23 +70,7 @@ test.describe('Multi-Provider LLM — génération de l’emplacement à écrire
     fixtureId = uniqueE2EDocumentId('e2e-multi-provider', testInfo)
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
     await openModelSettings(page)
-    await page.waitForFunction(
-      () => (document.querySelector('#model-select') as HTMLSelectElement)?.options?.length > 0,
-      { timeout: E2E_MS.graphField }
-    )
-    // Un modèle autre que celui de départ (le catalogue dépend de la config LLM du poste).
-    const current = await page.inputValue('#model-select')
-    const values = await page
-      .locator('#model-select option[value]')
-      .evaluateAll((nodes: HTMLOptionElement[]) => nodes.map((o) => o.value).filter(Boolean))
-    const chosen = values.find((value) => value !== current)
-    test.skip(chosen === undefined, 'Un seul modèle disponible')
-    if (!chosen) return
-    chosenModel = chosen
-    await page.selectOption('#model-select', chosen)
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('llm-model')), { timeout: E2E_MS.short })
-      .toBe(chosen)
+    chosenModel = await chooseAnotherModel(page)
   })
 
   test.afterEach(async ({ request }) => {
@@ -167,7 +88,7 @@ test.describe('Multi-Provider LLM — génération de l’emplacement à écrire
     return slot
   }
 
-  test('should generate dialogue with the model chosen in Réglages (Mistral when available)', async ({ page }) => {
+  test('le modèle choisi dans Réglages part avec la génération', async ({ page }) => {
     const jobs = await mockWriteSlotJobs(page, {
       events: () => [
         { type: 'draft', draft: { title: '', line: 'Réplique du modèle choisi', choices: [] }, cost_engaged_usd: 0, received_tokens: 3 },
@@ -176,7 +97,7 @@ test.describe('Multi-Provider LLM — génération de l’emplacement à écrire
       progressive: true,
     })
     const slot = await openSlot(page)
-    await slot.getByTestId('write-slot-instructions').fill('Test generation with Mistral')
+    await slot.getByTestId('write-slot-instructions').fill('Plus sec.')
     await slot.getByTestId('write-slot-instructions').press('Control+Enter')
 
     await expect.poll(() => jobs.requests.length, { timeout: E2E_MS.graphCanvas }).toBe(1)
@@ -185,7 +106,7 @@ test.describe('Multi-Provider LLM — génération de l’emplacement à écrire
     await expect(slot.getByRole('alert')).toHaveCount(0)
   })
 
-  test('should handle a provider API error gracefully : l’erreur du flux est dite dans l’emplacement', async ({ page }) => {
+  test('l’erreur du fournisseur est dite dans l’emplacement', async ({ page }) => {
     await mockWriteSlotJobs(page, {
       events: () => [{ type: 'error', code: 'api_error', message: 'Provider API unavailable', cost_engaged_usd: 0 }],
     })

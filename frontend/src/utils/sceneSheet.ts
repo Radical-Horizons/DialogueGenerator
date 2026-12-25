@@ -2,7 +2,7 @@
  * Fiche de scène : la distribution et le contexte d'un dialogue (architecture A1).
  *
  * Fonctions pures : lecture de la fiche, déduction depuis le dialogue, graphies des
- * locuteurs et contexte envoyé à une génération. Rien ici ne lit le panneau de contexte.
+ * locuteurs et contexte envoyé à une génération.
  */
 import type { ContextSelection } from '../types/api'
 import type { ElementsByType, SceneGddSearch, SelectedElement } from '../types/sceneSearch'
@@ -110,12 +110,11 @@ export const CATEGORIES_WITH_MODE = [
   'communities',
 ] as const
 
-export const CATEGORIES_WITHOUT_MODE = [
-  'dialogues_examples',
-  'narrative_structures',
-  'chapters',
-  'scenes',
-] as const
+/** Structures, chapitres et scènes du GDD : proposés par « Ajouter une fiche », jamais par une mention. */
+export const NARRATIVE_CATEGORIES = ['narrative_structures', 'chapters', 'scenes'] as const
+export type NarrativeCategory = (typeof NARRATIVE_CATEGORIES)[number]
+
+export const CATEGORIES_WITHOUT_MODE = ['dialogues_examples', ...NARRATIVE_CATEGORIES] as const
 
 /**
  * Consigne qui suit le brief quand l'auteur n'en a pas écrit (lot, job). Le serveur ne
@@ -615,10 +614,10 @@ function linkedKey(category: string, name: string): string {
   return `${category}:${speakerKey(name)}`
 }
 
-/** Fiche citée par une mention : ajoutée en mode complet, sauf PNJ, PJ, lieu et doublon. */
+/** Fiche citée ou ajoutée : en mode complet si sa catégorie en a un, sauf PNJ, PJ, lieu et doublon. */
 export function addMentionedEntry(
   sheet: SceneSheet,
-  category: MentionCategory,
+  category: MentionCategory | NarrativeCategory,
   name: string,
   entryId: string | null,
 ): SceneSheet {
@@ -629,15 +628,16 @@ export function addMentionedEntry(
     ...sheet.linkedEntries.map((entry) => linkedKey(entry.category, entry.name)),
   ]
   if (held.includes(linkedKey(category, name))) return sheet
+  const hasMode = (CATEGORIES_WITH_MODE as readonly string[]).includes(category)
   return {
     ...sheet,
-    linkedEntries: [...sheet.linkedEntries, { category, name, mode: 'full', entryId }],
+    linkedEntries: [...sheet.linkedEntries, { category, name, ...(hasMode ? { mode: 'full' as const } : {}), entryId }],
   }
 }
 
 /**
- * Fiches cochées de la colonne qui manquent à la fiche de scène. Le PNJ, le PJ et le
- * lieu de la fiche n'y sont pas recopiés.
+ * Fiches d'une sélection (template) qui manquent à la fiche de scène. Le PNJ, le PJ et le lieu de
+ * la fiche n'y sont pas recopiés.
  */
 export function newLinkedEntries(
   selections: ContextSelection,

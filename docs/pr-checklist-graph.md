@@ -11,9 +11,9 @@
 ## Tests
 
 - [ ] Tests unitaires : `frontend/src/__tests__/documentToGraph.test.ts`, `testNodeSync.test.ts` (invariants « no duplicate edges », « position from layout »).
-- [ ] Merge / cibles UI : `frontend/src/__tests__/mergeNodeEditorForm.test.ts`, `ConnectionTargetSelect.test.tsx`, `nodeTargetLabel.test.ts` si le PR touche panel ou connexions.
+- [ ] Liens et cibles : `frontend/src/components/scene/links/responseLinks.test.tsx`, `frontend/src/__tests__/graphConnectionFields.test.ts`, `targetPickerOptions.test.ts` si le PR touche une connexion.
 - [ ] E2E smoke : `e2e/graph-load-display-nodes.spec.ts` (chargement + drag, pas d’erreurs console en boucle).
-- [ ] E2E combobox cible (optionnel mais recommandé si changement sur `ConnectionTargetSelect` / autosave chargement) : `e2e/graph-connection-target-dropdown.spec.ts` — **Dashboard** requis (`/graph-editor(/:id)` redirige désormais vers la vue Graphe de la scène (`/scene?scene=<id>&vue=graphe`, story 20.7) ; voir `docs/architecture/adr-graph-connection-targets-ui-shell.md`).
+- [ ] E2E liens (si le PR touche une connexion ou l'autosave au chargement) : `e2e/graph-suite-link.spec.ts`, `e2e/scene-links.spec.ts`.
 
 ## Migration choiceId
 

@@ -8,12 +8,12 @@ import type { ReactFlowInstance } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
-import { useScenePhone } from '../components/scene/shell/useSceneBinderLayout'
+import { useScenePhone } from './useSceneBinderLayout'
 import { exportGraphToPNG, exportGraphToSVG } from '../utils/graphExport'
 import { useKeyboardShortcuts, type KeyboardShortcut } from './useKeyboardShortcuts'
 import { GRAPH_SHORTCUT_KEYS } from '../components/graph/graphToolbarConstants'
 import { getErrorMessage } from '../types/errors'
-import type { UseToastFn } from '../components/shared'
+import type { UseToastFn } from '../store/toastStore'
 import type { GraphLayoutSpacingMode } from '../store/types/graphState'
 import * as graphAPI from '../api/graph'
 import { buildGraphSchemaApiPayload } from '../utils/buildGraphApiPayload'
@@ -26,9 +26,8 @@ import { useUnityExportDownload } from './useUnityExportDownload'
 import { useUnityExportPreview } from './useUnityExportPreview'
 import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 import type { LastExportDownload } from './useUnityExportDownload'
-import type { SchemaValidationIssue, ExportPreviewResponse } from '../types/graph'
+import type { SchemaValidationIssue, ExportPreviewModalMode, ExportPreviewResponse } from '../types/graph'
 import type { BatchExportPreviewResponse } from '../types/api'
-import type { ExportPreviewModalMode } from '../components/unityDialogues/ExportPreviewModal'
 
 export interface UseGraphToolbarReturn {
   showAutoLayoutDropdown: boolean
@@ -49,7 +48,6 @@ export interface UseGraphToolbarReturn {
   setShowContextDroppingPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   showFlowSimulationPanel: boolean
   setShowFlowSimulationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
-  /** Story 9.4 — panneau preview scénario (variables / historique). */
   showGameSystemsIntegrationPanel: boolean
   setShowGameSystemsIntegrationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   /** Fenêtre « Règles de contexte » d'Actions ▾ (story 20.15), même éditeur que le tiroir Contexte. */
@@ -81,7 +79,6 @@ export interface UseGraphToolbarReturn {
   actionsDropdownRef: RefObject<HTMLDivElement>
   actionsDropdownBtnRef: RefObject<HTMLButtonElement>
   validationToolsDropdownRef: RefObject<HTMLDivElement>
-  canvasWrapperRef: RefObject<HTMLDivElement>
   reactFlowInstance: ReactFlowInstance | null
   handleAutoLayout: (direction?: 'TB' | 'LR' | 'BT' | 'RL') => Promise<void>
   handleOpenExportDialog: () => void
@@ -100,8 +97,6 @@ export interface UseGraphToolbarReturn {
   closePreview: () => void
   undo: () => void
   redo: () => void
-  canUndoNow: boolean
-  canRedoNow: boolean
   lastExportDownload: LastExportDownload | null
   isExportDownloading: boolean
   handleDownloadLastExport: () => void
@@ -204,7 +199,6 @@ export function useGraphToolbar(
   const actionsDropdownRef = useRef<HTMLDivElement>(null)
   const actionsDropdownBtnRef = useRef<HTMLButtonElement>(null)
   const validationToolsDropdownRef = useRef<HTMLDivElement>(null)
-  const canvasWrapperRef = useRef<HTMLDivElement>(null)
 
   const reactFlowInstance = useGraphViewStore((s) => s.reactFlowInstance)
 
@@ -216,8 +210,6 @@ export function useGraphToolbar(
     setLayoutSpacingMode,
     undo,
     redo,
-    canUndo,
-    canRedo,
     isLoading: isGraphLoading,
   } = useGraphStore()
 
@@ -550,9 +542,6 @@ export function useGraphToolbar(
     }
   }, [])
 
-  const canUndoNow = canUndo()
-  const canRedoNow = canRedo()
-
   return {
     showAutoLayoutDropdown,
     setShowAutoLayoutDropdown,
@@ -602,7 +591,6 @@ export function useGraphToolbar(
     actionsDropdownRef,
     actionsDropdownBtnRef,
     validationToolsDropdownRef,
-    canvasWrapperRef,
     reactFlowInstance,
     handleAutoLayout,
     handleOpenExportDialog,
@@ -621,8 +609,6 @@ export function useGraphToolbar(
     closePreview: exportPreview.closePreview,
     undo,
     redo,
-    canUndoNow,
-    canRedoNow,
     lastExportDownload: exportDownload.lastExportDownload,
     isExportDownloading: exportDownload.isDownloading,
     handleDownloadLastExport: exportDownload.handleDownloadLastExport,

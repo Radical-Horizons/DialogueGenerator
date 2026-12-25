@@ -102,19 +102,6 @@ describe('useNarrowInlineSize', () => {
     }
   })
 
-  it('mesure le parent quand measureParentClientWidth est true (colonne Dashboard)', () => {
-    function Host() {
-      const { ref, isNarrow } = useNarrowInlineSize(640, { measureParentClientWidth: true })
-      return (
-        <div style={{ width: '400px' }} data-testid="parent">
-          <div ref={ref} style={{ width: '900px' }} data-testid="child" data-narrow={String(isNarrow)} />
-        </div>
-      )
-    }
-    render(<Host />)
-    expect(screen.getByTestId('child')).toHaveAttribute('data-narrow', 'true')
-  })
-
   it('remet isNarrow à false quand le nœud observé est démonté', async () => {
     function Host() {
       const { ref, isNarrow } = useNarrowInlineSize(640)

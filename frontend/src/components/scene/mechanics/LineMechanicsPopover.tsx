@@ -1,6 +1,6 @@
 /**
  * Popover « Mécaniques de la réplique » (story 20.9 lot B, board `Graphe`) : condition d'entrée et
- * flag posé de la réplique elle-même, que seul le panneau de droite écrivait. Même socle que celui
+ * flag posé de la réplique elle-même. Même socle que celui
  * de la réponse (`AnchoredMechanicsPopover`) : un seul popover ouvert dans l'app, ancré sous le
  * bouton qui l'a ouvert (COND., ENTRÉE, POSE), ÉCHAP qui rend le focus à ce bouton.
  *

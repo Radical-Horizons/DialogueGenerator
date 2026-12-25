@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { SceneSheetBar } from './SceneSheetBar'
 import * as contextAPI from '../../api/context'
 import { useGraphStore } from '../../store/graphStore'
-import { useContextStore } from '../../store/contextStore'
+import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { sceneRefFor } from '../../utils/sceneSheet'
 
@@ -62,7 +62,7 @@ beforeEach(() => {
 describe('SceneSheetBar — catalogue GDD', () => {
   it('charge les deux listes, remplit les sélecteurs et recharge quand le GDD change', async () => {
     render(<SceneSheetBar />)
-    const revision = useContextStore.getState().gddDataRevision
+    const revision = useGddRevisionStore.getState().revision
     await waitFor(() =>
       expect(useSceneCatalogStore.getState().loadedRevision).toBe(revision),
     )
@@ -86,7 +86,7 @@ describe('SceneSheetBar — catalogue GDD', () => {
       within(screen.getByRole('listbox')).getByRole('option', { name: 'Korga' }),
     ).toBeInTheDocument()
 
-    act(() => useContextStore.getState().bumpGddDataRevision())
+    act(() => useGddRevisionStore.getState().bump())
 
     await waitFor(() =>
       expect(useSceneCatalogStore.getState().loadedRevision).toBe(revision + 1),

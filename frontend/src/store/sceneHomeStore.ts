@@ -8,7 +8,7 @@ import { create } from 'zustand'
 import {
   EMPTY_SCENE_HOME_FILTERS,
   type SceneHomeFilters,
-} from '../components/scene/shell/sceneHomeFilters'
+} from '../utils/sceneHomeFilters'
 import {
   isDialogueListSortType,
   loadDialogueListSort,

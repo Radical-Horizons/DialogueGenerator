@@ -3,10 +3,10 @@
  *
  * Scénarios testés :
  * - AC#1 (UI) : budget entre 90 et 100 % — l'emplacement reste ouvert, le job part et le toast
- *   « Budget atteint à N % » le dit (repris de la page Générer, retirée en 20.11 lot D)
+ *   « Budget atteint à N % » le dit
  * - AC#2 (UI) : budget à 100 % — « budget atteint » dans l'emplacement, « Générer » grisé, aucun appel
  * - AC#2 (API) : 429 `QUOTA_EXCEEDED` du serveur au POST du job — la raison est dite dans l'emplacement
- * - AC#3 : Dashboard affiche budget et graphique
+ * - AC#3 : `/usage` affiche budget et graphique
  * - AC#1 : Configuration budget fonctionne (API)
  *
  * Les tests UI simulent `GET /costs/budget` ; ceux qui écrivent le quota réel du compte admin local
@@ -64,7 +64,6 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
   test.describe.configure({ mode: 'serial' })
 
   const login = async (page: Page) => {
-    // Les sections de `/` mènent à la scène sans l'ancien éditeur (story 20.15) : on y va droit.
     await page.goto('/scene')
     const loginHeading = page.getByRole('heading', { name: /connexion/i })
     const isLoginPage = await loginHeading.isVisible({ timeout: E2E_MS.graphField }).catch(() => false)
@@ -81,7 +80,7 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
     await openApp(page)
   })
 
-  test('AC#3: Dashboard affiche budget et graphique', async ({ page }) => {
+  test('AC#3: /usage affiche budget et graphique', async ({ page }) => {
     // L'ancien bouton « Usage » de la barre a disparu avec la refonte : le test se sautait.
     // Le tableau de bord reste servi par la route `/usage`.
     await page.goto('/usage')
@@ -210,37 +209,25 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
     }
   })
 
-  test('AC#2 (API): le serveur refuse la génération à 100 % (429 QUOTA_EXCEEDED)', async ({ page }) => {
+  test('AC#2 (API): le serveur refuse une génération que le quota ne couvre pas (429 QUOTA_EXCEEDED)', async ({ page }) => {
     const baseline = (await (await page.request.get(`${API_BASE}/api/v1/costs/budget`)).json()) as {
       quota: number
     }
     // Sans restauration, le quota admin local restait à 0,001 $ : toute génération
     // suivante (autres specs, usage réel du poste) tombait en QUOTA_EXCEEDED.
     try {
-      await page.request.put(`${API_BASE}/api/v1/costs/budget`, {
-        data: { quota: 0.001 },
+      // Sous l'estimation d'un seul appel : le refus ne dépend pas de ce qui a déjà été dépensé.
+      await page.request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: 0.001 } })
+      const generateResponse = await page.request.post(`${API_BASE}/api/v1/dialogues/generate/unity-dialogue`, {
+        data: {
+          user_instructions: 'Test generation',
+          context_selections: { characters_full: ['TEST_CHAR'] },
+        },
+        failOnStatusCode: false,
       })
 
-      const budgetResponse = await page.request.get(`${API_BASE}/api/v1/costs/budget`)
-      const budget = await budgetResponse.json()
-
-      if (budget.percentage >= 100) {
-        const generateResponse = await page.request.post(`${API_BASE}/api/v1/dialogues/generate/unity-dialogue`, {
-          data: {
-            user_instructions: 'Test generation',
-            context_selections: {
-              characters_full: ['TEST_CHAR'],
-            },
-          },
-          failOnStatusCode: false,
-        })
-
-        expect(generateResponse.status()).toBe(429)
-        const errorData = await generateResponse.json()
-        expect(errorData.error.code).toBe('QUOTA_EXCEEDED')
-      } else {
-        test.skip(true, 'Budget n\'est pas à 100% - nécessite setup manuel du budget à 100%')
-      }
+      expect(generateResponse.status()).toBe(429)
+      expect((await generateResponse.json()).error.code).toBe('QUOTA_EXCEEDED')
     } finally {
       await page.request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: baseline.quota } })
     }

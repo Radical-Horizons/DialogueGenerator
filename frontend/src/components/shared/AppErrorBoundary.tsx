@@ -2,10 +2,13 @@
  * Erreurs d'affichage : écran complet à la racine, message à la place d'une vue de la scène,
  * tiroir refermé. Le texte brut de l'erreur part au journal du serveur, jamais à l'écran.
  */
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { ErrorBoundary } from './ErrorBoundary'
 import { toastManager } from './Toast'
+import { ChunkLoadError } from '../../utils/chunkLoadError'
 import { useJournalAvailability } from '../../utils/graphJournal'
+import { isServerReachable, wouldLoseText } from '../../utils/lazyWithReload'
+import { reloadAfterSave } from '../../utils/newVersionNotice'
 import {
   redesignFont,
   redesignHairline,
@@ -94,9 +97,54 @@ function AppErrorScreen() {
   )
 }
 
-/** Racine : sans elle, une erreur d'affichage laisserait une page blanche. */
-export function AppErrorBoundary({ children }: { children: ReactNode }) {
-  return <ErrorBoundary fallback={<AppErrorScreen />}>{children}</ErrorBoundary>
+const NOT_DOWNLOADED = "Une partie de l'application n'a pas pu être téléchargée. Vérifiez la connexion, puis réessayez."
+
+/** Oublie l'échec d'un téléchargement : la prochaine ouverture le retente. */
+function releaseChunk(error: Error | null): void {
+  if (error instanceof ChunkLoadError) error.release()
+}
+
+/**
+ * « Réessayer » d'un morceau introuvable : un navigateur garde l'échec d'un import, seule une page
+ * neuve le retente à coup sûr. Serveur injoignable, ou de quoi perdre : on retente sur place, sans
+ * quitter la page.
+ */
+function RetryDownloadButton({ retry }: { retry: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const run = async () => {
+    setBusy(true)
+    if (!(await isServerReachable())) return retry()
+    await reloadAfterSave(() => (wouldLoseText() ? retry() : window.location.reload()))
+  }
+  return (
+    <button type="button" style={buttonStyle} disabled={busy} onClick={() => void run()}>
+      Réessayer
+    </button>
+  )
+}
+
+/** Racine : sans elle, une erreur d'affichage laisserait une page blanche. `resetKey` : l'adresse. */
+export function AppErrorBoundary({ resetKey, children }: { resetKey?: string; children: ReactNode }) {
+  return (
+    <ErrorBoundary
+      resetKey={resetKey}
+      onError={releaseChunk}
+      fallback={(retry, error) =>
+        error instanceof ChunkLoadError ? (
+          <ErrorScreen fullPage title="Cet écran n'a pas pu être chargé" message={NOT_DOWNLOADED}>
+            <RetryDownloadButton retry={retry} />
+            <a href="/scene" style={buttonStyle}>
+              Toutes les scènes
+            </a>
+          </ErrorScreen>
+        ) : (
+          <AppErrorScreen />
+        )
+      }
+    >
+      {children}
+    </ErrorBoundary>
+  )
 }
 
 /**
@@ -106,17 +154,27 @@ export function AppErrorBoundary({ children }: { children: ReactNode }) {
 export function ViewErrorBoundary({ title, children }: { title: string; children: ReactNode }) {
   return (
     <ErrorBoundary
-      fallback={(retry) => (
-        <ErrorScreen
-          title={title}
-          message="Une erreur a interrompu cette vue. La scène reste ouverte et continue de s'enregistrer."
-        >
-          <button type="button" style={buttonStyle} onClick={retry}>
-            Réessayer
-          </button>
-          <ReloadButton />
-        </ErrorScreen>
-      )}
+      onError={releaseChunk}
+      fallback={(retry, error) =>
+        error instanceof ChunkLoadError ? (
+          <ErrorScreen
+            title="Cette vue n'a pas pu être chargée"
+            message={`${NOT_DOWNLOADED} La scène reste ouverte et continue de s'enregistrer.`}
+          >
+            <RetryDownloadButton retry={retry} />
+          </ErrorScreen>
+        ) : (
+          <ErrorScreen
+            title={title}
+            message="Une erreur a interrompu cette vue. La scène reste ouverte et continue de s'enregistrer."
+          >
+            <button type="button" style={buttonStyle} onClick={retry}>
+              Réessayer
+            </button>
+            <ReloadButton />
+          </ErrorScreen>
+        )
+      }
     >
       {children}
     </ErrorBoundary>
@@ -128,9 +186,15 @@ export function DrawerErrorBoundary({ onClose, children }: { onClose: () => void
   return (
     <ErrorBoundary
       fallback={<></>}
-      onError={() => {
+      onError={(error) => {
+        releaseChunk(error)
         onClose()
-        toastManager.show("Une erreur a fermé ce panneau. La scène continue de s'enregistrer.", 'error')
+        toastManager.show(
+          error instanceof ChunkLoadError
+            ? "Ce panneau n'a pas pu être téléchargé. Vérifiez la connexion, puis rouvrez-le ou rechargez la page."
+            : "Une erreur a fermé ce panneau. La scène continue de s'enregistrer.",
+          'error',
+        )
       }}
     >
       {children}

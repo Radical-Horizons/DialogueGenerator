@@ -68,7 +68,6 @@ export function AdminPanel() {
         Administration
       </h1>
       <Tabs
-        variant="segmented"
         activeTabId={activeTabId}
         onTabChange={handleTabChange}
         tabs={tabs}

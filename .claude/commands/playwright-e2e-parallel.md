@@ -1,6 +1,6 @@
 ---
 description: Lancer plusieurs subagents Playwright E2E en parallèle sur des lots de specs disjoints.
-argument-hint: "[specs ou domaine, ex. 'graph' ou 'e2e/auth.spec.ts e2e/presets-crud.spec.ts']"
+argument-hint: "[specs ou domaine, ex. 'graph' ou 'e2e/auth.spec.ts e2e/templates-create.spec.ts']"
 ---
 
 Tu es l'agent parent. Sous Claude Code, `subagent_type: playwright-e2e-specialist` **existe** — l'utiliser directement (l'ancien harnais Cursor imposait un contournement par agents génériques, ce n'est plus le cas).
@@ -35,8 +35,8 @@ parallèle, attendre des ECONNRESET.
 
 - Enfant A : `e2e/auth.spec.ts` (le setup `auth.setup.ts` est tiré par les deps du projet Playwright, pas besoin de le dupliquer)
 - Enfant B : `e2e/graph-load-display-nodes.spec.ts` `e2e/graph-manual-node.spec.ts`
-- Enfant C : `e2e/graph-connection-target-dropdown.spec.ts` `e2e/graph-small-dialogue-unity-export.spec.ts`
-- Enfant D : `e2e/presets-crud.spec.ts` `e2e/cost-governance.spec.ts`
+- Enfant C : `e2e/graph-suite-link.spec.ts` `e2e/graph-small-dialogue-unity-export.spec.ts`
+- Enfant D : `e2e/templates-create.spec.ts` `e2e/cost-governance.spec.ts`
 
 Lister les fichiers **un par un** dans le prompt si le glob shell est ambigu sous Windows.
 

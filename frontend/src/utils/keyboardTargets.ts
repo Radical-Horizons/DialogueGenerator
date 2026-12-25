@@ -19,8 +19,3 @@ export function isTextEntryElement(element: EventTarget | Element | null | undef
 export function focusIsInTextEntry(): boolean {
   return typeof document !== 'undefined' && isTextEntryElement(document.activeElement)
 }
-
-/** La frappe part d'un champ de saisie (cible de l'événement ou focus du document). */
-export function eventIsFromTextEntry(event: Pick<Event, 'target'>): boolean {
-  return isTextEntryElement(event.target) || focusIsInTextEntry()
-}

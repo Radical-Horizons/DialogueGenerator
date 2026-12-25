@@ -4,6 +4,7 @@
  */
 import type { UnityDialogueMetadata } from '../types/api'
 import { getDialogueDisplayTitle } from './formatDialogueTitle'
+import { safeStorage } from './safeStorage'
 
 export const DIALOGUE_LIST_SORT_STORAGE_KEY = 'dialogueGenerator.dialogueListSort'
 
@@ -39,18 +40,8 @@ export function isDialogueListSortType(
 export function loadDialogueListSort(
   storageKey: string = DIALOGUE_LIST_SORT_STORAGE_KEY
 ): PersistedDialogueListSortType {
-  if (typeof localStorage === 'undefined') {
-    return DEFAULT_DIALOGUE_LIST_SORT
-  }
-  try {
-    const raw = localStorage.getItem(storageKey)
-    if (isDialogueListSortType(raw)) {
-      return raw
-    }
-  } catch {
-    // Quota / mode privé : ignorer et retomber sur le défaut.
-  }
-  return DEFAULT_DIALOGUE_LIST_SORT
+  const raw = safeStorage.getItem(storageKey)
+  return isDialogueListSortType(raw) ? raw : DEFAULT_DIALOGUE_LIST_SORT
 }
 
 /**
@@ -60,14 +51,7 @@ export function saveDialogueListSort(
   sort: PersistedDialogueListSortType,
   storageKey: string = DIALOGUE_LIST_SORT_STORAGE_KEY
 ): void {
-  if (typeof localStorage === 'undefined') {
-    return
-  }
-  try {
-    localStorage.setItem(storageKey, sort)
-  } catch {
-    // Écriture impossible : non bloquant pour l'UX.
-  }
+  safeStorage.setItem(storageKey, sort)
 }
 
 type SortableDialogue = Pick<

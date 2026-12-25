@@ -655,7 +655,10 @@ class FileLLMUsageRepository:
         node_id: str,
     ) -> Optional[LLMUsageRecord]:
         """Récupère l'enregistrement associé à un dialogue et un nœud (Story 1.14/1.15).
-        
+
+        Le plus récent, sauf si l'auteur a gardé une option : toutes celles d'une ouverture sont
+        rangées sous le même nœud, la gardée l'emporte sur celles qu'elle a écartées.
+
         Args:
             dialogue_id: ID du dialogue.
             node_id: ID du nœud généré.
@@ -669,7 +672,8 @@ class FileLLMUsageRepository:
             and not record.deleted
             and record.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
         )
-        return generations[-1] if generations else None
+        kept = [record for record in generations if record.option_rank is not None]
+        return next(reversed(kept or generations), None)
 
     def mark_node_deleted(self, node_id: str, dialogue_id: Optional[str] = None) -> bool:
         """Marque comme supprimés tous les enregistrements encore actifs d'un nœud.

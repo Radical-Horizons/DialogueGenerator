@@ -1,25 +1,20 @@
 /**
  * Fenêtres des gestes de lot (story 20.26 lot C) : options d'export, options de téléchargement,
  * aperçu de l'export, rapport de validation, journal d'export, progression de l'export, schéma
- * d'un dialogue. Une seule copie pour la liste de la section Éditer et l'Accueil des scènes,
- * pilotée par `useDialogueBatchActions`.
+ * d'un dialogue. Pilotées par `useDialogueBatchActions`.
  */
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
 import { theme } from '../../theme'
+import { remSize } from '../../theme/uiTypography'
 import type { DialogueBatchActions } from '../../hooks/useDialogueBatchActions'
 import { SchemaValidationPanel } from '../graph/SchemaValidationPanel'
-import { BatchExportToolbar } from './BatchExportToolbar'
+import { BatchExportProgressBar } from './BatchExportProgressBar'
 import { BatchValidationModal } from './BatchValidationModal'
 import { DownloadExportOptionsPanel } from './DownloadExportOptionsPanel'
 import { ExportLogsPanel } from './ExportLogsPanel'
 import { ExportPreviewModal } from './ExportPreviewModal'
+import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
-
-export interface DialogueBatchDialogsProps {
-  actions: DialogueBatchActions
-  /** Dialogues affichés : la case « tout sélectionner » de la barre d'options en dépend. */
-  visibleCount: number
-}
 
 const panelStyle: CSSProperties = {
   width: 'min(420px, 96vw)',
@@ -51,66 +46,36 @@ function Overlay({
   contentStyle: CSSProperties
   children: ReactNode
 }) {
-  const contentRef = useRef<HTMLDivElement>(null)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
-
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    contentRef.current?.focus()
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      event.preventDefault()
-      onCloseRef.current()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      if (previous?.isConnected) previous.focus()
-    }
-  }, [])
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex,
-        backgroundColor: backdrop,
-        display: 'flex',
-        alignItems: align === 'center' ? 'center' : 'stretch',
-        justifyContent: align === 'center' ? 'center' : 'flex-end',
-        padding: align === 'center' ? '1rem' : undefined,
-      }}
-      onClick={onClose}
-    >
-      <div ref={contentRef} tabIndex={-1} style={{ ...contentStyle, outline: 'none' }} onClick={(e) => e.stopPropagation()}>
-        {children}
+    <ModalFocusTrap onClose={onClose} initialFocus="panel">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        style={{
+          outline: 'none',
+          position: 'fixed',
+          inset: 0,
+          zIndex,
+          backgroundColor: backdrop,
+          display: 'flex',
+          alignItems: align === 'center' ? 'center' : 'stretch',
+          justifyContent: align === 'center' ? 'center' : 'flex-end',
+          padding: align === 'center' ? '1rem' : undefined,
+        }}
+        onClick={onClose}
+      >
+        <div style={contentStyle} onClick={(e) => e.stopPropagation()}>
+          {children}
+        </div>
       </div>
-    </div>
+    </ModalFocusTrap>
   )
 }
 
-export function DialogueBatchDialogs({ actions, visibleCount }: DialogueBatchDialogsProps) {
+export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchActions }) {
   const { batch, batchValidation, batchPreview, docSchemaValidation } = actions
-  const toolbarProps = {
-    controlsHidden: true,
-    checkedCount: actions.checkedCount,
-    filteredCount: visibleCount,
-    isBatchExporting: batch.isBatchExporting,
-    batchProgress: batch.batchProgress,
-    batchOptions: batch.batchOptions,
-    onToggleSelectAll: actions.toggleSelectAll,
-    onStartExport: actions.startExport,
-    onStartValidate: actions.startValidate,
-    onStartPreview: () => void actions.startPreview(),
-    onCancelExport: batch.cancelBatchExport,
-    onOptionsChange: batch.setBatchOptions,
-    isBatchValidating: batchValidation.isValidating,
-  }
 
   return (
     <>
@@ -141,11 +106,15 @@ export function DialogueBatchDialogs({ actions, visibleCount }: DialogueBatchDia
           backdrop={redesignBackdrop.a45}
           contentStyle={panelStyle}
         >
-          <BatchExportToolbar
-            {...toolbarProps}
-            showOptionsPanel
-            onToggleOptions={() => batch.setShowOptionsPanel(false)}
-          />
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: remSize('small') }}>
+            <input
+              type="checkbox"
+              data-testid="batch-option-validate"
+              checked={batch.batchOptions.validateBeforeExport}
+              onChange={(e) => batch.setBatchOptions({ ...batch.batchOptions, validateBeforeExport: e.target.checked })}
+            />
+            Valider avant export
+          </label>
         </Overlay>
       )}
       {actions.showDownloadOptionsPanel && (
@@ -160,12 +129,8 @@ export function DialogueBatchDialogs({ actions, visibleCount }: DialogueBatchDia
           <DownloadExportOptionsPanel options={actions.downloadOptions} onChange={actions.setDownloadOptions} />
         </Overlay>
       )}
-      {batch.isBatchExporting && (
-        <BatchExportToolbar
-          {...toolbarProps}
-          showOptionsPanel={false}
-          onToggleOptions={() => batch.setShowOptionsPanel(true)}
-        />
+      {batch.isBatchExporting && batch.batchProgress && (
+        <BatchExportProgressBar progress={batch.batchProgress} onStop={batch.cancelBatchExport} />
       )}
       {(batchValidation.isValidating || batchValidation.report) && (
         <BatchValidationModal

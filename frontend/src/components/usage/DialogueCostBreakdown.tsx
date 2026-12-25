@@ -5,7 +5,7 @@
  * Clic sur une barre → tooltip avec les détails du nœud.
  *
  * Rendu nu (fond transparent, filets, pas de cadre) : le composant s'insère dans
- * l'inspecteur du graphe, la modale de coûts et le panneau de métadonnées.
+ * la modale de coûts et le panneau de métadonnées.
  * Montants en euros — les champs `*_cost_eur` de l'API.
  */
 import { useState, useCallback, type ReactNode } from 'react'
@@ -18,6 +18,7 @@ import {
 } from '../../api/llmUsage'
 import { theme } from '../../theme'
 import { formatCostDetail, formatCurrency, formatNumber } from '../../utils/formatCurrency'
+import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import './DialogueCostBreakdown.css'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -339,42 +340,44 @@ interface NodeDetailTooltipProps {
 
 function NodeDetailTooltip({ entry, onClose }: NodeDetailTooltipProps) {
   return (
-    <div
-      className="dcb__tooltip"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Détails du nœud"
-      data-testid="dcb-tooltip"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <button type="button" className="dcb__tooltip-close" onClick={onClose} aria-label="Fermer">
-        ×
-      </button>
-      <div className="dcb__section-label">Nœud</div>
-      <div className="dcb__tooltip-id">{entry.node_id ?? '—'}</div>
-      <div className="dcb__rows">
-        <SummaryRow label="Généré le">{formatTimestamp(entry.timestamp)}</SummaryRow>
-        <SummaryRow label="Modèle">{entry.model_name}</SummaryRow>
-        <SummaryRow label="Tokens prompt">{formatNumber(entry.prompt_tokens)}</SummaryRow>
-        <SummaryRow label="Tokens completion">{formatNumber(entry.completion_tokens)}</SummaryRow>
-        <SummaryRow label="Coût">
-          <StatusDot color={costTier(entry.cost_eur).color}>
-            {formatCostDetail(entry.cost_eur, 'EUR')}
-          </StatusDot>
-        </SummaryRow>
-        <SummaryRow label="Statut">
-          {entry.success ? (
-            <StatusDot color={theme.state.accepted.border}>Succès</StatusDot>
-          ) : (
-            <StatusDot color={theme.state.error.color}>Échec</StatusDot>
-          )}
-        </SummaryRow>
-        {entry.deleted && (
-          <SummaryRow label="Graphe">
-            <StatusDot color={theme.state.pending.border}>Nœud supprimé du graphe</StatusDot>
+    <ModalFocusTrap onClose={onClose}>
+      <div
+        className="dcb__tooltip"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Détails du nœud"
+        data-testid="dcb-tooltip"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" className="dcb__tooltip-close" onClick={onClose} aria-label="Fermer">
+          ×
+        </button>
+        <div className="dcb__section-label">Nœud</div>
+        <div className="dcb__tooltip-id">{entry.node_id ?? '—'}</div>
+        <div className="dcb__rows">
+          <SummaryRow label="Généré le">{formatTimestamp(entry.timestamp)}</SummaryRow>
+          <SummaryRow label="Modèle">{entry.model_name}</SummaryRow>
+          <SummaryRow label="Tokens prompt">{formatNumber(entry.prompt_tokens)}</SummaryRow>
+          <SummaryRow label="Tokens completion">{formatNumber(entry.completion_tokens)}</SummaryRow>
+          <SummaryRow label="Coût">
+            <StatusDot color={costTier(entry.cost_eur).color}>
+              {formatCostDetail(entry.cost_eur, 'EUR')}
+            </StatusDot>
           </SummaryRow>
-        )}
+          <SummaryRow label="Statut">
+            {entry.success ? (
+              <StatusDot color={theme.state.accepted.border}>Succès</StatusDot>
+            ) : (
+              <StatusDot color={theme.state.error.color}>Échec</StatusDot>
+            )}
+          </SummaryRow>
+          {entry.deleted && (
+            <SummaryRow label="Graphe">
+              <StatusDot color={theme.state.pending.border}>Nœud supprimé du graphe</StatusDot>
+            </SummaryRow>
+          )}
+        </div>
       </div>
-    </div>
+    </ModalFocusTrap>
   )
 }

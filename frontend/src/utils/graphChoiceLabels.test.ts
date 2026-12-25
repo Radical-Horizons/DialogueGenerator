@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import type { Edge, Node } from 'reactflow'
 import {
   choiceHasNonemptyTest,
   choiceHasOpenSlot,
   countExpandedBatchNodesForChoices,
-  getChoiceDisplayLabel,
   isIntendedEnd,
   isTestOutcomeName,
 } from './graphChoiceLabels'
@@ -49,23 +47,6 @@ describe('graphChoiceLabels', () => {
     expect(choiceHasOpenSlot(half)).toBe(true)
     expect(countExpandedBatchNodesForChoices([written])).toBe(0)
     expect(countExpandedBatchNodesForChoices([written, half, { targetNode: 'END' }])).toBe(3 + 1)
-  })
-
-  it('getChoiceDisplayLabel uses edge label when choice.text empty', () => {
-    const parentId = 'P1'
-    const nodes: Node[] = []
-    const edges: Edge[] = [
-      {
-        id: 'e',
-        source: parentId,
-        target: 'T',
-        sourceHandle: 'choice:__idx_3',
-        label: 'Réplique du joueur',
-        data: { edgeType: 'choice', choiceIndex: 3 },
-      },
-    ]
-    const label = getChoiceDisplayLabel(parentId, { text: '' }, 3, nodes, edges)
-    expect(label).toBe('Réplique du joueur')
   })
 
   it('choiceHasNonemptyTest', () => {

@@ -1,8 +1,7 @@
 /**
  * Tests E2E pour création manuelle de nœuds sans LLM (Story 1.6 - FR6).
  *
- * Depuis la story 20.9 lot C, la scène n'a plus d'inspecteur : « Nouveau nœud » d'Actions ▾ crée
- * une carte, la sélectionne et pose le curseur dans sa réplique (story 18.9), qui s'écrit là.
+ * « Nouveau nœud » d'Actions ▾ crée une carte, la sélectionne et pose le curseur dans sa réplique (story 18.9), qui s'écrit là.
  */
 import { test, expect } from '@playwright/test'
 import {
@@ -36,7 +35,7 @@ test.describe('Graph Manual Node (Story 1.6)', () => {
     }
   })
 
-  test('AC#1–#2 : « Nouveau nœud » en scène → curseur dans la réplique de la carte créée, aucun inspecteur', async ({
+  test('AC#1–#2 : « Nouveau nœud » en scène → curseur dans la réplique de la carte créée', async ({
     page,
     request,
   }, testInfo) => {
@@ -44,7 +43,6 @@ test.describe('Graph Manual Node (Story 1.6)', () => {
     await seedDocumentWithRetry(request, API_BASE, fixtureId, FIXTURE_DOC)
     await gotoSceneGraphAndWaitForDocument(page, fixtureId)
     await expect(sceneCardOf(page, 'START')).toBeVisible({ timeout: E2E_MS.graphCanvas })
-    await expect(page.getByTestId('graph-inspector')).toHaveCount(0)
 
     // Le bouton est dans le menu Actions (pas sur la barre directement) ; désactivé tant que le graphe n’est pas éditable.
     await expect(page.getByTestId('btn-actions-dropdown')).toBeEnabled({ timeout: E2E_MS.graphCanvas })
@@ -68,7 +66,6 @@ test.describe('Graph Manual Node (Story 1.6)', () => {
     const line = card.getByRole('textbox')
     await expect(line).toBeFocused({ timeout: E2E_MS.graphField })
     await expect(card.getByTestId('text-card-writing')).toHaveText('EN ÉCRITURE')
-    await expect(page.getByTestId('graph-inspector')).toHaveCount(0)
 
     await page.keyboard.type('Une voix dans le noir.')
     await page.keyboard.press('Escape')

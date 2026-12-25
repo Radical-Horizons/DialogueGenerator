@@ -2,20 +2,12 @@
  * Store Zustand pour gérer la configuration des champs de contexte.
  */
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import * as configAPI from '../api/config'
-import { CONTEXT_TOKENS_LIMITS } from '../constants'
-import {
-  queueUserSettingUpdate,
-  registerContextSettingsAdapter,
-  USER_SETTING_STORAGE_KEYS,
-} from '../hooks/useUserSettingsSync'
+import { safeStorage } from '../utils/safeStorage'
+import { USER_SETTING_STORAGE_KEYS } from '../utils/userSettingsRegistry'
+import { queueUserSettingUpdate, registerContextSettingsAdapter } from '../utils/userSettingsSync'
 import { getErrorMessage } from '../types/errors'
-
-function clampContextTokenBudget(value: number): number {
-  const n = Number.isFinite(value) ? Math.round(value) : CONTEXT_TOKENS_LIMITS.DEFAULT
-  return Math.min(CONTEXT_TOKENS_LIMITS.MAX, Math.max(CONTEXT_TOKENS_LIMITS.MIN, n))
-}
 
 const MAX_OPTIMIZATION_PINS = 200
 const FIELD_DEFAULTS_VERSION = 2
@@ -101,7 +93,6 @@ interface ContextConfigState {
   error: string | null
   
   // Actions
-  setFieldConfig: (elementType: string, fields: string[]) => void
   toggleField: (elementType: string, fieldPath: string) => void
   selectAllFields: (elementType: string) => void
   selectEssentialFields: (elementType: string) => void
@@ -111,17 +102,11 @@ interface ContextConfigState {
   loadSuggestions: (elementType: string, context?: string) => Promise<void>
   loadDefaultConfig: () => Promise<void>
   resetToDefault: () => void
-  initializeWithAllFields: () => void
   getPreview: (
     selectedElements: Record<string, string[]>,
     sceneInstruction: string,
     maxTokens?: number
   ) => Promise<ContextPreviewResponse>
-  clearError: () => void
-
-  /** Budget tokens sélection GDD (FR20) — source de vérité pour max_context_tokens côté génération */
-  contextTokenBudgetMax: number
-  setContextTokenBudgetMax: (value: number) => void
 
   /** FR21 — clés « type:nom » à ne pas réduire en premier (max 200 côté API) */
   contextOptimizationPinnedKeys: string[]
@@ -141,8 +126,6 @@ const defaultFieldConfigs: Record<string, string[]> = {
   community: [],
 }
 
-const STORAGE_KEY = 'context_config_store'
-
 export const useContextConfigStore = create<ContextConfigState>()(
   persist(
     (set, get) => ({
@@ -156,14 +139,9 @@ export const useContextConfigStore = create<ContextConfigState>()(
       suggestions: {},
       isLoading: false,
       error: null,
-      contextTokenBudgetMax: CONTEXT_TOKENS_LIMITS.DEFAULT,
       contextOptimizationPinnedKeys: [],
       contextOptimizationStrategy: 'conservative',
       contextOptimizationProxyThreshold: 50,
-
-      setContextTokenBudgetMax: (value) => {
-        set({ contextTokenBudgetMax: clampContextTokenBudget(value) })
-      },
 
       setContextOptimizationPinnedKeys: (keys) => {
         set({ contextOptimizationPinnedKeys: clampOptimizationPins(keys) })
@@ -174,22 +152,6 @@ export const useContextConfigStore = create<ContextConfigState>()(
       setContextOptimizationProxyThreshold: (n) => {
         set({ contextOptimizationProxyThreshold: clampProxyThreshold(n) })
       },
-
-  setFieldConfig: (elementType, fields) => {
-    set((state) => {
-      const newFieldConfigs = {
-        ...state.fieldConfigs,
-        [elementType]: fields,
-      }
-      return {
-        fieldConfigs: newFieldConfigs,
-        fieldDefaultsInitialized: {
-          ...state.fieldDefaultsInitialized,
-          [elementType]: true,
-        },
-      }
-    })
-  },
 
   toggleField: (elementType, fieldPath) => {
     set((state) => {
@@ -447,32 +409,6 @@ export const useContextConfigStore = create<ContextConfigState>()(
     }
   },
 
-  initializeWithAllFields: () => {
-    const state = get()
-    const elementTypes = ['character', 'location', 'item', 'species', 'community']
-    const allFieldsConfig: Record<string, string[]> = {}
-    const initializedDefaults: Record<string, boolean> = {}
-    
-    for (const elementType of elementTypes) {
-      const availableFieldsForType = state.availableFields[elementType] || {}
-      const allFieldPaths = getAllAvailableFieldPaths(availableFieldsForType)
-      const essentialFieldsForType = state.essentialFields[elementType] || []
-      
-      // Sélectionner tous les champs (essentiels + tous les autres)
-      allFieldsConfig[elementType] = [...new Set([...essentialFieldsForType, ...allFieldPaths])]
-      initializedDefaults[elementType] = true
-    }
-    
-    set({
-      fieldConfigs: allFieldsConfig,
-      fieldDefaultsInitialized: {
-        ...state.fieldDefaultsInitialized,
-        ...initializedDefaults,
-      },
-      fieldDefaultsVersion: FIELD_DEFAULTS_VERSION,
-    })
-  },
-
   resetToDefault: () => {
     const state = get()
     // Réinitialiser avec tous les champs disponibles (incluant les essentiels si connus)
@@ -496,7 +432,6 @@ export const useContextConfigStore = create<ContextConfigState>()(
       fieldDefaultsInitialized: resetDefaultsInitialized,
       fieldDefaultsVersion: FIELD_DEFAULTS_VERSION,
       organization: 'default',
-      contextTokenBudgetMax: CONTEXT_TOKENS_LIMITS.DEFAULT,
       contextOptimizationPinnedKeys: [],
       contextOptimizationStrategy: 'conservative',
       contextOptimizationProxyThreshold: 50,
@@ -529,20 +464,16 @@ export const useContextConfigStore = create<ContextConfigState>()(
       throw err
     }
   },
-
-  clearError: () => {
-    set({ error: null })
-  },
     }),
     {
-      name: STORAGE_KEY,
+      name: USER_SETTING_STORAGE_KEYS.context,
+      storage: createJSONStorage(() => safeStorage),
       // Ne persister que fieldConfigs et organization, pas les autres états temporaires
       partialize: (state) => ({
         fieldConfigs: state.fieldConfigs,
         fieldDefaultsInitialized: state.fieldDefaultsInitialized,
         fieldDefaultsVersion: state.fieldDefaultsVersion,
         organization: state.organization,
-        contextTokenBudgetMax: state.contextTokenBudgetMax,
         contextOptimizationPinnedKeys: state.contextOptimizationPinnedKeys,
         contextOptimizationStrategy: state.contextOptimizationStrategy,
         contextOptimizationProxyThreshold: state.contextOptimizationProxyThreshold,
@@ -564,10 +495,6 @@ export const useContextConfigStore = create<ContextConfigState>()(
             }
           }
         }
-        const budget =
-          persisted?.contextTokenBudgetMax !== undefined
-            ? clampContextTokenBudget(persisted.contextTokenBudgetMax)
-            : currentState.contextTokenBudgetMax
         const pins =
           persisted?.contextOptimizationPinnedKeys !== undefined
             ? clampOptimizationPins(persisted.contextOptimizationPinnedKeys)
@@ -589,7 +516,6 @@ export const useContextConfigStore = create<ContextConfigState>()(
             : { ...defaultFieldConfigs, ...persistedFieldConfigs },
           fieldDefaultsInitialized: persistedDefaultsInitialized,
           fieldDefaultsVersion: FIELD_DEFAULTS_VERSION,
-          contextTokenBudgetMax: budget,
           contextOptimizationPinnedKeys: pins,
           contextOptimizationStrategy: strat,
           contextOptimizationProxyThreshold: pthr,
@@ -605,7 +531,6 @@ function persistedContextConfig(state: ContextConfigState): Record<string, unkno
     fieldDefaultsInitialized: state.fieldDefaultsInitialized,
     fieldDefaultsVersion: state.fieldDefaultsVersion,
     organization: state.organization,
-    contextTokenBudgetMax: state.contextTokenBudgetMax,
     contextOptimizationPinnedKeys: state.contextOptimizationPinnedKeys,
     contextOptimizationStrategy: state.contextOptimizationStrategy,
     contextOptimizationProxyThreshold: state.contextOptimizationProxyThreshold,
@@ -613,16 +538,6 @@ function persistedContextConfig(state: ContextConfigState): Record<string, unkno
 }
 
 registerContextSettingsAdapter({
-  readLocal: () => {
-    const raw = localStorage.getItem(USER_SETTING_STORAGE_KEYS.context)
-    if (raw === null) return undefined
-    try {
-      const persisted = JSON.parse(raw) as { state?: unknown }
-      return persisted.state
-    } catch {
-      return undefined
-    }
-  },
   waitForLocalRehydrate: () => {
     const api = useContextConfigStore.persist
     if (api.hasHydrated()) return Promise.resolve()
@@ -645,8 +560,6 @@ registerContextSettingsAdapter({
       fieldDefaultsVersion:
         incoming.fieldDefaultsVersion ?? current.fieldDefaultsVersion,
       organization: incoming.organization ?? current.organization,
-      contextTokenBudgetMax:
-        incoming.contextTokenBudgetMax ?? current.contextTokenBudgetMax,
       contextOptimizationPinnedKeys:
         incoming.contextOptimizationPinnedKeys ?? current.contextOptimizationPinnedKeys,
       contextOptimizationStrategy:

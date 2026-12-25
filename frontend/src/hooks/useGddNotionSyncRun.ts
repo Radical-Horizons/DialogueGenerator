@@ -8,20 +8,13 @@ import {
   type GddNotionSyncProgressResponse,
   type PostGddNotionSyncOptions,
 } from '../api/gddNotionSync'
-import { useContextStore } from '../store/contextStore'
+import { useGddRevisionStore } from '../store/gddRevisionStore'
 import type { GddNotionSyncUiRunResult } from './useGddNotionSyncUi'
 
 /** Intervalle de sondage de la progression serveur pendant un run, en ms. */
 const SYNC_PROGRESS_POLL_MS = 400
 /** Cadence de rafraîchissement du compteur de temps écoulé affiché, en ms. */
 const SYNC_ELAPSED_TICK_MS = 250
-
-/** Listes contexte + cache scène : recharger après changement des fichiers GDD sur disque. */
-export function refreshContextAfterGddDiskChange(): void {
-  const st = useContextStore.getState()
-  st.invalidateCache()
-  st.bumpGddDataRevision()
-}
 
 export interface UseGddNotionSyncRunParams {
   run: (fn: () => Promise<GddNotionSyncUiRunResult>) => Promise<void>
@@ -97,7 +90,7 @@ export function useGddNotionSyncRun({
           await refreshCheckpoint()
           onCheckpointDiskChanged?.()
           if (r.success) {
-            refreshContextAfterGddDiskChange()
+            useGddRevisionStore.getState().bump()
           }
           return {
             success: r.success,

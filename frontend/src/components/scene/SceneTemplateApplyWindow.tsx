@@ -2,11 +2,11 @@
  * « Appliquer un template… » : remplace distribution, lieu, brief et fiches liées de la
  * scène ouverte. Répliques, tons et profil restent. Les règles d'abandon de contexte du
  * template s'appliquent aux générations suivantes, et le template appliqué entre au journal
- * des appels (seul écrivain depuis le retrait de la page Générer, story 20.11 lot D).
+ * des appels (seul écrivain).
  */
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { getTemplateApi, validateTemplateApi } from '../../api/templates'
-import { useGenerationStore } from '../../store/generationStore'
+import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { useGraphStore } from '../../store/graphStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice'
@@ -14,13 +14,12 @@ import { useTemplateStore } from '../../store/templateStore'
 import { redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import { getErrorMessage } from '../../types/errors'
 import type { Template } from '../../types/template'
-import { applyResolvedReferences } from '../../utils/presetUtils'
-import { templateToPreset } from '../../utils/templateApply'
 import {
   applyTemplateToScene,
   describeSceneTemplate,
   isSceneSheetFilled,
 } from '../../utils/sceneTemplate'
+import { resolveTemplateReferences } from '../../utils/templateReferences'
 import { useToast } from '../shared'
 import { SceneDialog } from './SceneWindow'
 import { buttonStyle, monoLabel } from './sceneStyles'
@@ -58,8 +57,8 @@ export function SceneTemplateApplyWindow({
       const validation = await validateTemplateApi(fresh.id)
       if (!alive.current) return
       // Alias remis au nom du GDD ; un nom absent reste, la fiche accepte un nom libre.
-      const { configuration } = applyResolvedReferences(
-        templateToPreset(fresh),
+      const configuration = resolveTemplateReferences(
+        fresh.configuration,
         validation.resolvedRefs ?? {},
       )
       const sheet = effectiveSceneSheet(useGraphStore.getState())
@@ -75,7 +74,7 @@ export function SceneTemplateApplyWindow({
       useGraphStore
         .getState()
         .updateScene((current) => applyTemplateToScene(current, configuration, catalogs))
-      const generation = useGenerationStore.getState()
+      const generation = useTemplateSessionStore.getState()
       generation.setContextDroppingRulesOverlay(fresh.configuration.contextDroppingRules ?? null)
       generation.setAppliedTemplate(fresh.id, fresh.name)
       const missing = validation.obsoleteRefs ?? []

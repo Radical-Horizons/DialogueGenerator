@@ -69,10 +69,15 @@ export function useEstimation(input: EstimationInput): UseEstimationReturn {
   const [budgetExceeded, setBudgetExceeded] = useState(false)
   const [budgetWarning90, setBudgetWarning90] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Demande en cours : une réponse arrivée après une autre demande, ou écran fermé, ne compte plus. */
+  const latestRunRef = useRef(0)
 
   const runEstimate = useCallback(async () => {
+    if (!input.request) return
+    const run = ++latestRunRef.current
+    const isLatest = () => latestRunRef.current === run
+
     if (input.type === 'graph') {
-      if (!input.request) return
       setState('loading')
       setError(null)
       setResult(null)
@@ -80,14 +85,17 @@ export function useEstimation(input: EstimationInput): UseEstimationReturn {
       setBudgetWarning90(false)
       try {
         const data = await estimateCost(input.request)
+        if (!isLatest()) return
         setResult(mapGraphResponse(data))
         setState('success')
         const budget = await getBudget()
+        if (!isLatest()) return
         const projected = budget.amount + data.estimated_cost_eur
         const pct = budget.quota > 0 ? (projected / budget.quota) * 100 : 0
         setBudgetExceeded(pct >= 100)
         setBudgetWarning90(pct >= 90 && pct < 100)
       } catch (err) {
+        if (!isLatest()) return
         setState('error')
         setError(getErrorMessage(err, 'Erreur estimation'))
       }
@@ -95,24 +103,31 @@ export function useEstimation(input: EstimationInput): UseEstimationReturn {
     }
 
     if (input.type === 'dialogue') {
-      if (!input.request) return
       setState('loading')
       setError(null)
       setResult(null)
       try {
         const data = await estimateTokens(input.request)
+        if (!isLatest()) return
         setResult(mapDialogueResponse(data))
         setState('success')
       } catch (err) {
+        if (!isLatest()) return
         setState('error')
         setError(getErrorMessage(err, 'Erreur estimation'))
       }
     }
   }, [input.type, input.request])
 
+  useEffect(
+    () => () => {
+      latestRunRef.current += 1
+    },
+    [],
+  )
+
   useEffect(() => {
-    const req = input.type === 'graph' ? input.request : input.request
-    if (!req) return
+    if (!input.request) return
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(() => {
       void runEstimate()

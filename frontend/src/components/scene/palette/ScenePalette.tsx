@@ -2,7 +2,7 @@
  * Palette CTRL+K de la scène et de l'écran Fiches (story 20.25, lot C ; board `Palette`) :
  * SCÈNES, RÉPLIQUES DE CETTE SCÈNE, FICHES DU GDD, COMMANDES, et DEMANDER en tête dès qu'une
  * question est tapée (story 20.22) : ↵ ouvre le tiroir « Demander », sans aucun appel au modèle.
- * L'ancienne palette (`shared/CommandPalette`) reste celle des pages Générer / Éditer jusqu'à 20.11.
+ * L'ancienne palette (`shared/CommandPalette`) reste celle des pages Usage et Admin.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'

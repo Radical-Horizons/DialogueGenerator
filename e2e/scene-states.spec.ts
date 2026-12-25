@@ -73,7 +73,7 @@ test.describe('États transverses de la scène (story 20.10)', () => {
     await expect(announce).toContainText('SAISIE RÉAPPLIQUÉE')
     await expect(page.getByTestId('scene-status-bar')).toContainText(/(^|[^ ])ENREGISTRÉ/, { timeout: E2E_MS.graphLoad })
     await expect.poll(() => lineOf(request, id, 'node-lame'), { timeout: E2E_MS.graphLoad }).toBe('Elle chante abcdef')
-    // Hors scène, le long message de `/` ; en scène, seulement l'annonce mono.
+    // Le long message ne sert qu'à un enregistrement qui aboutit après la sortie de la scène.
     await expect(page.getByText(/Ce dialogue avait été modifié ailleurs/)).toHaveCount(0)
   })
 })

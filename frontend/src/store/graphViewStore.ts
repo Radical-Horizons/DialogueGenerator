@@ -7,9 +7,9 @@
  *   - édition de label d'edge
  *   - menu contextuel nœud
  *   - prompt viewer
- *   - panneau de génération IA
+ *   - emplacement à écrire
  *   - instance React Flow
- *   - protocole flush editor ↔ dialogue loader
+ *   - demande d'enregistrement explicite et signal « document enregistré »
  *   - notification suppression dialogue
  */
 import { create } from 'zustand'
@@ -26,7 +26,7 @@ import type { TestOutcomeHandle } from '../utils/graphEdgeBuilders'
 /** Autres vérifications du popover « Santé de la scène » servies par le graphe (fenêtres existantes). */
 export type SceneCheckKind = 'cycles' | 'lore' | 'context' | 'quality'
 
-/** Catalogue flags pour clamp preview (Story 9.4) — réglé par DialoguePreviewPanel. */
+/** Catalogue flags pour clamp preview (Story 9.4) — posé par la vue Jouer. */
 export type PreviewCatalogMap = Record<string, FlagDefinition>
 
 export interface PreviewGameSystemsState {
@@ -50,7 +50,6 @@ const DEFAULT_GAME_SYSTEMS_PREVIEW_STATE: PreviewGameSystemsState = {
 export interface DocumentSavedSignal {
   documentId: string
   revision: number
-  source: 'graph' | 'edition'
 }
 
 /**
@@ -133,8 +132,8 @@ export interface GraphViewState {
   edgeLabelEditRequest: { edgeId: string } | null
 
   /**
-   * Nœud à ouvrir directement en édition dans l'inspecteur, au lieu de la vue lecture
-   * (2e). Posé par la création manuelle : un nœud vide n'a rien à lire (Story 1.6 AC#2).
+   * Nœud dont le champ de réplique s'ouvre, dans la carte ou le bloc du Script (« Éditer »,
+   * création manuelle, demandes du popover Santé).
    */
   nodeEditRequest: string | null
 
@@ -170,28 +169,18 @@ export interface GraphViewState {
   // --- Emplacement à écrire ---
   /**
    * « Générer nœud », CTRL+G, « Générer » d'un menu (story 20.11 lot D) : emplacement demandé.
-   * Servi par `GraphEditor` : dans la scène, l'emplacement s'ouvre sur la carte ; dans la section
-   * Graphe de `/`, la vue Graphe de la même scène s'ouvre avec lui.
+   * Servi par `GraphEditor` : l'emplacement s'ouvre sur la carte.
    */
   writeSlotRequest: WriteSlotRequest | null
 
-  // --- Flush editor protocol ---
-  flushRequested: boolean
-  flushCompleted: boolean
+  // --- Enregistrement explicite ---
+  /** Sauvegarde demandée sans attendre l'autosave (tests navigateur) ; servie par `useDialogueLoader`. */
   saveRequested: boolean
-  /**
-   * Formulaires montés qui répondent à `requestFlush` (`NodeEditorPanel`). À zéro (scène sans
-   * inspecteur, 20.9 lot C), l'enregistrement explicite n'attend aucune confirmation.
-   */
-  flushListeners: number
 
   // --- Dialogue deleted notification ---
   dialogueDeleted: string | null
 
-  /**
-   * Dernier enregistrement d'un document par le graphe ou par la section Éditer :
-   * l'autre vue recharge sa copie (ou prévient si elle a une saisie en cours).
-   */
+  /** Dernier enregistrement d'un document : le classeur et ses versions se relisent. */
   documentSaved: DocumentSavedSignal | null
 
   /** Le graphe n'a pas pu quitter ce dialogue : l'URL doit revenir dessus. */
@@ -257,14 +246,9 @@ export interface GraphViewState {
   requestWriteSlot: (nodeId: string, choiceIndex?: number, outcome?: TestOutcomeHandle) => void
   clearWriteSlotRequest: () => void
 
-  // --- Actions : flush editor protocol ---
-  requestFlush: () => void
-  confirmFlush: () => void
+  // --- Actions : enregistrement explicite ---
   requestSave: () => void
   clearSaveRequest: () => void
-  resetFlush: () => void
-  /** Inscrit un écouteur de `requestFlush` ; rend sa désinscription. */
-  registerFlushListener: () => () => void
 
   // --- Actions : dialogue deleted ---
   notifyDialogueDeleted: (filename: string) => void
@@ -322,10 +306,7 @@ export const useGraphViewStore = create<GraphViewState>()((set, get) => ({
   contextMenuRequest: null,
   promptViewerNodeId: null,
   writeSlotRequest: null,
-  flushRequested: false,
-  flushCompleted: false,
   saveRequested: false,
-  flushListeners: 0,
   dialogueDeleted: null,
   documentSaved: null,
   routeDialogueRevert: null,
@@ -401,20 +382,8 @@ export const useGraphViewStore = create<GraphViewState>()((set, get) => ({
     }),
   clearWriteSlotRequest: () => set({ writeSlotRequest: null }),
 
-  requestFlush: () => set({ flushRequested: true, flushCompleted: false }),
-  confirmFlush: () => set({ flushRequested: false, flushCompleted: true }),
   requestSave: () => set({ saveRequested: true }),
   clearSaveRequest: () => set({ saveRequested: false }),
-  resetFlush: () => set({ flushRequested: false, flushCompleted: false, saveRequested: false }),
-  registerFlushListener: () => {
-    set((s) => ({ flushListeners: s.flushListeners + 1 }))
-    let registered = true
-    return () => {
-      if (!registered) return
-      registered = false
-      set((s) => ({ flushListeners: Math.max(0, s.flushListeners - 1) }))
-    }
-  },
 
   notifyDialogueDeleted: (filename) => set({ dialogueDeleted: filename }),
   clearDialogueDeleted: () => set({ dialogueDeleted: null }),
@@ -471,7 +440,7 @@ export const useGraphViewStore = create<GraphViewState>()((set, get) => ({
     })),
 }))
 
-/** Exposé uniquement en dev pour E2E Playwright (`requestSave` aligné sur la toolbar / Ctrl+S). */
+/** Exposé uniquement en dev, pour que les tests navigateur demandent un enregistrement. */
 declare global {
   interface Window {
     __graphViewStoreE2E?: typeof useGraphViewStore

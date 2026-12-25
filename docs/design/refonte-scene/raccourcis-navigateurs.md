@@ -1,7 +1,7 @@
 # Raccourcis de la scène × navigateurs (story 20.14)
 
 Table du README § 8, vérifiée dans Chrome, Edge, Firefox (onglet) et en PWA installée.
-Source unique des raccourcis : `frontend/src/components/shared/generalShortcuts.ts` (aide « ? »,
+Source unique des raccourcis : `frontend/src/utils/generalShortcuts.ts` (aide « ? »,
 Réglages › Raccourcis, palette).
 
 Légende : **auto** = couvert par une spec Playwright headless (nom de la spec) ; **unit** = couvert

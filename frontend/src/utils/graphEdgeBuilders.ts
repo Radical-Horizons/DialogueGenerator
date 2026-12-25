@@ -21,6 +21,7 @@ export const CHOICE_LABEL_MAX_LENGTH = 30
  */
 export const EDGE_NEUTRAL_COLOR = redesignGraphEdge.neutral
 export const EDGE_STROKE_WIDTH = 1.5
+const SELECTED_EDGE_STROKE_WIDTH = 3
 export const SELECTED_OUTGOING_EDGE_COLOR = redesignAccent.base
 export const CHOICE_EDGE_COLOR = EDGE_NEUTRAL_COLOR
 export const NEXT_EDGE_COLOR = EDGE_NEUTRAL_COLOR
@@ -168,6 +169,23 @@ export function highlightSelectedOutgoingEdges(
   })
 }
 
+/** Fil sélectionné des cartes : plus épais, à l'accent ; une issue garde la couleur de son résultat. */
+export function markSelectedEdge(edges: Edge[], selectedEdgeId: string | null): Edge[] {
+  if (selectedEdgeId === null) return edges
+  return edges.map((edge) =>
+    edge.id === selectedEdgeId
+      ? {
+          ...edge,
+          style: {
+            ...edge.style,
+            stroke: testResultEdgeColor(edge.sourceHandle) ?? SELECTED_OUTGOING_EDGE_COLOR,
+            strokeWidth: SELECTED_EDGE_STROKE_WIDTH,
+          },
+        }
+      : edge
+  )
+}
+
 /**
  * Tronque le texte du choix pour l'affichage sur l'edge (max 30 caractères).
  * Fallback : "Choix {choiceIndex + 1}".
@@ -188,7 +206,7 @@ export function truncateChoiceLabel(
 
 /**
  * ID canonique pour un edge choix → cible (DialogueNode → node ou END).
- * Aligné backend / NodeEditorPanel disconnect.
+ * Aligné sur le backend.
  */
 export function choiceEdgeId(
   sourceId: string,
