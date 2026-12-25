@@ -9,8 +9,6 @@
  * Story 20.26 (lot A) : tant qu'une scène est ouverte, sa reprise est gardée pour l'Accueil.
  * Lot C : l'Accueil relit le classeur après une suppression et ouvre une scène depuis le rapport
  * de validation, sur son nœud fautif.
- * Story 20.12 lot B : tiroir Lot (CTRL+MAJ+↵, barre d'état, Fil du Script, palette), un seul
- * tiroir à la fois avec Contexte ; ni invité, ni téléphone, ni lecture seule.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -24,7 +22,6 @@ import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../
 import { redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { ScenePalette } from '../palette/ScenePalette'
-import { useDrawerHost } from '../../../hooks/useDrawerHost'
 import { useOpenSettings } from '../../../hooks/useOpenSettings'
 import { SceneBinder } from './SceneBinder'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
@@ -37,25 +34,21 @@ import { useSceneFocus, useSceneFocusKeys } from './useSceneFocus'
 import { useScenePaletteCommands } from './useScenePaletteCommands'
 import { useSceneShortcuts } from './useSceneShortcuts'
 import { useSceneViews } from './useSceneViews'
+import { SceneDrawers } from './SceneDrawers'
 import { SceneHeader } from './SceneHeader'
 import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
-import { DrawerErrorBoundary, ViewErrorBoundary } from '../../shared/AppErrorBoundary'
+import { ViewErrorBoundary } from '../../shared/AppErrorBoundary'
 import { SceneLoading } from './SceneLoading'
 import {
-  DiscussionDrawer,
   GraphEditor,
   PlayView,
   preloadScene,
   preloadSceneExtras,
-  SceneContextDrawer,
-  SceneLotDrawer,
   SceneLotReview,
   SceneSheetBar,
-  SceneVersionsDrawer,
   ScriptView,
-  VersionsDrawer,
 } from './sceneParts'
 import { SceneReadOnlyNote } from './SceneReadOnlyNote'
 import { UnplacedTexts } from '../slot/UnplacedTexts'
@@ -63,7 +56,6 @@ import { SceneFicheStatusChecker } from './SceneFicheStatusChecker'
 import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
-import { AskDrawerHost } from '../discussion/AskDrawerHost'
 import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
 import { sceneAskScreen } from '../../../utils/askScreens'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
@@ -87,12 +79,6 @@ export { SCENE_BINDER_QUERY_KEY }
 export const MISSING_SCENE_MESSAGE = 'Cette scène est introuvable ou a été supprimée.'
 
 const openLotDrawer = () => useDrawerStore.getState().openDrawer({ kind: 'lot' })
-const closeDrawerOf = {
-  context: () => useDrawerStore.getState().closeDrawer('context'),
-  lot: () => useDrawerStore.getState().closeDrawer('lot'),
-  discussion: () => useDrawerStore.getState().closeDrawer('discussion'),
-  versions: () => useDrawerStore.getState().closeDrawer('versions'),
-}
 
 export function SceneShell() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -213,10 +199,6 @@ export function SceneShell() {
   const readingDrawersAllowed = sceneOpen && !layout.compact
   const contextDrawerAllowed = readingDrawersAllowed && !sceneReadOnly
   const lotDrawerAllowed = contextDrawerAllowed && !isGuest
-  const contextDrawer = useDrawerHost('context', contextDrawerAllowed)
-  const lotDrawer = useDrawerHost('lot', lotDrawerAllowed)
-  const discussionDrawer = useDrawerHost('discussion', readingDrawersAllowed)
-  const versionsDrawer = useDrawerHost('versions', readingDrawersAllowed)
 
   const discussionAccess = useDiscussionAccess()
   useDiscussionAvailabilityLoader(readingDrawersAllowed && discussionAccess === 'writer')
@@ -478,35 +460,14 @@ export function SceneShell() {
         lotButtonRef={lotButtonRef}
       />
       </div>
-      {contextDrawer && (
-        <DrawerErrorBoundary onClose={closeDrawerOf.context}>
-          <SceneContextDrawer
-            onClose={closeDrawerOf.context}
-            returnFocusRef={contextButtonRef}
-            inertRootRef={envelopeRef}
-          />
-        </DrawerErrorBoundary>
-      )}
-      {lotDrawer && (
-        <DrawerErrorBoundary onClose={closeDrawerOf.lot}>
-          <SceneLotDrawer onClose={closeDrawerOf.lot} returnFocusRef={lotButtonRef} inertRootRef={envelopeRef} />
-        </DrawerErrorBoundary>
-      )}
-      {discussionDrawer && (
-        <DrawerErrorBoundary onClose={closeDrawerOf.discussion}>
-          <DiscussionDrawer onClose={closeDrawerOf.discussion} inertRootRef={envelopeRef} />
-        </DrawerErrorBoundary>
-      )}
-      {versionsDrawer && (
-        <DrawerErrorBoundary onClose={closeDrawerOf.versions}>
-          {versionsDrawer.nodeId === null ? (
-            <SceneVersionsDrawer onClose={closeDrawerOf.versions} inertRootRef={envelopeRef} />
-          ) : (
-            <VersionsDrawer onClose={closeDrawerOf.versions} inertRootRef={envelopeRef} />
-          )}
-        </DrawerErrorBoundary>
-      )}
-      <AskDrawerHost inertRootRef={envelopeRef} />
+      <SceneDrawers
+        readingAllowed={readingDrawersAllowed}
+        contextAllowed={contextDrawerAllowed}
+        lotAllowed={lotDrawerAllowed}
+        inertRootRef={envelopeRef}
+        contextButtonRef={contextButtonRef}
+        lotButtonRef={lotButtonRef}
+      />
       <RenameMechanicHost allowed={lotDrawerAllowed} />
       {layout.drawerOpen && (
         <SceneBinderDrawer
