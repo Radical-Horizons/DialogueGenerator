@@ -17,11 +17,12 @@ import { useGraphToolbar } from '../hooks/useGraphToolbar'
 import { useReactFlowHandlers } from '../hooks/useReactFlowHandlers'
 import { useGraphStore } from '../store/graphStore'
 
-const { editorRenders } = vi.hoisted(() => ({ editorRenders: vi.fn() }))
+const { editorRenders, headerRenders } = vi.hoisted(() => ({ editorRenders: vi.fn(), headerRenders: vi.fn() }))
 
 vi.mock('../api/graph', () => ({ validateGraph: vi.fn() }))
 vi.mock('../api/editJournal', () => ({ getEditJournal: vi.fn(() => new Promise(() => {})) }))
-// Le canvas a ses propres abonnements ; l'annonceur, sans props, se rend une fois par rendu de l'éditeur.
+// Le canvas a ses propres abonnements. L'annonceur se rend une fois par rendu de l'éditeur, le menu
+// de sélection une fois par rendu de l'en-tête : ni l'un ni l'autre n'est mémorisé.
 vi.mock('../components/graph/GraphCanvas', () => ({ GraphCanvas: () => null }))
 vi.mock('../components/graph/GraphHistoryAnnouncer', () => ({
   GraphHistoryAnnouncer: () => {
@@ -79,8 +80,16 @@ const editorInShell = () => (
   </QueryClientProvider>
 )
 
+vi.mock('../components/graph/BatchOperationsMenu', () => ({
+  BatchOperationsMenu: () => {
+    headerRenders()
+    return null
+  },
+}))
+
 beforeEach(() => {
   editorRenders.mockClear()
+  headerRenders.mockClear()
   useGraphStore.getState().resetGraph()
   useGraphStore.setState({
     nodes: [reply('START', 'Bonjour'), reply('n2', 'Bien')],
@@ -142,5 +151,14 @@ describe('une frappe et son enregistrement ne redessinent pas', () => {
     typeAndSave('Bonsoir')
     rerender(editorInShell())
     expect(editorRenders).toHaveBeenCalledTimes(mounted)
+  })
+
+  it('l’en-tête de l’éditeur, une fois « Annuler » allumé par la première frappe', () => {
+    render(editorInShell())
+    typeAndSave('Bonsoir')
+    const mounted = headerRenders.mock.calls.length
+    expect(mounted).toBeGreaterThan(0)
+    typeAndSave('Bonsoir à toi')
+    expect(headerRenders).toHaveBeenCalledTimes(mounted)
   })
 })
