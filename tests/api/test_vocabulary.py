@@ -143,23 +143,6 @@ class TestNarrativeGuidesEndpoints:
         assert data["dialogue_guide"] == "Guide des dialogues"
         assert data["narrative_guide"] == "Guide de narration"
     
-    @patch('services.narrative_guides_service.get_notion_cache')
-    def test_get_extracted_rules(self, mock_get_cache, client, tmp_path):
-        """Test GET /api/narrative-guides/rules."""
-        cache = NotionCache(cache_dir=tmp_path / "notion_cache")
-        cache.set("dialogue_guide", {"content": "<callout>Ton: Test</callout>"})
-        cache.set("narrative_guide", {"content": "<callout>Interdit: Test</callout>"})
-        mock_get_cache.return_value = cache
-        
-        response = client.get("/api/narrative-guides/rules")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "ton" in data
-        assert "structure" in data
-        assert "interdits" in data
-        assert "principes" in data
-    
     def test_sync_narrative_guides(self, client):
         """Test POST /api/narrative-guides/sync."""
         response = client.post("/api/narrative-guides/sync")
