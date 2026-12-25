@@ -190,39 +190,6 @@ class LLMUsageService:
             logger.error(f"Erreur lors de l'enregistrement de l'usage LLM: {e}", exc_info=True)
             return None
     
-    def get_usage_history(
-        self,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        model_name: Optional[str] = None,
-        limit: Optional[int] = None,
-    ) -> List[LLMUsageRecord]:
-        """Récupère l'historique d'utilisation avec filtres.
-        
-        Args:
-            start_date: Date de début (optionnel).
-            end_date: Date de fin (optionnel).
-            model_name: Filtrer par modèle (optionnel).
-            limit: Limiter le nombre de résultats (optionnel).
-            
-        Returns:
-            Liste des enregistrements correspondants, triés par timestamp décroissant.
-        """
-        if start_date and end_date:
-            records = self.repository.get_by_date_range(
-                start_date=start_date,
-                end_date=end_date,
-                model_name=model_name
-            )
-        else:
-            records = self.repository.get_all(model_name=model_name)
-        
-        # Appliquer la limite si demandée
-        if limit:
-            records = records[:limit]
-        
-        return records
-
     def annotate_call(
         self,
         call_id: str,
@@ -749,4 +716,3 @@ class LLMUsageService:
             )
         out.sort(key=lambda x: x["timestamp"])
         return out
-

@@ -43,19 +43,6 @@ def budget_for_month(
 class ICostBudgetRepository(Protocol):
     """Interface pour le repository de budgets LLM."""
     
-    def get_budget(self, user_id: str, month: str) -> Optional[Dict]:
-        """Récupère le budget pour un utilisateur et un mois.
-        
-        Args:
-            user_id: ID de l'utilisateur.
-            month: Mois au format "YYYY-MM" (ex: "2026-01").
-            
-        Returns:
-            Dictionnaire avec les clés: month, amount, quota, updated_at.
-            Retourne None si le budget n'existe pas.
-        """
-        ...
-    
     def get_stored_budget(self, user_id: str) -> Optional[Dict]:
         """Récupère le budget rangé d'un utilisateur, quel que soit son mois.
 
@@ -204,29 +191,6 @@ class FileCostBudgetRepository:
             Retourne None si l'utilisateur n'a jamais eu de budget.
         """
         return self._load_all_budgets().get(user_id)
-    
-    def get_budget(self, user_id: str, month: str) -> Optional[Dict]:
-        """Récupère le budget pour un utilisateur et un mois.
-        
-        Args:
-            user_id: ID de l'utilisateur.
-            month: Mois au format "YYYY-MM" (ex: "2026-01").
-            
-        Returns:
-            Dictionnaire avec les clés: month, amount, quota, updated_at.
-            Retourne None si le budget n'existe pas.
-        """
-        user_budget = self.get_stored_budget(user_id)
-        
-        if user_budget is None:
-            return None
-        
-        # Vérifier si le budget correspond au mois demandé
-        if user_budget.get("month") == month:
-            return user_budget
-        
-        # Budget d'un autre mois : `get_stored_budget` le rend.
-        return None
     
     def update_budget(self, user_id: str, month: str, amount: float, quota: float) -> None:
         """Met à jour le budget pour un utilisateur et un mois.
