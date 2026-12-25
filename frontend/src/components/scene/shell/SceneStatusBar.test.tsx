@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import type { Node } from 'reactflow'
 import * as graphAPI from '../../../api/graph'
 import { useAuthStore } from '../../../store/authStore'
@@ -163,7 +164,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
 
   it('écrivain : segments dans l’ordre du board, seuls PROBLÈMES, MODÈLE et ? RACCOURCIS se cliquent', async () => {
     setScene()
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     await waitFor(() => expect(screen.getByTestId('scene-tokens-per-reply')).toBeInTheDocument())
 
     const text = (footer().textContent ?? '').replace(/\s/g, ' ')
@@ -186,7 +187,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   it('erreurs et avertissements du front : « n ERREURS », popover à deux groupes, résumé', () => {
     setScene()
     setDocument(PROBLEM_NODES)
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     const button = screen.getByTestId('scene-health-button')
     expect(button).toHaveTextContent('3 ERREURS')
     fireEvent.click(button)
@@ -223,20 +224,20 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     setDocument([
       { id: 'START', line: 'Bonjour.', choices: [{ choiceId: 'a', text: '' }, { choiceId: 'b', text: '' }] },
     ])
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     expect(screen.getByTestId('scene-health-button')).toHaveTextContent('2 AVERTISSEMENTS')
   })
 
   it('la validation serveur du graphe n’entre plus dans la santé de la scène', () => {
     setScene([problem('error', 'START', 'Réplique supprimée'), problem('warning', 'node-1', 'Orphelin')])
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     expect(screen.getByTestId('scene-health-button')).toHaveTextContent('AUCUN PROBLÈME')
   })
 
   it('Délier : la cible introuvable est vidée en une étape d’undo, l’erreur part aussitôt', () => {
     setScene()
     setDocument(PROBLEM_NODES)
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
     const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
     fireEvent.click(within(dialog).getAllByRole('button', { name: /^délier/ })[0])
@@ -248,7 +249,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     setScene()
     setDocument(PROBLEM_NODES)
     useGraphStore.setState({ canEditDocument: false })
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
     const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
     expect(within(dialog).queryAllByRole('button', { name: /^(écrire|délier) —/ })).toHaveLength(0)
@@ -258,7 +259,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   it('« écrire » d’une réponse vide reliée ouvre son champ ; « suivante » parcourt les avertissements', () => {
     setScene()
     setDocument(PROBLEM_NODES)
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
     fireEvent.click(screen.getByRole('button', { name: /^écrire — Réponse vide reliée/ }))
     expect(useGraphViewStore.getState().choiceEditRequest).toEqual({ nodeId: 'START', choiceKey: 'c-reliee' })
@@ -273,7 +274,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   it('téléphone (20.18 lot A) : « écrire » seulement pour une réplique que le Script atteint', () => {
     setScene()
     setDocument([...PROBLEM_NODES, { id: 'node-orpheline', title: 'Orpheline', line: '', choices: [] }])
-    render(<SceneStatusBar hasScene compact view="script" />)
+    render(<SceneStatusBar hasScene compact view="script" />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
     const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
     const writes = within(dialog).getAllByRole('button', { name: /^écrire —/ })
@@ -292,7 +293,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
 
   it('graphe sain : « AUCUN PROBLÈME », phrase du board', () => {
     setScene()
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
     expect(screen.getByRole('dialog', { name: 'Santé de la scène' })).toHaveTextContent(
       "Aucun problème. Les erreurs et les avertissements de la scène s'afficheront ici, chacun avec un lien vers sa réplique.",
@@ -304,7 +305,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     setDocument(PROBLEM_NODES)
     const focusNode = vi.spyOn(useGraphViewStore.getState(), 'focusNode')
     try {
-      render(<SceneStatusBar hasScene />)
+      render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
       fireEvent.click(screen.getByTestId('scene-health-button'))
       fireEvent.click(screen.getAllByRole('button', { name: 'aller à « Vide »' })[0])
       expect(useGraphStore.getState().selectedNodeId).toBe('node-vide')
@@ -320,7 +321,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     const validateSchema = vi.fn()
     ;(graphAPI as unknown as { validateSchema: typeof validateSchema }).validateSchema = validateSchema
     validateSchema.mockResolvedValueOnce({ is_valid: true, errors: [], error_count: 0 })
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
     expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent('EXPORT : VALIDATION STRICTE · NON VÉRIFIÉE')
     fireEvent.click(screen.getByTestId('scene-health-export-check'))
@@ -342,7 +343,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
 
   it('autres vérifications : Lore passe par le graphe, qui s’affiche', () => {
     setScene()
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getByTestId('scene-health-button'))
     fireEvent.click(screen.getByTestId('scene-health-check-lore'))
     expect(useGraphViewStore.getState().sceneCheckRequest).toMatchObject({ kind: 'lore' })
@@ -353,7 +354,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     setScene()
     const outer = vi.fn()
     window.addEventListener('keydown', outer)
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     const button = screen.getByTestId('scene-health-button')
     fireEvent.click(button)
     const dialog = screen.getByRole('dialog', { name: 'Santé de la scène' })
@@ -375,6 +376,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
         <button type="button">dehors</button>
         <SceneStatusBar hasScene />
       </>,
+      { wrapper: MemoryRouter },
     )
     const health = screen.getByTestId('scene-health-button')
     const model = screen.getByTestId('scene-model-button')
@@ -416,7 +418,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
 
   it('choisir un modèle ferme et rend le focus au bouton', () => {
     setScene()
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     const button = screen.getByTestId('scene-model-button')
     fireEvent.click(button)
     fireEvent.click(screen.getByRole('button', { name: /GPT-6 Luna/ }))
@@ -426,7 +428,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
 
   it('changer de modèle : libellé changé, estimation relancée avec ce modèle', async () => {
     setScene()
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     await waitFor(() => expect(graphAPI.estimateCost).toHaveBeenCalledTimes(1))
     expect(vi.mocked(graphAPI.estimateCost).mock.calls[0][0]).toMatchObject({
       parent_node_id: 'START',
@@ -450,7 +452,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   it('changer la fiche (brief, PNJ) relance l’estimation', () => {
     vi.useFakeTimers()
     setScene()
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     elapseDebounce()
     expect(graphAPI.estimateCost).toHaveBeenCalledTimes(1)
 
@@ -493,7 +495,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
       setScene()
     })
     const context = () => screen.getByTestId('scene-context-count')
-    const bar = () => render(<SceneStatusBar hasScene onToggleContext={() => undefined} />)
+    const bar = () => render(<SceneStatusBar hasScene onToggleContext={() => undefined} />, { wrapper: MemoryRouter })
     afterEach(() => {
       useSceneFicheStatusStore.setState({ statuses: {} })
       useSceneSearchStore.setState({ runs: {} })
@@ -524,7 +526,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     it('lecteur : aucune marque', () => {
       setSearched('Après.')
       act(() => useGraphStore.setState({ canEditDocument: false }))
-      render(<SceneStatusBar hasScene />)
+      render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
       expect(context()).toHaveTextContent(/^CONTEXTE · 3 FICHES$/)
       act(() => useGraphStore.setState({ canEditDocument: true }))
     })
@@ -533,7 +535,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   it('ni frappe ni glisser ne relancent l’estimation', () => {
     vi.useFakeTimers()
     setScene()
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     elapseDebounce()
     expect(graphAPI.estimateCost).toHaveBeenCalledTimes(1)
     act(() => {
@@ -551,7 +553,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   it('estimation en erreur : pas de segment TOKENS', async () => {
     vi.mocked(graphAPI.estimateCost).mockRejectedValue(new Error('500'))
     setScene()
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     await waitFor(() => expect(graphAPI.estimateCost).toHaveBeenCalled())
     await act(async () => {
       await Promise.resolve()
@@ -562,7 +564,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
 
   it('vue Graphe (20.7 lot B) : aide de gestes entre l’espace flexible et MOTS · LECTURE ; jamais en Script', () => {
     setScene()
-    const { rerender } = render(<SceneStatusBar hasScene view="graphe" />)
+    const { rerender } = render(<SceneStatusBar hasScene view="graphe" />, { wrapper: MemoryRouter })
     const hint = screen.getByTestId('scene-gesture-hint')
     expect(hint).toHaveTextContent('CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE')
     expect(hint.textContent).toBe(GRAPH_GESTURE_HINT)
@@ -581,7 +583,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   it('invité en vue Graphe : pas d’aide de gestes (écrire est impossible)', () => {
     useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest', is_active: true }, isAuthenticated: true })
     setScene()
-    render(<SceneStatusBar hasScene view="graphe" />)
+    render(<SceneStatusBar hasScene view="graphe" />, { wrapper: MemoryRouter })
     expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
     expect(screen.getByTestId('scene-word-count')).toBeInTheDocument()
   })
@@ -589,7 +591,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   it('vue Jouer (20.24) : « PARTIE · n CHOIX » juste avant MOTS, invité compris ; « Continuer » ne compte pas', () => {
     usePlayStore.getState().reset()
     setScene()
-    const { rerender } = render(<SceneStatusBar hasScene view="jouer" />)
+    const { rerender } = render(<SceneStatusBar hasScene view="jouer" />, { wrapper: MemoryRouter })
     const count = screen.getByTestId('scene-play-count')
     expect(count).toHaveTextContent('PARTIE · AUCUN CHOIX')
     expect(count.nextElementSibling).toBe(screen.getByTestId('scene-word-count'))
@@ -614,7 +616,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   it('vue Jouer au téléphone (20.24 lot C) : « PARTIE · N’ÉCRIT RIEN DANS LA SCÈNE ··· n CHOIX » seuls', () => {
     usePlayStore.getState().reset()
     setScene()
-    render(<SceneStatusBar hasScene compact view="jouer" />)
+    render(<SceneStatusBar hasScene compact view="jouer" />, { wrapper: MemoryRouter })
     const bar = footer()
     expect(within(bar).getByTestId('scene-play-notice')).toHaveTextContent("PARTIE · N'ÉCRIT RIEN DANS LA SCÈNE")
     expect(within(bar).getByTestId('scene-play-count')).toHaveTextContent('AUCUN CHOIX')
@@ -628,7 +630,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     vi.useFakeTimers()
     useAuthStore.setState({ user: null, isAuthenticated: false })
     setScene()
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     const bar = footer()
     expect(within(bar).getByTestId('scene-read-only')).toHaveTextContent('LECTURE SEULE')
     expect(bar).not.toHaveTextContent('ENREGISTRÉ')
@@ -641,7 +643,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
   })
 
   it('Accueil, sans scène (20.26 lot B) : le compte des scènes affichées, à droite ; jamais avec une scène', () => {
-    const { rerender } = render(<SceneStatusBar hasScene={false} homeShown="2 SUR 4 AFFICHÉES" />)
+    const { rerender } = render(<SceneStatusBar hasScene={false} homeShown="2 SUR 4 AFFICHÉES" />, { wrapper: MemoryRouter })
     expect(within(footer()).getByTestId('scene-home-shown')).toHaveTextContent('2 SUR 4 AFFICHÉES')
     expect(within(footer()).queryByTestId('scene-word-count')).toBeNull()
 
@@ -677,7 +679,7 @@ describe('SceneStatusBar — ambiance (story 20.20 lot A, board `Ambiance`)', ()
     setAmbiance('pleine')
     setScene()
     useGraphStore.setState({ scene: { ...SHEET, place: { name: 'Caravane-atelier', entryId: null, tint: 'braise' } } as never })
-    render(<SceneStatusBar hasScene />)
+    render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     const segment = within(footer()).getByTestId('scene-ambiance-status')
     expect(segment).toHaveTextContent('AMBIANCE PLEINE · BRAISE')
     const text = footer().textContent ?? ''
@@ -687,7 +689,7 @@ describe('SceneStatusBar — ambiance (story 20.20 lot A, board `Ambiance`)', ()
   it('sans lieu, Réduite : « AMBIANCE RÉDUITE », sans teinte ; Accueil aussi', () => {
     setAmbiance('reduite')
     setScene()
-    const { rerender } = render(<SceneStatusBar hasScene />)
+    const { rerender } = render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     expect(within(footer()).getByTestId('scene-ambiance-status')).toHaveTextContent(/^AMBIANCE RÉDUITE$/)
     rerender(<SceneStatusBar hasScene={false} />)
     expect(within(footer()).getByTestId('scene-ambiance-status')).toHaveTextContent(/^AMBIANCE RÉDUITE$/)
@@ -696,7 +698,7 @@ describe('SceneStatusBar — ambiance (story 20.20 lot A, board `Ambiance`)', ()
   it('Aucune : la barre du board `Main`, sans segment ; ni en mode Focus', () => {
     setAmbiance('aucune')
     setScene()
-    const { rerender } = render(<SceneStatusBar hasScene />)
+    const { rerender } = render(<SceneStatusBar hasScene />, { wrapper: MemoryRouter })
     expect(within(footer()).queryByTestId('scene-ambiance-status')).toBeNull()
     act(() => setAmbiance('pleine'))
     rerender(<SceneStatusBar hasScene focusActive />)
@@ -731,7 +733,7 @@ describe('formatTokensPerReply', () => {
     useLLMStore.setState({ model: 'gpt-6.2-sol', provider: 'openai', availableModels: MODELS })
     setWriter()
     setScene()
-    render(<SceneStatusBar hasScene compact />)
+    render(<SceneStatusBar hasScene compact />, { wrapper: MemoryRouter })
     const bar = footer()
     // Story 20.18 lot A (board `Mobile`) : barre de 44 px, chaque bouton la prend toute.
     expect(bar).toHaveStyle({ height: '44px' })
@@ -780,7 +782,7 @@ describe('formatTokensPerReply', () => {
     useGraphStore.getState().resetGraph()
     setWriter()
     setScene()
-    render(<SceneStatusBar hasScene compact view="graphe" />)
+    render(<SceneStatusBar hasScene compact view="graphe" />, { wrapper: MemoryRouter })
     const bar = footer()
     expect(within(bar).getByTestId('scene-graph-phone-notice')).toHaveTextContent('GRAPHE · LECTURE AU TÉLÉPHONE')
     // ↶ ↷ écrivent encore depuis cette vue : l'état d'enregistrement reste, avant l'avis.
@@ -795,7 +797,7 @@ describe('formatTokensPerReply', () => {
     useGraphStore.getState().resetGraph()
     setWriter()
     setScene()
-    render(<SceneStatusBar hasScene view="graphe" />)
+    render(<SceneStatusBar hasScene view="graphe" />, { wrapper: MemoryRouter })
     const bar = footer()
     expect(bar).toHaveStyle({ height: '28px' })
     expect(within(bar).getByTestId('scene-health-button')).toHaveStyle({ height: '20px' })
@@ -861,7 +863,7 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
   it('sans lot : « 2 SUITES À ÉCRIRE · CTRL+MAJ+↵ » ouvre le tiroir', () => {
     const openDrawer = vi.fn()
     useSceneLotStore.setState({ openDrawer })
-    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    render(<SceneStatusBar hasScene lotDrawerAllowed />, { wrapper: MemoryRouter })
     const entry = screen.getByTestId('scene-lot-entry')
     expect(entry).toHaveTextContent('2 SUITES À ÉCRIRE')
     expect(entry).toHaveTextContent('CTRL+MAJ+↵')
@@ -872,7 +874,7 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
   it('lot en cours : « LOT · 1 / 2 », « 1 RESTANTE », INTERROMPRE', () => {
     const cancel = vi.fn().mockResolvedValue(undefined)
     useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: runningLot, cancel })
-    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    render(<SceneStatusBar hasScene lotDrawerAllowed />, { wrapper: MemoryRouter })
     const status = screen.getByTestId('scene-lot-status')
     expect(status).toHaveTextContent('LOT · 1 / 2')
     expect(status).toHaveTextContent('1 RESTANTE')
@@ -883,7 +885,7 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
 
   it('téléphone, vue Graphe (20.18 lot A) : le segment LOT reste, avant « GRAPHE · LECTURE AU TÉLÉPHONE »', () => {
     useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: runningLot })
-    render(<SceneStatusBar hasScene compact view="graphe" />)
+    render(<SceneStatusBar hasScene compact view="graphe" />, { wrapper: MemoryRouter })
     const status = screen.getByTestId('scene-lot-status')
     expect(status).toHaveTextContent('LOT · 1 / 2')
     expect(status.compareDocumentPosition(screen.getByTestId('scene-graph-phone-notice'))).toBe(
@@ -902,7 +904,7 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
         results: { ...runningLot.results, 'START|1|-': { key: 'START|1|-', status: 'error' as const, response: null } },
       },
     })
-    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    render(<SceneStatusBar hasScene lotDrawerAllowed />, { wrapper: MemoryRouter })
     expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('LOT TERMINÉ — 1 / 2')
   })
 
@@ -919,12 +921,12 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
       results: { 'START|0|-': { key: 'START|0|-', status: 'ok' as const, response: { node: { id: 'lot-a' }, suggested_connections: [], parent_node_id: 'START' } } },
     }
     useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: done, openReview })
-    const { unmount } = render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    const { unmount } = render(<SceneStatusBar hasScene lotDrawerAllowed />, { wrapper: MemoryRouter })
     expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('1 À VALIDER')
     fireEvent.click(screen.getByTestId('scene-lot-status-review'))
     expect(openReview).toHaveBeenCalled()
     unmount()
-    render(<SceneStatusBar hasScene compact lotDrawerAllowed={false} />)
+    render(<SceneStatusBar hasScene compact lotDrawerAllowed={false} />, { wrapper: MemoryRouter })
     expect(screen.queryByTestId('scene-lot-status-review')).not.toBeInTheDocument()
   })
 
@@ -933,20 +935,20 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
       dialogueId: 'forgeron.json',
       job: { ...runningLot, status: 'cancelled', detail: '', busy: true },
     })
-    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    render(<SceneStatusBar hasScene lotDrawerAllowed />, { wrapper: MemoryRouter })
     expect(screen.getByTestId('scene-lot-resume')).toBeDisabled()
   })
 
   it('lot interrompu : « LOT INTERROMPU — 1 / 2 » et REPRENDRE', () => {
     useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: { ...runningLot, status: 'cancelled', detail: '' } })
-    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    render(<SceneStatusBar hasScene lotDrawerAllowed />, { wrapper: MemoryRouter })
     expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('LOT INTERROMPU — 1 / 2')
     expect(screen.getByTestId('scene-lot-resume')).toBeInTheDocument()
   })
 
   it('téléphone : l’avancement seul, ni entrée ni bouton', () => {
     useSceneLotStore.setState({ dialogueId: 'forgeron.json', job: runningLot })
-    render(<SceneStatusBar hasScene compact lotDrawerAllowed={false} />)
+    render(<SceneStatusBar hasScene compact lotDrawerAllowed={false} />, { wrapper: MemoryRouter })
     expect(screen.getByTestId('scene-lot-status')).toHaveTextContent('LOT · 1 / 2')
     expect(screen.queryByTestId('scene-lot-toggle')).not.toBeInTheDocument()
     expect(screen.queryByTestId('scene-lot-interrupt')).not.toBeInTheDocument()
@@ -954,13 +956,13 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
 
   it('invité : ni entrée ni tiroir', () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true }, isAuthenticated: true })
-    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    render(<SceneStatusBar hasScene lotDrawerAllowed />, { wrapper: MemoryRouter })
     expect(screen.queryByTestId('scene-lot-entry')).not.toBeInTheDocument()
   })
 
   it('lot d’une autre scène : rien', () => {
     useSceneLotStore.setState({ dialogueId: 'autre.json', job: { ...runningLot, dialogue_id: 'autre.json' } })
-    render(<SceneStatusBar hasScene lotDrawerAllowed />)
+    render(<SceneStatusBar hasScene lotDrawerAllowed />, { wrapper: MemoryRouter })
     expect(screen.queryByTestId('scene-lot-status')).not.toBeInTheDocument()
   })
 })

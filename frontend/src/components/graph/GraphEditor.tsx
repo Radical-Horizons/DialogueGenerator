@@ -23,7 +23,6 @@ import { GraphHistoryAnnouncer } from './GraphHistoryAnnouncer'
 import { GraphSaveStatusAnnouncer } from './GraphSaveStatusAnnouncer'
 import { GraphContextBreadcrumb } from './GraphContextBreadcrumb'
 import { SceneFirstSlot } from '../scene/SceneFirstSlot'
-import { JournalRecoveryBanner } from './JournalRecoveryBanner'
 import { ExportDownloadBanner } from '../unityDialogues/ExportDownloadBanner'
 import { ExportPreviewModal } from '../unityDialogues/ExportPreviewModal'
 import { GraphValidationPanel } from './GraphValidationPanel'
@@ -63,6 +62,8 @@ interface GraphEditorProps {
   onActiveDialogueDeleted?: () => void
   /** Emplacement de la barre de vue où rendre ↶ ↷ et Actions ▾. */
   sceneViewBarSlot?: HTMLElement | null
+  /** Au-dessus des trois vues : « Télécharger » l'export y reste visible hors de la vue Graphe. */
+  exportBannerSlot?: HTMLElement | null
   /**
    * Vue active de l'enveloppe. Hors Graphe, le canvas est masqué : ses
    * raccourcis (Suppr, flèches, CTRL+J…) se taisent et l'export image disparaît d'Actions ▾.
@@ -80,6 +81,7 @@ export function GraphEditor({
   routeDialogueId,
   onActiveDialogueDeleted,
   sceneViewBarSlot = null,
+  exportBannerSlot = null,
   sceneView = 'graphe',
   onShowGraphView,
   onDialogueListChanged,
@@ -135,6 +137,9 @@ export function GraphEditor({
     canvasHidden,
     savedCardsDirection
   )
+  // Au-dessus des trois vues, le bandeau d'une autre scène passerait pour celui de la scène ouverte.
+  const { dismissExportDownload } = toolbar
+  useEffect(() => dismissExportDownload, [routeDialogueId, dismissExportDownload])
   const {
     showValidationPanel,
     showQualityLlmPanel,
@@ -294,14 +299,17 @@ export function GraphEditor({
 
         <GraphContextBreadcrumb />
 
-        {toolbar.lastExportDownload && (
-          <ExportDownloadBanner
-            exportDownload={toolbar.lastExportDownload}
-            isDownloading={toolbar.isExportDownloading}
-            onDownload={toolbar.handleDownloadLastExport}
-            onDismiss={toolbar.dismissExportDownload}
-          />
-        )}
+        {toolbar.lastExportDownload &&
+          exportBannerSlot &&
+          createPortal(
+            <ExportDownloadBanner
+              exportDownload={toolbar.lastExportDownload}
+              isDownloading={toolbar.isExportDownloading}
+              onDownload={toolbar.handleDownloadLastExport}
+              onDismiss={toolbar.dismissExportDownload}
+            />,
+            exportBannerSlot,
+          )}
 
         <ExportPreviewModal
           isOpen={toolbar.previewOpen}
@@ -395,7 +403,6 @@ export function GraphEditor({
                 <GraphCanvas hidden={canvasHidden} />
               </ReactFlowProvider>
               <SceneFirstSlot />
-              <JournalRecoveryBanner />
             </div>
             {showGameSystemsIntegrationPanel ? (
               <GameSystemsIntegrationPanel

@@ -17,6 +17,7 @@ import {
 } from '../../theme/redesignTokens'
 import { listItemSelectionStyle } from '../../theme/selectionTokens'
 import { filterCommandPaletteItems, type CommandPaletteItem } from '../../hooks/useCommandPalette'
+import { useOpenHelp } from '../../hooks/useOpenHelp'
 import * as contextAPI from '../../api/context'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
 import { fichesHref } from '../fiches/gddFichesModel'
@@ -44,6 +45,7 @@ const CATEGORY_LABELS: Record<CommandPaletteItem['category'], string> = {
 
 export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: CommandPaletteProps) {
   const navigate = useNavigate()
+  const { openHelp } = useOpenHelp()
   const [searchQuery, setSearchQuery] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState(0)
   const [items, setItems] = useState<CommandPaletteItem[]>([])
@@ -80,6 +82,17 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
               onClose()
             },
             keywords: ['scènes', 'unity', 'dialogues', 'accueil'],
+          },
+          {
+            id: 'nav:help',
+            label: "Ouvrir l'aide",
+            description: 'Guides et recherche',
+            category: 'navigation',
+            action: () => {
+              openHelp()
+              onClose()
+            },
+            keywords: ['aide', 'guides', 'documentation'],
           },
         )
         if (!isGuest) {
@@ -146,7 +159,7 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
     }
 
     loadData()
-  }, [isGuest, isOpen, navigate, onClose])
+  }, [isGuest, isOpen, navigate, onClose, openHelp])
 
   // Filtrer les items
   const filteredItems = useMemo(() => {

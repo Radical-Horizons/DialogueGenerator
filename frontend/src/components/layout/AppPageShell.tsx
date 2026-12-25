@@ -1,5 +1,5 @@
 /**
- * Coque des écrans Réglages et Profils d'auteur (board `Reglages`) : en-tête de 48 px avec fil
+ * Coque des écrans Réglages, Profils d'auteur et Aide (boards `Reglages`, `Aide`) : en-tête de 48 px avec fil
  * d'Ariane, recherche et compte, colonne de sections, contenu, barre d'état de 28 px, palette et
  * tiroir Demander. L'écran fournit sa colonne, son contenu et ce que dit la barre d'état.
  */
@@ -23,7 +23,7 @@ export interface AppPageShellProps {
   /** Sous 768 px : en-tête resserré. */
   compact: boolean
   /** Premier maillon du fil d'Ariane. */
-  home: { label: string; to: string }
+  home: { label: string; to: string; state?: unknown }
   sectionLabel: string
   sectionTestId: string
   /** Colonne des sections. */
@@ -32,6 +32,10 @@ export interface AppPageShellProps {
   status: ReactNode
   commands: PaletteCommand[]
   askScreen: UiHelpScreen
+  /** L'écran pose lui-même ses marges et ses zones qui défilent. */
+  bare?: boolean
+  /** L'écran a son propre champ de recherche : au téléphone, la loupe de l'en-tête s'efface. */
+  ownSearch?: boolean
   children: ReactNode
 }
 
@@ -46,6 +50,8 @@ export function AppPageShell({
   status,
   commands,
   askScreen,
+  bare = false,
+  ownSearch = false,
   children,
 }: AppPageShellProps) {
   const envelopeRef = useRef<HTMLDivElement>(null)
@@ -96,7 +102,7 @@ export function AppPageShell({
               </Link>
             )}
             <nav aria-label="Fil d'Ariane" style={{ display: 'flex', alignItems: 'baseline', gap: 9, minWidth: 0 }}>
-              <Link to={home.to} style={{ ...settingsMonoLabel, letterSpacing: '0.1em', whiteSpace: 'nowrap', textDecoration: 'none' }}>
+              <Link to={home.to} state={home.state} style={{ ...settingsMonoLabel, letterSpacing: '0.1em', whiteSpace: 'nowrap', textDecoration: 'none' }}>
                 {home.label}
               </Link>
               <span aria-hidden="true" style={{ color: redesignText.label }}>
@@ -111,7 +117,7 @@ export function AppPageShell({
               </span>
             </nav>
           </div>
-          <SceneSearchButton compact={compact} />
+          {compact && ownSearch ? <span /> : <SceneSearchButton compact={compact} />}
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <AccountMenu variant="scene" />
           </div>
@@ -121,7 +127,11 @@ export function AppPageShell({
           {column}
           <main
             aria-label={sectionLabel}
-            style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: stacked ? 'visible' : 'auto', padding: stacked ? '20px 16px 0' : '26px 40px 0' }}
+            style={
+              bare
+                ? { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }
+                : { flex: 1, minWidth: 0, minHeight: 0, overflowY: stacked ? 'visible' : 'auto', padding: stacked ? '20px 16px 0' : '26px 40px 0' }
+            }
           >
             {children}
           </main>

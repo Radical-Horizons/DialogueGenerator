@@ -10,6 +10,7 @@ import pytest
 from services.ai_conversation_service import InvalidSubjectError
 from services.ai_conversation_subjects import (
     GDD_QUERY_INSTRUCTIONS,
+    SCREEN_LABELS,
     GddQuerySubjectResolver,
     UiHelpSubjectResolver,
     gdd_fiches_reader,
@@ -22,6 +23,8 @@ from services.help_guides import (
     default_guides_dir,
     parse_guide,
     read_guide,
+    plain_guide_text,
+    read_all_guides,
     screen_section,
     whitelisted_guide_ids,
 )
@@ -236,6 +239,52 @@ def test_parse_guide_sections_and_anchors() -> None:
         ("ecrire-et-generer", "Écrire et générer", "A"),
         ("ecrire-et-generer-2", "Écrire et générer", "B"),
     ]
+
+
+def test_explicit_anchor_is_kept_and_removed_from_the_title() -> None:
+    """« ## Titre {#ancre} » : le titre change, l'ancre reste ; une ancre mal formée reste du texte."""
+    guide = parse_guide("g", "# T\n\n## Écrire une réponse {#les-reponses}\n\nA\n\n## Fin {#Mal formée}\n\nB\n")
+    assert [(s.id, s.title) for s in guide.sections] == [
+        ("les-reponses", "Écrire une réponse"),
+        ("fin-mal-formee", "Fin {#Mal formée}"),
+    ]
+
+
+def test_guides_follow_the_reading_order(tmp_path: Path) -> None:
+    """L'ordre de lecture d'abord, les guides hors liste ensuite, par identifiant."""
+    for guide_id in ("ecrans", "zeta", "accueil", "alpha", "premiers-pas"):
+        (tmp_path / f"{guide_id}.md").write_text(f"# {guide_id}\n\nTexte.\n", encoding="utf-8")
+    assert whitelisted_guide_ids(tmp_path) == ["premiers-pas", "accueil", "ecrans", "alpha", "zeta"]
+
+
+def test_images_and_links_reach_the_model_as_text(tmp_path: Path) -> None:
+    """Ni chemin d'image ni adresse de lien dans ce que lit le modèle."""
+    source = 'Voir [Jouer](jouer.md#choisir).\n\n![Une réplique et ses réponses](reponses "Vue Script.")'
+    assert plain_guide_text(source) == "Voir Jouer.\n\nUne réplique et ses réponses"
+    (tmp_path / "ecrans.md").write_text(f"# Écrans\n\n## Accueil\n\n{source}\n", encoding="utf-8")
+    seed = UiHelpSubjectResolver(lambda: tmp_path).resolve({"question": "Où ?", "screen": "accueil"}, USER)
+    note = seed.context_messages[0]["content"]
+    assert "Voir Jouer." in note and "jouer.md" not in note and "](" not in note
+
+
+@pytest.mark.parametrize("screen", sorted(SCREEN_SECTIONS))
+def test_shipped_guides_all_reach_the_model(screen: str) -> None:
+    """Budget de l'IA : aucune section des guides livrés n'est écartée ni coupée, sur aucun écran."""
+    guides = read_all_guides(default_guides_dir())
+    seed = UiHelpSubjectResolver(default_guides_dir).resolve(
+        {"question": "Comment générer les suites d'un test ?", "screen": screen}, USER
+    )
+    sent = {(s["guide_id"], s["section_id"]) for s in seed.generation["sources"]}
+    assert sent == {(guide.id, section.id) for guide in guides for section in guide.sections}
+    note = seed.context_messages[0]["content"]
+    for guide in guides:
+        for section in guide.sections:
+            assert plain_guide_text(section.text) in note, f"{guide.id}#{section.id}"
+
+
+def test_every_screen_has_a_label() -> None:
+    """Un écran sans libellé ferait échouer la question posée depuis lui."""
+    assert set(SCREEN_LABELS) == set(SCREEN_SECTIONS)
 
 
 def test_ui_help_seed_screen_first_then_relevant_sections(guides_dir: Path) -> None:

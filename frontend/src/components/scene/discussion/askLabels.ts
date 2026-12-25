@@ -4,7 +4,7 @@
 import type { AIConversationSource } from '../../../api/aiConversations'
 import type { AskMode } from '../../../store/askStore'
 import { fichesHref } from '../../fiches/gddFichesModel'
-import { helpHref } from '../../help/helpModel'
+import { helpHref } from '../../../utils/helpRoute'
 
 export { helpHref }
 

@@ -1,7 +1,7 @@
 /**
  * Story 20.28 : enregistrement perdu (onglet fermé ou planté avant l'acquittement) retrouvé dans
- * le journal local. Carte `raised` ancrée en bas du graphe (board `Etats` 04) ; l'auteur choisit,
- * rien ne change avant.
+ * le journal local. Carte `raised` (board `Etats` 04) au-dessus des trois vues (story 11.2) ;
+ * l'auteur choisit, rien ne change avant.
  */
 import { useGraphStore } from '../../store/graphStore'
 import { useViewportMode } from '../../hooks/useViewportMode'
@@ -55,11 +55,8 @@ export function JournalRecoveryBanner() {
       aria-label="Modifications retrouvées"
       data-testid="journal-recovery-banner"
       style={{
-        position: 'absolute',
-        left: 12,
-        right: 12,
-        bottom: 14,
-        zIndex: 6,
+        flex: 'none',
+        margin: '9px 12px',
         display: 'flex',
         alignItems: 'center',
         flexWrap: 'wrap',

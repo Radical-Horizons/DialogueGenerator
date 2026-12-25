@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useCommandPalette } from '../../hooks/useCommandPalette'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
+import { HelpLink } from '../help/HelpLink'
 import { settingsHref } from '../settings/settingsModel'
 import { useOpenSettings } from '../../hooks/useOpenSettings'
 import { AccountMenu } from './AccountMenu'
@@ -187,6 +188,18 @@ export function Header() {
       {/* Section droite : Reglages, Utilisateur. Base `auto`, sinon le contenu deborde par-dessus
           le titre en dessous de ~400 px. */}
       <div style={{ flex: '1 1 auto', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
+        <HelpLink
+          data-testid="header-help-link"
+          style={{ ...headerMonoLinkStyle, textDecoration: 'none' }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.color = theme.text.secondary
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.color = redesignText.label
+          }}
+        >
+          Aide
+        </HelpLink>
         {canOpenSettings && (
           <Link
             to={settingsHref()}

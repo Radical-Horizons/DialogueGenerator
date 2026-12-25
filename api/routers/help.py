@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from api.dependencies import get_request_id
 from api.exceptions import NotFoundException
 from api.routers.auth import get_current_user
-from services.help_guides import default_guides_dir, read_all_guides, read_guide
+from services.help_guides import Guide, default_guides_dir, read_all_guides, read_guide
 
 router = APIRouter(
     prefix="/api/v1/help",
@@ -41,18 +41,19 @@ class HelpGuideResponse(BaseModel):
     sections: list[HelpGuideSectionResponse]
 
 
-class HelpGuideSummaryResponse(BaseModel):
-    """Guide dans la liste (titres des sections seulement)."""
-
-    id: str
-    title: str
-    sections: list[dict[str, str]]
-
-
 class HelpGuideListResponse(BaseModel):
-    """Liste des guides de la liste blanche."""
+    """Guides de la liste blanche, texte des sections compris, dans l'ordre de lecture."""
 
-    guides: list[HelpGuideSummaryResponse]
+    guides: list[HelpGuideResponse]
+
+
+def _guide_response(guide: Guide) -> HelpGuideResponse:
+    """Guide tel que servi à la page d'aide."""
+    return HelpGuideResponse(
+        id=guide.id,
+        title=guide.title,
+        sections=[HelpGuideSectionResponse(id=s.id, title=s.title, text=s.text) for s in guide.sections],
+    )
 
 
 def get_help_guides_dir() -> Path:
@@ -64,18 +65,9 @@ def get_help_guides_dir() -> Path:
 async def list_help_guides(
     guides_dir: Annotated[Path, Depends(get_help_guides_dir)],
 ) -> HelpGuideListResponse:
-    """Guides de la liste blanche, avec les titres de leurs sections."""
+    """Guides de la liste blanche, avec leurs sections : la page d'aide lit et cherche avec cette seule requête."""
     guides = await asyncio.to_thread(read_all_guides, guides_dir)
-    return HelpGuideListResponse(
-        guides=[
-            HelpGuideSummaryResponse(
-                id=guide.id,
-                title=guide.title,
-                sections=[{"id": s.id, "title": s.title} for s in guide.sections],
-            )
-            for guide in guides
-        ]
-    )
+    return HelpGuideListResponse(guides=[_guide_response(guide) for guide in guides])
 
 
 @router.get("/guides/{guide_id}", response_model=HelpGuideResponse)
@@ -88,8 +80,4 @@ async def get_help_guide(
     guide = await asyncio.to_thread(read_guide, guides_dir, guide_id)
     if guide is None:
         raise NotFoundException(resource_type="HelpGuide", resource_id=guide_id, request_id=request_id)
-    return HelpGuideResponse(
-        id=guide.id,
-        title=guide.title,
-        sections=[HelpGuideSectionResponse(id=s.id, title=s.title, text=s.text) for s in guide.sections],
-    )
+    return _guide_response(guide)

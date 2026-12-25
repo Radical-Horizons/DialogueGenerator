@@ -5,8 +5,10 @@
  */
 import { Link } from 'react-router-dom'
 import type { CSSProperties } from 'react'
+import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import type { GddFicheCategory } from '../../types/gddFiches'
+import { HelpLink } from '../help/HelpLink'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { settingsHref } from '../settings/settingsModel'
 import { profilesHref } from '../profiles/profilesModel'
@@ -131,6 +133,12 @@ export function FichesCategoryColumn({
             <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
           </Link>
         )}
+        <HelpLink
+          data-testid="fiches-help-link"
+          style={stacked ? { ...navLinkStyle, minHeight: TOUCH_TARGET_MIN_PX, boxSizing: 'border-box', alignItems: 'center' } : navLinkStyle}
+        >
+          Aide
+        </HelpLink>
       </nav>
     </aside>
   )

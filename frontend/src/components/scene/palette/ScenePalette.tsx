@@ -26,6 +26,7 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
+import { useOpenHelp } from '../../../hooks/useOpenHelp'
 import { fichesHref } from '../../fiches/gddFichesModel'
 import { ASK_LABELS } from '../discussion/askLabels'
 import { openAsk } from '../discussion/openAsk'
@@ -107,6 +108,7 @@ function ScenePaletteDialog({
   askScreen,
 }: Required<ScenePaletteProps>) {
   const navigate = useNavigate()
+  const { openHelp } = useOpenHelp()
   const close = useCommandPaletteStore((s) => s.close)
   const sources = useCommandPaletteStore((s) => s.commandSources)
   const [query, setQuery] = useState('')
@@ -148,8 +150,9 @@ function ScenePaletteDialog({
     const published = Object.values(sources).flat()
     const jump = published.filter((c) => c.id === GRAPH_JUMP_PALETTE_ID)
     const rest = published.filter((c) => c.id !== GRAPH_JUMP_PALETTE_ID)
-    return [...jump, ...commands, ...rest, ...trailingCommands]
-  }, [sources, commands, trailingCommands])
+    const help: PaletteCommand = { id: 'nav.help', label: "Ouvrir l'aide", sub: 'Guides et recherche', run: () => openHelp() }
+    return [...jump, ...commands, ...rest, ...trailingCommands, help]
+  }, [sources, commands, trailingCommands, openHelp])
 
   // DEMANDER : écrivain seul, tiroir possible (hôte monté, hors téléphone).
   const askDrawerAllowed = useAskStore((s) => s.drawerAllowed)

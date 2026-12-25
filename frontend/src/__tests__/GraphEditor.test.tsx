@@ -119,7 +119,7 @@ describe('GraphEditor', () => {
     expect(useLoader.mock.lastCall?.[2]).toEqual({ onDialogueListChanged, onActiveDialogueDeleted })
   })
 
-  it('journal retrouvé pour le dialogue ouvert : le bandeau de reprise est monté sur le graphe (20.28)', () => {
+  it('journal retrouvé pour le dialogue ouvert : le bandeau de reprise est laissé à la scène, un seul à la fois (11.2)', () => {
     useGraphStore.setState({
       documentId: 'forgeron',
       journalRecovery: {
@@ -140,9 +140,8 @@ describe('GraphEditor', () => {
       },
     })
     mountGraphEditor()
-    expect(screen.getByTestId('graph-canvas')).toContainElement(
-      screen.getByTestId('journal-recovery-banner'),
-    )
+    expect(screen.getByTestId('graph-canvas')).toBeInTheDocument()
+    expect(screen.queryByTestId('journal-recovery-banner')).toBeNull()
   })
 
   it('cartes de texte (20.7) : posé au montage, retiré au démontage', () => {

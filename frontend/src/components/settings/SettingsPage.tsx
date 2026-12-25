@@ -142,7 +142,7 @@ export function SettingsPage() {
       {locked ? (
         <div data-testid="settings-guest" style={{ borderTop: settingsHairline, padding: '20px 0', display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'flex-start' }}>
           <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.5, color: redesignText.body }}>
-            {SETTINGS_GUEST_TEXT}. Les raccourcis restent lisibles sans compte.
+            {SETTINGS_GUEST_TEXT}. Apparence et Raccourcis : ouverts sans compte.
           </p>
           <button type="button" onClick={() => navigate('/login')} style={settingsOutlineButton}>
             Connexion

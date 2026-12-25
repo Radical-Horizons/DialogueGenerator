@@ -1,8 +1,10 @@
 /**
  * Réglages › Raccourcis (story 20.27) : la table `GENERAL_SHORTCUTS`, en CTRL. Lisible par l'invité.
  */
+import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { GENERAL_SHORTCUTS, formatShortcutLabel } from '../shared/generalShortcuts'
-import { redesignFont, redesignText } from '../../theme/redesignTokens'
+import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
+import { HelpLink } from '../help/HelpLink'
 import { SettingsBlock } from './SettingsBlock'
 import { settingsHairline } from './settingsStyles'
 
@@ -73,6 +75,12 @@ export function SettingsShortcutsSection() {
           ))}
         </tbody>
       </table>
+      <HelpLink
+        data-testid="settings-shortcuts-help-link"
+        style={{ display: 'inline-flex', alignItems: 'center', minHeight: TOUCH_TARGET_MIN_PX, fontSize: '13px', color: redesignAccent.text, textDecoration: 'none' }}
+      >
+        Ouvrir l'aide ›
+      </HelpLink>
     </SettingsBlock>
   )
 }

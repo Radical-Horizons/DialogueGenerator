@@ -109,11 +109,11 @@ describe('Palette — DEMANDER (story 20.22)', () => {
   it('rangée ordinaire sélectionnée : pied « ↵ OUVRIR » et compte des résultats', () => {
     renderPalette()
     type(QUESTION)
-    const command = within(screen.getByRole('group', { name: 'COMMANDES' })).getByRole('option')
+    const command = within(screen.getByRole('group', { name: 'COMMANDES' })).getAllByRole('option')[0]!
     fireEvent.mouseMove(command)
     expect(command).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText(/NAVIGUER/)).toHaveTextContent('↑↓ NAVIGUER · ↵ OUVRIR · ÉCHAP FERMER')
-    expect(screen.getByTestId('scene-palette-total')).toHaveTextContent('0 RÉSULTATS · 1 COMMANDES')
+    expect(screen.getByTestId('scene-palette-total')).toHaveTextContent('0 RÉSULTATS · 2 COMMANDES')
     expect(screen.queryByTestId('scene-palette-ask-cost')).toBeNull()
   })
 

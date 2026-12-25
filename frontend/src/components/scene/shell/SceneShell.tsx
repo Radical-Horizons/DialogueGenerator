@@ -63,6 +63,7 @@ import {
   VersionsDrawer,
 } from './sceneParts'
 import { SceneReadOnlyNote } from './SceneReadOnlyNote'
+import { JournalRecoveryBanner } from '../../graph/JournalRecoveryBanner'
 import { UnplacedTexts } from '../slot/UnplacedTexts'
 import { SceneFicheStatusChecker } from './SceneFicheStatusChecker'
 import { SceneResumeRecorder } from './SceneResumeRecorder'
@@ -412,6 +413,7 @@ export function SceneShell() {
   )
 
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
+  const [exportBannerSlot, setExportBannerSlot] = useState<HTMLDivElement | null>(null)
   const showGraphView = useCallback(() => selectView('graphe'), [selectView])
 
   // Aller à une réplique hors Graphe (palette, PROBLÈMES) montre le graphe : le canvas masqué
@@ -833,6 +835,8 @@ export function SceneShell() {
                 onToggleFocus={toggleFocus}
               />
               <SceneReadOnlyNote />
+              {storeHoldsScene && <JournalRecoveryBanner />}
+              <div ref={setExportBannerSlot} style={{ flex: 'none' }} />
               {storeHoldsScene && <UnplacedTexts />}
               <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}>
                 {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène.
@@ -851,6 +855,7 @@ export function SceneShell() {
                       currentEntry ? sceneIdFromFilename(currentEntry.filename) : (sceneId ?? undefined)
                     }
                     sceneViewBarSlot={viewBarSlot}
+                    exportBannerSlot={exportBannerSlot}
                     sceneView={reviewShown ? 'script' : view}
                     sceneReplyCount={replyCount}
                     onShowGraphView={showGraphView}

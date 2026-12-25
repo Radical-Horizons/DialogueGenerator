@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { FICHES_PATH } from '../fiches/gddFichesModel'
+import { HelpLink } from '../help/HelpLink'
 import { SCENE_PATH } from '../scene/shell/sceneRoute'
 import { profilesHref } from '../profiles/profilesModel'
 import { settingsHref, visibleSettingsSections, type SettingsSectionId } from './settingsModel'
@@ -122,6 +123,9 @@ export function SettingsSectionsColumn({ currentId, subtitles, stacked, isGuest 
           Réglages
           <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
         </Link>
+        <HelpLink data-testid="settings-help-link" style={navLinkStyle}>
+          Aide
+        </HelpLink>
       </nav>
     </aside>
   )

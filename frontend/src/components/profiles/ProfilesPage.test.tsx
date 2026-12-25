@@ -133,6 +133,7 @@ describe('ProfilesPage — coque et sections', () => {
       "Profils d'auteur",
       'Usage et coûts',
       'RéglagesCTRL+,',
+      'Aide',
     ])
     expect(screen.queryByRole('button', { name: /Enregistrer|Sauvegarder|Appliquer/ })).toBeNull()
     await screen.findByTestId('voices-group-mine')

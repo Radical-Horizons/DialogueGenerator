@@ -235,14 +235,17 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
     )
 
     const viewBar = document.body.appendChild(document.createElement('div'))
-    renderGraphEditor({ sceneViewBarSlot: viewBar })
+    const bannerSlot = document.body.appendChild(document.createElement('div'))
+    renderGraphEditor({ sceneViewBarSlot: viewBar, exportBannerSlot: bannerSlot })
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /actions/i }))
     await user.click(screen.getByRole('menuitem', { name: /export unity/i }))
 
     const downloadBanner = await screen.findByTestId('export-download-banner')
-    expect(downloadBanner).toBeTruthy()
+    // Hors du volet du graphe : visible aussi en Script et en Jouer (story 11.2).
+    expect(bannerSlot).toContainElement(downloadBanner)
+    expect(screen.getAllByTestId('export-download-banner')).toHaveLength(1)
     expect(screen.getByTestId('export-download-filename')).toHaveTextContent('quest_arc.json')
 
     await user.click(screen.getByTestId('export-download-button'))
@@ -254,5 +257,6 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
     createElementSpy.mockRestore()
     vi.unstubAllGlobals()
     viewBar.remove()
+    bannerSlot.remove()
   })
 })

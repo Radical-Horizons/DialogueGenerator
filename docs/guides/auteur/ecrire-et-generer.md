@@ -1,71 +1,132 @@
 # Écrire et générer
 
-Dans une scène, le texte s'écrit là où il se lit : dans la carte du graphe ou dans le bloc du Script. L'IA est un geste dans ce texte, jamais une page à part. Tout s'enregistre seul.
+Écriture dans la carte (Graphe) ou dans le bloc (Script), avec ou sans IA. Sauvegarde automatique.
 
 ## Écrire une réplique
 
-Un clic dans le texte d'une réplique y pose le curseur : toute la réplique passe en texte brut, avec ses didascalies entre astérisques (*il recule d'un pas*). ÉCHAP sort du champ. ENTRÉE fait un retour à la ligne.
-
-Le locuteur et le titre s'écrivent dans l'en-tête de la carte ou du bloc. Dans le champ du locuteur, ↓ et ↑ proposent les personnages de la fiche de scène ; ENTRÉE garde ce qui est tapé.
-
-Dans une carte, TAB suit la chaîne : locuteur, titre, réplique, chaque réponse, puis « + Réponse ».
+- Cliquer dans le texte. Dans le Graphe : à partir de 75 % de zoom.
+- Didascalies entre astérisques : *il recule d'un pas*
+- ENTRÉE : retour à la ligne. ÉCHAP : sortir du champ.
+- Locuteur et titre : dans l'en-tête de la carte ou du bloc. Champ du locuteur : ↓ et ↑ parcourent les personnages de la fiche, ENTRÉE valide.
+- TAB : champ ou bouton suivant de la carte ou du bloc.
 
 ## Les réponses
 
-« + Réponse », sous la réplique, ajoute une réponse du joueur ; le champ s'ouvre aussitôt. Au survol d'une réponse, le bouton × la supprime (un message permet d'annuler). Une réponse vidée reste en place, marquée « ▲ RÉPONSE VIDE ».
+- Ajouter : **+ Réponse**, sous les réponses (8 au maximum).
+- Supprimer : bouton × au survol. **Annuler** pendant 6 secondes.
+- Terminer la scène : **■ Fin** au survol d'une réponse sans suite. Cliquer sur la puce « ■ FIN » pour la retirer.
 
-Chaque réponse mène à sa suite. Une réponse sans suite affiche « SUITE À ÉCRIRE » ; « ■ Fin », au survol, la marque comme fin voulue de la scène.
+« ▲ RÉPONSE VIDE » : réponse sans texte. « SUITE À ÉCRIRE » : réponse sans suite.
 
 ## Relier une réponse à une réplique
 
-Dans le graphe, tirez le port d'une réponse (le rond à droite) vers une carte pour la relier. Lâché dans le vide, le port ouvre un menu : nouvelle réplique, générer, ou relier. Un lien vers une carte lointaine s'arrête dans la marge sur « → TITRE » : un clic centre la carte visée.
+- À la souris, dans le Graphe : tirer le port de la réponse (rond à droite) jusqu'à une carte.
+- Port lâché dans le vide : **Créer un nœud vide**, **Relier à…** ou **Générer un nœud (IA)**.
+- Ligne « Suite » des mécaniques de la réponse (une par issue pour un test) : cliquer sur **Relier à…**, puis chercher la réplique.
+- Réplique sans réponse : cliquer sur **SUITE →**.
 
-Sans la souris, ou depuis le Script : le « + » (ou une puce) d'une réponse ouvre ses mécaniques, avec une ligne « Suite » (une par issue si elle porte un test). « Relier à… » cherche la réplique par son titre, son locuteur, le début de son texte ou son id ; « Délier » retire le lien et laisse la réplique en place. Pour une réplique sans réponse, le même choix s'ouvre par « SUITE → ». Dans le graphe, un clic sur un fil le sélectionne et Suppr le délie. « Annuler » rend le lien.
+Délier : **Délier** sur la même ligne, ou cliquer sur le fil puis Suppr. La réplique reste dans la scène.
+
+« → TITRE » en bout de fil : cliquer pour centrer la réplique visée.
 
 ## Mécaniques d'une réponse
 
-Les puces d'une réponse (trait, test, respect, influence, fin) et le « + » au bout de sa rangée ouvrent le popover « Mécaniques de la réponse » : test d'attribut et de compétence, trait requis, respect, influence, conditions et effets. Tout s'écrit au fil de la saisie ; un test incomplet n'est pas enregistré, le pied le dit.
+**+** sous la réponse : test, trait requis, respect, influence, condition, effets.
 
-Une réponse testée a quatre issues : réussite critique, réussite, échec, échec critique. Chacune a sa propre suite.
-
-La lentille Technique (touche L, vue Graphe) ajoute en pied de carte ENTRÉE (condition d'entrée de la réplique) et POSE (flag posé quand la réplique est jouée).
+Détails : [Mécaniques d'une réponse](mecaniques.md).
 
 ## L'emplacement à écrire
 
-Au bout de toute réponse sans suite se trouve un emplacement à écrire : un bloc en pointillé dans le Script, une carte en pointillé dans le graphe (« À ÉCRIRE »). Deux façons de le remplir :
+Bloc ou carte en pointillé, à la place de la prochaine réplique.
 
-- **taper** : ce que vous tapez devient la réplique, sans aucun appel à l'IA ;
-- **générer** : écrivez une consigne dans le champ prévu, puis CTRL+↵. La réplique s'écrit en direct ; « TRACE ▸ » déplie le résumé de réflexion quand le modèle en fournit un. ÉCHAP interrompt.
+![Bloc en pointillé sous une réponse : consigne et bouton Générer la suite](emplacement "Emplacement à écrire, vue Script.")
 
-Le coût estimé s'affiche avant l'envoi ; le coût réel s'affiche à l'arrivée (« GÉNÉRÉ EN 6 S · 0,03 $ »).
+Ouvrir l'emplacement :
 
-Sur une réponse testée, « 4 ISSUES · À ÉCRIRE » ouvre un emplacement de groupe : une consigne commune, et CTRL+↵ génère chaque issue vide.
+- Script : cliquer sur la réponse à suivre.
+- Graphe : clic droit sur la carte, puis **Générer**. **À ÉCRIRE** : sur les issues d'un test, et sur les réponses entre 40 et 75 % de zoom.
+
+Remplir l'emplacement :
+
+- Sans IA : cliquer sur **Écrire la réplique…** et taper le texte.
+- Avec l'IA : remplir **CONSIGNE** (optionnel), puis cliquer sur **Générer la suite** (CTRL+↵).
+
+Coût estimé avant l'envoi, coût réel à l'arrivée. Pendant la génération : **TRACE ▸** (résumé de réflexion), **Interrompre** (ÉCHAP).
 
 ## Options, variantes et validation
 
-Une réplique générée arrive « À VALIDER », avec ses options (‹ 1/4 ›). Changer d'option ne perd rien : vos retouches restent dans l'option quittée. « Variante » ou « Réessayer » demande une autre option ; « comparer côte à côte » affiche les options en colonnes.
+Une réplique générée arrive « À VALIDER ».
 
-« Garder » valide la réplique. « Rejeter » la retire, options comprises, et la réponse redevient à écrire. CTRL+Z, juste après l'arrivée, retire la réplique et ses options.
+- **Garder** : valider l'option affichée. Les autres options sont écartées.
+- **Variante** : générer une autre option (4 au maximum).
+- **Réessayer** : remplacer l'option affichée.
+- **Consigne** : consigne de la prochaine variante.
+- **Rejeter** : retirer l'option affichée. Sans autre option, la réplique est retirée et la suite redevient à écrire.
+- ‹ › : option précédente ou suivante. Retouches gardées dans chaque option.
+- **comparer les 4 côte à côte ›** : options en colonnes, dès deux options (Script).
 
-Le texte généré reste teinté tant que vous ne l'avez pas retouché.
+CTRL+Z juste après l'arrivée : réplique et options retirées.
+
+## Versions d'une réplique
+
+Ouvrir : pastille **VERSIONS · n** du bloc (Script), clic droit sur la carte puis **Versions**, ou palette (CTRL+K). Hors téléphone.
+
+- Une version par génération, variante ou retouche. 20 versions gardées. Texte de la réplique seulement.
+- Cliquer sur une version : différences avec le texte actuel.
+- **Restaurer cette version** : annulable avec CTRL+Z. Les autres versions restent.
+
+Versions de toute la scène : [Versions de la scène](scene-et-vues.md#retrouver-une-version-precedente-de-la-scene).
 
 ## Réécrire une sélection
 
-Sélectionnez un passage d'une réplique ou d'une réponse, puis CTRL+K : une carte demande une consigne et montre l'estimation. Le modèle propose trois réécritures (‹ 1/3 ›), affichées en diff mot à mot dans le texte.
+Compte requis, hors téléphone.
 
-- TAB accepte toute la proposition ;
-- CTRL+→ accepte le changement suivant ;
-- ÉCHAP refuse ;
-- CTRL+Z, juste après, défait l'acceptation ou réaffiche la proposition refusée.
+1. Sélectionner un passage d'une réplique ou d'une réponse, puis CTRL+K.
+2. Écrire une consigne et valider avec ENTRÉE (trois propositions au maximum, ‹ ›).
 
-Sans sélection, CTRL+K ouvre la palette.
+- TAB : accepter toute la proposition.
+- CTRL+→ : accepter le changement suivant.
+- ÉCHAP : refuser.
+- CTRL+Z : annuler l'acceptation, ou réafficher la proposition refusée.
+
+## Comparer deux répliques
+
+Hors téléphone.
+
+- Graphe : sélectionner deux cartes (MAJ+clic), puis cliquer sur **Comparer**.
+- Script, clic droit sur une carte ou palette : **Comparer avec…**, puis chercher la deuxième réplique.
+
+Comparaison du titre, du locuteur, de la réplique, des mécaniques et des réponses, mots différents soulignés. La suite des réponses n'est pas comparée.
 
 ## Problèmes de la scène
 
-Le segment PROBLÈMES de la barre d'état ouvre le popover Santé. Erreurs : réponse vide reliée, lien vers une réplique absente, réplique vide. Avertissements : réponse vide non reliée, réplique jamais atteinte. Une suite à écrire n'est jamais un problème. Chaque problème propose « écrire », « délier » ou « aller à ».
+Barre d'état : **n ERREURS**, **n AVERTISSEMENTS** ou **AUCUN PROBLÈME**. Cliquer pour ouvrir « SANTÉ DE LA SCÈNE ».
 
-« Vérifier l'export Unity » contrôle le fichier livré au jeu. « Relire la scène » (avec son coût estimé) demande au modèle une relecture : ses notes s'affichent en marge du Script.
+- Erreurs : réponse vide reliée, lien vers une réplique absente, réplique vide. Actions : **aller à**, **écrire**, **délier**.
+- Avertissements : réponse vide, réplique jamais atteinte. **suivante** : passer à la suivante.
+- **Vérifier l'export Unity** : validation du schéma, sans export.
+- **Relire la scène** (coût affiché sur le bouton) : notes de l'IA dans la Santé de la scène, et en marge du Script à partir de 1280 px de large. Notes effacées au rechargement.
 
 ## Export Unity
 
-« Actions ▾ », dans la barre de vue, propose l'export Unity : la scène est vérifiée, enregistrée, puis le fichier du jeu est téléchargé. Les fins voulues et les états d'édition n'y figurent pas.
+1. **Actions ▾**, puis **Export Unity**. En cas d'erreur de schéma : export arrêté, erreurs listées dans la vue Graphe.
+2. Cliquer sur **Télécharger**. Sans compte : téléchargement direct.
+
+Fins voulues, versions et état « À VALIDER » absents du JSON Unity.
+
+Plusieurs scènes à la fois : [Exporter plusieurs scènes](accueil.md#exporter-plusieurs-scenes).
+
+## Texte reçu sans place
+
+« TEXTE REÇU SANS PLACE » : texte généré dont la réponse a été supprimée ou reliée ailleurs pendant la génération.
+
+- **Copier** : réplique et réponses.
+- **Écarter** : suppression définitive.
+
+Texte gardé dans ce navigateur, absent de la scène et de l'export.
+
+## Hors ligne et reprise
+
+- « HORS LIGNE — MODIFICATIONS GARDÉES » : saisie gardée dans ce navigateur, envoyée au retour du réseau.
+- « HORS LIGNE — NON ENREGISTRÉ » : stockage du navigateur refusé. Garder l'onglet ouvert.
+- « MODIFICATIONS NON ENREGISTRÉES RETROUVÉES », à la réouverture : cliquer sur **Reprendre** ou **Écarter**. Avec « MODIFIÉ AILLEURS DEPUIS », Reprendre remplace la version enregistrée depuis.

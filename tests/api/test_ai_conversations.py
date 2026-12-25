@@ -621,6 +621,19 @@ def test_ui_help_preview_and_turn_cite_guides(env: Env) -> None:
     ]
 
 
+def test_ui_help_estimate_counts_the_guides_actually_sent(env: Env) -> None:
+    """L'estimation montrée avant l'envoi compte tout le texte que le modèle recevra, guides compris."""
+    question = UI_SUBJECT["question"]
+    preview = env.client.post(f"{BASE}/preview", json={"subject": UI_SUBJECT, "content": question}).json()
+    conversation_id = env.client.post(BASE, json={"subject": UI_SUBJECT}).json()["id"]
+    env.scripted_answers.append("Voilà.\nSOURCES : aucune")
+    env.client.post(f"{BASE}/{conversation_id}/messages", json={"content": question})
+    call = env.llm_calls[0]
+    sent = "".join(m["content"] for m in call["context"])
+    assert "La liste des scènes." in sent and "CTRL+MAJ+↵ ouvre le tiroir Lot." in sent
+    assert preview["estimate"]["prompt_tokens"] == (len(call["instructions"]) + len(sent) + len(question)) // 4
+
+
 @pytest.mark.parametrize("subject", [GDD_SUBJECT, UI_SUBJECT])
 def test_guest_refused_on_ask_routes(env: Env, subject: Dict[str, Any]) -> None:
     """Invité : 403 sur aperçu, création, question et estimation ; aucun appel."""

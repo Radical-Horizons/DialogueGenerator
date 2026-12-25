@@ -12,6 +12,8 @@ import { create } from 'zustand'
 export interface PaletteCommand {
   id: string
   label: string
+  /** Texte gris à droite du libellé. */
+  sub?: string
   shortcut?: string
   run: () => void
 }

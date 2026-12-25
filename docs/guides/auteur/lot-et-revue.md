@@ -1,46 +1,62 @@
 # Lot et revue en série
 
-Une scène est un arbre : chaque réponse ouvre une suite, chaque test quatre. Générer en lot remplit plusieurs suites d'un coup ; la revue en série les fait relire une à une.
+Génération de plusieurs suites à la fois, puis relecture une à une. Compte requis, hors téléphone.
 
 ## Ouvrir le tiroir Lot
 
-CTRL+MAJ+↵ ouvre le tiroir Lot. On y arrive aussi par « Générer en lot › » dans le fil du Script, par « n SUITES À ÉCRIRE » dans la barre d'état, ou par la palette CTRL+K. Le tiroir est réservé aux comptes qui peuvent écrire la scène, hors téléphone.
+- CTRL+MAJ+↵
+- **Générer en lot ›** : fil du Script.
+- **n SUITES À ÉCRIRE** : barre d'état.
+- Palette (CTRL+K).
 
 ## Choisir la portée
 
-Quatre portées :
+- **Réponse sélectionnée** : sa suite.
+- **Réplique sélectionnée** : toutes ses suites.
+- **Niveau 1** : suites des répliques qui suivent l'ouverture.
+- **Scène entière** : toutes les suites de la scène.
 
-- **réponse** : la suite de la réponse visée ;
-- **réplique** : toutes les suites de la réplique ;
-- **niveau** : les suites du même niveau, sur une profondeur choisie ;
-- **scène** : toutes les suites de la scène, sur une profondeur choisie.
+Réponse et réplique sélectionnées : fin du chemin lu (Script), ou carte sélectionnée et sa première réponse sans suite (Graphe).
 
-La réponse et la réplique visées sont celles qui terminent la lecture (Script) ou la carte sélectionnée (Graphe). Sans elles, ces deux portées sont grisées et le lot part sur la scène.
+Filtres :
 
-Deux filtres sont cochés par défaut : exclure les réponses vides et exclure les répliques jamais atteintes. Chaque filtre affiche ce qu'il retire.
+- Réponses vides exclues (par défaut).
+- Répliques jamais atteintes exclues (par défaut).
+- **Profondeur maximale** (optionnel) : 0, 1 ou 2, pour Niveau 1 et Scène entière.
 
 ## Estimation et lancement
 
-Le tiroir affiche l'estimation avant tout appel : nombre de suites, tokens, coût en euros et modèle. CTRL+↵ dans le tiroir lance le lot. Si le budget mensuel ne le permet pas, rien ne part et le tiroir dit pourquoi.
+1. Vérifier l'estimation : suites, tokens, coût en euros, modèle.
+2. Lancer le lot (CTRL+↵).
 
-Pendant le lot, le segment LOT de la barre d'état montre la progression ; INTERROMPRE l'arrête après l'appel en cours, REPRENDRE le relance sur les suites restantes. Un lot interrompu dit à quelle heure : « Interrompu par l'auteur à 11:24. »
+Suivi dans la barre d'état : **INTERROMPRE** (après la génération en cours), **REPRENDRE** (suites restantes).
 
-Chaque suite arrive dans la scène dès qu'elle est prête, « À VALIDER ». Si la scène est fermée, les suites se posent à sa réouverture.
+Chaque suite arrive « À VALIDER ». Scène fermée : suites ajoutées à la réouverture.
+
+Budget mensuel insuffisant : lot refusé, aucun appel.
 
 ## La revue en série
 
-« Revoir » (tiroir, fil du Script, barre d'état ou palette) ouvre la revue en série : les répliques du lot, une à une, dans l'ordre du lot.
+Ouvrir : **Revoir en série ›** (tiroir Lot, lot interrompu ou terminé), **REVOIR** (barre d'état, lot terminé), fil du Script ou palette.
 
-- G garde la réplique ;
-- R la rejette (la suite redevient à écrire) ;
-- J / K passent à la suivante / précédente ;
-- TAB va à la suivante encore à valider ;
-- ÉCHAP revient au Script.
+| Touche | Action |
+|---|---|
+| G | Garder |
+| R | Rejeter la réplique et toutes ses options |
+| J / K | Suivante / précédente |
+| TAB | Suivante à valider |
+| CTRL+K | Réécrire la sélection, ou toute la réplique |
+| ÉCHAP | Revenir au Script |
 
-La réplique et ses réponses se corrigent d'un clic, sans quitter la revue. Après « Rejeter », « Réécrire CTRL+K » propose une réécriture. Quand tout est relu, la revue affiche « REVUE TERMINÉE ».
-
-Dans le Script, tant qu'une réplique du lot est à valider, TAB va à la suivante dans l'ordre du lot.
+Corriger une réplique ou une réponse : cliquer dans son texte.
 
 ## Sélection multiple dans le graphe
 
-MAJ + glisser dessine un lasso dans le graphe. La barre de lot qui apparaît génère, étiquette, valide ou supprime les cartes sélectionnées.
+1. MAJ+glisser autour des cartes, ou MAJ+clic sur chaque carte.
+2. Choisir une action :
+
+- **Tagger sélection** : À réviser, Validé, Brouillon ou À relire.
+- **Valider sélection** : liste des problèmes des cartes. L'état « À VALIDER » ne change pas.
+- **Générer batch depuis sélection** : suites des cartes sélectionnées.
+- **Supprimer sélection** : **Annuler** pendant 6 secondes.
+- **Comparer** : exactement deux répliques.

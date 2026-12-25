@@ -290,6 +290,7 @@ describe('GddFichesPage', () => {
       "Profils d'auteur",
       'Usage et coûts',
       'RéglagesCTRL+,',
+      'Aide',
     ])
     expect(links[0]).toHaveAttribute('href', '/scene')
     expect(links[1]).toHaveAttribute('aria-current', 'page')
@@ -424,6 +425,7 @@ describe('GddFichesPage', () => {
       "Profils d'auteur",
       'Usage et coûts',
       'RéglagesCTRL+,',
+      "Ouvrir l'aideGuides et recherche",
     ])
 
     fireEvent.click(within(screen.getByRole('group', { name: 'FICHES DU GDD' })).getByText('Grish T’vok'))
@@ -438,7 +440,10 @@ describe('GddFichesPage', () => {
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
 
     const commands = within(screen.getByRole('group', { name: 'COMMANDES' }))
-    expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual(["Profils d'auteur"])
+    expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual([
+      "Profils d'auteur",
+      "Ouvrir l'aideGuides et recherche",
+    ])
   })
 })
 

@@ -6,7 +6,9 @@ du sujet de conversation ``ui_help`` et de la page ``/aide`` ; rien d'autre de `
 (sécurité, déploiement, développement) n'est servi ni envoyé au modèle.
 
 Format attendu : ``# Titre`` puis des sections ``## Titre de section`` en markdown simple
-(paragraphes, listes). Le texte d'avant la première section devient la section « En bref ».
+(paragraphes, listes, tableaux, images livrées avec l'app, liens entre guides). Le texte d'avant
+la première section devient la section « En bref ». ``## Titre {#ancre}`` fixe l'ancre d'une
+section : un titre peut changer sans casser les liens déjà enregistrés dans les conversations.
 """
 from __future__ import annotations
 
@@ -23,6 +25,25 @@ GUIDE_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 SCREENS_GUIDE_ID = "ecrans"
 INTRO_SECTION_TITLE = "En bref"
 
+# Ordre de lecture des guides ; un guide absent de la liste vient à la suite, par identifiant.
+GUIDE_ORDER: tuple[str, ...] = (
+    "premiers-pas",
+    "accueil",
+    "scene-et-vues",
+    "ecrire-et-generer",
+    "mecaniques",
+    "lot-et-revue",
+    "discussion-et-questions",
+    "jouer",
+    "fiches-et-contexte",
+    "reglages-et-profils",
+    SCREENS_GUIDE_ID,
+)
+
+_EXPLICIT_ANCHOR_RE = re.compile(r"^(?P<title>.*?)\s*\{#(?P<anchor>[a-z0-9][a-z0-9-]*)\}$")
+_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+
 # Écrans que le front peut annoncer, et leur section dans le guide « ecrans ».
 SCREEN_SECTIONS: dict[str, str] = {
     "scene.script": "scene-vue-script",
@@ -32,6 +53,7 @@ SCREEN_SECTIONS: dict[str, str] = {
     "fiches": "fiches-du-gdd",
     "reglages": "reglages",
     "profils": "profils-d-auteur",
+    "aide": "aide",
 }
 
 
@@ -65,8 +87,21 @@ def section_slug(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", ascii_text).strip("-") or "section"
 
 
+def split_heading(heading: str) -> tuple[str, str]:
+    """Titre affiché et ancre d'un ``## …`` : ``{#ancre}`` l'emporte sur l'ancre tirée du titre."""
+    match = _EXPLICIT_ANCHOR_RE.match(heading)
+    if match and match["title"]:
+        return match["title"], match["anchor"]
+    return heading, section_slug(heading)
+
+
+def plain_guide_text(text: str) -> str:
+    """Texte d'une section pour le modèle : images et liens réduits à leur texte."""
+    return _LINK_RE.sub(r"\1", _IMAGE_RE.sub(r"\1", text))
+
+
 def whitelisted_guide_ids(guides_dir: Path) -> list[str]:
-    """Identifiants des guides de la liste blanche, triés.
+    """Identifiants des guides de la liste blanche, dans l'ordre de lecture (``GUIDE_ORDER``).
 
     Un fichier dont le nom ne suit pas ``GUIDE_ID_PATTERN`` (ou un sous-dossier) est ignoré.
     """
@@ -77,7 +112,8 @@ def whitelisted_guide_ids(guides_dir: Path) -> list[str]:
         for path in guides_dir.glob("*.md")
         if path.is_file() and GUIDE_ID_PATTERN.match(path.stem)
     ]
-    return sorted(ids)
+    rank = {guide_id: index for index, guide_id in enumerate(GUIDE_ORDER)}
+    return sorted(ids, key=lambda guide_id: (rank.get(guide_id, len(rank)), guide_id))
 
 
 def parse_guide(guide_id: str, text: str) -> Guide:
@@ -93,8 +129,7 @@ def parse_guide(guide_id: str, text: str) -> Guide:
         body = "\n".join(lines).strip()
         if current_title is None and not body:
             return
-        heading = current_title or INTRO_SECTION_TITLE
-        slug = section_slug(heading)
+        heading, slug = split_heading(current_title or INTRO_SECTION_TITLE)
         base, n = slug, 2
         while slug in seen:
             slug = f"{base}-{n}"
@@ -135,7 +170,7 @@ def read_guide(guides_dir: Path, guide_id: str) -> Optional[Guide]:
 
 
 def read_all_guides(guides_dir: Path) -> list[Guide]:
-    """Tous les guides de la liste blanche, dans l'ordre des identifiants."""
+    """Tous les guides de la liste blanche, dans l'ordre de lecture."""
     guides: list[Guide] = []
     for guide_id in whitelisted_guide_ids(guides_dir):
         guide = read_guide(guides_dir, guide_id)

@@ -21,6 +21,7 @@ const SCREEN_CONTEXTS: Record<UiHelpScreen, readonly ShortcutContext[]> = {
   fiches: ['Partout'],
   reglages: ['Partout'],
   profils: ['Partout'],
+  aide: ['Partout'],
 }
 
 /** « CTRL+K · Ouvrir la palette de commandes (Partout) », dans l'ordre de la table. */

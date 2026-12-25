@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aide</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>body{margin:0} .ai{font-family:'Instrument Sans',system-ui,sans-serif} .ai a{text-decoration:none} .ai-mono{font-family:'IBM Plex Mono',monospace} .ai-lab{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.12em;font-weight:400} .ai-serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400} .ai-focus:focus-visible{outline:2px solid #4f7fff;outline-offset:2px} .ai-row{display:flex;justify-content:space-between;align-items:center;padding:7px 20px;font-size:13px}</style>
+</helmet>
+<div class="ai" style="width: 1440px; height: {{h}}; box-sizing: border-box; position: relative; overflow: hidden; background: {{fond}}; color: {{t.body}}">
+
+  <!-- ─────────── Page, bureau ─────────── -->
+  <sc-if value="{{bureau}}" hint-placeholder-val="{{true}}">
+  <div style="width: 1440px; height: {{h}}; display: flex; flex-direction: column">
+    <header style="height: 48px; flex: none; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 380px minmax(0, 1fr); align-items: center; gap: 20px; padding: 0 20px; border-bottom: 1px solid {{t.hair}}">
+      <div style="display: flex; align-items: baseline; gap: 20px; min-width: 0">
+        <span class="ai-serif" style="font-size: 19px; line-height: 1; color: {{t.strong}}">Dialogue<span style="font-style: italic; color: {{t.accent}}">Generator</span></span>
+        <nav aria-label="Fil d'Ariane" style="display: flex; align-items: baseline; gap: 9px">
+          <span class="ai-lab" style="letter-spacing: 0.1em; color: {{t.label}}">AIDE</span><span style="color: {{t.label}}">/</span><span style="font-size: 13px; color: {{t.strong}}">{{crumb}}</span>
+        </nav>
+      </div>
+      <button type="button" class="ai-focus" style="height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: {{t.input}}; color: {{t.muted}}; font-family: inherit; font-size: 12.5px">Rechercher, aller à, demander…<span class="ai-mono" style="font-size: 10px; color: {{t.label}}">CTRL+K</span></button>
+      <div style="display: flex; justify-content: flex-end; align-items: center; gap: 9px"><span class="ai-lab" style="letter-spacing: 0.06em; color: {{t.sec}}">{{compte}}</span><span aria-label="Compte" class="ai-mono" style="width: 27px; height: 27px; border-radius: 99px; background: {{t.raised}}; display: flex; align-items: center; justify-content: center; font-size: 11px">{{initiale}}</span></div>
+    </header>
+
+    <div style="flex: 1; min-height: 0; display: flex">
+      <aside aria-label="Guides" style="width: 252px; flex: none; box-sizing: border-box; border-right: 1px solid {{t.hair}}; display: flex; flex-direction: column">
+        <a href="#" class="ai-focus" style="height: 56px; flex: none; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 20px; border-bottom: 1px solid {{t.hair}}">
+          <span style="font-size: 13.5px; font-weight: 500; color: {{t.accText}}">‹ Retour à la scène</span>
+          <span style="font-size: 12px; color: {{t.sec}}">Le passeur du lac · Graphe</span>
+        </a>
+        <span class="ai-lab" style="padding: 14px 20px 9px; color: {{t.label}}">GUIDES</span>
+        <nav aria-label="Guides" style="display: flex; flex-direction: column; border-bottom: 1px solid {{t.hair}}">
+          <sc-for list="{{guides}}" as="g" hint-placeholder-count="11"><a href="#" aria-current="{{g.on}}" style="padding: 7px 20px; font-size: 13.5px; line-height: 1.35; font-weight: {{g.w}}; color: {{g.c}}; border-top: 1px solid {{t.hair}}; background: {{g.bg}}; box-shadow: {{g.rail}}">{{g.n}}</a></sc-for>
+        </nav>
+        <span style="flex: 1"></span>
+        <nav aria-label="Autour des scènes" style="display: flex; flex-direction: column; padding: 9px 0 14px; border-top: 1px solid {{t.hair}}">
+          <sc-for list="{{autour}}" as="a" hint-placeholder-count="6"><a href="#" class="ai-row" style="color: {{a.c}}">{{a.n}}<span class="ai-mono" style="font-size: 10px; color: {{t.label}}">{{a.k}}</span></a></sc-for>
+        </nav>
+      </aside>
+
+      <main aria-label="Aide" style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <div style="height: 56px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 40px; border-bottom: 1px solid {{t.hair}}">
+          <label style="width: 720px; height: 34px; box-sizing: border-box; display: flex; align-items: center; gap: 9px; padding: 0 11px; border-radius: 6px; border: 1px solid {{champBord}}; background: {{t.input}}">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 15 15" fill="none" stroke="{{t.sec}}" stroke-width="1.4"><circle cx="6.5" cy="6.5" r="5"></circle><path d="M10.2 10.2 L14 14"></path></svg>
+            <span style="flex: 1; font-size: 14px; color: {{champC}}">{{champ}}<sc-if value="{{cherche}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="display: inline-block; width: 1.5px; height: 16px; margin-left: 1px; vertical-align: -3px; background: {{t.accent}}"></span></sc-if></span>
+            <sc-if value="{{cherche}}" hint-placeholder-val="{{false}}"><button type="button" class="ai-focus" style="border: none; background: transparent; padding: 0; font: inherit; font-size: 12.5px; color: {{t.sec}}">Effacer</button></sc-if>
+          </label>
+          <span role="status" class="ai-lab" style="letter-spacing: 0.06em; color: {{t.sec}}">{{compteur}}</span>
+        </div>
+
+        <!-- Guide -->
+        <sc-if value="{{lecture}}" hint-placeholder-val="{{true}}">
+        <div style="flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 248px; overflow: hidden">
+          <article style="padding: 26px 40px 0; max-width: 720px">
+            <h1 class="ai-serif" style="margin: 0 0 11px; font-size: 34px; line-height: 1; color: {{t.strong}}">Premiers pas</h1>
+            <p style="margin: 0 0 20px; font-size: 15px; line-height: 1.6">{{intro}}</p>
+            <sc-for list="{{etapes}}" as="p" hint-placeholder-count="8">
+            <section style="border-top: 1px solid {{t.hair}}; padding: 14px 0 18px">
+              <h2 style="margin: 0 0 9px; font-size: 17px; font-weight: 500; color: {{t.strong}}"><span class="ai-mono" style="font-size: 13px; color: {{t.accText}}; margin-right: 9px">{{p.i}}</span>{{p.n}}</h2>
+              <ol style="margin: 0; padding-left: 20px; font-size: 14.5px; line-height: 1.6; list-style: {{p.puce}}">
+                <sc-for list="{{p.lignes}}" as="l" hint-placeholder-count="2"><li><sc-for list="{{l}}" as="s" hint-placeholder-count="2"><span style="{{s.css}}">{{s.t}}</span></sc-for></li></sc-for>
+              </ol>
+              <sc-if value="{{p.image}}" hint-placeholder-val="{{false}}">
+              <figure style="margin: 14px 0 0">
+                <div role="img" aria-label="Vue Script : une réplique et ses deux réponses, suites à écrire" style="border: 1px solid {{t.hair2}}; border-radius: 8px; padding: 18px 26px; background: {{t.input}}">
+                  <div class="ai-lab" style="letter-spacing: 0.09em; color: {{t.sec}}; margin-bottom: 9px"><span style="display: inline-block; width: 7px; height: 7px; border-radius: 99px; background: {{t.spk}}; margin-right: 9px"></span>LE PASSEUR</div>
+                  <p class="ai-serif" style="margin: 0 0 3px; font-size: 18px; line-height: 1.5; font-style: italic; color: {{t.sec}}">Il retient la barque du pied.</p>
+                  <p class="ai-serif" style="margin: 0 0 14px; font-size: 19px; line-height: 1.5; color: {{t.strong}}">Trois pièces la traversée. Une de plus si vous tenez au silence.</p>
+                  <div style="display: grid; grid-template-columns: 26px 1fr auto; padding: 9px 0; border-top: 1px solid {{t.hair}}; font-size: 14px"><span class="ai-mono" style="font-size: 11px; color: {{t.muted}}">01</span><span>Payer les quatre pièces.</span><span class="ai-lab" style="letter-spacing: 0.06em; color: {{t.accText}}">SUITE À ÉCRIRE</span></div>
+                  <div style="display: grid; grid-template-columns: 26px 1fr auto; padding: 9px 0 0; border-top: 1px solid {{t.hair}}; font-size: 14px"><span class="ai-mono" style="font-size: 11px; color: {{t.muted}}">02</span><span>Lui demander ce que cache le lac.</span><span class="ai-lab" style="letter-spacing: 0.06em; color: {{t.accText}}">SUITE À ÉCRIRE</span></div>
+                </div>
+                <figcaption style="padding-top: 7px; font-size: 12.5px; color: {{t.sec}}">Réplique et réponses, vue Script.</figcaption>
+              </figure>
+              </sc-if>
+            </section>
+            </sc-for>
+          </article>
+          <nav aria-label="Dans ce guide" style="padding: 30px 20px 0 0">
+            <span class="ai-lab" style="display: block; padding: 0 0 9px 14px; color: {{t.label}}">DANS CE GUIDE</span>
+            <sc-for list="{{sommaire}}" as="s" hint-placeholder-count="8"><a href="#" aria-current="{{s.on}}" style="display: grid; grid-template-columns: 18px 1fr; padding: 6px 0 6px 14px; border-left: 2px solid {{s.rail}}; font-size: 13px; line-height: 1.4; color: {{s.c}}"><span class="ai-mono" style="font-size: 11px; line-height: 18px; color: {{t.label}}">{{s.i}}</span><span>{{s.n}}</span></a></sc-for>
+          </nav>
+        </div>
+        </sc-if>
+
+        <!-- Résultats -->
+        <sc-if value="{{recherche}}" hint-placeholder-val="{{false}}">
+        <div style="flex: 1; min-height: 0; overflow: hidden; padding: 12px 40px 0">
+          <div role="list" style="max-width: 760px">
+            <sc-for list="{{resultats}}" as="r" hint-placeholder-count="6">
+              <a role="listitem" href="#" class="ai-focus" style="display: block; padding: 13px 14px 14px; margin-left: -14px; border-bottom: 1px solid {{t.hair}}; background: {{r.bg}}; box-shadow: {{r.rail}}">
+                <span style="display: flex; align-items: baseline; justify-content: space-between; gap: 14px">
+                  <span style="font-size: 15px; font-weight: 500; color: {{t.strong}}"><sc-for list="{{r.titre}}" as="s" hint-placeholder-count="1"><span style="{{s.css}}">{{s.t}}</span></sc-for></span>
+                  <span style="flex: none; font-size: 12.5px; color: {{t.sec}}">{{r.guide}}<span class="ai-mono" style="font-size: 10px; color: {{t.accText}}">{{r.touche}}</span></span>
+                </span>
+                <span style="display: block; padding-top: 5px; font-size: 13.5px; line-height: 1.55; color: {{t.body}}"><sc-for list="{{r.extrait}}" as="s" hint-placeholder-count="3"><span style="{{s.css}}">{{s.t}}</span></sc-for></span>
+              </a>
+            </sc-for>
+          </div>
+        </div>
+        </sc-if>
+
+        <!-- Aucun résultat -->
+        <sc-if value="{{vide}}" hint-placeholder-val="{{false}}">
+        <div style="flex: 1; padding: 34px 40px 0">
+          <p style="margin: 0 0 9px; font-size: 17px; color: {{t.strong}}">Aucun résultat pour « doublage ».</p>
+          <sc-if value="{{ecrivain}}" hint-placeholder-val="{{true}}">
+          <div style="margin-top: 14px">
+            <button type="button" class="ai-focus" style="height: 34px; padding: 0 14px; border: none; border-radius: 6px; background: {{t.fill}}; color: #ffffff; font: inherit; font-size: 13.5px; font-weight: 600">Demander à l'IA (coût estimé avant l'envoi)</button>
+          </div>
+          </sc-if>
+        </div>
+        </sc-if>
+      </main>
+    </div>
+
+    <footer aria-label="État" style="height: 28px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 20px; border-top: 1px solid {{t.hair}}; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 0.05em; color: {{t.muted}}"><span>AIDE</span><span style="flex: 1"></span><span style="letter-spacing: 0; font-family: 'Instrument Sans', sans-serif; font-size: 11.5px; color: {{t.sec}}">{{note}}</span><span>? RACCOURCIS</span></footer>
+  </div>
+  </sc-if>
+
+  <!-- ─────────── Téléphone ─────────── -->
+  <sc-if value="{{telephone}}" hint-placeholder-val="{{false}}">
+  <div style="position: absolute; inset: 0; display: flex; justify-content: center; gap: 60px; padding-top: 14px">
+    <section aria-label="Téléphone — lire un guide" style="width: 375px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid {{t.chip}}; border-radius: 10px; background: {{t.app}}">
+      <div style="height: 48px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid {{t.hair}}"><span style="display: flex; gap: 9px; align-items: baseline"><span class="ai-lab" style="letter-spacing: 0.1em; color: {{t.label}}">AIDE</span><span style="color: {{t.label}}">/</span><span style="font-size: 13px; color: {{t.strong}}">Premiers pas</span></span><span class="ai-mono" style="width: 27px; height: 27px; border-radius: 99px; background: {{t.raised}}; display: flex; align-items: center; justify-content: center; font-size: 11px">C</span></div>
+      <a href="#" style="min-height: 44px; flex: none; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; color: {{t.accText}}; border-bottom: 1px solid {{t.hair}}">‹ Retour à la scène</a>
+      <div style="flex: none; padding: 11px 16px"><div style="height: 44px; box-sizing: border-box; display: flex; align-items: center; padding: 0 12px; border: 1px solid {{t.ctrl}}; border-radius: 6px; background: {{t.input}}; font-size: 16px; color: {{t.muted}}">Rechercher dans l'aide</div></div>
+      <button type="button" aria-expanded="false" style="height: 44px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; border: none; border-top: 1px solid {{t.hair}}; background: transparent; font: inherit; font-size: 14px; color: {{t.body}}">Tous les guides<span class="ai-mono" style="font-size: 11px; color: {{t.label}}">11 ▾</span></button>
+      <button type="button" aria-expanded="true" style="height: 44px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; border: none; border-top: 1px solid {{t.hair}}; background: transparent; font: inherit; font-size: 14px; color: {{t.strong}}">Dans ce guide<span class="ai-mono" style="font-size: 11px; color: {{t.label}}">8 ▴</span></button>
+      <nav aria-label="Dans ce guide" style="flex: none; border-bottom: 1px solid {{t.hair}}"><sc-for list="{{sommaire}}" as="s" hint-placeholder-count="8"><a href="#" style="min-height: 44px; display: grid; grid-template-columns: 24px 1fr; align-items: center; padding: 0 16px; font-size: 14px; color: {{t.sec}}"><span class="ai-mono" style="font-size: 11px; color: {{t.label}}">{{s.i}}</span>{{s.n}}</a></sc-for></nav>
+      <div style="padding: 20px 16px 0"><h1 class="ai-serif" style="margin: 0 0 9px; font-size: 28px; line-height: 1; color: {{t.strong}}">Premiers pas</h1><p style="margin: 0; font-size: 15px; line-height: 1.6">{{intro}}</p></div>
+    </section>
+    <section aria-label="Téléphone — chercher" style="width: 375px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid {{t.chip}}; border-radius: 10px; background: {{t.app}}">
+      <div style="height: 48px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid {{t.hair}}"><span style="display: flex; gap: 9px; align-items: baseline"><span class="ai-lab" style="letter-spacing: 0.1em; color: {{t.label}}">AIDE</span><span style="color: {{t.label}}">/</span><span style="font-size: 13px; color: {{t.strong}}">Recherche</span></span><span class="ai-mono" style="width: 27px; height: 27px; border-radius: 99px; background: {{t.raised}}; display: flex; align-items: center; justify-content: center; font-size: 11px">C</span></div>
+      <a href="#" style="min-height: 44px; flex: none; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; color: {{t.accText}}; border-bottom: 1px solid {{t.hair}}">‹ Retour à la scène</a>
+      <div style="flex: none; padding: 11px 16px 9px"><div style="height: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border: 1px solid {{t.accent}}; border-radius: 6px; background: {{t.input}}; font-size: 16px; color: {{t.strong}}">issue<span style="font-size: 14px; color: {{t.sec}}">Effacer</span></div><span class="ai-lab" style="display: block; padding-top: 11px; letter-spacing: 0.06em; color: {{t.sec}}">7 RÉSULTATS</span></div>
+      <div style="flex: 1; min-height: 0; overflow: hidden; border-top: 1px solid {{t.hair}}"><sc-for list="{{resultats}}" as="r" hint-placeholder-count="6"><a href="#" style="display: block; padding: 13px 16px; border-bottom: 1px solid {{t.hair}}"><span style="display: block; font-size: 12.5px; color: {{t.sec}}">{{r.guide}}</span><span style="display: block; padding: 2px 0 4px; font-size: 15px; font-weight: 500; color: {{t.strong}}"><sc-for list="{{r.titre}}" as="s" hint-placeholder-count="1"><span style="{{s.css}}">{{s.t}}</span></sc-for></span><span style="display: block; font-size: 13.5px; line-height: 1.5; color: {{t.body}}"><sc-for list="{{r.extrait}}" as="s" hint-placeholder-count="3"><span style="{{s.css}}">{{s.t}}</span></sc-for></span></a></sc-for></div>
+    </section>
+    <section aria-label="Téléphone — l'aide dans le classeur" style="width: 375px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid {{t.chip}}; border-radius: 10px; background: {{t.app}}">
+      <div style="height: 48px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid {{t.hair}}"><span class="ai-lab" style="color: {{t.label}}">CLASSEUR</span><span style="font-size: 18px; color: {{t.sec}}">×</span></div>
+      <sc-for list="{{scenes}}" as="s" hint-placeholder-count="3"><a href="#" style="min-height: 56px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 16px; border-bottom: 1px solid {{t.hair}}; background: {{s.bg}}; box-shadow: {{s.rail}}"><span style="font-size: 14px; color: {{t.strong}}">{{s.n}}</span><span class="ai-mono" style="font-size: 10px; letter-spacing: 0.05em; color: {{t.muted}}">{{s.k}}</span></a></sc-for>
+      <span style="flex: 1"></span>
+      <nav aria-label="Autour des scènes" style="border-top: 1px solid {{t.hair}}; padding: 5px 0"><sc-for list="{{pied}}" as="a" hint-placeholder-count="5"><a href="#" style="min-height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; color: {{a.c}}; box-shadow: {{a.neuf}}; border-radius: 6px">{{a.n}}</a></sc-for></nav>
+    </section>
+  </div>
+  </sc-if>
+
+  <!-- ─────────── Les accès ─────────── -->
+  <sc-if value="{{acces}}" hint-placeholder-val="{{false}}">
+  <div style="position: absolute; inset: 0; padding: 26px 40px; box-sizing: border-box; display: grid; grid-template-columns: 252px 252px 680px; justify-content: center; column-gap: 40px; align-content: center; align-items: start">
+    <div>
+      <p class="ai-lab" style="margin: 0 0 11px; color: {{t.sec}}">1 · CLASSEUR (INVITÉ COMPRIS)</p>
+      <div style="height: 398px; display: flex; flex-direction: column; border: 1px solid {{t.hair2}}; border-radius: 8px; background: {{t.app}}; overflow: hidden">
+        <div style="display: flex; justify-content: space-between; padding: 14px 20px 9px"><span class="ai-lab" style="color: {{t.label}}">SCÈNES</span><span style="color: {{t.sec}}">+</span></div>
+        <sc-for list="{{scenes}}" as="s" hint-placeholder-count="3"><a href="#" style="display: flex; flex-direction: column; gap: 3px; padding: 9px 20px; border-top: 1px solid {{t.hair}}; background: {{s.bg}}; box-shadow: {{s.rail}}"><span style="font-size: 13.5px; color: {{t.strong}}">{{s.n}}</span><span class="ai-mono" style="font-size: 10px; color: {{t.muted}}">{{s.k}}</span></a></sc-for>
+        <span style="flex: 1"></span>
+        <nav style="padding: 9px 0 14px; border-top: 1px solid {{t.hair}}"><sc-for list="{{pied}}" as="a" hint-placeholder-count="5"><a href="#" class="ai-row" style="color: {{a.c}}; margin: 0 6px; padding: 7px 14px; box-shadow: {{a.neuf}}; border-radius: 6px">{{a.n}}<span class="ai-mono" style="font-size: 10px; color: {{t.label}}">{{a.k}}</span></a></sc-for></nav>
+      </div>
+    </div>
+    <div>
+      <p class="ai-lab" style="margin: 0 0 11px; color: {{t.sec}}">2 · RÉGLAGES, FICHES, PROFILS</p>
+      <div style="height: 398px; display: flex; flex-direction: column; border: 1px solid {{t.hair2}}; border-radius: 8px; background: {{t.app}}; overflow: hidden">
+        <span class="ai-lab" style="padding: 14px 20px 9px; color: {{t.label}}">RÉGLAGES</span>
+        <sc-for list="{{reglages}}" as="s" hint-placeholder-count="4"><span style="padding: 8px 20px; font-size: 13.5px; border-top: 1px solid {{t.hair}}; color: {{t.sec}}">{{s}}</span></sc-for>
+        <span style="flex: 1"></span>
+        <nav style="padding: 9px 0 14px; border-top: 1px solid {{t.hair}}"><sc-for list="{{autourReglages}}" as="a" hint-placeholder-count="6"><a href="#" class="ai-row" style="color: {{a.c}}; margin: 0 6px; padding: 7px 14px; box-shadow: {{a.neuf}}; border-radius: 6px">{{a.n}}<span class="ai-mono" style="font-size: 10px; color: {{t.label}}">{{a.k}}</span></a></sc-for></nav>
+      </div>
+    </div>
+    <div>
+      <p class="ai-lab" style="margin: 0 0 11px; color: {{t.sec}}">3 · PALETTE (CTRL+K)</p>
+      <div style="width: 680px; display: flex; flex-direction: column; background: {{t.card}}; border: 1px solid {{t.chip}}; border-radius: 10px; overflow: hidden">
+        <div style="height: 54px; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 20px; border-bottom: 1px solid {{t.hair2}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="{{t.sec}}" stroke-width="1.4"><circle cx="6.5" cy="6.5" r="5"></circle><path d="M10.2 10.2 L14 14"></path></svg><span style="flex: 1; font-size: 16px; color: {{t.strong}}">aide</span><span class="ai-mono" style="height: 22px; display: flex; align-items: center; padding: 0 7px; border: 1px solid {{t.ctrl}}; border-radius: 6px; font-size: 10px; color: {{t.sec}}">ÉCHAP</span></div>
+        <sc-for list="{{palette}}" as="g" hint-placeholder-count="2">
+          <div class="ai-lab" style="height: 27px; box-sizing: border-box; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 20px 6px; color: {{t.muted}}"><span>{{g.l}}</span><span style="letter-spacing: 0.06em">{{g.k}}</span></div>
+          <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2"><div style="height: 36px; display: flex; align-items: center; justify-content: space-between; margin: 0 6px; padding: 0 14px; font-size: 13.5px; color: {{t.body}}; box-shadow: {{r.neuf}}; border-radius: 6px"><span>{{r.n}}</span><span style="font-size: 12px; color: {{t.sec}}">{{r.s}}</span></div></sc-for>
+        </sc-for>
+        <div class="ai-mono" style="height: 36px; margin-top: 9px; display: flex; align-items: center; padding: 0 20px; border-top: 1px solid {{t.hair2}}; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">↑↓ NAVIGUER · ↵ OUVRIR · ÉCHAP FERMER</div>
+      </div>
+      <p class="ai-lab" style="margin: 26px 0 11px; color: {{t.sec}}">5 · EN-TÊTE (USAGE, ADMINISTRATION, CONNEXION)</p>
+      <div style="width: 680px; height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 20px; border: 1px solid {{t.hair2}}; border-radius: 8px; background: {{t.app}}"><span class="ai-serif" style="font-size: 19px; color: {{t.strong}}">Dialogue<span style="font-style: italic; color: {{t.accent}}">Generator</span></span><span style="flex: 1"></span><span style="padding: 5px 11px; font-size: 13px; color: {{t.body}}; box-shadow: {{neuf}}; border-radius: 6px">Aide</span><span style="font-size: 13px; color: {{t.sec}}">Réglages</span><span class="ai-mono" style="width: 27px; height: 27px; border-radius: 99px; background: {{t.raised}}; display: flex; align-items: center; justify-content: center; font-size: 11px">C</span></div>
+    </div>
+    <div style="grid-column: 1 / 4; margin-top: 34px; display: flex; gap: 40px; align-items: flex-start">
+      <div>
+        <p class="ai-lab" style="margin: 0 0 11px; color: {{t.sec}}">4 · FEUILLE DES RACCOURCIS (?)</p>
+        <div style="width: 380px; box-sizing: border-box; padding: 11px 14px; border: 1px solid {{t.chip}}; border-radius: 10px; background: {{t.card}}">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px"><span class="ai-lab" style="color: {{t.label}}">RACCOURCIS</span><span style="color: {{t.sec}}">×</span></div>
+          <div style="height: 30px; box-sizing: border-box; display: flex; align-items: center; padding: 0 9px; border: 1px solid {{t.ctrl}}; border-radius: 6px; font-size: 12.5px; color: {{t.muted}}">Chercher un raccourci</div>
+          <div class="ai-lab" style="margin: 14px 0 7px; color: {{t.label}}">PARTOUT</div>
+          <sc-for list="{{raccourcis}}" as="r" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: 78px 1fr; font-size: 12px; line-height: 20px"><span class="ai-mono" style="font-size: 10px; color: {{t.accText}}">{{r.k}}</span><span>{{r.d}}</span></div></sc-for>
+          <a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 32px; margin: 11px -8px -5px; padding: 0 8px; font-size: 13px; color: {{t.accText}}; box-shadow: {{neuf}}; border-radius: 6px">Ouvrir l'aide<span>›</span></a>
+        </div>
+      </div>
+      <p style="margin: 27px 0 0; max-width: 460px; font-size: 13px; line-height: 1.6; color: {{t.sec}}">Cadre bleu : élément ajouté (repère de maquette). Aucun nouveau raccourci. Téléphone : classeur par ⋯. Mode Focus : « ? » dans la barre d'état. Retour : même scène, même vue.</p>
+    </div>
+  </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["guide","guide-entier","recherche","vide","vide-invite","telephone","acces"],"default":"guide"},"theme":{"editor":"enum","options":["nuit","papier"],"default":"nuit"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  segs(text, t) {
+    return text.split(/(\[[^\]]+\])/).filter(Boolean).map((p) => (p[0] === '[' ? { t: p.slice(1, -1), css: 'background: ' + t.mark + '; color: ' + t.strong + '; padding: 0 1px' } : { t: p, css: '' }));
+  }
+
+  renderVals() {
+    const T = {
+      nuit: { app: '#17171b', card: '#212128', input: '#1c1c22', raised: '#2a2a33', hair: 'rgba(255,255,255,0.06)', hair2: 'rgba(255,255,255,0.09)', chip: 'rgba(255,255,255,0.12)', strong: '#f2f2f5', body: '#dcdce4', sec: '#9a9aa4', muted: '#8a8a95', label: '#84848f', accent: '#4f7fff', accText: '#8fb0ff', fill: '#3d6df0', ctrl: '#2e2e36', selBg: 'rgba(79,127,255,0.10)', mark: 'rgba(79,127,255,0.30)', spk: '#d9a441' },
+      papier: { app: '#f5f2ea', card: '#fbfaf6', input: '#fbfaf6', raised: '#ebe6da', hair: 'rgba(28,25,20,0.08)', hair2: 'rgba(28,25,20,0.13)', chip: 'rgba(28,25,20,0.16)', strong: '#1b1916', body: '#2c2924', sec: '#5c574d', muted: '#625d53', label: '#6b665b', accent: '#2f5bd3', accText: '#2a52c0', fill: '#2f5bd3', ctrl: '#d6d0c3', selBg: 'rgba(47,91,211,0.08)', mark: 'rgba(47,91,211,0.18)', spk: '#9a5b06' }
+    };
+    const t = T[this.props.theme] || T.nuit;
+    const entier = this.props.etat === 'guide-entier';
+    const e = entier ? 'guide' : this.props.etat || 'guide';
+    const invite = e === 'vide-invite';
+    const vide = e === 'vide' || invite;
+    const neuf = 'inset 0 0 0 1px ' + t.accent;
+    const lien = (n, k, isNew) => ({ n: n, k: k || '', c: isNew ? t.strong : t.sec, neuf: isNew ? neuf : 'none' });
+    const courant = e === 'guide' ? 'Premiers pas' : '';
+    const guides = ['Premiers pas', "L'Accueil des scènes", 'Scène et vues', 'Écrire et générer', "Mécaniques d'une réponse", 'Lot et revue en série', "Discuter avec l'IA", 'Jouer une scène', 'Fiches du GDD et contexte', "Réglages et profils d'auteur", 'Les écrans'];
+    const compteLiens = invite ? [] : [lien('Usage et coûts'), lien('Réglages', 'CTRL+,')];
+    const res = (titre, guide, extrait, i) => ({ titre: this.segs(titre, t), guide: guide, extrait: this.segs(extrait, t), touche: i === 0 ? '   ↵' : '', bg: i === 0 ? t.selBg : 'transparent', rail: i === 0 ? 'inset 2px 0 0 ' + t.accent : 'none' });
+    const riche = (x) => x.split(/(\*\*[^*]+\*\*|_[^_]+_|\{[^}]+\})/).filter(Boolean).map((p) => (p[0] === '*' ? { t: p.slice(2, -2), css: 'font-weight: 600; color: ' + t.strong } : p[0] === '_' ? { t: p.slice(1, -1), css: 'font-style: italic' } : p[0] === '{' ? { t: p.slice(1, -1), css: 'color: ' + t.accText + '; text-decoration: underline; text-underline-offset: 3px' } : { t: p, css: '' }));
+    const etapes = [
+      ['Créer la scène', ["Sur l'Accueil, cliquer sur **Nouvelle scène** (ALT+N, compte requis)."]],
+      ['Remplir la fiche (optionnel)', ['Écrire le titre de la scène.', 'Ajouter un PNJ avec **+ Personnage**, puis choisir le **PJ**.', 'Remplir **Lieu** et **Brief** (contexte envoyé à l’IA).']],
+      ['Écrire la première réplique', ['Sans IA : cliquer sur **Écrire la première réplique…** et taper le texte.', 'Avec l’IA : remplir **CONSIGNE** (optionnel), cliquer sur **Générer la première réplique** (CTRL+↵), puis sur **Garder**.', 'Didascalies entre astérisques : _\u002aIl retient la barque.\u002a_'], '-'],
+      ['Ajouter les réponses', ['Sous la réplique, cliquer sur **+ Réponse** et taper le texte.', 'Ajouter une deuxième réponse (8 au maximum).'], '1', true],
+      ['Générer une suite', ['Ouvrir la vue **SCRIPT** (ALT+1).', 'Sous la première réponse, remplir **CONSIGNE** (optionnel) et cliquer sur **Générer la suite** (CTRL+↵).', 'Cliquer sur **Garder**, **Variante** (autre version) ou **Rejeter**. Détails : {Options, variantes et validation}.']],
+      ['Ajouter un test', ['Ouvrir la vue **GRAPHE** (ALT+2) et afficher la première réplique.', 'Sous la deuxième réponse, cliquer sur **+** (Ajouter une mécanique).', 'Ligne **Test** : cliquer sur **+ ajouter**, puis remplir **Caractéristique**, **Compétence** et **Difficulté**.', 'Sur la réponse, à côté de « 4 ISSUES », cliquer sur **À ÉCRIRE**, puis sur **Générer les issues** (4 générations).', 'Cliquer sur **Garder** pour chaque issue.']],
+      ['Jouer la scène', ['Ouvrir la vue **JOUER** (ALT+3).', 'Cliquer sur une réponse ou taper son numéro.', 'Régler les scores du test dans **SCORES DES TESTS D’ICI** (0 par défaut).', 'Cliquer sur **Rejouer depuis le début** (R) pour recommencer.']],
+      ['Exporter en JSON Unity', ['Cliquer sur **Actions ▾**, puis sur **Export Unity** (validation du schéma incluse).', 'Cliquer sur **Télécharger**.']]
+    ].map((p, i) => ({ i: i + 1, n: p[0], lignes: p[1].map(riche), puce: p[2] === '-' ? 'disc' : 'decimal', image: Boolean(p[3]) }));
+    return {
+      h: entier ? '1560px' : '900px', etapes: etapes, intro: 'Construction d’un dialogue en huit étapes, avec sauvegarde automatique.',
+      t: t, neuf: neuf, fond: e === 'telephone' || e === 'acces' ? (this.props.theme === 'papier' ? '#e9e4d8' : '#101013') : t.app,
+      bureau: e !== 'telephone' && e !== 'acces', telephone: e === 'telephone', acces: e === 'acces',
+      lecture: e === 'guide', recherche: e === 'recherche', vide: vide, ecrivain: e === 'vide', cherche: e === 'recherche' || vide,
+      crumb: e === 'guide' ? 'Premiers pas' : 'Recherche', compte: invite ? 'INVITÉ' : '', initiale: invite ? 'I' : 'C',
+      champ: e === 'recherche' ? 'issue' : vide ? 'doublage' : "Rechercher dans l'aide", champC: e === 'guide' ? t.muted : t.strong, champBord: e === 'guide' ? t.ctrl : t.accent,
+      compteur: e === 'recherche' ? '7 RÉSULTATS' : vide ? '0 RÉSULTAT' : '',
+      note: 'Exemple (scène inventée)',
+      guides: guides.map((n) => ({ n: n, on: n === courant ? 'page' : 'false', w: n === courant ? 500 : 400, c: n === courant ? t.strong : t.sec, bg: n === courant ? t.selBg : 'transparent', rail: n === courant ? 'inset 2px 0 0 ' + t.accent : 'none' })),
+      sommaire: etapes.map((p) => p.n).map((n, i) => ({ n: n, i: i + 1, on: i === 0 ? 'location' : 'false', c: i === 0 ? t.strong : t.sec, rail: i === 0 ? t.accent : t.hair })),
+      autour: [lien('‹ Toutes les scènes'), lien('Fiches du GDD'), lien("Profils d'auteur")].concat(compteLiens, [{ n: 'Aide', k: '', c: t.strong }]),
+      autourReglages: [lien('‹ Toutes les scènes'), lien('Fiches du GDD'), lien("Profils d'auteur"), lien('Usage et coûts'), lien('Réglages', 'CTRL+,'), lien('Aide', '', true)],
+      pied: [lien('Fiches du GDD'), lien("Profils d'auteur"), lien('Usage et coûts'), lien('Réglages', 'CTRL+,'), lien('Aide', '', true)],
+      reglages: ['Apparence', 'Modèles et budget', 'Notion et GDD', 'Sauvegardes'],
+      scenes: [['Le passeur du lac', '18 RÉPLIQUES'], ['Veillée au moulin', '9 RÉPLIQUES'], ['La halle aux cordes', '31 RÉPLIQUES']].map((s, i) => ({ n: s[0], k: s[1], bg: i === 0 ? t.selBg : 'transparent', rail: i === 0 ? 'inset 2px 0 0 ' + t.accent : 'none' })),
+      palette: [
+        { l: 'DEMANDER', k: '', rows: [{ n: 'Demander au GDD : « aide »', s: '', neuf: 'none' }, { n: "Demander comment faire dans l'outil : « aide »", s: '', neuf: 'none' }] },
+        { l: 'COMMANDES', k: '1', rows: [{ n: "Ouvrir l'aide", s: 'Guides et recherche', neuf: neuf }] }
+      ],
+      raccourcis: [{ k: 'CTRL+K', d: 'Ouvrir la palette de commandes' }, { k: 'CTRL+,', d: 'Ouvrir les réglages' }, { k: '?', d: 'Afficher les raccourcis' }],
+      resultats: [
+        res('Tests et [issue]s', 'Jouer une scène', "[Issue] calculée sans dé : caractéristique + compétence contre la difficulté. Section TESTS À VENIR : imposer une [issue].", 0),
+        res("Mécaniques d'une réponse", 'Écrire et générer', "Quatre [issue]s par test : échec critique, échec, réussite, réussite critique. Une suite par [issue].", 1),
+        res("L'emplacement à écrire", 'Écrire et générer', "« 4 [ISSUE]S · À ÉCRIRE » : générer les quatre [issue]s avec une consigne commune (optionnel).", 2),
+        res('Relier une réponse à une réplique', 'Écrire et générer', "Ligne « Suite » des mécaniques de la réponse (une par [issue] pour un test) : cliquer sur « Relier à… ».", 3),
+        res('Ajouter un test', 'Premiers pas', "Sur la réponse, à côté de « 4 [ISSUE]S », cliquer sur À ÉCRIRE, puis sur Générer les [issue]s (4 générations).", 4),
+        res('Scène — vue Graphe', 'Les écrans', "Une carte par réplique. [Issue]s d'un test : à droite de la réponse.", 5),
+        res('Scène — vue Jouer', 'Les écrans', "État de la partie : flags, respect et influence, traits, scores des tests, [issue]s imposées, historique.", 6)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
