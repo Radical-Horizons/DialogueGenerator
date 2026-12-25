@@ -11,7 +11,7 @@ import { LoginForm } from '../components/auth/LoginForm'
 import { resetAuthInitializeLock, useAuthStore } from '../store/authStore'
 
 vi.mock('../api/auth')
-vi.mock('../hooks/useUserSettingsSync', () => ({
+vi.mock('../utils/userSettingsSync', () => ({
   resetUserSettingsSync: vi.fn(),
   synchronizeUserSettings: vi.fn().mockResolvedValue(undefined),
 }))

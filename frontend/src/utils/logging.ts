@@ -2,6 +2,8 @@
  * Service de logging frontend pour envoyer les logs au backend.
  */
 import apiClient from '../api/client'
+import { ACCESS_TOKEN_KEY } from './accessToken'
+import { safeStorage } from './safeStorage'
 
 export type LogLevel = 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL'
 
@@ -25,7 +27,7 @@ async function sendLogToBackend(
   options: LogOptions = {}
 ): Promise<void> {
   // Endpoint protégé : sans JWT (boot /login) un POST ne ferait que du bruit 401
-  if (!localStorage.getItem('access_token')) {
+  if (!safeStorage.getItem(ACCESS_TOKEN_KEY)) {
     return
   }
 

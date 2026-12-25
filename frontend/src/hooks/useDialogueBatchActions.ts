@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as collectionsAPI from '../api/collections'
 import type { CollectionWritePayload, DialogueCollection } from '../api/collections'
-import type { UseToastFn } from '../components/shared'
+import type { UseToastFn } from '../store/toastStore'
 import { useGraphStore } from '../store/graphStore'
 import type { UnityDialogueMetadata } from '../types/api'
 import { getErrorMessage } from '../types/errors'

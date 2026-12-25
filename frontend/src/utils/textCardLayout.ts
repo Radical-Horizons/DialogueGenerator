@@ -19,7 +19,7 @@ import type { VisibilityConditionsBlock } from '../types/visibilityConditions'
 import type { ChoiceEffect } from '../types/choiceEffects'
 import { EDGE_NEUTRAL_COLOR, outcomeOfHandle, TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { cardIdOf, findFarEdgeIds, projectTextCardGraph, sortByPortOrder } from './textCardGraph'
-import { SCENE_TOUCH_TARGET_GAP_PX, SCENE_TOUCH_TARGET_PX } from '../components/scene/shell/binderStyles'
+import { SCENE_TOUCH_TARGET_GAP_PX, SCENE_TOUCH_TARGET_PX } from '../constants'
 
 export const TEXT_CARD_WIDTH = 360
 /** Zone qui glisse une carte (son en-tête), posée en `dragHandle` sur le nœud par le canvas. */

@@ -8,7 +8,7 @@
  * Le toast se pose dans la région de la scène quand elle est montée, sinon dans le conteneur
  * global.
  */
-import { toastManager, UNDO_TOAST_MS } from '../components/shared/Toast'
+import { toastManager, UNDO_TOAST_MS } from '../store/toastStore'
 import { useGraphStore } from '../store/graphStore'
 
 const topOfUndoStack = () => {

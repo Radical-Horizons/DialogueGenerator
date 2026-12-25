@@ -2,7 +2,9 @@
  * Client HTTP pour l'API REST.
  */
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios'
+import { ACCESS_TOKEN_KEY } from '../utils/accessToken'
 import { readJwtPayload } from '../utils/jwt'
+import { safeStorage } from '../utils/safeStorage'
 
 // En développement, utiliser le proxy Vite (/api) au lieu de l'URL directe
 // En production, utiliser VITE_API_BASE_URL ou des URLs relatives (/api)
@@ -30,7 +32,7 @@ const apiClient: AxiosInstance = axios.create({
  */
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('access_token')
+    const token = safeStorage.getItem(ACCESS_TOKEN_KEY)
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -63,7 +65,7 @@ let renewal: Promise<string> | null = null
 function renewAccessToken(expired: string): Promise<string> {
   const route = readJwtPayload(expired)?.role === 'guest' ? 'guest' : 'refresh'
   // Connexion ou déconnexion pendant l'attente : son jeton l'emporte.
-  const stillCurrent = () => localStorage.getItem('access_token') === expired
+  const stillCurrent = () => safeStorage.getItem(ACCESS_TOKEN_KEY) === expired
   renewal ??= axios
     .post<{ access_token: string }>(
       `${API_BASE_URL}/api/v1/auth/${route}`,
@@ -71,11 +73,11 @@ function renewAccessToken(expired: string): Promise<string> {
       { timeout: 30000, withCredentials: true }
     )
     .then(({ data }) => {
-      if (stillCurrent()) localStorage.setItem('access_token', data.access_token)
+      if (stillCurrent()) safeStorage.setItem(ACCESS_TOKEN_KEY, data.access_token)
       return data.access_token
     })
     .catch((error: unknown) => {
-      if (isSessionRefused(error) && stillCurrent()) localStorage.removeItem('access_token')
+      if (isSessionRefused(error) && stillCurrent()) safeStorage.removeItem(ACCESS_TOKEN_KEY)
       throw error
     })
     .finally(() => {
@@ -93,7 +95,7 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as
       | (InternalAxiosRequestConfig & { _retry?: boolean })
       | undefined
-    const token = localStorage.getItem('access_token')
+    const token = safeStorage.getItem(ACCESS_TOKEN_KEY)
 
     if (
       error.response?.status === 401 &&
@@ -103,7 +105,7 @@ apiClient.interceptors.response.use(
     ) {
       if (originalRequest._retry) {
         // Un invité dont la session neuve est refusée en rouvrirait une à chaque requête.
-        if (readJwtPayload(token)?.role === 'guest') localStorage.removeItem('access_token')
+        if (readJwtPayload(token)?.role === 'guest') safeStorage.removeItem(ACCESS_TOKEN_KEY)
         return Promise.reject(error)
       }
       originalRequest._retry = true

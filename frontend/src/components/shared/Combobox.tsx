@@ -22,13 +22,9 @@ import { redesignDisclosureArrow, redesignShadow } from '../../theme/redesignTok
 import { useCoarsePointerMatch } from '../../hooks/useGraphContextMenuLongPress'
 import { scrollBehavior } from '../../utils/appearance'
 import { normalizeForSearch } from '../../utils/fuzzyMatch'
+import type { ComboboxOption } from '../../types/combobox'
 
-export interface ComboboxOption {
-  value: string
-  label: string
-  /** Seconde ligne, plus discrète, absente si elle est vide ; la recherche y passe aussi. */
-  detail: string
-}
+export type { ComboboxOption }
 
 export interface ComboboxProps {
   options: ComboboxOption[]

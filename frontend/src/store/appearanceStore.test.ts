@@ -42,7 +42,7 @@ async function loadStore() {
   vi.resetModules()
   const store = await import('./appearanceStore')
   const auth = await import('./authStore')
-  const sync = await import('../hooks/useUserSettingsSync')
+  const sync = await import('../utils/userSettingsSync')
   return { ...store, auth, sync }
 }
 

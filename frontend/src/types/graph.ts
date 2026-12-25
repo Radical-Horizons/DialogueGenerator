@@ -55,6 +55,9 @@ export interface SaveGraphResponse {
   titleChanged?: boolean
 }
 
+/** Aperçu d'export : un dialogue, ou un lot. */
+export type ExportPreviewModalMode = 'single' | 'batch'
+
 export interface ExportPreviewResponse {
   json_content: string
   size_bytes: number

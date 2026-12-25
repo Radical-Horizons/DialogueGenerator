@@ -11,7 +11,7 @@ import {
   type BatchGenerateParentSpec,
   type BatchGenerateReport,
 } from '../api/batchNodeGeneration'
-import type { UseToastFn } from '../components/shared'
+import type { UseToastFn } from '../store/toastStore'
 import { useBatchNodeGenerationJobStore } from '../store/batchNodeGenerationJobStore'
 import { useGraphStore } from '../store/graphStore'
 import { useLLMStore } from '../store/llmStore'

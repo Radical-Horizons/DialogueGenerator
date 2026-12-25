@@ -5,8 +5,8 @@ import { useCallback, useRef, useState } from 'react'
 import * as graphAPI from '../api/graph'
 import * as dialoguesAPI from '../api/dialogues'
 import { useGraphStore } from '../store/graphStore'
-import type { UseToastFn } from '../components/shared'
-import type { SaveGraphRequest, ExportPreviewResponse } from '../types/graph'
+import type { UseToastFn } from '../store/toastStore'
+import type { SaveGraphRequest, ExportPreviewModalMode, ExportPreviewResponse } from '../types/graph'
 import type { BatchExportPreviewResponse } from '../types/api'
 import { buildGraphSchemaApiPayload } from '../utils/buildGraphApiPayload'
 import {
@@ -23,7 +23,6 @@ import {
   type UnityExportSchemaState,
 } from './useUnityExport'
 import type { UseUnityExportDownloadResult } from './useUnityExportDownload'
-import type { ExportPreviewModalMode } from '../components/unityDialogues/ExportPreviewModal'
 
 export interface UseUnityExportPreviewResult {
   previewOpen: boolean

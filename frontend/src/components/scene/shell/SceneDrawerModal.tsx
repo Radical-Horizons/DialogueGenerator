@@ -14,31 +14,8 @@ import {
 } from '../../../theme/redesignTokens'
 import { STATUS_POPOVER_SHADOW } from './statusBarStyles'
 import { drawerLinkStyle } from './contextDrawerStyles'
-import { useModalDrawer } from './useModalDrawer'
-
-/** Élément qui a le focus au premier rendu : le bouton qui vient d'ouvrir la modale. */
-function useOpenerRef() {
-  const openerRef = useRef<HTMLElement | null>(null)
-  if (openerRef.current === null && typeof document !== 'undefined') {
-    openerRef.current = document.activeElement as HTMLElement | null
-  }
-  return openerRef
-}
-
-/**
- * Piège de focus d'une modale existante (optimisation) ouverte depuis le tiroir : la monter
- * seulement quand la modale est ouverte.
- */
-export function SceneModalFocusTrap({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const openerRef = useOpenerRef()
-  useModalDrawer({ panelRef, onClose, returnFocusRef: openerRef })
-  return (
-    <div ref={panelRef} style={{ display: 'contents' }}>
-      {children}
-    </div>
-  )
-}
+import { useModalDrawer } from '../../../hooks/useModalDrawer'
+import { useOpenerRef } from '../../../hooks/useOpenerRef'
 
 export function SceneDrawerModal({
   title,

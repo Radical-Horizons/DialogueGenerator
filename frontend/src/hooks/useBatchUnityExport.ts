@@ -6,7 +6,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { batchExportUnityDialogues } from '../api/dialogues'
 import type { BatchExportFailedItem } from '../types/api'
-import type { UseToastFn } from '../components/shared'
+import type { UseToastFn } from '../store/toastStore'
 import { getErrorMessage } from '../types/errors'
 import {
   UNITY_PATH_UNAVAILABLE_MESSAGE,

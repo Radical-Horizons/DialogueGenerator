@@ -32,6 +32,7 @@ import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverlay'
 import { getErrorMessage } from '../../types/errors'
 import { settingsSaveLabel, type SettingsSaveState } from '../settings/settingsModel'
+import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 
 export interface TemplateEditorModalProps {
   isOpen: boolean
@@ -292,19 +293,6 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
     onClose()
   }, [saveNow, onClose, readOnly])
 
-  useEffect(() => {
-    if (!isOpen) {
-      return
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        handleClose()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, handleClose])
-
   if (!isOpen || !template || !configuration) {
     return null
   }
@@ -382,260 +370,219 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
   }
 
   return (
-    <div
-      data-testid="template-editor-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Éditer le template"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: redesignBackdrop.a70,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 2000,
-        padding: isNarrow ? '0.6rem' : '1rem',
-      }}
-      onClick={handleClose}
-    >
+    <ModalFocusTrap onClose={handleClose}>
       <div
-        onClick={(event) => event.stopPropagation()}
+        data-testid="template-editor-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Éditer le template"
         style={{
-          backgroundColor: theme.background.panel,
-          padding: chrome.cardPadding,
-          borderRadius: `${redesignRadius.node}px`,
-          width: isNarrow ? '100%' : 'min(32rem, 92vw)',
-          maxWidth: '500px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          border: `1px solid ${theme.border.primary}`,
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: redesignBackdrop.a70,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 2000,
+          padding: isNarrow ? '0.6rem' : '1rem',
         }}
+        onClick={handleClose}
       >
-        <h3
-          style={{
-            marginTop: 0,
-            color: theme.text.primary,
-            fontSize: `${type.titleFontRem}rem`,
-          }}
-        >
-          {readOnly ? 'Template' : 'Éditer le template'}
-        </h3>
-        {readOnly && (
-          <p
-            data-testid="template-editor-guest"
-            style={{ margin: '0 0 0.75rem', fontSize: `${chrome.labelFontRem}rem`, color: theme.text.secondary }}
-          >
-            {TEMPLATE_GUEST_TEXT}
-          </p>
-        )}
-
-        <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
-          <label
-            htmlFor="template-edit-name"
-            style={{
-              display: 'block',
-              marginBottom: '0.5rem',
-              color: theme.text.secondary,
-              fontSize: `${chrome.labelFontRem}rem`,
-            }}
-          >
-            Nom
-          </label>
-          <input
-            id="template-edit-name"
-            data-testid="template-edit-name"
-            type="text"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value)
-              scheduleTextSave({ name: event.target.value })
-            }}
-            onBlur={() => void saveNow()}
-            readOnly={readOnly}
-            aria-invalid={nameError || undefined}
-            aria-describedby={nameError ? 'template-edit-name-error' : undefined}
-            maxLength={120}
-            style={{ ...inputStyle, ...(nameError ? { borderColor: theme.state.error.color } : {}) }}
-          />
-          {nameError && (
-            <div
-              id="template-edit-name-error"
-              data-testid="template-edit-name-error"
-              role="alert"
-              style={{ marginTop: '0.35rem', fontSize: `${chrome.labelFontRem}rem`, color: theme.state.error.color }}
-            >
-              {TEMPLATE_NAME_REQUIRED}
-            </div>
-          )}
-        </div>
-
-        <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
-          <label
-            htmlFor="template-edit-description"
-            style={{
-              display: 'block',
-              marginBottom: '0.5rem',
-              color: theme.text.secondary,
-              fontSize: `${chrome.labelFontRem}rem`,
-            }}
-          >
-            Description
-          </label>
-          <textarea
-            id="template-edit-description"
-            data-testid="template-edit-description"
-            value={description}
-            onChange={(event) => {
-              setDescription(event.target.value)
-              scheduleTextSave({ description: event.target.value })
-            }}
-            onBlur={() => void saveNow()}
-            readOnly={readOnly}
-            maxLength={2000}
-            rows={2}
-            style={{ ...inputStyle, resize: 'vertical' }}
-          />
-        </div>
-
-        <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
-          <label
-            htmlFor="template-edit-category"
-            style={{
-              display: 'block',
-              marginBottom: '0.5rem',
-              color: theme.text.secondary,
-              fontSize: `${chrome.labelFontRem}rem`,
-            }}
-          >
-            Catégorie
-          </label>
-          <input
-            id="template-edit-category"
-            data-testid="template-edit-category"
-            type="text"
-            value={category}
-            onChange={(event) => {
-              setCategory(event.target.value)
-              scheduleTextSave({ category: event.target.value })
-            }}
-            onBlur={() => void saveNow()}
-            readOnly={readOnly}
-            maxLength={120}
-            style={inputStyle}
-          />
-        </div>
-
-        <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
-          <label
-            htmlFor="template-edit-icon"
-            style={{
-              display: 'block',
-              marginBottom: '0.5rem',
-              color: theme.text.secondary,
-              fontSize: `${chrome.labelFontRem}rem`,
-            }}
-          >
-            Icône (emoji)
-          </label>
-          <input
-            id="template-edit-icon"
-            data-testid="template-edit-icon"
-            type="text"
-            value={icon}
-            onChange={(event) => {
-              setIcon(event.target.value)
-              scheduleTextSave({ icon: event.target.value })
-            }}
-            onBlur={() => void saveNow()}
-            readOnly={readOnly}
-            maxLength={16}
-            style={{
-              ...inputStyle,
-              width: '4rem',
-              textAlign: 'center',
-              fontSize: '1.5rem',
-            }}
-          />
-        </div>
-
-        <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
-          <label
-            htmlFor="template-edit-instructions"
-            style={{
-              display: 'block',
-              marginBottom: '0.5rem',
-              color: theme.text.secondary,
-              fontSize: `${chrome.labelFontRem}rem`,
-            }}
-          >
-            Instructions
-          </label>
-          <textarea
-            id="template-edit-instructions"
-            data-testid="template-edit-instructions"
-            value={instructions}
-            onChange={(event) => {
-              setInstructions(event.target.value)
-              scheduleTextSave({ instructions: event.target.value })
-            }}
-            onBlur={() => void saveNow()}
-            readOnly={readOnly}
-            rows={4}
-            style={{ ...inputStyle, resize: 'vertical' }}
-          />
-        </div>
-
         <div
-          data-testid="template-edit-preview"
+          onClick={(event) => event.stopPropagation()}
           style={{
+            backgroundColor: theme.background.panel,
             padding: chrome.cardPadding,
-            backgroundColor: theme.background.secondary,
-            borderRadius: `${redesignRadius.control}px`,
-            marginBottom: `${chrome.controlGapRem}rem`,
+            borderRadius: `${redesignRadius.node}px`,
+            width: isNarrow ? '100%' : 'min(32rem, 92vw)',
+            maxWidth: '500px',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            border: `1px solid ${theme.border.primary}`,
           }}
         >
-          <div
+          <h3
             style={{
-              fontSize: `${type.smallFontRem}rem`,
-              color: theme.text.secondary,
-              marginBottom: '0.5rem',
-            }}
-          >
-            Contexte et modèle (lecture seule)
-          </div>
-          <div
-            style={{
-              fontSize: `${type.bodyFontRem}rem`,
+              marginTop: 0,
               color: theme.text.primary,
+              fontSize: `${type.titleFontRem}rem`,
             }}
           >
-            <div>
-              Personnages :{' '}
-              {preview.characters.length > 0 ? preview.characters.join(', ') : '—'}
-            </div>
-            <div>
-              Lieux : {preview.locations.length > 0 ? preview.locations.join(', ') : '—'}
-            </div>
-            <div>Région : {preview.region || '—'}</div>
-            <div>Modèle : {preview.llmModel || '—'}</div>
-            {preview.llmProvider && <div>Fournisseur : {preview.llmProvider}</div>}
-            {preview.contextSelections && (
-              <div>
-                Objets :{' '}
-                {uniqueCount([
-                  ...(preview.contextSelections.items_full || []),
-                  ...(preview.contextSelections.items_excerpt || []),
-                ])}
+            {readOnly ? 'Template' : 'Éditer le template'}
+          </h3>
+          {readOnly && (
+            <p
+              data-testid="template-editor-guest"
+              style={{ margin: '0 0 0.75rem', fontSize: `${chrome.labelFontRem}rem`, color: theme.text.secondary }}
+            >
+              {TEMPLATE_GUEST_TEXT}
+            </p>
+          )}
+
+          <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
+            <label
+              htmlFor="template-edit-name"
+              style={{
+                display: 'block',
+                marginBottom: '0.5rem',
+                color: theme.text.secondary,
+                fontSize: `${chrome.labelFontRem}rem`,
+              }}
+            >
+              Nom
+            </label>
+            <input
+              id="template-edit-name"
+              data-testid="template-edit-name"
+              type="text"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value)
+                scheduleTextSave({ name: event.target.value })
+              }}
+              onBlur={() => void saveNow()}
+              readOnly={readOnly}
+              aria-invalid={nameError || undefined}
+              aria-describedby={nameError ? 'template-edit-name-error' : undefined}
+              maxLength={120}
+              style={{ ...inputStyle, ...(nameError ? { borderColor: theme.state.error.color } : {}) }}
+            />
+            {nameError && (
+              <div
+                id="template-edit-name-error"
+                data-testid="template-edit-name-error"
+                role="alert"
+                style={{ marginTop: '0.35rem', fontSize: `${chrome.labelFontRem}rem`, color: theme.state.error.color }}
+              >
+                {TEMPLATE_NAME_REQUIRED}
               </div>
             )}
           </div>
-        </div>
 
-        {configuration.contextDroppingRules ? (
+          <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
+            <label
+              htmlFor="template-edit-description"
+              style={{
+                display: 'block',
+                marginBottom: '0.5rem',
+                color: theme.text.secondary,
+                fontSize: `${chrome.labelFontRem}rem`,
+              }}
+            >
+              Description
+            </label>
+            <textarea
+              id="template-edit-description"
+              data-testid="template-edit-description"
+              value={description}
+              onChange={(event) => {
+                setDescription(event.target.value)
+                scheduleTextSave({ description: event.target.value })
+              }}
+              onBlur={() => void saveNow()}
+              readOnly={readOnly}
+              maxLength={2000}
+              rows={2}
+              style={{ ...inputStyle, resize: 'vertical' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
+            <label
+              htmlFor="template-edit-category"
+              style={{
+                display: 'block',
+                marginBottom: '0.5rem',
+                color: theme.text.secondary,
+                fontSize: `${chrome.labelFontRem}rem`,
+              }}
+            >
+              Catégorie
+            </label>
+            <input
+              id="template-edit-category"
+              data-testid="template-edit-category"
+              type="text"
+              value={category}
+              onChange={(event) => {
+                setCategory(event.target.value)
+                scheduleTextSave({ category: event.target.value })
+              }}
+              onBlur={() => void saveNow()}
+              readOnly={readOnly}
+              maxLength={120}
+              style={inputStyle}
+            />
+          </div>
+
+          <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
+            <label
+              htmlFor="template-edit-icon"
+              style={{
+                display: 'block',
+                marginBottom: '0.5rem',
+                color: theme.text.secondary,
+                fontSize: `${chrome.labelFontRem}rem`,
+              }}
+            >
+              Icône (emoji)
+            </label>
+            <input
+              id="template-edit-icon"
+              data-testid="template-edit-icon"
+              type="text"
+              value={icon}
+              onChange={(event) => {
+                setIcon(event.target.value)
+                scheduleTextSave({ icon: event.target.value })
+              }}
+              onBlur={() => void saveNow()}
+              readOnly={readOnly}
+              maxLength={16}
+              style={{
+                ...inputStyle,
+                width: '4rem',
+                textAlign: 'center',
+                fontSize: '1.5rem',
+              }}
+            />
+          </div>
+
+          <div style={{ marginBottom: `${chrome.controlGapRem}rem` }}>
+            <label
+              htmlFor="template-edit-instructions"
+              style={{
+                display: 'block',
+                marginBottom: '0.5rem',
+                color: theme.text.secondary,
+                fontSize: `${chrome.labelFontRem}rem`,
+              }}
+            >
+              Instructions
+            </label>
+            <textarea
+              id="template-edit-instructions"
+              data-testid="template-edit-instructions"
+              value={instructions}
+              onChange={(event) => {
+                setInstructions(event.target.value)
+                scheduleTextSave({ instructions: event.target.value })
+              }}
+              onBlur={() => void saveNow()}
+              readOnly={readOnly}
+              rows={4}
+              style={{ ...inputStyle, resize: 'vertical' }}
+            />
+          </div>
+
           <div
-            data-testid="template-edit-context-dropping-rules"
-            style={{ marginBottom: `${chrome.controlGapRem}rem` }}
+            data-testid="template-edit-preview"
+            style={{
+              padding: chrome.cardPadding,
+              backgroundColor: theme.background.secondary,
+              borderRadius: `${redesignRadius.control}px`,
+              marginBottom: `${chrome.controlGapRem}rem`,
+            }}
           >
             <div
               style={{
@@ -644,185 +591,228 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                 marginBottom: '0.5rem',
               }}
             >
-              Règles anti-context-dropping (copie locale, pas le fichier global)
+              Contexte et modèle (lecture seule)
             </div>
-            {readOnly ? (
-              <div style={{ fontSize: `${type.bodyFontRem}rem`, color: theme.text.primary }}>
-                Profil : {configuration.contextDroppingRules.rules_profile}
-              </div>
-            ) : (
-              <ContextDroppingRulesEditor
-                persist={false}
-                value={configuration.contextDroppingRules}
-                onChange={handleRulesChange}
-              />
-            )}
-          </div>
-        ) : (
-          <div
-            data-testid="template-editor-rules-inherit"
-            style={{
-              marginBottom: `${chrome.controlGapRem}rem`,
-              padding: chrome.cardPadding,
-              backgroundColor: theme.background.secondary,
-              borderRadius: `${redesignRadius.control}px`,
-            }}
-          >
             <div
               style={{
                 fontSize: `${type.bodyFontRem}rem`,
-                color: theme.text.secondary,
-                marginBottom: `${chrome.controlGapRem}rem`,
+                color: theme.text.primary,
               }}
             >
-              Hérite des règles anti-drop globales (4.10).
-              {!readOnly && ' Personnaliser enregistre une copie dans ce template.'}
+              <div>
+                Personnages :{' '}
+                {preview.characters.length > 0 ? preview.characters.join(', ') : '—'}
+              </div>
+              <div>
+                Lieux : {preview.locations.length > 0 ? preview.locations.join(', ') : '—'}
+              </div>
+              <div>Région : {preview.region || '—'}</div>
+              <div>Modèle : {preview.llmModel || '—'}</div>
+              {preview.llmProvider && <div>Fournisseur : {preview.llmProvider}</div>}
+              {preview.contextSelections && (
+                <div>
+                  Objets :{' '}
+                  {uniqueCount([
+                    ...(preview.contextSelections.items_full || []),
+                    ...(preview.contextSelections.items_excerpt || []),
+                  ])}
+                </div>
+              )}
             </div>
-            {!readOnly && (
-              <button
-                type="button"
-                data-testid="template-editor-customize-rules-btn"
-                onClick={() => {
-                  void handleCustomizeRules()
-                }}
-                disabled={rulesLoading}
+          </div>
+
+          {configuration.contextDroppingRules ? (
+            <div
+              data-testid="template-edit-context-dropping-rules"
+              style={{ marginBottom: `${chrome.controlGapRem}rem` }}
+            >
+              <div
                 style={{
-                  minHeight: TOUCH_TARGET_MIN_PX,
-                  padding: chrome.buttonPadding,
-                  backgroundColor: theme.button.default.background,
-                  border: `1px solid ${theme.border.secondary}`,
-                  borderRadius: `${redesignRadius.control}px`,
-                  color: theme.button.default.color,
-                  cursor: rulesLoading ? 'progress' : 'pointer',
-                  fontSize: `${chrome.buttonFontRem}rem`,
-                  width: '100%',
+                  fontSize: `${type.smallFontRem}rem`,
+                  color: theme.text.secondary,
+                  marginBottom: '0.5rem',
                 }}
               >
-                Personnaliser
-              </button>
-            )}
-          </div>
-        )}
-
-        <div
-          data-testid="template-editor-history"
-          style={{
-            marginBottom: `${chrome.controlGapRem}rem`,
-            fontSize: `${chrome.labelFontRem}rem`,
-            color: theme.text.secondary,
-          }}
-        >
-          <div style={{ fontWeight: 600, marginBottom: '0.35rem', color: theme.text.primary }}>
-            Historique
-          </div>
-          {(history ?? []).length === 0 ? (
-            <div>Aucune entrée</div>
+                Règles anti-context-dropping (copie locale, pas le fichier global)
+              </div>
+              {readOnly ? (
+                <div style={{ fontSize: `${type.bodyFontRem}rem`, color: theme.text.primary }}>
+                  Profil : {configuration.contextDroppingRules.rules_profile}
+                </div>
+              ) : (
+                <ContextDroppingRulesEditor
+                  persist={false}
+                  value={configuration.contextDroppingRules}
+                  onChange={handleRulesChange}
+                />
+              )}
+            </div>
           ) : (
-            (history ?? []).map((entry, index) => (
-              <div key={`${entry.action}-${entry.at}-${index}`} data-testid="template-history-entry">
-                {entry.action === 'created'
-                  ? 'Créé'
-                  : entry.action === 'restored'
-                    ? 'Restauré'
-                    : 'Modifié'}{' '}
-                le {formatHistoryDate(entry.at)}
+            <div
+              data-testid="template-editor-rules-inherit"
+              style={{
+                marginBottom: `${chrome.controlGapRem}rem`,
+                padding: chrome.cardPadding,
+                backgroundColor: theme.background.secondary,
+                borderRadius: `${redesignRadius.control}px`,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: `${type.bodyFontRem}rem`,
+                  color: theme.text.secondary,
+                  marginBottom: `${chrome.controlGapRem}rem`,
+                }}
+              >
+                Hérite des règles anti-drop globales (4.10).
+                {!readOnly && ' Personnaliser enregistre une copie dans ce template.'}
               </div>
-            ))
-          )}
-          {versions.length > 0 ? (
-            <div data-testid="template-versions" style={{ marginTop: '0.75rem' }}>
-              <div style={{ fontWeight: 600, marginBottom: '0.35rem', color: theme.text.primary }}>
-                Versions
-              </div>
-              {versions.map((version) => (
-                <div
-                  key={version.id}
-                  data-testid={`template-version-${version.id}`}
+              {!readOnly && (
+                <button
+                  type="button"
+                  data-testid="template-editor-customize-rules-btn"
+                  onClick={() => {
+                    void handleCustomizeRules()
+                  }}
+                  disabled={rulesLoading}
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: '0.5rem',
-                    marginBottom: '0.35rem',
+                    minHeight: TOUCH_TARGET_MIN_PX,
+                    padding: chrome.buttonPadding,
+                    backgroundColor: theme.button.default.background,
+                    border: `1px solid ${theme.border.secondary}`,
+                    borderRadius: `${redesignRadius.control}px`,
+                    color: theme.button.default.color,
+                    cursor: rulesLoading ? 'progress' : 'pointer',
+                    fontSize: `${chrome.buttonFontRem}rem`,
+                    width: '100%',
                   }}
                 >
-                  <span>
-                    {version.name} — {formatHistoryDate(version.at)}
-                  </span>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      data-testid={`template-version-restore-${version.id}`}
-                      disabled={restoring}
-                      onClick={() => {
-                        void handleRestore(version.id)
-                      }}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        color: redesignAccent.text,
-                        cursor: restoring ? 'progress' : 'pointer',
-                        minHeight: isNarrow ? TOUCH_TARGET_MIN_PX : undefined,
-                      }}
-                    >
-                      Restaurer
-                    </button>
-                  )}
-                </div>
-              ))}
+                  Personnaliser
+                </button>
+              )}
             </div>
-          ) : null}
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: `${chrome.controlGapRem}rem`,
-            justifyContent: 'space-between',
-          }}
-        >
-          {readOnly ? (
-            <span style={saveStateStyle}>LECTURE SEULE · INVITÉ</span>
-          ) : (
-            <span role="status" data-testid="template-editor-save-state" style={saveStateStyle}>
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 99,
-                  background:
-                    saveState.status === 'error'
-                      ? redesignState.error
-                      : saveState.status === 'saving'
-                        ? redesignAccent.base
-                        : redesignState.ok,
-                }}
-              />
-              {settingsSaveLabel(saveState)}
-            </span>
           )}
-          <button
-            type="button"
-            data-testid="template-editor-close-btn"
-            onClick={handleClose}
+
+          <div
+            data-testid="template-editor-history"
             style={{
-              minHeight: isNarrow ? TOUCH_TARGET_MIN_PX : undefined,
-              padding: chrome.buttonPadding,
-              backgroundColor: 'transparent',
-              border: `1px solid ${theme.border.primary}`,
-              borderRadius: `${redesignRadius.control}px`,
-              color: theme.text.primary,
-              cursor: 'pointer',
-              fontSize: `${chrome.buttonFontRem}rem`,
-              flex: isNarrow ? '1 1 auto' : undefined,
+              marginBottom: `${chrome.controlGapRem}rem`,
+              fontSize: `${chrome.labelFontRem}rem`,
+              color: theme.text.secondary,
             }}
           >
-            Fermer
-          </button>
+            <div style={{ fontWeight: 600, marginBottom: '0.35rem', color: theme.text.primary }}>
+              Historique
+            </div>
+            {(history ?? []).length === 0 ? (
+              <div>Aucune entrée</div>
+            ) : (
+              (history ?? []).map((entry, index) => (
+                <div key={`${entry.action}-${entry.at}-${index}`} data-testid="template-history-entry">
+                  {entry.action === 'created'
+                    ? 'Créé'
+                    : entry.action === 'restored'
+                      ? 'Restauré'
+                      : 'Modifié'}{' '}
+                  le {formatHistoryDate(entry.at)}
+                </div>
+              ))
+            )}
+            {versions.length > 0 ? (
+              <div data-testid="template-versions" style={{ marginTop: '0.75rem' }}>
+                <div style={{ fontWeight: 600, marginBottom: '0.35rem', color: theme.text.primary }}>
+                  Versions
+                </div>
+                {versions.map((version) => (
+                  <div
+                    key={version.id}
+                    data-testid={`template-version-${version.id}`}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: '0.5rem',
+                      marginBottom: '0.35rem',
+                    }}
+                  >
+                    <span>
+                      {version.name} — {formatHistoryDate(version.at)}
+                    </span>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        data-testid={`template-version-restore-${version.id}`}
+                        disabled={restoring}
+                        onClick={() => {
+                          void handleRestore(version.id)
+                        }}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: redesignAccent.text,
+                          cursor: restoring ? 'progress' : 'pointer',
+                          minHeight: isNarrow ? TOUCH_TARGET_MIN_PX : undefined,
+                        }}
+                      >
+                        Restaurer
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: `${chrome.controlGapRem}rem`,
+              justifyContent: 'space-between',
+            }}
+          >
+            {readOnly ? (
+              <span style={saveStateStyle}>LECTURE SEULE · INVITÉ</span>
+            ) : (
+              <span role="status" data-testid="template-editor-save-state" style={saveStateStyle}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 99,
+                    background:
+                      saveState.status === 'error'
+                        ? redesignState.error
+                        : saveState.status === 'saving'
+                          ? redesignAccent.base
+                          : redesignState.ok,
+                  }}
+                />
+                {settingsSaveLabel(saveState)}
+              </span>
+            )}
+            <button
+              type="button"
+              data-testid="template-editor-close-btn"
+              onClick={handleClose}
+              style={{
+                minHeight: isNarrow ? TOUCH_TARGET_MIN_PX : undefined,
+                padding: chrome.buttonPadding,
+                backgroundColor: 'transparent',
+                border: `1px solid ${theme.border.primary}`,
+                borderRadius: `${redesignRadius.control}px`,
+                color: theme.text.primary,
+                cursor: 'pointer',
+                fontSize: `${chrome.buttonFontRem}rem`,
+                flex: isNarrow ? '1 1 auto' : undefined,
+              }}
+            >
+              Fermer
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </ModalFocusTrap>
   )
 }

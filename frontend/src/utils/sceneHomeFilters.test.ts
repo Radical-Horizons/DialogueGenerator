@@ -2,7 +2,7 @@
  * Filtrage pur de l'Accueil (story 20.26 lot B) : matrice d'entrée de la spec.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { UnityDialogueMetadata } from '../../../types/api'
+import type { UnityDialogueMetadata } from '../types/api'
 import {
   EMPTY_SCENE_HOME_FILTERS,
   filterScenes,

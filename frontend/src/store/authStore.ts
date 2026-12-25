@@ -5,15 +5,14 @@
  * Pas de mock admin Vite ni de bypass DEV.
  */
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import type { UserResponse } from '../types/api'
 import * as authAPI from '../api/auth'
 import { isSessionRefused } from '../api/client'
+import { ACCESS_TOKEN_KEY } from '../utils/accessToken'
 import { readJwtPayload } from '../utils/jwt'
-import {
-  resetUserSettingsSync,
-  synchronizeUserSettings,
-} from '../hooks/useUserSettingsSync'
+import { safeStorage } from '../utils/safeStorage'
+import { resetUserSettingsSync, synchronizeUserSettings } from '../utils/userSettingsSync'
 
 export interface AuthState {
   user: UserResponse | null
@@ -53,8 +52,8 @@ const isTokenExpired = (token: string): boolean => {
 }
 
 const clearStoredTokens = () => {
-  localStorage.removeItem('access_token')
-  localStorage.removeItem('refresh_token')
+  safeStorage.removeItem(ACCESS_TOKEN_KEY)
+  safeStorage.removeItem('refresh_token')
 }
 
 const SETTINGS_SYNC_TIMEOUT_MS = 10_000
@@ -250,9 +249,9 @@ export const useAuthStore = create<AuthState>()(
             const isKnownAccount = (): boolean =>
               get().isAuthenticated &&
               get().user?.role !== 'guest' &&
-              localStorage.getItem('access_token') !== null
+              safeStorage.getItem(ACCESS_TOKEN_KEY) !== null
 
-            const token = localStorage.getItem('access_token')
+            const token = safeStorage.getItem(ACCESS_TOKEN_KEY)
             if (token && !isTokenExpired(token)) {
               try {
                 const user = await authAPI.getCurrentUser()
@@ -277,7 +276,7 @@ export const useAuthStore = create<AuthState>()(
               return
             }
 
-            if (get().isAuthenticated && !localStorage.getItem('access_token')) {
+            if (get().isAuthenticated && !safeStorage.getItem(ACCESS_TOKEN_KEY)) {
               set({ user: null, isAuthenticated: false })
             }
 
@@ -310,6 +309,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: STORAGE_KEY,
+      storage: createJSONStorage(() => safeStorage),
       version: 3,
       migrate: (persistedState, version) => {
         if (version < 3) {
@@ -328,7 +328,7 @@ export const useAuthStore = create<AuthState>()(
       }),
       onRehydrateStorage: () => (state) => {
         // Persist sans token = identité fantôme (ex. ancien mock admin Vite)
-        if (state && !localStorage.getItem('access_token')) {
+        if (state && !safeStorage.getItem(ACCESS_TOKEN_KEY)) {
           state.user = null
           state.isAuthenticated = false
         }

@@ -3,7 +3,7 @@
  * début de son texte et son id en détail.
  */
 import type { Node } from 'reactflow'
-import type { ComboboxOption } from '../components/shared/Combobox'
+import type { ComboboxOption } from '../types/combobox'
 import { textCardLabel } from './textCardLayout'
 
 const DETAIL_LINE_CHARS = 80

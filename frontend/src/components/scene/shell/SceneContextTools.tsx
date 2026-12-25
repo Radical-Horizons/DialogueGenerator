@@ -11,7 +11,8 @@ import { ContextOptimizeModal } from '../../context/ContextOptimizeModal'
 import { ContextRelevancePanel } from '../../context/ContextRelevancePanel'
 import { ContextUsagePanel } from '../../context/ContextUsagePanel'
 import { ContextRulesEditor } from '../../context/ContextRulesEditor'
-import { SceneDrawerModal, SceneModalFocusTrap } from './SceneDrawerModal'
+import { ModalFocusTrap } from '../../shared/ModalFocusTrap'
+import { SceneDrawerModal } from './SceneDrawerModal'
 import { useSceneOptimizeSource, useSceneSuggestionsSource } from './sceneContextSources'
 import { drawerLinkStyle, monoCaps, sectionStyle } from './contextDrawerStyles'
 
@@ -77,14 +78,14 @@ export function SceneContextTools({
       )}
       {modal === 'optimize' && (
         // La modale d'optimisation n'écoute pas ÉCHAP et ne piège pas TAB : le tiroir s'en charge.
-        <SceneModalFocusTrap onClose={() => onModalChange(null)}>
+        <ModalFocusTrap onClose={() => onModalChange(null)}>
           <ContextOptimizeModal
             open
             onClose={() => onModalChange(null)}
             onApplied={() => setApplied(true)}
             source={optimize}
           />
-        </SceneModalFocusTrap>
+        </ModalFocusTrap>
       )}
       {modal === 'rules' && (
         <SceneDrawerModal title="RÈGLES DE CONTEXTE" onClose={() => onModalChange(null)} testId="context-rules-modal">

@@ -196,7 +196,7 @@ describe('TemplateEditorModal', () => {
     fireEvent.change(screen.getByTestId('template-edit-description'), { target: { value: 'Gardée' } })
     fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: '' } })
     fireEvent.click(screen.getByTestId('template-editor-close-btn'))
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
     fireEvent.click(screen.getByTestId('template-editor-modal'))
     expect(mockOnClose).not.toHaveBeenCalled()
     expect(screen.getByTestId('template-edit-name-error')).toHaveTextContent(TEMPLATE_NAME_REQUIRED)
@@ -376,7 +376,7 @@ describe('TemplateEditorModal', () => {
       />
     )
 
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(mockOnClose).toHaveBeenCalled()
   })
 

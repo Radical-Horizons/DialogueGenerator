@@ -10,11 +10,11 @@ import {
   SETTINGS_OWNER_STORAGE_KEY,
   subscribeUserSettingsHydration,
   synchronizeUserSettings,
-  USER_SETTING_STORAGE_KEYS,
-} from './useUserSettingsSync'
+} from './userSettingsSync'
+import { USER_SETTING_STORAGE_KEYS } from './userSettingsRegistry'
 import type { UserResponse } from '../types/api'
 import { useSceneGenerationSettingsStore } from '../store/sceneGenerationSettingsStore'
-import { defaultSceneGenerationSettings } from '../utils/sceneGenerationSettings'
+import { defaultSceneGenerationSettings } from './sceneGenerationSettings'
 
 vi.mock('../api/userSettings', () => ({
   getAllUserSettings: vi.fn(),
@@ -53,7 +53,6 @@ describe('user settings synchronization', () => {
       context: { config: { organization: 'minimal' } },
       generation: {
         author_profile: 'Profil serveur',
-        draft: { prompt: 'serveur' },
         slop_detection: { include_repetitions: false },
       },
     })
@@ -64,8 +63,8 @@ describe('user settings synchronization', () => {
     expect(localStorage.getItem(USER_SETTING_STORAGE_KEYS.authorProfile)).toBe(
       'Profil serveur',
     )
-    expect(JSON.parse(localStorage.getItem(USER_SETTING_STORAGE_KEYS.draft) ?? '')).toEqual({
-      prompt: 'serveur',
+    expect(JSON.parse(localStorage.getItem(USER_SETTING_STORAGE_KEYS.slopDetection) ?? '')).toEqual({
+      include_repetitions: false,
     })
     expect(listener).toHaveBeenCalledOnce()
     expect(putUserSettingsNamespace).not.toHaveBeenCalled()
@@ -75,10 +74,6 @@ describe('user settings synchronization', () => {
   it('migre seulement les clés absentes du serveur', async () => {
     localContext = { organization: 'narrative' }
     localStorage.setItem(USER_SETTING_STORAGE_KEYS.authorProfile, 'Profil local')
-    localStorage.setItem(
-      USER_SETTING_STORAGE_KEYS.draft,
-      JSON.stringify({ prompt: 'local' }),
-    )
     localStorage.setItem(
       USER_SETTING_STORAGE_KEYS.slopDetection,
       JSON.stringify({ include_repetitions: true }),
@@ -94,7 +89,6 @@ describe('user settings synchronization', () => {
       config: { organization: 'narrative' },
     })
     expect(putUserSettingsNamespace).toHaveBeenCalledWith('generation', {
-      draft: { prompt: 'local' },
       slop_detection: { include_repetitions: true },
     })
     expect(localStorage.getItem(USER_SETTING_STORAGE_KEYS.authorProfile)).toBe(
@@ -134,7 +128,7 @@ describe('user settings synchronization', () => {
 
     await synchronizeUserSettings(writer)
 
-    const { queueUserSettingUpdate } = await import('./useUserSettingsSync')
+    const { queueUserSettingUpdate } = await import('./userSettingsSync')
     queueUserSettingUpdate('generation', 'author_profile', 'x')
     expect(putUserSettingsNamespace).not.toHaveBeenCalled()
   })

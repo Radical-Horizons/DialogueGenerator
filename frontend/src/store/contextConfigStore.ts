@@ -2,13 +2,11 @@
  * Store Zustand pour gérer la configuration des champs de contexte.
  */
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import * as configAPI from '../api/config'
-import {
-  queueUserSettingUpdate,
-  registerContextSettingsAdapter,
-  USER_SETTING_STORAGE_KEYS,
-} from '../hooks/useUserSettingsSync'
+import { safeStorage } from '../utils/safeStorage'
+import { USER_SETTING_STORAGE_KEYS } from '../utils/userSettingsRegistry'
+import { queueUserSettingUpdate, registerContextSettingsAdapter } from '../utils/userSettingsSync'
 import { getErrorMessage } from '../types/errors'
 
 const MAX_OPTIMIZATION_PINS = 200
@@ -127,8 +125,6 @@ const defaultFieldConfigs: Record<string, string[]> = {
   species: [],
   community: [],
 }
-
-const STORAGE_KEY = 'context_config_store'
 
 export const useContextConfigStore = create<ContextConfigState>()(
   persist(
@@ -470,7 +466,8 @@ export const useContextConfigStore = create<ContextConfigState>()(
   },
     }),
     {
-      name: STORAGE_KEY,
+      name: USER_SETTING_STORAGE_KEYS.context,
+      storage: createJSONStorage(() => safeStorage),
       // Ne persister que fieldConfigs et organization, pas les autres états temporaires
       partialize: (state) => ({
         fieldConfigs: state.fieldConfigs,
@@ -542,7 +539,7 @@ function persistedContextConfig(state: ContextConfigState): Record<string, unkno
 
 registerContextSettingsAdapter({
   readLocal: () => {
-    const raw = localStorage.getItem(USER_SETTING_STORAGE_KEYS.context)
+    const raw = safeStorage.getItem(USER_SETTING_STORAGE_KEYS.context)
     if (raw === null) return undefined
     try {
       const persisted = JSON.parse(raw) as { state?: unknown }

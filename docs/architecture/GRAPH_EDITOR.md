@@ -142,7 +142,7 @@ Au téléphone (< 768 px), pas de rail : choix épinglés en bas, cibles de 44 p
 
 ## Raccourcis Clavier
 
-`?` dans une scène ouvre la liste, la même que Réglages › Raccourcis (`components/shared/generalShortcuts.ts`).
+`?` dans une scène ouvre la liste, la même que Réglages › Raccourcis (`utils/generalShortcuts.ts`).
 
 ## Workflow Typique
 

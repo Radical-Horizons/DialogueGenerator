@@ -1,0 +1,291 @@
+/**
+ * Clavier des fenêtres hors graphe : ÉCHAP ferme sans atteindre ce qui est dessous, TAB reste
+ * dedans, le focus revient au bouton qui a ouvert. Une fenêtre qui travaille ne se ferme pas.
+ */
+import { useRef, useState, type ReactElement } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ChangePasswordModal } from '../components/auth/ChangePasswordModal'
+import { ContextSectionUsageModal } from '../components/context/ContextSectionUsageModal'
+import { GddNotionSyncPreviewModal } from '../components/generation/GddNotionSyncPreviewModal'
+import { GddNotionSyncProgressModal } from '../components/generation/GddNotionSyncProgressModal'
+import { GddNotionSyncRestoreModal } from '../components/generation/GddNotionSyncRestoreModal'
+import { TemplateABTestingModal } from '../components/generation/TemplateABTestingModal'
+import { TemplateEditorModal } from '../components/generation/TemplateEditorModal'
+import { TemplateSuggestionsModal } from '../components/generation/TemplateSuggestionsModal'
+import { NarrowOverlayDrawer } from '../components/layout/NarrowOverlayDrawer'
+import { SceneDialog } from '../components/scene/SceneWindow'
+import { ConfirmDialog } from '../components/shared/ConfirmDialog'
+import { BatchValidationModal } from '../components/unityDialogues/BatchValidationModal'
+import { CollectionFormDialog } from '../components/unityDialogues/CollectionDialogs'
+import { ExportPreviewModal } from '../components/unityDialogues/ExportPreviewModal'
+import { DialogueCostBreakdown } from '../components/usage/DialogueCostBreakdown'
+import type { Template } from '../types/template'
+
+vi.mock('../api/templates', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/templates')>()),
+  suggestTemplatesApi: () => Promise.resolve([]),
+  listAbTestsApi: () => Promise.resolve([]),
+  listTemplateVersionsApi: () => Promise.resolve([]),
+}))
+vi.mock('../components/graph/ContextDroppingRulesEditor', () => ({ ContextDroppingRulesEditor: () => null }))
+vi.mock('../api/llmUsage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/llmUsage')>()),
+  getDialogueCosts: () =>
+    Promise.resolve({
+      dialogue_id: 'd',
+      total_cost_eur: 0.01,
+      node_count: 1,
+      avg_cost_per_node_eur: 0.01,
+      breakdown: [
+        {
+          node_id: 'n1',
+          timestamp: '2026-03-06T10:00:00.000Z',
+          model_name: 'gpt-6-luna',
+          prompt_tokens: 1,
+          completion_tokens: 1,
+          cost_eur: 0.01,
+          success: true,
+          deleted: false,
+        },
+      ],
+    }),
+}))
+
+const TEMPLATE: Template = {
+  id: 't1',
+  name: 'Confrontation',
+  description: '',
+  category: 'Général',
+  icon: '📋',
+  metadata: { created: '2026-08-16T10:00:00Z', modified: '2026-08-16T10:00:00Z' },
+  configuration: { characters: [], locations: [], region: '', sceneType: 'Generic', instructions: '' },
+}
+const noop = () => {}
+
+type Win = (onClose: () => void) => ReactElement
+
+const progress = (onCancel: () => void) => (
+  <GddNotionSyncProgressModal
+    open
+    modeFull
+    progress={null}
+    elapsedSeconds={3}
+    syncActive
+    onPause={noop}
+    onUnpause={noop}
+    onCancel={onCancel}
+  />
+)
+const restore = (busy: boolean): Win => (onClose) => (
+  <GddNotionSyncRestoreModal
+    restoreTargetId="a1"
+    restoreBackupCurrent
+    setRestoreBackupCurrent={noop}
+    setRestoreTargetId={onClose}
+    busy={busy}
+    run={async () => {}}
+    refreshArchives={async () => {}}
+    refreshStatus={async () => {}}
+  />
+)
+const preview = (previewLoading: boolean): Win => (onClose) => (
+  <GddNotionSyncPreviewModal
+    previewForFile="Personnages.json"
+    previewLoading={previewLoading}
+    previewError={null}
+    previewData={null}
+    onClose={onClose}
+  />
+)
+const validation = (isValidating: boolean): Win => (onClose) => (
+  <BatchValidationModal
+    open
+    isValidating={isValidating}
+    progress={isValidating ? { current: 0, total: 2 } : null}
+    report={null}
+    onCancel={noop}
+    onClose={onClose}
+    onOpenDialogue={noop}
+  />
+)
+const exportPreview = (isExporting: boolean): Win => (onClose) => (
+  <ExportPreviewModal isOpen mode="single" isExporting={isExporting} onClose={onClose} onExport={noop} />
+)
+
+const WINDOWS: [string, Win][] = [
+  ['Changer mon mot de passe', (onClose) => <ChangePasswordModal isOpen onClose={onClose} />],
+  ['Test Notion', preview(false)],
+  ['Restaurer cette sauvegarde', restore(false)],
+  ['Rapport de validation', validation(false)],
+  ['Aperçu de l’export', exportPreview(false)],
+  [
+    'Section d’une fiche',
+    (onClose) => (
+      <ContextSectionUsageModal
+        open
+        onClose={onClose}
+        sectionTitle="Histoire"
+        entityLabel="Uresaïr"
+        excerpt="texte"
+        generatedPlainPreview="texte"
+      />
+    ),
+  ],
+  ['Essai A/B', (onClose) => <TemplateABTestingModal isOpen templates={[TEMPLATE]} prebuiltTemplates={[]} onClose={onClose} />],
+  ['Édition d’un template', (onClose) => <TemplateEditorModal isOpen template={TEMPLATE} onClose={onClose} />],
+  [
+    'Suggestions de templates',
+    (onClose) => (
+      <TemplateSuggestionsModal
+        onClose={onClose}
+        request={{ instructions: '', sceneType: '', characters: [], locations: [], rencontreInitialeByCharacter: {} }}
+      />
+    ),
+  ],
+  [
+    'Filtres des templates (écran étroit)',
+    (onClose) => (
+      <NarrowOverlayDrawer open titleId="t" title="Filtrer" closeLabel="Fermer les filtres" onClose={onClose}>
+        <input aria-label="Nom" />
+      </NarrowOverlayDrawer>
+    ),
+  ],
+  [
+    'Confirmation',
+    (onClose) => <ConfirmDialog isOpen title="Supprimer ?" message="Définitif." onConfirm={noop} onCancel={onClose} />,
+  ],
+  ['Nouvelle collection', (onClose) => <CollectionFormDialog mode="create" onSubmit={async () => {}} onClose={onClose} />],
+]
+
+const WORKING: [string, Win][] = [
+  ['Synchronisation GDD en cours', progress],
+  ['Test Notion, lecture en cours', preview(true)],
+  ['Restauration en cours', restore(true)],
+  ['Validation en cours', validation(true)],
+  ['Export en cours', exportPreview(true)],
+]
+
+function Host({ win, onClosed }: { win: Win; onClosed: () => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <button type="button" onClick={() => setOpen(true)}>
+        Ouvrir
+      </button>
+      {open &&
+        win(() => {
+          setOpen(false)
+          onClosed()
+        })}
+      <button type="button">Après</button>
+    </QueryClientProvider>
+  )
+}
+
+const behind = vi.fn()
+const modal = () => document.querySelector<HTMLElement>('[aria-modal="true"]')
+const focusable = (root: HTMLElement) =>
+  Array.from(
+    root.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  )
+
+async function openWindow(win: Win) {
+  const onClosed = vi.fn()
+  render(<Host win={win} onClosed={onClosed} />)
+  const opener = screen.getByRole('button', { name: 'Ouvrir' })
+  opener.focus()
+  await act(async () => {
+    fireEvent.click(opener)
+  })
+  return { opener, onClosed }
+}
+
+function press(key: string, shiftKey = false) {
+  return fireEvent.keyDown(document.activeElement ?? document.body, { key, shiftKey })
+}
+
+describe('clavier des fenêtres', () => {
+  beforeEach(() => {
+    behind.mockClear()
+    window.addEventListener('keydown', behind)
+  })
+  afterEach(() => {
+    window.removeEventListener('keydown', behind)
+    cleanup()
+  })
+
+  it.each(WINDOWS)('%s : ÉCHAP ferme seulement elle, le focus revient au bouton', async (_name, win) => {
+    const { opener, onClosed } = await openWindow(win)
+    expect(modal()).toContainElement(document.activeElement as HTMLElement)
+    press('Escape')
+    expect(onClosed).toHaveBeenCalledTimes(1)
+    expect(behind).not.toHaveBeenCalled()
+    expect(modal()).toBeNull()
+    expect(opener).toHaveFocus()
+  })
+
+  it.each([...WINDOWS, ...WORKING])('%s : TAB et MAJ+TAB restent dedans', async (_name, win) => {
+    await openWindow(win)
+    const root = modal()!
+    const items = focusable(root)
+    if (items.length === 0) {
+      expect(press('Tab')).toBe(false)
+      return
+    }
+    items[items.length - 1].focus()
+    press('Tab')
+    expect(items[0]).toHaveFocus()
+    press('Tab', true)
+    expect(items[items.length - 1]).toHaveFocus()
+    act(() => (document.activeElement as HTMLElement).blur())
+    press('Tab')
+    expect(items[0]).toHaveFocus()
+  })
+
+  it.each(WORKING)('%s : ÉCHAP ne ferme pas et n’atteint rien dessous', async (_name, win) => {
+    const { onClosed } = await openWindow(win)
+    press('Escape')
+    expect(onClosed).not.toHaveBeenCalled()
+    expect(behind).not.toHaveBeenCalled()
+    expect(modal()).not.toBeNull()
+  })
+
+  it('synchro en cours : le focus va à la fenêtre, pas à « Pause »', async () => {
+    await openWindow(progress)
+    expect(modal()).toHaveFocus()
+  })
+
+  it('détail d’un coût ouvert dans une fenêtre : ÉCHAP ferme le détail, puis la fenêtre', async () => {
+    const onClosed = vi.fn()
+    function Costs({ onClose }: { onClose: () => void }) {
+      const trigger = useRef(document.activeElement as HTMLElement)
+      return (
+        <SceneDialog title="Coûts" trigger={trigger} onClose={onClose}>
+          <DialogueCostBreakdown dialogueId="d" />
+        </SceneDialog>
+      )
+    }
+    render(<Host win={(onClose) => <Costs onClose={onClose} />} onClosed={onClosed} />)
+    const opener = screen.getByRole('button', { name: 'Ouvrir' })
+    opener.focus()
+    fireEvent.click(opener)
+    const bar = await screen.findByRole('button', { name: /^Nœud / })
+    act(() => bar.focus())
+    fireEvent.click(bar)
+    await waitFor(() => expect(screen.getByTestId('dcb-tooltip')).toBeInTheDocument())
+
+    press('Escape')
+    expect(screen.queryByTestId('dcb-tooltip')).toBeNull()
+    expect(onClosed).not.toHaveBeenCalled()
+    expect(bar).toHaveFocus()
+
+    press('Escape')
+    expect(onClosed).toHaveBeenCalledTimes(1)
+    expect(opener).toHaveFocus()
+    expect(behind).not.toHaveBeenCalled()
+  })
+})

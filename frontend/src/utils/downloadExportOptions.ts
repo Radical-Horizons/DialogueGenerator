@@ -5,6 +5,7 @@
  */
 import { buildUnityExportFilename } from './unityExportFile'
 import { dialogueDocumentId } from './formatDialogueTitle'
+import { safeStorage } from './safeStorage'
 
 export type BatchDownloadFormat = 'zip' | 'individual'
 
@@ -31,11 +32,8 @@ export const DEFAULT_DOWNLOAD_EXPORT_OPTIONS: DownloadExportOptions = {
 
 /** Charge les options de téléchargement depuis localStorage. */
 export function loadDownloadExportOptions(): DownloadExportOptions {
-  if (typeof localStorage === 'undefined') {
-    return { ...DEFAULT_DOWNLOAD_EXPORT_OPTIONS }
-  }
   try {
-    const raw = localStorage.getItem(DOWNLOAD_EXPORT_OPTIONS_STORAGE_KEY)
+    const raw = safeStorage.getItem(DOWNLOAD_EXPORT_OPTIONS_STORAGE_KEY)
     if (!raw) {
       return { ...DEFAULT_DOWNLOAD_EXPORT_OPTIONS }
     }
@@ -61,10 +59,7 @@ export function loadDownloadExportOptions(): DownloadExportOptions {
 
 /** Persiste les options de téléchargement. */
 export function saveDownloadExportOptions(options: DownloadExportOptions): void {
-  if (typeof localStorage === 'undefined') {
-    return
-  }
-  localStorage.setItem(DOWNLOAD_EXPORT_OPTIONS_STORAGE_KEY, JSON.stringify(options))
+  safeStorage.setItem(DOWNLOAD_EXPORT_OPTIONS_STORAGE_KEY, JSON.stringify(options))
 }
 
 /** Slug fichier aligné sur ``unity_dialogue_download_service._slug_entry_name`` (backend). */
