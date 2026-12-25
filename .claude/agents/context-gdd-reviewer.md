@@ -20,7 +20,7 @@ You are a context pipeline specialist reviewing a GDD (Game Design Document) con
 ## Scope
 - `core/context/`
 - `services/gdd_*.py`, `services/context_*.py`
-- `api/routers/context.py`, `api/utils/gdd_*`
+- `api/routers/context_*.py`, `api/utils/gdd_*`
 - `frontend/src/components/scene/shell/SceneContext*.tsx` — tiroir Contexte de la scène ; `frontend/src/components/context/` — modales, budget de tokens
 - `frontend/src/store/sceneSearchStore.ts`, `gddRevisionStore.ts`, `contextConfigStore.ts`, `contextRulesStore.ts`
 

@@ -507,20 +507,6 @@ class TestContextBuilderDataAccess:
         assert "LieuTest1" not in regions # LieuTest1 is a Ville, not Région
         assert len(regions) == 2
 
-    def test_get_sub_locations(self, cb_with_data: ContextBuilder):
-        sub_locs_foret = cb_with_data.get_sub_locations("Forêt Sombre")
-        assert "Clairière" in sub_locs_foret
-        assert "Grotte Secrète" in sub_locs_foret
-        assert len(sub_locs_foret) == 2
-
-        sub_locs_montagne = cb_with_data.get_sub_locations("Montagne Grise")
-        assert sub_locs_montagne == [] # Contains: "" in data
-
-        sub_locs_non_region = cb_with_data.get_sub_locations("LieuTest1")
-        assert sub_locs_non_region == [] # Not a region
-        
-        sub_locs_inexistant = cb_with_data.get_sub_locations("Région Inexistante")
-        assert sub_locs_inexistant == []
 
 @pytest.mark.unit
 class TestContextBuilderContextBuilding:

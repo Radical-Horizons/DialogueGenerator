@@ -105,7 +105,7 @@ def test_search_miss_and_delete_removes(
     assert miss.status_code == 200
     assert miss.json()["document_ids"] == []
 
-    assert client.delete("/api/v1/unity-dialogues/quest-beta.json").status_code == 204
+    assert client.delete("/api/v1/documents/quest-beta").status_code == 204
     after = client.get("/api/v1/unity-dialogues/search", params={"q": "ancestral"})
     assert after.status_code == 200
     assert "quest-beta" not in after.json()["document_ids"]

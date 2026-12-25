@@ -733,7 +733,6 @@ from api.routers import (
     mechanics_flags,
     mechanics_rename,
     mechanics_systems,
-    presets,
     scene_lots,
     templates,
     author_profiles,
@@ -748,7 +747,7 @@ app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(users.router, prefix="/api/v1", tags=["Users"])
 app.include_router(user_settings.router, prefix="/api/v1", tags=["User Settings"])
 app.include_router(audit_logs.router, prefix="/api/v1", tags=["Audit Logs"])
-app.include_router(admin.router, prefix="/api/v1", tags=["Admin Settings"])
+app.include_router(admin.router, prefix="/api/v1", tags=["Admin"])
 app.include_router(dialogues.router, prefix="/api/v1/dialogues", tags=["Dialogues"])
 app.include_router(collections.router, prefix="/api/v1/collections", tags=["Collections"])
 app.include_router(
@@ -840,8 +839,6 @@ app.include_router(
     dependencies=[Depends(get_current_user)],
 )
 
-# Router pour les presets de génération
-app.include_router(presets.router, prefix="/api/v1/presets", tags=["Presets"])
 
 # Router pour les templates custom de génération (Story 6.1.1)
 app.include_router(templates.router, prefix="/api/v1/templates", tags=["Templates"])
@@ -866,30 +863,6 @@ app.include_router(gdd_images.router)
 from api.routers import help as help_guides
 
 app.include_router(help_guides.router)
-
-# Debug endpoint (dev only): inspect PromptEngine code loaded by server
-@app.get("/debug/prompt-engine", tags=["Debug"])
-async def debug_prompt_engine() -> JSONResponse:
-    """Expose basic PromptEngine debug info (development only)."""
-    if is_production_environment():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-
-    import inspect
-    import core.prompt.prompt_engine as pe_module
-    from core.prompt.prompt_engine import PromptEngine
-
-    try:
-        src = inspect.getsource(PromptEngine.build_prompt)
-    except Exception:
-        src = ""
-
-    return JSONResponse(
-        content={
-            "prompt_engine_module_file": getattr(pe_module, "__file__", None),
-            "has_prompt_input_parameter": "PromptInput" in src,
-            "has_xml_format": "<prompt>" in src or 'create_xml_document' in src,
-        }
-    )
 
 # Servir le frontend statique si le dossier dist existe (APRÈS les routes API)
 # Fonctionne en production ET en development si le frontend est buildé

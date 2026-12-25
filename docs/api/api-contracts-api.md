@@ -9,7 +9,7 @@ All endpoints (except `/auth/login` and `/auth/guest`) require JWT authenticatio
 
 **Session invité** : toute requête non `GET` répond `403`, sauf la liste `GUEST_ALLOWED_WRITES` de `api/authz.py` (connexion, journaux du front, validations et aperçus sans écriture ni coût) ; les lectures de `GUEST_DENIED_READS` (journaux, prompts, configuration Notion et LLM) aussi. `PUT /config/llm` est réservé à l'administrateur.
 
-**Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality`, `regenerate` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
+**Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
 
 ---
 
@@ -161,28 +161,6 @@ downloadable attachment. Admin only. Exports are capped at 10 000 rows; respon
 headers `X-Audit-Export-Total`, `X-Audit-Export-Returned`, and
 `X-Audit-Export-Truncated` indicate whether older matches were omitted.
 
-### GET `/admin/app-settings`
-List persisted, allowlisted non-secret settings.
-
-### GET `/admin/app-settings/{key}`
-Read an allowlisted setting. An absent setting returns `404`.
-
-### PUT `/admin/app-settings/{key}`
-Create or replace a boolean setting and record `updated_by`. The only
-allowlisted key is `notion_sync_enabled`; secret or unknown keys return `422`.
-`updated_by` is nullable only when `DISABLE_AUTH=true` supplies the synthetic
-development admin, which has no persisted SQLite user row. Authenticated admins
-always persist their user ID.
-
-```json
-{
-  "value": true
-}
-```
-
-### DELETE `/admin/app-settings/{key}`
-Delete an allowlisted setting. Returns `204`, or `404` if absent.
-
 ---
 
 ## Context Endpoints (`/api/v1/context`)
@@ -242,29 +220,15 @@ Get a specific community by name.
 
 **Response:** `CommunityResponse`
 
-### GET `/context/regions`
+### GET `/context/locations/regions`
 List all available regions.
 
 **Response:** `RegionListResponse`
 
-### GET `/context/sublocations`
-List all sub-locations.
+### GET `/context/locations/scene/sub-locations/{name}`
+List the sub-locations of a scene region.
 
 **Response:** `SubLocationListResponse`
-
-### POST `/context/linked-elements`
-Get linked elements for selected context items.
-
-**Request Body:** `LinkedElementsRequest`
-
-**Response:** `LinkedElementsResponse`
-
-### POST `/context/build`
-Build context summary from selected elements.
-
-**Request Body:** `BuildContextRequest`
-
-**Response:** `BuildContextResponse`
 
 ### POST `/context/select-context`
 Choisit les fiches du GDD utiles à une consigne (présélection de passages sans modèle, puis un seul appel au modèle économique), puis construit le contexte avec elles. Rien n'est enregistré. Refusé à l'invité. Hors pré-filtre du middleware de coût : le budget est contrôlé dans la route, au prix du modèle économique sur le plafond d'un appel (20 000 tokens d'entrée, 4 000 de sortie).
@@ -451,13 +415,6 @@ l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique »
 }
 ```
 
-### POST `/dialogues/unity/export`
-Write Unity JSON to the configured Unity dialogues directory (validation bloquante avant écriture). Remplace l'ancien chemin documenté `/export/unity-dialogue`.
-
-**Request Body:** `ExportUnityDialogueRequest` — `json_content`, optional `filename`, `title`.
-
-**Response:** `ExportUnityDialogueResponse` — `filename`, `success`.
-
 ### POST `/dialogues/batch-export`
 Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.
 
@@ -509,7 +466,6 @@ Tous les routes ci-dessous exigent un **JWT** (`Authorization: Bearer …`), com
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/load` | Charger un graphe depuis le stockage |
-| `POST` | `/unity-dialogues/graph/save` | Sauvegarder le graphe |
 | `POST` | `/unity-dialogues/graph/save-and-write` | Sauvegarde + écriture disque (flux principal client) |
 | `POST` | `/unity-dialogues/graph/preview-export` | Preview export graphe sans écriture (FR53) |
 
@@ -551,7 +507,6 @@ sans intention. Même champ sur le job diffusé
 | `GET` | `/unity-dialogues/graph/prompt` | Récupération prompt associé au nœud (paramètres query selon schéma) |
 | `POST` | `/unity-dialogues/graph/nodes/{node_id}/accept` | Accepter proposition générée |
 | `POST` | `/unity-dialogues/graph/nodes/{node_id}/reject` | Rejeter |
-| `POST` | `/unity-dialogues/graph/nodes/{node_id}/regenerate` | Régénérer |
 
 **Schémas** : corps et réponses typés dans `api/schemas/graph.py` (ex. `DetectContextDroppingRequest` / `DetectContextDroppingResponse` avec `kind` : `context_dropping` \| `too_subtle` \| `mandatory_missing`).
 
@@ -584,7 +539,6 @@ la seconde attend la première et la voit dans son contexte).
 | `POST` | `/ai-conversations/{id}/messages` | Pose une question → `201` + `{user_message, assistant_message}` |
 | `POST` | `/ai-conversations/preview` | Trace de génération et estimation du premier tour, **sans** créer de conversation ni appeler le LLM → `AIConversationPreviewResponse` (story 20.21) |
 | `POST` | `/ai-conversations/{id}/estimate` | Estimation du prochain tour (historique + question en cours), aucun appel → `AIConversationTurnEstimate` (story 20.21) |
-| `DELETE` | `/ai-conversations/{id}` | Supprime → `204` (n'exige pas l'accès au dialogue) |
 
 **Corps `POST /ai-conversations`** :
 
@@ -655,7 +609,7 @@ caractères, non blanc). La paire question/réponse n'est persistée que si le m
 | `503` | `ALL_LLM_PROVIDERS_UNAVAILABLE` | Chaîne de repli épuisée |
 
 **Traçabilité nœud → appel LLM** : chaque appel LLM a un `call_id` unique dans
-`data/llm_usage/` ; generate-node, regenerate, jobs batch (parent par parent, au fil du lot)
+`data/llm_usage/` ; generate-node, jobs batch (parent par parent, au fil du lot)
 et expand-tree annotent chaque nœud renvoyé sur **son** appel
 (`GET /llm-usage/dialogue/{dialogue_id}/generation-logs`). L'annotation n'a lieu que si
 l'utilisateur peut **éditer** le dialogue visé (`require_edit`) : sinon la génération est
@@ -1057,15 +1011,6 @@ Exemple `simulation_limits` (agrégat communautaire) :
 ]
 ```
 
-### POST `/documents/{document_id}/validate-flag-references`
-Validation FR93 des références de flags (`visibilityConditions`, `choiceEffects`) vs `dialogueFlags` déclarés.
-
-**Request Body (optionnel):** `{ "document": { ... } }` — sinon lecture du fichier persisté.
-
-**Response:** `ValidateFlagReferencesResponse` — `valid`, `summary`, `errors`, `warnings` (types `dialogue_flag_undeclared`, `dialogue_flag_unused`).
-
-La même analyse est fusionnée dans `POST /api/v1/unity-dialogues/graph/validate` lorsque le client envoie `document`.
-
 **Guide utilisateur :** [`docs/guides/game-systems-integration.md`](../guides/game-systems-integration.md)
 
 ---
@@ -1420,14 +1365,6 @@ Oversized maps return `422` validation error at parse time (`services/dialogue_p
 
 **Errors:** `404` document missing; `409` if `revision` in body ≠ stored revision.
 
-### POST `/documents/{document_id}/validate-flag-references`
-
-Validate flag references against `dialogueFlags` (Epic 9 — story 9.5, FR93).
-
-**Request Body (optional):** `ValidateFlagReferencesRequest` — `{ document? }`. If `document` omitted, reads from storage. Inline `document.nodes` capped at **5000** nodes.
-
-**Response:** `ValidateFlagReferencesResponse` — `{ valid, summary, used_flag_count, errors[], warnings[] }`
-
 ---
 
 ## Game Systems Integration (`/api/v1/mechanics/systems`)
@@ -1473,12 +1410,6 @@ Façade de lecture compatible, protégée par la même autorité owner/admin.
 
 **Response:** Dialogue file content
 
-### DELETE `/unity-dialogues/{filename}`
-Façade de suppression compatible déléguée au service canonique (document,
-révisions, layout, séquence et index).
-
-**Response:** `204 No Content`
-
 Les anciennes écritures sans révision (`graph/save-and-write`, export et
 expansion persistée) peuvent créer un nouveau document indexé mais répondent
 `409 canonical_revision_required` si le fichier existe déjà. Toute mise à jour
@@ -1521,7 +1452,6 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/load` | Load graph into editor session |
-| POST | `/save` | Save graph |
 | POST | `/save-and-write` | Save and write Unity file |
 | POST | `/preview-export` | Preview graph export without disk write (FR53) |
 
@@ -1562,7 +1492,6 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | GET | `/prompt` | Prompt payload for node generation context |
 | POST | `/nodes/{node_id}/accept` | Accept pending generated node |
 | POST | `/nodes/{node_id}/reject` | Reject / remove |
-| POST | `/nodes/{node_id}/regenerate` | Regenerate node |
 
 **OpenAPI:** `/api/docs` and `/api/redoc` list full request/response models (`api/schemas/graph.py`, `api/schemas/dialogue_quality.py`).
 

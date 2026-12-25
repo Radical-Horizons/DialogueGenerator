@@ -81,40 +81,6 @@ async def get_narrative_guides(
         )
 
 
-@router.get(
-    "/rules",
-    response_model=dict,
-    status_code=status.HTTP_200_OK
-)
-async def get_extracted_rules(
-    guides_service: Annotated[NarrativeGuidesService, Depends(get_narrative_guides_service)] = None,
-    request_id: Annotated[str, Depends(get_request_id)] = None
-) -> dict:
-    """Récupère uniquement les règles extraites des guides.
-    
-    Args:
-        guides_service: Service des guides narratifs injecté.
-        request_id: ID de la requête.
-    
-    Returns:
-        Dictionnaire avec les règles extraites par catégorie (ton, structure, interdits, principes).
-    """
-    try:
-        guides = guides_service.load_guides()
-        rules = guides_service.extract_rules(guides)
-        
-        logger.info(f"Règles extraites récupérées (request_id: {request_id})")
-        
-        return rules
-    except Exception as e:
-        logger.exception(f"Erreur lors de l'extraction des règles (request_id: {request_id}): {e}")
-        raise InternalServerException(
-            message="Erreur lors de l'extraction des règles",
-            details={"error": str(e)},
-            request_id=request_id
-        )
-
-
 @router.post(
     "/sync",
     response_model=NarrativeGuidesSyncResponse,

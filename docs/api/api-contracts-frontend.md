@@ -37,9 +37,7 @@ Context/GDD data API calls:
 - `getCommunities()`: List communities
 - `getCommunity(name)`: Get specific community
 - `getRegions()`: List regions
-- `getSubLocations()`: List sub-locations
-- `getLinkedElements(request)`: Get linked elements
-- `buildContext(request)`: Build context summary
+- `getSceneSubLocations(regionName)`: List the sub-locations of a scene region
 
 ### `dialogues.ts`
 Dialogue generation API calls:

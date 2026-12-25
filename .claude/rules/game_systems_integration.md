@@ -4,7 +4,7 @@ paths:
   - "services/game_systems_*.py"
   - "frontend/src/utils/skillChecks.ts"
   - "frontend/src/utils/effortPreview.ts"
-  - "frontend/src/utils/reputationFr94.ts"
+  - "frontend/src/utils/visibilityConditions.ts"
   - "frontend/src/utils/socialDiagnostics.ts"
   - "frontend/src/components/**/GameSystemsIntegrationPanel.tsx"
 ---

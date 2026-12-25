@@ -5,7 +5,6 @@ from services.repositories.sqlite.ai_conversations_repository import (
     AIConversationMessageEntry,
     AIConversationsRepository,
 )
-from services.repositories.sqlite.app_settings_repository import AppSettingsRepository
 from services.repositories.sqlite.audit_logs_repository import (
     AuditLogEntry,
     AuditLogListResult,
@@ -38,7 +37,6 @@ __all__ = [
     "AIConversationEntry",
     "AIConversationMessageEntry",
     "AIConversationsRepository",
-    "AppSettingsRepository",
     "AuditLogEntry",
     "AuditLogListResult",
     "AuditLogsRepository",

@@ -132,7 +132,11 @@ def test_dialogue_round_trip_preserves_identifier_and_text(
     )
     assert ranged.status_code == 200, ranged.text
     assert ranged.json()["dialogue_ids"] == [document_id]
-    collection = client.get(f"/api/v1/collections/{collection_id}").json()
+    [collection] = [
+        entry
+        for entry in client.get("/api/v1/collections").json()
+        if entry["id"] == collection_id
+    ]
     assert collection["name"] == "Typographie — « test »"
     assert collection["icon"] == "⚔️"
 

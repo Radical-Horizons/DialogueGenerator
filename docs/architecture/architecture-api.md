@@ -71,9 +71,9 @@ The backend follows a **layered architecture** with clear separation of concerns
 **Authentication** (`api/routers/auth.py`):
 - Login, refresh, logout, user info
 
-**Context** (`api/routers/context.py`):
+**Context** (`api/routers/context_*.py`):
 - GDD element access (characters, locations, items, etc.)
-- Context building and linked elements
+- Fiche search, suggestions, selection rules and token estimates
 
 **Dialogues** (`api/routers/dialogues.py`):
 - Token estimation
@@ -81,7 +81,7 @@ The backend follows a **layered architecture** with clear separation of concerns
 - Unity dialogue generation
 - Dialogue export
 
-**Graph** (`api/routers/graph.py`):
+**Graph** (`api/routers/graph_*.py`):
 - Graph validation, layout, export/import, save
 
 **Configuration** (`api/routers/config.py`):

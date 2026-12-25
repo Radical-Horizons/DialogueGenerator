@@ -520,8 +520,8 @@ async def test_full_conversation_blocks_before_llm(
 
 
 @pytest.mark.asyncio
-async def test_revoked_access_blocks_read_and_message_but_not_delete(harness: Harness) -> None:
-    """Accès retiré après création : lecture et message refusés, liste filtrée, suppression permise."""
+async def test_revoked_access_blocks_read_and_message(harness: Harness) -> None:
+    """Accès retiré après création : lecture et message refusés, liste filtrée."""
     conversation = harness.service.create(WRITER_A, _subject())
     harness.access.readers.clear()
 
@@ -533,7 +533,6 @@ async def test_revoked_access_blocks_read_and_message_but_not_delete(harness: Ha
         )
     assert harness.clients == []
     assert harness.service.list_for_user(WRITER_A) == []
-    harness.service.delete(conversation.id, WRITER_A)
 
 
 @pytest.mark.asyncio
@@ -548,8 +547,6 @@ async def test_conversation_is_private_to_owner(harness: Harness) -> None:
         await harness.service.post_message(
             conversation.id, WRITER_B, "?", billable_user_id="writer-b", request_id="req-1"
         )
-    with pytest.raises(AIConversationNotFoundError):
-        harness.service.delete(conversation.id, WRITER_B)
     assert harness.service.list_for_user(WRITER_B) == []
 
 

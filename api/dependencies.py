@@ -20,7 +20,6 @@ from services.configuration_service import ConfigurationService
 # InteractionService supprimé - système obsolète
 from services.dialogue_generation_service import DialogueGenerationService
 from services.batch_validation_service import BatchValidationService
-from services.linked_selector import LinkedSelectorService
 # FileInteractionRepository supprimé - système obsolète
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
 from services.llm_usage_service import LLMUsageService
@@ -39,12 +38,10 @@ from api.services.batch_node_generation_job_manager import BatchNodeGenerationJo
 from api.services.scene_lot_job_manager import SceneLotJobManager
 from services.batch_node_generation_service import BatchNodeGenerationService
 from services.trait_catalog_service import TraitCatalogService
-from services.preset_service import PresetService
 from services.template_service import TemplateService
 from services.template_ab_testing_service import TemplateABTestingService
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
 from services.repositories.sqlite import (
-    AppSettingsRepository,
     DatabaseConnection,
     DialoguesIndexRepository,
     UserRepository,
@@ -53,7 +50,6 @@ from services.repositories.sqlite import (
 from services.document_persistence_service import DocumentPersistenceService
 from services.scene_backup_service import SceneBackupService
 from services.dialogue_sharing_service import DialogueSharingService
-from services.template_access_service import TemplateAccessService
 from services.owned_item_access import OwnedItemAccessService
 from services.author_profile_service import AuthorProfileService
 from services.template_suggestion_service import TemplateSuggestionService
@@ -116,11 +112,6 @@ def get_user_settings_repository(request: Request) -> UserSettingsRepository:
     return get_service_container(request).get_user_settings_repository()
 
 
-def get_app_settings_repository(request: Request) -> AppSettingsRepository:
-    """Retourne le repository des réglages applicatifs du container."""
-    return get_service_container(request).get_app_settings_repository()
-
-
 def get_dialogues_index_repository(request: Request) -> DialoguesIndexRepository:
     """Retourne le repository d'index des dialogues du container."""
     return get_service_container(request).get_dialogues_index_repository()
@@ -139,11 +130,6 @@ def get_scene_backup_service(request: Request) -> SceneBackupService:
 def get_dialogue_sharing_service(request: Request) -> DialogueSharingService:
     """Retourne le service de partage co-édition des dialogues."""
     return get_service_container(request).get_dialogue_sharing_service()
-
-
-def get_template_access_service(request: Request) -> TemplateAccessService:
-    """Retourne le service d'accès aux templates (propriété + statut)."""
-    return get_service_container(request).get_template_access_service()
 
 
 def get_item_access_service(request: Request) -> OwnedItemAccessService:
@@ -344,21 +330,6 @@ def get_dialogue_generation_service(
     """
     container = get_service_container(request)
     return container.get_dialogue_generation_service()
-
-
-def get_linked_selector_service(request: Request) -> LinkedSelectorService:
-    """Retourne le service de sélection d'éléments liés.
-    
-    Utilise le ServiceContainer depuis app.state (système unifié).
-    
-    Args:
-        request: La requête HTTP (injecté automatiquement par FastAPI).
-        
-    Returns:
-        Instance de LinkedSelectorService.
-    """
-    container = get_service_container(request)
-    return container.get_linked_selector_service()
 
 
 def get_cost_budget_repository() -> FileCostBudgetRepository:
@@ -663,24 +634,6 @@ def get_trait_catalog_service(request: Request) -> TraitCatalogService:
     """
     container = get_service_container(request)
     return container.get_trait_catalog_service()
-
-
-def get_preset_service(request: Request) -> PresetService:
-    """Retourne le service de gestion des presets.
-    
-    Utilise le ServiceContainer depuis app.state (système unifié).
-    
-    Args:
-        request: La requête HTTP (injecté automatiquement par FastAPI).
-        
-    Returns:
-        Instance de PresetService.
-        
-    Raises:
-        RuntimeError: Si le ServiceContainer n'est pas initialisé dans app.state.
-    """
-    container = get_service_container(request)
-    return container.get_preset_service()
 
 
 def get_template_service(request: Request) -> TemplateService:

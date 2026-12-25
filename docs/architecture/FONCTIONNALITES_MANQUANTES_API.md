@@ -22,7 +22,7 @@ L'API REST couvre les fonctionnalités principales. La plupart des fonctionnalit
 | FR90 Conditions visibilité | Livré | `visibilityConditions` structurées |
 | FR91 Effets choix | Livré | `choiceEffects` |
 | FR92 Preview scénario flags/réputation | Livré | `POST /documents/{id}/preview` |
-| FR93 Validation références flags | Livré | `validate-flag-references`, graph validate |
+| FR93 Validation références flags | Livré | `POST /unity-dialogues/graph/validate` (champ `document`) |
 | FR94 Stats systèmes de jeu | Livré | `game_systems_*`, panneau intégration, preview stats |
 
 **Reste à faire (FR94) :** connexion runtime Unity live (`runtime_source.status = connected`) — non implémentée ; preview reste simulée.
@@ -60,58 +60,14 @@ GET /api/v1/context/communities/{name}    # Détails d'une communauté
 ## 2. Linked Selector (Éléments liés)
 
 ### Suggestion automatique d'éléments liés
-- **Ancienne UI** : 
-  - Bouton "Lier Éléments Connexes" (`ui/generation_panel/handlers.py:4-30`)
-  - Service `LinkedSelectorService` qui suggère automatiquement des éléments liés (`services/linked_selector.py`)
-  - Utilise `ContextBuilder.get_linked_elements()` pour trouver les relations
-- **API REST** : ✅ Implémenté - `POST /api/v1/context/linked-elements`
-- **Impact** : Fonctionnalité disponible via l'API
-
-**Endpoint nécessaire** :
-```
-POST /api/v1/context/linked-elements      # Suggère des éléments liés
-Body: {
-  "character_a": "string (optional)",
-  "character_b": "string (optional)",
-  "scene_region": "string (optional)",
-  "sub_location": "string (optional)"
-}
-Response: {
-  "linked_elements": {
-    "characters": ["..."],
-    "locations": ["..."],
-    "items": ["..."],
-    "species": ["..."],
-    "communities": ["..."],
-    "quests": ["..."]
-  }
-}
-```
-
-**Services existants à réutiliser** :
-- `services.linked_selector.LinkedSelectorService.get_elements_to_select()`
-- `context_builder.ContextBuilder.get_linked_elements()`
+- **API REST** : ✅ Implémenté - `POST /api/v1/context/suggestions` (relations du GDD par `ContextBuilder.get_linked_elements()`, filtrées par les règles de contexte)
 
 ---
 
 ## 3. Régions et sous-lieux
 
 ### Hiérarchie des lieux
-- **Ancienne UI** : 
-  - Sélection de région avec mise à jour dynamique des sous-lieux (`ui/generation_panel/scene_selection_widget.py:117-154`)
-  - Méthodes `ContextBuilder.get_regions()` et `ContextBuilder.get_sub_locations(region_name)`
-- **API REST** : ✅ Implémenté - `GET /api/v1/context/locations/regions`, `GET /api/v1/context/locations/regions/{name}/sub-locations`
-- **Impact** : Fonctionnalité disponible via l'API
-
-**Endpoints nécessaires** :
-```
-GET /api/v1/context/locations/regions              # Liste toutes les régions
-GET /api/v1/context/locations/regions/{name}/sub-locations  # Sous-lieux d'une région
-```
-
-**Services existants à réutiliser** :
-- `context_builder.ContextBuilder.get_regions()`
-- `context_builder.ContextBuilder.get_sub_locations(region_name)`
+- **API REST** : ✅ Implémenté - `GET /api/v1/context/locations/scene/regions`, `GET /api/v1/context/locations/scene/sub-locations/{name}`
 
 ---
 

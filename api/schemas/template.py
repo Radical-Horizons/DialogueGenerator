@@ -315,15 +315,6 @@ class TemplateSuggestionItem(BaseModel):
     addedAt: Optional[datetime] = None
 
 
-class TemplateSuggestionUsedRequest(BaseModel):
-    """Incrément du compteur perso après un Charger réussi."""
-
-    source: Literal["custom", "prebuilt", "marketplace"]
-    id: str = Field(..., min_length=1)
-    sceneType: str = Field(default="", description="Type de scène au moment du Charger")
-    characters: List[str] = Field(default_factory=list)
-
-
 class TemplateVersionSummary(BaseModel):
     """Snapshot d'historique (timeline éditeur)."""
 
@@ -331,11 +322,3 @@ class TemplateVersionSummary(BaseModel):
     at: str
     name: str
     instructionsPreview: str
-
-
-class TemplateSuggestionUsedResponse(BaseModel):
-    """Nouvelle valeur du compteur perso."""
-
-    source: str
-    id: str
-    useCount: int

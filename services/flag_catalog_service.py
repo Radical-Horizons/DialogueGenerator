@@ -341,38 +341,6 @@ class FlagCatalogService:
         self._flags = None
         logger.info(f"Flag {'mis à jour' if existing_index is not None else 'créé'}: {definition['id']}")
     
-    def toggle_favorite(self, flag_id: str, is_favorite: bool) -> None:
-        """Active/désactive le statut favori d'un flag.
-        
-        Args:
-            flag_id: ID du flag.
-            is_favorite: True pour marquer comme favori, False sinon.
-            
-        Raises:
-            ValueError: Si le flag n'existe pas.
-        """
-        flags = self.load_definitions()
-        
-        # Trouver le flag
-        flag = None
-        for f in flags:
-            if f["id"] == flag_id:
-                flag = f
-                break
-        
-        if flag is None:
-            raise ValueError(f"Flag introuvable: {flag_id}")
-        
-        # Mettre à jour le statut favori
-        flag["isFavorite"] = is_favorite
-        
-        # Écrire le CSV
-        self._write_csv(flags)
-        
-        # Invalider le cache
-        self._flags = None
-        logger.info(f"Flag {flag_id} marqué comme {'favori' if is_favorite else 'non-favori'}")
-    
     def _write_csv(self, flags: List[Dict[str, Any]]) -> None:
         """Écrit le CSV de manière atomique (Windows-safe).
         

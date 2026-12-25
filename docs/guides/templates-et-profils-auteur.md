@@ -60,7 +60,7 @@ Deux champs, à ne pas confondre — c'est la confusion qui a coûté le plus ch
 | Valeur | Sens | Quand |
 |---|---|---|
 | `shared` | Visible de l'équipe | **Défaut.** Le cas courant. |
-| `private` | Visible du seul propriétaire | Brouillon. Une copie démarre toujours ainsi. |
+| `private` | Visible du seul propriétaire | Brouillon. |
 
 **Qui voit peut modifier.** Un `private` n'est lisible que par son auteur, donc lui seul
 l'écrit ; un `shared` est lu par toute l'équipe, donc elle l'édite. `can_write` vaut
@@ -100,7 +100,6 @@ admin compris — et s'accumulait dans la liste de tout le monde.
 `services/owned_item_access.py` (`OwnedItemAccessService`) porte `relation()`, `can_read()`,
 `can_write()`, `can_change_visibility()`, `list_visible()`. Il fonctionne sur un `Protocol`
 (`id` / `ownerId` / `visibility`), donc il sert **les deux objets**.
-`TemplateAccessService` n'ajoute que `copy_template`.
 
 **Ne pas écrire un second `can_read`.** Ce dépôt a déjà payé deux fois le prix d'un même concept
 implémenté deux fois.
@@ -130,9 +129,7 @@ Détail, obligations et pièges : `.claude/rules/guest_first_auth.md`.
 | GET | `/api/v1/templates/{id}/validate` | Références GDD obsolètes ; ne mute rien |
 | GET | `/api/v1/templates/{id}/versions` | Historique : une version par séance d'écriture (10 min, `VERSION_COALESCE_SECONDS`), dix gardées ; une restauration s'archive toujours |
 | POST | `/api/v1/templates/{id}/versions/{vid}/restore` | `[compte]` |
-| POST | `/api/v1/templates/{id}/copy` | `[compte]` — sans appelant frontend |
 | POST | `/api/v1/templates/suggestions` | **Lecture** malgré le verbe : renvoie un classement |
-| POST | `/api/v1/templates/suggestions/used` | `[compte]` — incrémente un compteur persisté |
 | GET · POST | `/api/v1/templates/ab-test` | `[compte]` en POST : dépense du budget LLM |
 | GET | `/api/v1/templates/ab-test/{id}` | |
 | PATCH | `/api/v1/templates/ab-test/{id}/feedback` | `[compte]` |

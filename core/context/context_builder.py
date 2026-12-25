@@ -904,21 +904,6 @@ class ContextBuilder:
             return []
         return self._gdd_data_accessor.get_regions()
 
-    def get_sub_locations(self, region_name: str) -> list[str]:
-        """Récupère les sous-lieux d'une région."""
-        # Lazy-load GDD files if not already loaded
-        if self._gdd_data_accessor is None:
-            logger.warning("GDD data accessor not initialized, attempting to load GDD files...")
-            try:
-                self.load_gdd_files()
-            except Exception as e:
-                logger.error(f"Failed to load GDD files: {e}", exc_info=True)
-                return []
-        
-        if self._gdd_data_accessor is None:
-            return []
-        return self._gdd_data_accessor.get_sub_locations(region_name)
-
     def get_scene_region_names(self) -> list[str]:
         """Noms pour le sélecteur région (Scène principale)."""
         if self._gdd_data_accessor is None:

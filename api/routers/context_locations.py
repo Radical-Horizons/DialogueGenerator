@@ -154,48 +154,6 @@ def get_scene_sub_locations(
 
 
 @router.get(
-    "/locations/regions/{name}/sub-locations",
-    response_model=SubLocationListResponse,
-    status_code=status.HTTP_200_OK
-)
-def get_sub_locations(
-    name: str,
-    request: Request,
-    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> SubLocationListResponse:
-    """Récupère les noms du champ ``Contient`` pour une fiche lieu.
-    
-    Args:
-        name: Nom de la fiche lieu.
-        request: La requête HTTP.
-        context_builder: ContextBuilder injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Liste des sous-lieux de la région.
-        
-    Raises:
-        NotFoundException: Si la région n'existe pas.
-    """
-    region_details = context_builder.get_location_details_by_name(name)
-    if region_details is None:
-        raise NotFoundException(
-            resource_type="Lieu",
-            resource_id=name,
-            request_id=request_id
-        )
-
-    sub_locations = context_builder.get_sub_locations(name)
-    
-    return SubLocationListResponse(
-        sub_locations=sub_locations,
-        total=len(sub_locations),
-        region_name=name
-    )
-
-
-@router.get(
     "/locations/{name}",
     response_model=LocationResponse,
     status_code=status.HTTP_200_OK

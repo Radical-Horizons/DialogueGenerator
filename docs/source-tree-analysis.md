@@ -85,9 +85,9 @@ DialogueGenerator/
 ### `api/routers/`
 **Purpose**: REST API endpoint handlers
 - `auth.py`: Authentication endpoints (login, refresh, logout)
-- `context.py`: GDD context endpoints (characters, locations, items, etc.)
+- `context_*.py`: GDD context endpoints (characters, locations, items, etc.)
 - `dialogues.py`: Dialogue generation endpoints
-- `graph.py`: Graph editor endpoints
+- `graph_*.py`: Graph editor endpoints
 - `config.py`: Configuration endpoints
 - `vocabulary.py`: Vocabulary endpoints
 - `narrative_guides.py`: Narrative guides endpoints
@@ -175,7 +175,7 @@ DialogueGenerator/
 - `errors.ts`: Error types
 
 ### `frontend/src/utils/` (FR94 evaluators)
-- `skillChecks.ts`, `effortPreview.ts`, `reputationFr94.ts`, `socialDiagnostics.ts`, `previewSimulationLimits.ts`: Mirror backend `services/game_systems_*.py`
+- `skillChecks.ts`, `effortPreview.ts`, `visibilityConditions.ts`, `socialDiagnostics.ts`, `previewSimulationLimits.ts`: Mirror backend `services/game_systems_*.py`
 
 ### `frontend/src/components/graph/systems/`
 - `GameSystemsIntegrationPanel.tsx`: FR94 catalogue side panel

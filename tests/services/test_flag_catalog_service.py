@@ -193,37 +193,6 @@ def test_upsert_definition_invalid(temp_flag_csv: Path):
         service.upsert_definition(invalid_type_flag)
 
 
-def test_toggle_favorite(temp_flag_csv: Path):
-    """Test du toggle du statut favori."""
-    service = FlagCatalogService(csv_path=temp_flag_csv)
-    
-    # TEST_INT_FLAG est initialement non-favori
-    service.toggle_favorite("TEST_INT_FLAG", True)
-    
-    # Recharger et vérifier
-    service.reload()
-    flags = service.load_definitions()
-    flag = next((f for f in flags if f["id"] == "TEST_INT_FLAG"), None)
-    assert flag is not None
-    assert flag["isFavorite"] is True
-    
-    # Toggle à nouveau
-    service.toggle_favorite("TEST_INT_FLAG", False)
-    service.reload()
-    flags = service.load_definitions()
-    flag = next((f for f in flags if f["id"] == "TEST_INT_FLAG"), None)
-    assert flag is not None
-    assert flag["isFavorite"] is False
-
-
-def test_toggle_favorite_not_found(temp_flag_csv: Path):
-    """Test du toggle d'un flag inexistant."""
-    service = FlagCatalogService(csv_path=temp_flag_csv)
-    
-    with pytest.raises(ValueError, match="Flag introuvable"):
-        service.toggle_favorite("NON_EXISTENT_FLAG", True)
-
-
 def test_load_definitions_missing_file():
     """Test du chargement avec fichier manquant."""
     non_existent_path = Path("/tmp/non_existent_flag_catalog.csv")

@@ -104,39 +104,6 @@ class TestGetNarrativeGuides:
         assert "error" in data or "detail" in data
 
 
-class TestGetExtractedRules:
-    """Tests pour l'endpoint GET /api/narrative-guides/rules."""
-    
-    @patch('api.routers.narrative_guides.get_notion_cache')
-    def test_get_extracted_rules_success(self, mock_get_cache, client, mock_guides_service, mock_notion_cache):
-        """Test de récupération des règles extraites."""
-        mock_get_cache.return_value = mock_notion_cache
-        
-        response = client.get("/api/narrative-guides/rules")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "ton" in data
-        assert "structure" in data
-        assert "interdits" in data
-        assert "principes" in data
-        assert isinstance(data["ton"], list)
-        assert isinstance(data["structure"], list)
-    
-    @patch('api.routers.narrative_guides.get_notion_cache')
-    def test_get_extracted_rules_service_error(self, mock_get_cache, client, mock_guides_service, mock_notion_cache):
-        """Test avec erreur du service."""
-        mock_guides_service.load_guides.side_effect = Exception("Erreur de chargement")
-        mock_get_cache.return_value = mock_notion_cache
-        
-        response = client.get("/api/narrative-guides/rules")
-        
-        assert response.status_code == 500
-        data = response.json()
-        # L'API retourne "error" avec code, message, details
-        assert "error" in data or "detail" in data
-
-
 @pytest.mark.parametrize("url", ["/api/narrative-guides/sync", "/api/vocabulary/sync"])
 def test_sync_error_text_is_hidden_in_production(
     client: TestClient, mock_notion_import_service: MagicMock, monkeypatch: pytest.MonkeyPatch, url: str

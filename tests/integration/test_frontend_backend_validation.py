@@ -6,7 +6,6 @@ et que le frontend n'a plus besoin de dupliquer cette validation.
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from unittest.mock import patch, MagicMock
 
 from api.main import app
 from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueRequest
@@ -175,83 +174,6 @@ class TestBackendRejectsInvalidRequests:
         # Vérifier aussi dans details
         error_text = f"{message} {str(error_obj.get('details', {}))}"
         assert "personnage" in error_text.lower() or "character" in error_text.lower()
-
-
-class TestBackendValidationUnityDialogue:
-    """Tests pour vérifier que le backend valide le schéma Unity lors de l'export."""
-    
-    def test_backend_validates_unity_schema_on_export(self, client):
-        """TEST INTÉGRATION : Backend valide le schéma Unity lors de l'export.
-        
-        Le backend doit utiliser UnityJsonRenderer.validate_nodes() pour valider
-        avant d'exporter.
-        """
-        # GIVEN: JSON Unity invalide (id nœud hors schéma v1.2.0)
-        invalid_json = """[
-            {"id": "LEGACY_INVALID_SANS_PREFIXE", "line": "Test", "nextNode": "END"}
-        ]"""
-        
-        request_data = {
-            "json_content": invalid_json,
-            "title": "Test Dialogue"
-        }
-        
-        # WHEN: Tentative d'export
-        # Note: Nécessite le chemin Unity configuré, on mock le config_service
-        with patch('api.routers.dialogues.get_config_service') as mock_get_config:
-            mock_config = MagicMock()
-            mock_config.get_unity_dialogues_path.return_value = "/tmp/unity_dialogues"
-            mock_get_config.return_value = mock_config
-            
-            response = client.post("/api/v1/dialogues/unity/export", json=request_data)
-        
-        # THEN: Backend doit rejeter avec ValidationException (422)
-        assert response.status_code == 422
-        error_data = response.json()
-        assert "error" in error_data
-        
-        # Vérifier que les erreurs de validation Unity sont dans la réponse
-        error_obj = error_data["error"]
-        assert "message" in error_obj
-        assert "validation" in error_obj["message"].lower() or "schéma" in error_obj["message"].lower()
-        
-        # Vérifier que les détails contiennent les erreurs de validation
-        if "details" in error_obj:
-            details = error_obj["details"]
-            assert "validation_errors" in details or "schéma" in str(details).lower()
-    
-    def test_backend_validates_unity_references_on_export(self, client):
-        """TEST INTÉGRATION : Backend valide les références Unity lors de l'export.
-        
-        Le backend doit détecter les références invalides (targetNode pointant vers nœud inexistant).
-        """
-        # GIVEN: JSON Unity avec id nœud hors schéma
-        invalid_json = """[
-            {"id": "LEGACY_INVALID_SANS_PREFIXE", "line": "Test", "nextNode": "END"}
-        ]"""
-        
-        request_data = {
-            "json_content": invalid_json,
-            "title": "Test Dialogue"
-        }
-        
-        # WHEN: Tentative d'export
-        with patch('api.routers.dialogues.get_config_service') as mock_get_config:
-            mock_config = MagicMock()
-            mock_config.get_unity_dialogues_path.return_value = "/tmp/unity_dialogues"
-            mock_get_config.return_value = mock_config
-            
-            response = client.post("/api/v1/dialogues/unity/export", json=request_data)
-        
-        # THEN: Backend doit rejeter avec ValidationException (422)
-        assert response.status_code == 422
-        error_data = response.json()
-        assert "error" in error_data
-        
-        # Vérifier que le message mentionne la référence invalide (dans message ou details)
-        error_obj = error_data["error"]
-        error_text = f"{error_obj.get('message', '')} {str(error_obj.get('details', {}))}"
-        assert "id" in error_text.lower() or "schéma" in error_text.lower() or "LEGACY_INVALID_SANS_PREFIXE" in error_text
 
 
 class TestPydanticValidators:

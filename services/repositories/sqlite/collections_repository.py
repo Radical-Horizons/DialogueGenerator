@@ -175,18 +175,3 @@ class CollectionsRepository:
                 """,
                 [(collection_id, document_id) for document_id in document_ids],
             )
-
-    def remove_documents(self, collection_id: str, document_ids: list[str]) -> None:
-        """Retire des dialogues d'une collection."""
-        if not document_ids:
-            return
-        placeholders = ", ".join("?" for _ in document_ids)
-        with self._database.transaction(immediate=True) as connection:
-            connection.execute(
-                f"""
-                DELETE FROM collection_dialogues
-                WHERE collection_id = ?
-                  AND document_id IN ({placeholders})
-                """,
-                (collection_id, *document_ids),
-            )

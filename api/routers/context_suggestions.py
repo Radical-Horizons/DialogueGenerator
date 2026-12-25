@@ -1,12 +1,9 @@
-"""Router contexte GDD — éléments liés et suggestions de sélection.
-"""
+"""Router contexte GDD — suggestions de sélection."""
 import logging
 from typing import Annotated
 from fastapi import APIRouter, Depends, Request, status
 from api.routers.auth import get_current_user
 from api.schemas.context import (
-    LinkedElementsRequest,
-    LinkedElementsResponse,
     SuggestionsRequest,
     SuggestionsResponse,
     SuggestionItem,
@@ -14,65 +11,16 @@ from api.schemas.context import (
 from api.schemas.dialogue import ContextSelection
 from api.dependencies import (
     get_context_builder,
-    get_linked_selector_service,
     get_request_id,
     get_context_rule_service,
 )
 from api.exceptions import InternalServerException
 from core.context.context_builder import ContextBuilder
-from services.linked_selector import LinkedSelectorService
 from services.context_rule_service import ContextRuleService
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
-
-
-@router.post(
-    "/linked-elements",
-    response_model=LinkedElementsResponse,
-    status_code=status.HTTP_200_OK
-)
-async def get_linked_elements(
-    request_data: LinkedElementsRequest,
-    request: Request,
-    linked_selector: Annotated[LinkedSelectorService, Depends(get_linked_selector_service)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> LinkedElementsResponse:
-    """Suggère des éléments liés à partir de personnages et lieux.
-    
-    Args:
-        request_data: Données de la requête (personnages, lieux).
-        request: La requête HTTP.
-        linked_selector: LinkedSelectorService injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Liste des éléments liés à sélectionner.
-    """
-    try:
-        elements_to_select = linked_selector.get_elements_to_select(
-            character_a=request_data.character_a,
-            character_b=request_data.character_b,
-            scene_region=request_data.scene_region,
-            sub_location=request_data.sub_location
-        )
-        
-        # Convertir le set en liste pour la réponse JSON
-        linked_elements_list = list(elements_to_select)
-        
-        return LinkedElementsResponse(
-            linked_elements=linked_elements_list,
-            total=len(linked_elements_list)
-        )
-        
-    except Exception as e:
-        logger.exception(f"Erreur lors de la récupération des éléments liés (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de la récupération des éléments liés",
-            details={"error": str(e)},
-            request_id=request_id
-        )
 
 
 def _resolve_already_selected(already_selected: ContextSelection | None) -> dict[str, set[str]]:

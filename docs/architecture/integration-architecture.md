@@ -86,9 +86,6 @@ GET /api/v1/context/characters
 GET /api/v1/context/locations
 GET /api/v1/context/items
 ...
-POST /api/v1/context/build
-  Body: { context_selection, ... }
-  Response: { context_summary, ... }
 ```
 
 **Data Flow:**
@@ -97,9 +94,7 @@ POST /api/v1/context/build
 3. Backend returns element lists
 4. Frontend stores in Zustand stores
 5. User selects elements
-6. Frontend sends selection to `/context/build`
-7. Backend constructs context summary
-8. Backend returns formatted context
+6. The selection travels with each generation or estimate request; the backend builds the context there
 
 ### 3. Dialogue Generation Flow
 
@@ -146,11 +141,10 @@ PUT /api/v1/config
 
 **Frontend → Backend:**
 ```
-POST /api/v1/graph/validate
-POST /api/v1/graph/layout
-POST /api/v1/graph/export
-POST /api/v1/graph/import
-POST /api/v1/graph/save
+POST /api/v1/unity-dialogues/graph/validate
+POST /api/v1/unity-dialogues/graph/calculate-layout
+POST /api/v1/unity-dialogues/graph/preview-export
+POST /api/v1/unity-dialogues/graph/save-and-write
 ```
 
 **Graph Operations:**
@@ -352,7 +346,7 @@ Deterministic evaluation of dialogue conditions and affordances — **not** LLM-
 PlayView (vue Jouer)
         │  previewGameSystemsState (graphViewStore)
         ▼
-frontend/src/utils/{skillChecks,effortPreview,reputationFr94,previewSimulationLimits}.ts
+frontend/src/utils/{skillChecks,effortPreview,visibilityConditions,previewSimulationLimits}.ts
         │  postDocumentPreview (optional server round-trip)
         ▼
 POST /api/v1/documents/{id}/preview

@@ -32,14 +32,12 @@ from services.dialogue_generation_service import DialogueGenerationService
 from services.llm_usage_service import LLMUsageService
 from services.export_log_service import ExportLogService
 from services.unity_dialogue_generation_service import UnityDialogueGenerationService
-from services.linked_selector import LinkedSelectorService
 from services.notion_import_service import NotionImportService
 from services.context_rule_service import ContextRuleService
 from services.context_dropping_rules_service import ContextDroppingRulesService
 from services.repositories.sqlite.bootstrap import resolve_database_path
 from services.repositories.sqlite import (
     AIConversationsRepository,
-    AppSettingsRepository,
     AuditLogsRepository,
     CollectionsRepository,
     DatabaseConnection,
@@ -75,7 +73,6 @@ from services.dialogue_metadata_service import DialogueMetadataService
 from services.batch_validation_service import BatchValidationService
 from services.document_persistence_service import DocumentPersistenceService
 from services.dialogue_sharing_service import DialogueSharingService
-from services.template_access_service import TemplateAccessService
 from services.owned_item_access import OwnedItemAccessService
 from services.author_profile_service import AuthorProfileService
 from services.template_suggestion_service import TemplateSuggestionService
@@ -147,7 +144,6 @@ class ServiceContainer:
         self._graph_node_orchestrator: Optional["GraphNodeOrchestrator"] = None
         self._graph_prompt_context_factory: Optional["GraphPromptContextFactory"] = None
         self._dialogue_tree_expansion_service: Optional["DialogueTreeExpansionService"] = None
-        self._linked_selector_service: Optional[LinkedSelectorService] = None
         self._notion_import_service: Optional[NotionImportService] = None
         self._context_rule_service: Optional[ContextRuleService] = None
         self._cd_rules_service: Optional[ContextDroppingRulesService] = None
@@ -158,7 +154,6 @@ class ServiceContainer:
         self._database_connection: Optional[DatabaseConnection] = database_connection
         self._user_repository: Optional[UserRepository] = None
         self._user_settings_repository: Optional[UserSettingsRepository] = None
-        self._app_settings_repository: Optional[AppSettingsRepository] = None
         self._dialogues_index_repository: Optional[DialoguesIndexRepository] = None
         self._dialogue_shares_repository: Optional[DialogueSharesRepository] = None
         self._collections_repository: Optional[CollectionsRepository] = None
@@ -180,7 +175,7 @@ class ServiceContainer:
         self._document_persistence_service: Optional[DocumentPersistenceService] = None
         self._scene_backup_service: Optional[SceneBackupService] = None
         self._dialogue_sharing_service: Optional[DialogueSharingService] = None
-        self._template_access_service: Optional[TemplateAccessService] = None
+        self._item_access_service: Optional[OwnedItemAccessService] = None
         self._author_profile_service: Optional[AuthorProfileService] = None
         self._template_suggestion_usage_repository: Optional[
             TemplateSuggestionUsageRepository
@@ -223,16 +218,6 @@ class ServiceContainer:
                 )
                 logger.info("UserSettingsRepository initialisé dans le container.")
             return self._user_settings_repository
-
-    def get_app_settings_repository(self) -> AppSettingsRepository:
-        """Retourne le repository des réglages applicatifs partagé."""
-        with self._creation_lock:
-            if self._app_settings_repository is None:
-                self._app_settings_repository = AppSettingsRepository(
-                    self.get_database_connection()
-                )
-                logger.info("AppSettingsRepository initialisé dans le container.")
-            return self._app_settings_repository
 
     def get_dialogues_index_repository(self) -> DialoguesIndexRepository:
         """Retourne le repository d'index des dialogues partagé."""
@@ -492,19 +477,15 @@ class ServiceContainer:
                 logger.info("DialogueSharingService initialisé dans le container.")
             return self._dialogue_sharing_service
 
-    def get_template_access_service(self) -> TemplateAccessService:
-        """Retourne le service d'accès aux templates (propriété + statut)."""
+    def get_item_access_service(self) -> OwnedItemAccessService:
+        """Retourne le service d'accès aux objets possédés (templates, profils d'auteur)."""
         with self._creation_lock:
-            if self._template_access_service is None:
-                self._template_access_service = TemplateAccessService(
+            if self._item_access_service is None:
+                self._item_access_service = OwnedItemAccessService(
                     user_repository=self.get_user_repository(),
                 )
-                logger.info("TemplateAccessService initialisé dans le container.")
-            return self._template_access_service
-
-    def get_item_access_service(self) -> OwnedItemAccessService:
-        """Service d'accès générique — même instance que celui des templates."""
-        return self.get_template_access_service()
+                logger.info("OwnedItemAccessService initialisé dans le container.")
+            return self._item_access_service
 
     def get_author_profile_service(self) -> AuthorProfileService:
         """Retourne le service de persistance des profils d'auteur."""
@@ -534,7 +515,7 @@ class ServiceContainer:
             if self._template_suggestion_service is None:
                 self._template_suggestion_service = TemplateSuggestionService(
                     usage_repository=self.get_template_suggestion_usage_repository(),
-                    access_service=self.get_template_access_service(),
+                    access_service=self.get_item_access_service(),
                 )
                 logger.info("TemplateSuggestionService initialisé dans le container.")
             return self._template_suggestion_service
@@ -846,21 +827,6 @@ class ServiceContainer:
         return self._dialogue_tree_expansion_service
     
     @_created_once
-    def get_linked_selector_service(self) -> LinkedSelectorService:
-        """Retourne le service de sélection d'éléments liés.
-        
-        Returns:
-            Instance de LinkedSelectorService.
-        """
-        if self._linked_selector_service is None:
-            context_builder = self.get_context_builder()
-            self._linked_selector_service = LinkedSelectorService(
-                context_builder=context_builder
-            )
-            logger.info("LinkedSelectorService initialisé dans le container.")
-        return self._linked_selector_service
-    
-    @_created_once
     def get_notion_import_service(self) -> NotionImportService:
         """Retourne le service d'import Notion.
         
@@ -998,7 +964,6 @@ class ServiceContainer:
             self._database_connection = None
             self._user_repository = None
             self._user_settings_repository = None
-            self._app_settings_repository = None
             self._dialogues_index_repository = None
             self._dialogue_shares_repository = None
             self._collections_repository = None
@@ -1018,7 +983,7 @@ class ServiceContainer:
             self._document_persistence_service = None
             self._scene_backup_service = None
             self._dialogue_sharing_service = None
-            self._template_access_service = None
+            self._item_access_service = None
             self._auth_service = None
     
     def reset(self) -> None:
@@ -1042,7 +1007,6 @@ class ServiceContainer:
         self._unity_generation_service = None
         self._graph_node_orchestrator = None
         self._dialogue_tree_expansion_service = None
-        self._linked_selector_service = None
         self._notion_import_service = None
         self._context_rule_service = None
         self._cd_rules_service = None

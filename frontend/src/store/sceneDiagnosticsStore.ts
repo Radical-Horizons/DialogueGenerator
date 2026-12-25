@@ -52,12 +52,6 @@ export const useSceneDiagnosticsStore = create<SceneDiagnosticsState>()((set) =>
 
 export const choiceDiagnosticKey = (nodeId: string, choiceKey: string) => `${nodeId}|${choiceKey}`
 
-/** Erreur à marquer sur une réponse, ou `null`. */
-export const selectChoiceDiagnostic =
-  (nodeId: string, choiceKey: string) =>
-  (state: SceneDiagnosticsState): SceneDiagnostic | null =>
-    state.byChoice.get(choiceDiagnosticKey(nodeId, choiceKey)) ?? null
-
 /** Erreur à marquer sur la réplique elle-même, ou `null`. */
 export const selectNodeDiagnostic =
   (nodeId: string) =>

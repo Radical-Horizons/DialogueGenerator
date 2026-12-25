@@ -175,13 +175,6 @@ class TestGDDDataAccessor:
         assert len(regions) == 1
         assert "Forêt Sombre" in regions
     
-    def test_get_sub_locations(self, accessor):
-        """Test de récupération des sous-lieux."""
-        sub_locs = accessor.get_sub_locations("Forêt Sombre")
-        assert len(sub_locs) == 2
-        assert "Clairière" in sub_locs
-        assert "Ruines Antiques" in sub_locs
-    
     def test_get_linked_elements(self, accessor):
         """Test de récupération des éléments liés."""
         linked = accessor.get_linked_elements(character_name="Character 1")

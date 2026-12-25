@@ -49,7 +49,6 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
         # État des fiches déjà choisies : aucune recherche lancée.
         ("POST", "/api/v1/context/select-context/status"),
         ("POST", "/api/v1/documents/{document_id}/preview"),
-        ("POST", "/api/v1/documents/{document_id}/validate-flag-references"),
         ("POST", "/api/v1/dialogues/{document_id}/validate-schema"),
         ("POST", "/api/v1/dialogues/batch-preview-export"),
         ("POST", "/api/v1/dialogues/batch-download"),
