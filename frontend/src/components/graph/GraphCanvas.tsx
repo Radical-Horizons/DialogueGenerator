@@ -25,7 +25,6 @@ import { UnreachedFrameNode } from './nodes/UnreachedFrameNode'
 import { TextCardCanvasEffects } from './textCardCanvas'
 import { enterTextCard } from './enterTextCard'
 import { useCardKeyboard } from './useCardKeyboard'
-import { openCardWriteSlot } from '../scene/slot/slotModel'
 import { responseLinkOfEdge, unlinkResponse } from '../scene/links/responseLink'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
@@ -45,9 +44,7 @@ import {
   cardIdOf,
   GUTTER_EDGE_TYPE,
   gutterEnds,
-  isOutcomeWritten,
   toGutterEdges,
-  withoutAbsentOutcomes,
   type GutterEnd,
 } from '../../utils/textCardGraph'
 import { useTextCardGraph } from '../../hooks/useTextCardGraph'
@@ -57,6 +54,7 @@ import { OutcomePickerModal } from './OutcomePickerModal'
 import { NodeContextMenu } from './NodeContextMenu'
 import { PaneContextMenu } from './PaneContextMenu'
 import { DropChoiceModal } from './DropChoiceModal'
+import { useChoiceDrop } from './useChoiceDrop'
 import { SceneCanvasChrome } from './SceneCanvasChrome'
 import { CanvasViewFraming } from './CanvasViewFraming'
 import { useGraphStore } from '../../store/graphStore'
@@ -71,14 +69,9 @@ import {
   EDGE_STROKE_WIDTH,
   highlightSelectedOutgoingEdges,
   markSelectedEdge,
-  stableChoiceEdgeId,
-  TEST_RESULT_EDGE_CONFIG,
   toRestingCanvasEdge,
   type TestOutcomeHandle,
 } from '../../utils/graphEdgeBuilders'
-import { outcomePortId, parseChoicePort } from '../../utils/choiceHandleIndex'
-import { choiceHasNonemptyTest, isOpenTarget, type SlotChoice } from '../../utils/graphChoiceLabels'
-import { choiceKeyOf } from '../../utils/stableChoiceId'
 import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
 import {
   useCoarsePointerMatch,
@@ -95,18 +88,6 @@ import {
   unreachedFrameNodes,
 } from '../../utils/unreachedGroups'
 import { ZOOM_TIER_LABELS } from '../../utils/zoomTiers'
-
-const choicesOfNode = (nodeId: string): SlotChoice[] =>
-  (useGraphStore.getState().nodes.find((node) => node.id === nodeId)?.data?.choices ?? []) as SlotChoice[]
-
-/** Réponse telle que sa carte la montre : une issue vers une carte disparue y est vide. */
-function shownChoice(nodeId: string, choiceIndex: number): SlotChoice | undefined {
-  const { nodes } = useGraphStore.getState()
-  const node = nodes.find((candidate) => candidate.id === nodeId)
-  if (!node) return undefined
-  const shown = withoutAbsentOutcomes(node, new Set(nodes.map((candidate) => candidate.id)))
-  return (shown.data?.choices as SlotChoice[] | undefined)?.[choiceIndex]
-}
 
 const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 120, zoom: 1 }
 
@@ -138,9 +119,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     createEmptyNode,
     addNode,
     applyAutoLayout,
-    connectNodes,
-    linkTestOutcome,
-    disconnectNodes,
     isGenerating,
   } = useGraphStore(
     useShallow((s) => ({
@@ -156,9 +134,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       createEmptyNode: s.createEmptyNode,
       addNode: s.addNode,
       applyAutoLayout: s.applyAutoLayout,
-      connectNodes: s.connectNodes,
-      linkTestOutcome: s.linkTestOutcome,
-      disconnectNodes: s.disconnectNodes,
       isGenerating: s.isGenerating,
     }))
   )
@@ -226,18 +201,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const suppressNextPaneClickRef = useRef(false)
   const coarsePointer = useCoarsePointerMatch()
 
-  const [dropChoiceMenu, setDropChoiceMenu] = useState<{
-    sourceNodeId: string
-    sourceHandleId: string
-    position: { x: number; y: number }
-  } | null>(null)
-  /** Lien tiré d'une réponse testée entière : sa cible attend que l'auteur dise quelle issue. */
-  const [outcomeRequest, setOutcomeRequest] = useState<{
-    sourceNodeId: string
-    choiceIndex: number
-    target: { nodeId: string } | { position: { x: number; y: number } }
-  } | null>(null)
-
   const fitViewRequestedAfterDimensionsRef = useRef(false)
   /** Fil des cartes choisi d'un clic, que Suppr ou Retour arrière délie. */
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null)
@@ -260,23 +223,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     }
   }, [])
 
-  const handleChoiceDropOnPane = useCallback(
-    (position: { x: number; y: number }, pending: { sourceNodeId: string; sourceHandleId: string }) => {
-      const port = parseChoicePort(pending.sourceNodeId, pending.sourceHandleId, useGraphStore.getState().nodes)
-      const choice = port && choicesOfNode(pending.sourceNodeId)[port.choiceIndex]
-      if (port && !port.outcome && choice && choiceHasNonemptyTest(choice)) {
-        setOutcomeRequest({ sourceNodeId: pending.sourceNodeId, choiceIndex: port.choiceIndex, target: { position } })
-        return
-      }
-      setDropChoiceMenu({ ...pending, position })
-    },
-    []
-  )
-  const handleOutcomeNeeded = useCallback(
-    (pending: { sourceNodeId: string; choiceIndex: number }, nodeId: string) =>
-      setOutcomeRequest({ ...pending, target: { nodeId } }),
-    []
-  )
+  const { onChoiceDropOnPane, onOutcomeNeeded, closeChoiceDrop, dropDialog, outcomeDialog } = useChoiceDrop(storeNodes)
 
   const getFlowPosition = useCallback((event: MouseEvent | TouchEvent) => {
     const clientX = 'changedTouches' in event ? event.changedTouches[0].clientX : event.clientX
@@ -297,81 +244,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     onNodeDragStop,
   } = useReactFlowHandlers(fitViewRequestedAfterDimensionsRef, {
     getFlowPosition,
-    onChoiceDropOnPane: handleChoiceDropOnPane,
-    onOutcomeNeeded: handleOutcomeNeeded,
+    onChoiceDropOnPane,
+    onOutcomeNeeded,
     flowContainerRef: ref,
   })
-
-  const dropPort = dropChoiceMenu
-    ? parseChoicePort(dropChoiceMenu.sourceNodeId, dropChoiceMenu.sourceHandleId, storeNodes)
-    : undefined
-  const choiceIndexFromDrop = dropPort?.choiceIndex
-  const dropOutcome = dropPort?.outcome
-  // Tirer d'un port d'issue n'écrit que cette issue (story 20.8 lot B) ; déjà écrite, rien à générer.
-  const dropOutcomeConfig = TEST_RESULT_EDGE_CONFIG.find(({ handleId }) => handleId === dropPort?.outcome)
-  const dropOutcomeOpen =
-    dropChoiceMenu && dropPort && dropOutcomeConfig
-      ? isOpenTarget(shownChoice(dropChoiceMenu.sourceNodeId, dropPort.choiceIndex)?.[dropOutcomeConfig.field])
-      : false
-  const requestedChoice = outcomeRequest
-    ? shownChoice(outcomeRequest.sourceNodeId, outcomeRequest.choiceIndex)
-    : undefined
-  const writtenOutcomes = TEST_RESULT_EDGE_CONFIG.filter(({ field }) =>
-    isOutcomeWritten(requestedChoice?.[field])
-  ).map(({ handleId }) => handleId)
-
-  const handleOutcomePicked = useCallback(
-    (outcome: TestOutcomeHandle) => {
-      if (!outcomeRequest) return
-      const { sourceNodeId, choiceIndex, target } = outcomeRequest
-      setOutcomeRequest(null)
-      if ('nodeId' in target) {
-        linkTestOutcome(sourceNodeId, choiceIndex, outcome, target.nodeId)
-        return
-      }
-      const choice = choicesOfNode(sourceNodeId)[choiceIndex] as { choiceId?: string } | undefined
-      if (!choice) return
-      setDropChoiceMenu({
-        sourceNodeId,
-        sourceHandleId: outcomePortId(choiceKeyOf(choice, choiceIndex), outcome),
-        position: target.position,
-      })
-    },
-    [outcomeRequest, linkTestOutcome]
-  )
-
-  const handleDropChoiceCreateEmpty = useCallback(() => {
-    if (!dropChoiceMenu || choiceIndexFromDrop === undefined) return
-    const state = useGraphStore.getState()
-    const sourceNode = state.nodes.find((n) => n.id === dropChoiceMenu.sourceNodeId)
-    const choices = (sourceNode?.data?.choices ?? []) as Array<{ targetNode?: string; choiceId?: string }>
-    const currentChoice = choices[choiceIndexFromDrop]
-    const stableId = currentChoice?.choiceId ?? `__idx_${choiceIndexFromDrop}`
-    const edgeId = stableChoiceEdgeId(dropChoiceMenu.sourceNodeId, stableId)
-    const node = createEmptyNode(dropChoiceMenu.position)
-    state.runAsSingleUndoStep(() => {
-      if (dropOutcome) {
-        addNode(node)
-        linkTestOutcome(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome, node.id)
-        return
-      }
-      if (currentChoice?.targetNode && currentChoice.targetNode !== 'END' && state.edges.some((e) => e.id === edgeId)) {
-        disconnectNodes(edgeId)
-      }
-      addNode(node)
-      connectNodes(dropChoiceMenu.sourceNodeId, node.id, choiceIndexFromDrop, 'choice', dropChoiceMenu.sourceHandleId)
-    })
-    enterTextCard(node.id, true)
-    setDropChoiceMenu(null)
-  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome, createEmptyNode, addNode, connectNodes, linkTestOutcome, disconnectNodes])
-
-  // Le port d'une réponse ouverte n'a pas de « À ÉCRIRE » au palier « écrire » (board `Graphe`) :
-  // ce menu est le geste qui y mène à l'emplacement (story 20.11 lot B).
-  const handleDropChoiceGenerate = useCallback(() => {
-    if (!dropChoiceMenu || choiceIndexFromDrop === undefined) return
-    setDropChoiceMenu(null)
-    openCardWriteSlot(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome ?? null)
-  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome])
 
   const openContextMenuAt = useCallback((nodeId: string, clientX: number, clientY: number) => {
     const { left, top } = clampContextMenuToViewport(clientX, clientY, 200, 220)
@@ -420,8 +296,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       if (e.key === 'Escape') {
         setMenu(null)
         setPaneMenu(null)
-        setDropChoiceMenu(null)
-        setOutcomeRequest(null)
+        closeChoiceDrop()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -435,8 +310,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       if (ref.current && !ref.current.contains(e.target as globalThis.Node)) {
         setMenu(null)
         setPaneMenu(null)
-        setDropChoiceMenu(null)
-        setOutcomeRequest(null)
+        closeChoiceDrop()
       }
     }
     document.addEventListener('mousedown', handleDown)
@@ -789,34 +663,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           onClose={() => setPaneMenu(null)}
         />
       )}
-      <DropChoiceModal
-        isOpen={dropChoiceMenu != null && choiceIndexFromDrop !== undefined}
-        onClose={() => setDropChoiceMenu(null)}
-        onCreateEmpty={handleDropChoiceCreateEmpty}
-        onGenerate={handleDropChoiceGenerate}
-        isGenerating={isGenerating}
-        link={
-          dropChoiceMenu
-            ? responseLinkOfEdge(
-                { source: dropChoiceMenu.sourceNodeId, sourceHandle: dropChoiceMenu.sourceHandleId },
-                storeNodes
-              )
-            : null
-        }
-        generateLabel={
-          dropOutcome === undefined
-            ? undefined
-            : dropOutcomeOpen
-              ? `Générer l’issue ${dropOutcomeConfig?.label ?? ''} (IA)…`
-              : null
-        }
-      />
-      <OutcomePickerModal
-        isOpen={outcomeRequest != null && requestedChoice !== undefined}
-        writtenOutcomes={writtenOutcomes}
-        onPick={handleOutcomePicked}
-        onClose={() => setOutcomeRequest(null)}
-      />
+      <DropChoiceModal {...dropDialog} isGenerating={isGenerating} />
+      <OutcomePickerModal {...outcomeDialog} />
     </div>
   )
 })
