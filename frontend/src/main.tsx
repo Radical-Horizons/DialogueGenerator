@@ -1,6 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
+// Ici et non avec le graphe, chargé plus tard : nos règles d'`index.css` doivent passer après les siennes.
+import 'reactflow/dist/style.css'
 import './fonts.css'
 import './index.css'
 import { publishTokens } from './theme/publishTokens'

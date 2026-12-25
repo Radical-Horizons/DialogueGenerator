@@ -88,6 +88,8 @@ describe('Route /scene', () => {
   it('`/fiches` monte l’écran des fiches du GDD (story 20.25, lot B)', async () => {
     window.history.pushState({}, '', '/fiches?cat=lieux')
     render(<App />)
+    // Écran différé : l'attente s'affiche le temps de le télécharger.
+    expect(screen.getByTestId('page-loading')).toBeInTheDocument()
     expect(await screen.findByText('gdd-fiches')).toBeInTheDocument()
     expect(screen.queryByText('scene-shell')).toBeNull()
   })

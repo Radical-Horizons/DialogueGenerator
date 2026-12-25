@@ -14,6 +14,7 @@ import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { PlayView } from '../components/scene/play/PlayView'
 import { SceneLotReview } from '../components/scene/lot/SceneLotReview'
 import { SceneShell } from '../components/scene/shell/SceneShell'
+import { preloadScene } from '../components/scene/shell/sceneParts'
 import { listUnityDialogues } from '../api/unityDialogues'
 import { useAuthStore } from '../store/authStore'
 import { useGraphViewStore } from '../store/graphViewStore'
@@ -293,6 +294,7 @@ const reviewScreen: Screen = {
 let viewport: ViewportMock | null = null
 const sceneShellScreen: Screen = {
   mount: async () => {
+    await preloadScene()
     viewport = mockViewportWidth(1440)
     vi.mocked(listUnityDialogues).mockResolvedValue({
       dialogues: [

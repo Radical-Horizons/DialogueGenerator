@@ -2,7 +2,7 @@
  * Enveloppe d'une scène (story 20.5, lot A) : matrice d'entrée de la spec.
  * Le graphe est remplacé par un témoin : c'est l'enveloppe qui est testée ici.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createPortal } from 'react-dom'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -26,6 +26,7 @@ import { usePlayStore } from '../../../store/playStore'
 import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHomeStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneShell } from './SceneShell'
+import { preloadScene, preloadSceneExtras } from './sceneParts'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { useAskStore } from '../../../store/askStore'
 import { openAsk } from '../discussion/openAsk'
@@ -163,6 +164,11 @@ function renderShell(entry: string) {
 const location = () => screen.getByTestId('location').textContent
 
 let viewport: ViewportMock
+
+// La première ouverture, morceaux non téléchargés, est jugée par `SceneShell.parts.test.tsx`.
+beforeAll(async () => {
+  await Promise.all([preloadScene(), preloadSceneExtras()])
+}, 120_000)
 
 // Le mode Focus vit en mémoire de session : chaque test part sans lui.
 beforeEach(() => useSceneFocusStore.setState({ active: false, block: null }))

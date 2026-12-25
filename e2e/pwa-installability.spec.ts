@@ -61,3 +61,28 @@ test.describe('PWA installability (prod build smoke)', () => {
     }
   })
 })
+
+// Service worker coupé : il répondrait à la place du serveur, et le morceau ne manquerait jamais.
+test.describe('morceau retiré par un déploiement', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('la page se recharge une fois, puis le dit ; « Réessayer » la recharge', async ({ page }) => {
+    let requests = 0
+    const missing = '**/assets/HelpPage-*.js'
+    await page.route(missing, (route) => {
+      requests += 1
+      return route.fulfill({ status: 404, contentType: 'text/html', body: 'introuvable' })
+    })
+    let loads = 0
+    page.on('load', () => (loads += 1))
+
+    await page.goto('/aide')
+    await expect(page.getByRole('alert').getByText("Cet écran n'a pas pu être chargé")).toBeVisible({ timeout: 30_000 })
+    expect({ loads, requests }).toEqual({ loads: 2, requests: 2 })
+
+    await page.unroute(missing)
+    await page.getByRole('button', { name: 'Réessayer' }).click()
+    await expect(page.getByTestId('help-page')).toBeVisible({ timeout: 30_000 })
+    expect(loads).toBe(3)
+  })
+})

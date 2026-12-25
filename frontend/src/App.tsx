@@ -1,29 +1,32 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MainLayout } from './components/layout/MainLayout'
 import { LoginForm } from './components/auth/LoginForm'
-import { UsageDashboard } from './components/usage/UsageDashboard'
 import { RootRedirect } from './components/scene/shell/RootRedirect'
 import { SceneShell } from './components/scene/shell/SceneShell'
+import { SceneLoading } from './components/scene/shell/SceneLoading'
 import { SCENE_HOME_HREF } from './components/scene/shell/legacyRoutes'
 import { buildSceneHref } from './components/scene/shell/sceneRoute'
-import { GddFichesPage } from './components/fiches/GddFichesPage'
-import { SettingsPage } from './components/settings/SettingsPage'
 import { SETTINGS_PATH } from './components/settings/settingsModel'
-import { ProfilesPage } from './components/profiles/ProfilesPage'
-import { HelpPage } from './components/help/HelpPage'
 import { HELP_PATH } from './components/help/helpModel'
 import { PROFILES_PATH } from './components/profiles/profilesModel'
-import { AdminPanel } from './components/admin/AdminPanel'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/shared'
 import { AppErrorBoundary } from './components/shared/AppErrorBoundary'
 import { NewVersionBanner } from './components/shared/NewVersionBanner'
 import { NewSceneShortcut } from './components/scene/shell/NewSceneShortcut'
+import { lazyPage } from './utils/lazyWithReload'
 import { initLogging } from './utils/logging'
 import { theme } from './theme'
 import './App.css'
+
+const UsageDashboard = lazyPage('usage', () => import('./components/usage/UsageDashboard').then((m) => m.UsageDashboard))
+const GddFichesPage = lazyPage('fiches', () => import('./components/fiches/GddFichesPage').then((m) => m.GddFichesPage))
+const SettingsPage = lazyPage('reglages', () => import('./components/settings/SettingsPage').then((m) => m.SettingsPage))
+const ProfilesPage = lazyPage('profils', () => import('./components/profiles/ProfilesPage').then((m) => m.ProfilesPage))
+const HelpPage = lazyPage('aide', () => import('./components/help/HelpPage').then((m) => m.HelpPage))
+const AdminPanel = lazyPage('administration', () => import('./components/admin/AdminPanel').then((m) => m.AdminPanel))
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading, initialize } = useAuthStore()
@@ -196,6 +199,15 @@ function AppRoutes() {
   )
 }
 
+/** Écran chargé par son adresse. D'un écran à l'autre, celui qu'on quitte reste affiché en attendant. */
+function PageLoading() {
+  return (
+    <div style={{ display: 'flex', height: '100vh', background: theme.background.primary, color: theme.text.default }}>
+      <SceneLoading testId="page-loading" />
+    </div>
+  )
+}
+
 const queryClient = new QueryClient()
 
 function App() {
@@ -213,7 +225,9 @@ function App() {
       <NewVersionBanner />
       <BrowserRouter>
         <AppErrorBoundary>
-          <AppRoutes />
+          <Suspense fallback={<PageLoading />}>
+            <AppRoutes />
+          </Suspense>
         </AppErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>

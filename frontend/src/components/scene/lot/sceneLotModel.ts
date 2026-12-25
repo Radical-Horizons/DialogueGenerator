@@ -14,6 +14,9 @@ import type {
 import { formatEuros } from '../shell/contextDrawerStyles'
 import { groupThousands, pad2, SCRIPT_OUTCOME_LABELS, type ScriptOutcome } from '../../../utils/scriptPath'
 
+/** Cible des `aria-controls` de la barre d'état et du Fil. */
+export const LOT_DRAWER_ID = 'lot'
+
 export const LOT_LABELS = {
   /** Entrées : Fil du Script, palette, aide des raccourcis. */
   entry: 'Générer en lot',

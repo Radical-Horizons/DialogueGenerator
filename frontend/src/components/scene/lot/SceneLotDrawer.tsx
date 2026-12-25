@@ -27,6 +27,7 @@ import {
   errorCount,
   formatLotEuros,
   interruptionReason,
+  LOT_DRAWER_ID,
   LOT_LABELS,
   lotParentRows,
   lotPhase,
@@ -42,7 +43,6 @@ import {
 } from './sceneLotModel'
 import { theme } from '../../../theme'
 
-export const LOT_DRAWER_ID = 'lot'
 const LOT_DRAWER_WIDTH = 380
 const SCOPES: SceneLotScope[] = ['choice', 'node', 'level', 'scene']
 

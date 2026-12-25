@@ -479,15 +479,3 @@ function RenameSummary({
     </div>
   )
 }
-
-/** Monté par la scène : la fenêtre n'existe que tant qu'elle est ouverte. */
-export function RenameMechanicHost({ allowed }: { allowed: boolean }) {
-  const open = useRenameMechanicStore((state) => state.open)
-  const setAllowed = useRenameMechanicStore((state) => state.setAllowed)
-  useEffect(() => {
-    setAllowed(allowed)
-  }, [allowed, setAllowed])
-  useEffect(() => () => setAllowed(false), [setAllowed])
-  return open && allowed ? <RenameMechanicWindow /> : null
-}
-

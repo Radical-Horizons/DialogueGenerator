@@ -28,18 +28,14 @@ import { useKeyboardShortcuts } from '../../../hooks/useKeyboardShortcuts'
 import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import type { UnityDialogueMetadata } from '../../../types/api'
-import { GraphEditor } from '../../graph/GraphEditor'
 import { ScenePalette } from '../palette/ScenePalette'
 import { openScenePaletteUnlessSelection } from '../palette/paletteCommands'
 import type { PaletteCommand } from '../../../store/commandPaletteStore'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { profilesHref } from '../../profiles/profilesModel'
 import { useOpenSettings } from '../../../hooks/useOpenSettings'
-import { SceneSheetBar } from '../SceneSheetBar'
 import { SceneBinder } from './SceneBinder'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
-import { SceneContextDrawer } from './SceneContextDrawer'
-import { SceneLotDrawer } from '../lot/SceneLotDrawer'
 import { LOT_LABELS } from '../lot/sceneLotModel'
 import { useLotAnchor, useLotPendingCount, useOpenSceneLot } from '../lot/useSceneLot'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
@@ -52,22 +48,30 @@ import { SceneViewBar } from './SceneViewBar'
 import { SceneHome } from './SceneHome'
 import { DrawerErrorBoundary, ViewErrorBoundary } from '../../shared/AppErrorBoundary'
 import { SceneLoading } from './SceneLoading'
+import {
+  DiscussionDrawer,
+  GraphEditor,
+  PlayView,
+  preloadScene,
+  preloadSceneExtras,
+  SceneContextDrawer,
+  SceneLotDrawer,
+  SceneLotReview,
+  SceneSheetBar,
+  SceneVersionsDrawer,
+  ScriptView,
+  VersionsDrawer,
+} from './sceneParts'
 import { SceneReadOnlyNote } from './SceneReadOnlyNote'
 import { UnplacedTexts } from '../slot/UnplacedTexts'
 import { SceneFicheStatusChecker } from './SceneFicheStatusChecker'
 import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
-import { ScriptView } from '../script/ScriptView'
-import { SceneLotReview } from '../lot/SceneLotReview'
-import { PlayView } from '../play/PlayView'
 import { readScriptPath, useScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
-import { DiscussionDrawer } from '../discussion/DiscussionDrawer'
 import { AskDrawerHost } from '../discussion/AskDrawerHost'
-import { SceneVersionsDrawer } from '../versions/SceneVersionsDrawer'
-import { VersionsDrawer } from '../versions/VersionsDrawer'
-import { RenameMechanicHost } from '../mechanics/RenameMechanicWindow'
+import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
 import { VERSIONS_LABELS } from '../versions/versionsLabels'
 import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import { useAskStore } from '../../../store/askStore'
@@ -91,6 +95,7 @@ import {
   type SceneView,
 } from './sceneRoute'
 import { focusIsInTextEntry } from '../../../utils/keyboardTargets'
+import { whenIdle } from '../../../utils/whenIdle'
 import { useSceneStatusPopoverStore } from '../../../store/sceneStatusPopoverStore'
 
 export { SCENE_BINDER_QUERY_KEY }
@@ -621,6 +626,15 @@ export function SceneShell() {
 
   const sceneOpen = canOpenScene && storeHoldsScene
   sceneOpenRef.current = sceneOpen
+  // Adresse d'une scène : ses morceaux partent sans attendre la liste. Accueil : une fois affiché, au repos.
+  const homeReady = !sceneId && !scenesQuery.isLoading
+  useEffect(() => {
+    if (sceneId) void preloadScene()
+    else if (homeReady) return whenIdle(() => void preloadScene())
+  }, [sceneId, homeReady])
+  useEffect(() => {
+    if (sceneOpen) return whenIdle(() => void preloadSceneExtras())
+  }, [sceneOpen])
   useLotAnchor(sceneId, view, sceneOpen && lotDrawerAllowed)
   const sceneLens = useGraphViewStore((s) => s.sceneLens)
   const whyTarget = useWhyPaletteTarget(sceneOpen ? sceneId : null)
@@ -768,7 +782,11 @@ export function SceneShell() {
         >
           {canOpenScene ? (
             <>
-              {storeHoldsScene && !focusActive && <SceneSheetBar />}
+              {storeHoldsScene && !focusActive && (
+                <ViewErrorBoundary title="La fiche de scène s'est arrêtée">
+                  <SceneSheetBar />
+                </ViewErrorBoundary>
+              )}
               <SceneViewBar
                 view={view}
                 onSelectView={switchView}
@@ -783,7 +801,8 @@ export function SceneShell() {
               <SceneReadOnlyNote />
               {storeHoldsScene && <UnplacedTexts />}
               <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}>
-                {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène. */}
+                {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène.
+                    Aucune attente (`Suspense`) ne doit remonter plus haut que lui : voir `sceneParts`. */}
                 <div
                   data-testid="scene-graph-pane"
                   style={{
