@@ -417,7 +417,7 @@ function useVersionDiff(content: SceneVersionResponse | null): SceneVersionDiff 
   const flags = useGraphStore((s) => s.dialogueFlagBindings)
   const cycles = useGraphStore((s) => s.intentionalCycles)
   const title = useGraphStore((s) => s.document?.title)
-  const before = useMemo(() => (content ? comparableVersion(content, useGraphStore.getState) : null), [content])
+  const before = useMemo(() => (content ? comparableVersion(content, useGraphStore.getState()) : null), [content])
   return useMemo(
     () => (before ? diffSceneVersion(before, comparableScene(useGraphStore.getState())) : null),
     // Tout ce que compare `comparableScene` : lu en bloc dans le store, suivi ici champ par champ.

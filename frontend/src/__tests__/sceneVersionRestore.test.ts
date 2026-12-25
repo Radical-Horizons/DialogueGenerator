@@ -90,7 +90,7 @@ describe('restauration d’une version de la scène', () => {
     expect(state().scene?.brief).toBe('Brief d’avant')
     expect(state().dialogueFlagBindings).toEqual([])
     expect(content().positions).toMatchObject(VERSION.layout!.nodesLR as object)
-    expect(diffSceneVersion(comparableVersion(VERSION, useGraphStore.getState), comparableScene(state()))).toMatchObject({
+    expect(diffSceneVersion(comparableVersion(VERSION, state()), comparableScene(state()))).toMatchObject({
       identical: true,
     })
 

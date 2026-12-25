@@ -81,7 +81,7 @@ function hasLayoutPositions(
 function normalizeGraphForLoad(
   nodes: Node[],
   edges: Edge[],
-  get: () => GraphState,
+  spacingMode: GraphState['layoutSpacingMode'],
   layoutPositions: { nodes?: Record<string, { x: number; y: number }> } | undefined,
   cardsDirection: TextCardLayoutDirection,
 ): { nodes: Node[]; edges: Edge[] } {
@@ -89,7 +89,7 @@ function normalizeGraphForLoad(
   let normalized = normalizeTestBars(nodes, edges, shouldAutoLayout ? null : layoutPositions)
   if (shouldAutoLayout && normalized.nodes.length > 1) {
     normalized = normalizeTestBarsAfterLayout(
-      calculateTextCardLayout(normalized.nodes, normalized.edges, { spacingMode: get().layoutSpacingMode }),
+      calculateTextCardLayout(normalized.nodes, normalized.edges, { spacingMode }),
       normalized.edges,
     )
   } else if (!shouldAutoLayout) {
@@ -97,7 +97,7 @@ function normalizeGraphForLoad(
       ...normalized,
       nodes: placeNodesBesideParents(normalized.nodes, normalized.edges, layoutPositions?.nodes, {
         direction: cardsDirection,
-        spacingMode: get().layoutSpacingMode,
+        spacingMode,
       }),
     }
   }
@@ -191,7 +191,7 @@ function persistFirstTextCardsLayout(
 function projectStoredDialogue(
   doc: Record<string, unknown>,
   serverLayout: Record<string, unknown>,
-  get: () => GraphState,
+  spacingMode: GraphState['layoutSpacingMode'],
 ): {
   nodes: Node[]
   edges: Edge[]
@@ -206,7 +206,7 @@ function projectStoredDialogue(
   const normalized = normalizeGraphForLoad(
     projectedNodes,
     projectedEdges,
-    get,
+    spacingMode,
     layoutPositions,
     textCardsDirection(layoutBlob),
   )
@@ -260,12 +260,12 @@ export function comparableScene(state: GraphState): ComparableScene {
 }
 
 /** Version (10.5) passée par la même conversion que la scène ouverte, sans toucher au store. */
-export function comparableVersion(version: SceneVersionContent, get: () => GraphState): ComparableScene {
+export function comparableVersion(version: SceneVersionContent, state: GraphState): ComparableScene {
   const document = cloneJson(version.document)
-  const projected = projectStoredDialogue(document, cloneJson(version.layout ?? {}), get)
+  const projected = projectStoredDialogue(document, cloneJson(version.layout ?? {}), state.layoutSpacingMode)
   const intentionalCycles = readIntentionalCycleIdsFromLayout(projected.layout)
   const comparable = comparableScene({
-    ...get(),
+    ...state,
     nodes: projected.nodes,
     edges: projected.edges,
     document,
@@ -544,7 +544,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       const normalized = normalizeGraphForLoad(
         projectedNodes,
         projectedEdges,
-        get,
+        get().layoutSpacingMode,
         layoutPositions,
         textCardsDirection(workingLayout),
       )
@@ -598,7 +598,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         layout: hydratedLayout,
         layoutPositions,
         ...normalized
-      } = projectStoredDialogue(doc, serverLayout, get)
+      } = projectStoredDialogue(doc, serverLayout, get().layoutSpacingMode)
       const nodeCount = normalized.nodes.filter((n) => n.type !== 'testNode').length
 
       const layoutRevision = (layoutResponse as { revision: number }).revision ?? 1
@@ -660,7 +660,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
     }
     const flagBindings = entry.dirty.flags ? entry.flagBindings : state.dialogueFlagBindings
     applyBindingsToDocument(document, flagBindings)
-    const projected = projectStoredDialogue(document, entry.layout, get)
+    const projected = projectStoredDialogue(document, entry.layout, state.layoutSpacingMode)
     const intentionalCycles = readIntentionalCycleIdsFromLayout(projected.layout)
     // Modification ordinaire : une étape d'annulation, puis l'autosave l'enregistre sur la
     // révision lue, ce qui remplace aussi une version plus récente (conflit annoncé au bandeau).
@@ -695,7 +695,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
     const state = get()
     if (!openDialogueId(state) || !state.document || journalDisabled(state)) return null
     const document = cloneJson(version.document)
-    const projected = projectStoredDialogue(document, cloneJson(version.layout ?? {}), get)
+    const projected = projectStoredDialogue(document, cloneJson(version.layout ?? {}), state.layoutSpacingMode)
     const present = new Set(projected.nodes.map((node) => node.id))
     get().endFieldEditBurst()
     get()._pushUndoSnapshot({ withHeader: true })
