@@ -379,7 +379,7 @@ test.describe('Graphe — parcours d\'écriture complet', { tag: '@smoke' }, () 
     await page.keyboard.press('Escape')
     await writeSpeaker(page, card, 'Aubergiste')
 
-    // Une pause d'au moins 1 s clôt l'étape d'annulation (nodeSlice UNDO_COALESCE_WINDOW_MS) :
+    // Une pause d'au moins 1 s clôt l'étape d'annulation (fieldEditBurst UNDO_COALESCE_WINDOW_MS) :
     // sans elle, la réécriture se fond dans la même rafale que la saisie initiale.
     await page.waitForTimeout(1200)
     await writeSpeaker(page, card, 'Tavernier')

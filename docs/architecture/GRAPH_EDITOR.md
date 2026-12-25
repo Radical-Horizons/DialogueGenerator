@@ -210,7 +210,7 @@ Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/s
 
 ### Frontend
 
-- **Store** : `graphStore.ts` (Zustand + temporal pour undo/redo)
+- **Store** : `graphStore.ts` (Zustand), une slice par sujet dans `store/slices/` (`undoSlice` pour undo/redo) ; les calculs sur le graphe sont des fonctions pures de `utils/`
 - **Components** :
   - `GraphCanvas.tsx` : canvas ReactFlow, qui assemble `useCanvasCards`, `useCanvasEdges`, `useCanvasMenus`, `useChoiceDrop`, `useCardKeyboard`, `CanvasViewFraming` et `SceneCanvasChrome`
   - `nodes/TextCardNode.tsx` : carte d'une réplique, où tout s'écrit ; ses parties (en-tête, réplique, réponses, issues d'un test, pied à valider, paliers « lire » et « situer ») sont dans `nodes/textCard/`
