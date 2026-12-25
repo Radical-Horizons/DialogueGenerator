@@ -27,6 +27,7 @@ def _count_generated_nodes(lines: Iterable[LLMUsageCostLine]) -> int:
     named = {line.node_id for line in generations if line.node_id}
     return len(named) + sum(1 for line in generations if not line.node_id and line.success)
 
+
 # Champs que pose chaque écrivain : d'autres requêtes modifient le même relevé entre-temps.
 _ANNOTATION_FIELDS = ("dialogue_id", "node_id", "template_id", "template_name")
 _OPTION_KEPT_FIELDS = ("dialogue_id", "node_id", "option_rank", "option_count")

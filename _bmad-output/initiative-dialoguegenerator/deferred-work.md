@@ -103,7 +103,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-indexer-les-dialogues-pour-recherche-rapide-1000-plan.md`
   summary: Rebuild FTS shadow/swap + backfill auto corpus existant.
   evidence: Revues 8.6 — clear_all pendant rebuild vide l'index ; pas de reindex auto au startup pour peupler un corpus jamais indexé.
-  status: done (tri du 2026-12-25) — la reconstruction n'efface plus l'index, elle retire à la fin les scènes sans fichier ; index jamais construit : rempli au démarrage (`services/dialogue_index_service.py` `rebuild_if_never_done`). Le texte indexé n'est plus tronqué (migration 015). Tests `tests/services/test_dialogue_index_service.py`.
+  status: done (tri du 2026-12-25) — la reconstruction n'efface plus l'index, elle retire à la fin les scènes sans fichier ; index jamais construit ou interrompu : rempli au démarrage (`services/dialogue_index_service.py` `rebuild_if_needed`). Le texte indexé n'est plus tronqué (migration 015). Tests `tests/services/test_dialogue_index_service.py`.
 # RESOLVED 2026-08-11 — reset statut running stale au boot
 # - source_spec: spec-8-6 … crash laissait rebuild_status='running' en base (CAS durable),
 #   bloquant tout futur POST /reindex en 409 permanent jusqu'à intervention manuelle.

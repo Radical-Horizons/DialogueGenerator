@@ -224,6 +224,23 @@ class TestBuildExportLogMetadata:
         )
         assert meta["cost_eur"] == pytest.approx(0.0123)
 
+    def test_cost_eur_kept_when_no_reply_was_generated(self):
+        """Réécritures seules : aucune réplique comptée, le coût reste inscrit."""
+        mock_llm = MagicMock()
+        mock_llm.get_dialogue_costs.return_value = {"total_cost_eur": 0.004, "node_count": 0}
+        meta = build_export_log_metadata(
+            dialogue_id="doc_z",
+            filename="doc_z.json",
+            export_status="success",
+            validation_status="valid",
+            file_size_bytes=50,
+            errors=[],
+            warnings_gdd=[],
+            source="library",
+            llm_usage_service=mock_llm,
+        )
+        assert meta["cost_eur"] == pytest.approx(0.004)
+
     def test_metadata_from_document_success(self):
         meta = metadata_from_document(
             _VALID_DOCUMENT,

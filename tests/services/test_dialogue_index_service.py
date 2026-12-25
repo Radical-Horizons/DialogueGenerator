@@ -123,9 +123,9 @@ def test_index_is_built_once_when_never_done(tmp_path: Path) -> None:
     (unity / "ancienne.json").write_text(json.dumps(_long_scene("mandragore")), encoding="utf-8")
     service = DialogueIndexService(DialoguesSearchRepository(database))
 
-    assert service.rebuild_if_never_done(unity) == 1
+    assert service.rebuild_if_needed(unity) == 1
     assert [hit.document_id for hit in service.search("mandragore").hits] == ["ancienne"]
-    assert service.rebuild_if_never_done(unity) is None
+    assert service.rebuild_if_needed(unity) is None
 
 
 def test_failed_first_build_is_reported_and_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -135,6 +135,24 @@ def test_failed_first_build_is_reported_and_retried(tmp_path: Path, monkeypatch:
     service = DialogueIndexService(DialoguesSearchRepository(database))
     with monkeypatch.context() as patch:
         patch.setattr(service, "rebuild_from_directory", lambda _dir: (_ for _ in ()).throw(OSError("disque")))
-        assert service.rebuild_if_never_done(tmp_path) is None
+        assert service.rebuild_if_needed(tmp_path) is None
     assert service.get_stats().rebuild_status == "error"
-    assert service.rebuild_if_never_done(tmp_path) == 0
+    assert service.rebuild_if_needed(tmp_path) == 0
+
+
+@pytest.mark.parametrize("built_before", [False, True])
+def test_rebuild_cut_by_a_crash_is_resumed_at_startup(tmp_path: Path, built_before: bool) -> None:
+    """Serveur tué pendant une construction : le démarrage suivant la refait, rien ne reste bloqué."""
+    database = initialize_database(tmp_path / "search.db")
+    assert database is not None
+    unity_dir = tmp_path / "dialogues"
+    unity_dir.mkdir()
+    (unity_dir / "forge.json").write_text(json.dumps(_long_scene("enclume")), encoding="utf-8")
+    service = DialogueIndexService(DialoguesSearchRepository(database))
+    if built_before:
+        service.rebuild_from_directory(unity_dir)
+    service.begin_rebuild()
+
+    assert service.rebuild_if_needed(unity_dir) == 1
+    assert [hit.document_id for hit in service.search("enclume").hits] == ["forge"]
+    service.begin_rebuild()

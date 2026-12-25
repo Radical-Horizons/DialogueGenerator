@@ -144,8 +144,11 @@ class DialogueIndexService:
         )
         return indexed
 
-    def rebuild_if_never_done(self, unity_dir: Path) -> int | None:
-        """Au démarrage : construit l'index s'il ne l'a jamais été (ou si une migration l'exige).
+    def rebuild_if_needed(self, unity_dir: Path) -> int | None:
+        """Au démarrage : construit l'index jamais construit, périmé par une migration ou inachevé.
+
+        Un seul processus sert l'application : un « running » trouvé au démarrage vient d'un arrêt
+        brutal, et bloquerait sinon toute réindexation.
 
         Un échec est inscrit dans l'état de l'index et ne remonte pas : la recherche garde ce
         qu'elle avait, et le démarrage suivant recommence.
@@ -153,7 +156,10 @@ class DialogueIndexService:
         Returns:
             Nombre de documents indexés, ``None`` si rien n'a été fait.
         """
-        if self.get_stats().last_rebuild_at is not None:
+        stats = self.get_stats()
+        if stats.rebuild_status == "running":
+            self._search.set_rebuild_status("idle")
+        elif stats.last_rebuild_at is not None:
             return None
         try:
             self.begin_rebuild()

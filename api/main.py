@@ -299,7 +299,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
 
         async def build_search_index() -> None:
-            """Construit l'index de recherche des scènes s'il ne l'a jamais été."""
+            """Construit l'index de recherche des scènes jamais construit ou inachevé."""
             from pathlib import Path
 
             try:
@@ -311,7 +311,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 )
                 if unity_path:
                     await asyncio.to_thread(
-                        container.get_dialogue_index_service().rebuild_if_never_done,
+                        container.get_dialogue_index_service().rebuild_if_needed,
                         Path(unity_path),
                     )
             except Exception as exc:
