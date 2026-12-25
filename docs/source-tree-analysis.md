@@ -85,9 +85,9 @@ DialogueGenerator/
 ### `api/routers/`
 **Purpose**: REST API endpoint handlers
 - `auth.py`: Authentication endpoints (login, refresh, logout)
-- `context.py`: GDD context endpoints (characters, locations, items, etc.)
+- `context_*.py`: GDD context endpoints (characters, locations, items, etc.)
 - `dialogues.py`: Dialogue generation endpoints
-- `graph.py`: Graph editor endpoints
+- `graph_*.py`: Graph editor endpoints
 - `config.py`: Configuration endpoints
 - `vocabulary.py`: Vocabulary endpoints
 - `narrative_guides.py`: Narrative guides endpoints
