@@ -12,7 +12,7 @@ paths:
 1. **Lire et suivre** le skill projet : `.claude/skills/dialogue-frontend/SKILL.md` (workflow, garde-fous, tests, preuve UI).
 2. **Détail Epic 17 / seuils / patterns** : `.claude/skills/dialogue-frontend/references/responsive-epic17.md` — ne pas réinventer de magic numbers hors `responsiveChrome.ts`.
 3. **Exécuter** Vitest ciblé + lint si TSX ; **preuve UI** (`npm run dev`, ≥320px) si changement visible — `.claude/rules/workflow.md`.
-4. Graphe : `.claude/rules/graph_editor.md` (store contrôlé, flush `mergeNodeFormIntoStoreData`).
+4. Graphe : `.claude/rules/graph_editor.md` (store contrôlé, écriture champ par champ).
 
 ## Interdits (rappel)
 

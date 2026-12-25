@@ -14,7 +14,7 @@ Le layout ne repose pas uniquement sur des media queries CSS. Deux mécanismes c
 | Axe | Mécanisme | Usage typique |
 |-----|-----------|---------------|
 | **Viewport** | `useViewportMode()` — mobile &lt;768px, tablette &lt;1024px, desktop ≥1024px | Classeur et tiroirs de la scène, clavier logiciel mobile, shell |
-| **Conteneur** | `useNarrowInlineSize(seuilPx, options?)` — `ResizeObserver` + mesure `readLayoutWidthPx` | Toolbar graphe, modales, rails segmentés |
+| **Conteneur** | `useNarrowInlineSize(seuilPx, options?)` — `ResizeObserver` + mesure `readLayoutWidthPx` | Canvas du graphe, modales, rails segmentés |
 
 **Pourquoi JS et non `@container` seul** : parité entre le navigateur et Vitest/jsdom, où les container queries et `cqw` sont peu fiables. Les tokens de `responsiveChrome.ts` restent la source unique des seuils et densités.
 
@@ -25,7 +25,7 @@ Le layout ne repose pas uniquement sur des media queries CSS. Deux mécanismes c
 | Constante (`responsiveChrome.ts`) | px | Rôle |
 |-----------------------------------|-----|------|
 | `SEGMENTED_CHROME_COMFORT_MIN_WIDTH_PX` | 480 | Rails d’onglets segmentés |
-| `GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX` | 640 | Toolbar narrow |
+| `GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX` | 640 | Chrome du canvas du graphe (minimap) |
 | Modales | 520 | `useNarrowInlineSize(520)` + `modalTypography` |
 | Viewport desktop | 1024 | `useViewportMode` → `desktop` |
 | Viewport mobile | 768 | `useViewportMode` → `mobile` |
@@ -48,19 +48,10 @@ Le layout ne repose pas uniquement sur des media queries CSS. Deux mécanismes c
 | Zone | Fichiers clés | Pattern |
 |------|---------------|---------|
 | Onglets segmentés | `Tabs.tsx` | `segmentedTabTypography` |
-| Toolbar graphe | `GraphEditorHeader.tsx`, `useGraphToolbar.ts` | Narrow / confortable ; `useNarrowInlineSize` avec `measureParentClientWidth: true` |
+| Toolbar graphe | `GraphEditorHeader.tsx`, `useGraphToolbar.ts` | Une seule rangée au-dessus du canvas, à toute largeur ; tailles : `graphToolbarChrome` |
 | Modales | Divers | `ref` + `useNarrowInlineSize(520)` + `modalTypography` |
 | Graphe tactile | `graphViewportInteraction.ts`, `useGraphContextMenuLongPress` | Pan/zoom/pinch conservés ; équivalent clic droit par appui long |
 | Montage tardif DOM | `useNarrowInlineSize.ts` | **Callback ref** (story 17.8) : `ResizeObserver` s’attache quand le nœud apparaît (onglet inactif, drawer) |
-
-### Toolbar graphe — narrow / confortable
-
-`GraphEditorHeader` bascule selon la largeur conteneur (`GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX`, 640px) :
-
-1. **Narrow** (`width < 640px`) : grille verticale, libellés raccourcis.
-2. **Confortable** (`≥ 640px`) : une seule rangée horizontale.
-
-Tokens : `graphToolbarChrome.comfortable` / `.narrow`.
 
 ---
 
@@ -103,7 +94,7 @@ Config Playwright dédiée : `playwright.pwa.config.ts` (non incluse dans `npm r
 |---------|------------------|
 | Scène, téléphone | `components/scene/shell/*.test.tsx` |
 | Hook conteneur | `useNarrowInlineSize.test.tsx` |
-| Toolbar graphe | `GraphEditorHeader.desktopToolbar.test.tsx` |
+| Toolbar graphe | `GraphEditorHeader.test.tsx` |
 | Tactile FR119 | `GraphCanvas.touchLongPress.test.tsx`, `fr119-touch.chrome.test.tsx` |
 | PWA | `src/__tests__/pwa.*.test.ts` |
 
@@ -111,7 +102,7 @@ Config Playwright dédiée : `playwright.pwa.config.ts` (non incluse dans `npm r
 
 1. `npm run dev`
 2. Redimensionner à **≥320px** de large (DevTools device mode).
-3. Vérifier : pas de scroll horizontal document, drawers &lt;1024px, toolbar graphe narrow / confortable (seuil 640px conteneur).
+3. Vérifier : pas de scroll horizontal document, drawers &lt;1024px, barre du graphe sur une rangée.
 
 Référence agents : `.cursor/skills/dialogue-frontend/SKILL.md` et `.cursor/rules/responsive_frontend.mdc`.
 
@@ -131,7 +122,6 @@ Référence agents : `.cursor/skills/dialogue-frontend/SKILL.md` et `.cursor/rul
 
 ## Pièges connus
 
-- **Spread formulaire graphe** : utiliser `mergeNodeFormIntoStoreData()` au flush — pas `{ ...nodeData, ...formValues }` (écrase `choices[N].targetNode`). Voir [`GRAPH_EDITOR.md`](./GRAPH_EDITOR.md).
 - **`whiteSpace: nowrap` + padding fixes** → overflow horizontal en narrow.
 - **Graphe** : `GraphEditor` reste monté hors de la vue Graphe (`display: none`) ; c'est lui qui charge et enregistre.
 - **Stale closure** : dans les callbacks store, préférer `useRef` pour lire l’état courant.

@@ -8,7 +8,7 @@ L'éditeur de graphe narratif permet de visualiser, éditer et gérer les dialog
 
 - **Vue Graphe de la scène** : `/scene?scene=<id>&vue=graphe`, ALT+2 dans une scène. `/graph-editor(/:id)` et `/?section=graph&dialogue=X` y redirigent.
 
-> **Suivi (2026-03)** : décisions détaillées (sélecteurs de cibles branchés sur le store, merge formulaire, resync, implications tests E2E) → [`adr-graph-connection-targets-ui-shell.md`](./adr-graph-connection-targets-ui-shell.md).
+> **Suivi (2026-03)** : décisions détaillées (liens branchés sur le store, coque de l'éditeur, implications tests E2E) → [`adr-graph-connection-targets-ui-shell.md`](./adr-graph-connection-targets-ui-shell.md).
 
 ## Interface
 
@@ -18,16 +18,7 @@ La vue Graphe occupe la zone de vue de la scène, entre la fiche et la barre d'�
 
 ### Header
 
-`GraphEditorHeader` expose une toolbar **binaire** selon la largeur du conteneur (pas seulement le viewport). Sous-composants (Epic 17.9) : `GraphToolbarTitleBlock`, `GraphToolbarToolsRow`, `GraphToolbarStatusRow`, `GraphToolbarUndoRedoButtons` ; logique menu dans `useGraphToolbarMenuItems.tsx`.
-
-| Mode | Seuil conteneur | Comportement |
-|------|-----------------|--------------|
-| Confortable (full) | ≥640px (`GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX`) | Une rangée horizontale complète |
-| Narrow | &lt;640px | Grille verticale (2 rangées actions/status dans la zone tools) |
-
-Mesure : hook `useGraphToolbarLayoutMode` (`frontend/src/hooks/useGraphToolbarLayoutMode.ts`) — encapsule `useNarrowInlineSize(GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX, { measureParentClientWidth: true })`. Tokens : `graphToolbarChrome` dans `responsiveChrome.ts`. Détail : [`responsive-ui.md`](./responsive-ui.md).
-
-> **Note (2026-06)** : l'ancien mode intermédiaire « compact desktop » (640–1099px, deux rangées) a été retiré ; le refactor tri-state complet est couvert par les stories 17.9–17.11 (plus de dette DT-1 séparée).
+`GraphEditorHeader` tient en une rangée au-dessus du canvas, à toute largeur : opérations sur la sélection, outils (`GraphToolbarToolsRow`), santé. Annuler, rétablir et « Actions ▾ » passent par un portail dans la barre de vue de la scène, où les trois vues les gardent. La logique des menus vit dans `useGraphToolbarMenuItems.tsx`, les tailles dans `graphToolbarChrome` (`responsiveChrome.ts`). Titre et état d'enregistrement sont dans la fiche et la barre d'état de la scène.
 
 **Actions principales** :
 
@@ -239,7 +230,7 @@ Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/s
   - `nodes/DialogueNode.tsx` : Nœud de dialogue
   - `nodes/TestNode.tsx` : Nœud de test
   - `nodes/EndNode.tsx` : Nœud de fin
-  - `NodeEditorPanel.tsx` : Panel d'édition
+  - `nodes/TextCardNode.tsx` : Carte d'une réplique, où tout s'écrit
 - **Page** : le graphe vit dans `SceneShell` (`GraphEditor`)
 
 ## API REST (graphe et validation)
@@ -265,7 +256,6 @@ Pour signaler un bug ou demander une feature :
 3. **Validation Visuelle** : Badges et outlines colorés
 4. **Recherche** : Barre de recherche avec highlight
 5. **Export PNG/SVG** : Export visuel du graphe
-6. **Édition Avancée** : React Hook Form + Zod pour tous les champs
 
 ### Phase 3 (Polish)
 

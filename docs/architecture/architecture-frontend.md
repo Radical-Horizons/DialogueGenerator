@@ -243,7 +243,7 @@ Components are organized by feature domain:
 - **Token Storage**: Access tokens in localStorage (consider httpOnly cookies for production)
 - **XSS Protection**: React escapes by default
 - **CSRF Protection**: SameSite cookies
-- **Input Validation**: Zod schemas for form validation
+- **Input Validation**: on the server (Pydantic, Unity schema); scene fields refuse values outside the catalogues
 
 ## Development Tools
 

@@ -265,7 +265,7 @@ Epic 17 (FR118–121) s’appuie sur des tests jsdom qui vérifient la bascule n
 |---------|------------------|
 | Hook conteneur | `frontend/src/hooks/useNarrowInlineSize.test.tsx` |
 | Scène, téléphone | `frontend/src/components/scene/shell/*.test.tsx` |
-| Toolbar graphe | `frontend/src/__tests__/GraphEditorHeader.desktopToolbar.test.tsx` |
+| Toolbar graphe | `frontend/src/__tests__/GraphEditorHeader.test.tsx` |
 | Tactile (FR119) | `frontend/src/__tests__/fr119-touch.chrome.test.tsx`, `GraphCanvas.touchLongPress.test.tsx` |
 | PWA (manifest, config) | `frontend/src/__tests__/pwa.manifest.test.ts`, `pwa.vitePwaConfig.test.ts`, `pwa.indexHtml.test.ts` |
 
