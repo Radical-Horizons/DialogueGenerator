@@ -41,13 +41,11 @@ const MODELS = [
     api_identifier: 'gpt-6.2-sol',
     display_name: 'GPT-6.2 Sol',
     client_type: 'openai' as const,
-    parameters: { default_temperature: 0.7, max_tokens: 4096 },
   },
   {
     api_identifier: 'mistral-large-latest',
     display_name: 'Mistral Large',
     client_type: 'mistral' as const,
-    parameters: { default_temperature: 0.7, max_tokens: 4096 },
   },
 ]
 
@@ -173,7 +171,6 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({
       model: 'gpt-6.2-sol',
-      provider: 'openai',
       availableModels: MODELS,
       reasoningEffort: 'default',
     })
@@ -311,7 +308,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
   })
 
   it('modèle sans raisonnement (Mistral) : pas de sélecteur, rien envoyé', async () => {
-    useLLMStore.setState({ model: 'mistral-large-latest', provider: 'mistral', reasoningEffort: 'high' })
+    useLLMStore.setState({ model: 'mistral-large-latest', reasoningEffort: 'high' })
     render(<Harness />)
     const drawer = await openDrawer()
     await waitFor(() => expect(graphAPI.previewPrompt).toHaveBeenCalled())

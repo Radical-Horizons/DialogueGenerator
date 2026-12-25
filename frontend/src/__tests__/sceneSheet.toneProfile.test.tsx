@@ -32,7 +32,7 @@ const estimates: Array<EstimateCostRequest | null> = []
 vi.mock('../hooks/useEstimation', () => ({
   useEstimation: ({ request }: { request: EstimateCostRequest | null }) => {
     estimates.push(request)
-    return { result: null, state: 'idle', error: null, runEstimate: vi.fn(), budgetExceeded: false, budgetWarning90: false }
+    return { result: null, budgetExceeded: false }
   },
 }))
 

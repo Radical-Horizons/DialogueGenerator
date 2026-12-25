@@ -140,7 +140,6 @@ function ModelSelect() {
   const model = useLLMStore((s) => s.model)
   const availableModels = useLLMStore((s) => s.availableModels)
   const setModel = useLLMStore((s) => s.setModel)
-  const setProvider = useLLMStore((s) => s.setProvider)
   const loadModels = useLLMStore((s) => s.loadModels)
   useEffect(() => {
     if (availableModels.length === 0) void loadModels()
@@ -151,8 +150,6 @@ function ModelSelect() {
       aria-label="Modèle"
       value={model}
       onChange={(event) => {
-        const next = availableModels.find((m) => m.api_identifier === event.target.value)
-        if (next) setProvider(next.client_type)
         setModel(event.target.value)
         void useSceneLotStore.getState().refreshPreview()
       }}

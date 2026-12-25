@@ -15,14 +15,7 @@ const captured = vi.hoisted(() => ({
 vi.mock('../hooks/useEstimation', () => ({
   useEstimation: (input: { request: Record<string, unknown> }) => {
     captured.request = input.request
-    return {
-      result: null,
-      state: 'idle',
-      error: null,
-      runEstimate: vi.fn(),
-      budgetExceeded: false,
-      budgetWarning90: false,
-    }
+    return { result: null, budgetExceeded: false }
   },
 }))
 vi.mock('../api/authorProfiles', () => ({

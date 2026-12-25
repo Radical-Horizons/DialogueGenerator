@@ -41,9 +41,9 @@ function useTargetNodeId(): { targetId: string | null; isOpening: boolean } {
     : { targetId: openingId, isOpening: true }
 }
 
-export function useScenePromptPreview({ enabled }: { enabled: boolean }): ScenePromptPreview {
+export function useScenePromptPreview(): ScenePromptPreview {
   const { targetId, isOpening } = useTargetNodeId()
-  const requestKey = useSceneRequestKey(enabled, targetId)
+  const requestKey = useSceneRequestKey(true, targetId)
   const { missing, sectionsGone } = useSceneFicheStatus()
   // La requête ne dit pas qu'une fiche a quitté le GDD ; l'aperçu, lui, en dépend.
   const key = useMemo(
