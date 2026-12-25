@@ -111,6 +111,26 @@ def test_middleware_blocks_when_budget_file_is_unreadable(temp_budget_file):
     assert temp_budget_file.read_bytes() == truncated
 
 
+@pytest.mark.parametrize("failure", [FileNotFoundError("gabarit absent"), ValueError("panne de la route")])
+def test_a_route_failure_is_not_reported_as_a_budget_error(temp_budget_file, failure: Exception) -> None:
+    """La route échoue : son erreur remonte telle quelle et elle n'est jouée qu'une fois."""
+    repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
+    test_app = FastAPI()
+    test_app.add_middleware(CostGovernanceMiddleware)
+    calls: list[str] = []
+
+    @test_app.post("/api/v1/dialogues/generate/unity-dialogue")
+    async def test_generate() -> None:
+        calls.append("generate")
+        raise failure
+
+    with patch("api.middleware.cost_governance.get_cost_budget_repository", return_value=repository):
+        with pytest.raises(type(failure)):
+            TestClient(test_app).post("/api/v1/dialogues/generate/unity-dialogue", json={})
+
+    assert calls == ["generate"]
+
+
 def test_middleware_warns_at_90_percent(temp_budget_file):
     """Teste que le middleware affiche un warning à 90% mais autorise."""
     from datetime import datetime

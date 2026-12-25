@@ -24,7 +24,7 @@ from services.generation_stream import (
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
-from core.prompt.prompt_engine import PromptEngine, PromptInput
+from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
 from services.skill_catalog_service import SkillCatalogService
 from services.prompt_catalog_loader import load_prompt_catalogs
 from services.trait_catalog_service import TraitCatalogService
@@ -145,6 +145,106 @@ class UnityDialogueOrchestrator:
         self.request_id = request_id
         self._unity_generation_service = unity_generation_service
     
+    def _build_prompt(self, request_data: GenerateUnityDialogueRequest) -> BuiltPrompt:
+        """Résout la distribution, construit le contexte GDD et le prompt (bloquant).
+
+        Raises:
+            ValidationException: Aucun personnage n'est sélectionné.
+        """
+        # 1. Résoudre PJ/PNJ et enrichir le contexte GDD (fiches + aléatoire excerpt)
+        context_builder = self.dialogue_service.context_builder
+        character_catalog = context_builder.get_characters_names()
+        dramatis = resolve_scene_dramatis(
+            player_character_id=request_data.player_character_id,
+            npc_speaker_id=request_data.npc_speaker_id,
+            context_selections=request_data.context_selections.model_dump(),
+            character_catalog=character_catalog,
+        )
+        enriched_context = enrich_context_selections_for_scene(
+            request_data.context_selections,
+            dramatis,
+            character_catalog=character_catalog,
+            random_excerpt_count=1,
+            context_builder=context_builder,
+        )
+        context_selections_dict = enriched_context.to_service_dict()
+        all_characters = context_selections_dict.get("characters", [])
+        if not all_characters:
+            raise ValidationException(
+                message="Au moins un personnage doit être sélectionné",
+                request_id=self.request_id,
+            )
+        npc_speaker_id = dramatis.npc_speaker_id
+        player_character_id = dramatis.player_character_id
+
+        raw_scene_instructions = (request_data.user_instructions or "").strip()
+        if request_data.scene_type == "first_meeting" and (
+            "--- Référence canonique" not in raw_scene_instructions
+        ):
+            raw_scene_instructions = augment_first_meeting_instructions(
+                raw_scene_instructions,
+                npc_speaker_id=npc_speaker_id,
+                context_builder=context_builder,
+            )
+
+        scene_instruction = compose_generation_instructions(
+            raw_scene_instructions,
+            depth=0,
+            max_depth=DEFAULT_PROGRESSION_MAX_DEPTH,
+            is_start=True,
+            scene_type=request_data.scene_type,
+        )
+        
+        # 2. Charger catalogues (services injectés)
+        skills_list, attributes_list, traits_list = load_prompt_catalogs(
+            self.skill_service, self.trait_service
+        )
+        
+        # 3. Construire le contexte GDD (JSON obligatoire, plus de fallback)
+        structured_context = build_scene_context(
+            context_builder,
+            enriched_context,
+            scene_instruction=scene_instruction,
+            organization_mode=request_data.organization_mode or "narrative",
+            max_tokens=request_data.max_context_tokens,
+        )
+        # Sérialiser en texte pour le LLM, puis appliquer le plafond utilisateur (budget contexte)
+        serialized_context = _coerce_context_text(
+            context_builder.serialize_context_to_text(structured_context)
+        )
+        all_character_names = context_selections_dict.get("characters") or []
+        context_summary = cap_context_text_to_budget(
+            serialized_context,
+            request_data.max_context_tokens,
+            protect_entity_names=[npc_speaker_id] if npc_speaker_id else None,
+            all_entity_names=all_character_names,
+        )
+        
+        # 4. Construire le prompt Unity via le builder unique
+        prompt_input = PromptInput(
+            user_instructions=scene_instruction,
+            npc_speaker_id=npc_speaker_id,
+            player_character_id=player_character_id,
+            skills_list=skills_list,
+            attributes_list=attributes_list,
+            traits_list=traits_list,
+            context_summary=context_summary,
+            structured_context=structured_context,
+            scene_location=enriched_context.scene_location,
+            max_choices=request_data.max_choices,
+            choices_mode=request_data.choices_mode,
+            narrative_tags=request_data.narrative_tags,
+            author_profile=request_data.author_profile,
+            game_rules=request_data.game_rules,
+            vocabulary_config=request_data.vocabulary_config,
+            include_narrative_guides=request_data.include_narrative_guides,
+            in_game_flags=request_data.in_game_flags,
+            max_context_tokens=request_data.max_context_tokens,
+            llm_model_identifier=request_data.llm_model_identifier,
+        )
+        
+        return self.prompt_engine.build_prompt(prompt_input)
+
     async def generate_with_events(
         self,
         request_data: GenerateUnityDialogueRequest,
@@ -167,100 +267,8 @@ class UnityDialogueOrchestrator:
                 yield GenerationEvent(type='error', data={'message': 'Génération annulée', 'code': 'cancelled'})
                 return
             
-            # 1. Résoudre PJ/PNJ et enrichir le contexte GDD (fiches + aléatoire excerpt)
-            context_builder = self.dialogue_service.context_builder
-            character_catalog = context_builder.get_characters_names()
-            dramatis = resolve_scene_dramatis(
-                player_character_id=request_data.player_character_id,
-                npc_speaker_id=request_data.npc_speaker_id,
-                context_selections=request_data.context_selections.model_dump(),
-                character_catalog=character_catalog,
-            )
-            enriched_context = enrich_context_selections_for_scene(
-                request_data.context_selections,
-                dramatis,
-                character_catalog=character_catalog,
-                random_excerpt_count=1,
-                context_builder=context_builder,
-            )
-            context_selections_dict = enriched_context.to_service_dict()
-            all_characters = context_selections_dict.get("characters", [])
-            if not all_characters:
-                raise ValidationException(
-                    message="Au moins un personnage doit être sélectionné",
-                    request_id=self.request_id,
-                )
-            npc_speaker_id = dramatis.npc_speaker_id
-            player_character_id = dramatis.player_character_id
-
-            raw_scene_instructions = (request_data.user_instructions or "").strip()
-            if request_data.scene_type == "first_meeting" and (
-                "--- Référence canonique" not in raw_scene_instructions
-            ):
-                raw_scene_instructions = augment_first_meeting_instructions(
-                    raw_scene_instructions,
-                    npc_speaker_id=npc_speaker_id,
-                    context_builder=context_builder,
-                )
-
-            scene_instruction = compose_generation_instructions(
-                raw_scene_instructions,
-                depth=0,
-                max_depth=DEFAULT_PROGRESSION_MAX_DEPTH,
-                is_start=True,
-                scene_type=request_data.scene_type,
-            )
-            
-            # 2. Charger catalogues (services injectés)
-            skills_list, attributes_list, traits_list = load_prompt_catalogs(
-                self.skill_service, self.trait_service
-            )
-            
-            # 3. Construire le contexte GDD (JSON obligatoire, plus de fallback)
-            structured_context = await asyncio.to_thread(
-                build_scene_context,
-                context_builder,
-                enriched_context,
-                scene_instruction=scene_instruction,
-                organization_mode=request_data.organization_mode or "narrative",
-                max_tokens=request_data.max_context_tokens,
-            )
-            # Sérialiser en texte pour le LLM, puis appliquer le plafond utilisateur (budget contexte)
-            serialized_context = _coerce_context_text(
-                context_builder.serialize_context_to_text(structured_context)
-            )
-            all_character_names = context_selections_dict.get("characters") or []
-            context_summary = cap_context_text_to_budget(
-                serialized_context,
-                request_data.max_context_tokens,
-                protect_entity_names=[npc_speaker_id] if npc_speaker_id else None,
-                all_entity_names=all_character_names,
-            )
-            
-            # 4. Construire le prompt Unity via le builder unique
-            prompt_input = PromptInput(
-                user_instructions=scene_instruction,
-                npc_speaker_id=npc_speaker_id,
-                player_character_id=player_character_id,
-                skills_list=skills_list,
-                attributes_list=attributes_list,
-                traits_list=traits_list,
-                context_summary=context_summary,
-                structured_context=structured_context,
-                scene_location=enriched_context.scene_location,
-                max_choices=request_data.max_choices,
-                choices_mode=request_data.choices_mode,
-                narrative_tags=request_data.narrative_tags,
-                author_profile=request_data.author_profile,
-                game_rules=request_data.game_rules,
-                vocabulary_config=request_data.vocabulary_config,
-                include_narrative_guides=request_data.include_narrative_guides,
-                in_game_flags=request_data.in_game_flags,
-                max_context_tokens=request_data.max_context_tokens,
-                llm_model_identifier=request_data.llm_model_identifier,
-            )
-            
-            built = self.prompt_engine.build_prompt(prompt_input)
+            # Fiches, contexte et prompt : du calcul pur, hors de la boucle d'événements.
+            built = await asyncio.to_thread(self._build_prompt, request_data)
             prompt = built.raw_prompt
             prompt_hash = built.prompt_hash
             estimated_tokens = built.token_count
