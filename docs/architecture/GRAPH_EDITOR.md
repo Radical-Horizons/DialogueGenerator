@@ -213,7 +213,7 @@ Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/s
 - **Store** : `graphStore.ts` (Zustand + temporal pour undo/redo)
 - **Components** :
   - `GraphCanvas.tsx` : canvas ReactFlow, qui assemble `useCanvasCards`, `useCanvasEdges`, `useCanvasMenus`, `useChoiceDrop`, `useCardKeyboard`, `CanvasViewFraming` et `SceneCanvasChrome`
-  - `nodes/TextCardNode.tsx` : carte d'une réplique, où tout s'écrit
+  - `nodes/TextCardNode.tsx` : carte d'une réplique, où tout s'écrit ; ses parties (en-tête, réplique, réponses, issues d'un test, pied à valider, paliers « lire » et « situer ») sont dans `nodes/textCard/`
   - `nodes/EndNode.tsx` : nœud de fin
   - `edges/CardLinkEdge.tsx`, `edges/GutterEdge.tsx` : fil entre deux cartes, bout de fil vers une carte lointaine
 - **Page** : le graphe vit dans `SceneShell` (`GraphEditor`)

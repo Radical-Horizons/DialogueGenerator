@@ -38,7 +38,6 @@ import { useAuthStore } from '../../../store/authStore'
 import { theme } from '../../../theme'
 import {
   redesignAccent,
-  redesignHairline,
   redesignNodeBorder,
   redesignNodeShadow,
   redesignRadius,
@@ -48,11 +47,8 @@ import {
 import { CardWriteSlots } from '../../scene/slot/CardWriteSlots'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
-import { OptionsNav } from '../../scene/slot/OptionsBar'
 import { choiceHasNonemptyTest, isIntendedEnd } from '../../../utils/graphChoiceLabels'
-import { TEST_RESULT_EDGE_CONFIG } from '../../../utils/graphEdgeBuilders'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
-import { OUTCOME_TEXT_COLORS } from '../outcomeColors'
 import { useEditingFields } from '../../scene/useEditingFields'
 import {
   FIELD_CHAIN_ATTR,
@@ -62,13 +58,11 @@ import {
 } from '../../scene/fieldChain'
 import type { ZoomTier } from '../../../utils/zoomTiers'
 import { TextCardCanvasHiddenContext, TextCardCanvasReadOnlyContext } from './textCardCanvasContext'
-import { TextCardMedallion } from './textCardAmbiance'
 import { moveFocusFromCard, placeCardFocus } from '../cardTabOrder'
 import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
-import { TEXT_CARD_DRAG_HANDLE_CLASS, textCardWidth } from '../../../utils/textCardLayout'
-import { WriteHeaderText } from './textCard/CardHeader'
+import { textCardWidth } from '../../../utils/textCardLayout'
+import { CardHeader } from './textCard/CardHeader'
 import { hasWrittenFollowUp, type TextCardData } from './textCard/cardModel'
-import { monoStyle } from './textCard/cardStyles'
 import { EntryPort } from './textCard/EntryPort'
 import { ReadBody } from './textCard/ReadBody'
 import { SituateBody } from './textCard/SituateBody'
@@ -100,7 +94,6 @@ export const TextCardNode = memo(function TextCardNode({
   const canEditDocument = useGraphStore((s) => s.canEditDocument)
   const errors = data.validationErrors ?? []
   const warnings = data.validationWarnings ?? []
-  const choiceCount = data.choices?.length ?? 0
   const condition = formatVisibilityConditionsSummary(data.visibilityConditions)
   const pending = data.status === 'pending'
   const readOnly = useSceneReadOnly() || canvasReadOnly
@@ -251,93 +244,17 @@ export const TextCardNode = memo(function TextCardNode({
       }}
     >
       <EntryPort condition={condition} readOnly={readOnly} />
-      <header
-        data-testid="text-card-header"
-        className={TEXT_CARD_DRAG_HANDLE_CLASS}
-        style={{
-          ...monoStyle,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 9,
-          padding: tier === 'situate' ? '9px 14px' : '7px 11px',
-          background: selected ? redesignSurface.nodeHeaderSelected : redesignSurface.nodeHeader,
-          borderBottom: `1px solid ${redesignHairline.standard}`,
-          borderRadius: `${redesignRadius.node - 1}px ${redesignRadius.node - 1}px 0 0`,
-          letterSpacing: '0.09em',
-          textTransform: 'uppercase',
-          fontSize: tier === 'write' ? '10px' : '15px',
-          lineHeight: tier === 'write' ? '16px' : '20px',
-          cursor: canWrite ? 'grab' : 'default',
-        }}
-      >
-        {selected && canWrite && (
-          <span
-            data-testid="text-card-grip"
-            aria-hidden
-            style={{ fontSize: '12px', lineHeight: 1, color: redesignText.secondary, letterSpacing: '-2px' }}
-          >
-            ⋮⋮
-          </span>
-        )}
-        {tier === 'write' && <TextCardMedallion speaker={data.speaker} />}
-        {tier === 'write' ? (
-          <WriteHeaderText
-            nodeId={id}
-            hasTitle={Boolean(data.title?.trim())}
-            selected={selected}
-            readOnly={readOnly}
-            onEditingChange={onFieldEditingChange}
-          />
-        ) : (
-          <span
-            style={{
-              flex: 1,
-              minWidth: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              color: selected ? redesignAccent.light : undefined,
-            }}
-          >
-            {data.speaker || 'PNJ'}
-          </span>
-        )}
-        {writing ? (
-          <span data-testid="text-card-writing" style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>
-            EN ÉCRITURE
-          </span>
-        ) : (
-          pending && <span style={{ letterSpacing: '0.06em', color: redesignAccent.text }}>À valider</span>
-        )}
-        {cardOptions && <OptionsNav nodeId={id} reply={cardOptions} variant="card" />}
-        {tier === 'read' && <span>{choiceCount} RÉP.</span>}
-        {tier === 'read' &&
-          TEST_RESULT_EDGE_CONFIG.filter(({ handleId }) => data.incomingOutcomes?.includes(handleId)).map(
-            ({ handleId, shortLabel, label }) => (
-              <span
-                key={handleId}
-                data-testid="text-card-incoming-outcome"
-                title={`Suite de l'issue : ${label}`}
-                style={{
-                  whiteSpace: 'nowrap',
-                  color: selected ? redesignAccent.light : OUTCOME_TEXT_COLORS[handleId],
-                }}
-              >
-                {shortLabel}
-              </span>
-            )
-          )}
-        {errors.length > 0 && (
-          <span title={errors.map((e) => e.message).join('\n')} style={{ color: theme.state.error.color }}>
-            ▲ {errors.length}
-          </span>
-        )}
-        {errors.length === 0 && warnings.length > 0 && (
-          <span title={warnings.map((w) => w.message).join('\n')} style={{ color: theme.state.warning.color }}>
-            ▲ {warnings.length}
-          </span>
-        )}
-      </header>
+      <CardHeader
+        nodeId={id}
+        data={data}
+        tier={tier}
+        selected={selected}
+        readOnly={readOnly}
+        canWrite={canWrite}
+        writing={writing}
+        options={cardOptions}
+        onEditingChange={onFieldEditingChange}
+      />
 
       {tier === 'write' ? (
         <WriteBody
