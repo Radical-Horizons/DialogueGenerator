@@ -153,9 +153,8 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
 - `GET /api/v1/documents/{document_id}/layout` — Layout sidecar
 - `PUT /api/v1/documents/{document_id}/layout` — Persistance layout
 - `POST /api/v1/documents/{document_id}/preview` — Preview d'un document avec état simulé (`flag_states`, `reputation_states`) et, depuis **FR94**, `game_systems_state` pour caractéristiques, compétences, Effort, Réputation FR94 et titres. La réponse renvoie les agrégats de masquage, écho `game_systems_state`, et `simulation_limits` lorsque la preview locale ne peut pas reproduire les données runtime complètes (ex. agrégat communautaire Réputation).
-- `POST /api/v1/documents/{document_id}/validate-flag-references` — **FR93** : références de flags (`visibilityConditions`, `choiceEffects`) vs `dialogueFlags` déclarés ; corps optionnel `{ "document": { ... } }` (sinon lecture du fichier persisté). Réponse : `valid`, `summary`, `used_flag_count`, listes `errors` / `warnings` (types `dialogue_flag_undeclared`, `dialogue_flag_unused`), champs optionnels `referenced_flag_id` / `suggested_flag_id` sur les entrées d’erreur.
 
-La même analyse est fusionnée dans `POST /api/v1/unity-dialogues/graph/validate` lorsque le client envoie `document` (repère Story 9.5).
+**FR93** — les références de flags (`visibilityConditions`, `choiceEffects`) sont vérifiées contre les `dialogueFlags` déclarés par `POST /api/v1/unity-dialogues/graph/validate` lorsque le client envoie `document` : types `dialogue_flag_undeclared` et `dialogue_flag_unused`, champs optionnels `referenced_flag_id` / `suggested_flag_id` sur les entrées d’erreur.
 
 ### Mechanics — systèmes de jeu
 
@@ -343,7 +342,6 @@ Chaque entrée de log contient :
 | Télécharger (bibliothèque) | `GET /api/v1/dialogues/{document_id}/download` · `POST /api/v1/dialogues/batch-download` (archive) | Non (copie d'export rendue à la volée) | — |
 | Batch export | `POST /api/v1/dialogues/batch-export` · page `/unity-dialogues`, puis « Télécharger tous » | Non : le dialogue n'est jamais réécrit | Oui par fichier |
 | Batch preview | `POST /api/v1/dialogues/batch-preview-export` | Non | Oui par fichier |
-| Export JSON brut | `POST /api/v1/dialogues/unity/export` (corps `json_content`) | Oui | Oui avant écriture |
 | Journal export | `GET /api/v1/exports/logs` (`status`, `start_date`, `end_date`) | — | — |
 
 Normalisation pré-validation : choix placeholder `__idx_*` sans texte ni cible, champs `null`/vides (`influenceDelta`, `respectDelta`, `condition`, `test`, `title`). Service : `services/unity_export_normalizer.py`. Migration legacy : `python scripts/normalize_unity_dialogues.py` (dry-run) puis `--apply`.

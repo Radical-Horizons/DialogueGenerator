@@ -64,7 +64,6 @@ class FlagReferenceAnalysisResult:
     errors: List[FlagReferenceErrorDetail]
     warnings: List[FlagReferenceWarningDetail]
     summary: str
-    used_flag_count: int
 
     @property
     def error_count(self) -> int:
@@ -310,5 +309,4 @@ def analyze_dialogue_flag_references(
         errors=errors,
         warnings=warnings,
         summary=summary,
-        used_flag_count=n_used,
     )

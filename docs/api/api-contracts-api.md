@@ -429,13 +429,6 @@ l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique »
 }
 ```
 
-### POST `/dialogues/unity/export`
-Write Unity JSON to the configured Unity dialogues directory (validation bloquante avant écriture). Remplace l'ancien chemin documenté `/export/unity-dialogue`.
-
-**Request Body:** `ExportUnityDialogueRequest` — `json_content`, optional `filename`, `title`.
-
-**Response:** `ExportUnityDialogueResponse` — `filename`, `success`.
-
 ### POST `/dialogues/batch-export`
 Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.
 
@@ -1035,15 +1028,6 @@ Exemple `simulation_limits` (agrégat communautaire) :
 ]
 ```
 
-### POST `/documents/{document_id}/validate-flag-references`
-Validation FR93 des références de flags (`visibilityConditions`, `choiceEffects`) vs `dialogueFlags` déclarés.
-
-**Request Body (optionnel):** `{ "document": { ... } }` — sinon lecture du fichier persisté.
-
-**Response:** `ValidateFlagReferencesResponse` — `valid`, `summary`, `errors`, `warnings` (types `dialogue_flag_undeclared`, `dialogue_flag_unused`).
-
-La même analyse est fusionnée dans `POST /api/v1/unity-dialogues/graph/validate` lorsque le client envoie `document`.
-
 **Guide utilisateur :** [`docs/guides/game-systems-integration.md`](../guides/game-systems-integration.md)
 
 ---
@@ -1397,14 +1381,6 @@ Oversized maps return `422` validation error at parse time (`services/dialogue_p
 | `visibility_warnings` | Invalid visibility DSL treated as always visible in preview |
 
 **Errors:** `404` document missing; `409` if `revision` in body ≠ stored revision.
-
-### POST `/documents/{document_id}/validate-flag-references`
-
-Validate flag references against `dialogueFlags` (Epic 9 — story 9.5, FR93).
-
-**Request Body (optional):** `ValidateFlagReferencesRequest` — `{ document? }`. If `document` omitted, reads from storage. Inline `document.nodes` capped at **5000** nodes.
-
-**Response:** `ValidateFlagReferencesResponse` — `{ valid, summary, used_flag_count, errors[], warnings[] }`
 
 ---
 

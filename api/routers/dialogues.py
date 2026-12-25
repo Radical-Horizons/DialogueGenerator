@@ -1,10 +1,8 @@
 """Router pour la génération de dialogues."""
 import asyncio
 import logging
-import re
-import json
 from pathlib import Path
-from typing import Annotated, Dict, Any, Optional
+from typing import Annotated, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import Response
 
@@ -18,8 +16,6 @@ from api.schemas.dialogue import (
     PreviewPromptResponse,
     GenerateUnityDialogueRequest,
     GenerateUnityDialogueResponse,
-    ExportUnityDialogueRequest,
-    ExportUnityDialogueResponse,
     BatchExportRequest,
     BatchExportResponse,
     BatchExportFailedItemResponse,
@@ -80,11 +76,9 @@ from services.prompt_catalog_loader import load_prompt_catalogs
 from services.trait_catalog_service import TraitCatalogService
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
-    DialogueRevisionConflictError,
     DocumentPersistenceService,
 )
 from services.document_id_validation import validate_document_id
-from services.unity_export_validation_service import validate_unity_export_document
 from services.batch_export_service import batch_export_documents
 from services.batch_validation_service import (
     BATCH_VALIDATE_JOB_MIN,
@@ -93,11 +87,6 @@ from services.batch_validation_service import (
     BatchValidationService,
 )
 from api.services.batch_validation_job_manager import BatchValidationJobManager
-from services.export_log_recorder import (
-    extract_validation_errors,
-    record_unity_export_failure,
-    record_unity_export_success,
-)
 from services.export_log_service import ExportLogService
 from services.llm_usage_service import LLMUsageService
 from services.dialogue_metadata_service import (
@@ -590,176 +579,6 @@ async def generate_unity_dialogue(
         logger.exception(f"Erreur lors de la génération Unity JSON (request_id: {request_id})")
         raise InternalServerException(message=str(e), request_id=request_id)
 
-
-
-@router.post(
-    "/unity/export",
-    response_model=ExportUnityDialogueResponse,
-    status_code=status.HTTP_200_OK
-)
-def export_unity_dialogue(
-    request_data: ExportUnityDialogueRequest,
-    request: Request,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    export_log_service: Annotated[ExportLogService, Depends(get_export_log_service)],
-    llm_usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
-    persistence_service: Annotated[
-        DocumentPersistenceService,
-        Depends(get_document_persistence_service),
-    ],
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> ExportUnityDialogueResponse:
-    """Exporte un dialogue Unity JSON vers un fichier.
-    
-    Args:
-        request_data: Données de la requête d'export (JSON, titre, nom de fichier).
-        request: La requête HTTP.
-        config_service: Service de configuration injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Réponse contenant le chemin du fichier créé.
-        
-    Raises:
-        ValidationException: Si le chemin Unity n'est pas configuré ou si le JSON est invalide.
-        InternalServerException: Si l'écriture du fichier échoue.
-    """
-    target_filename = request_data.filename or "dialogue.json"
-    parsed_document: Dict[str, Any] | None = None
-    try:
-        base_name = request_data.filename or re.sub(
-            r"[-\s]+",
-            "_",
-            re.sub(r"[^\w\s-]", "", request_data.title),
-        )
-        try:
-            document_id = validate_document_id(base_name)
-        except ValueError as exc:
-            raise ValidationException(
-                message=str(exc),
-                details={"field": "filename"},
-                request_id=request_id,
-            ) from exc
-        target_filename = f"{document_id}.json"
-        configured_path = config_service.get_unity_dialogues_path()
-        if configured_path and (
-            Path(configured_path) / target_filename
-        ).exists():
-            _require_dialogue_access(
-                document_id,
-                persistence_service,
-                current_user,
-                config_service,
-            )
-        parsed = json.loads(request_data.json_content)
-        if isinstance(parsed, dict):
-            parsed_document = parsed
-        elif isinstance(parsed, list):
-            parsed_document = {"schemaVersion": "1.2.0", "nodes": parsed}
-        if parsed_document is None:
-            raise ValidationException(
-                message="Le JSON Unity doit être un document ou une liste de nœuds.",
-                request_id=request_id,
-            )
-        validation = validate_unity_export_document(parsed_document)
-        if not validation.is_valid:
-            raise ValidationException(
-                message="La validation du schéma Unity a échoué.",
-                details={"validation_errors": validation.errors_structured},
-                request_id=request_id,
-            )
-        unity_path = config_service.get_unity_dialogues_path()
-        if not unity_path:
-            raise ValidationException(
-                message="Le chemin Unity dialogues n'est pas configuré.",
-                request_id=request_id,
-            )
-        unity_dir = Path(unity_path)
-        name_taken = HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "code": "canonical_revision_required",
-                "message": (
-                    "Un dialogue avec ce nom existe déjà. "
-                    "Choisissez un autre nom (ex. suffixe _2)."
-                ),
-            },
-        )
-        if (unity_dir / f"{document_id}.json").exists():
-            try:
-                persistence_service.require_edit(
-                    document_id,
-                    current_user,
-                    unity_dir / f"{document_id}.json",
-                )
-            except DialogueAccessDeniedError as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail={"code": "dialogue_access_denied"},
-                ) from exc
-            raise name_taken
-        try:
-            persistence_service.write_document(
-                unity_dir,
-                document_id,
-                parsed_document,
-                1,
-                current_user,
-                create_only=True,
-            )
-        except (DialogueRevisionConflictError, DialogueAccessDeniedError) as exc:
-            # Créé par une autre requête depuis le contrôle ci-dessus, d'un autre compte si l'accès
-            # est refusé.
-            raise name_taken from exc
-        filename = f"{document_id}.json"
-        record_unity_export_success(
-            export_log_service,
-            llm_usage_service,
-            document=parsed_document or {"schemaVersion": "1.2.0", "nodes": []},
-            filename=filename,
-        )
-        return ExportUnityDialogueResponse(
-            filename=filename,
-            success=True,
-        )
-    except ValidationException as exc:
-        record_unity_export_failure(
-            export_log_service,
-            llm_usage_service,
-            document=parsed_document,
-            filename=target_filename,
-            errors=extract_validation_errors(exc),
-        )
-        raise
-    except HTTPException:
-        raise
-    except OSError as exc:
-        record_unity_export_failure(
-            export_log_service,
-            llm_usage_service,
-            document=parsed_document,
-            filename=target_filename,
-            errors=[f"Erreur d'écriture disque: {exc}"],
-        )
-        logger.exception("Erreur disque export Unity JSON (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors de l'export du dialogue Unity JSON",
-            request_id=request_id,
-        )
-    except Exception as e:
-        record_unity_export_failure(
-            export_log_service,
-            llm_usage_service,
-            document=parsed_document,
-            filename=target_filename,
-            errors=[str(e)],
-        )
-        logger.exception("Erreur lors de l'export Unity JSON (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors de l'export du dialogue Unity JSON",
-            request_id=request_id,
-        )
 
 
 @router.post(

@@ -22,7 +22,7 @@ L'API REST couvre les fonctionnalités principales. La plupart des fonctionnalit
 | FR90 Conditions visibilité | Livré | `visibilityConditions` structurées |
 | FR91 Effets choix | Livré | `choiceEffects` |
 | FR92 Preview scénario flags/réputation | Livré | `POST /documents/{id}/preview` |
-| FR93 Validation références flags | Livré | `validate-flag-references`, graph validate |
+| FR93 Validation références flags | Livré | `POST /unity-dialogues/graph/validate` (champ `document`) |
 | FR94 Stats systèmes de jeu | Livré | `game_systems_*`, panneau intégration, preview stats |
 
 **Reste à faire (FR94) :** connexion runtime Unity live (`runtime_source.status = connected`) — non implémentée ; preview reste simulée.
