@@ -7,7 +7,8 @@
  * conversation n'existe pas ; elle naît au premier envoi, avec la question telle que tapée, et
  * ses extraits sont figés. Rien n'appelle le modèle avant `send`. Invité : tiroir verrouillé,
  * aucun appel. Erreurs du tour partagées avec la Discussion (`conversationErrors.ts`). Ce store ne
- * dépend pas du graphe : la palette l'ouvre depuis tous ses écrans.
+ * dépend pas du graphe : la palette l'ouvre depuis tous ses écrans. Fermer le tiroir (`drawerStore`)
+ * oublie la question, sauf pendant un tour.
  */
 import { create } from 'zustand'
 import {
@@ -23,6 +24,7 @@ import {
   type UiHelpScreen,
 } from '../api/aiConversations'
 import { askShortcutsFor } from '../utils/askScreens'
+import { useDrawerStore } from './drawerStore'
 import { classifyTurnFailure, serverError } from './utils/conversationErrors'
 
 export const ASK_ESTIMATE_DELAY_MS = 400
@@ -41,8 +43,6 @@ export interface AskRequest {
 }
 
 interface AskState {
-  /** Tiroir ouvert. */
-  isOpen: boolean
   mode: AskMode
   screen: UiHelpScreen
   lock: AskLock
@@ -58,18 +58,14 @@ interface AskState {
   budgetQuota: number | null
   budgetBlocked: boolean
   estimate: AIConversationTurnEstimate | null
-  /** Posé par l'hôte : tiroir possible (hors téléphone). La palette n'offre rien sinon. */
-  drawerAllowed: boolean
 
   open: (request: AskRequest, access: AskAccess) => void
-  close: () => void
   /** Nouvelle question du même genre : la conversation part, le champ se vide. */
   newQuestion: () => void
   setDraft: (text: string) => void
   send: () => Promise<void>
   refreshPreview: () => Promise<void>
   refreshEstimate: () => Promise<void>
-  setDrawerAllowed: (allowed: boolean) => void
 }
 
 const perQuestion = {
@@ -96,6 +92,8 @@ function clearRefreshTimer(): void {
   refreshTimer = null
 }
 
+const isAskOpen = (): boolean => useDrawerStore.getState().open?.kind === 'ask'
+
 /** Sujet de la question en cours, `null` si la question est vide. */
 export function askSubject(mode: AskMode, question: string, screen: UiHelpScreen): AskSubject | null {
   const trimmed = question.trim()
@@ -112,7 +110,7 @@ export function askMessageCount(state: Pick<AskState, 'conversation' | 'pendingQ
 
 export const useAskStore = create<AskState>((set, get) => {
   /** La question en cours est toujours celle de `seq` (ni fermée, ni remplacée). */
-  const stillOn = (seq: number) => seq === questionSeq && get().isOpen
+  const stillOn = (seq: number) => seq === questionSeq && isAskOpen()
 
   const scheduleRefresh = () => {
     clearRefreshTimer()
@@ -143,40 +141,19 @@ export const useAskStore = create<AskState>((set, get) => {
   }
 
   return {
-    isOpen: false,
     mode: 'gdd',
     screen: 'accueil',
     ...perQuestion,
-    drawerAllowed: false,
-
-    setDrawerAllowed: (allowed) => {
-      if (get().drawerAllowed !== allowed) set({ drawerAllowed: allowed })
-      if (!allowed && get().isOpen) get().close()
-    },
 
     open: ({ mode, text, screen }, access) => {
+      if (!useDrawerStore.getState().openDrawer({ kind: 'ask' })) return
       // Une question à la fois : pendant un tour, le tiroir se rouvre sur elle.
-      if (get().sending) {
-        set({ isOpen: true })
-        return
-      }
+      if (get().sending) return
       questionSeq++
       clearRefreshTimer()
-      set({ isOpen: true, mode, screen, ...perQuestion, draft: text, lock: access === 'guest' ? 'guest' : null })
+      set({ mode, screen, ...perQuestion, draft: text, lock: access === 'guest' ? 'guest' : null })
       if (access === 'guest') return
       void get().refreshPreview()
-    },
-
-    close: () => {
-      clearRefreshTimer()
-      refreshSeq++
-      if (get().sending) {
-        // Le tour continue : sa réponse se pose à la réouverture.
-        set({ isOpen: false })
-        return
-      }
-      questionSeq++
-      set({ isOpen: false, ...perQuestion })
     },
 
     newQuestion: () => {
@@ -270,11 +247,22 @@ export const useAskStore = create<AskState>((set, get) => {
           pendingQuestion: null,
           full: messages.length + 2 > updated.max_messages,
         })
-        if (get().isOpen) void get().refreshEstimate()
+        if (isAskOpen()) void get().refreshEstimate()
       } catch (error) {
         if (seq !== questionSeq) return
         await failTurn(error, question)
       }
     },
   }
+})
+
+// Tiroir fermé ou remplacé.
+useDrawerStore.subscribe((state, previous) => {
+  if (previous.open?.kind !== 'ask' || state.open?.kind === 'ask') return
+  clearRefreshTimer()
+  refreshSeq++
+  // Le tour continue : sa réponse se pose à la réouverture.
+  if (useAskStore.getState().sending) return
+  questionSeq++
+  useAskStore.setState({ ...perQuestion })
 })

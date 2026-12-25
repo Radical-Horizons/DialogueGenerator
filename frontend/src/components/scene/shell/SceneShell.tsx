@@ -33,11 +33,13 @@ import { openScenePaletteUnlessSelection } from '../palette/paletteCommands'
 import type { PaletteCommand } from '../../../store/commandPaletteStore'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { profilesHref } from '../../profiles/profilesModel'
+import { useDrawerHost } from '../../../hooks/useDrawerHost'
 import { useOpenSettings } from '../../../hooks/useOpenSettings'
 import { SceneBinder } from './SceneBinder'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
 import { LOT_LABELS } from '../lot/sceneLotModel'
 import { useLotAnchor, useLotPendingCount, useOpenSceneLot } from '../lot/useSceneLot'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneBinderRail } from './SceneBinderRail'
 import { useSceneBinderLayout } from './useSceneBinderLayout'
@@ -73,11 +75,9 @@ import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAva
 import { AskDrawerHost } from '../discussion/AskDrawerHost'
 import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
 import { VERSIONS_LABELS } from '../versions/versionsLabels'
-import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
-import { useAskStore } from '../../../store/askStore'
 import { sceneAskScreen } from '../../../utils/askScreens'
 import { DISCUSSION_LABELS } from '../discussion/discussionLabels'
-import { openDiscussion, useDiscussionAccess } from '../discussion/discussionAccess'
+import { useDiscussionAccess } from '../discussion/discussionAccess'
 import { readNodes, resolveScriptPath, scriptNodeTitle, shortestScriptPaths } from '../../../utils/scriptPath'
 import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
@@ -208,6 +208,15 @@ function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; label: s
   }, [sceneId, documentNodes, selected, steps])
 }
 
+const toggleContextDrawer = () => useDrawerStore.getState().toggleDrawer({ kind: 'context' })
+const openLotDrawer = () => useDrawerStore.getState().openDrawer({ kind: 'lot' })
+const closeDrawerOf = {
+  context: () => useDrawerStore.getState().closeDrawer('context'),
+  lot: () => useDrawerStore.getState().closeDrawer('lot'),
+  discussion: () => useDrawerStore.getState().closeDrawer('discussion'),
+  versions: () => useDrawerStore.getState().closeDrawer('versions'),
+}
+
 export function SceneShell() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -308,18 +317,6 @@ export function SceneShell() {
   const { openSettings } = useOpenSettings()
   // Lu par le raccourci L, déclaré avant que la scène ne soit résolue plus bas.
   const sceneOpenRef = useRef(false)
-  // Lu par CTRL+MAJ+↵, déclaré avant que le droit au tiroir ne soit résolu plus bas.
-  const lotAllowedRef = useRef(false)
-  // En revue, le tiroir l'emporte et la revue se ferme (`openDrawer`) ; la vue reste celle de l'adresse.
-  const toggleLot = useCallback(() => {
-    if (!useSceneLotStore.getState().drawerOpen) {
-      setContextOpen(false)
-      useDiscussionStore.getState().close()
-      useAskStore.getState().close()
-      useVersionsDrawerStore.getState().close()
-    }
-    useSceneLotStore.getState().toggleDrawer()
-  }, [])
   const paletteOpen = useCommandPaletteStore((s) => s.isOpen)
   useEffect(() => {
     if (paletteOpen) closeDrawer()
@@ -367,18 +364,16 @@ export function SceneShell() {
       },
       {
         key: 'ctrl+shift+enter',
-        handler: toggleLot,
+        handler: () => useDrawerStore.getState().toggleDrawer({ kind: 'lot' }),
         description: 'Générer en lot : ouvrir le tiroir Lot',
-        enabled: () => lotAllowedRef.current,
+        enabled: () => useDrawerStore.getState().allowed.lot,
       },
       {
         // Story 20.14 : l'aide des raccourcis, hors d'un champ (le « ? » y reste un caractère).
         key: '?',
         handler: (event) => {
           if (event.repeat) return
-          setContextOpen(false)
-          useSceneLotStore.getState().closeDrawer()
-          useVersionsDrawerStore.getState().close()
+          useDrawerStore.getState().closeDrawer()
           useSceneStatusPopoverStore.getState().toggle('shortcuts')
         },
         description: 'Afficher les raccourcis',
@@ -394,7 +389,7 @@ export function SceneShell() {
         enabled: false,
       },
     ],
-    [openSettings, isGuest, switchView, view, toggleLot],
+    [openSettings, isGuest, switchView, view],
   )
 
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
@@ -458,15 +453,6 @@ export function SceneShell() {
   const lotButtonRef = useRef<HTMLButtonElement>(null)
   const sceneReadOnly = useSceneReadOnly()
   const envelopeRef = useRef<HTMLDivElement>(null)
-  const [contextOpen, setContextOpen] = useState(false)
-  const toggleContext = useCallback(() => {
-    useSceneLotStore.getState().closeDrawer()
-    useDiscussionStore.getState().close()
-    useAskStore.getState().close()
-    useVersionsDrawerStore.getState().close()
-    setContextOpen((open) => !open)
-  }, [])
-  const closeContext = useCallback(() => setContextOpen(false), [])
 
   const storeDocumentId = useGraphStore((s) => s.documentId)
   const storeTitle = useGraphStore((s) => s.document?.title)
@@ -485,91 +471,32 @@ export function SceneShell() {
         ? getDialogueDisplayTitle(currentEntry)
         : sceneId
 
-  // Invité, lecture seule, scène absente ou fenêtre étroite : pas de tiroir.
-  const contextDrawerAllowed = !sceneReadOnly && !layout.compact && canOpenScene && storeHoldsScene
-  // « Demander » (20.22) l'emporte dans le même rendu : le tiroir qui part ne retire pas son `inert`.
-  const askOpen = useAskStore((s) => s.isOpen)
-  // Versions (20.17) aussi : son ouvreur est un store, il ne peut pas fermer cet état local.
-  const sceneVersionsOpen = useVersionsDrawerStore((s) => s.scene)
-  const versionsOpen = useVersionsDrawerStore((s) => s.nodeId !== null || s.scene)
-  const contextDrawerShown = contextOpen && contextDrawerAllowed && !askOpen && !versionsOpen
-  // Fermé pour de bon dès qu'il ne peut plus s'afficher : il ne revient pas seul plus tard.
-  useEffect(() => {
-    if (!contextDrawerAllowed) setContextOpen(false)
-  }, [contextDrawerAllowed])
-  useEffect(() => {
-    setContextOpen(false)
-    useSceneLotStore.getState().closeDrawer()
-    useSceneLotStore.getState().closeReview()
-    useDiscussionStore.getState().close()
-    useVersionsDrawerStore.getState().close()
-  }, [sceneId])
+  const sceneOpen = canOpenScene && storeHoldsScene
+  sceneOpenRef.current = sceneOpen
 
+  // Droits, par sorte de tiroir. Au téléphone et sans scène chargée : aucun. Un invité et un lecteur
+  // lisent les Versions et voient la Discussion verrouillée ; ils ne règlent ni le Contexte ni le Lot.
+  const readingDrawersAllowed = sceneOpen && !layout.compact
+  const contextDrawerAllowed = readingDrawersAllowed && !sceneReadOnly
   const lotDrawerAllowed = contextDrawerAllowed && !isGuest
-  lotAllowedRef.current = lotDrawerAllowed
-  const lotDrawerOpen = useSceneLotStore((s) => s.drawerOpen)
-  const lotDrawerShown = lotDrawerOpen && lotDrawerAllowed
-  useEffect(() => {
-    if (!lotDrawerAllowed) useSceneLotStore.getState().closeDrawer()
-  }, [lotDrawerAllowed])
-  const closeLot = useCallback(() => useSceneLotStore.getState().closeDrawer(), [])
+  const contextDrawer = useDrawerHost('context', contextDrawerAllowed)
+  const lotDrawer = useDrawerHost('lot', lotDrawerAllowed)
+  const discussionDrawer = useDrawerHost('discussion', readingDrawersAllowed)
+  const versionsDrawer = useDrawerHost('versions', readingDrawersAllowed)
 
-  // Discussion (story 20.21) : ouverte aussi pour un invité ou un lecteur, qui n'y voient que le verrou.
-  const discussionAllowed = !layout.compact && canOpenScene && storeHoldsScene
   const discussionAccess = useDiscussionAccess()
-  useEffect(() => {
-    useDiscussionStore.getState().setDrawerAllowed(discussionAllowed)
-  }, [discussionAllowed])
-  useEffect(() => () => useDiscussionStore.getState().setDrawerAllowed(false), [])
-  useDiscussionAvailabilityLoader(discussionAllowed && discussionAccess === 'writer')
-  const discussionOpen = useDiscussionStore((s) => s.nodeId !== null)
-  const discussionShown = discussionOpen && discussionAllowed
-  const closeDiscussion = useCallback(() => useDiscussionStore.getState().close(), [])
-  // Un seul tiroir à la fois : chaque ouvreur ferme les autres dans le même rendu (sinon le tiroir
-  // qui part retire l'`inert` posé pour le nouveau) ; ces effets ne rattrapent que les autres voies.
-  useEffect(() => {
-    if (!discussionOpen) return
-    setContextOpen(false)
-    useSceneLotStore.getState().closeDrawer()
-  }, [discussionOpen])
-  useEffect(() => {
-    if (contextOpen) useDiscussionStore.getState().close()
-  }, [contextOpen])
-  useEffect(() => {
-    if (lotDrawerOpen) useDiscussionStore.getState().close()
-  }, [lotDrawerOpen])
-  useEffect(() => {
-    if (askOpen) setContextOpen(false)
-  }, [askOpen])
-  useEffect(() => {
-    if (contextOpen || lotDrawerOpen || discussionOpen) useAskStore.getState().close()
-  }, [contextOpen, lotDrawerOpen, discussionOpen])
-
-  // Versions (story 20.17) : mêmes droits que la Discussion (invité et lecteur lisent).
-  const versionsAllowed = discussionAllowed
-  useEffect(() => {
-    useVersionsDrawerStore.getState().setDrawerAllowed(versionsAllowed)
-  }, [versionsAllowed])
-  useEffect(() => () => useVersionsDrawerStore.getState().setDrawerAllowed(false), [])
-  const versionsShown = versionsOpen && versionsAllowed
-  const closeVersions = useCallback(() => useVersionsDrawerStore.getState().close(), [])
-  useEffect(() => {
-    if (versionsOpen) setContextOpen(false)
-  }, [versionsOpen])
-  useEffect(() => {
-    if (contextOpen || lotDrawerOpen || discussionOpen || askOpen) useVersionsDrawerStore.getState().close()
-  }, [contextOpen, lotDrawerOpen, discussionOpen, askOpen])
+  useDiscussionAvailabilityLoader(readingDrawersAllowed && discussionAccess === 'writer')
 
   // Revue en série (20.12 lot C) : mêmes droits que le tiroir (ni invité, ni lecture seule, ni téléphone).
   const reviewOpen = useSceneLotStore((s) => s.reviewOpen)
-  const reviewShown = reviewOpen && lotDrawerAllowed && storeHoldsScene
+  const reviewShown = reviewOpen && lotDrawerAllowed
   useSceneFocusKeys(canOpenScene && !reviewShown && !layout.compact)
   useEffect(() => {
     if (!lotDrawerAllowed) useSceneLotStore.getState().closeReview()
   }, [lotDrawerAllowed])
   useEffect(() => {
-    if (reviewOpen) setContextOpen(false)
-  }, [reviewOpen])
+    useSceneLotStore.getState().closeReview()
+  }, [sceneId])
   // Déjà refermée par une vue choisie entre-temps : cette vue reste.
   const closeReview = useCallback(() => {
     if (!useSceneLotStore.getState().reviewOpen) return
@@ -577,13 +504,6 @@ export function SceneShell() {
   }, [selectView])
   const openReview = useCallback(() => useSceneLotStore.getState().openReview(), [])
   const reviewPending = useLotPendingCount(useOpenSceneLot())
-  const openLot = useCallback(() => {
-    setContextOpen(false)
-    useDiscussionStore.getState().close()
-    useAskStore.getState().close()
-    useVersionsDrawerStore.getState().close()
-    useSceneLotStore.getState().openDrawer()
-  }, [])
 
   const replyCount = typeof currentEntry?.reply_count === 'number' ? currentEntry.reply_count : null
 
@@ -622,8 +542,6 @@ export function SceneShell() {
     [navigate],
   )
 
-  const sceneOpen = canOpenScene && storeHoldsScene
-  sceneOpenRef.current = sceneOpen
   // Adresse d'une scène : ses morceaux partent sans attendre la liste. Accueil : une fois affiché, au repos.
   const homeReady = !sceneId && !scenesQuery.isLoading
   useEffect(() => {
@@ -633,7 +551,7 @@ export function SceneShell() {
   useEffect(() => {
     if (sceneOpen) return whenIdle(() => void preloadSceneExtras())
   }, [sceneOpen])
-  useLotAnchor(sceneId, view, sceneOpen && lotDrawerAllowed)
+  useLotAnchor(sceneId, view, lotDrawerAllowed)
   const sceneLens = useGraphViewStore((s) => s.sceneLens)
   const whyTarget = useWhyPaletteTarget(sceneOpen ? sceneId : null)
   const whyAvailable = useDiscussionStore((s) =>
@@ -669,36 +587,28 @@ export function SceneShell() {
                   },
                 ]
               : []),
-            ...(discussionAllowed && whyTarget && whyAvailable
+            ...(readingDrawersAllowed && whyTarget && whyAvailable
               ? [
                   {
                     id: 'scene.why',
                     label: `${DISCUSSION_LABELS.paletteCommand} — ${whyTarget.label}`,
-                    run: () => {
-                      // Fermés dans le même rendu : le tiroir qui part ne doit pas emporter l'`inert` du nouveau.
-                      setContextOpen(false)
-                      useSceneLotStore.getState().closeDrawer()
-                      openDiscussion(whyTarget.nodeId, discussionAccess)
-                    },
+                    run: () => void useDiscussionStore.getState().open(whyTarget.nodeId, discussionAccess),
                   },
                 ]
               : []),
-            ...(versionsAllowed && whyTarget
+            ...(readingDrawersAllowed && whyTarget
               ? [
                   {
                     id: 'scene.versions',
                     label: `${VERSIONS_LABELS.paletteCommand} — ${whyTarget.label}`,
-                    run: () => {
-                      setContextOpen(false)
-                      useVersionsDrawerStore.getState().open(whyTarget.nodeId)
-                    },
+                    run: () => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: whyTarget.nodeId }),
                   },
                 ]
               : []),
             { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
           ]
         : [],
-    [sceneOpen, switchView, toggleFocus, view, sceneLens, discussionAllowed, whyTarget, whyAvailable, discussionAccess, versionsAllowed],
+    [sceneOpen, switchView, toggleFocus, view, sceneLens, readingDrawersAllowed, whyTarget, whyAvailable, discussionAccess],
   )
   const createNewScene = newScene.createNewScene
   const paletteTrailingCommands = useMemo<PaletteCommand[]>(() => {
@@ -707,16 +617,16 @@ export function SceneShell() {
       list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
     }
     if (!isGuest) list.push({ id: 'scene.settings', label: 'Réglages', shortcut: 'ctrl+,', run: openSettings })
-    if (contextDrawerAllowed) list.push({ id: 'scene.context', label: 'Contexte', run: toggleContext })
+    if (contextDrawerAllowed) list.push({ id: 'scene.context', label: 'Contexte', run: toggleContextDrawer })
     if (lotDrawerAllowed) {
-      list.push({ id: 'scene.lot', label: LOT_LABELS.entry, shortcut: 'ctrl+shift+enter', run: openLot })
+      list.push({ id: 'scene.lot', label: LOT_LABELS.entry, shortcut: 'ctrl+shift+enter', run: openLotDrawer })
       if (reviewPending > 0) list.push({ id: 'scene.lot-review', label: LOT_LABELS.reviewPalette, run: openReview })
     }
     list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
     list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
     if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     return list
-  }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, toggleContext, lotDrawerAllowed, openLot, reviewPending, openReview, navigate])
+  }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, lotDrawerAllowed, reviewPending, openReview, navigate])
 
   const binderProps = {
     scenes,
@@ -837,7 +747,7 @@ export function SceneShell() {
                       crumbSlot={crumbSlot}
                       threadSlot={toolsSlot}
                       onOpenInGraph={openInGraph}
-                      onOpenLot={lotDrawerAllowed ? openLot : undefined}
+                      onOpenLot={lotDrawerAllowed ? openLotDrawer : undefined}
                       focusActive={focusActive}
                     />
                   </ViewErrorBoundary>
@@ -888,8 +798,7 @@ export function SceneShell() {
       <SceneStatusBar
         hasScene={canOpenScene && storeHoldsScene}
         compact={layout.compact}
-        contextOpen={contextDrawerShown}
-        onToggleContext={sceneReadOnly || layout.compact ? undefined : toggleContext}
+        contextDrawerAllowed={contextDrawerAllowed}
         contextButtonRef={contextButtonRef}
         view={view}
         homeShown={homeShown}
@@ -898,31 +807,31 @@ export function SceneShell() {
         lotButtonRef={lotButtonRef}
       />
       </div>
-      {contextDrawerShown && (
-        <DrawerErrorBoundary onClose={closeContext}>
+      {contextDrawer && (
+        <DrawerErrorBoundary onClose={closeDrawerOf.context}>
           <SceneContextDrawer
-            onClose={closeContext}
+            onClose={closeDrawerOf.context}
             returnFocusRef={contextButtonRef}
             inertRootRef={envelopeRef}
           />
         </DrawerErrorBoundary>
       )}
-      {lotDrawerShown && (
-        <DrawerErrorBoundary onClose={closeLot}>
-          <SceneLotDrawer onClose={closeLot} returnFocusRef={lotButtonRef} inertRootRef={envelopeRef} />
+      {lotDrawer && (
+        <DrawerErrorBoundary onClose={closeDrawerOf.lot}>
+          <SceneLotDrawer onClose={closeDrawerOf.lot} returnFocusRef={lotButtonRef} inertRootRef={envelopeRef} />
         </DrawerErrorBoundary>
       )}
-      {discussionShown && (
-        <DrawerErrorBoundary onClose={closeDiscussion}>
-          <DiscussionDrawer onClose={closeDiscussion} inertRootRef={envelopeRef} />
+      {discussionDrawer && (
+        <DrawerErrorBoundary onClose={closeDrawerOf.discussion}>
+          <DiscussionDrawer onClose={closeDrawerOf.discussion} inertRootRef={envelopeRef} />
         </DrawerErrorBoundary>
       )}
-      {versionsShown && (
-        <DrawerErrorBoundary onClose={closeVersions}>
-          {sceneVersionsOpen ? (
-            <SceneVersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />
+      {versionsDrawer && (
+        <DrawerErrorBoundary onClose={closeDrawerOf.versions}>
+          {versionsDrawer.nodeId === null ? (
+            <SceneVersionsDrawer onClose={closeDrawerOf.versions} inertRootRef={envelopeRef} />
           ) : (
-            <VersionsDrawer onClose={closeVersions} inertRootRef={envelopeRef} />
+            <VersionsDrawer onClose={closeDrawerOf.versions} inertRootRef={envelopeRef} />
           )}
         </DrawerErrorBoundary>
       )}

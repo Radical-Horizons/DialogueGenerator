@@ -13,6 +13,7 @@ import * as unityDialoguesAPI from '../../../api/unityDialogues'
 import { useAskStore } from '../../../store/askStore'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore, type PaletteCommand } from '../../../store/commandPaletteStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import {
@@ -29,7 +30,6 @@ import type { HighlightSegment } from '../../../utils/paletteSearch'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { fichesHref } from '../../fiches/gddFichesModel'
 import { ASK_LABELS } from '../discussion/askLabels'
-import { openAsk } from '../discussion/openAsk'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { SCENE_BINDER_QUERY_KEY } from '../shell/sceneBinderQuery'
 import { buildSceneHref } from '../shell/sceneRoute'
@@ -168,7 +168,7 @@ function ScenePaletteDialog({
   }, [sources, commands, trailingCommands])
 
   // DEMANDER : écrivain seul, tiroir possible (hôte monté, hors téléphone).
-  const askDrawerAllowed = useAskStore((s) => s.drawerAllowed)
+  const askDrawerAllowed = useDrawerStore((s) => s.allowed.ask)
   const guest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
   const askEnabled = askDrawerAllowed && askScreen !== null && !guest
 
@@ -219,7 +219,7 @@ function ScenePaletteDialog({
           target.command.run()
           break
         case 'ask':
-          if (askScreen) openAsk({ mode: target.mode, text: target.text, screen: askScreen }, 'writer')
+          if (askScreen) useAskStore.getState().open({ mode: target.mode, text: target.text, screen: askScreen }, 'writer')
           break
       }
     },

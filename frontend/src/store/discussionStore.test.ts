@@ -9,6 +9,7 @@ import type { AIConversation, AIConversationPreview, AIConversationSummary } fro
 import * as costsAPI from '../api/costs'
 import { useGraphStore } from './graphStore'
 import { DISCUSSION_ESTIMATE_DELAY_MS, useDiscussionStore } from './discussionStore'
+import { useDrawerStore } from './drawerStore'
 
 vi.mock('../api/aiConversations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/aiConversations')>()
@@ -97,6 +98,7 @@ describe('discussionStore (story 20.21)', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
     useDiscussionStore.getState().reset()
+    useDrawerStore.getState().setAllowed('discussion', true)
     openScene()
     vi.mocked(api.previewAIConversation).mockResolvedValue(preview)
     vi.mocked(api.listAIConversations).mockResolvedValue([])
@@ -256,7 +258,8 @@ describe('discussionStore (story 20.21)', () => {
     )
     store().setDraft('Pourquoi ?')
     const turn = store().send()
-    store().close()
+    useDrawerStore.getState().closeDrawer()
+    expect(store().sending).toBe(false)
     await store().open('START', 'writer')
     expect(store().sending).toBe(true)
     expect(store().pendingQuestion).toBe('Pourquoi ?')
@@ -286,7 +289,8 @@ describe('discussionStore (story 20.21)', () => {
     await store().open('START', 'writer')
     useDiscussionStore.setState({ generated: new Set(['START']) })
     openScene('autre.json')
-    expect(store().nodeId).toBeNull()
+    expect(useDrawerStore.getState().open).toBeNull()
+    expect(store().preview).toBeNull()
     expect(store().generated).toBeNull()
     expect(store().dialogueId).toBe('autre')
   })

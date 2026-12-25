@@ -7,6 +7,7 @@
 import { useId, useState, type CSSProperties } from 'react'
 import { useDiscussionCount } from '../../../hooks/useDiscussionAvailability'
 import { useDiscussionStore } from '../../../store/discussionStore'
+import { drawerNodeId, useDrawerStore } from '../../../store/drawerStore'
 import {
   redesignAccent,
   redesignFont,
@@ -15,7 +16,7 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { DISCUSSION_DRAWER_ID, DISCUSSION_LABELS as L } from './discussionLabels'
-import { openDiscussion, useWhyState } from './discussionAccess'
+import { useWhyState } from './discussionAccess'
 
 const srOnly: CSSProperties = {
   position: 'absolute',
@@ -36,7 +37,7 @@ export interface WhyButtonProps {
 export function WhyButton({ nodeId, buttonProps, className }: WhyButtonProps) {
   const { shown, access, availability } = useWhyState(nodeId)
   const count = useDiscussionCount(nodeId)
-  const open = useDiscussionStore((s) => s.nodeId === nodeId)
+  const open = useDrawerStore((s) => drawerNodeId(s, 'discussion') === nodeId)
   const [noteOpen, setNoteOpen] = useState(false)
   const noteId = useId()
   if (!shown) return null
@@ -126,7 +127,7 @@ export function WhyButton({ nodeId, buttonProps, className }: WhyButtonProps) {
       {...buttonProps}
       onClick={(event) => {
         event.stopPropagation()
-        openDiscussion(nodeId, access)
+        void useDiscussionStore.getState().open(nodeId, access)
       }}
       style={{
         height: 22,

@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../../api/aiConversations'
 import { useAuthStore } from '../../../store/authStore'
 import { useDiscussionStore } from '../../../store/discussionStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { WhyButton } from './WhyButton'
 
@@ -27,13 +28,14 @@ describe('WhyButton (story 20.21)', () => {
     useGraphStore.getState().resetGraph()
     useGraphStore.setState({ documentId: 'forgeron.json', canEditDocument: true })
     useDiscussionStore.getState().reset('forgeron')
-    useDiscussionStore.setState({ drawerAllowed: true })
+    useDrawerStore.getState().setAllowed('discussion', true)
     asWriter()
     vi.mocked(api.previewAIConversation).mockReturnValue(new Promise(() => {}))
   })
 
   it('absent quand le tiroir n’est pas possible (hors scène, téléphone)', () => {
-    useDiscussionStore.setState({ drawerAllowed: false, generated: new Set(['START']) })
+    useDrawerStore.getState().setAllowed('discussion', false)
+    useDiscussionStore.setState({ generated: new Set(['START']) })
     render(<WhyButton nodeId="START" />)
     expect(screen.queryByTestId('why-button')).toBeNull()
   })
@@ -46,7 +48,7 @@ describe('WhyButton (story 20.21)', () => {
     expect(button).toHaveAccessibleDescription(/AUCUNE GÉNÉRATION RATTACHÉE/)
     await userEvent.click(button)
     expect(screen.getByTestId('why-off-note')).toHaveTextContent('19 novembre')
-    expect(useDiscussionStore.getState().nodeId).toBeNull()
+    expect(useDrawerStore.getState().open).toBeNull()
   })
 
   it('grisé après une trace introuvable dans la session', () => {
@@ -69,7 +71,7 @@ describe('WhyButton (story 20.21)', () => {
     render(<WhyButton nodeId="START" />)
     expect(screen.getByTestId('why-count')).toHaveTextContent('◆ 1')
     await userEvent.click(screen.getByTestId('why-button'))
-    expect(useDiscussionStore.getState().nodeId).toBe('START')
+    expect(useDrawerStore.getState().open).toEqual({ kind: 'discussion', nodeId: 'START' })
     expect(screen.getByTestId('why-button')).toHaveAttribute('aria-expanded', 'true')
     expect(api.createAIConversation).not.toHaveBeenCalled()
     expect(api.postAIConversationMessage).not.toHaveBeenCalled()

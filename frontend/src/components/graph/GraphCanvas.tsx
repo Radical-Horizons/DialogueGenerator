@@ -53,7 +53,7 @@ import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { lastInteractionWasKeyboard } from '../../utils/inputModality'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useWriteSlotStore } from '../../store/writeSlotStore'
-import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
+import { useDrawerStore } from '../../store/drawerStore'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
 import {
   TEXT_CARD_DRAG_HANDLE_CLASS,
@@ -512,7 +512,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   )
   const isGuest = useAuthStore((s) => s.user?.role === 'guest')
   const sceneReadOnly = useSceneReadOnly()
-  const versionsAllowed = useVersionsDrawerStore((s) => s.drawerAllowed)
+  const versionsAllowed = useDrawerStore((s) => s.allowed.versions)
   const showGraphMinimap = useUiLayoutStore((s) => s.showGraphMinimap)
   const toggleGraphMinimap = useUiLayoutStore((s) => s.toggleGraphMinimap)
   // Cartes de texte de la scène (story 20.7), posé par `GraphEditor mode="scene"`.
@@ -1380,7 +1380,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
               : undefined
           }
           onOpenVersions={
-            textCards && versionsAllowed ? (nodeId) => useVersionsDrawerStore.getState().open(nodeId) : undefined
+            textCards && versionsAllowed
+              ? (nodeId) => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId })
+              : undefined
           }
         />
       )}

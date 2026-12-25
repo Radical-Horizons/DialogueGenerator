@@ -7,14 +7,15 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
+import { useAskStore } from '../../../store/askStore'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useDiscussionStore } from '../../../store/discussionStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
-import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
+import { useSceneStatusPopoverStore } from '../../../store/sceneStatusPopoverStore'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
-import { openAsk } from '../discussion/openAsk'
 import { SceneShell } from './SceneShell'
 import { preloadScene, preloadSceneExtras } from './sceneParts'
 
@@ -97,12 +98,12 @@ const DRAWERS = {
   Discussion: { testId: 'scene-discussion-drawer', open: () => runCommand('scene.why') },
   Demander: {
     testId: 'scene-ask-drawer',
-    open: () => act(() => openAsk({ mode: 'gdd', text: 'Qui forge ?', screen: 'scene.script' }, 'writer')),
+    open: () => act(() => useAskStore.getState().open({ mode: 'gdd', text: 'Qui forge ?', screen: 'scene.script' }, 'writer')),
   },
   'Versions d’une réplique': { testId: 'scene-versions-drawer', open: () => runCommand('scene.versions') },
   'Versions de la scène': {
     testId: 'scene-history-drawer',
-    open: () => act(() => useVersionsDrawerStore.getState().openScene()),
+    open: () => act(() => void useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: null })),
   },
 }
 type DrawerName = keyof typeof DRAWERS
@@ -171,6 +172,7 @@ beforeEach(() => {
   useCommandPaletteStore.getState().close()
   useDiscussionStore.getState().reset()
   useSceneLotStore.getState().reset()
+  useSceneStatusPopoverStore.getState().close()
   useGraphStore.getState().resetGraph()
   useGraphStore.setState({
     documentId: 'forgeron.json',
@@ -191,6 +193,44 @@ describe('un seul tiroir à la fois', () => {
     }
     fireEvent.keyDown(document, { key: 'Escape' })
     expectNone('après ÉCHAP')
+  })
+})
+
+describe('barre d’état et aide', () => {
+  it.each(NAMES)('%s : « ? » le ferme et montre les raccourcis', async (name) => {
+    await renderScene()
+    await generationKnown()
+    DRAWERS[name].open()
+    // Dans le tiroir, « ? » reste au tiroir : le raccourci ne vaut que hors d'une fenêtre.
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    fireEvent.keyDown(window, { key: '?', shiftKey: true })
+    expect(useDrawerStore.getState().open).toBeNull()
+    expect(useSceneStatusPopoverStore.getState().open).toBe('shortcuts')
+    expect(screen.queryByTestId(DRAWERS[name].testId)).toBeNull()
+    expect(envelope().hasAttribute('inert')).toBe(false)
+  })
+
+  it('ouvrir le Contexte ou le Lot depuis la barre ferme son popover ; un popover ferme le tiroir', async () => {
+    useGraphStore.setState({
+      document: {
+        title: 'Forgeron',
+        nodes: [{ id: 'START', title: 'Ouverture', speaker: 'Grish', line: 'Bonjour.', choices: [{ text: 'Et ensuite ?' }] }],
+      },
+    })
+    await renderScene()
+    const bar = within(screen.getByTestId('scene-status-bar'))
+    const shortcuts = () => bar.getByRole('button', { name: /RACCOURCIS/ })
+    for (const [name, button] of [['Contexte', 'scene-context-count'], ['Lot', 'scene-lot-entry']] as const) {
+      fireEvent.click(shortcuts())
+      expect(useSceneStatusPopoverStore.getState().open).toBe('shortcuts')
+      fireEvent.click(bar.getByTestId(button))
+      expect(useSceneStatusPopoverStore.getState().open).toBeNull()
+      expectOnly(name, `${name} depuis la barre`)
+      fireEvent.click(shortcuts())
+      expect(screen.queryByTestId(DRAWERS[name].testId)).toBeNull()
+      expect(useSceneStatusPopoverStore.getState().open).toBe('shortcuts')
+      act(() => useSceneStatusPopoverStore.getState().close())
+    }
   })
 })
 

@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../../api/aiConversations'
 import type { AIConversation, AIConversationGeneration, AIConversationSource } from '../../../api/aiConversations'
 import { useAskStore } from '../../../store/askStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { AskDrawer } from './AskDrawer'
 
 vi.mock('../../../api/aiConversations', async (importOriginal) => ({
@@ -57,8 +58,9 @@ const estimate = { model_name: 'gpt-6-luna', prompt_tokens: 5600, completion_tok
 const FICHES = [fiche('1', 'Forgeronne', 'f1'), fiche('2', 'Grish T’vok', 'f2')]
 
 function setup(state: Partial<ReturnType<typeof useAskStore.getState>>) {
+  useDrawerStore.getState().setAllowed('ask', true)
+  useDrawerStore.getState().openDrawer({ kind: 'ask' })
   useAskStore.setState({
-    isOpen: true,
     mode: 'gdd',
     screen: 'accueil',
     lock: null,
@@ -73,7 +75,6 @@ function setup(state: Partial<ReturnType<typeof useAskStore.getState>>) {
     budgetQuota: null,
     budgetBlocked: false,
     estimate: null,
-    drawerAllowed: true,
     ...state,
   })
   const onClose = vi.fn()

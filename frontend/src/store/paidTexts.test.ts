@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
+import { useDrawerStore } from './drawerStore'
 import { useSceneLotStore } from './sceneLotStore'
 import { useEditJournalStore } from './editJournalStore'
 import { RECEIVED_TEXTS_STORAGE_KEY, useReceivedTextsStore } from './receivedTexts'
@@ -453,7 +454,8 @@ describe('lot et génération isolée (F3)', () => {
     })
     vi.mocked(previewSceneLot).mockResolvedValue(preview(1))
     vi.mocked(startSceneLot).mockResolvedValue(lot())
-    await act(async () => useSceneLotStore.getState().openDrawer())
+    useDrawerStore.getState().setAllowed('lot', true)
+    await act(async () => void useDrawerStore.getState().openDrawer({ kind: 'lot' }))
     await flush()
     const busy = [{ parent_node_id: 'START', choice_key: 'c-a', outcome_rank: null }]
     expect(vi.mocked(previewSceneLot).mock.calls[0][0].busy_slots).toEqual(busy)

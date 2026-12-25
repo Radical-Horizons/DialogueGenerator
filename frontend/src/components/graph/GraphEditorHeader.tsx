@@ -17,7 +17,7 @@ import { SceneLensToggle } from './SceneLensToggle'
 import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 import { useRenameMechanicStore } from '../../store/renameMechanicStore'
-import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
+import { useDrawerStore } from '../../store/drawerStore'
 
 export interface GraphEditorHeaderProps {
   toolbar: UseGraphToolbarReturn
@@ -123,8 +123,9 @@ export function GraphEditorHeader({
   const renameAllowed = useRenameMechanicStore((state) => state.allowed)
   const openRenameMechanic = useRenameMechanicStore((state) => state.openRename)
   const openRename = useCallback(() => openRenameMechanic(), [openRenameMechanic])
-  const versionsAllowed = useVersionsDrawerStore((state) => state.drawerAllowed)
-  const openSceneVersions = useVersionsDrawerStore((state) => state.openScene)
+  const versionsAllowed = useDrawerStore((state) => state.allowed.versions)
+  const openDrawer = useDrawerStore((state) => state.openDrawer)
+  const openSceneVersions = useCallback(() => openDrawer({ kind: 'versions', nodeId: null }), [openDrawer])
 
   const { renderActionsMenuItems, renderQualityMenuItems } = useGraphToolbarMenuItems({
     hasActiveDialogue,
