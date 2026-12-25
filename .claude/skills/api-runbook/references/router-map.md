@@ -7,7 +7,7 @@ Enregistrement dans [`api/main.py`](../../../api/main.py). OpenAPI live : `GET /
 | `/api/v1/auth` | `auth.py` | `auth.ts` | `test_auth.py` |
 | `/api/v1/dialogues` | `dialogues.py`, `streaming.py` | `dialogues.ts` | `test_dialogues.py`, `test_streaming_router.py` |
 | `/api/v1/unity-dialogues` | `unity_dialogues.py` | `unityDialogues.ts` | `test_unity_dialogues*.py` |
-| `/api/v1/unity-dialogues/graph` | `graph_*.py` (7 modules) | `graph.ts` | `test_graph_*.py` |
+| `/api/v1/unity-dialogues/graph` | `graph_*.py` | `graph.ts` | `test_graph_*.py` |
 | `/api/v1/documents` | `documents.py` | `documents.ts` | `test_documents*.py` |
 | `/api/v1/context` | `context.py` | `context.ts`, `gddContextStale.ts` | `test_context*.py`, `test_precomputed_entity_tokens.py` |
 | `/api/v1/config` | `config.py` | `config.ts` | `test_config*.py` |

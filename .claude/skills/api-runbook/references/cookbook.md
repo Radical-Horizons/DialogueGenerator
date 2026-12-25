@@ -121,7 +121,6 @@ npm run api:invoke -- -Method POST -Path /api/v1/unity-dialogues/graph/expand-tr
 | Tâche | Chemin |
 |-------|--------|
 | Estimer tokens prompt dialogue | `POST /api/v1/dialogues/estimate-tokens` |
-| Générer variantes | `POST /api/v1/dialogues/generate/variants` |
 | Usage LLM | `GET /api/v1/llm-usage/...` |
 | Budget coûts | `GET /api/v1/costs/budget` |
 
