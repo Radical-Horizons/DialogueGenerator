@@ -92,14 +92,6 @@ class GddNotionSyncConfigStore:
         self.ensure_dirs()
         write_text_atomic(self._token_path, token.strip())
 
-    def clear_token_file(self) -> None:
-        """Supprime le fichier token (retomber sur env uniquement)."""
-        try:
-            if self._token_path.exists():
-                self._token_path.unlink()
-        except OSError as exc:
-            logger.warning("Suppression token sync GDD échouée: %s", exc)
-
     def token_configured(self) -> bool:
         """True si un token fichier ou variable d'environnement est disponible."""
         return bool(self.read_token())

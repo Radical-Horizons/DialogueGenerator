@@ -3,35 +3,13 @@ from __future__ import annotations
 
 from services.gdd_notion_sync_mapper import (
     database_id_is_compact_table_export,
-    database_id_should_skip_page_blocks,
     is_record_empty_for_sync,
     markdown_body_to_sync_sections,
     merge_records_by_nom,
     notion_page_to_compact_row_record,
-    notion_page_to_gdd_record,
     notion_page_to_gdd_record_merge_body_and_properties,
-    properties_to_general_text,
     rich_text_properties_as_markdown_sections,
 )
-
-
-def test_properties_to_general_text_skips_title_duplicate() -> None:
-    text = properties_to_general_text(
-        {
-            "Name": {
-                "type": "title",
-                "title": [{"plain_text": "Titre", "type": "text"}],
-            },
-            "Niveau": {
-                "type": "select",
-                "select": {"name": "Rare"},
-            },
-        }
-    )
-    assert "Titre" not in text
-    assert "**Name**" not in text
-    assert "Niveau" in text
-    assert "Rare" in text
 
 
 def test_markdown_body_to_sync_sections_splits_headings() -> None:
@@ -41,27 +19,6 @@ def test_markdown_body_to_sync_sections_splits_headings() -> None:
     assert "AAA" in sections["part_a"]
     assert titles["preamble"] == "Préambule"
     assert titles["part_a"] == "Part A"
-
-
-def test_notion_page_to_gdd_record_body_only_split_sections() -> None:
-    """Corps seul : sections par slug, pas de colonnes dans le texte."""
-    page = {
-        "properties": {
-            "Terme": {
-                "type": "title",
-                "title": [{"plain_text": "Alteir", "type": "text"}],
-            },
-            "Glossaire": {
-                "type": "rich_text",
-                "rich_text": [{"plain_text": "Monde", "type": "text"}],
-            },
-        }
-    }
-    rec = notion_page_to_gdd_record(page, "")
-    assert rec["Nom"] == "Alteir"
-    assert rec["sections"] == {}
-    assert "section_titles" not in rec
-    assert "Glossaire" not in str(rec.get("sections"))
 
 
 def test_rich_text_properties_as_markdown_sections() -> None:
@@ -157,7 +114,7 @@ def test_notion_page_to_compact_row_record() -> None:
     assert rec["sections"] == {}
 
 
-def test_database_id_should_skip_page_blocks_vocab() -> None:
+def test_database_id_is_compact_table_export_vocab() -> None:
     for uid in (
         "2d16e4d2-1b45-8016-ba74-ccb4fbd92b72",
         "22c6e4d2-1b45-8066-b17c-c2af998de0b8",
@@ -168,9 +125,8 @@ def test_database_id_should_skip_page_blocks_vocab() -> None:
         "75ab57dc-e48c-4172-8cab-d48f45bda04e",
         "09204171-5d4d-40e8-9237-d7bac6a5c1a0",
     ):
-        assert database_id_should_skip_page_blocks(uid)
         assert database_id_is_compact_table_export(uid)
-    assert not database_id_should_skip_page_blocks(
+    assert not database_id_is_compact_table_export(
         "1886e4d2-1b45-8039-b51b-eb3826fce1b5"
     )
 

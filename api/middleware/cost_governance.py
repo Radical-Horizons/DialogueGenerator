@@ -73,8 +73,8 @@ def _batch_parent_count_for_estimate(request: Request) -> int:
     (stream à consommation unique), donc ce compte vient d'un header client
     auto-déclaré et non vérifié. Ce n'est PAS le contrôle budgétaire qui fait
     autorité pour ``generate-node`` et ``/batch-generate-from-nodes/jobs`` — celui-ci
-    vit dans le router (``_check_budget_or_raise`` dans
-    ``api/routers/graph_generation.py``), qui utilise le N réel du body
+    vit dans ``raise_if_requests_over_budget`` (``api/utils/graph_estimation.py``),
+    appelé par le router, qui utilise le N réel du body
     désérialisé. Ce pré-check middleware n'est qu'un filtre rapide.
     """
     raw = request.headers.get(_HEADER_BATCH_PARENT_COUNT)

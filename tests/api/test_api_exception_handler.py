@@ -13,9 +13,9 @@ from fastapi.responses import JSONResponse
 
 from api.exceptions import (
     INTERNAL_ERROR_MESSAGE,
+    AllLLMProvidersUnavailableError,
     InternalServerException,
     NotFoundException,
-    OpenAIException,
 )
 from api.main import api_exception_handler, http_exception_handler
 
@@ -108,11 +108,14 @@ def test_internal_exception_text_is_hidden_in_production_and_logged(
 def test_provider_error_keeps_its_message_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
     """Un 5xx à code métier (fournisseur LLM) garde le message que l'interface lit."""
     monkeypatch.setenv("ENVIRONMENT", "production")
-    exc = OpenAIException(code="OPENAI_RATE_LIMIT", message="Limite du fournisseur atteinte")
+    exc = AllLLMProvidersUnavailableError(message="Limite du fournisseur atteinte")
 
     error = _error(asyncio.run(api_exception_handler(_request(), exc)))
 
-    assert (error["code"], error["message"]) == ("OPENAI_RATE_LIMIT", "Limite du fournisseur atteinte")
+    assert (error["code"], error["message"]) == (
+        "ALL_LLM_PROVIDERS_UNAVAILABLE",
+        "Limite du fournisseur atteinte",
+    )
 
 
 def test_plain_http_500_text_is_hidden_in_production(

@@ -14,7 +14,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from api.dependencies import get_auth_service, require_admin, require_non_guest
-from api.routers.auth import get_current_user_or_none
+from api.routers.auth import get_current_user, get_current_user_or_none
 from api.services.auth_service import GUEST_ROLE, GUEST_SUBJECT
 from api.utils.route_table import declared_paths
 
@@ -128,6 +128,13 @@ async def deny_guest_by_default(
         require_non_guest({"role": GUEST_ROLE})
 
 
+def require_non_guest_user(
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+) -> dict[str, object]:
+    """Dépendance de route : l'utilisateur de la requête, 403 pour un invité avant le corps métier."""
+    return require_non_guest(current_user)
+
+
 async def require_admin_user(
     current_user: Annotated[Optional[dict[str, object]], Depends(get_current_user_or_none)],
 ) -> dict[str, object]:
@@ -141,4 +148,5 @@ __all__ = [
     "deny_guest_by_default",
     "is_open_to_guests",
     "require_admin_user",
+    "require_non_guest_user",
 ]

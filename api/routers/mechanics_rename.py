@@ -16,13 +16,13 @@ from typing import Annotated, List
 
 from fastapi import APIRouter, Depends, status
 
+from api.authz import require_non_guest_user
 from api.dependencies import (
     get_config_service,
     get_document_persistence_service,
     get_request_id,
     get_skill_catalog_service,
     get_trait_catalog_service,
-    require_non_guest,
 )
 from api.exceptions import ValidationException
 from api.routers.auth import get_current_user
@@ -36,8 +36,8 @@ from api.schemas.mechanics_rename import (
     MechanicRenamePreviewResponse,
     MechanicRenameRequest,
 )
+from api.utils.document_paths import require_document_id
 from services.configuration_service import ConfigurationService
-from services.document_id_validation import validate_document_id
 from services.document_persistence_service import DocumentPersistenceService
 from services.flag_catalog_service import FlagCatalogService
 from services.mechanics_rename import (
@@ -52,6 +52,7 @@ from services.mechanics_rename import (
 )
 from services.skill_catalog_service import SkillCatalogService
 from services.trait_catalog_service import TraitCatalogService
+from services.unity_persisted_document_io import resolve_unity_dir
 
 logger = logging.getLogger(__name__)
 
@@ -60,11 +61,6 @@ router = APIRouter(
     tags=["Mechanics - Rename"],
     dependencies=[Depends(get_current_user)],
 )
-
-
-def _non_guest(current_user: Annotated[dict[str, object], Depends(get_current_user)]) -> dict[str, object]:
-    """Refuse l'invité (403) : renommer écrit des documents."""
-    return require_non_guest(current_user)
 
 
 def _catalog(
@@ -82,17 +78,10 @@ def _catalog(
 
 
 def _safe_id(document_id: str | None, request_id: str) -> str | None:
-    """Identifiant validé (``None`` s'il est absent ou vide), sinon 422."""
+    """Identifiant validé (``None`` s'il est absent), sinon 422."""
     if document_id is None:
         return None
-    try:
-        return validate_document_id(document_id) or None
-    except ValueError as exc:
-        raise ValidationException(
-            message="Identifiant de document invalide",
-            details={"document_id": document_id},
-            request_id=request_id,
-        ) from exc
+    return require_document_id(document_id, request_id)
 
 
 def _service(
@@ -101,17 +90,11 @@ def _service(
     request_id: str,
 ) -> MechanicsRenameService:
     """Service de renommage sur le dossier des dialogues Unity, sinon 422 (chemin absent)."""
-    unity_path = config_service.get_unity_dialogues_path()
-    if not unity_path:
-        raise ValidationException(
-            message="Le chemin Unity dialogues n'est pas configuré.",
-            details={"field": "unity_dialogues_path"},
-            request_id=request_id,
-        )
+    unity_dir = resolve_unity_dir(config_service, request_id)
     journal_path = config_service.get_unity_journal_path()
     return MechanicsRenameService(
         persistence_service,
-        Path(unity_path),
+        unity_dir,
         Path(journal_path) if isinstance(journal_path, (str, Path)) else None,
     )
 
@@ -152,7 +135,7 @@ async def preview_mechanic_rename(
     traits: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
     skills: Annotated[SkillCatalogService, Depends(get_skill_catalog_service)],
     flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)],
-    current_user: Annotated[dict[str, object], Depends(_non_guest)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> MechanicRenamePreviewResponse:
     """Occurrences de la mécanique dans les documents listables de la portée ; aucune écriture."""
@@ -201,7 +184,7 @@ async def apply_mechanic_rename(
     traits: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
     skills: Annotated[SkillCatalogService, Depends(get_skill_catalog_service)],
     flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)],
-    current_user: Annotated[dict[str, object], Depends(_non_guest)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> MechanicRenameApplyResponse:
     """Écrit le renommage dans chaque document modifiable de l'aperçu, à sa révision."""

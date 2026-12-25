@@ -411,7 +411,7 @@ def _minimal_job_request() -> dict:
 def test_cancel_job_forbidden_for_non_owner(client: TestClient, monkeypatch) -> None:
     """Un utilisateur ne peut pas annuler le job d'un autre (auth réelle simulée)."""
     monkeypatch.setattr(
-        "api.routers.streaming._security_skips_job_ownership",
+        "api.routers.streaming.job_ownership_disabled",
         lambda: False,
     )
 
@@ -440,7 +440,7 @@ def test_cancel_job_forbidden_for_non_owner(client: TestClient, monkeypatch) -> 
 def test_get_job_status_forbidden_for_non_owner(client: TestClient, monkeypatch) -> None:
     """Un utilisateur ne peut pas lire le statut du job d'un autre."""
     monkeypatch.setattr(
-        "api.routers.streaming._security_skips_job_ownership",
+        "api.routers.streaming.job_ownership_disabled",
         lambda: False,
     )
 

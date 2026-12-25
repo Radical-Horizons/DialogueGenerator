@@ -51,17 +51,6 @@ class ContextRuleService:
         """
         return sorted(self._load_rules(), key=lambda r: r.priority)
 
-    def get_rule(self, rule_id: str) -> Optional[ContextRule]:
-        """Retourne une règle par son identifiant.
-
-        Args:
-            rule_id: Identifiant UUID de la règle.
-
-        Returns:
-            La règle trouvée, ou None si elle n'existe pas.
-        """
-        return next((r for r in self._load_rules() if r.id == rule_id), None)
-
     def create_rule(self, data: CreateRuleRequest) -> ContextRule:
         """Crée et persiste une nouvelle règle.
 

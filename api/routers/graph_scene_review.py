@@ -14,10 +14,11 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Annotated, List, Mapping, Optional
+from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, status
 
+from api.authz import require_non_guest_user
 from api.dependencies import (
     get_config_service,
     get_context_builder,
@@ -30,12 +31,11 @@ from api.dependencies import (
     get_token_estimation_service,
 )
 from api.exceptions import APIException
-from api.middleware.billable_user_context import get_billable_user_id
-from api.routers.graph_cost import _resolve_model_and_provider
-from api.routers.graph_rewrite import _as_float, _reject_guest_user, _to_eur
 from api.routers.graph_router_helpers import (
     apply_reasoning_effort,
     create_llm_client_for_router,
+    raise_if_over_budget,
+    require_dialogue_edit,
     resolve_and_enrich_graph_context,
 )
 from api.schemas.scene_review import (
@@ -44,17 +44,15 @@ from api.schemas.scene_review import (
     SceneReviewRequest,
     SceneReviewResponse,
 )
+from api.utils.graph_estimation import resolve_model_and_provider
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
-from services.document_id_validation import validate_document_id
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DocumentPersistenceService,
-)
+from services.document_persistence_service import DocumentPersistenceService
 from services.generation_stream import is_simulated_client
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.llm_call_provenance import capture_llm_calls
+from services.llm_cost_estimation import as_float, usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.scene_review import (
@@ -76,24 +74,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 LLM_ERROR_MESSAGE = "Le modèle n'a pas produit de relecture utilisable."
-
-
-def _require_edit(
-    persistence_service: DocumentPersistenceService,
-    current_user: Mapping[str, object],
-    dialogue_id: str,
-    request_id: Optional[str],
-) -> None:
-    """403 ``dialogue_access_denied`` sans droit d'édition du dialogue (bloquant)."""
-    try:
-        persistence_service.require_edit(validate_document_id(dialogue_id), current_user)
-    except (ValueError, DialogueAccessDeniedError) as exc:
-        raise APIException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            code="dialogue_access_denied",
-            message="Relecture refusée : ce dialogue ne vous est pas ouvert en écriture.",
-            request_id=request_id,
-        ) from exc
+ACCESS_DENIED_MESSAGE = "Relecture refusée : ce dialogue ne vous est pas ouvert en écriture."
 
 
 SCENE_EMPTY_MESSAGE = "Scène vide : rien à relire."
@@ -131,7 +112,7 @@ def _build_review_prompt(
     context_builder: ContextBuilder,
 ) -> _ReviewPrompt:
     """Construit le prompt envoyé et l'estime (bloquant : contexte GDD, comptage)."""
-    model_id, _provider = _resolve_model_and_provider(body.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(body.llm_model_identifier, config_service)
     dramatis, enriched = resolve_and_enrich_graph_context(
         body.context_selections or {},
         player_character_id=body.player_character_id,
@@ -187,7 +168,7 @@ def _cost_usd(pricing_service: LLMPricingService, built: _ReviewPrompt) -> float
     status_code=status.HTTP_200_OK,
 )
 async def estimate_scene_review(
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     body: SceneReviewRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
@@ -198,7 +179,9 @@ async def estimate_scene_review(
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> SceneReviewEstimate:
     """Estime une passe (prompt réellement envoyé, réponse bornée), sans appel LLM."""
-    await asyncio.to_thread(_require_edit, persistence_service, current_user, body.dialogue_id, request_id)
+    await require_dialogue_edit(
+        persistence_service, current_user, body.dialogue_id, request_id, message=ACCESS_DENIED_MESSAGE
+    )
     _require_text(body, request_id)
     built = await asyncio.to_thread(
         _build_review_prompt,
@@ -213,7 +196,7 @@ async def estimate_scene_review(
         prompt_tokens=built.prompt_tokens,
         completion_tokens=built.completion_tokens,
         estimated_cost_usd=cost_usd,
-        estimated_cost_eur=_to_eur(cost_usd),
+        estimated_cost_eur=usd_to_eur(cost_usd),
         model_id=built.model_id,
     )
 
@@ -224,7 +207,7 @@ async def estimate_scene_review(
     status_code=status.HTTP_200_OK,
 )
 async def review_scene(
-    current_user: Annotated[dict[str, object], Depends(_reject_guest_user)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     body: SceneReviewRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
@@ -237,7 +220,9 @@ async def review_scene(
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> SceneReviewResponse:
     """Une passe de relecture : budget, appel unique, ancrage, slop joint, provenance de l'appel."""
-    await asyncio.to_thread(_require_edit, persistence_service, current_user, body.dialogue_id, request_id)
+    await require_dialogue_edit(
+        persistence_service, current_user, body.dialogue_id, request_id, message=ACCESS_DENIED_MESSAGE
+    )
     _require_text(body, request_id)
     built = await asyncio.to_thread(
         _build_review_prompt,
@@ -248,15 +233,7 @@ async def review_scene(
         context_builder=context_builder,
     )
     estimated_cost = _cost_usd(pricing_service, built)
-    budget = cost_service.check_budget(user_id=get_billable_user_id(), estimated_cost=estimated_cost)
-    if not budget["allowed"]:
-        raise APIException(
-            status_code=429,
-            code="QUOTA_EXCEEDED",
-            message=budget.get("warning", "Monthly quota reached"),
-            details={"percentage": budget["percentage"], "estimated_cost": estimated_cost},
-            request_id=request_id,
-        )
+    raise_if_over_budget(cost_service, estimated_cost, request_id)
 
     try:
         llm_client = create_llm_client_for_router(
@@ -299,7 +276,7 @@ async def review_scene(
     heuristic: List[SceneReviewNote] = await asyncio.to_thread(slop_notes, body.dialogue_nodes)
     seen = {note.id for note in llm_notes}
     notes = llm_notes + [note for note in heuristic if note.id not in seen]
-    cost_usd = 0.0 if is_simulated_client(llm_client) else _as_float(getattr(llm_client, "last_call_cost", 0.0))
+    cost_usd = 0.0 if is_simulated_client(llm_client) else as_float(getattr(llm_client, "last_call_cost", 0.0))
     logger.info(
         "scene-review : %d note(s) du modèle, %d relevée(s) par l'heuristique, dialogue %s (request_id=%s)",
         len(llm_notes),
@@ -312,6 +289,6 @@ async def review_scene(
         reviewed_at=datetime.now(UTC).isoformat(),
         call_id=call_id,
         cost_usd=cost_usd,
-        cost_eur=_to_eur(cost_usd),
+        cost_eur=usd_to_eur(cost_usd),
         model_id=built.model_id,
     )

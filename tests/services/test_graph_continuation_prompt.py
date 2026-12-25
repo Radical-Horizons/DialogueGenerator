@@ -143,9 +143,9 @@ async def test_orchestrator_sends_reference_and_house_system_prompt() -> None:
 
 def test_cost_estimate_counts_what_generate_node_sends() -> None:
     """L'estimation mesure aussi le reste du dialogue et le system prompt maison."""
-    from api.routers.graph_cost import _build_representative_prompt_for_estimate
+    from api.utils.graph_estimation import representative_prompt_for_estimate
 
-    prompt = _build_representative_prompt_for_estimate(
+    prompt = representative_prompt_for_estimate(
         {"speaker": VOKNIR, "line": "« C'est l'atelier qui le déplace. »"},
         "Suite",
         {"characters_full": [VOKNIR]},

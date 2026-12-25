@@ -13,8 +13,8 @@ You are a context pipeline specialist reviewing a GDD (Game Design Document) con
 - **Token budget**: `services/context_token_budget.py` + `services/token_estimation_service.py`
 - **Field classification rules**: metadata fields (before "Introduction") vs narrative context, MINIMAL_FIELDS set
 - **GDD path**: `data/GDD_categories/` (symlink) — Windows-first, use `pathlib.Path`
-- **ContextBuilder** is in `core/context/context_builder.py` — this is the preferred import, NOT root-level imports
-- **Configuration**: via `services/configuration_service.py` (not deprecated `config_manager.py`)
+- **ContextBuilder** is in `core/context/context_builder.py`
+- **Configuration**: via `services/configuration_service.py`
 - **Staleness detection**: `services/gdd_context_fingerprint.py`, `services/gdd_context_refresh.py`
 
 ## Scope

@@ -1,13 +1,14 @@
 """Isolation documents vs fichiers GDD (Story 3.9 AC1)."""
 import json
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
+import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.dependencies import get_config_service, get_context_builder, get_llm_client
-from core.llm.llm_client import ILLMClient
+from api.dependencies import get_config_service, get_context_builder
+from factories.llm_factory import LLMClientFactory
 
 
 def test_get_document_unchanged_when_separate_gdd_file_touched(tmp_path: Path) -> None:
@@ -35,16 +36,17 @@ def test_get_document_unchanged_when_separate_gdd_file_touched(tmp_path: Path) -
     assert r1.json()["document"] == r2.json()["document"] == doc
 
 
-def test_document_get_and_gdd_fingerprint_paths_do_not_invoke_llm(tmp_path: Path) -> None:
+def test_document_get_and_gdd_fingerprint_paths_do_not_invoke_llm(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Aucun endpoint « lecture / empreinte » ne doit appeler le client LLM (FR19)."""
     from services.configuration_service import ConfigurationService
     from services.gdd_context_fingerprint import clear_gdd_content_fingerprint_cache
 
     clear_gdd_content_fingerprint_cache()
 
-    mock_llm = MagicMock(spec=ILLMClient)
-    mock_llm.generate_variants = AsyncMock(return_value=[])
-    mock_llm.get_max_tokens = MagicMock(return_value=8192)
+    create_client = MagicMock()
+    monkeypatch.setattr(LLMClientFactory, "create_client", create_client)
 
     mock_config = MagicMock(spec=ConfigurationService)
     doc_id = "iso-doc-llm"
@@ -55,7 +57,6 @@ def test_document_get_and_gdd_fingerprint_paths_do_not_invoke_llm(tmp_path: Path
     mock_cb = MagicMock()
     mock_cb.get_element_record.return_value = {"Nom": "X"}
 
-    app.dependency_overrides[get_llm_client] = lambda: mock_llm
     app.dependency_overrides[get_config_service] = lambda: mock_config
     app.dependency_overrides[get_context_builder] = lambda: mock_cb
 
@@ -69,5 +70,5 @@ def test_document_get_and_gdd_fingerprint_paths_do_not_invoke_llm(tmp_path: Path
 
     assert dr.status_code == 200
     assert fr.status_code == 200
-    mock_llm.generate_variants.assert_not_called()
+    create_client.assert_not_called()
     clear_gdd_content_fingerprint_cache()

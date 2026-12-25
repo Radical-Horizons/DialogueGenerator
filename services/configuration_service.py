@@ -12,13 +12,8 @@ logger = logging.getLogger(__name__)
 
 # Define paths at the module level or pass them during instantiation
 DIALOGUE_GENERATOR_DIR = Path(__file__).resolve().parent.parent
-APP_CONFIG_FILE = DIALOGUE_GENERATOR_DIR / "app_config.json"
-UI_SETTINGS_FILE_LEGACY = DIALOGUE_GENERATOR_DIR / "ui_settings.json"  # Legacy file for migration
 LLM_CONFIG_FILE_PATH = DIALOGUE_GENERATOR_DIR / "config" / "llm_config.json"
 CONTEXT_CONFIG_FILE_PATH = DIALOGUE_GENERATOR_DIR / "context_config.json"
-SCENE_INSTRUCTION_TEMPLATES_FILE_PATH = DIALOGUE_GENERATOR_DIR / "config" / "scene_instruction_templates.json"
-AUTHOR_PROFILE_TEMPLATES_FILE_PATH = DIALOGUE_GENERATOR_DIR / "config" / "author_profile_templates.json"
-SYSTEM_PROMPTS_FILE_PATH = DIALOGUE_GENERATOR_DIR / "config" / "system_prompts.json"
 PROMPTS_METADATA_FILE_PATH = DIALOGUE_GENERATOR_DIR / "config" / "prompts_metadata.json"
 CONFIG_DIR = DIALOGUE_GENERATOR_DIR / "config"
 
@@ -31,12 +26,8 @@ class ConfigurationService:
         # et les enregistrer effacerait toutes les autres clés du fichier.
         self._unreadable_files: set[Path] = set()
 
-        # Load app_config.json, with migration from ui_settings.json if needed
-        self.app_config: Dict[str, Any] = self._load_app_config()
         self.llm_config: Dict[str, Any] = self._load_json_file(LLM_CONFIG_FILE_PATH, default={})
         self.context_config: Dict[str, Any] = self._load_json_file(CONTEXT_CONFIG_FILE_PATH, default={})
-        self.scene_instruction_templates: Dict[str, Any] = self._load_json_file(SCENE_INSTRUCTION_TEMPLATES_FILE_PATH, default={"templates": []})
-        self.author_profile_templates: Dict[str, Any] = self._load_json_file(AUTHOR_PROFILE_TEMPLATES_FILE_PATH, default={"templates": []})
         self.prompts_metadata: Dict[str, Any] = self._load_json_file(PROMPTS_METADATA_FILE_PATH, default={})
 
         # Initialiser les chemins importants lors de l'instanciation
@@ -89,66 +80,6 @@ class ConfigurationService:
         except Exception as e:
             logger.error(f"An unexpected error occurred while saving to {file_path}: {e}")
             return False
-
-    def _load_app_config(self) -> Dict[str, Any]:
-        """Loads app_config.json, with automatic migration from ui_settings.json if needed.
-        
-        Returns:
-            Dict[str, Any]: The loaded app configuration.
-        """
-        # Try to load app_config.json first
-        if APP_CONFIG_FILE.exists():
-            return self._load_json_file(APP_CONFIG_FILE, default={})
-        
-        # If app_config.json doesn't exist, try to migrate from ui_settings.json
-        if UI_SETTINGS_FILE_LEGACY.exists():
-            logger.info("Migrating from legacy ui_settings.json to app_config.json")
-            legacy_config = self._load_json_file(UI_SETTINGS_FILE_LEGACY, default={})
-            
-            # Extract only the unity_dialogues_path from legacy config
-            migrated_config = {}
-            if "unity_dialogues_path" in legacy_config:
-                migrated_config["unity_dialogues_path"] = legacy_config["unity_dialogues_path"]
-                logger.info(f"Migrated unity_dialogues_path: {migrated_config['unity_dialogues_path']}")
-            
-            # Save the migrated config
-            if migrated_config:
-                self._save_json_file(APP_CONFIG_FILE, migrated_config)
-                logger.info("Created app_config.json with migrated settings")
-            
-            return migrated_config
-        
-        # No config files exist, return empty dict
-        return {}
-
-    def _get_app_config(self, key: str, default: Any = None) -> Any:
-        """Gets a value from app_config (private method).
-        
-        Args:
-            key: The configuration key.
-            default: Default value if key not found.
-            
-        Returns:
-            The configuration value or default.
-        """
-        return self.app_config.get(key, default)
-
-    def _update_app_config(self, key: str, value: Any) -> None:
-        """Updates a value in app_config (private method).
-        
-        Args:
-            key: The configuration key.
-            value: The value to set.
-        """
-        self.app_config[key] = value
-
-    def _save_app_config(self) -> bool:
-        """Saves app_config to file (private method).
-        
-        Returns:
-            True if successful, False otherwise.
-        """
-        return self._save_json_file(APP_CONFIG_FILE, self.app_config)
 
     # --- LLM Config specific methods ---
     def get_llm_config(self) -> Dict[str, Any]:
@@ -248,11 +179,6 @@ class ConfigurationService:
             return {}
         return self.context_config.copy()
 
-    def save_context_config(self, config: Dict[str, Any]) -> bool:
-        """Saves context configuration to the file."""
-        self.context_config = config.copy()
-        return self._save_json_file(CONTEXT_CONFIG_FILE_PATH, self.context_config)
-
     # --- Prompt Templates specific methods ---
     def _load_text_file(self, file_path: Path) -> str:
         """Loads a text file.
@@ -309,14 +235,7 @@ class ConfigurationService:
         
         return templates
 
-    # --- File Path Getters ---
-    def get_llm_config_file_path(self) -> Path:
-        return LLM_CONFIG_FILE_PATH
-
-    def get_context_config_file_path(self) -> Path:
-        return CONTEXT_CONFIG_FILE_PATH
-
-    # --- Unity Dialogues Path specific methods (from config_manager.py) ---
+    # --- Unity Dialogues Path specific methods ---
     def _initialize_unity_dialogues_path(self) -> Optional[Path]:
         """Initializes and validates the Unity dialogues path.
         
@@ -425,47 +344,3 @@ class ConfigurationService:
         # Ignorer la configuration utilisateur, toujours utiliser le chemin par défaut
         logger.warning(f"set_unity_dialogues_path called with '{new_path_str}' but user configuration is disabled. Using default path.")
         return self._validate_and_prepare_path(DEFAULT_UNITY_DIALOGUES_PATH)
-
-# Example usage (optional, for testing or demonstration)
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
-    config_service = ConfigurationService()
-    
-    print(f"App Config File: {APP_CONFIG_FILE}")
-    print(f"LLM Config File: {LLM_CONFIG_FILE_PATH}")
-    print(f"Context Config File: {CONTEXT_CONFIG_FILE_PATH}")
-
-    print("\n--- Initial Configs ---")
-    print(f"Initial LLM config: {config_service.get_llm_config()}")
-    print(f"Initial Context config: {config_service.get_context_config()}")
-    print(f"Initial Unity Dialogues Path: {config_service.get_unity_dialogues_path()}")
-
-    print("\n--- Testing Unity Dialogues Path ---")
-    # Test setting a new path (ensure the test_path directory can be created or exists)
-    test_dialogue_path = DIALOGUE_GENERATOR_DIR / "test_dialogues_output"
-    print(f"Attempting to set Unity dialogues path to: {test_dialogue_path}")
-    if config_service.set_unity_dialogues_path(str(test_dialogue_path)):
-        print(f"Successfully set Unity dialogues path to: {config_service.get_unity_dialogues_path()}")
-    else:
-        print(f"Failed to set Unity dialogues path to: {test_dialogue_path}")
-    
-    # Test with an invalid path to see if it falls back or reports error
-    invalid_path = "/invalid_path_that_should_not_exist_or_be_creatable"
-    print(f"Attempting to set Unity dialogues path to an invalid path: {invalid_path}")
-    if not config_service.set_unity_dialogues_path(invalid_path):
-        print(f"Correctly failed to set invalid path. Current path: {config_service.get_unity_dialogues_path()}")
-    else:
-        print(f"Incorrectly set invalid path: {config_service.get_unity_dialogues_path()}")
-
-    current_path = config_service.get_unity_dialogues_path()
-    if current_path:
-        print(f"Final validated Unity Dialogues Path: {current_path}")
-    else:
-        print("Final Unity Dialogues Path is not available or invalid.")
-
-    print("\n--- Testing LLM Config --- (Assuming llm_config.json might be empty or have defaults)")
-    available_models = config_service.get_available_llm_models()
-    if available_models:
-        print(f"Available LLM Models: {available_models}")
-    else:
-        print("No LLM models found in configuration or llm_config.json is empty/missing.") 
