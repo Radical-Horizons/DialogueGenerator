@@ -10,7 +10,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function addDialogueNode(id: string, data: Record<string, unknown> = {}): void {

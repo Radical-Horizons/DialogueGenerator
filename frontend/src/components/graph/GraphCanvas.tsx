@@ -8,13 +8,11 @@ import type { CSSProperties, FocusEvent as ReactFocusEvent, KeyboardEvent as Rea
 import { useShallow } from 'zustand/react/shallow'
 import {
   redesignAccent,
-  redesignBackdrop,
   redesignControl,
   redesignFont,
   redesignHairline,
   redesignNodeBorder,
   redesignRadius,
-  redesignShadow,
   redesignState,
   redesignSurface,
   redesignText,
@@ -31,7 +29,7 @@ import ReactFlow, {
   type Viewport,
 } from 'reactflow'
 import 'reactflow/dist/style.css'
-import { DialogueNode, TestNode, EndNode } from './nodes'
+import { EndNode } from './nodes/EndNode'
 import { TextCardNode } from './nodes/TextCardNode'
 import { TextCardCanvasHiddenContext, TextCardCanvasReadOnlyContext } from './nodes/textCardCanvasContext'
 import { TextCardAmbianceProvider } from './nodes/textCardAmbiance'
@@ -46,7 +44,7 @@ import {
   moveFocusFromCard,
   precedesCardBlock,
 } from './cardTabOrder'
-import { bringCardIntoView, enterCreatedTextCard, enterTextCard } from './enterTextCard'
+import { bringCardIntoView, enterTextCard } from './enterTextCard'
 import { openCardWriteSlot } from '../scene/slot/slotModel'
 import { responseLinkOfEdge, unlinkResponse } from '../scene/links/responseLink'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
@@ -62,7 +60,7 @@ import {
   textCardsDirection,
   toTextCardEdges,
 } from '../../utils/textCardLayout'
-import { isTestBarId, isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
+import { isTestBarId } from '../../utils/syncDocLayout'
 import {
   absentOutcomeTargets,
   cardIdOf,
@@ -74,19 +72,15 @@ import {
   type GutterEnd,
 } from '../../utils/textCardGraph'
 import { useTextCardGraph } from '../../hooks/useTextCardGraph'
-import { StableLabelSmoothStepEdge } from './edges/StableLabelSmoothStepEdge'
+import { CardLinkEdge } from './edges/CardLinkEdge'
 import { GutterEdge } from './edges/GutterEdge'
 import { OutcomePickerModal } from './OutcomePickerModal'
 import { NodeContextMenu } from './NodeContextMenu'
 import { PaneContextMenu } from './PaneContextMenu'
-import { EdgeLabelEditModal } from './EdgeLabelEditModal'
 import { DropChoiceModal } from './DropChoiceModal'
-import { GenerationLoaderContent } from './GenerationLoaderContent'
-import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useAuthStore } from '../../store/authStore'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { theme } from '../../theme'
 import { applyNodeFilters, applyEdgeFilters } from './graphFilterUtils'
 import { useReactFlowHandlers } from '../../hooks/useReactFlowHandlers'
@@ -101,9 +95,6 @@ import {
   toRestingCanvasEdge,
   type TestOutcomeHandle,
 } from '../../utils/graphEdgeBuilders'
-import { useToast } from '../shared'
-import { getErrorMessage } from '../../types/errors'
-import { useLLMStore } from '../../store/llmStore'
 import { outcomePortId, parseChoicePort } from '../../utils/choiceHandleIndex'
 import { choiceHasNonemptyTest, isOpenTarget, type SlotChoice } from '../../utils/graphChoiceLabels'
 import { choiceKeyOf } from '../../utils/stableChoiceId'
@@ -113,13 +104,6 @@ import {
   useGraphContextMenuLongPress,
 } from '../../hooks/useGraphContextMenuLongPress'
 import { GRAPH_VIEWPORT_INTERACTION_OPTIONS } from './graphViewportInteraction'
-import {
-  computeGraphMinimapSizePx,
-  graphMinimapNodeColor,
-  REACT_FLOW_MINIMAP_DEFAULT_HEIGHT,
-  REACT_FLOW_MINIMAP_DEFAULT_WIDTH,
-  sceneMinimapTitle,
-} from './graphMinimapLayout'
 import { GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
 import { getValidationHighlightKind } from '../../utils/graphStructuralValidation'
 import { reuseUnchanged, sameSetOr, type ReuseCache } from '../../utils/reuseUnchanged'
@@ -134,9 +118,8 @@ import { ZOOM_TIER_LABELS } from '../../utils/zoomTiers'
 const sameViewport = (a: Viewport, b: Viewport) =>
   Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 0.001
 
-/** Nœud à centrer : sur les cartes, une barre de test vise la carte de sa réponse. */
-const shownNodeId = (nodeId: string) =>
-  useUiLayoutStore.getState().textCards ? cardIdOf(nodeId, useGraphStore.getState().nodes) : nodeId
+/** Nœud à centrer : une barre de test vise la carte de sa réponse. */
+const shownNodeId = (nodeId: string) => cardIdOf(nodeId, useGraphStore.getState().nodes)
 
 const choicesOfNode = (nodeId: string): SlotChoice[] =>
   (useGraphStore.getState().nodes.find((node) => node.id === nodeId)?.data?.choices ?? []) as SlotChoice[]
@@ -275,32 +258,6 @@ const GraphCanvasInner = memo(function GraphCanvasInner({ hidden }: { hidden: bo
 })
 
 const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 120, zoom: 1 }
-/** Bouton de la barrette de zoom (ecran 2e) : carre, sans contour propre. */
-const graphZoomBarButtonStyle: CSSProperties = {
-  width: 28,
-  height: '100%',
-  border: 'none',
-  background: 'none',
-  color: redesignText.secondary,
-  cursor: 'pointer',
-  fontSize: '13px',
-  lineHeight: 1,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-}
-
-/** Entrée texte mono de la barrette (« AJUSTER », « CARTE »), séparée par un filet. */
-const graphZoomBarTextButtonStyle: CSSProperties = {
-  ...graphZoomBarButtonStyle,
-  width: 'auto',
-  padding: '0 10px',
-  borderLeft: `1px solid ${redesignHairline.standard}`,
-  fontFamily: redesignFont.mono,
-  fontSize: '10px',
-  letterSpacing: '0.09em',
-  textTransform: 'uppercase',
-}
 
 /** Barrette de zoom de la scène (board `Graphe`) : à droite, au-dessus de la carte. */
 const sceneZoomBarButtonStyle: CSSProperties = {
@@ -317,6 +274,10 @@ const sceneZoomBarButtonStyle: CSSProperties = {
 /** Carte de la scène : cadre 196 × 118, 9 px de marge, titre mono puis le plan. */
 const SCENE_MINIMAP = { right: 20, bottom: 20, width: 196, height: 118, padding: 9, titleHeight: 13, gap: 5 }
 const SCENE_ZOOM_BAR_BOTTOM_ABOVE_MINIMAP = SCENE_MINIMAP.bottom + SCENE_MINIMAP.height + 10
+
+/** Répliques du document, pas nœuds du canvas. */
+const sceneMinimapTitle = (replyCount: number) =>
+  `CARTE · ${replyCount} ${replyCount > 1 ? 'RÉPLIQUES' : 'RÉPLIQUE'}`
 
 /** Couleur d'un nœud sur la carte de la scène : neutre, accent pour la sélection, cadres absents. */
 function sceneMinimapNodeColor(node: ReactFlowNode): string {
@@ -451,6 +412,12 @@ function SceneCanvasChrome({ zoom, tierLabel, narrow, replyCount, onZoomOut, onZ
   )
 }
 
+const NODE_TYPES: NodeTypes = {
+  dialogueNode: TextCardNode,
+  endNode: EndNode,
+  [UNREACHED_FRAME_NODE_TYPE]: UnreachedFrameNode,
+}
+const EDGE_TYPES = { smoothstep: CardLinkEdge, [GUTTER_EDGE_TYPE]: GutterEdge }
 const SNAP_GRID: [number, number] = [15, 15]
 const NODE_DRAG_THRESHOLD_PX = 2
 
@@ -485,8 +452,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     connectNodes,
     linkTestOutcome,
     disconnectNodes,
-    setSelectedNode,
-    generateFromNode,
     isGenerating,
   } = useGraphStore(
     useShallow((s) => ({
@@ -505,22 +470,15 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       connectNodes: s.connectNodes,
       linkTestOutcome: s.linkTestOutcome,
       disconnectNodes: s.disconnectNodes,
-      setSelectedNode: s.setSelectedNode,
-      generateFromNode: s.generateFromNode,
       isGenerating: s.isGenerating,
     }))
   )
   const isGuest = useAuthStore((s) => s.user?.role === 'guest')
   const sceneReadOnly = useSceneReadOnly()
   const versionsAllowed = useVersionsDrawerStore((s) => s.drawerAllowed)
-  const showGraphMinimap = useUiLayoutStore((s) => s.showGraphMinimap)
-  const toggleGraphMinimap = useUiLayoutStore((s) => s.toggleGraphMinimap)
-  // Cartes de texte de la scène (story 20.7), posé par `GraphEditor mode="scene"`.
-  const textCards = useUiLayoutStore((s) => s.textCards)
-  // Graphe d'une scène au téléphone (story 20.18 lot A, README § 12) : en lecture, comme un invité ;
-  // repassé à 768 px ou plus, il redevient éditable sans rechargement.
-  const phone = useScenePhone()
-  const canvasReadOnly = textCards && phone
+  // Au téléphone (story 20.18 lot A, README § 12) : en lecture, comme un invité ; repassé à 768 px
+  // ou plus, le graphe redevient éditable sans rechargement.
+  const canvasReadOnly = useScenePhone()
   const canvasLocked = isGuest || canvasReadOnly
   const zoomTierHandlers = useZoomTierMoveHandlers()
   const zoomTier = useGraphViewStore((s) => s.zoomTier)
@@ -528,7 +486,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
   const documentReplyCount = Array.isArray(documentNodes) ? documentNodes.length : 0
 
-  const cardGraph = useTextCardGraph(textCards, storeNodes, storeEdges)
+  const cardGraph = useTextCardGraph(storeNodes, storeEdges)
   const visibleStoreNodes = useMemo(
     () => applyNodeFilters(cardGraph.nodes, graphFilters),
     [cardGraph.nodes, graphFilters]
@@ -536,10 +494,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const previousNodeIdsRef = useRef<Set<string> | null>(null)
   const visibleStoreNodeIds = useMemo(() => {
     const ids = new Set(visibleStoreNodes.map((n) => n.id))
-    // Cartes : mêmes nœuds visibles, mêmes liens visibles (20.2).
-    previousNodeIdsRef.current = textCards ? sameSetOr(previousNodeIdsRef.current, ids) : ids
+    // Mêmes nœuds visibles, mêmes liens visibles (20.2).
+    previousNodeIdsRef.current = sameSetOr(previousNodeIdsRef.current, ids)
     return previousNodeIdsRef.current
-  }, [textCards, visibleStoreNodes])
+  }, [visibleStoreNodes])
   const visibleStoreEdges = useMemo(
     () => applyEdgeFilters(cardGraph.edges, visibleStoreNodeIds),
     [cardGraph.edges, visibleStoreNodeIds]
@@ -573,14 +531,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     position: { x: number; y: number } | undefined
   } | null>(null)
   const reactFlowInstanceRef = useRef<ReactFlowInstance | null>(null)
-  const toast = useToast()
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT)
   const ref = useRef<HTMLDivElement>(null)
   const [isNarrowCanvas, setIsNarrowCanvas] = useState(false)
-  const [minimapSize, setMinimapSize] = useState({
-    width: REACT_FLOW_MINIMAP_DEFAULT_WIDTH,
-    height: REACT_FLOW_MINIMAP_DEFAULT_HEIGHT,
-  })
   const suppressNextPaneClickRef = useRef(false)
   const coarsePointer = useCoarsePointerMatch()
 
@@ -595,7 +548,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     choiceIndex: number
     target: { nodeId: string } | { position: { x: number; y: number } }
   } | null>(null)
-  const [showContextMenuGenerationLoader, setShowContextMenuGenerationLoader] = useState(false)
 
   const fitViewRequestedAfterDimensionsRef = useRef(false)
   /** Dernière carte qui a eu le focus (lot B 18.9) : la carte d'entrée du bloc ; les ids se répètent d'un dialogue à l'autre. */
@@ -612,11 +564,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     const el = ref.current
     if (!el) return
     useGraphViewStore.getState().registerCanvasElement(el)
-    const measure = () => {
-      setIsNarrowCanvas(el.clientWidth < GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX)
-      const next = computeGraphMinimapSizePx(el.clientWidth, el.clientHeight)
-      if (next) setMinimapSize(next)
-    }
+    const measure = () => setIsNarrowCanvas(el.clientWidth < GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX)
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
@@ -628,9 +576,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
 
   const handleChoiceDropOnPane = useCallback(
     (position: { x: number; y: number }, pending: { sourceNodeId: string; sourceHandleId: string }) => {
-      const port = textCards
-        ? parseChoicePort(pending.sourceNodeId, pending.sourceHandleId, useGraphStore.getState().nodes)
-        : undefined
+      const port = parseChoicePort(pending.sourceNodeId, pending.sourceHandleId, useGraphStore.getState().nodes)
       const choice = port && choicesOfNode(pending.sourceNodeId)[port.choiceIndex]
       if (port && !port.outcome && choice && choiceHasNonemptyTest(choice)) {
         setOutcomeRequest({ sourceNodeId: pending.sourceNodeId, choiceIndex: port.choiceIndex, target: { position } })
@@ -638,7 +584,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       }
       setDropChoiceMenu({ ...pending, position })
     },
-    [textCards]
+    []
   )
   const handleOutcomeNeeded = useCallback(
     (pending: { sourceNodeId: string; choiceIndex: number }, nodeId: string) =>
@@ -653,13 +599,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   }, [])
 
   const {
-    edgeIdsToDelete,
-    edgeLabelEdit,
-    setEdgeLabelEdit,
     onNodesChange,
-    onEdgesChange,
-    onConfirmDeleteEdges,
-    onCancelDeleteEdges,
     onNodeClick,
     onNodeDoubleClick,
     onPaneClick: onPaneClickBase,
@@ -669,7 +609,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     isValidConnection,
     onNodeDragStart,
     onNodeDragStop,
-    handleEdgeLabelConfirm,
   } = useReactFlowHandlers(fitViewRequestedAfterDimensionsRef, {
     getFlowPosition,
     onChoiceDropOnPane: handleChoiceDropOnPane,
@@ -736,63 +675,17 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       addNode(node)
       connectNodes(dropChoiceMenu.sourceNodeId, node.id, choiceIndexFromDrop, 'choice', dropChoiceMenu.sourceHandleId)
     })
-    if (!enterCreatedTextCard(node.id)) setSelectedNode(node.id)
+    enterTextCard(node.id, true)
     setDropChoiceMenu(null)
-  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome, createEmptyNode, addNode, connectNodes, linkTestOutcome, disconnectNodes, setSelectedNode])
+  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome, createEmptyNode, addNode, connectNodes, linkTestOutcome, disconnectNodes])
 
-  const handleDropChoiceGenerate = useCallback(async () => {
+  // Le port d'une réponse ouverte n'a pas de « À ÉCRIRE » au palier « écrire » (board `Graphe`) :
+  // ce menu est le geste qui y mène à l'emplacement (story 20.11 lot B).
+  const handleDropChoiceGenerate = useCallback(() => {
     if (!dropChoiceMenu || choiceIndexFromDrop === undefined) return
-    // Sur les cartes, le port d'une réponse ouverte n'a pas de « À ÉCRIRE » au palier « écrire »
-    // (board `Graphe`) : ce menu est le geste qui y mène à l'emplacement (story 20.11 lot B).
-    if (textCards) {
-      setDropChoiceMenu(null)
-      openCardWriteSlot(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome ?? null)
-      return
-    }
-    if (dropOutcome) {
-      // L'issue tirée seule (story 20.8 lot B) : son emplacement, dans la vue Graphe de la scène.
-      setDropChoiceMenu(null)
-      useGraphViewStore.getState().requestWriteSlot(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome)
-      return
-    }
-    try {
-      const instructions = 'Continue la conversation de manière naturelle'
-      const result = await generateFromNode(dropChoiceMenu.sourceNodeId, instructions, {
-        llm_model_identifier: useLLMStore.getState().model,
-        target_choice_index: choiceIndexFromDrop,
-      })
-      toast('Nœud généré avec succès', 'success', 2000)
-      if (result.nodeId) {
-        setSelectedNode(result.nodeId)
-        useGraphViewStore.getState().focusNode(result.nodeId)
-      }
-      setDropChoiceMenu(null)
-    } catch (err) {
-      toast(`Erreur lors de la génération: ${getErrorMessage(err)}`, 'error')
-    }
-  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome, textCards, generateFromNode, setSelectedNode, toast])
-
-  const handleGenerateFromTestNode = useCallback(
-    async (testNodeId: string) => {
-      setShowContextMenuGenerationLoader(true)
-      try {
-        const instructions = 'Continue la conversation de manière naturelle'
-        const result = await generateFromNode(testNodeId, instructions, {
-          llm_model_identifier: useLLMStore.getState().model,
-        })
-        toast('Nœud généré avec succès', 'success', 2000)
-        if (result.nodeId) {
-          setSelectedNode(result.nodeId)
-          useGraphViewStore.getState().focusNode(result.nodeId)
-        }
-      } catch (err) {
-        toast(`Erreur lors de la génération: ${getErrorMessage(err)}`, 'error')
-      } finally {
-        setShowContextMenuGenerationLoader(false)
-      }
-    },
-    [generateFromNode, setSelectedNode, toast]
-  )
+    setDropChoiceMenu(null)
+    openCardWriteSlot(dropChoiceMenu.sourceNodeId, choiceIndexFromDrop, dropOutcome ?? null)
+  }, [dropChoiceMenu, choiceIndexFromDrop, dropOutcome])
 
   const openContextMenuAt = useCallback((nodeId: string, clientX: number, clientY: number) => {
     const { left, top } = clampContextMenuToViewport(clientX, clientY, 200, 220)
@@ -890,15 +783,15 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     onNodeDragStart(e, node)
   }
 
-  // Cartes : le problème d'une barre de test se lit sur la carte de sa réponse.
+  // Le problème d'une barre de test se lit sur la carte de sa réponse.
   const shownErrors = useMemo(() => {
-    if (!textCards || !validationErrors.some((err) => err.node_id && isTestBarId(err.node_id))) return validationErrors
+    if (!validationErrors.some((err) => err.node_id && isTestBarId(err.node_id))) return validationErrors
     // Lus à la validation, pas suivis : une dépendance aux nœuds referait toutes les cartes à chaque frappe.
     const { nodes: validatedNodes } = useGraphStore.getState()
     return validationErrors.map((err) =>
       err.node_id ? { ...err, node_id: cardIdOf(err.node_id, validatedNodes) } : err
     )
-  }, [textCards, validationErrors])
+  }, [validationErrors])
 
   // Dériver nodes du store avec enrichissement (validation, highlight, sélection)
   const enrichedCacheRef = useRef<ReuseCache<ReactFlowNode, ReactFlowNode>>(new WeakMap())
@@ -950,7 +843,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         },
       }
     }
-    if (!textCards) return canvasNodes.map(enrich)
     // Seul l'en-tête d'une carte la glisse : un glisser dans le texte ou les réponses ne la
     // déplace pas (et ne fait pas défiler le canvas, React Flow posant `nopan` sur le nœud).
     const enrichCard = (
@@ -968,8 +860,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         data: { ...enriched.data, incomingOutcomes, absentTargets },
       }
     }
-    // Cartes (20.2) : une sélection ou un déplacement ne reconstruit que les nœuds touchés,
-    // les autres cartes ne se redessinent pas.
+    // Une sélection ou un déplacement ne reconstruit que les nœuds touchés, les
+    // autres cartes ne se redessinent pas (20.2).
     return canvasNodes.map((node) => {
       const incomingOutcomes = cardGraph.incomingOutcomes.get(node.id)
       const absentTargets = absentOutcomeTargets(node, cardGraph.nodeIds)
@@ -988,10 +880,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         () => enrichCard(node, incomingOutcomes, absentTargets)
       )
     })
-  }, [textCards, visibleStoreNodes, selectedNodeIds, shownErrors, highlightedNodeIds, highlightedCycleNodes, incomingEdgeColorByTarget, cardGraph.incomingOutcomes, cardGraph.nodeIds])
+  }, [visibleStoreNodes, selectedNodeIds, shownErrors, highlightedNodeIds, highlightedCycleNodes, incomingEdgeColorByTarget, cardGraph.incomingOutcomes, cardGraph.nodeIds])
 
-  // Cartes (20.2) : positions du glisser en cours, posées par-dessus les nœuds déjà dérivés.
-  // Seuls les nœuds déplacés changent d'identité, donc seules leurs cartes se redessinent.
+  // Positions du glisser en cours, posées par-dessus les nœuds déjà dérivés : seuls les nœuds
+  // déplacés changent d'identité, donc seules leurs cartes se redessinent (20.2).
   const dragPositions = useGraphViewStore((s) => s.dragPositions)
   const positionedNodes = useMemo(
     () =>
@@ -1005,14 +897,14 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   // Palier « situer » (board `Paliers`) : un cadre par paquet de répliques jamais atteintes,
   // calculé dans le document, sans redisposition. Dessous les cartes, rien ne s'y clique.
   const unreachedGroups = useMemo(
-    () => (textCards && zoomTier === 'situate' ? findUnreachedGroups(documentNodes) : []),
-    [textCards, zoomTier, documentNodes]
+    () => (zoomTier === 'situate' ? findUnreachedGroups(documentNodes) : []),
+    [zoomTier, documentNodes]
   )
   const shownNodes = useMemo(() => {
-    if (!textCards || zoomTier !== 'situate' || unreachedGroups.length === 0) return positionedNodes
+    if (unreachedGroups.length === 0) return positionedNodes
     const frames = unreachedFrameNodes(unreachedGroups, positionedNodes)
     return frames.length > 0 ? [...frames, ...positionedNodes] : positionedNodes
-  }, [textCards, zoomTier, unreachedGroups, positionedNodes])
+  }, [unreachedGroups, positionedNodes])
   const onCanvasNodesChange = useCallback(
     (changes: NodeChange[]) =>
       onNodesChange(changes.filter((change) => !('id' in change && isUnreachedFrameId(change.id)))),
@@ -1038,32 +930,26 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   )
   // Clé de contenu : écrire dans une carte ne refait pas les bouts de lien, sauf s'ils la nomment.
   const gutterKey = useMemo(
-    () =>
-      textCards
-        ? JSON.stringify(gutterEnds(visibleStoreNodes, visibleStoreEdges, cardGraph.farEdgeIds, textCardLabel))
-        : '[]',
-    [textCards, visibleStoreNodes, visibleStoreEdges, cardGraph.farEdgeIds]
+    () => JSON.stringify(gutterEnds(visibleStoreNodes, visibleStoreEdges, cardGraph.farEdgeIds, textCardLabel)),
+    [visibleStoreNodes, visibleStoreEdges, cardGraph.farEdgeIds]
   )
   const gutterEndById = useMemo(
     () => new Map(JSON.parse(gutterKey) as Array<[string, GutterEnd]>),
     [gutterKey]
   )
-  // Écran 2e : le chemin sortant du nœud sélectionné passe à l'accent. Les cartes dessinent
-  // leurs liens sans étiquette : la réponse est écrite en entier sur la carte.
-  const neutralOutcomes = textCards && zoomTier === 'situate'
+  // Écran 2e : le chemin sortant du nœud sélectionné passe à l'accent. Les liens n'ont
+  // pas d'étiquette : la réponse est écrite en entier sur la carte.
+  const neutralOutcomes = zoomTier === 'situate'
   const canvasEdges = useMemo(
-    () =>
-      textCards
-        ? toGutterEdges(toTextCardEdges(restingEdges, { neutralOutcomes }), gutterEndById)
-        : restingEdges,
-    [textCards, restingEdges, neutralOutcomes, gutterEndById]
+    () => toGutterEdges(toTextCardEdges(restingEdges, { neutralOutcomes }), gutterEndById),
+    [restingEdges, neutralOutcomes, gutterEndById]
   )
   // Un fil ou des cartes, jamais les deux : les mêmes touches retirent l'un ou les autres.
   const cardsSelected = selectedNodeIds.length > 0
   useEffect(() => {
     if (cardsSelected) setSelectedEdgeId(null)
   }, [cardsSelected])
-  const edgesUnlinkable = textCards && !hidden && !canvasReadOnly && !sceneReadOnly
+  const edgesUnlinkable = !hidden && !canvasReadOnly && !sceneReadOnly
   const activeEdgeId = edgesUnlinkable ? selectedEdgeId : null
   const edges = useMemo(
     () => markSelectedEdge(highlightSelectedOutgoingEdges(canvasEdges, selectedNodeId, brokenEdgeTargets), activeEdgeId),
@@ -1087,19 +973,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     { ...edgeShortcut, key: 'escape', description: 'Désélectionner le fil', handler: () => setSelectedEdgeId(null) },
   ])
 
-  const nodeTypes: NodeTypes = useMemo(
-    () => ({
-      dialogueNode: textCards ? TextCardNode : DialogueNode,
-      testNode: TestNode,
-      endNode: EndNode,
-      ...(textCards ? { [UNREACHED_FRAME_NODE_TYPE]: UnreachedFrameNode } : {}),
-    }),
-    [textCards]
-  )
-  const edgeTypes = useMemo(
-    () => ({ smoothstep: StableLabelSmoothStepEdge, [GUTTER_EDGE_TYPE]: GutterEdge }),
-    []
-  )
   const defaultEdgeOptions = useMemo(
     () => ({
       type: 'smoothstep' as const,
@@ -1109,16 +982,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     []
   )
   const reactFlowStyle = useMemo(() => ({ backgroundColor: redesignSurface.canvas }), [])
-  const minimapStyle = useMemo(
-    () =>
-      ({
-        backgroundColor: redesignSurface.canvas,
-        border: `1px solid ${theme.border.primary}`,
-        width: minimapSize.width,
-        height: minimapSize.height,
-      }) as const,
-    [minimapSize.height, minimapSize.width]
-  )
 
   /**
    * Carte focalisée au clavier (story 18.9), avant React Flow, qui ferait d'ENTRÉE et d'ESPACE une
@@ -1186,21 +1049,21 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
 
   const onMove = (event: unknown, newViewport: Viewport) => {
     setViewport(newViewport)
-    if (textCards) zoomTierHandlers.onGestureMove(event)
+    zoomTierHandlers.onGestureMove(event)
   }
 
   return (
     <div
       ref={ref}
       style={{ width: '100%', height: '100%', position: 'relative' }}
-      onKeyDownCapture={textCards && !hidden ? onCardKeyDownCapture : undefined}
-      onFocusCapture={textCards && !hidden ? onCardFocusCapture : undefined}
+      onKeyDownCapture={hidden ? undefined : onCardKeyDownCapture}
+      onFocusCapture={hidden ? undefined : onCardFocusCapture}
     >
       <GraphCanvasInner hidden={hidden} />
-      {textCards && <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />}
+      <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />
       <TextCardCanvasHiddenContext.Provider value={hidden}>
       <TextCardCanvasReadOnlyContext.Provider value={canvasReadOnly}>
-      <TextCardAmbianceProvider enabled={textCards}>
+      <TextCardAmbianceProvider>
       <ReactFlow
         nodes={shownNodes}
         edges={edges}
@@ -1211,7 +1074,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         {...GRAPH_VIEWPORT_INTERACTION_OPTIONS}
         onlyRenderVisibleElements={true}
         onMove={onMove}
-        onMoveEnd={textCards ? zoomTierHandlers.onGestureEnd : undefined}
+        onMoveEnd={zoomTierHandlers.onGestureEnd}
         onMoveStart={() => {
           longPress.cancelForViewportInteraction()
         }}
@@ -1224,7 +1087,8 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           useGraphViewStore.getState().registerReactFlowInstance(instance)
         }}
         onNodesChange={onCanvasNodesChange}
-        onEdgesChange={onEdgesChange}
+        // Pas d'`onEdgesChange` : React Flow n'y propose que les liens d'une carte supprimée, qui
+        // partent avec elle. Un fil sélectionné se délie par ses propres touches.
         onConnect={onConnect}
         onConnectStart={onConnectStart}
         onConnectEnd={onConnectEnd}
@@ -1242,129 +1106,30 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         nodesDraggable={!canvasLocked}
         nodesConnectable={!canvasLocked}
         elementsSelectable
-        // En scène, TAB ne va que de carte en carte (story 18.9, lot B) ; un lien reste cliquable.
-        edgesFocusable={!textCards}
+        // TAB ne va que de carte en carte (story 18.9, lot B) ; un lien reste cliquable.
+        edgesFocusable={false}
         multiSelectionKeyCode="Shift"
         // Masqué, le RETOUR ARRIÈRE de React Flow supprimerait la sélection sans qu'on la voie.
         deleteKeyCode={hidden || canvasReadOnly ? null : undefined}
         selectionOnDrag={!canvasLocked}
         autoPanOnNodeDrag={!canvasLocked}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
+        nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
         snapToGrid
         snapGrid={SNAP_GRID}
         defaultEdgeOptions={defaultEdgeOptions}
         style={reactFlowStyle}
       >
         <Background color={redesignHairline.grid} gap={22} size={1} />
-        {textCards ? (
-          <SceneCanvasChrome
-            zoom={viewport.zoom}
-            tierLabel={ZOOM_TIER_LABELS[zoomTier]}
-            narrow={isNarrowCanvas}
-            replyCount={documentReplyCount}
-            onZoomOut={() => reactFlowInstanceRef.current?.zoomOut()}
-            onZoomIn={() => reactFlowInstanceRef.current?.zoomIn()}
-            onFit={() => reactFlowInstanceRef.current?.fitView({ padding: 0.2, duration: 220 })}
-          />
-        ) : (
-          <>
-            {/* Écran 2e : « − 72 % + AJUSTER » sur une seule barrette, au lieu de la
-                pile de quatre pastilles de React Flow doublée d'un badge de zoom.
-                Mêmes actions, un seul objet à l'écran. En canvas étroit la barrette
-                garde son compteur mais perd ses boutons : 28 px n'est pas une cible
-                tactile (FR119), et le pincement fait le travail — y compris pour la vue
-                d'ensemble que donnerait « CARTE ». */}
-            <div
-                data-testid="graph-zoom-bar"
-                data-export-exclude
-                aria-label="Zoom"
-                style={{
-                  position: 'absolute',
-                  bottom: 12,
-                  left: 12,
-                  zIndex: 5,
-                  display: 'flex',
-                  alignItems: 'center',
-                  height: 30,
-                  borderRadius: redesignRadius.control,
-                  border: `1px solid ${theme.button.default.border}`,
-                  backgroundColor: theme.background.primary,
-                  overflow: 'hidden',
-                }}
-              >
-                {!isNarrowCanvas && (
-                  <button
-                    type="button"
-                    aria-label="Dézoomer"
-                    onClick={() => reactFlowInstanceRef.current?.zoomOut()}
-                    style={graphZoomBarButtonStyle}
-                  >
-                    −
-                  </button>
-                )}
-                <span
-                  data-testid="graph-zoom-level"
-                  style={{
-                    fontFamily: redesignFont.mono,
-                    fontSize: '10.5px',
-                    letterSpacing: '0.06em',
-                    color: redesignText.secondary,
-                    padding: '0 6px',
-                    minWidth: 44,
-                    textAlign: 'center',
-                  }}
-                >
-                  {Math.round(viewport.zoom * 100)} %
-                </span>
-                {!isNarrowCanvas && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Zoomer"
-                      onClick={() => reactFlowInstanceRef.current?.zoomIn()}
-                      style={graphZoomBarButtonStyle}
-                    >
-                      +
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        reactFlowInstanceRef.current?.fitView({ padding: 0.2, duration: 220 })
-                      }
-                      style={graphZoomBarTextButtonStyle}
-                    >
-                      Ajuster
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="graph-minimap-toggle"
-                      aria-pressed={showGraphMinimap}
-                      title={showGraphMinimap ? 'Masquer la carte du graphe' : 'Afficher la carte du graphe'}
-                      onClick={toggleGraphMinimap}
-                      style={{
-                        ...graphZoomBarTextButtonStyle,
-                        color: showGraphMinimap ? redesignText.strong : redesignText.secondary,
-                      }}
-                    >
-                      Carte
-                    </button>
-                  </>
-                )}
-              </div>
-            {/* À la demande seulement : la maquette 2e n'a pas de minimap, et affichée
-                d'office elle recouvrait le coin bas-droit, où atterrissent les nœuds
-                générés, en y captant les clics. */}
-            {showGraphMinimap && (
-              <MiniMap
-                nodeColor={(node) => graphMinimapNodeColor(node.type)}
-                nodeBorderRadius={8}
-                style={minimapStyle}
-                maskColor={redesignSurface.canvasMask}
-              />
-            )}
-          </>
-        )}
+        <SceneCanvasChrome
+          zoom={viewport.zoom}
+          tierLabel={ZOOM_TIER_LABELS[zoomTier]}
+          narrow={isNarrowCanvas}
+          replyCount={documentReplyCount}
+          onZoomOut={() => reactFlowInstanceRef.current?.zoomOut()}
+          onZoomIn={() => reactFlowInstanceRef.current?.zoomIn()}
+          onFit={() => reactFlowInstanceRef.current?.fitView({ padding: 0.2, duration: 220 })}
+        />
       </ReactFlow>
       </TextCardAmbianceProvider>
       </TextCardCanvasReadOnlyContext.Provider>
@@ -1373,14 +1138,13 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         <NodeContextMenu
           {...menu}
           onClose={() => setMenu(null)}
-          onGenerateFromTestNode={handleGenerateFromTestNode}
           onRegenerate={
-            textCards && !canvasLocked && !sceneReadOnly
+            !canvasLocked && !sceneReadOnly
               ? (nodeId) => void useWriteSlotStore.getState().regenerate(nodeId)
               : undefined
           }
           onOpenVersions={
-            textCards && versionsAllowed ? (nodeId) => useVersionsDrawerStore.getState().open(nodeId) : undefined
+            versionsAllowed ? (nodeId) => useVersionsDrawerStore.getState().open(nodeId) : undefined
           }
         />
       )}
@@ -1392,23 +1156,16 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
             const node = createEmptyNode(paneMenu.position ?? undefined)
             addNode(node)
             setPaneMenu(null)
-            enterCreatedTextCard(node.id)
+            enterTextCard(node.id, true)
           }}
           onAutoLayout={() => {
-            // Les cartes de la scène gardent la direction choisie dans « Disposer ▾ ».
-            const { layout } = useGraphStore.getState()
-            applyAutoLayout('dagre', isTextCardsWorkingLayout(layout) ? textCardsDirection(layout) : 'TB')
+            // Les cartes gardent la direction choisie dans « Disposer ▾ ».
+            applyAutoLayout(textCardsDirection(useGraphStore.getState().layout))
             setPaneMenu(null)
           }}
           onClose={() => setPaneMenu(null)}
         />
       )}
-      <EdgeLabelEditModal
-        isOpen={edgeLabelEdit != null}
-        initialValue={edgeLabelEdit?.initialText ?? ''}
-        onConfirm={handleEdgeLabelConfirm}
-        onCancel={() => setEdgeLabelEdit(null)}
-      />
       <DropChoiceModal
         isOpen={dropChoiceMenu != null && choiceIndexFromDrop !== undefined}
         onClose={() => setDropChoiceMenu(null)}
@@ -1416,7 +1173,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         onGenerate={handleDropChoiceGenerate}
         isGenerating={isGenerating}
         link={
-          textCards && dropChoiceMenu
+          dropChoiceMenu
             ? responseLinkOfEdge(
                 { source: dropChoiceMenu.sourceNodeId, sourceHandle: dropChoiceMenu.sourceHandleId },
                 storeNodes
@@ -1436,59 +1193,6 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         writtenOutcomes={writtenOutcomes}
         onPick={handleOutcomePicked}
         onClose={() => setOutcomeRequest(null)}
-      />
-      {showContextMenuGenerationLoader && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: redesignBackdrop.a50,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 10001,
-          }}
-          role="status"
-          aria-live="polite"
-          aria-label="Génération en cours"
-        >
-          <div
-            style={{
-              backgroundColor: theme.background.panel,
-              borderRadius: 8,
-              padding: '1.25rem 1.5rem',
-              maxWidth: 360,
-              width: '90%',
-              boxShadow: `0 4px 20px ${redesignShadow.a30}`,
-              border: `1px solid ${theme.border.primary}`,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '1rem',
-            }}
-          >
-            <GenerationLoaderContent />
-          </div>
-        </div>
-      )}
-      <ConfirmDialog
-        isOpen={edgeIdsToDelete != null && edgeIdsToDelete.length > 0}
-        title={
-          edgeIdsToDelete?.length === 1 ? 'Supprimer la connexion' : 'Supprimer les connexions'
-        }
-        message={
-          edgeIdsToDelete?.length === 1
-            ? 'Supprimer cette connexion ?'
-            : `Supprimer ${edgeIdsToDelete?.length ?? 0} connexions ?`
-        }
-        confirmLabel="Supprimer"
-        cancelLabel="Annuler"
-        onConfirm={onConfirmDeleteEdges}
-        onCancel={onCancelDeleteEdges}
-        variant="danger"
       />
     </div>
   )

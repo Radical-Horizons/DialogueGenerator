@@ -40,7 +40,8 @@ async function loadDirtyDialogue() {
     revision: 3,
   })
   vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-    layout: { nodes: { START: { x: 0, y: 0 }, END: { x: 0, y: 100 } } },
+    // Cartes déjà rangées : l'ouverture n'enregistre aucune première disposition.
+    layout: { nodesLR: { START: { x: 0, y: 0 }, END: { x: 520, y: 0 } } },
     revision: 2,
   })
   await useGraphStore.getState().loadDialogueByDocumentId('doc')

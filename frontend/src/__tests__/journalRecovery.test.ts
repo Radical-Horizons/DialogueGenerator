@@ -11,6 +11,7 @@ import * as graphAPI from '../api/graph'
 import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { buildSavePayload } from '../store/slices/persistenceSlice'
+import { toPersistedLayout } from '../utils/syncDocLayout'
 import * as journal from '../utils/graphJournal'
 
 vi.mock('../api/documents', () => ({
@@ -42,7 +43,7 @@ const DOCUMENT = {
     { id: 'node-a', speaker: 'Korga', line: '« Assieds-toi. »' },
   ],
 }
-const LAYOUT = { nodes: { START: { x: 0, y: 0 }, 'node-a': { x: 0, y: 200 } } }
+const LAYOUT = { nodes: {}, nodesLR: { START: { x: 0, y: 0 }, 'node-a': { x: 520, y: 0 } } }
 
 const state = () => useGraphStore.getState()
 const lineOf = (id: string) =>
@@ -191,7 +192,7 @@ describe('réouverture après plantage', () => {
         return {
           document: payload.document,
           scene: payload.scene,
-          layout: payload.layout,
+          layout: toPersistedLayout(payload.layout),
           flagBindings: payload.flagBindings,
         }
       })(),

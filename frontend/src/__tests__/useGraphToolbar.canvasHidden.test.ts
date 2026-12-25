@@ -12,7 +12,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 describe('useGraphToolbar — canvas masqué', () => {
@@ -30,7 +29,7 @@ describe('useGraphToolbar — canvas masqué', () => {
   })
 
   it('SUPPR avec un nœud sélectionné ne fait rien ; CTRL+Z annule encore', () => {
-    renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false, true))
+    renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false, true, 'LR'))
     act(() => {
       fireEvent.keyDown(window, { key: 'Delete' })
     })
@@ -44,7 +43,7 @@ describe('useGraphToolbar — canvas masqué', () => {
 
   it('canvas affiché : SUPPR retire la réplique sans question et propose d’annuler (20.18 lot C)', () => {
     toastManager.clear()
-    renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false, false))
+    renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false, false, 'LR'))
     act(() => {
       fireEvent.keyDown(window, { key: 'Delete' })
     })

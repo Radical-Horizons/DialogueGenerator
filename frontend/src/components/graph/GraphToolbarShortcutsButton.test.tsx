@@ -15,7 +15,6 @@ vi.mock('../../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function renderOpenTooltip(): HTMLElement {
@@ -35,7 +34,7 @@ describe('GraphToolbarShortcutsButton — aide alignée sur les raccourcis enreg
   })
 
   it('chaque combinaison affichée est enregistrée par useGraphToolbar', () => {
-    const { unmount } = renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false))
+    const { unmount } = renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false, false, 'LR'))
     const registeredLabels = new Set(getAllShortcuts().map((s) => formatShortcut(s.key)))
 
     const shown = shownKeyCombos(renderOpenTooltip())
@@ -48,7 +47,7 @@ describe('GraphToolbarShortcutsButton — aide alignée sur les raccourcis enreg
   })
 
   it('affiche exactement les touches partagées avec l’enregistrement', () => {
-    const { unmount } = renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false))
+    const { unmount } = renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false, false, 'LR'))
     const registeredKeys = getAllShortcuts().map((s) => s.key)
     for (const key of Object.values(GRAPH_SHORTCUT_KEYS)) {
       expect(registeredKeys).toContain(key)

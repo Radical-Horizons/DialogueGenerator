@@ -1,6 +1,6 @@
 /**
  * « Pourquoi ? » (story 20.21) : actif avec génération rattachée, grisé sinon avec sa raison,
- * « ◆ n », ouverture du tiroir sans appel au modèle, absent hors scène.
+ * « ◆ n », ouverture du tiroir sans appel au modèle, absent au téléphone.
  */
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -32,7 +32,7 @@ describe('WhyButton (story 20.21)', () => {
     vi.mocked(api.previewAIConversation).mockReturnValue(new Promise(() => {}))
   })
 
-  it('absent quand le tiroir n’est pas possible (hors scène, téléphone)', () => {
+  it('absent quand le tiroir n’est pas possible (téléphone)', () => {
     useDiscussionStore.setState({ drawerAllowed: false, generated: new Set(['START']) })
     render(<WhyButton nodeId="START" />)
     expect(screen.queryByTestId('why-button')).toBeNull()

@@ -14,7 +14,6 @@ import {
   buildChoiceEdge,
   edgeStrokeFromSource,
   stableChoiceEdgeId,
-  truncateChoiceLabel,
 } from '../../utils/graphEdgeBuilders'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import { graphDevWarn } from '../../utils/graphDevLog'
@@ -34,7 +33,7 @@ function withoutIntendedEnd<T extends object>(choice: T): T {
 
 export type EdgeSlice = Pick<
   GraphState,
-  'connectNodes' | 'linkTestOutcome' | 'unlinkChoiceTarget' | 'disconnectNodes' | 'updateChoiceEdgeLabel' | 'normalizeEdgeColors'
+  'connectNodes' | 'linkTestOutcome' | 'unlinkChoiceTarget' | 'disconnectNodes' | 'normalizeEdgeColors'
 >
 
 export const createEdgeSlice: StateCreator<GraphState, [], [], EdgeSlice> = (set, get) => ({
@@ -409,53 +408,6 @@ export const createEdgeSlice: StateCreator<GraphState, [], [], EdgeSlice> = (set
         },
       }
     }, { skipMarkDirty: !!skipMarkDirty })
-  },
-
-  updateChoiceEdgeLabel: (edgeId: string, newText: string) => {
-    const preState = get()
-    const edge = preState.edges.find((e) => e.id === edgeId)
-    if (!edge || (edge.data as { edgeType?: string })?.edgeType !== 'choice') return
-    const sourceId = edge.source
-    const choiceIndex = (edge.data as { choiceIndex?: number })?.choiceIndex
-    if (choiceIndex == null) return
-    const sourceNodeIndex = preState.nodes.findIndex((n) => n.id === sourceId)
-    if (sourceNodeIndex === -1) return
-    const choicesSnapshot = (preState.nodes[sourceNodeIndex].data?.choices ?? []) as Choice[]
-    if (choiceIndex >= choicesSnapshot.length) return
-    if (
-      choicesSnapshot[choiceIndex].text === newText &&
-      edge.label === truncateChoiceLabel(newText, choiceIndex)
-    ) {
-      return
-    }
-
-    runGraphTransaction(get, set, (state) => {
-      const sourceIdx = state.nodes.findIndex((n) => n.id === sourceId)
-      if (sourceIdx === -1) return {}
-      const choices = (state.nodes[sourceIdx].data?.choices ?? []) as Choice[]
-      if (choiceIndex >= choices.length) return {}
-      const updatedChoices = choices.map((c, i) =>
-        i === choiceIndex ? { ...c, text: newText } : c
-      )
-      const updatedNodes = state.nodes.map((n) =>
-        n.id === sourceId
-          ? { ...n, data: { ...n.data, choices: updatedChoices } }
-          : n
-      )
-      const displayLabel = truncateChoiceLabel(newText, choiceIndex)
-      const updatedEdges = state.edges.map((e) =>
-        e.id === edgeId ? { ...e, label: displayLabel } : e
-      )
-      return {
-        nodes: updatedNodes,
-        edges: updatedEdges,
-        dialogueMetadata: {
-          ...state.dialogueMetadata,
-          node_count: updatedNodes.length,
-          edge_count: updatedEdges.length,
-        },
-      }
-    })
   },
 
   normalizeEdgeColors: (opts?: { skipMarkDirty?: boolean }) => {

@@ -48,14 +48,13 @@ function useFaceRows(): FaceRow[] {
   return rows
 }
 
-/** Posé par le canvas des cartes d'une scène (`GraphCanvas`). */
-export function TextCardAmbianceProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+/** Posé par le canvas (`GraphCanvas`). */
+export function TextCardAmbianceProvider({ children }: { children: ReactNode }) {
   const { level } = useAmbianceLevel()
   const rows = useFaceRows()
-  const key = enabled ? JSON.stringify([level, rows]) : ''
+  const key = JSON.stringify([level, rows])
   // Clé texte : une table identique garde la même valeur, quel que soit le nœud qui a changé.
   const value = useMemo<TextCardAmbiance>(() => {
-    if (!key) return NO_TEXT_CARD_AMBIANCE
     const [lvl, table] = JSON.parse(key) as [AppearanceAmbiance, FaceRow[]]
     if (lvl === 'aucune') return NO_TEXT_CARD_AMBIANCE
     return { shown: true, portraits: lvl === 'pleine', speakers: new Map(table) }

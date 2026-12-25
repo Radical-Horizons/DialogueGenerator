@@ -19,7 +19,6 @@ import type { SceneSheet } from '../utils/sceneSheet'
 
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
-  regenerateNode: vi.fn(),
   detectContextDropping: vi.fn(),
 }))
 vi.mock('../api/authorProfiles', () => ({
@@ -74,7 +73,6 @@ function openDialogue(scene: SceneSheet) {
 }
 
 const generated = () => vi.mocked(graphAPI.generateNode).mock.calls[0][0]
-const regenerated = () => vi.mocked(graphAPI.regenerateNode).mock.calls[0][1]
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -99,10 +97,6 @@ beforeEach(() => {
     node: { id: 'node-gen', speaker: 'Korga', line: '« Bien. »' },
     suggested_connections: [],
     parent_node_id: 'node-1',
-  })
-  vi.mocked(graphAPI.regenerateNode).mockResolvedValue({
-    node: { id: 'node-1', speaker: 'Korga', line: '« Autre. »' },
-    suggested_connections: [],
   })
 })
 
@@ -134,15 +128,6 @@ describe('génération du dialogue ouvert', () => {
     expect(generated().user_instructions).toBe(
       'Brief de la scène : Il montre Anneau de Vœu à @xyz.\n\nSuite',
     )
-  })
-
-  it('régénération : mêmes champs', async () => {
-    openDialogue(sheet({ tones: ['intime'], authorProfileId: 'sobre' }))
-
-    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
-
-    expect(regenerated().narrative_tags).toEqual(['intime'])
-    expect(regenerated().author_profile).toBe(PROFILE_TEXT)
   })
 
   it('sans ton ni profil : champs absents et aucune lecture des profils', async () => {

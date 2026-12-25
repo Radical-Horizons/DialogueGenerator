@@ -85,12 +85,9 @@ export function GraphEditor({
   onDialogueListChanged,
   sceneReplyCount = null,
 }: GraphEditorProps) {
-  // Effet de mise en page : les cartes de texte et leurs positions passent avant le chargement du
-  // dialogue, que lancent les effets ordinaires.
-  useLayoutEffect(() => {
-    useGraphStore.getState().setTextCardsMode(true)
-    return () => useGraphStore.getState().setTextCardsMode(false)
-  }, [])
+  // Le graphe quitté reste dans le store sans que rien ne l'enregistre plus : un « Annuler » venu
+  // d'ailleurs (toast, autre écran) ne doit pas y écrire.
+  useLayoutEffect(() => () => useGraphStore.getState().clearUndoHistory(), [])
   const toast = useToast()
   const queryClient = useQueryClient()
   const contextDroppingWarning = useTemplateSessionStore((s) => s.contextDroppingWarning)
@@ -127,13 +124,13 @@ export function GraphEditor({
   const loreDialogueScopeKey = activeDialogueFilename ?? graphDocumentId ?? 'untitled'
 
   const canvasHidden = sceneView !== 'graphe'
-  const savedCardsDirection = useGraphStore((s) => textCardsDirection(s.layout))
+  const layoutDirection = useGraphStore((s) => textCardsDirection(s.layout))
   const toolbar = useGraphToolbar(
     toast,
     activeDialogueFilename,
     isLoadingDialogue,
     canvasHidden,
-    savedCardsDirection
+    layoutDirection
   )
   const {
     showValidationPanel,

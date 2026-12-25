@@ -9,10 +9,8 @@ import type { GraphState } from '../types/graphState'
 import type { SaveGraphResponse } from '../../types/graph'
 import * as documentsAPI from '../../api/documents'
 import { documentToGraph, graphToDocument, buildLayoutFromNodes } from '../../utils/documentToGraph'
-import { calculateDagreLayout, getLayoutNodeHeight } from '../../utils/dagreLayout'
 import { createQuietTask, QUIET_WORK_DELAY_MS } from '../../utils/quietWork'
 import {
-  isTextCardsWorkingLayout,
   mergeLayoutWithNodePositions,
   toPersistedLayout,
   toTextCardsWorkingLayout,
@@ -23,19 +21,9 @@ import {
   textCardChildPosition,
   textCardNodeSize,
   textCardsDirection,
-  TEXT_CARD_WIDTH,
   type TextCardLayoutDirection,
 } from '../../utils/textCardLayout'
-import {
-  childNodeTopLeftX,
-  childNodeTopLeftY,
-  graphParentNodeWidth,
-  GRAPH_DIALOGUE_NODE_WIDTH,
-  GRAPH_PARENT_TO_CHILD_CLEARANCE_Y,
-  GRAPH_SIBLING_GAP_X,
-  GRAPH_TEST_NODE_WIDTH,
-} from '../../utils/graphNodeLayout'
-import { useUiLayoutStore } from '../uiLayoutStore'
+import { GRAPH_PARENT_TO_CHILD_CLEARANCE_Y, GRAPH_SIBLING_GAP_X } from '../../utils/graphNodeLayout'
 import {
   normalizeTestBars,
   normalizeTestBarsAfterLayout,
@@ -96,23 +84,19 @@ function normalizeGraphForLoad(
   edges: Edge[],
   get: () => GraphState,
   layoutPositions: { nodes?: Record<string, { x: number; y: number }> } | undefined,
-  // Vrai seulement si le layout de l'appelant range ces positions à part (cartes de la scène) :
-  // une disposition des cartes ne doit jamais finir sous la clé des positions du graphe historique.
-  textCards = false,
-  cardsDirection: TextCardLayoutDirection = 'LR',
+  cardsDirection: TextCardLayoutDirection,
 ): { nodes: Node[]; edges: Edge[] } {
   const shouldAutoLayout = !hasLayoutPositions(layoutPositions)
   let normalized = normalizeTestBars(nodes, edges, shouldAutoLayout ? null : layoutPositions)
   if (shouldAutoLayout && normalized.nodes.length > 1) {
     normalized = normalizeTestBarsAfterLayout(
-      autoLayoutForLoad(normalized.nodes, normalized.edges, get().layoutSpacingMode, textCards),
+      calculateTextCardLayout(normalized.nodes, normalized.edges, { spacingMode: get().layoutSpacingMode }),
       normalized.edges,
     )
   } else if (!shouldAutoLayout) {
     normalized = {
       ...normalized,
       nodes: placeNodesBesideParents(normalized.nodes, normalized.edges, layoutPositions?.nodes, {
-        textCards,
         direction: cardsDirection,
         spacingMode: get().layoutSpacingMode,
       }),
@@ -122,107 +106,59 @@ function normalizeGraphForLoad(
 }
 
 /**
- * Un nœud sans position sous la clé de la vue ouverte (créé dans l'autre vue) se pose à côté de
- * son parent déjà placé, comme une génération l'y mettrait : règle des cartes en scène
- * (`textCardChildPosition`, direction enregistrée), sous le parent ailleurs. Une barre de test
- * dont la réplique a sa position est déjà rangée sous elle par `normalizeTestBars`. Un nœud sans
+ * Une carte sans position enregistrée (créée hors du canvas) se pose à côté de son parent déjà
+ * placé, comme une génération l'y mettrait (`textCardChildPosition`, direction enregistrée). Le
+ * canvas n'a pas de barre de test : une suite d'issue se pose à côté de sa carte. Une carte sans
  * parent placé se range à droite de l'ensemble, jamais à l'abscisse 0.
  */
 function placeNodesBesideParents(
   nodes: Node[],
   edges: Edge[],
   stored: Record<string, { x: number; y: number }> | undefined,
-  options: { textCards: boolean; direction: TextCardLayoutDirection; spacingMode: GraphState['layoutSpacingMode'] },
+  options: { direction: TextCardLayoutDirection; spacingMode: GraphState['layoutSpacingMode'] },
 ): Node[] {
+  const { nodes: cards, edges: cardEdges } = projectTextCardGraph(nodes, edges)
   const isStored = (id: string) =>
     typeof stored?.[id]?.x === 'number' && typeof stored?.[id]?.y === 'number'
-  if (options.textCards && nodes.some((node) => node.type === 'testNode')) {
-    // Le canvas des cartes n'a pas de barre : une suite d'issue se pose à côté de sa carte.
-    const cardGraph = projectTextCardGraph(nodes, edges)
-    const cards = new Map(
-      placeNodesBesideParents(cardGraph.nodes, cardGraph.edges, stored, options).map((card) => [card.id, card]),
+  const placed = new Set(cards.filter((card) => isStored(card.id)).map((card) => card.id))
+  if (placed.size === cards.length) return nodes
+  const byId = new Map(cards.map((card) => [card.id, card]))
+  const outgoingOf = (source: Node): Edge[] =>
+    sortByPortOrder(
+      [source],
+      cardEdges.filter((edge) => edge.source === source.id && byId.has(edge.target)),
     )
-    return nodes.map((node) => cards.get(node.id) ?? node)
-  }
-  const placed = new Set(nodes.filter((node) => isStored(node.id)).map((node) => node.id))
-  for (const node of nodes) {
-    if (node.type === 'testNode' && edges.some((edge) => edge.target === node.id && placed.has(edge.source))) {
-      placed.add(node.id)
-    }
-  }
-  if (placed.size === nodes.length) return nodes
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  const outgoingOf = (source: Node): Edge[] => {
-    const choices = (source.data?.choices ?? []) as Array<{ choiceId?: string } | undefined>
-    const outgoing = edges.filter((edge) => edge.source === source.id && byId.has(edge.target))
-    if (options.textCards) return sortByPortOrder([source], outgoing)
-    const rank = (edge: Edge) => {
-      const index = choices.findIndex(
-        (choice, choiceIndex) => edge.sourceHandle === `choice:${choice?.choiceId ?? `__idx_${choiceIndex}`}`,
-      )
-      return index < 0 ? choices.length + outgoing.indexOf(edge) : index
-    }
-    return [...outgoing].sort((a, b) => rank(a) - rank(b))
-  }
   let progressed = true
   while (progressed) {
     progressed = false
-    for (const node of nodes) {
-      if (placed.has(node.id)) continue
-      const parentEdge = edges.find((edge) => edge.target === node.id && placed.has(edge.source))
+    for (const card of cards) {
+      if (placed.has(card.id)) continue
+      const parentEdge = cardEdges.find((edge) => edge.target === card.id && placed.has(edge.source))
       const parent = parentEdge && byId.get(parentEdge.source)
       if (!parent) continue
       const siblings = outgoingOf(parent)
-      const siblingIndex = Math.max(0, siblings.findIndex((edge) => edge.target === node.id))
-      const position = options.textCards
-        ? textCardChildPosition({
-            parent,
-            siblingIndex,
-            siblingHeights: siblings.map((edge) => textCardNodeSize(byId.get(edge.target)!).height),
-            spacingMode: options.spacingMode,
-            direction: options.direction,
-          })
-        : {
-            x: childNodeTopLeftX({
-              parentX: parent.position.x,
-              parentWidth: graphParentNodeWidth(parent.type),
-              childWidth: node.type === 'testNode' ? GRAPH_TEST_NODE_WIDTH : GRAPH_DIALOGUE_NODE_WIDTH,
-              siblingIndex,
-              siblingCount: siblings.length,
-            }),
-            y: childNodeTopLeftY({ parentY: parent.position.y, parentHeight: getLayoutNodeHeight(parent) }),
-          }
-      const moved = { ...node, position }
-      byId.set(node.id, moved)
-      placed.add(node.id)
+      const position = textCardChildPosition({
+        parent,
+        siblingIndex: Math.max(0, siblings.findIndex((edge) => edge.target === card.id)),
+        siblingHeights: siblings.map((edge) => textCardNodeSize(byId.get(edge.target)!).height),
+        spacingMode: options.spacingMode,
+        direction: options.direction,
+      })
+      byId.set(card.id, { ...card, position })
+      placed.add(card.id)
       progressed = true
     }
   }
-  const placedNodes = nodes.filter((node) => placed.has(node.id)).map((node) => byId.get(node.id)!)
-  const right = Math.max(
-    0,
-    ...placedNodes.map((node) => node.position.x + (options.textCards ? textCardNodeSize(node).width : TEXT_CARD_WIDTH))
-  )
-  let nextY = Math.min(0, ...placedNodes.map((node) => node.position.y))
-  return nodes.map((node) => {
-    if (placed.has(node.id)) return byId.get(node.id)!
-    const position = { x: right + GRAPH_SIBLING_GAP_X, y: nextY }
-    // Cartes : hauteur au palier « écrire » (A9, A10), jamais la mesure du DOM, qui suit le palier.
-    const height = options.textCards ? textCardNodeSize(node).height : getLayoutNodeHeight(node)
-    nextY += height + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y
-    return { ...node, position }
-  })
-}
-
-function autoLayoutForLoad(
-  nodes: Node[],
-  edges: Edge[],
-  spacingMode: GraphState['layoutSpacingMode'],
-  textCards: boolean,
-): Node[] {
-  return textCards
-    ? calculateTextCardLayout(nodes, edges, { spacingMode })
-    : calculateDagreLayout(nodes, edges, { direction: 'TB', spacingMode })
+  const placedCards = cards.filter((card) => placed.has(card.id)).map((card) => byId.get(card.id)!)
+  const right = Math.max(0, ...placedCards.map((card) => card.position.x + textCardNodeSize(card).width))
+  let nextY = Math.min(0, ...placedCards.map((card) => card.position.y))
+  for (const card of cards) {
+    if (placed.has(card.id)) continue
+    byId.set(card.id, { ...card, position: { x: right + GRAPH_SIBLING_GAP_X, y: nextY } })
+    // Hauteur au palier « écrire » (A9, A10), jamais la mesure du DOM, qui suit le palier.
+    nextY += textCardNodeSize(card).height + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y
+  }
+  return nodes.map((node) => byId.get(node.id) ?? node)
 }
 
 /**
@@ -253,7 +189,7 @@ function persistFirstTextCardsLayout(
     .catch((error: unknown) => console.warn('Disposition des cartes non enregistrée :', error))
 }
 
-/** Document et layout serveur projetés comme le graphe les tient (positions des cartes en scène). */
+/** Document et layout serveur projetés comme le graphe les tient (positions des cartes). */
 function projectStoredDialogue(
   doc: Record<string, unknown>,
   serverLayout: Record<string, unknown>,
@@ -263,10 +199,8 @@ function projectStoredDialogue(
   edges: Edge[]
   layout: Record<string, unknown>
   layoutPositions: { nodes: Record<string, { x: number; y: number }> } | undefined
-  textCards: boolean
 } {
-  const textCards = useUiLayoutStore.getState().textCards
-  const layoutBlob = textCards ? toTextCardsWorkingLayout(serverLayout) : serverLayout
+  const layoutBlob = toTextCardsWorkingLayout(serverLayout)
   const layoutPositions = layoutBlob?.nodes
     ? { nodes: layoutBlob.nodes as Record<string, { x: number; y: number }> }
     : undefined
@@ -276,14 +210,12 @@ function projectStoredDialogue(
     projectedEdges,
     get,
     layoutPositions,
-    textCards,
     textCardsDirection(layoutBlob),
   )
   return {
     ...normalized,
     layout: mergeLayoutWithNodePositions(layoutBlob, normalized.nodes),
     layoutPositions,
-    textCards,
   }
 }
 
@@ -504,14 +436,13 @@ export type PersistenceSlice = Pick<
   | 'setDeletingDocument'
   | 'resumeJournal'
   | 'discardJournalRecovery'
-  | 'setTextCardsMode'
   | 'markVersionOrigin'
   | 'restoreSceneVersion'
 >
 
 let saveQueue: Promise<void> | null = null
 
-/** Cartes de la scène (20.2) : la validation qui suit un enregistrement attend une pause. */
+/** La validation qui suit un enregistrement attend une pause (20.2) : elle ne retient pas la saisie. */
 const quietValidation = createQuietTask(QUIET_WORK_DELAY_MS)
 
 /** Révision envoyée par chaque PUT en vol : celle qu'une sauvegarde keepalive doit attendre + 1. */
@@ -562,9 +493,8 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       } catch {
         // Fallback sessionStorage removed as per plan
       }
-      const textCards = useUiLayoutStore.getState().textCards
-      if (textCards) serverLayout = toTextCardsWorkingLayout(serverLayout)
-      const storedNodes = serverLayout.nodes as Record<string, { x: number; y: number }> | undefined
+      const workingLayout = toTextCardsWorkingLayout(serverLayout)
+      const storedNodes = workingLayout.nodes as Record<string, { x: number; y: number }> | undefined
       if (storedNodes && typeof storedNodes === 'object' && Object.keys(storedNodes).length > 0) {
         layoutPositions = { nodes: storedNodes }
       }
@@ -575,10 +505,9 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         projectedEdges,
         get,
         layoutPositions,
-        textCards,
-        textCardsDirection(serverLayout),
+        textCardsDirection(workingLayout),
       )
-      const layoutBlob = mergeLayoutWithNodePositions(serverLayout, normalized.nodes)
+      const layoutBlob = mergeLayoutWithNodePositions(workingLayout, normalized.nodes)
       const nodeCount = normalized.nodes.filter((n) => n.type !== 'testNode').length
 
       get().applyLoadResult({
@@ -626,7 +555,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       const {
         layout: hydratedLayout,
         layoutPositions,
-        textCards,
         ...normalized
       } = projectStoredDialogue(doc, serverLayout, get)
       const nodeCount = normalized.nodes.filter((n) => n.type !== 'testNode').length
@@ -659,7 +587,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           console.warn('Journal local illisible :', error),
         )
       }
-      if (applied && textCards && !hasLayoutPositions(layoutPositions)) {
+      if (applied && !hasLayoutPositions(layoutPositions)) {
         persistFirstTextCardsLayout(get, set, documentId, loadSeq)
       }
     } catch (error: unknown) {
@@ -671,45 +599,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
   },
 
   setDeletingDocument: (deleting) => set({ isDeletingDocument: deleting }),
-
-  setTextCardsMode: (on) => {
-    useUiLayoutStore.getState().setTextCards(on)
-    const state = get()
-    if (!state.layout || state.isLoading || isTextCardsWorkingLayout(state.layout) === on) return
-    // Le dialogue ouvert passe d'une vue à l'autre : ses positions sont celles de l'autre clé.
-    // Les nœuds restent ceux du store (état « à valider » compris), seules leurs positions changent.
-    const persisted = toPersistedLayout(state.layout)
-    const layoutBlob = on ? toTextCardsWorkingLayout(persisted) : persisted
-    const stored = layoutBlob.nodes as Record<string, { x: number; y: number }> | undefined
-    const hasStored = hasLayoutPositions({ nodes: stored })
-    let nodes = state.nodes.map((node) => {
-      const position = stored?.[node.id]
-      return position ? { ...node, position } : node
-    })
-    if (hasStored) {
-      nodes = placeNodesBesideParents(nodes, state.edges, stored, {
-        textCards: on,
-        direction: textCardsDirection(layoutBlob),
-        spacingMode: state.layoutSpacingMode,
-      })
-    } else if (nodes.length > 1) {
-      nodes = normalizeTestBarsAfterLayout(
-        autoLayoutForLoad(nodes, state.edges, state.layoutSpacingMode, on),
-        state.edges,
-      ).nodes
-    }
-    useGraphViewStore.getState().setDragPositions(null)
-    // Un instantané d'annulation porte les positions de l'autre vue : l'historique repart de zéro.
-    set({
-      nodes,
-      layout: mergeLayoutWithNodePositions(layoutBlob, nodes),
-      undoStack: [],
-      redoStack: [],
-    })
-    if (on && !hasStored && state.documentPersisted && state.documentId) {
-      persistFirstTextCardsLayout(get, set, state.documentId, state.activeLoadSeq)
-    }
-  },
 
   resumeJournal: () => {
     const state = get()
@@ -1071,31 +960,24 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           syncStatus: 'synced',
         })
         useGraphViewStore.getState().notifyDocumentSaved({ documentId, revision: docRes.revision })
-        const validateAfterSave = async () => {
+        quietValidation.schedule(async () => {
+          // La saisie a repris (le prochain enregistrement replanifie), ou le graphe a été
+          // vidé ou remplacé : ne rien lancer.
+          const current = get()
+          const currentId = current.documentId ?? current.dialogueMetadata.filename ?? null
+          if (
+            current.activeLoadSeq !== saveLoadSeq ||
+            currentId !== documentId ||
+            current.hasUnsavedChanges
+          ) {
+            return
+          }
           try {
-            await get().validateGraph()
+            await current.validateGraph()
           } catch (validationError) {
             console.error('Validation après sauvegarde:', validationError)
           }
-        }
-        if (isTextCardsWorkingLayout(layoutPayload)) {
-          // Cartes de la scène (20.2) : la validation ne retient pas la saisie.
-          quietValidation.schedule(() => {
-            // La saisie a repris (le prochain enregistrement replanifie), ou le graphe a été
-            // vidé ou remplacé : ne rien lancer.
-            const current = get()
-            const currentId = current.documentId ?? current.dialogueMetadata.filename ?? null
-            if (
-              current.activeLoadSeq === saveLoadSeq &&
-              currentId === documentId &&
-              !current.hasUnsavedChanges
-            ) {
-              void validateAfterSave()
-            }
-          })
-        } else {
-          await validateAfterSave()
-        }
+        })
         return {
           success: true,
           filename: documentId,

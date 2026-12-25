@@ -19,7 +19,6 @@ import { saveGraphBeforeLeaving, saveGraphOnUnmount } from '../store/utils/saveG
 import { noteGraphEditorMounted, noteGraphEditorUnmounted } from '../store/utils/dialogueOrigin'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../store/slices/persistenceSlice'
 import { useJournalAvailability } from '../utils/graphJournal'
-import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
 interface RouteTarget {
   normalizedDialogueId: string
@@ -180,7 +179,7 @@ export function useDialogueLoader(
     (response: SaveGraphResponse | undefined) => {
       if (response?.replacedNewerVersion) {
         // Sans région montée (enregistrement résolu après la sortie de la scène), un toast ordinaire.
-        if (isTextCardsWorkingLayout(useGraphStore.getState().layout) && toastManager.hasSceneRegion()) {
+        if (toastManager.hasSceneRegion()) {
           toast(SCENE_NEWER_VERSION_ADOPTED, 'info', undefined, undefined, { placement: 'scene', mono: true })
         } else {
           toast(REPLACED_NEWER_VERSION_INFO, 'info')

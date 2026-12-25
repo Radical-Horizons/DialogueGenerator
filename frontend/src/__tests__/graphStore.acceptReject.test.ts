@@ -15,7 +15,6 @@ vi.mock('@/api/graph', () => ({
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 vi.mock('@/api/documents', () => ({

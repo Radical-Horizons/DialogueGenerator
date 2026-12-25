@@ -31,10 +31,9 @@ function Canvas({ onNode, onPane = vi.fn() }: { onNode: (id: string) => void; on
           Autre lecture
         </div>
       </div>
-      {/* Lien focalisable de la section Graphe de `/` (`edgesFocusable`), dans le pane : React Flow lui donne ce rôle. */}
       <div className="react-flow__pane">
         <svg>
-          <g className="react-flow__edge" role="button" data-testid="edge">
+          <g className="react-flow__edge" role="img" data-testid="edge">
             <path data-testid="edge-path" d="M0 0L10 10" />
           </g>
         </svg>
@@ -72,7 +71,7 @@ describe('useGraphContextMenuLongPress — exemptions (story 20.18 lot B)', () =
     expect(onNode).toHaveBeenCalledWith('N1', 10, 10)
   })
 
-  it('appui long sur un lien focalisable (rôle bouton de React Flow) : le menu du canvas s’ouvre', () => {
+  it('appui long sur un lien : le menu du canvas s’ouvre', () => {
     const onNode = vi.fn()
     const onPane = vi.fn()
     const { getByTestId } = render(<Canvas onNode={onNode} onPane={onPane} />)

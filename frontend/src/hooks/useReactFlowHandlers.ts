@@ -1,28 +1,19 @@
 /**
- * Handlers ReactFlow : drag, selection, edges, connexions, context menu edges.
- * Extrait de GraphCanvas pour isoler la logique événementielle du rendu JSX.
+ * Gestes de React Flow sur les cartes : sélection, glisser, connexions, suppression au clavier.
  */
-import { useState, useRef, useCallback, useEffect, type RefObject } from 'react'
-import type { Connection, Edge, Node, NodeChange, EdgeChange } from 'reactflow'
+import { useRef, useCallback, useEffect, type RefObject } from 'react'
+import type { Connection, Edge, Node, NodeChange } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 import { getChoiceIndexFromSourceHandle, parseChoicePort } from '../utils/choiceHandleIndex'
 import { choiceHasNonemptyTest, type SlotChoice } from '../utils/graphChoiceLabels'
 import { isConnectionAllowed } from '../utils/graphConnectionRules'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { isTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { collectOutgoingDescendantIds } from '../utils/collectOutgoingDescendantIds'
 import { resolveReactFlowNodeIdUnderPointer } from '../utils/resolveReactFlowNodeIdUnderPointer'
 import { findFarEdgeIds, projectTextCardGraph } from '../utils/textCardGraph'
 import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 
 type DragGroupMode = 'multi' | 'with-children' | null
-
-export interface EdgeLabelEditState {
-  edgeId: string
-  sourceId: string
-  choiceIndex: number
-  initialText: string
-}
 
 export interface PendingChoiceConnection {
   sourceNodeId: string
@@ -32,21 +23,14 @@ export interface PendingChoiceConnection {
 export interface UseReactFlowHandlersOptions {
   getFlowPosition: (event: MouseEvent | TouchEvent) => { x: number; y: number }
   onChoiceDropOnPane: (position: { x: number; y: number }, pending: PendingChoiceConnection) => void
-  /** Cartes : lien tiré du port d'une réponse testée entière vers une carte, il manque l'issue. */
+  /** Lien tiré du port d'une réponse testée entière vers une carte, il manque l'issue. */
   onOutcomeNeeded?: (pending: { sourceNodeId: string; choiceIndex: number }, targetNodeId: string) => void
   /** Wrapper du graphe : pour rattacher un choix lâché sur le corps d'un nœud (hors rayon de la poignée). */
   flowContainerRef?: RefObject<HTMLElement>
 }
 
 export interface UseReactFlowHandlersReturn {
-  edgeIdsToDelete: string[] | null
-  edgeLabelEdit: EdgeLabelEditState | null
-  setEdgeLabelEdit: (v: EdgeLabelEditState | null) => void
-  fitViewRequestedAfterDimensionsRef: React.MutableRefObject<boolean>
   onNodesChange: (changes: NodeChange[]) => void
-  onEdgesChange: (changes: EdgeChange[]) => void
-  onConfirmDeleteEdges: () => void
-  onCancelDeleteEdges: () => void
   onNodeClick: (event: React.MouseEvent, node: Node) => void
   onNodeDoubleClick: (event: React.MouseEvent, node: Node) => void
   onPaneClick: () => void
@@ -56,7 +40,6 @@ export interface UseReactFlowHandlersReturn {
   isValidConnection: (connection: Connection) => boolean
   onNodeDragStart: (event: React.MouseEvent, node: Node) => void
   onNodeDragStop: (event: React.MouseEvent, node: Node) => void
-  handleEdgeLabelConfirm: (newText: string) => void
 }
 
 const isValidConnection = (connection: Connection): boolean =>
@@ -80,15 +63,6 @@ function isChoiceHandle(handleId: string | null): boolean {
   return false
 }
 
-/**
- * Cartes de la scène (voie courte de 20.2, écart à ADR-007 confirmé en 20.7) : pendant le
- * glisser, les positions restent hors du store du graphe (`graphViewStore.dragPositions`),
- * qui les reçoit en une fois au lâcher.
- */
-function usesDragOverlay(): boolean {
-  return isTextCardsWorkingLayout(useGraphStore.getState().layout)
-}
-
 function farEdgeIdsOf(nodes: Node[], edges: Edge[]): Set<string> {
   const drawn = projectTextCardGraph(nodes, edges)
   return findFarEdgeIds(drawn.nodes, drawn.edges)
@@ -98,9 +72,6 @@ export function useReactFlowHandlers(
   fitViewRequestedAfterDimensionsRef: React.MutableRefObject<boolean>,
   options?: UseReactFlowHandlersOptions
 ): UseReactFlowHandlersReturn {
-  const [edgeIdsToDelete, setEdgeIdsToDelete] = useState<string[] | null>(null)
-  const [edgeLabelEdit, setEdgeLabelEdit] = useState<EdgeLabelEditState | null>(null)
-
   const pendingChoiceConnectionRef = useRef<PendingChoiceConnection | null>(null)
   const dragStartPositionsRef = useRef<Record<string, { x: number; y: number }> | null>(null)
   const dragGroupModeRef = useRef<DragGroupMode>(null)
@@ -109,8 +80,10 @@ export function useReactFlowHandlers(
   const positionRafRef = useRef<number | null>(null)
   const pendingPositionsRef = useRef<Record<string, { x: number; y: number }>>({})
   /**
-   * Vrai seulement entre `onNodeDragStart` et `onNodeDragStop`, qui écrit l'overlay dans le
-   * store. Tout autre déplacement (rectangle de sélection, flèches) écrit le store aussitôt.
+   * Vrai seulement entre `onNodeDragStart` et `onNodeDragStop` : pendant le glisser, les positions
+   * restent hors du store du graphe (`graphViewStore.dragPositions`, écart à ADR-007 confirmé en
+   * 20.7), qui les reçoit en une fois au lâcher. Tout autre déplacement (rectangle de sélection,
+   * flèches) écrit le store aussitôt.
    */
   const overlayDragRef = useRef(false)
 
@@ -125,9 +98,6 @@ export function useReactFlowHandlers(
     _pushUndoSnapshot,
     connectNodes,
     linkTestOutcome,
-    disconnectNodes,
-    updateChoiceEdgeLabel,
-    runAsSingleUndoStep,
   } = useGraphStore()
 
   useEffect(() => {
@@ -139,32 +109,6 @@ export function useReactFlowHandlers(
       useGraphViewStore.getState().setDragPositions(null)
     }
   }, [])
-
-  const edgeLabelEditRequest = useGraphViewStore((s) => s.edgeLabelEditRequest)
-  useEffect(() => {
-    if (!edgeLabelEditRequest) return
-    const { edgeId } = edgeLabelEditRequest
-    useGraphViewStore.getState().clearEdgeLabelEdit()
-    const state = useGraphStore.getState()
-    const edge = state.edges.find((e) => e.id === edgeId)
-    if (!edge || (edge.data as { edgeType?: string })?.edgeType !== 'choice') return
-    const sourceNode = state.nodes.find((n) => n.id === edge.source)
-    const choiceIndex = (edge.data as { choiceIndex?: number })?.choiceIndex
-    if (
-      choiceIndex == null ||
-      !sourceNode?.data?.choices ||
-      !Array.isArray(sourceNode.data.choices) ||
-      sourceNode.data.choices[choiceIndex] == null
-    )
-      return
-    const choice = sourceNode.data.choices[choiceIndex] as { text?: string }
-    setEdgeLabelEdit({
-      edgeId: edge.id,
-      sourceId: edge.source,
-      choiceIndex,
-      initialText: choice.text ?? '',
-    })
-  }, [edgeLabelEditRequest])
 
   const flushPositionUpdate = useCallback(() => {
     const pendingEntries = Object.entries(pendingPositionsRef.current)
@@ -198,15 +142,8 @@ export function useReactFlowHandlers(
       const dimensionUpdates: Record<string, { width: number; height: number }> = {}
       const removedIds = changes.flatMap((c) => (c.type === 'remove' && c.id ? [c.id] : []))
       if (removedIds.length > 0) {
-        // Retour arrière : sans question, toast « Annuler » (story 20.18 lot C). React Flow vient
-        // de proposer aussi les liens de ces nœuds (`onEdgesChange`, avant celui-ci) : partis avec
-        // eux, ils ne demandent pas de confirmation.
+        // Retour arrière : sans question, toast « Annuler » (story 20.18 lot C).
         removeNodesWithUndoToast(removedIds)
-        const remaining = new Set(useGraphStore.getState().edges.map((edge) => edge.id))
-        setEdgeIdsToDelete((pending) => {
-          const kept = pending?.filter((id) => remaining.has(id)) ?? []
-          return kept.length > 0 ? kept : null
-        })
       }
       for (const change of changes) {
         if (change.type === 'select' && change.id !== undefined) {
@@ -299,33 +236,6 @@ export function useReactFlowHandlers(
     ]
   )
 
-  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
-    // Cartes : React Flow ne propose ici que les liens d'une carte supprimée, qui partent avec elle.
-    // Un fil sélectionné se délie par ses propres touches (`GraphCanvas`).
-    if (isTextCardsWorkingLayout(useGraphStore.getState().layout)) return
-    const removeIds = changes
-      .filter((c): c is { type: 'remove'; id: string } => c.type === 'remove' && Boolean(c.id))
-      .map((c) => c.id)
-    if (removeIds.length > 0) {
-      setEdgeIdsToDelete(removeIds)
-    }
-  }, [])
-
-  const onConfirmDeleteEdges = useCallback(() => {
-    if (!edgeIdsToDelete || edgeIdsToDelete.length === 0) return
-    runAsSingleUndoStep(() => {
-      for (const id of edgeIdsToDelete) {
-        disconnectNodes(id, true)
-      }
-    })
-    markDirty()
-    setEdgeIdsToDelete(null)
-  }, [edgeIdsToDelete, disconnectNodes, markDirty, runAsSingleUndoStep])
-
-  const onCancelDeleteEdges = useCallback(() => {
-    setEdgeIdsToDelete(null)
-  }, [])
-
   const onNodeClick = useCallback(
     (event: React.MouseEvent, node: Node) => {
       if (event.shiftKey) return
@@ -348,11 +258,9 @@ export function useReactFlowHandlers(
       pendingChoiceConnectionRef.current = null
       if (!connection.source || !connection.target) return
       const sourceHandle = connection.sourceHandle || ''
-      // Cartes : les issues partent de la réponse, sa barre de test n'est pas à l'écran.
-      const { nodes, layout } = useGraphStore.getState()
-      const port = isTextCardsWorkingLayout(layout)
-        ? parseChoicePort(connection.source, sourceHandle, nodes)
-        : undefined
+      // Les issues partent de la réponse, sa barre de test n'est pas à l'écran.
+      const { nodes } = useGraphStore.getState()
+      const port = parseChoicePort(connection.source, sourceHandle, nodes)
       if (port?.outcome) {
         linkTestOutcome(connection.source, port.choiceIndex, port.outcome, connection.target)
         return
@@ -371,14 +279,6 @@ export function useReactFlowHandlers(
           sourceHandle,
           useGraphStore.getState().nodes
         )
-      } else if (sourceHandle === 'success') {
-        connectionType = 'success'
-      } else if (sourceHandle === 'failure') {
-        connectionType = 'failure'
-      } else if (sourceHandle === 'critical-success') {
-        connectionType = 'critical-success'
-      } else if (sourceHandle === 'critical-failure') {
-        connectionType = 'critical-failure'
       } else if (!sourceHandle && isDialogueNodeWithoutChoices(nodes, connection.source)) {
         // Port sans id d'une réplique sans réponse (« SUITE → ») : sa seule suite, qui remplace
         // l'ancienne. En `default`, une seconde arête s'ajoutait et `nextNode` restait inchangé.
@@ -441,7 +341,7 @@ export function useReactFlowHandlers(
   const onNodeDragStart = useCallback(
     (event: React.MouseEvent, node: Node) => {
       _pushUndoSnapshot()
-      overlayDragRef.current = usesDragOverlay()
+      overlayDragRef.current = true
       const state = useGraphStore.getState()
       const ids = state.selectedNodeIds
       const nodes = state.nodes
@@ -467,24 +367,18 @@ export function useReactFlowHandlers(
         return
       }
 
-      // Ctrl = nœud seul. TestNode (4 handles) = nœud seul aussi : ses
-      // « enfants » sont des résultats de test, pas une suite narrative à emporter.
-      const isTestNode =
-        node.type === 'testNode' ||
-        node.id.startsWith('test-node-') ||
-        node.id.startsWith('test:')
-      if (event.ctrlKey || isTestNode) {
+      if (event.ctrlKey) {
         const start = nodes.find((nd) => nd.id === node.id)?.position
         dragStartPositionsRef.current = start ? { [node.id]: { x: start.x, y: start.y } } : null
         dragGroupModeRef.current = null
         return
       }
 
-      // Cartes : un lien lointain n'a pas de fil jusqu'à sa cible, elle ne suit donc pas.
-      const farEdgeIds = overlayDragRef.current ? farEdgeIdsOf(nodes, edges) : null
+      // Un lien lointain n'a pas de fil jusqu'à sa cible, elle ne suit donc pas.
+      const farEdgeIds = farEdgeIdsOf(nodes, edges)
       const descendantIds = collectOutgoingDescendantIds(
         node.id,
-        farEdgeIds ? edges.filter((edge) => !farEdgeIds.has(edge.id)) : edges
+        edges.filter((edge) => !farEdgeIds.has(edge.id))
       )
       const dragIds = [node.id, ...descendantIds]
       const positions: Record<string, { x: number; y: number }> = {}
@@ -508,16 +402,10 @@ export function useReactFlowHandlers(
       const startPositions = dragStartPositionsRef.current
       const groupMode = dragGroupModeRef.current
       const ids = useGraphStore.getState().selectedNodeIds
-      const overlay = overlayDragRef.current
       overlayDragRef.current = false
-      /** Positions finales : une écriture par nœud, ou une seule pour tout le groupe. */
       const commit = (moves: Record<string, { x: number; y: number }>) => {
-        if (overlay) {
-          moveNodes(moves)
-          useGraphViewStore.getState().setDragPositions(null)
-          return
-        }
-        for (const [id, position] of Object.entries(moves)) updateNodePosition(id, position, true)
+        moveNodes(moves)
+        useGraphViewStore.getState().setDragPositions(null)
       }
       const movedGroup = (starts: Record<string, { x: number; y: number }>) => {
         const dx = node.position.x - starts[node.id].x
@@ -537,8 +425,6 @@ export function useReactFlowHandlers(
         commit(movedGroup(startPositions))
         markDirty()
       } else {
-        // Les frames du glisser ont déjà posé la position (sans marquer) : au lâcher,
-        // updateNodePosition la voit inchangée, c'est donc ici qu'on marque à sauvegarder.
         commit({ [node.id]: node.position })
         const start = startPositions?.[node.id]
         if (
@@ -553,27 +439,11 @@ export function useReactFlowHandlers(
       dragGroupModeRef.current = null
       multiDragRef.current = null
     },
-    [updateNodePosition, moveNodes, markDirty]
-  )
-
-  const handleEdgeLabelConfirm = useCallback(
-    (newText: string) => {
-      if (!edgeLabelEdit) return
-      updateChoiceEdgeLabel(edgeLabelEdit.edgeId, newText.trim())
-      setEdgeLabelEdit(null)
-    },
-    [edgeLabelEdit, updateChoiceEdgeLabel]
+    [moveNodes, markDirty]
   )
 
   return {
-    edgeIdsToDelete,
-    edgeLabelEdit,
-    setEdgeLabelEdit,
-    fitViewRequestedAfterDimensionsRef,
     onNodesChange,
-    onEdgesChange,
-    onConfirmDeleteEdges,
-    onCancelDeleteEdges,
     onNodeClick,
     onNodeDoubleClick,
     onPaneClick,
@@ -583,6 +453,5 @@ export function useReactFlowHandlers(
     isValidConnection,
     onNodeDragStart,
     onNodeDragStop,
-    handleEdgeLabelConfirm,
   }
 }

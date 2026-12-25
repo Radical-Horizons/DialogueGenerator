@@ -1,8 +1,7 @@
 /**
  * Story 20.18 lot A (README § 12) : au téléphone (< 768 px), le graphe d'une scène se lit et ne
  * s'écrit pas — cartes comme pour un invité, ni glisser, ni lien, ni Suppr, ni menu d'édition.
- * Repassé à 768 px ou plus, il redevient éditable sans rechargement. La section Graphe de `/`
- * (hors scène) n'est pas concernée.
+ * Repassé à 768 px ou plus, il redevient éditable sans rechargement.
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest'
 import React from 'react'
@@ -11,7 +10,6 @@ import { ReactFlowProvider } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { mockViewportWidth, type ViewportMock } from '../test/mockViewportWidth'
@@ -70,12 +68,10 @@ describe('GraphCanvas au téléphone (story 20.18 lot A)', () => {
     useGraphStore.setState({ ...documentToGraph(document, undefined), canEditDocument: true })
     useGraphStore.getState().setSelectedNode('START')
     useGraphViewStore.setState({ zoomTier: 'write' })
-    useUiLayoutStore.setState({ textCards: true })
   })
 
   afterEach(() => {
     viewport.restore()
-    useUiLayoutStore.setState({ textCards: false })
     useGraphViewStore.getState().closeContextMenu()
     useAuthStore.setState({ user: null, isAuthenticated: false } as never)
   })
@@ -113,13 +109,5 @@ describe('GraphCanvas au téléphone (story 20.18 lot A)', () => {
     const card = container.querySelector('[data-testid="rf__node-START"]') as HTMLElement
     fireEvent.contextMenu(card.querySelector('article') ?? card, { clientX: 20, clientY: 20 })
     expect(screen.getByRole('menu')).toBeInTheDocument()
-  })
-
-  it('hors scène (section Graphe de `/`) : le téléphone ne verrouille rien', () => {
-    useUiLayoutStore.setState({ textCards: false })
-    renderCanvas()
-    expect(captured.nodesDraggable).toBe(true)
-    expect(captured.nodesConnectable).toBe(true)
-    expect(captured.deleteKeyCode).toBeUndefined()
   })
 })

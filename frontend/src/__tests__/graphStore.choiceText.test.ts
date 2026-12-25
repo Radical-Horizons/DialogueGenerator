@@ -12,7 +12,8 @@ import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 vi.mock('../api/graph', () => ({
 }))
 
-type Mode = 'scene' | 'document' | 'direct'
+/** `direct` : store sans document (graphe jamais enregistré). */
+type Mode = 'scene' | 'direct'
 
 function makeDocument() {
   return {
@@ -45,14 +46,9 @@ function makeDocument() {
   }
 }
 
-function layoutFor(mode: Mode): Record<string, unknown> | null {
-  if (mode === 'direct') return null
-  return mode === 'scene' ? toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) : { nodes: {} }
-}
-
 function load(mode: Mode) {
   const document = makeDocument()
-  const layout = layoutFor(mode)
+  const layout = mode === 'direct' ? null : toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
   const projected = documentToGraph(document, layout as { nodes?: Record<string, { x: number; y: number }> })
   const { nodes, edges } = normalizeTestBars(projected.nodes, projected.edges, layout as never)
   useGraphStore.getState().resetGraph()
@@ -106,7 +102,7 @@ describe('graphStore.updateChoiceText (story 18.6)', () => {
     vi.restoreAllMocks()
   })
 
-  it.each<Mode>(['scene', 'document', 'direct'])(
+  it.each<Mode>(['scene', 'direct'])(
     'P0 — continuous typing in a tested response keeps ids, order, targets, bar and result edges (%s)',
     (mode) => {
       load(mode)
@@ -145,7 +141,7 @@ describe('graphStore.updateChoiceText (story 18.6)', () => {
     }
   )
 
-  it.each<Mode>(['scene', 'document', 'direct'])(
+  it.each<Mode>(['scene', 'direct'])(
     'the edge to the next card follows the text without being recreated (%s)',
     (mode) => {
       load(mode)

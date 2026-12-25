@@ -10,26 +10,22 @@ import type { ReactFlowInstance } from 'reactflow'
 import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
 
 vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 describe('GraphEditorHeader — menus', () => {
   beforeEach(() => {
     useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'camille', role: 'writer', is_active: true } })
     useGraphStore.getState().resetGraph()
-    useUiLayoutStore.setState({ textCards: true })
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
-    useUiLayoutStore.setState({ textCards: false })
     useGraphViewStore.getState().registerCanvasElement(null)
     useGraphViewStore.getState().registerReactFlowInstance(null)
   })

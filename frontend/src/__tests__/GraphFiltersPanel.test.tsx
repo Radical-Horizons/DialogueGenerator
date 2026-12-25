@@ -5,18 +5,16 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { GraphFiltersPanel } from '../components/graph/GraphFiltersPanel'
 import { useGraphStore } from '../store/graphStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 
 vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function addNode(
   id: string,
-  type: 'dialogueNode' | 'testNode' | 'endNode',
+  type: 'dialogueNode' | 'endNode',
   speaker?: string
 ) {
   useGraphStore.getState().addNode({
@@ -41,6 +39,13 @@ function addDialogueWithTestChoice(id: string) {
   })
 }
 
+const summaryText = () =>
+  screen
+    .getByRole('dialog', { name: /Filtres du graphe/i })
+    .querySelector('p')
+    ?.textContent?.replace(/\s+/g, ' ')
+    .trim()
+
 describe('GraphFiltersPanel', () => {
   const onClose = vi.fn()
 
@@ -54,38 +59,33 @@ describe('GraphFiltersPanel', () => {
     expect(screen.queryByRole('dialog', { name: /Filtres du graphe/i })).not.toBeInTheDocument()
   })
 
-  it('renders dialog with types checkboxes (dialogue, test, end) when open', () => {
+  it('renders dialog with types checkboxes (dialogue, end) when open', () => {
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
     const dialog = screen.getByRole('dialog', { name: /Filtres du graphe/i })
     expect(dialog).toBeInTheDocument()
     expect(screen.getByLabelText(/Afficher nœuds Dialogue/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/Afficher nœuds Test/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Afficher nœuds Fin/i)).toBeInTheDocument()
   })
 
-  it('cartes de la scène : ni filtre « Test » ni barre de test comptée (story 20.8)', () => {
+  it('ni filtre « Test » ni barre de test comptée (story 20.8)', () => {
     addDialogueWithTestChoice('d1')
-    useGraphStore.getState().setFilters({ hiddenTypes: ['test'] })
-    useUiLayoutStore.setState({ textCards: true })
-    try {
-      render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
-      expect(screen.queryByLabelText(/Afficher nœuds Test/i)).toBeNull()
-      expect(screen.queryByText(/masqué/)).toBeNull()
-    } finally {
-      useUiLayoutStore.setState({ textCards: false })
-    }
+    addNode('e1', 'endNode')
+    useGraphStore.getState().setFilters({ hiddenTypes: ['end'] })
+    render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
+    expect(screen.queryByLabelText(/Afficher nœuds Test/i)).toBeNull()
+    expect(summaryText()).toMatch(/1 nœud masqué/)
   })
 
   it('calls setFilters with hiddenTypes when type checkbox is toggled', () => {
     addNode('a', 'dialogueNode')
-    addNode('b', 'testNode')
+    addNode('b', 'endNode')
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
-    const testCheckbox = screen.getByLabelText(/Afficher nœuds Test/i)
-    expect(testCheckbox).toBeChecked()
-    fireEvent.click(testCheckbox)
-    expect(useGraphStore.getState().graphFilters.hiddenTypes).toContain('test')
-    fireEvent.click(testCheckbox)
-    expect(useGraphStore.getState().graphFilters.hiddenTypes ?? []).not.toContain('test')
+    const endCheckbox = screen.getByLabelText(/Afficher nœuds Fin/i)
+    expect(endCheckbox).toBeChecked()
+    fireEvent.click(endCheckbox)
+    expect(useGraphStore.getState().graphFilters.hiddenTypes).toContain('end')
+    fireEvent.click(endCheckbox)
+    expect(useGraphStore.getState().graphFilters.hiddenTypes ?? []).not.toContain('end')
   })
 
   it('shows speakers section when store has nodes with speaker and toggling speaker calls setFilters', () => {
@@ -102,34 +102,20 @@ describe('GraphFiltersPanel', () => {
   })
 
   it('Réinitialiser filtres button calls resetFilters', () => {
-    useGraphStore.getState().setFilters({ hiddenTypes: ['test'], allowedSpeakers: ['A'] })
+    useGraphStore.getState().setFilters({ hiddenTypes: ['end'], allowedSpeakers: ['A'] })
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
     const resetBtn = screen.getByRole('button', { name: /Réinitialiser filtres/i })
     fireEvent.click(resetBtn)
     expect(useGraphStore.getState().graphFilters).toEqual({})
   })
 
-  it('shows badge "X nœuds masqués" when hiddenCount > 0', () => {
-    addNode('a', 'dialogueNode')
-    addDialogueWithTestChoice('b')
-    useGraphStore.getState().setFilters({ hiddenTypes: ['test'] })
-    render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
-    const summary = screen
-      .getByRole('dialog', { name: /Filtres du graphe/i })
-      .querySelector('p')
-    expect(summary?.textContent?.replace(/\s+/g, ' ').trim()).toMatch(/1 nœud masqué/)
-  })
-
   it('shows "X nœuds masqués" plural when multiple hidden', () => {
     addNode('a', 'dialogueNode')
-    addDialogueWithTestChoice('b')
+    addNode('b', 'endNode')
     addNode('c', 'endNode')
-    useGraphStore.getState().setFilters({ hiddenTypes: ['test', 'end'] })
+    useGraphStore.getState().setFilters({ hiddenTypes: ['end'] })
     render(<GraphFiltersPanel isOpen={true} onClose={onClose} />)
-    const summary = screen
-      .getByRole('dialog', { name: /Filtres du graphe/i })
-      .querySelector('p')
-    expect(summary?.textContent?.replace(/\s+/g, ' ').trim()).toMatch(/2 nœuds masqués/)
+    expect(summaryText()).toMatch(/2 nœuds masqués/)
   })
 
   it('Escape closes panel via onClose', () => {

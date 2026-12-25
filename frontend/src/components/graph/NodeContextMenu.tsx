@@ -7,7 +7,6 @@ import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
 import { NO_PROMPT_REASON, useNodePromptAvailability } from '../../hooks/useNodePrompt'
-import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { VERSIONS_LABELS } from '../scene/versions/versionsLabels'
@@ -19,14 +18,12 @@ interface NodeContextMenuProps {
   right?: number
   bottom?: number
   onClose: () => void
-  /** Génération depuis un TestNode : on envoie l’id du TestNode, le backend renvoie les connexions avec ce même id (source de vérité unique). */
-  onGenerateFromTestNode?: (testNodeId: string) => void
   /**
-   * Scène (cartes de texte), droit d'écriture : « Régénérer » d'une réplique, dont le texte courant
-   * devient l'option 1 et une variante s'écrit (story 20.11 lot C).
+   * Droit d'écriture : « Régénérer » d'une réplique, dont le texte courant devient l'option 1 et
+   * une variante s'écrit (story 20.11 lot C).
    */
   onRegenerate?: (nodeId: string) => void
-  /** Scène : « Versions » ouvre le tiroir Versions de la réplique (story 20.17). */
+  /** « Versions » ouvre le tiroir Versions de la réplique (story 20.17). */
   onOpenVersions?: (nodeId: string) => void
 }
 
@@ -37,11 +34,10 @@ export function NodeContextMenu({
   right,
   bottom,
   onClose,
-  onGenerateFromTestNode,
   onRegenerate,
   onOpenVersions,
 }: NodeContextMenuProps) {
-  const { duplicateNode, setSelectedNode, nodes } = useGraphStore()
+  const { duplicateNode, setSelectedNode } = useGraphStore()
   const { getNode } = useReactFlow()
 
   const handleDuplicate = useCallback(() => {
@@ -63,31 +59,15 @@ export function NodeContextMenu({
 
   const node = getNode(id)
   const isDialogueNode = node?.type === 'dialogueNode'
-  const isTestNode = node?.type === 'testNode'
-  const showGenerate = isDialogueNode || isTestNode
   const promptAvailability = useNodePromptAvailability(id)
-  // Une barre de test (section Graphe) n'a pas de génération à elle : son prompt est toujours reconstruit.
-  const promptAvailable = isTestNode || promptAvailability === 'available'
+  const promptAvailable = promptAvailability === 'available'
 
   const handleGenerate = useCallback(() => {
-    if (node?.type === 'testNode') {
-      if (onGenerateFromTestNode) {
-        onGenerateFromTestNode(id)
-      } else {
-        // Barre de test : « 4 ISSUES » de la réponse testée.
-        const parentInfo = getParentChoiceForTestNode(id, nodes)
-        if (parentInfo) {
-          setSelectedNode(parentInfo.dialogueNodeId)
-          useGraphViewStore.getState().requestWriteSlot(parentInfo.dialogueNodeId, parentInfo.choiceIndex)
-        }
-      }
-    } else {
-      // Emplacement à écrire sur la première cible ouverte de la réplique (story 20.11 lot D).
-      setSelectedNode(id)
-      useGraphViewStore.getState().requestWriteSlot(id)
-    }
+    // Emplacement à écrire sur la première cible ouverte de la réplique (story 20.11 lot D).
+    setSelectedNode(id)
+    useGraphViewStore.getState().requestWriteSlot(id)
     onClose()
-  }, [id, node?.type, nodes, setSelectedNode, onClose, onGenerateFromTestNode])
+  }, [id, setSelectedNode, onClose])
 
   return (
     <div
@@ -152,7 +132,7 @@ export function NodeContextMenu({
         <span>Éditer</span>
       </button>
 
-      {showGenerate && (
+      {isDialogueNode && (
         <>
           <button
             type="button"
@@ -183,7 +163,7 @@ export function NodeContextMenu({
           >
             <span>Générer</span>
           </button>
-          {onRegenerate && isDialogueNode && (
+          {onRegenerate && (
             <button
               type="button"
               role="menuitem"
@@ -216,7 +196,7 @@ export function NodeContextMenu({
               <span>Régénérer</span>
             </button>
           )}
-          {onOpenVersions && isDialogueNode && (
+          {onOpenVersions && (
             <button
               type="button"
               role="menuitem"

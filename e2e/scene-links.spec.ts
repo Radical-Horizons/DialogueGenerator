@@ -182,7 +182,6 @@ test.describe('Relier et délier dans la scène', () => {
     await expect(card(page, 'node-a')).toBeFocused()
     await page.keyboard.press('Delete')
     await expect(card(page, 'node-a')).toHaveCount(0)
-    await expect(page.getByText('Supprimer cette connexion ?')).toHaveCount(0)
     await expect(page.getByText('Réplique supprimée')).toBeVisible()
     await undoFromToast(page).click()
     await expect(card(page, 'node-a')).toBeVisible()

@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
 import * as documentsAPI from '../api/documents'
 import * as graphJournal from '../utils/graphJournal'
+import { TEXT_CARD_WIDTH } from '../utils/textCardLayout'
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
@@ -31,7 +32,8 @@ const sampleDocument = {
 }
 
 const sampleLayout = {
-  nodes: { START: { x: 100, y: 200 }, END: { x: 100, y: 350 } },
+  nodes: {},
+  nodesLR: { START: { x: 100, y: 200 }, END: { x: 100, y: 350 } },
 }
 
 /** document dans le store est typé large ; les tests ciblent la forme Unity avec `nodes`. */
@@ -44,7 +46,7 @@ describe('graphStore - document SoT load/save', () => {
     vi.mocked(documentsAPI.getDocument).mockReset()
     vi.mocked(documentsAPI.getLayout).mockReset()
     vi.mocked(documentsAPI.putDocument).mockReset()
-    vi.mocked(documentsAPI.putLayout).mockReset()
+    vi.mocked(documentsAPI.putLayout).mockReset().mockResolvedValue({ revision: 1 })
     vi.mocked(graphJournal.writeJournalEntry).mockReset().mockResolvedValue(undefined)
     vi.mocked(graphJournal.acknowledgeJournal).mockReset().mockResolvedValue(undefined)
     useGraphStore.getState().resetGraph()
@@ -65,7 +67,7 @@ describe('graphStore - document SoT load/save', () => {
       await loadDialogueByDocumentId('test-doc')
       const state = useGraphStore.getState()
       expect(state.document).toEqual(sampleDocument)
-      expect(state.layout).toEqual(sampleLayout)
+      expect(state.layout).toMatchObject({ nodes: sampleLayout.nodesLR })
       expect(state.documentRevision).toBe(2)
       expect(state.layoutRevision).toBe(1)
       expect(state.documentId).toBe('test-doc')
@@ -102,8 +104,7 @@ describe('graphStore - document SoT load/save', () => {
       expect(state.document).toEqual(sampleDocument)
       const layoutNodes = state.layout?.nodes as Record<string, { x: number; y: number }>
       expect(layoutNodes.START).toEqual({ x: 0, y: 0 })
-      expect(layoutNodes.END).not.toEqual({ x: 0, y: 150 })
-      expect(layoutNodes.END.y).toBeGreaterThan(150)
+      expect(layoutNodes.END.x).toBeGreaterThan(TEXT_CARD_WIDTH)
       expect(state.layoutRevision).toBe(1)
       expect(state.nodes.length).toBeGreaterThanOrEqual(2)
     })
@@ -130,7 +131,8 @@ describe('graphStore - document SoT load/save', () => {
         ],
       }
       const flatLayout = {
-        nodes: {
+        nodes: {},
+        nodesLR: {
           START: { x: 0, y: 0 },
           NODE_0: { x: 0, y: 320 },
           NODE_1: { x: 220, y: 320 },
@@ -222,7 +224,7 @@ describe('graphStore - document SoT load/save', () => {
       expect(documentsAPI.putLayout).toHaveBeenCalledWith(
         'test-doc',
         expect.objectContaining({
-          layout: expect.objectContaining({ nodes: expect.any(Object) }),
+          layout: expect.objectContaining({ nodesLR: expect.any(Object) }),
           revision: 1,
         }),
       )
@@ -263,9 +265,8 @@ describe('graphStore - document SoT load/save', () => {
       const startPosition = stateBeforeSave.nodes.find((node) => node.id === 'START')!.position
       useGraphStore.setState({
         layout: {
-          ...sampleLayout,
           nodes: {
-            ...sampleLayout.nodes,
+            ...sampleLayout.nodesLR,
             START: { x: 999, y: 999 },
           },
         },
@@ -294,7 +295,7 @@ describe('graphStore - document SoT load/save', () => {
         'test-doc',
         expect.objectContaining({
           layout: expect.objectContaining({
-            nodes: expect.objectContaining({
+            nodesLR: expect.objectContaining({
               START: startPosition,
             }),
           }),
@@ -723,7 +724,7 @@ describe('graphStore - document SoT load/save', () => {
         revision: 1,
       })
       vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-        layout: { nodes: { START: { x: 0, y: 0 }, END: { x: 0, y: 150 } } },
+        layout: { nodes: {}, nodesLR: { START: { x: 0, y: 0 }, END: { x: 520, y: 0 } } },
         revision: 1,
       })
       const { loadDialogueByDocumentId, updateNode } = useGraphStore.getState()
@@ -780,7 +781,7 @@ describe('graphStore - document SoT load/save', () => {
         revision: 1,
       })
       vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-        layout: { nodes: { START: { x: 0, y: 0 }, END: { x: 0, y: 150 } } },
+        layout: { nodes: {}, nodesLR: { START: { x: 0, y: 0 }, END: { x: 520, y: 0 } } },
         revision: 1,
       })
       const { loadDialogueByDocumentId, updateNode } = useGraphStore.getState()
@@ -849,7 +850,7 @@ describe('graphStore - document SoT load/save', () => {
         revision: 1,
       })
       vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-        layout: { nodes: { START: { x: 0, y: 0 }, END: { x: 0, y: 150 } } },
+        layout: { nodes: {}, nodesLR: { START: { x: 0, y: 0 }, END: { x: 520, y: 0 } } },
         revision: 1,
       })
       const { loadDialogueByDocumentId } = useGraphStore.getState()

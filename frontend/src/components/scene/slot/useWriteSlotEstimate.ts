@@ -30,7 +30,6 @@ export function useWriteSlotEstimate(
   reopenNodeId: string | null = null,
 ) {
   const nodes = useGraphStore((state) => state.nodes)
-  const layout = useGraphStore((state) => state.layout)
   const sceneGeneration = useSceneGeneration(target.parentNodeId)
   const sceneSettings = useSceneGenerationSettingsStore((state) => state.settings)
   const model = useLLMStore((state) => state.model)
@@ -44,8 +43,8 @@ export function useWriteSlotEstimate(
     return {
       parent_node_id: parentNodeId,
       parent_node_content: reopenNodeId
-        ? reopenTarget(generateNodeParentContent({ nodes, layout }, parent), reopenNodeId)
-        : generateNodeParentContent({ nodes, layout }, parent),
+        ? reopenTarget(generateNodeParentContent({ nodes }, parent), reopenNodeId)
+        : generateNodeParentContent({ nodes }, parent),
       user_instructions: composeSceneInstructions(
         sceneGeneration.brief,
         instructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION,
@@ -65,7 +64,7 @@ export function useWriteSlotEstimate(
     }
     // `reasoningEffort` et `sceneSettings` ne servent qu'à relire les Réglages quand ils changent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, nodes, layout, parentNodeId, choiceIndex, outcome, instructions, sceneGeneration, model, reasoningEffort, sceneSettings, reopenNodeId])
+  }, [enabled, nodes, parentNodeId, choiceIndex, outcome, instructions, sceneGeneration, model, reasoningEffort, sceneSettings, reopenNodeId])
 
   // Une carte déplacée change `nodes` sans changer la requête : même identité, pas de nouvelle estimation.
   const json = request ? JSON.stringify(request) : null

@@ -12,7 +12,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 describe('useGraphToolbar — pas de sauvegarde manuelle', () => {
@@ -21,7 +20,7 @@ describe('useGraphToolbar — pas de sauvegarde manuelle', () => {
   })
 
   it("n'enregistre aucun raccourci Ctrl+S", () => {
-    const { unmount } = renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false))
+    const { unmount } = renderHook(() => useGraphToolbar(vi.fn(), 'dialogue.json', false, false, 'LR'))
     expect(getAllShortcuts().map((s) => s.key)).not.toContain('ctrl+s')
     unmount()
   })

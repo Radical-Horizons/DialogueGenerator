@@ -13,7 +13,6 @@ import {
   type NodeMechanicsField,
 } from '../types/graphState'
 import type { Choice } from '../../types/dialogueNode'
-import type { RegenerationEntry } from '../../types/graph'
 import {
   getParentChoiceForTestNode,
   repositionTestNodesUnderDialogue,
@@ -26,16 +25,13 @@ import { choiceHasNonemptyTest, isOpenTarget, type SlotChoice } from '../../util
 import { normalizeTestBars } from '../../utils/graphNormalizers'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import { documentToGraph } from '../../utils/documentToGraph'
-import { isTextCardsWorkingLayout, mergeLayoutWithNodePositions, syncDocAndLayout } from '../../utils/syncDocLayout'
+import { mergeLayoutWithNodePositions } from '../../utils/syncDocLayout'
 import { applyLinearNextNodeFromGraphEdges } from '../../utils/graphConnectionFields'
 import { pruneGraphValidationDiagnostics } from '../../utils/pruneGraphValidationDiagnostics'
 import {
   deriveAutoDisplayName,
   nodeHasStructuralDisplayName,
 } from '../../utils/nodeTargetLabel'
-
-/** Nombre max d'entrées dans l'historique de régénération (Story 1.10 - AC#3). */
-const MAX_REGENERATION_HISTORY = 10
 
 export type NodeSlice = Pick<
   GraphState,
@@ -56,7 +52,6 @@ export type NodeSlice = Pick<
   | 'batchDeleteNodes'
   | 'batchTagNodes'
   | 'duplicateNode'
-  | 'addToRegenerationHistory'
 >
 
 // ---------------------------------------------------------------------------
@@ -66,6 +61,7 @@ export type NodeSlice = Pick<
 /** Offsets pour la duplication (Story 1.7 - Task 1.3). */
 const DUPLICATE_OFFSET_X = 50
 const DUPLICATE_OFFSET_Y = 50
+
 /**
  * Deep-clone les données d'un nœud en supprimant les références de connexion uniquement (AC#2 isolée, AC#3 metadata conservée).
  */
@@ -944,7 +940,7 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     const changed = changedFieldKeys(node, updates)
     if (changed.length === 0) return
     const textField =
-      node.type === 'dialogueNode' && state.document != null && isTextCardsWorkingLayout(state.layout)
+      node.type === 'dialogueNode' && state.document != null
         ? soleInSituTextField(changed)
         : null
     const patch = textField
@@ -974,7 +970,7 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     const index = choices.findIndex((c, i) => choiceKeyOf(c, i) === choiceKey)
     if (index < 0 || (choices[index].text ?? '') === text) return
     const patch =
-      state.document != null && isTextCardsWorkingLayout(state.layout)
+      state.document != null
         ? patchChoiceTextOnly(nodeId, index, choiceKey, text, state)
         : computeNodeUpdate(
             node,
@@ -1094,7 +1090,7 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     const next = normalizeMechanicValue(field, value)
     if (sameValue(choices[index][field], next)) return false
     let patch: Partial<GraphState> | null
-    if (field !== 'test' && state.document != null && isTextCardsWorkingLayout(state.layout)) {
+    if (field !== 'test' && state.document != null) {
       patch = patchChoiceMechanicOnly(nodeId, index, field, next, state)
     } else {
       // Test posé ou retiré : barre, issues et liens suivent, par reprojection.
@@ -1382,39 +1378,5 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     state.addNode(newNode)
     state.setSelectedNode(id)
     return newNode
-  },
-
-  addToRegenerationHistory: (nodeId: string, instructions: string) => {
-    const state = get()
-    const node = state.nodes.find((n) => n.id === nodeId)
-    if (!node) return
-
-    const entry: RegenerationEntry = {
-      timestamp: new Date().toISOString(),
-      instructions,
-      generationId: crypto.randomUUID(),
-    }
-    const currentHistory =
-      (node.data as { regenerationHistory?: RegenerationEntry[] }).regenerationHistory ?? []
-    const newHistory = [...currentHistory, entry].slice(-MAX_REGENERATION_HISTORY)
-
-    set((s) => {
-      const nodes = s.nodes.map((n) =>
-        n.id === nodeId
-          ? { ...n, data: { ...n.data, regenerationHistory: newHistory } }
-          : n
-      )
-      const next = { ...s, nodes }
-      if (next.document != null && next.layout != null) {
-        const { document, layout } = syncDocAndLayout(
-          nodes,
-          s.edges,
-          next.layout as Record<string, unknown>,
-          next.document as Record<string, unknown>
-        )
-        return { ...next, document, layout }
-      }
-      return next
-    })
   },
 })

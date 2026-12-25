@@ -10,6 +10,7 @@ import type { DocumentFieldError } from '../../utils/documentValidationFieldErro
 import type { SceneSheet } from '../../utils/sceneSheet'
 import type { JournalEntry } from '../../utils/graphJournal'
 import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
+import type { TextCardLayoutDirection } from '../../utils/textCardLayout'
 import type { SceneVersionContent } from '../../types/sceneVersions'
 
 /** Story 20.28 : journal local différent du serveur, proposé à la reprise. */
@@ -48,8 +49,8 @@ export interface GraphSnapshotHeader {
 /** Ce qui remplace l'état du serveur : il garde alors celui-ci comme version de la scène (10.5). */
 export type VersionOrigin = 'lot' | 'rename' | 'restore'
 
-/** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / test / end). */
-export type NodeType = 'dialogue' | 'test' | 'end'
+/** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / end). */
+export type NodeType = 'dialogue' | 'end'
 
 /**
  * Champs d'une réponse qu'écrit le popover « Mécaniques de la réponse » (story 20.9 lot A).
@@ -186,13 +187,6 @@ export interface GraphState {
 
   // Actions CRUD
   loadDialogueByDocumentId: (documentId: string) => Promise<void>
-  /**
-   * Cartes de texte de la scène (story 20.7), posé par `GraphEditor` selon son mode : vrai en
-   * scène, faux ailleurs. Le dialogue déjà ouvert reprend les positions de la vue demandée
-   * (`nodesLR` en scène, `nodes` ailleurs) ; une première ouverture en scène les calcule et
-   * les enregistre.
-   */
-  setTextCardsMode: (on: boolean) => void
   /** Charge depuis le JSON brut (projection frontend uniquement). Utilisé quand l’API documents renvoie 404. */
   loadDialogueFromRawJson: (jsonContent: string, documentId: string) => Promise<void>
   /** Incrémente la séquence de chargement pour annulation des requêtes obsolètes. */
@@ -322,8 +316,6 @@ export interface GraphState {
   ) => boolean
   /** @param skipMarkDirty Si true, n'appelle pas markDirty (utilisé pour batch : appeler markDirty une fois après). */
   disconnectNodes: (edgeId: string, skipMarkDirty?: boolean) => void
-  /** Met à jour le libellé d'une edge de type choice (Story 2.5 AC #4). */
-  updateChoiceEdgeLabel: (edgeId: string, newText: string) => void
   /** Normalise les couleurs des edges depuis le handle source parent. Retourne true si l'état a changé. */
   normalizeEdgeColors: (opts?: { skipMarkDirty?: boolean }) => boolean
   setSelectedNode: (nodeId: string | null) => void
@@ -421,10 +413,6 @@ export interface GraphState {
   acceptNode: (nodeId: string) => Promise<void>
   rejectNode: (nodeId: string) => Promise<void>
 
-  // Régénération (Story 1.10) - historique instructions
-  addToRegenerationHistory: (nodeId: string, instructions: string) => void
-  regenerateNode: (nodeId: string, newInstructions: string) => Promise<void>
-
   // Validation
   validateGraph: () => Promise<void>
   /** Retire les erreurs missing_display_name pour les nœuds corrigés (retour UI immédiat). */
@@ -438,7 +426,8 @@ export interface GraphState {
   exportToUnity: (opts?: { keepStatusForDraft?: boolean }) => string
 
   // Layout
-  applyAutoLayout: (algorithm: string, direction: string) => Promise<void>
+  /** « Disposer ▾ » : redispose toutes les cartes et garde la direction choisie. */
+  applyAutoLayout: (direction: TextCardLayoutDirection) => void
 
   // Reset
   resetGraph: () => void

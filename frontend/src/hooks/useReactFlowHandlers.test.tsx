@@ -9,14 +9,12 @@ import { useGraphStore } from '../store/graphStore'
 import { toastManager } from '../components/shared/Toast'
 import { resolveReactFlowNodeIdUnderPointer } from '../utils/resolveReactFlowNodeIdUnderPointer'
 import { documentToGraph } from '../utils/documentToGraph'
-import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { useReactFlowHandlers } from './useReactFlowHandlers'
 
 vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 vi.mock('../utils/resolveReactFlowNodeIdUnderPointer', () => ({
@@ -130,10 +128,7 @@ describe('useReactFlowHandlers', () => {
     )
   })
 
-  it.each([
-    ['cartes : la carte et sa suite, sans la cible du renvoi', true, ['a', 'b']],
-    ['graphe historique : tout ce que les liens atteignent', false, ['START', 'a', 'b', 'c']],
-  ])('glisser une carte qui porte un renvoi, %s', (_name, cards, moved) => {
+  it('glisser une carte qui porte un renvoi : la carte et sa suite, sans la cible du renvoi', () => {
     const choice = (choiceId: string, targetNode: string) => ({ choiceId, text: choiceId, targetNode })
     const doc = {
       schemaVersion: '1.1.0',
@@ -149,8 +144,7 @@ describe('useReactFlowHandlers', () => {
         { id: 'c', line: 'c' },
       ],
     }
-    const layout = cards ? toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) : { nodes: {} }
-    useGraphStore.setState({ ...documentToGraph(doc, undefined), layout })
+    useGraphStore.setState({ ...documentToGraph(doc, undefined), layout: { nodes: {} } })
     const before = new Map(useGraphStore.getState().nodes.map((n) => [n.id, n.position]))
     const { result } = renderHandlers()
     const dragged = useGraphStore.getState().nodes.find((n) => n.id === 'a')!
@@ -165,7 +159,7 @@ describe('useReactFlowHandlers', () => {
     )
 
     const after = useGraphStore.getState().nodes.filter((n) => n.type === 'dialogueNode')
-    expect(after.filter((n) => n.position.x !== before.get(n.id)!.x).map((n) => n.id)).toEqual(moved)
+    expect(after.filter((n) => n.position.x !== before.get(n.id)!.x).map((n) => n.id)).toEqual(['a', 'b'])
   })
 
   it('supprimer plusieurs nœuds d’un coup ne pousse qu’un snapshot', () => {
@@ -181,30 +175,17 @@ describe('useReactFlowHandlers', () => {
     expect(useGraphStore.getState().undoStack).toHaveLength(1)
   })
 
-  it('Retour arrière (story 20.18 lot C) : la réplique part sans question, ses liens aussi, toast « Annuler »', () => {
+  it('Retour arrière (story 20.18 lot C) : la réplique part sans question, toast « Annuler »', () => {
     toastManager.clear()
     useGraphStore.setState({
       edges: [{ id: 'e-ab', source: 'a', target: 'b', sourceHandle: 'choice:c1' }],
     })
     const { result } = renderHandlers()
 
-    // React Flow signale d'abord les liens du nœud, puis le nœud, dans la même touche.
-    act(() => {
-      result.current.onEdgesChange([{ type: 'remove', id: 'e-ab' }])
-      result.current.onNodesChange([{ type: 'remove', id: 'b' }])
-    })
+    act(() => result.current.onNodesChange([{ type: 'remove', id: 'b' }]))
 
     expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['a'])
-    expect(result.current.edgeIdsToDelete).toBeNull()
+    expect(useGraphStore.getState().edges).toEqual([])
     expect(toastManager.getToasts().at(-1)?.message).toBe('Réplique supprimée')
-  })
-
-  it('Retour arrière sur un lien seul : sa confirmation reste', () => {
-    useGraphStore.setState({
-      edges: [{ id: 'e-ab', source: 'a', target: 'b', sourceHandle: 'choice:c1' }],
-    })
-    const { result } = renderHandlers()
-    act(() => result.current.onEdgesChange([{ type: 'remove', id: 'e-ab' }]))
-    expect(result.current.edgeIdsToDelete).toEqual(['e-ab'])
   })
 })

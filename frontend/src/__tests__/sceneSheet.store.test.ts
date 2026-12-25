@@ -19,11 +19,9 @@ vi.mock('../api/documents', () => ({
 }))
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
-  regenerateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
   saveGraphAndWrite: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 vi.mock('../utils/graphJournal', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/graphJournal')>()),
@@ -296,40 +294,21 @@ describe('générations du dialogue ouvert', () => {
     useLLMStore.setState(llmBefore)
   })
 
-  /** Dialogue à deux répliques reliées, pour régénérer la seconde. */
-  async function openRegenerable(scene?: Record<string, unknown>, data: object = {}) {
-    await open('a', documentOf([STRAIGHT, STRAIGHT], scene))
-    useGraphStore.setState((state) => ({
-      nodes: state.nodes.map((node) =>
-        node.id === 'node-1' ? { ...node, data: { ...node.data, ...data } } : node,
-      ),
-      edges: [{ id: 'e', source: 'START', target: 'node-1' }],
-    }))
-    vi.mocked(graphAPI.regenerateNode).mockResolvedValue({
-      node: { id: 'node-1', speaker: STRAIGHT, line: '« Autre. »' },
-      suggested_connections: [],
-    })
-  }
+  const generatedNode = () =>
+    useGraphStore.getState().nodes.find((node) => node.id === 'node-gen')?.data
 
-  const regenerated = () =>
-    useGraphStore.getState().nodes.find((node) => node.id === 'node-1')?.data
+  it('suite : le nœud écrit garde le contexte envoyé', async () => {
+    await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
 
-  it('régénération : le nœud garde le contexte envoyé et aucune ancienne empreinte', async () => {
-    await openRegenerable(sheetOf(STRAIGHT, 'Forge'), {
-      contextGddContentFingerprint: 'ancienne-empreinte',
-      gddContextSelectionsSnapshot: { characters_full: ['Ancien PNJ'] },
-    })
+    await useGraphStore.getState().generateFromNode('START', 'Suite', {})
 
-    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
-
-    const sent = vi.mocked(graphAPI.regenerateNode).mock.calls[0][1].context_selections
-    expect(regenerated()?.gddContextSelectionsSnapshot).toEqual(sent)
-    expect(regenerated()).not.toHaveProperty('contextGddContentFingerprint')
+    const sent = vi.mocked(graphAPI.generateNode).mock.calls[0][0].context_selections
+    expect(generatedNode()?.gddContextSelectionsSnapshot).toEqual(sent)
   })
 
   it('la recherche de la scène part avec la génération, jamais dans le nœud (15.4)', async () => {
     const element = { id: 'x', mode: 'full', section_filters: null, justification: { reason: 'deduction', proof: null } }
-    await openRegenerable({
+    await open('a', documentOf([STRAIGHT], {
       ...sheetOf(STRAIGHT, 'Forge'),
       gddSearch: {
         elements: { species: { Moribandons: { ...element, sections: [], sections_chosen: false } } },
@@ -337,54 +316,27 @@ describe('générations du dialogue ouvert', () => {
         costEur: 0.01,
         start: { npcs: [], pc: null, place: null, tones: [], brief: '' },
       },
-    })
+    }))
 
-    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
+    await useGraphStore.getState().generateFromNode('START', 'Suite', {})
 
-    const sent = vi.mocked(graphAPI.regenerateNode).mock.calls.at(-1)?.[1].context_selections
+    const sent = vi.mocked(graphAPI.generateNode).mock.calls[0][0].context_selections
     expect(sent?.gdd_search).toEqual({ selected_elements: { species: { Moribandons: element } } })
-    const kept = regenerated()?.gddContextSelectionsSnapshot
+    const kept = generatedNode()?.gddContextSelectionsSnapshot
     expect(kept).not.toHaveProperty('gdd_search')
     expect({ ...kept, gdd_search: sent?.gdd_search }).toEqual(sent)
   })
 
-  it('budget de la fiche et raisonnement de session partent avec la génération et la régénération (20.25)', async () => {
+  it('budget de la fiche et raisonnement de session partent avec la génération (20.25)', async () => {
     useLLMStore.setState({ model: 'gpt-6.2-sol', reasoningEffort: 'high' })
-    await openRegenerable({ ...sheetOf(STRAIGHT, 'Forge'), contextBudget: 20000 })
+    await open('a', documentOf([STRAIGHT], { ...sheetOf(STRAIGHT, 'Forge'), contextBudget: 20000 }))
 
     await useGraphStore.getState().generateFromNode('START', 'Suite', {})
-    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
 
     expect(vi.mocked(graphAPI.generateNode).mock.calls[0][0]).toMatchObject({
       max_context_tokens: 20000,
       reasoning_effort: 'high',
     })
-    expect(vi.mocked(graphAPI.regenerateNode).mock.calls[0][1]).toMatchObject({
-      llm_model_identifier: 'gpt-6.2-sol',
-      max_context_tokens: 20000,
-      reasoning_effort: 'high',
-    })
-  })
-
-  it('régénération : le modèle de session part avec le raisonnement filtré pour lui (20.25)', async () => {
-    useLLMStore.setState({ model: 'gpt-6-luna', reasoningEffort: 'none' })
-    await openRegenerable(sheetOf(STRAIGHT, 'Forge'))
-
-    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
-
-    expect(vi.mocked(graphAPI.regenerateNode).mock.calls[0][1]).toMatchObject({
-      llm_model_identifier: 'gpt-6-luna',
-      reasoning_effort: 'none',
-    })
-  })
-
-  it('régénération d’un dialogue sans fiche : la fiche est enregistrée', async () => {
-    await openRegenerable()
-
-    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
-
-    expect(useGraphStore.getState().scene?.npcs).toEqual([{ name: STRAIGHT, entryId: null }])
-    expect(useGraphStore.getState().sceneDirty).toBe(true)
   })
 
   it('une déduction sans PNJ ni PJ n’est pas enregistrée : elle sera refaite', async () => {
@@ -431,39 +383,5 @@ describe('générations du dialogue ouvert', () => {
 
     expect(useGraphStore.getState().scene?.npcs).toEqual([{ name: STRAIGHT, entryId: null }])
     expect(useGraphStore.getState().sceneDirty).toBe(true)
-  })
-
-  it('régénération : fiche et brief, pas l’instantané du nœud ; consigne mémorisée sans brief', async () => {
-    await open('a', documentOf([STRAIGHT, STRAIGHT], sheetOf(STRAIGHT, 'Forge', 'Un marché.')))
-    useGraphStore.setState((state) => ({
-      nodes: state.nodes.map((node) =>
-        node.id === 'node-1'
-          ? {
-              ...node,
-              data: {
-                ...node.data,
-                gddContextSelectionsSnapshot: { characters_full: ['Ancien PNJ'] },
-              },
-            }
-          : node,
-      ),
-      edges: [{ id: 'e', source: 'START', target: 'node-1' }],
-    }))
-    vi.mocked(graphAPI.regenerateNode).mockResolvedValue({
-      node: { id: 'node-1', speaker: STRAIGHT, line: '« Autre. »' },
-      suggested_connections: [],
-    })
-
-    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
-
-    const request = vi.mocked(graphAPI.regenerateNode).mock.calls[0][1]
-    expect(request.new_instructions).toBe('Brief de la scène : Un marché.\n\nPlus court')
-    expect(request.context_selections).toMatchObject({
-      scene_protagonists: { personnage_a: 'Vethraak', personnage_b: STRAIGHT },
-      scene_location: { lieu: 'Forge' },
-    })
-    expect(JSON.stringify(request.context_selections)).not.toContain('Ancien PNJ')
-    const node = useGraphStore.getState().nodes.find((n) => n.id === 'node-1')
-    expect(node?.data.lastGenerationInstructions).toBe('Plus court')
   })
 })

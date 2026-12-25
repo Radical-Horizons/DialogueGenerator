@@ -1,4 +1,5 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react'
+import type { TextCardLayoutDirection } from '../../utils/textCardLayout'
 
 /**
  * Props de la rangée d'outils, partagées par ses sous-composants.
@@ -15,10 +16,10 @@ export interface GraphToolbarToolsRowProps {
   showAutoLayoutDropdown: boolean
   setShowAutoLayoutDropdown: Dispatch<SetStateAction<boolean>>
   autoLayoutDropdownRef: RefObject<HTMLDivElement>
-  layoutDirection: 'TB' | 'LR' | 'BT' | 'RL'
+  layoutDirection: TextCardLayoutDirection
   layoutSpacingMode: 'compact' | 'normal' | 'large'
   setLayoutSpacingMode: (mode: 'compact' | 'normal' | 'large') => void
-  handleAutoLayout: (direction: 'TB' | 'LR' | 'BT' | 'RL') => void | Promise<void>
+  handleAutoLayout: (direction: TextCardLayoutDirection) => void
   showValidationToolsDropdown: boolean
   setShowValidationToolsDropdown: Dispatch<SetStateAction<boolean>>
   validationToolsDropdownRef: RefObject<HTMLDivElement>

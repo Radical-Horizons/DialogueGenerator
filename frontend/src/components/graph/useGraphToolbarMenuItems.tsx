@@ -13,7 +13,7 @@ import { graphToolbarChrome } from '../../theme/responsiveChrome'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
 import { SCENE_VERSIONS_LABELS } from '../scene/versions/sceneVersionsLabels'
 import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
-import { enterCreatedTextCard } from './enterTextCard'
+import { enterTextCard } from './enterTextCard'
 
 /**
  * Une commande d'« Actions ▾ » : une seule description rend le menu et se publie dans la palette
@@ -178,7 +178,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           )
           const node = createEmptyNode(position)
           addNode(node)
-          enterCreatedTextCard(node.id)
+          enterTextCard(node.id, true)
         },
       },
       {

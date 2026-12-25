@@ -1782,12 +1782,12 @@ describe('TextCardNode — « Pourquoi ? » au pied de la carte (story 20.21)', 
 describe('TextCardNode — médaillon du locuteur (story 20.20 lot C)', () => {
   const GRISH = '1c36e4d21b4580f28124e9ddf8d9359e'
 
-  function renderInScene(ambiance: AppearanceAmbiance, enabled = true) {
+  function renderInScene(ambiance: AppearanceAmbiance) {
     useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance } })
     const props = { id: 'START', data: baseData, selected: false } as unknown as ComponentProps<typeof TextCardNode>
     return render(
       <ReactFlowProvider>
-        <TextCardAmbianceProvider enabled={enabled}>
+        <TextCardAmbianceProvider>
           <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
             <TextCardNode {...props} />
           </div>
@@ -1862,11 +1862,8 @@ describe('TextCardNode — médaillon du locuteur (story 20.20 lot C)', () => {
     expect(screen.queryByTestId('text-card-medallion-portrait')).toBeNull()
   })
 
-  it('Aucune, ou hors scène : rien', () => {
-    const { unmount } = renderInScene('aucune')
-    expect(screen.queryByTestId('text-card-medallion')).toBeNull()
-    unmount()
-    renderInScene('reduite', false)
+  it('Aucune : rien', () => {
+    renderInScene('aucune')
     expect(screen.queryByTestId('text-card-medallion')).toBeNull()
   })
 
@@ -1880,7 +1877,7 @@ describe('TextCardNode — médaillon du locuteur (story 20.20 lot C)', () => {
     useAppearanceStore.setState({ appearance: { ...DEFAULT_APPEARANCE, ambiance: 'reduite' } })
     render(
       <ReactFlowProvider>
-        <TextCardAmbianceProvider enabled>
+        <TextCardAmbianceProvider>
           <TextCardNode {...props} />
         </TextCardAmbianceProvider>
       </ReactFlowProvider>,

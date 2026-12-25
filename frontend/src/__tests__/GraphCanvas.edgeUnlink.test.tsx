@@ -13,7 +13,6 @@ import { redesignAccent, redesignOutcome } from '../theme/redesignTokens'
 import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { mockViewportWidth } from '../test/mockViewportWidth'
@@ -21,7 +20,7 @@ import { mockViewportWidth } from '../test/mockViewportWidth'
 interface CapturedProps {
   edges: Edge[]
   onEdgeClick?: (event: React.MouseEvent, edge: Edge) => void
-  onEdgesChange: (changes: Array<{ type: string; id: string }>) => void
+  onEdgesChange?: unknown
   onNodesChange: (changes: Array<{ type: string; id: string }>) => void
   onPaneClick: () => void
 }
@@ -98,11 +97,9 @@ describe('GraphCanvas — délier un fil des cartes', () => {
       redoStack: [],
     })
     useGraphViewStore.setState({ zoomTier: 'write' })
-    useUiLayoutStore.setState({ textCards: true })
   })
 
   afterEach(() => {
-    useUiLayoutStore.setState({ textCards: false })
     useAuthStore.setState({ user: null, isAuthenticated: false } as never)
   })
 
@@ -183,10 +180,8 @@ describe('GraphCanvas — délier un fil des cartes', () => {
 
   it('supprimer une carte : ses liens partent avec elle, sans question', () => {
     renderCanvas()
-    // Ordre de React Flow 11 : les liens d'abord, puis la carte.
-    act(() => captured.onEdgesChange([{ type: 'remove', id: wire('START', 'choice:c1').id }]))
-    expect(screen.queryByText('Supprimer cette connexion ?')).toBeNull()
-    expect(docChoice(1).targetNode).toBe('b')
+    // React Flow 11 propose les liens d'une carte supprimée avant elle : personne ne l'écoute.
+    expect(captured.onEdgesChange).toBeUndefined()
     act(() => captured.onNodesChange([{ type: 'remove', id: 'b' }]))
     expect(screen.queryByText(/Supprimer cette connexion/)).toBeNull()
     expect(state().nodes.some((n) => n.id === 'b')).toBe(false)

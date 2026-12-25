@@ -11,7 +11,7 @@ import * as graphAPI from '../../api/graph'
 import { useGraphViewStore } from '../graphViewStore'
 import { nodeTargetDisplayLabel } from '../../utils/nodeTargetLabel'
 import { visibleCycleHighlightNodeIds } from '../../utils/graphValidationSummary'
-import { isTestBarId, isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
+import { isTestBarId } from '../../utils/syncDocLayout'
 import { cardIdOf } from '../../utils/textCardGraph'
 import { openSceneContext } from './sceneSlice'
 
@@ -22,16 +22,11 @@ const LORE_VALIDATION_TYPES = new Set<string>([
   'lore_potential_ambiguity',
 ])
 
-/**
- * Nœuds que la vue montre : les cartes de la scène n'ont pas de barre de test (story 20.8), elles
- * ne s'y sélectionnent, ne s'y cherchent et ne s'y comptent pas.
- */
-const shownNodes = (state: GraphState) =>
-  isTextCardsWorkingLayout(state.layout) ? state.nodes.filter((node) => !isTestBarId(node.id)) : state.nodes
+/** Nœuds que la vue montre : une barre de test ne s'y sélectionne, ne s'y cherche ni ne s'y compte. */
+const shownNodes = (state: GraphState) => state.nodes.filter((node) => !isTestBarId(node.id))
 
-/** Nœud à sélectionner : sur les cartes, une barre de test renvoie à la carte de sa réponse. */
-const selectableId = (state: GraphState, nodeId: string) =>
-  isTextCardsWorkingLayout(state.layout) ? cardIdOf(nodeId, state.nodes) : nodeId
+/** Nœud à sélectionner : une barre de test renvoie à la carte de sa réponse. */
+const selectableId = (state: GraphState, nodeId: string) => cardIdOf(nodeId, state.nodes)
 
 export type UISlice = Pick<
   GraphState,

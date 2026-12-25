@@ -9,7 +9,6 @@ import { useAuthStore } from '../../store/authStore'
 import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { GENERAL_SHORTCUTS } from '../shared/generalShortcuts'
 import {
   GRAPH_ACTIONS_PALETTE_SOURCE,
@@ -137,7 +136,6 @@ describe('useGraphToolbarMenuItems — palette', () => {
   })
 
   it('« Nouveau nœud » : la carte seule sélectionnée, sa réplique demandée à la carte (story 18.9)', () => {
-    useUiLayoutStore.setState({ textCards: true })
     useGraphViewStore.getState().clearNodeEditRequest()
     try {
       const p = params()
@@ -147,7 +145,6 @@ describe('useGraphToolbarMenuItems — palette', () => {
       expect(useGraphStore.getState().selectedNodeIds).toEqual(['node-new'])
       expect(useGraphViewStore.getState().nodeEditRequest).toBe('node-new')
     } finally {
-      useUiLayoutStore.setState({ textCards: false })
       useGraphViewStore.getState().clearNodeEditRequest()
       useGraphStore.getState().clearSelection()
     }

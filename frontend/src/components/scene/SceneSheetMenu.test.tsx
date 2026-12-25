@@ -199,7 +199,7 @@ beforeEach(() => {
     loadedRevision: useGddRevisionStore.getState().revision,
   })
   vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-    layout: { nodes: { START: { x: 0, y: 0 } } },
+    layout: { nodesLR: { START: { x: 0, y: 0 } } },
     revision: 1,
   })
   vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 4 })

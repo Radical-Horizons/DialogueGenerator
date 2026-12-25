@@ -9,7 +9,6 @@ import {
   SCENE_NEWER_VERSION_ADOPTED,
   useDialogueLoader,
 } from '../hooks/useDialogueLoader'
-import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { toastManager } from '../components/shared/Toast'
 import { useGraphStore } from '../store/graphStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
@@ -172,7 +171,6 @@ describe('useDialogueLoader — autosave fiable', () => {
     vi.useFakeTimers()
     const saveDialogueMock = vi.fn().mockResolvedValue({ success: true, filename: 'dial', replacedNewerVersion: true })
     dirtyDialogueState(saveDialogueMock)
-    useGraphStore.setState({ layout: toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) })
     const unregister = toastManager.registerSceneRegion()
 
     renderHook(() => useDialogueLoader(toastMock, null))
@@ -189,24 +187,10 @@ describe('useDialogueLoader — autosave fiable', () => {
     expect(toastMock).not.toHaveBeenCalledWith(REPLACED_NEWER_VERSION_INFO, 'info')
   })
 
-  it('409 adopté hors scène : le message actuel reste', async () => {
+  it('409 adopté sans région de scène montée (scène quittée) : toast ordinaire', async () => {
     vi.useFakeTimers()
     const saveDialogueMock = vi.fn().mockResolvedValue({ success: true, filename: 'dial', replacedNewerVersion: true })
     dirtyDialogueState(saveDialogueMock)
-
-    renderHook(() => useDialogueLoader(toastMock, null))
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100)
-    })
-
-    expect(toastMock).toHaveBeenCalledWith(REPLACED_NEWER_VERSION_INFO, 'info')
-  })
-
-  it('409 adopté en cartes mais sans région de scène montée (scène quittée) : le message de `/`', async () => {
-    vi.useFakeTimers()
-    const saveDialogueMock = vi.fn().mockResolvedValue({ success: true, filename: 'dial', replacedNewerVersion: true })
-    dirtyDialogueState(saveDialogueMock)
-    useGraphStore.setState({ layout: toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) })
     expect(toastManager.hasSceneRegion()).toBe(false)
 
     renderHook(() => useDialogueLoader(toastMock, null))

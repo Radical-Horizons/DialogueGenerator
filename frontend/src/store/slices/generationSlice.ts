@@ -1,12 +1,11 @@
 /**
- * Slice génération IA du store graphe : generateFromNode, acceptNode, rejectNode, regenerateNode.
+ * Slice génération IA du store graphe : generateFromNode, acceptNode, rejectNode.
  */
 import type { StateCreator } from 'zustand'
 import type { Node } from 'reactflow'
 import type { GraphState } from '../types/graphState'
 import type { GenerateNodeRequest, GenerateNodeResponse } from '../../types/graph'
 import type { Choice } from '../../types/dialogueNode'
-import { runGraphTransaction } from '../utils/runGraphTransaction'
 import {
   captureDialogueOrigin,
   isDialogueOpen,
@@ -21,29 +20,20 @@ import {
   currentGraphGenerationSettings,
   withCallMaxChoices,
 } from '../../utils/graphGenerationSettings'
-import { useLLMStore } from '../llmStore'
 import { choiceHasNonemptyTest, isTestOutcomeName } from '../../utils/graphChoiceLabels'
 import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
 import { markNodeDeleted } from '../../api/llmUsage'
 import { normalizeTestBars, normalizeTestBarsAfterLayout } from '../../utils/graphNormalizers'
 import { TEST_RESULT_EDGE_CONFIG } from '../../utils/graphEdgeBuilders'
-import { cardIdOf, withoutAbsentOutcomes } from '../../utils/textCardGraph'
-import { isTextCardsWorkingLayout, syncDocAndLayout } from '../../utils/syncDocLayout'
+import { withoutAbsentOutcomes } from '../../utils/textCardGraph'
+import { syncDocAndLayout } from '../../utils/syncDocLayout'
 import {
   estimateTextCardHeight,
   relayoutTextCards,
   textCardChildPosition,
   textCardsDirection,
 } from '../../utils/textCardLayout'
-import {
-  childNodeTopLeftX,
-  childNodeTopLeftY,
-  GRAPH_DIALOGUE_NODE_WIDTH,
-  graphParentNodeWidth,
-  siblingBranchOffset,
-} from '../../utils/graphNodeLayout'
-import { calculateDagreLayout, getLayoutNodeHeight } from '../../utils/dagreLayout'
 import {
   deriveAutoDisplayName,
   nodeHasStructuralDisplayName,
@@ -193,49 +183,15 @@ function releaseGenerating(
 
 /**
  * Contenu du parent tel que l'envoie une génération du graphe : issues vers des cartes absentes
- * retirées (cartes de la scène), barre de test enrichie de sa réplique, test vide retiré.
- * Synchrone : l'estimation de l'emplacement à écrire (story 20.11 lot B) envoie le même.
+ * retirées, test vide retiré. Synchrone : l'estimation de l'emplacement à écrire (story 20.11
+ * lot B) envoie le même.
  */
 export function generateNodeParentContent(
-  state: Pick<GraphState, 'nodes' | 'layout'>,
+  state: Pick<GraphState, 'nodes'>,
   parentNode: Node,
 ): Record<string, unknown> {
-  const parentNodeId = parentNode.id
-  // Si on génère depuis un TestNode, enrichir le contenu avec les infos du DialogueNode parent
-  let parentNodeContent = isTextCardsWorkingLayout(state.layout)
-    ? withoutAbsentOutcomes(parentNode, new Set(state.nodes.map((n) => n.id))).data
-    : parentNode.data
-  if (
-    parentNode.type === 'testNode' ||
-    parentNodeId.startsWith('test-node-') ||
-    parentNodeId.startsWith('test:')
-  ) {
-    let parentDialogueNode: Node | undefined
-    if (parentNodeId.startsWith('test:')) {
-      const choiceId = parentNodeId.slice(5)
-      parentDialogueNode = state.nodes.find((n) => {
-        if (n.type !== 'dialogueNode' || !n.data?.choices) return false
-        const choices = n.data.choices as (Choice & { choiceId?: string })[]
-        return choices.some((c, i) => (c?.choiceId ?? `__idx_${i}`) === choiceId)
-      })
-    } else {
-      const parts = parentNodeId.replace('test-node-', '').split('-choice-')
-      if (parts.length === 2) {
-        parentDialogueNode = state.nodes.find((n) => n.id === parts[0])
-      }
-    }
-    if (parentDialogueNode) {
-      parentNodeContent = {
-        ...parentNode.data,
-        type: 'testNode',
-        parent_speaker: parentDialogueNode.data?.speaker || 'PNJ',
-        parent_line: parentDialogueNode.data?.line || '',
-      }
-    }
-  }
-
-  // Ne pas envoyer de test vide pour un choix (évite 422 après suppression du TestNode)
-  return normalizeParentContentForGeneration(parentNodeContent)
+  const shown = withoutAbsentOutcomes(parentNode, new Set(state.nodes.map((n) => n.id)))
+  return normalizeParentContentForGeneration(shown.data)
 }
 
 /** Contenu du parent où chaque lien vers `nodeId` (réponse, issue, suite) est rouvert. */
@@ -379,7 +335,7 @@ export type BeforeApply = (
 
 export type GenerationSlice = Pick<
   GraphState,
-  'generateFromNode' | 'applyGenerateNodeResponse' | 'acceptNode' | 'rejectNode' | 'regenerateNode'
+  'generateFromNode' | 'applyGenerateNodeResponse' | 'acceptNode' | 'rejectNode'
 >
 
 export const createGenerationSlice: StateCreator<
@@ -460,10 +416,6 @@ export const createGenerationSlice: StateCreator<
           ? (options.onBatchProgress as (current: number, total: number) => void)
           : undefined
 
-      const isTestNode =
-        parentNode.type === 'testNode' ||
-        parentNodeId.startsWith('test-node-') ||
-        parentNodeId.startsWith('test:')
       const isBatch = generateAllChoices
       const generatedNodes =
         Array.isArray(response.nodes) && response.nodes.length > 0
@@ -489,12 +441,7 @@ export const createGenerationSlice: StateCreator<
         const conn = normalizedConn(rawConn as Parameters<typeof normalizedConn>[0])
         const node = generatedNodes.find((n) => n.id === conn.to)
         if (node) {
-          const mapKey =
-            isTestNode && conn.connection_type
-              ? conn.connection_type
-              : conn.via_choice_index !== undefined
-              ? conn.via_choice_index
-              : `conn-${conn.to}`
+          const mapKey = conn.via_choice_index !== undefined ? conn.via_choice_index : `conn-${conn.to}`
           connectionMap.set(mapKey, { node, conn })
         }
       }
@@ -504,33 +451,7 @@ export const createGenerationSlice: StateCreator<
         choiceIndex: number
       }>
 
-      if (isTestNode) {
-        const testOrder = [
-          'test-critical-failure',
-          'test-failure',
-          'test-success',
-          'test-critical-success',
-        ]
-        nodesToAdd = testOrder
-          .map((connType, index) => {
-            const entry = connectionMap.get(connType)
-            return entry ? { node: entry.node, choiceIndex: index } : null
-          })
-          .filter(
-            (
-              item
-            ): item is {
-              node: { id: string; [key: string]: unknown }
-              choiceIndex: number
-            } => item !== null
-          )
-        const mappedNodeIds = new Set(nodesToAdd.map(({ node }) => node.id))
-        for (const node of generatedNodes) {
-          if (!mappedNodeIds.has(node.id)) {
-            nodesToAdd.push({ node, choiceIndex: nodesToAdd.length })
-          }
-        }
-      } else if (isBatch && generatedNodes.length > 0) {
+      if (isBatch && generatedNodes.length > 0) {
         nodesToAdd = generatedNodes.map((node, index) => ({
           node,
           choiceIndex: index,
@@ -549,25 +470,20 @@ export const createGenerationSlice: StateCreator<
       }
 
       const totalToAdd = nodesToAdd.length
-      if ((isBatch || (isTestNode && totalToAdd > 1)) && onBatchProgress && totalToAdd > 0) {
+      if (isBatch && onBatchProgress && totalToAdd > 0) {
         onBatchProgress(0, totalToAdd)
       }
 
       const nodesToAddBatch: Node[] = []
-      const parentWidth = graphParentNodeWidth(parentNode.type)
-      const parentHeight = getLayoutNodeHeight(parentNode)
       const parentChoicesCount = Array.isArray(parentNode.data?.choices)
         ? parentNode.data.choices.length
         : 0
-      // Cartes de la scène : hauteurs estimées des frères, pour les poser sans chevauchement.
-      const textCards = isTextCardsWorkingLayout(state.layout)
-      const generatedHeights = textCards
-        ? nodesToAdd.map(({ node }) =>
-            estimateTextCardHeight({
-              data: { ...node, status: totalToAdd === 1 ? 'pending' : 'accepted' },
-            })
-          )
-        : []
+      // Hauteurs estimées des frères, pour les poser sans chevauchement.
+      const generatedHeights = nodesToAdd.map(({ node }) =>
+        estimateTextCardHeight({
+          data: { ...node, status: totalToAdd === 1 ? 'pending' : 'accepted' },
+        })
+      )
       const cardSiblingHeights = (choiceSpecific: boolean, index: number): number[] => {
         if (!choiceSpecific) return generatedHeights
         const parentChoices = (parentNode.data?.choices ?? []) as Array<{ targetNode?: string }>
@@ -580,23 +496,7 @@ export const createGenerationSlice: StateCreator<
         })
       }
       nodesToAdd.forEach(({ node: generatedNode }, index) => {
-        const isBatchOrTestNode = isBatch || (isTestNode && totalToAdd > 1)
-        const isChoiceSpecific = !isBatchOrTestNode && targetChoiceIndex !== null && parentChoicesCount > 0
-        const siblingIndex = isChoiceSpecific ? targetChoiceIndex : index
-        const siblingCount = isChoiceSpecific ? parentChoicesCount : totalToAdd
-        const childX = childNodeTopLeftX({
-          parentX: parentNode.position.x,
-          parentWidth,
-          childWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-          siblingIndex,
-          siblingCount,
-        })
-        const branchOffset = siblingBranchOffset({
-          siblingIndex,
-          siblingCount,
-          spacingMode: state.layoutSpacingMode,
-          direction: 'TB',
-        })
+        const isChoiceSpecific = !isBatch && targetChoiceIndex !== null && parentChoicesCount > 0
         const nodeSelections = withoutGddSearch(contextSelections)
         const contextGddHash =
           Object.keys(nodeSelections).length > 0
@@ -626,23 +526,13 @@ export const createGenerationSlice: StateCreator<
             data: nodeData,
           })
         }
-        // Cartes de la scène : dans la direction enregistrée (`nodesLRDirection`).
-        const position = textCards
-          ? textCardChildPosition({
-              parent: parentNode,
-              siblingIndex,
-              siblingHeights: cardSiblingHeights(isChoiceSpecific, index),
-              spacingMode: state.layoutSpacingMode,
-              direction: textCardsDirection(state.layout),
-            })
-          : {
-              x: childX + branchOffset.dx,
-              y:
-                childNodeTopLeftY({
-                  parentY: parentNode.position.y,
-                  parentHeight,
-                }) + branchOffset.dy,
-            }
+        const position = textCardChildPosition({
+          parent: parentNode,
+          siblingIndex: isChoiceSpecific ? targetChoiceIndex : index,
+          siblingHeights: cardSiblingHeights(isChoiceSpecific, index),
+          spacingMode: state.layoutSpacingMode,
+          direction: textCardsDirection(state.layout),
+        })
         const newNode: Node = {
           id: generatedNode.id,
           type: 'dialogueNode',
@@ -652,7 +542,7 @@ export const createGenerationSlice: StateCreator<
         nodesToAddBatch.push(newNode)
         generatedNodeIds.push(generatedNode.id)
 
-        if (isBatchOrTestNode && onBatchProgress && totalToAdd > 0) {
+        if (isBatch && onBatchProgress && totalToAdd > 0) {
           onBatchProgress(index + 1, totalToAdd)
         }
       })
@@ -706,8 +596,7 @@ export const createGenerationSlice: StateCreator<
           targetChoiceIndex !== null
             ? (parentNode.data?.choices as Choice[] | undefined)?.[targetChoiceIndex]
             : undefined
-        const writesTestOutcomes =
-          isTestNode || (targetChoice != null && choiceHasNonemptyTest(targetChoice))
+        const writesTestOutcomes = targetChoice != null && choiceHasNonemptyTest(targetChoice)
 
         if (!writesTestOutcomes) {
           if (targetChoiceIndex !== null && generatedNodeIds[0]) {
@@ -769,23 +658,16 @@ export const createGenerationSlice: StateCreator<
           totalToAdd > 1 || outgoingFromParentCount > 1 || generateAllChoices || writesTestOutcomes
 
         if (shouldAutoLayoutForReadability) {
-          const layoutedNodes = isTextCardsWorkingLayout(stateAfterConnections.layout)
-            ? relayoutTextCards(
-                normalized.nodes,
-                normalized.edges,
-                stateAfterConnections.layout,
-                stateAfterConnections.layoutSpacingMode
-              )
-            : calculateDagreLayout(normalized.nodes, normalized.edges, {
-                direction: 'TB',
-                spacingMode: stateAfterConnections.layoutSpacingMode,
-              })
-          // Les cartes n'ont pas de barre de test : c'est la carte de la réponse qui ne bouge pas.
-          const anchorId = textCards ? cardIdOf(parentNodeId, state.nodes) : parentNodeId
+          const layoutedNodes = relayoutTextCards(
+            normalized.nodes,
+            normalized.edges,
+            stateAfterConnections.layout,
+            stateAfterConnections.layoutSpacingMode
+          )
           const anchoredNodes = translateNodesToAnchor(
             layoutedNodes,
-            anchorId,
-            state.nodes.find((node) => node.id === anchorId)?.position ?? parentNode.position
+            parentNodeId,
+            parentNode.position
           )
           normalized = normalizeTestBarsAfterLayout(anchoredNodes, normalized.edges)
         }
@@ -936,134 +818,6 @@ export const createGenerationSlice: StateCreator<
         'error',
         5000
       )
-      throw err
-    }
-  },
-
-  regenerateNode: async (nodeId: string, newInstructions: string) => {
-    const state = get()
-    const node = state.nodes.find((n) => n.id === nodeId)
-    if (!node) throw new Error(`Nœud ${nodeId} introuvable`)
-
-    const incomingEdge = state.edges.find((e) => e.target === nodeId)
-    const parentId = incomingEdge?.source
-    const parentNode = parentId ? state.nodes.find((n) => n.id === parentId) : null
-    if (!parentNode) throw new Error(`Nœud parent introuvable pour ${nodeId}`)
-
-    const origin = captureDialogueOrigin(state)
-    set({ isGenerating: true })
-    try {
-      const dialogueId = state.dialogueMetadata.filename || 'current'
-      // Les arêtes de choix portent `choiceIndex` (documentToGraph, buildChoiceEdge) ;
-      // `via_choice_index` n'existe que dans les connexions renvoyées par l'API.
-      const incomingData = incomingEdge?.data as
-        | { choiceIndex?: unknown; via_choice_index?: unknown }
-        | undefined
-      const via_choice_index =
-        typeof incomingData?.choiceIndex === 'number'
-          ? incomingData.choiceIndex
-          : typeof incomingData?.via_choice_index === 'number'
-            ? incomingData.via_choice_index
-            : undefined
-
-      const existingData = node.data as Record<string, unknown>
-      get().ensureSceneStored()
-      const generation = openSceneGeneration(
-        { scene: get().scene, nodes: state.nodes },
-        parentNode.id,
-      )
-      // L'endpoint de régénération lit le PNJ dans scene_protagonists (pas de champ dédié).
-      const regenSelections = generation.contextSelections as unknown as Record<string, unknown>
-
-      const overlay = useTemplateSessionStore.getState().contextDroppingRulesOverlay
-      const authorProfile = generation.authorProfileId
-        ? await resolveSceneAuthorProfile(generation.authorProfileId)
-        : undefined
-      // Le modèle de session est envoyé : sinon le serveur régénère avec son défaut, qui peut
-      // refuser le raisonnement filtré pour le modèle de session.
-      const model = useLLMStore.getState?.()?.model
-      const response = await graphAPI.regenerateNode(nodeId, {
-        dialogue_id: dialogueId,
-        new_instructions: withAntiDropClause(
-          composeSceneInstructions(generation.brief, newInstructions),
-          overlay,
-        ),
-        preserve_connections: true,
-        parent_node_id: parentNode.id,
-        parent_node_content: parentNode.data as Record<string, unknown>,
-        context_selections: regenSelections,
-        via_choice_index,
-        player_character_id: generation.playerCharacterId,
-        narrative_tags: generation.narrativeTags,
-        author_profile: authorProfile,
-        dialogue_nodes: serializeDialogueNodesForApi(state.nodes),
-        ...(model ? { llm_model_identifier: model } : {}),
-        ...currentGraphGenerationSettings(generation.maxContextTokens, model),
-        ...getAppliedTemplateLogFields(),
-      })
-      if (!isOriginStillOpen(origin, get())) {
-        releaseGenerating(origin, get, set)
-        await showToast(staleResultMessage(`la régénération du nœud ${nodeId}`, origin), 'warning')
-        return
-      }
-      if (!get().nodes.some((n) => n.id === nodeId)) {
-        releaseGenerating(origin, get, set)
-        await showToast(
-          `Le nœud ${nodeId} a été supprimé pendant l’appel : la régénération n’a pas été appliquée.`,
-          'warning',
-        )
-        return
-      }
-      const existingHistory = (existingData.regenerationHistory as Array<{ instructions: string; timestamp: string; generationId: string }>) ?? []
-      const newEntry = {
-        timestamp: new Date().toISOString(),
-        instructions: newInstructions,
-        generationId: crypto.randomUUID(),
-      }
-      const regenerationHistory = [...existingHistory, newEntry].slice(-10)
-      const regenFp =
-        typeof response.context_gdd_content_fingerprint === 'string' &&
-        response.context_gdd_content_fingerprint.length > 0
-          ? response.context_gdd_content_fingerprint
-          : undefined
-
-      const newData = {
-        ...response.node,
-        id: nodeId,
-        status: 'pending' as const,
-        lastGenerationInstructions: newInstructions,
-        regenerationHistory,
-        contextGddHash: simpleHash(JSON.stringify(withoutGddSearch(regenSelections))),
-        ...(regenFp !== undefined && { contextGddContentFingerprint: regenFp }),
-        gddContextSelectionsSnapshot: withoutGddSearch(regenSelections),
-      }
-
-      runGraphTransaction(get, set, (s) => ({
-        nodes: s.nodes.map((n) => (n.id === nodeId ? { ...n, data: newData } : n)),
-        isGenerating: false,
-      }))
-      if (overlay) {
-        const applied = get()
-        schedulePostGenerateContextDropDetect(
-          applied.nodes,
-          applied.edges,
-          overlay,
-          regenSelections,
-        )
-      }
-    } catch (err) {
-      releaseGenerating(origin, get, set)
-      console.error('Erreur lors de la régénération du nœud:', err)
-      if (!isOriginStillOpen(origin, get())) {
-        // Résolue et non rejetée : la modale ne doit pas rester ouverte sur l'autre dialogue.
-        await showToast(
-          `La régénération du nœud ${nodeId} demandée dans « ${origin.label} » a échoué.`,
-          'error',
-        )
-        return
-      }
-      const { toastManager } = await import('../../components/shared/Toast')
-      toastManager.show('Régénération échouée. Réessayez.', 'error', 5000)
       throw err
     }
   },

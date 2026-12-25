@@ -63,7 +63,6 @@ vi.mock('../api/graph', () => ({
   validateSchema: (...args: unknown[]) => validateSchemaMock(...args),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function makeQueryClient() {
