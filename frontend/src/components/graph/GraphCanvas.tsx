@@ -54,7 +54,9 @@ import { OutcomePickerModal } from './OutcomePickerModal'
 import { NodeContextMenu } from './NodeContextMenu'
 import { PaneContextMenu } from './PaneContextMenu'
 import { DropChoiceModal } from './DropChoiceModal'
+import { useCanvasMenus } from './useCanvasMenus'
 import { useChoiceDrop } from './useChoiceDrop'
+import { useDismissOutside } from './useDismissOutside'
 import { SceneCanvasChrome } from './SceneCanvasChrome'
 import { CanvasViewFraming } from './CanvasViewFraming'
 import { useGraphStore } from '../../store/graphStore'
@@ -72,11 +74,6 @@ import {
   toRestingCanvasEdge,
   type TestOutcomeHandle,
 } from '../../utils/graphEdgeBuilders'
-import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
-import {
-  useCoarsePointerMatch,
-  useGraphContextMenuLongPress,
-} from '../../hooks/useGraphContextMenuLongPress'
 import { GRAPH_VIEWPORT_INTERACTION_OPTIONS } from './graphViewportInteraction'
 import { GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
 import { getValidationHighlightKind } from '../../utils/graphStructuralValidation'
@@ -182,24 +179,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     return byTarget
   }, [visibleStoreEdges])
 
-  const [menu, setMenu] = useState<{
-    id: string
-    top: number
-    left: number
-    right?: number
-    bottom?: number
-  } | null>(null)
-  const [paneMenu, setPaneMenu] = useState<{
-    top: number
-    left: number
-    position: { x: number; y: number } | undefined
-  } | null>(null)
   const reactFlowInstanceRef = useRef<ReactFlowInstance | null>(null)
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT)
   const ref = useRef<HTMLDivElement>(null)
   const [isNarrowCanvas, setIsNarrowCanvas] = useState(false)
-  const suppressNextPaneClickRef = useRef(false)
-  const coarsePointer = useCoarsePointerMatch()
 
   const fitViewRequestedAfterDimensionsRef = useRef(false)
   /** Fil des cartes choisi d'un clic, que Suppr ou Retour arrière délie. */
@@ -249,93 +232,19 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     flowContainerRef: ref,
   })
 
-  const openContextMenuAt = useCallback((nodeId: string, clientX: number, clientY: number) => {
-    const { left, top } = clampContextMenuToViewport(clientX, clientY, 200, 220)
-    setPaneMenu(null)
-    setMenu({ id: nodeId, top, left, right: undefined, bottom: undefined })
-  }, [])
-
-  const openPaneContextMenuAt = useCallback((clientX: number, clientY: number) => {
-    const { left, top } = clampContextMenuToViewport(clientX, clientY, 180, 90)
-    const position = reactFlowInstanceRef.current?.screenToFlowPosition({
-      x: clientX,
-      y: clientY,
-    })
-    setMenu(null)
-    setPaneMenu({ top, left, position })
-  }, [])
-
-  const longPress = useGraphContextMenuLongPress({
-    enabled: coarsePointer && !canvasReadOnly,
-    onNodeLongPress: (nodeId, x, y) => {
-      suppressNextPaneClickRef.current = true
-      openContextMenuAt(nodeId, x, y)
-    },
-    onPaneLongPress: (x, y) => {
-      suppressNextPaneClickRef.current = true
-      openPaneContextMenuAt(x, y)
-    },
-  })
-
-  const onNodeContextMenu = (event: React.MouseEvent, node: ReactFlowNode) => {
-    event.preventDefault()
-    if (canvasReadOnly) return
-    openContextMenuAt(node.id, event.clientX, event.clientY)
-  }
-
-  const contextMenuRequest = useGraphViewStore((s) => s.contextMenuRequest)
-  useEffect(() => {
-    if (!contextMenuRequest) return
-    useGraphViewStore.getState().closeContextMenu()
-    if (canvasReadOnly) return
-    openContextMenuAt(contextMenuRequest.nodeId, contextMenuRequest.x, contextMenuRequest.y)
-  }, [contextMenuRequest, openContextMenuAt, canvasReadOnly])
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMenu(null)
-        setPaneMenu(null)
-        closeChoiceDrop()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
-
-  useEffect(() => {
-    const handleDown = (e: MouseEvent | PointerEvent) => {
-      // Liste de « Relier à… » d'une fenêtre du canvas, rendue à part dans `body`.
-      if (e.target instanceof window.Element && e.target.closest('[role="listbox"]')) return
-      if (ref.current && !ref.current.contains(e.target as globalThis.Node)) {
-        setMenu(null)
-        setPaneMenu(null)
-        closeChoiceDrop()
-      }
-    }
-    document.addEventListener('mousedown', handleDown)
-    document.addEventListener('pointerdown', handleDown)
-    return () => {
-      document.removeEventListener('mousedown', handleDown)
-      document.removeEventListener('pointerdown', handleDown)
-    }
-  }, [])
-
-  const onPaneContextMenu = (event: React.MouseEvent) => {
-    event.preventDefault()
-    if (canvasReadOnly) return
-    openPaneContextMenuAt(event.clientX, event.clientY)
-  }
+  const { nodeMenu, paneMenu, closeMenus, longPress, consumeLongPressClick, onNodeContextMenu, onPaneContextMenu } =
+    useCanvasMenus(reactFlowInstanceRef, canvasReadOnly)
+  const dismissFloating = useCallback(() => {
+    closeMenus()
+    closeChoiceDrop()
+  }, [closeMenus, closeChoiceDrop])
+  useDismissOutside(ref, dismissFloating)
 
   const onPaneClick = () => {
-    if (suppressNextPaneClickRef.current) {
-      suppressNextPaneClickRef.current = false
-      return
-    }
+    if (consumeLongPressClick()) return
     onPaneClickBase()
     setSelectedEdgeId(null)
-    setMenu(null)
-    setPaneMenu(null)
+    closeMenus()
   }
 
   const onNodeDragStartWrapped: typeof onNodeDragStart = (e, node) => {
@@ -631,10 +540,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       </TextCardAmbianceProvider>
       </TextCardCanvasReadOnlyContext.Provider>
       </TextCardCanvasHiddenContext.Provider>
-      {menu && (
+      {nodeMenu && (
         <NodeContextMenu
-          {...menu}
-          onClose={() => setMenu(null)}
+          {...nodeMenu}
+          onClose={closeMenus}
           onRegenerate={
             !canvasLocked && !sceneReadOnly
               ? (nodeId) => void useWriteSlotStore.getState().regenerate(nodeId)
@@ -652,15 +561,15 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           onCreateNode={() => {
             const node = createEmptyNode(paneMenu.position ?? undefined)
             addNode(node)
-            setPaneMenu(null)
+            closeMenus()
             enterTextCard(node.id, true)
           }}
           onAutoLayout={() => {
             // Les cartes gardent la direction choisie dans « Disposer ▾ ».
             applyAutoLayout(textCardsDirection(useGraphStore.getState().layout))
-            setPaneMenu(null)
+            closeMenus()
           }}
-          onClose={() => setPaneMenu(null)}
+          onClose={closeMenus}
         />
       )}
       <DropChoiceModal {...dropDialog} isGenerating={isGenerating} />

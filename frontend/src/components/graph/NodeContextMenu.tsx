@@ -15,8 +15,6 @@ interface NodeContextMenuProps {
   id: string
   top: number
   left: number
-  right?: number
-  bottom?: number
   onClose: () => void
   /**
    * Droit d'écriture : « Régénérer » d'une réplique, dont le texte courant devient l'option 1 et
@@ -31,8 +29,6 @@ export function NodeContextMenu({
   id,
   top,
   left,
-  right,
-  bottom,
   onClose,
   onRegenerate,
   onOpenVersions,
@@ -77,8 +73,6 @@ export function NodeContextMenu({
         position: 'fixed',
         top,
         left,
-        ...(right !== undefined && { right }),
-        ...(bottom !== undefined && { bottom }),
         zIndex: 10001,
         backgroundColor: theme.background.panel,
         border: `1px solid ${theme.border.primary}`,
