@@ -520,4 +520,46 @@ describe('GddNotionSyncSection', () => {
     })
     expect(useGddRevisionStore.getState().revision).toBe(0)
   })
+
+  it('amène le résultat à l’écran : les boutons de sync sont loin sous le bandeau', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    mockPostSync.mockResolvedValue({
+      success: false,
+      message: 'Sync Notion échouée — réseau',
+      updated_entities: 0,
+      partial_errors: [],
+    })
+    render(<GddNotionSyncSection />)
+    await user.click(await screen.findByRole('button', { name: /Sync complète/i }))
+    const outcome = (await screen.findByText('Sync Notion échouée — réseau')).closest('[role="status"]')
+    expect(scrollIntoView.mock.contexts).toEqual([outcome])
+  })
+
+  it('sans token Notion : dit pourquoi à côté des boutons, aucune sync ne part', async () => {
+    const { config } = await mockGetConfig()
+    mockGetConfig.mockResolvedValue({
+      config: {
+        ...config,
+        token_configured: false,
+        sources: [{ notion_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', kind: 'database', category_file: 'Alpha.json' }],
+      },
+    })
+    mockGetCheckpoint.mockResolvedValue({ ...(await mockGetCheckpoint()), resumable: true })
+    render(<GddNotionSyncSection />)
+    expect(await screen.findByRole('note')).toHaveTextContent(/aucun token Notion sur ce serveur/)
+    for (const name of [
+      'Sync complète',
+      'Synchroniser (incrémental)',
+      'Sync cette base',
+      'Tester 1 ligne',
+      'Reprendre la sync',
+      'Tout recommencer',
+    ]) {
+      expect(await screen.findByRole('button', { name })).toBeDisabled()
+    }
+    expect(screen.getByLabelText(/Nouveau token Notion/)).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Sauver sans sync' })).toBeEnabled()
+  })
 })
