@@ -36,6 +36,23 @@ describe('DialogueLineText', () => {
     expect(speech.style.fontSize).toBe('')
   })
 
+  it('comparaison : marque le passage à sa place, dans la didascalie comme dans la parole', () => {
+    const line = '*Il se lève.* Oui, maître.'
+    const at = (word: string) => ({ start: line.indexOf(word), end: line.indexOf(word) + word.length })
+    const { container } = render(<DialogueLineText text={line} comparison={[at('lève'), at('maître')]} />)
+    const marks = Array.from(container.querySelectorAll<HTMLElement>('mark'))
+    expect(marks.map((mark) => mark.textContent)).toEqual(['lève', 'maître'])
+    // Jamais par la seule couleur : un trait sous le mot.
+    marks.forEach((mark) => expect(mark.style.boxShadow).toContain('inset'))
+    expect(marks[0].closest('[data-segment]')).toHaveAttribute('data-segment', 'narration')
+    expect(container.textContent).toBe('Il se lève.Oui, maître.')
+  })
+
+  it('comparaison vide : aucun soulignement', () => {
+    const { container } = render(<DialogueLineText text="Oui." comparison={[]} />)
+    expect(container.querySelector('mark')).toBeNull()
+  })
+
   it('ne rend aucun passage pour des espaces seuls', () => {
     expect(passages('  ')).toEqual([])
   })

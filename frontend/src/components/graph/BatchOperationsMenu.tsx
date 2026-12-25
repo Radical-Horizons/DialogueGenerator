@@ -1,6 +1,7 @@
 /**
  * Menu d'opérations batch sur la sélection multiple (Story 2.11 FR32).
  * Affiche "Supprimer sélection", "Tagger sélection", "Valider sélection" quand selectedNodeIds.length > 1.
+ * Deux répliques exactement : « Comparer » (story 12.2), seul bouton ouvert à l'invité et au lecteur.
  */
 import { useState, useRef, useEffect } from 'react'
 import { theme } from '../../theme'
@@ -10,6 +11,9 @@ import {
 } from './graphToolbarConstants'
 import { Badge } from '../shared'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { useGraphStore } from '../../store/graphStore'
+import { useReplyComparisonStore } from '../../store/replyComparisonStore'
+import { COMPARISON_LABELS } from '../scene/compare/comparisonLabels'
 
 const PRESET_TAGS = ['À réviser', 'Validé', 'Brouillon', 'À relire'] as const
 
@@ -34,6 +38,13 @@ export function BatchOperationsMenu({
 }: BatchOperationsMenuProps) {
   const [tagDropdownOpen, setTagDropdownOpen] = useState(false)
   const tagDropdownRef = useRef<HTMLDivElement>(null)
+  const comparisonAllowed = useReplyComparisonStore((state) => state.allowed)
+  const comparable = useGraphStore(
+    (state) =>
+      comparisonAllowed &&
+      selectedNodeIds.length === 2 &&
+      selectedNodeIds.every((id) => state.nodes.some((node) => node.id === id && node.type === 'dialogueNode')),
+  )
 
   useEffect(() => {
     if (!tagDropdownOpen) return
@@ -71,6 +82,26 @@ export function BatchOperationsMenu({
           flexWrap: 'wrap',
         }}
       >
+        {comparable && (
+          <button
+            type="button"
+            data-testid="batch-compare"
+            aria-haspopup="dialog"
+            onClick={() => useReplyComparisonStore.getState().openPair(selectedNodeIds[0], selectedNodeIds[1])}
+            style={{
+              padding: '0.35rem 0.7rem',
+              border: `1px solid ${theme.border.primary}`,
+              borderRadius: '6px',
+              backgroundColor: theme.button.default.background,
+              color: theme.button.default.color,
+              cursor: 'pointer',
+              fontSize: '0.8rem',
+            }}
+            title="Comparer les deux répliques côte à côte"
+          >
+            {COMPARISON_LABELS.compare}
+          </button>
+        )}
         <div ref={tagDropdownRef} style={{ position: 'relative' }}>
           <button
             type="button"

@@ -17,6 +17,7 @@ import { useNewSceneStore } from '../../../hooks/useNewScene'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { SCRIPT_PATH_STORAGE_PREFIX, useScriptPathStore } from '../../../store/scriptPathStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
@@ -2160,5 +2161,102 @@ describe('SceneShell — lavis de la zone de lecture (story 20.20 lot A)', () =>
     const main = screen.getByTestId('scene-main')
     expect(main).not.toHaveAttribute('data-ambiance-tint')
     expect(main.style.background).toBe('')
+  })
+})
+
+describe('SceneShell : Comparer deux répliques (story 12.2)', () => {
+  beforeEach(() => {
+    viewport = mockViewportWidth(1440)
+    resetShellStores()
+    useScriptPathStore.getState().reset()
+    useGraphStore.setState({
+      documentId: 'forgeron.json',
+      document: {
+        title: 'Forgeron',
+        nodes: [
+          {
+            id: 'START',
+            title: 'Ouverture',
+            speaker: 'Grish',
+            line: 'Bonjour.',
+            choices: [
+              { text: 'Salut.', targetNode: 'node-b' },
+              { text: 'Adieu.', targetNode: 'node-c' },
+            ],
+          },
+          { id: 'node-b', title: 'Suite', speaker: 'Grish', line: 'Bien.', choices: [] },
+          { id: 'node-c', title: 'Départ', speaker: 'Grish', line: 'Partez.', choices: [] },
+          { id: 'node-x', title: 'Perdue', speaker: 'Grish', line: 'Jamais lue.', choices: [] },
+        ],
+      },
+    })
+  })
+  afterEach(() => {
+    act(() => useReplyComparisonStore.getState().close())
+    viewport.restore()
+    vi.clearAllMocks()
+  })
+
+  const paletteCompare = () =>
+    within(screen.getByRole('list', { name: 'Commandes de la palette' }))
+      .queryAllByRole('listitem')
+      .find((li) => li.textContent?.startsWith('Comparer avec…'))
+  const goTo = async (title: string) =>
+    fireEvent.click(await screen.findByRole('button', { name: `Aller à « ${title} »` }))
+
+  it.each(['writer', 'guest'])('palette (%s) : réplique sélectionnée, sinon dernière lue', async (role) => {
+    useAuthStore.setState({ user: { id: 'u', username: 'u', role, is_active: true } as never })
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    act(() => useGraphStore.setState({ selectedNodeId: null }))
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(paletteCompare()).toHaveTextContent('Comparer avec… — Suite')
+    act(() => useGraphStore.setState({ selectedNodeId: 'node-c' }))
+    expect(paletteCompare()).toHaveTextContent('Comparer avec… — Départ')
+    fireEvent.click(paletteCompare()!)
+    expect(await screen.findByRole('dialog', { name: 'Comparer avec une autre réplique' })).toBeInTheDocument()
+    expect(useReplyComparisonStore.getState().firstId).toBe('node-c')
+  })
+
+  it('« aller à » depuis le Script : le chemin mène à la réplique', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    act(() => useReplyComparisonStore.getState().openPair('START', 'node-c'))
+    await goTo('Départ')
+    expect(await screen.findByRole('article', { name: /Réplique Départ/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Comparer deux répliques' })).toBeNull()
+    expect(screen.getByTestId('location')).toHaveTextContent('vue=script')
+  })
+
+  it('« aller à » depuis le Graphe : la carte, sans changer de vue', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    const jumpToNode = vi.fn()
+    const real = useGraphStore.getState().jumpToNode
+    useGraphStore.setState({ jumpToNode })
+    act(() => useReplyComparisonStore.getState().openPair('START', 'node-c'))
+    await goTo('Départ')
+    expect(jumpToNode).toHaveBeenCalledWith('node-c')
+    expect(screen.getByTestId('location')).toHaveTextContent('vue=graphe')
+    useGraphStore.setState({ jumpToNode: real })
+  })
+
+  it('« aller à » une réplique jamais atteinte depuis le Script : le Graphe la montre', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    act(() => useReplyComparisonStore.getState().openPair('START', 'node-x'))
+    await goTo('Perdue')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('vue=graphe'))
+  })
+
+  it('sous 768 px : fermée, et ne se rouvre pas', async () => {
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    act(() => useReplyComparisonStore.getState().openPair('START', 'node-c'))
+    await screen.findByRole('dialog', { name: 'Comparer deux répliques' })
+    act(() => viewport.setWidth(390))
+    expect(screen.queryByRole('dialog', { name: 'Comparer deux répliques' })).toBeNull()
+    act(() => useReplyComparisonStore.getState().openPicker('START'))
+    expect(useReplyComparisonStore.getState().firstId).toBeNull()
   })
 })

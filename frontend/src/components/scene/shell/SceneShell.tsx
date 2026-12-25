@@ -72,6 +72,9 @@ import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
 import { AskDrawerHost } from '../discussion/AskDrawerHost'
 import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
+import { COMPARISON_LABELS } from '../compare/comparisonLabels'
+import { ReplyComparisonHost } from '../compare/ReplyComparisonHost'
+import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { VERSIONS_LABELS } from '../versions/versionsLabels'
 import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import { useAskStore } from '../../../store/askStore'
@@ -169,24 +172,31 @@ function syncScriptPath(sceneId: string, from: SceneView, to: SceneView): void {
     const selected = graph.selectedNodeId
     if (!selected) return
     const nodeId = parseTestNodeId(selected, graph.nodes)?.dialogueNodeId ?? selected
-    const paths = useScriptPathStore.getState()
-    const reading = resolveScriptPath(documentNodes, readScriptPath(sceneId))
-    if (reading.blocks.some((block) => block.node.id === nodeId)) {
-      paths.requestScrollTo(sceneId, nodeId)
-      return
-    }
-    const steps = shortestScriptPaths(documentNodes).get(nodeId)
-    if (!steps) return
-    paths.setPath(sceneId, steps)
-    paths.requestScrollTo(sceneId, nodeId)
+    readInScript(sceneId, documentNodes, nodeId)
   }
 }
 
 /**
- * Réplique de « Pourquoi cette réplique ? » dans la palette : la carte sélectionnée, sinon la
+ * Le Script lit jusqu'à la réplique : par le chemin gardé s'il y passe, sinon par le plus court.
+ * Faux si elle n'est jamais atteinte : rien ne change.
+ */
+function readInScript(sceneId: string, documentNodes: unknown, nodeId: string): boolean {
+  const paths = useScriptPathStore.getState()
+  const reading = resolveScriptPath(documentNodes, readScriptPath(sceneId))
+  if (!reading.blocks.some((block) => block.node.id === nodeId)) {
+    const steps = shortestScriptPaths(documentNodes).get(nodeId)
+    if (!steps) return false
+    paths.setPath(sceneId, steps)
+  }
+  paths.requestScrollTo(sceneId, nodeId)
+  return true
+}
+
+/**
+ * Réplique de « Pourquoi cette réplique ? » et de « Comparer avec… » dans la palette : la carte sélectionnée, sinon la
  * dernière réplique lue du Script.
  */
-function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; label: string } | null {
+function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; title: string; label: string } | null {
   const steps = useScriptPath(sceneId)
   const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
   const selected = useGraphStore((s) => {
@@ -201,10 +211,14 @@ function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; label: s
       const node = byId.get(nodeId)
       return node ? scriptNodeTitle(node) : nodeId
     }
-    if (selected && byId.has(selected)) return { nodeId: selected, label: `${titleOf(selected)}, réplique sélectionnée` }
+    const target = (nodeId: string, state: string) => {
+      const title = titleOf(nodeId)
+      return { nodeId, title, label: `${title}, ${state}` }
+    }
+    if (selected && byId.has(selected)) return target(selected, 'réplique sélectionnée')
     const blocks = resolveScriptPath(documentNodes, steps).blocks
     const last = blocks[blocks.length - 1]
-    return last ? { nodeId: last.node.id, label: `${titleOf(last.node.id)}, dernière réplique lue` } : null
+    return last ? target(last.node.id, 'dernière réplique lue') : null
   }, [sceneId, documentNodes, selected, steps])
 }
 
@@ -449,6 +463,16 @@ export function SceneShell() {
     },
     [selectView, sceneId],
   )
+  // « aller à » de la comparaison : la réplique dans le Graphe s'il est ouvert, sinon dans le Script ;
+  // jamais atteinte depuis l'ouverture, seul le Graphe la montre.
+  const goToReply = useCallback(
+    (nodeId: string) => {
+      const documentNodes = (useGraphStore.getState().document as { nodes?: unknown } | null)?.nodes
+      if (view !== 'graphe' && sceneId && readInScript(sceneId, documentNodes, nodeId)) selectView('script')
+      else openInGraph(nodeId)
+    },
+    [view, sceneId, selectView, openInGraph],
+  )
   const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null)
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null)
 
@@ -503,6 +527,7 @@ export function SceneShell() {
     useSceneLotStore.getState().closeReview()
     useDiscussionStore.getState().close()
     useVersionsDrawerStore.getState().close()
+    useReplyComparisonStore.getState().close()
   }, [sceneId])
 
   const lotDrawerAllowed = contextDrawerAllowed && !isGuest
@@ -552,6 +577,8 @@ export function SceneShell() {
   }, [versionsAllowed])
   useEffect(() => () => useVersionsDrawerStore.getState().setDrawerAllowed(false), [])
   const versionsShown = versionsOpen && versionsAllowed
+  // Comparer deux répliques (story 12.2) : lire suffit, mêmes droits.
+  const comparisonAllowed = discussionAllowed
   const closeVersions = useCallback(() => useVersionsDrawerStore.getState().close(), [])
   useEffect(() => {
     if (versionsOpen) setContextOpen(false)
@@ -695,10 +722,19 @@ export function SceneShell() {
                   },
                 ]
               : []),
+            ...(comparisonAllowed && whyTarget
+              ? [
+                  {
+                    id: 'scene.compare',
+                    label: `${COMPARISON_LABELS.compareWith} — ${whyTarget.title}`,
+                    run: () => useReplyComparisonStore.getState().openPicker(whyTarget.nodeId),
+                  },
+                ]
+              : []),
             { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
           ]
         : [],
-    [sceneOpen, switchView, toggleFocus, view, sceneLens, discussionAllowed, whyTarget, whyAvailable, discussionAccess, versionsAllowed],
+    [sceneOpen, switchView, toggleFocus, view, sceneLens, discussionAllowed, whyTarget, whyAvailable, discussionAccess, versionsAllowed, comparisonAllowed],
   )
   const createNewScene = newScene.createNewScene
   const paletteTrailingCommands = useMemo<PaletteCommand[]>(() => {
@@ -928,6 +964,7 @@ export function SceneShell() {
       )}
       <AskDrawerHost inertRootRef={envelopeRef} />
       <RenameMechanicHost allowed={lotDrawerAllowed} />
+      <ReplyComparisonHost allowed={comparisonAllowed} onGoTo={goToReply} />
       {layout.drawerOpen && (
         <SceneBinderDrawer
           onClose={layout.closeDrawer}

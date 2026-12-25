@@ -53,6 +53,7 @@ import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { lastInteractionWasKeyboard } from '../../utils/inputModality'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useWriteSlotStore } from '../../store/writeSlotStore'
+import { useReplyComparisonStore } from '../../store/replyComparisonStore'
 import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
 import {
@@ -513,6 +514,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   const isGuest = useAuthStore((s) => s.user?.role === 'guest')
   const sceneReadOnly = useSceneReadOnly()
   const versionsAllowed = useVersionsDrawerStore((s) => s.drawerAllowed)
+  const comparisonAllowed = useReplyComparisonStore((s) => s.allowed)
   const showGraphMinimap = useUiLayoutStore((s) => s.showGraphMinimap)
   const toggleGraphMinimap = useUiLayoutStore((s) => s.toggleGraphMinimap)
   // Cartes de texte de la scène (story 20.7), posé par `GraphEditor mode="scene"`.
@@ -1381,6 +1383,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
           }
           onOpenVersions={
             textCards && versionsAllowed ? (nodeId) => useVersionsDrawerStore.getState().open(nodeId) : undefined
+          }
+          onCompareWith={
+            textCards && comparisonAllowed ? (nodeId) => useReplyComparisonStore.getState().openPicker(nodeId) : undefined
           }
         />
       )}

@@ -33,6 +33,14 @@ describe('visibilityConditions utils', () => {
     ).toBe(false)
   })
 
+  it('titre de faction : le titre et le flag sont nommés quand les deux sont posés', () => {
+    const summary = (atom: { flagId?: string; titleId?: string }) =>
+      formatVisibilityConditionsSummary({ combinator: 'AND', items: [{ kind: 'faction_title', ...atom }] })
+    expect(summary({ flagId: 'F', titleId: 'Veilleur' })).toBe('Titre acquis Veilleur via F')
+    expect(summary({ flagId: 'F' })).toBe('Titre acquis via F')
+    expect(summary({ titleId: 'Veilleur' })).toBe('Titre acquis Veilleur')
+  })
+
   it('formatVisibilityConditionsSummary renders atom text', () => {
     const block: VisibilityConditionsBlock = {
       combinator: 'AND',
