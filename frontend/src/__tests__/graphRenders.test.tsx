@@ -6,15 +6,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Profiler, type ReactElement } from 'react'
 import { act, cleanup, render, renderHook } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { ReactFlowProvider, type Node } from 'reactflow'
+import { GraphEditor } from '../components/graph/GraphEditor'
 import { GraphValidationPanel } from '../components/graph/GraphValidationPanel'
 import { NodeContextMenu } from '../components/graph/NodeContextMenu'
 import { useBatchOperations } from '../hooks/useBatchOperations'
+import * as dialogueLoader from '../hooks/useDialogueLoader'
 import { useGraphToolbar } from '../hooks/useGraphToolbar'
 import { useReactFlowHandlers } from '../hooks/useReactFlowHandlers'
 import { useGraphStore } from '../store/graphStore'
 
+const { editorRenders } = vi.hoisted(() => ({ editorRenders: vi.fn() }))
+
 vi.mock('../api/graph', () => ({ validateGraph: vi.fn() }))
+vi.mock('../api/editJournal', () => ({ getEditJournal: vi.fn(() => new Promise(() => {})) }))
+// Le canvas a ses propres abonnements ; l'annonceur, sans props, se rend une fois par rendu de l'éditeur.
+vi.mock('../components/graph/GraphCanvas', () => ({ GraphCanvas: () => null }))
+vi.mock('../components/graph/GraphHistoryAnnouncer', () => ({
+  GraphHistoryAnnouncer: () => {
+    editorRenders()
+    return null
+  },
+}))
 
 const reply = (id: string, line: string): Node => ({
   id,
@@ -53,7 +68,20 @@ function countRenders(element: ReactElement): { count: () => number } {
   return { count: () => renders }
 }
 
+const showGraphView = () => {}
+const queryClient = new QueryClient()
+
+/** L'éditeur dans une enveloppe qu'on peut redessiner, comme `SceneShell` à chaque frappe. */
+const editorInShell = () => (
+  <QueryClientProvider client={queryClient}>
+    <MemoryRouter>
+      <GraphEditor sceneView="script" onShowGraphView={showGraphView} />
+    </MemoryRouter>
+  </QueryClientProvider>
+)
+
 beforeEach(() => {
+  editorRenders.mockClear()
   useGraphStore.getState().resetGraph()
   useGraphStore.setState({
     nodes: [reply('START', 'Bonjour'), reply('n2', 'Bien')],
@@ -65,6 +93,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   useGraphStore.getState().resetGraph()
 })
 
@@ -106,5 +135,19 @@ describe('une frappe et son enregistrement ne redessinent pas', () => {
     const mounted = renders.count()
     typeAndSave('Bonsoir')
     expect(renders.count()).toBe(mounted)
+  })
+
+  it('l’éditeur masqué derrière le Script, même quand son enveloppe se redessine', () => {
+    vi.spyOn(dialogueLoader, 'useDialogueLoader').mockReturnValue({
+      isLoadingDialogue: false,
+      activeDialogueFilename: 'forge.json',
+      hasActiveDialogue: true,
+    })
+    const { rerender } = render(editorInShell())
+    const mounted = editorRenders.mock.calls.length
+    expect(mounted).toBeGreaterThan(0)
+    typeAndSave('Bonsoir')
+    rerender(editorInShell())
+    expect(editorRenders).toHaveBeenCalledTimes(mounted)
   })
 })

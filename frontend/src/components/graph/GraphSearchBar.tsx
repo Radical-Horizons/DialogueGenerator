@@ -4,6 +4,7 @@
  * et permet de naviguer (Précédent/Suivant) via graphViewStore.focusNode().
  */
 import { useState, useCallback, useEffect, useRef } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { theme } from '../../theme'
@@ -21,7 +22,7 @@ export interface GraphSearchBarProps {
 export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
   const searchNodes = useGraphStore((s) => s.searchNodes)
   const setHighlightedNodes = useGraphStore((s) => s.setHighlightedNodes)
-  const getUniqueSpeakers = useGraphStore((s) => s.getUniqueSpeakers)
+  const speakers = useGraphStore(useShallow((s) => s.getUniqueSpeakers()))
 
   const [query, setQuery] = useState('')
   const [speaker, setSpeaker] = useState<string>('')
@@ -31,8 +32,6 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const currentIndexRef = useRef(0)
   currentIndexRef.current = currentIndex
-
-  const speakers = getUniqueSpeakers()
 
   const runSearch = useCallback(() => {
     const q = query.trim()
