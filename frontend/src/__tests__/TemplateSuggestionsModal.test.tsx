@@ -87,7 +87,7 @@ describe('TemplateSuggestionsModal', () => {
       />,
     )
     expect(await screen.findByTestId('suggestion-source')).toHaveTextContent('Partagé')
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(onClose).toHaveBeenCalled()
   })
 })

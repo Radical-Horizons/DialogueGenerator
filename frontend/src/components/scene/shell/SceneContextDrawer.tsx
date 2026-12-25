@@ -33,7 +33,7 @@ import { SceneContextSearch } from './SceneContextSearch'
 import { SceneContextSections, SectionBar } from './SceneContextSections'
 import { SceneContextTools, type ContextToolModal } from './SceneContextTools'
 import { SceneDrawerModal } from './SceneDrawerModal'
-import { useModalDrawer } from './useModalDrawer'
+import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import {
   CONTEXT_DRAWER_ID,
   CONTEXT_DRAWER_WIDTH,

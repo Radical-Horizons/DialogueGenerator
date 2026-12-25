@@ -9,6 +9,7 @@ import type {
 } from '../../api/batchValidation'
 import type { BatchValidationProgress } from '../../hooks/useBatchDialogueValidation'
 import { redesignBackdrop } from '../../theme/redesignTokens'
+import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 
 export interface BatchValidationModalProps {
   open: boolean
@@ -110,153 +111,156 @@ export function BatchValidationModal({
   if (!open) return null
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="batch-validation-title"
-      data-testid="batch-validation-modal"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1900,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-        backgroundColor: redesignBackdrop.a45,
-      }}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isValidating) onClose()
-      }}
-    >
+    <ModalFocusTrap onClose={isValidating ? undefined : onClose} initialFocus="panel">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="batch-validation-title"
+        tabIndex={-1}
+        data-testid="batch-validation-modal"
         style={{
-          width: 'min(720px, 100%)',
-          maxHeight: 'min(80vh, 820px)',
-          overflowY: 'auto',
-          padding: '1.1rem',
-          borderRadius: 8,
-          border: `1px solid ${theme.border.primary}`,
-          backgroundColor: theme.background.secondary,
-          color: theme.text.primary,
+          position: 'fixed',
+          inset: 0,
+          zIndex: 1900,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '1rem',
+          backgroundColor: redesignBackdrop.a45,
+        }}
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !isValidating) onClose()
         }}
       >
-        <h2 id="batch-validation-title" style={{ marginTop: 0, fontSize: '1.1rem' }}>
-          {isValidating
-            ? `Validation batch : ${progress?.current ?? 0}/${progress?.total ?? 0} dialogues`
-            : 'Rapport de validation batch'}
-        </h2>
+        <div
+          style={{
+            width: 'min(720px, 100%)',
+            maxHeight: 'min(80vh, 820px)',
+            overflowY: 'auto',
+            padding: '1.1rem',
+            borderRadius: 8,
+            border: `1px solid ${theme.border.primary}`,
+            backgroundColor: theme.background.secondary,
+            color: theme.text.primary,
+          }}
+        >
+          <h2 id="batch-validation-title" style={{ marginTop: 0, fontSize: '1.1rem' }}>
+            {isValidating
+              ? `Validation batch : ${progress?.current ?? 0}/${progress?.total ?? 0} dialogues`
+              : 'Rapport de validation batch'}
+          </h2>
 
-        {isValidating && (
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
-            <button type="button" style={actionStyle} onClick={onCancel}>
-              Interrompre
-            </button>
-          </div>
-        )}
-
-        {report && (
-          <>
-            <p style={{ color: theme.text.secondary, fontSize: remSize('small') }}>
-              {report.valid_count} valide(s) · {report.invalid_count} avec erreurs ·{' '}
-              {report.skipped_count} ignoré(s)
-              {report.cancelled ? ' · annulé' : ''}
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.75rem' }}>
-              <button
-                type="button"
-                style={actionStyle}
-                data-testid="batch-validation-export-json"
-                onClick={() =>
-                  downloadBlob(
-                    `batch-validation-${Date.now()}.json`,
-                    reportToJson(report),
-                    'application/json'
-                  )
-                }
-              >
-                Exporter JSON
-              </button>
-              <button
-                type="button"
-                style={actionStyle}
-                data-testid="batch-validation-export-csv"
-                onClick={() =>
-                  downloadBlob(
-                    `batch-validation-${Date.now()}.csv`,
-                    reportToCsv(report),
-                    'text/csv'
-                  )
-                }
-              >
-                Exporter CSV
+          {isValidating && (
+            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
+              <button type="button" style={actionStyle} onClick={onCancel}>
+                Interrompre
               </button>
             </div>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-              {report.items.map((item) => (
-                <li
-                  key={item.document_id}
-                  data-testid={`batch-validation-item-${item.document_id}`}
-                  style={{
-                    borderTop: `1px solid ${theme.border.primary}`,
-                    padding: '0.55rem 0',
-                  }}
-                >
-                  <button
-                    type="button"
-                    style={{
-                      ...actionStyle,
-                      border: 'none',
-                      background: 'transparent',
-                      color: theme.text.primary,
-                      padding: 0,
-                      textAlign: 'left',
-                      fontWeight: 600,
-                    }}
-                    onClick={() =>
-                      onOpenDialogue(item.document_id, firstErrorNodeId(item))
-                    }
-                  >
-                    {item.document_id} — {item.status}
-                  </button>
-                  {item.issues.length > 0 && (
-                    <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem' }}>
-                      {item.issues.slice(0, 8).map((issue, index) => (
-                        <li
-                          key={`${issue.type}-${index}`}
-                          style={{
-                            fontSize: remSize('small'),
-                            color:
-                              issue.severity === 'error'
-                                ? theme.state.error.color
-                                : theme.text.secondary,
-                          }}
-                        >
-                          [{issue.source}] {issue.message}
-                          {issue.node_id ? ` (${issue.node_id})` : ''}
-                        </li>
-                      ))}
-                      {item.issues.length > 8 && (
-                        <li style={{ fontSize: remSize('small'), color: theme.text.tertiary }}>
-                          +{item.issues.length - 8} autre(s)…
-                        </li>
-                      )}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+          )}
 
-        {!isValidating && (
-          <div style={{ marginTop: '1rem', textAlign: 'right' }}>
-            <button type="button" style={actionStyle} onClick={onClose}>
-              Fermer
-            </button>
-          </div>
-        )}
+          {report && (
+            <>
+              <p style={{ color: theme.text.secondary, fontSize: remSize('small') }}>
+                {report.valid_count} valide(s) · {report.invalid_count} avec erreurs ·{' '}
+                {report.skipped_count} ignoré(s)
+                {report.cancelled ? ' · annulé' : ''}
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.75rem' }}>
+                <button
+                  type="button"
+                  style={actionStyle}
+                  data-testid="batch-validation-export-json"
+                  onClick={() =>
+                    downloadBlob(
+                      `batch-validation-${Date.now()}.json`,
+                      reportToJson(report),
+                      'application/json'
+                    )
+                  }
+                >
+                  Exporter JSON
+                </button>
+                <button
+                  type="button"
+                  style={actionStyle}
+                  data-testid="batch-validation-export-csv"
+                  onClick={() =>
+                    downloadBlob(
+                      `batch-validation-${Date.now()}.csv`,
+                      reportToCsv(report),
+                      'text/csv'
+                    )
+                  }
+                >
+                  Exporter CSV
+                </button>
+              </div>
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                {report.items.map((item) => (
+                  <li
+                    key={item.document_id}
+                    data-testid={`batch-validation-item-${item.document_id}`}
+                    style={{
+                      borderTop: `1px solid ${theme.border.primary}`,
+                      padding: '0.55rem 0',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      style={{
+                        ...actionStyle,
+                        border: 'none',
+                        background: 'transparent',
+                        color: theme.text.primary,
+                        padding: 0,
+                        textAlign: 'left',
+                        fontWeight: 600,
+                      }}
+                      onClick={() =>
+                        onOpenDialogue(item.document_id, firstErrorNodeId(item))
+                      }
+                    >
+                      {item.document_id} — {item.status}
+                    </button>
+                    {item.issues.length > 0 && (
+                      <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.1rem' }}>
+                        {item.issues.slice(0, 8).map((issue, index) => (
+                          <li
+                            key={`${issue.type}-${index}`}
+                            style={{
+                              fontSize: remSize('small'),
+                              color:
+                                issue.severity === 'error'
+                                  ? theme.state.error.color
+                                  : theme.text.secondary,
+                            }}
+                          >
+                            [{issue.source}] {issue.message}
+                            {issue.node_id ? ` (${issue.node_id})` : ''}
+                          </li>
+                        ))}
+                        {item.issues.length > 8 && (
+                          <li style={{ fontSize: remSize('small'), color: theme.text.tertiary }}>
+                            +{item.issues.length - 8} autre(s)…
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {!isValidating && (
+            <div style={{ marginTop: '1rem', textAlign: 'right' }}>
+              <button type="button" style={actionStyle} onClick={onClose}>
+                Fermer
+              </button>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </ModalFocusTrap>
   )
 }

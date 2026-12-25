@@ -1,5 +1,5 @@
 /** Fenêtres des collections de l'Accueil des scènes : formulaire et confirmation de suppression. */
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { DialogueCollection } from '../../api/collections'
 import { theme } from '../../theme'
 import {
@@ -11,6 +11,7 @@ import {
 } from '../../theme/redesignTokens'
 import { remSize } from '../../theme/uiTypography'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { COLLECTION_ICON_PALETTE } from './collectionIconPalette'
 import { getErrorMessage } from '../../types/errors'
 
@@ -46,8 +47,6 @@ export interface CollectionFormDialogProps {
  * ferme ; le focus revient à l'élément qui l'a ouverte.
  */
 export function CollectionFormDialog({ mode, collection = null, onSubmit, onClose }: CollectionFormDialogProps) {
-  // Lu au premier rendu : à la validation, `autoFocus` a déjà mis le focus dans le formulaire.
-  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
   const [form, setForm] = useState<CollectionFormState>(() =>
     collection
       ? {
@@ -59,19 +58,6 @@ export function CollectionFormDialog({ mode, collection = null, onSubmit, onClos
   )
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      if (opener?.isConnected) opener.focus()
-    }
-  }, [opener])
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -98,128 +84,130 @@ export function CollectionFormDialog({ mode, collection = null, onSubmit, onClos
   }
 
   return (
-    <div
-      data-testid="collection-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label={mode === 'create' ? 'Nouvelle collection' : 'Modifier collection'}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: redesignBackdrop.a55,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-      }}
-      onClick={onClose}
-    >
-      <form
-        onClick={(event) => event.stopPropagation()}
-        onSubmit={(event) => {
-          void handleSubmit(event)
-        }}
+    <ModalFocusTrap onClose={onClose}>
+      <div
+        data-testid="collection-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={mode === 'create' ? 'Nouvelle collection' : 'Modifier collection'}
         style={{
-          width: 'min(22rem, 92vw)',
-          backgroundColor: theme.background.elevated,
-          border: `1px solid ${theme.border.secondary}`,
-          borderRadius: redesignRadius.frame,
-          padding: '1rem',
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: redesignBackdrop.a55,
           display: 'flex',
-          flexDirection: 'column',
-          gap: '0.65rem',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
         }}
+        onClick={onClose}
       >
-        <strong style={{ color: theme.text.primary }}>
-          {mode === 'create' ? 'Nouvelle collection' : 'Modifier la collection'}
-        </strong>
-        <label style={{ fontSize: remSize('small'), color: theme.text.secondary }}>
-          Nom
-          <input
-            data-testid="collection-form-name"
-            value={form.name}
-            onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-            required
-            maxLength={120}
-            autoFocus
-            style={{
-              display: 'block',
-              width: '100%',
-              marginTop: '0.25rem',
-              padding: '0.4rem',
-              boxSizing: 'border-box',
-              backgroundColor: theme.input.background,
-              color: theme.input.color,
-              border: `1px solid ${theme.input.border}`,
-              borderRadius: redesignRadius.control,
-            }}
-          />
-        </label>
-        <label style={{ fontSize: remSize('small'), color: theme.text.secondary }}>
-          Description (optionnel)
-          <textarea
-            data-testid="collection-form-description"
-            value={form.description}
-            onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-            rows={3}
-            maxLength={2000}
-            style={{
-              display: 'block',
-              width: '100%',
-              marginTop: '0.25rem',
-              padding: '0.4rem',
-              boxSizing: 'border-box',
-              backgroundColor: theme.input.background,
-              color: theme.input.color,
-              border: `1px solid ${theme.input.border}`,
-              borderRadius: redesignRadius.control,
-              resize: 'vertical',
-            }}
-          />
-        </label>
-        <CollectionIconPicker value={form.icon} onChange={(icon) => setForm((prev) => ({ ...prev, icon }))} />
-        {formError && (
-          <div
-            data-testid="collection-form-error"
-            role="alert"
-            style={{ color: theme.state.error.color, fontSize: remSize('small') }}
-          >
-            {formError}
+        <form
+          onClick={(event) => event.stopPropagation()}
+          onSubmit={(event) => {
+            void handleSubmit(event)
+          }}
+          style={{
+            width: 'min(22rem, 92vw)',
+            backgroundColor: theme.background.elevated,
+            border: `1px solid ${theme.border.secondary}`,
+            borderRadius: redesignRadius.frame,
+            padding: '1rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.65rem',
+          }}
+        >
+          <strong style={{ color: theme.text.primary }}>
+            {mode === 'create' ? 'Nouvelle collection' : 'Modifier la collection'}
+          </strong>
+          <label style={{ fontSize: remSize('small'), color: theme.text.secondary }}>
+            Nom
+            <input
+              data-testid="collection-form-name"
+              value={form.name}
+              onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+              required
+              maxLength={120}
+              autoFocus
+              style={{
+                display: 'block',
+                width: '100%',
+                marginTop: '0.25rem',
+                padding: '0.4rem',
+                boxSizing: 'border-box',
+                backgroundColor: theme.input.background,
+                color: theme.input.color,
+                border: `1px solid ${theme.input.border}`,
+                borderRadius: redesignRadius.control,
+              }}
+            />
+          </label>
+          <label style={{ fontSize: remSize('small'), color: theme.text.secondary }}>
+            Description (optionnel)
+            <textarea
+              data-testid="collection-form-description"
+              value={form.description}
+              onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+              rows={3}
+              maxLength={2000}
+              style={{
+                display: 'block',
+                width: '100%',
+                marginTop: '0.25rem',
+                padding: '0.4rem',
+                boxSizing: 'border-box',
+                backgroundColor: theme.input.background,
+                color: theme.input.color,
+                border: `1px solid ${theme.input.border}`,
+                borderRadius: redesignRadius.control,
+                resize: 'vertical',
+              }}
+            />
+          </label>
+          <CollectionIconPicker value={form.icon} onChange={(icon) => setForm((prev) => ({ ...prev, icon }))} />
+          {formError && (
+            <div
+              data-testid="collection-form-error"
+              role="alert"
+              style={{ color: theme.state.error.color, fontSize: remSize('small') }}
+            >
+              {formError}
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                padding: '0.35rem 0.7rem',
+                border: `1px solid ${theme.button.default.border}`,
+                borderRadius: redesignRadius.control,
+                background: 'transparent',
+                color: theme.text.secondary,
+                cursor: 'pointer',
+              }}
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              data-testid="collection-form-submit"
+              disabled={isSubmitting}
+              style={{
+                padding: '0.35rem 0.7rem',
+                border: 'none',
+                borderRadius: redesignRadius.control,
+                backgroundColor: theme.button.primary.background,
+                color: theme.button.primary.color,
+                cursor: isSubmitting ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {isSubmitting ? 'Enregistrement…' : 'Enregistrer'}
+            </button>
           </div>
-        )}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              padding: '0.35rem 0.7rem',
-              border: `1px solid ${theme.button.default.border}`,
-              borderRadius: redesignRadius.control,
-              background: 'transparent',
-              color: theme.text.secondary,
-              cursor: 'pointer',
-            }}
-          >
-            Annuler
-          </button>
-          <button
-            type="submit"
-            data-testid="collection-form-submit"
-            disabled={isSubmitting}
-            style={{
-              padding: '0.35rem 0.7rem',
-              border: 'none',
-              borderRadius: redesignRadius.control,
-              backgroundColor: theme.button.primary.background,
-              color: theme.button.primary.color,
-              cursor: isSubmitting ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {isSubmitting ? 'Enregistrement…' : 'Enregistrer'}
-          </button>
-        </div>
-      </form>
-    </div>
+        </form>
+      </div>
+    </ModalFocusTrap>
   )
 }
 
@@ -264,7 +252,6 @@ export function CollectionDeleteDialog({ collection, onConfirm, onClose }: Colle
       message={collection ? `Supprimer « ${collection.name} » ? Les dialogues ne seront pas effacés.` : ''}
       confirmLabel={isDeleting ? 'Suppression…' : 'Supprimer'}
       variant="danger"
-      closeOnEscape
       initialFocus="cancel"
       error={deleteError}
       errorTestId="collection-delete-error"

@@ -3,7 +3,7 @@
  * aperçu de l'export, rapport de validation, journal d'export, progression de l'export, schéma
  * d'un dialogue. Pilotées par `useDialogueBatchActions`.
  */
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
 import { theme } from '../../theme'
 import type { DialogueBatchActions } from '../../hooks/useDialogueBatchActions'
 import { SchemaValidationPanel } from '../graph/SchemaValidationPanel'
@@ -12,6 +12,7 @@ import { BatchValidationModal } from './BatchValidationModal'
 import { DownloadExportOptionsPanel } from './DownloadExportOptionsPanel'
 import { ExportLogsPanel } from './ExportLogsPanel'
 import { ExportPreviewModal } from './ExportPreviewModal'
+import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 export interface DialogueBatchDialogsProps {
@@ -50,46 +51,31 @@ function Overlay({
   contentStyle: CSSProperties
   children: ReactNode
 }) {
-  const contentRef = useRef<HTMLDivElement>(null)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
-
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    contentRef.current?.focus()
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      event.preventDefault()
-      onCloseRef.current()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      if (previous?.isConnected) previous.focus()
-    }
-  }, [])
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex,
-        backgroundColor: backdrop,
-        display: 'flex',
-        alignItems: align === 'center' ? 'center' : 'stretch',
-        justifyContent: align === 'center' ? 'center' : 'flex-end',
-        padding: align === 'center' ? '1rem' : undefined,
-      }}
-      onClick={onClose}
-    >
-      <div ref={contentRef} tabIndex={-1} style={{ ...contentStyle, outline: 'none' }} onClick={(e) => e.stopPropagation()}>
-        {children}
+    <ModalFocusTrap onClose={onClose} initialFocus="panel">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        style={{
+          outline: 'none',
+          position: 'fixed',
+          inset: 0,
+          zIndex,
+          backgroundColor: backdrop,
+          display: 'flex',
+          alignItems: align === 'center' ? 'center' : 'stretch',
+          justifyContent: align === 'center' ? 'center' : 'flex-end',
+          padding: align === 'center' ? '1rem' : undefined,
+        }}
+        onClick={onClose}
+      >
+        <div style={contentStyle} onClick={(e) => e.stopPropagation()}>
+          {children}
+        </div>
       </div>
-    </div>
+    </ModalFocusTrap>
   )
 }
 

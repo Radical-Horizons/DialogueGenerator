@@ -20,7 +20,7 @@ import {
 import { groupThousands, pad2 } from '../../../utils/scriptPath'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
 import { useLotPendingCount } from './useSceneLot'
-import { useModalDrawer } from '../shell/useModalDrawer'
+import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import { DRAWER_SHADOW, drawerLinkStyle, drawerSelectStyle, monoCaps } from '../shell/contextDrawerStyles'
 import {
   depthApplies,

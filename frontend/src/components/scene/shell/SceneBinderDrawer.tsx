@@ -6,7 +6,7 @@
  */
 import { useRef, type ReactNode, type RefObject } from 'react'
 import { redesignBackdrop, redesignHairline, redesignSurface } from '../../../theme/redesignTokens'
-import { useModalDrawer } from './useModalDrawer'
+import { useModalDrawer } from '../../../hooks/useModalDrawer'
 
 export interface SceneBinderDrawerProps {
   onClose: () => void

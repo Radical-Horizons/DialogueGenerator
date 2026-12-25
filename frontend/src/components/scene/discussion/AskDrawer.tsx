@@ -11,7 +11,7 @@ import type { AIConversationSource } from '../../../api/aiConversations'
 import { ASK_DEFAULT_MAX_MESSAGES, askMessageCount, useAskStore } from '../../../store/askStore'
 import { redesignAccent, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { monoCaps } from '../shell/contextDrawerStyles'
-import { useModalDrawer } from '../shell/useModalDrawer'
+import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import { ASK_DRAWER_ID, ASK_LABELS as A, extractsLabel, foundLabel, sourceHref } from './askLabels'
 import { DISCUSSION_LABELS as L, eurosEstimateLabel, tokensEstimateLabel } from './discussionLabels'
 import {
