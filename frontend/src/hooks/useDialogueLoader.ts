@@ -3,7 +3,8 @@
  * Extrait de GraphEditor pour isoler la logique de persistance du rendu.
  */
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
-import { useGraphStore } from '../store/graphStore'
+import { shallow } from 'zustand/shallow'
+import { useGraphStore, type GraphState } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as unityDialoguesAPI from '../api/unityDialogues'
@@ -84,6 +85,24 @@ function shouldFallbackToUnityRaw(error: unknown): boolean {
   return isNotFoundError(error) || isMissingChoiceIdError(error)
 }
 
+/** Ce qui arme ou retient l'autosave ; un `set()` qui n'y touche pas ne repousse pas l'envoi. */
+function autosaveInputs(s: GraphState) {
+  return {
+    documentId: s.documentId,
+    filename: s.dialogueMetadata.filename,
+    nodeCount: s.nodes.length,
+    clientSeq: s.clientSeq,
+    hasUnsavedChanges: s.hasUnsavedChanges,
+    sceneDirty: s.sceneDirty,
+    titleDirty: s.titleDirty,
+    flagsDirty: s.flagsDirty,
+    isDeletingDocument: s.isDeletingDocument,
+    isLoading: s.isLoading,
+    isSaving: s.isSaving,
+    isGenerating: s.isGenerating,
+  }
+}
+
 /** Lecture du fichier brut : le graphe quitté reste « en chargement », aucune arrivée ne s'y pose. */
 async function readRawDialogue(filename: string) {
   const loadSeq = useGraphStore.getState().activeLoadSeq
@@ -96,14 +115,11 @@ async function readRawDialogue(filename: string) {
   }
 }
 
-async function tryLoadCanonicalDocuments(
-  docIdsToTry: string[],
-  loadDialogueByDocumentId: (documentId: string) => Promise<void>,
-): Promise<{ loaded: boolean; missingChoiceId: boolean }> {
+async function tryLoadCanonicalDocuments(docIdsToTry: string[]): Promise<{ loaded: boolean; missingChoiceId: boolean }> {
   let missingChoiceId = false
   for (const documentId of docIdsToTry) {
     try {
-      await loadDialogueByDocumentId(documentId)
+      await useGraphStore.getState().loadDialogueByDocumentId(documentId)
       return { loaded: true, missingChoiceId: false }
     } catch (error) {
       if (isMissingChoiceIdError(error)) {
@@ -147,33 +163,15 @@ export function useDialogueLoader(
   const saveRetryBlockedUntilRef = useRef<number>(0)
   /** Échec non passager : pas de relance avant une nouvelle modification de ce dialogue. */
   const failedSaveRef = useRef<{ documentId: string; clientSeq: number } | null>(null)
-  const [autosaveRetryTick, setAutosaveRetryTick] = useState(0)
+  /** Réévalue l'autosave du montage courant ; nul une fois démonté, plus rien ne s'arme alors. */
+  const rearmAutosaveRef = useRef<(() => void) | null>(null)
 
-  const {
-    nodes,
-    clientSeq,
-    dialogueMetadata,
-    loadDialogueByDocumentId,
-    loadDialogueFromRawJson,
-    saveDialogue,
-    validateGraph,
-    hasUnsavedChanges,
-    sceneDirty,
-    titleDirty,
-    flagsDirty,
-    isDeletingDocument,
-    documentId,
-    isLoading: isGraphLoading,
-    isSaving: isGraphSaving,
-    isGenerating,
-    resetGraph,
-    incrementLoadSeq,
-  } = useGraphStore()
-
-  const resetGraphAndTemplateSession = useCallback(() => {
-    resetGraph()
-    useTemplateSessionStore.getState().clearTemplateSession()
-  }, [resetGraph])
+  // `||` et non `??` : un nom de fichier vide passe à l'id du document.
+  const activeDialogueFilename = useGraphStore(
+    (s) => s.dialogueMetadata.filename?.trim() || s.documentId?.trim() || null,
+  )
+  const hasNodes = useGraphStore((s) => s.nodes.length > 0)
+  const hasActiveDialogue = !!activeDialogueFilename || hasNodes
 
   const notifySaveOutcome = useCallback(
     (response: SaveGraphResponse | undefined) => {
@@ -245,10 +243,6 @@ export function useDialogueLoader(
     [],
   )
 
-  // `||` et non `??` : un nom de fichier vide passe à l'id du document.
-  const activeDialogueFilename = dialogueMetadata.filename?.trim() || documentId?.trim() || null
-  const hasActiveDialogue = !!activeDialogueFilename || nodes.length > 0
-
   useEffect(() => {
     activeDialogueFilenameRef.current = activeDialogueFilename
   }, [activeDialogueFilename])
@@ -261,10 +255,11 @@ export function useDialogueLoader(
     const state = useGraphStore.getState()
     const loaded = state.dialogueMetadata?.filename ?? state.documentId ?? null
     if (loaded && normalizeDialogueFilenameKey(loaded) === normalizeDialogueFilenameKey(dialogueDeleted)) {
-      resetGraphAndTemplateSession()
+      state.resetGraph()
+      useTemplateSessionStore.getState().clearTemplateSession()
       eventsRef.current.onActiveDialogueDeleted?.()
     }
-  }, [dialogueDeleted, resetGraphAndTemplateSession])
+  }, [dialogueDeleted])
 
   useEffect(() => {
     // Ni sauvegarde manuelle ni avertissement (principe produit) : en quittant la page,
@@ -273,7 +268,7 @@ export function useDialogueLoader(
     const persistWithKeepalive = () => {
       const state = useGraphStore.getState()
       if (state.hasUnsavedChanges && !state.isLoading && !state.isGenerating) {
-        void saveDialogue({ keepalive: true }).catch((error) => {
+        void state.saveDialogue({ keepalive: true }).catch((error) => {
           console.error('Sauvegarde automatique de cycle de vie:', error)
         })
       }
@@ -287,7 +282,7 @@ export function useDialogueLoader(
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('pagehide', persistWithKeepalive)
     }
-  }, [saveDialogue])
+  }, [])
 
   useEffect(() => {
     if (!routeTarget) return
@@ -300,7 +295,7 @@ export function useDialogueLoader(
 
     const finalizeLoad = async (loadSeq: number) => {
       try {
-        await validateGraph()
+        await useGraphStore.getState().validateGraph()
       } catch (err) {
         console.error('Erreur lors de la validation automatique au chargement:', err)
       }
@@ -328,16 +323,13 @@ export function useDialogueLoader(
         if (displayed) useGraphViewStore.getState().requestRouteDialogueRevert(displayed)
         return
       }
-      const loadSeq = incrementLoadSeq()
+      const loadSeq = useGraphStore.getState().incrementLoadSeq()
 
       try {
         const docIdsToTry = /\.json$/i.test(routeTarget.decodedDialogueId)
           ? [routeTarget.normalizedDialogueId, routeTarget.decodedDialogueId]
           : [routeTarget.normalizedDialogueId, `${routeTarget.normalizedDialogueId}.json`]
-        const { loaded, missingChoiceId } = await tryLoadCanonicalDocuments(
-          docIdsToTry,
-          loadDialogueByDocumentId,
-        )
+        const { loaded, missingChoiceId } = await tryLoadCanonicalDocuments(docIdsToTry)
 
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
           setIsLoadingDialogue(false)
@@ -356,7 +348,7 @@ export function useDialogueLoader(
           }
 
           const stem = filename.replace(/\.json$/i, '') || filename
-          await loadDialogueFromRawJson(response.json_content, stem)
+          await useGraphStore.getState().loadDialogueFromRawJson(response.json_content, stem)
         }
 
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
@@ -379,44 +371,45 @@ export function useDialogueLoader(
     }
 
     void loadFromRoute()
-  }, [
-    routeTarget,
-    loadDialogueByDocumentId,
-    loadDialogueFromRawJson,
-    saveBeforeLeaving,
-    validateGraph,
-    toast,
-    incrementLoadSeq,
-  ])
+  }, [routeTarget, saveBeforeLeaving, toast])
 
-  // Auto-save backend : micro-batch 50 ms (ADR-006, très fréquent pour ne pas perdre d’éditions au changement d’onglet)
+  // Micro-batch de 50 ms (ADR-006), très fréquent pour ne pas perdre d’éditions au changement
+  // d’onglet. Abonné au store hors du rendu : `clientSeq` change à chaque frappe.
   useEffect(() => {
-    const storeFilename = dialogueMetadata.filename || documentId || null
-    if (
-      !storeFilename ||
-      !hasUnsavedChanges ||
-      // Un graphe vide ne s'écrit pas, sauf si la fiche, le titre ou les flags ont changé.
-      (nodes.length === 0 && !sceneDirty && !titleDirty && !flagsDirty) ||
-      isDeletingDocument ||
-      isGraphLoading ||
-      isGraphSaving ||
-      isLoadingDialogue ||
-      isGenerating
-    ) {
-      return
-    }
-    const failedSave = failedSaveRef.current
-    if (failedSave && failedSave.documentId === storeFilename && failedSave.clientSeq === clientSeq) {
-      return
-    }
-    const blockedForMs = saveRetryBlockedUntilRef.current - Date.now()
-    if (blockedForMs > 0) {
-      const retryId = setTimeout(() => setAutosaveRetryTick((tick) => tick + 1), blockedForMs)
-      return () => clearTimeout(retryId)
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const handleSaveError = (err: unknown) => {
+      if (isDeletedDocumentError(err)) {
+        toast(DELETED_DIALOGUE_MESSAGE, 'error')
+        return
+      }
+      // Hors ligne, l'indicateur dit déjà « MODIFICATIONS GARDÉES » : un toast d'erreur le contredirait.
+      if (isNetworkSaveError(err)) return
+      const errorMessage = getErrorMessage(err)
+      const isNetworkError =
+        errorMessage.includes('connexion au serveur') ||
+        errorMessage.includes('connecter au serveur')
+      const now = Date.now()
+      const shouldShowToast =
+        !isNetworkError ||
+        !lastNetworkErrorRef.current ||
+        lastNetworkErrorRef.current.message !== errorMessage ||
+        now - lastNetworkErrorRef.current.timestamp > 10000
+      if (!shouldShowToast) return
+      toast(
+        isNetworkError
+          ? 'Sauvegarde automatique suspendue (serveur inaccessible)'
+          : `Sauvegarde automatique échouée: ${errorMessage}`,
+        'error',
+        isNetworkError ? 5000 : undefined,
+      )
+      if (isNetworkError) {
+        lastNetworkErrorRef.current = { message: errorMessage, timestamp: now }
+      }
     }
 
-    const timeoutId = setTimeout(() => {
-      const attemptedSeq = useGraphStore.getState().clientSeq
+    const send = (storeFilename: string) => {
+      const { clientSeq: attemptedSeq, saveDialogue } = useGraphStore.getState()
       saveDialogue().then((response) => {
         failedSaveRef.current = null
         notifySaveOutcome(response)
@@ -427,54 +420,47 @@ export function useDialogueLoader(
         } else {
           failedSaveRef.current = { documentId: storeFilename, clientSeq: attemptedSeq }
         }
-        setAutosaveRetryTick((tick) => tick + 1)
-        if (isDeletedDocumentError(err)) {
-          toast(DELETED_DIALOGUE_MESSAGE, 'error')
-          return
-        }
-        // Hors ligne, l'indicateur dit déjà « MODIFICATIONS GARDÉES » : un toast d'erreur le contredirait.
-        if (isNetworkSaveError(err)) return
-        const errorMessage = getErrorMessage(err)
-        const isNetworkError =
-          errorMessage.includes('connexion au serveur') ||
-          errorMessage.includes('connecter au serveur')
-        const now = Date.now()
-        const shouldShowToast =
-          !isNetworkError ||
-          !lastNetworkErrorRef.current ||
-          lastNetworkErrorRef.current.message !== errorMessage ||
-          now - lastNetworkErrorRef.current.timestamp > 10000
-        if (shouldShowToast) {
-          const displayMessage = isNetworkError
-            ? 'Sauvegarde automatique suspendue (serveur inaccessible)'
-            : `Sauvegarde automatique échouée: ${errorMessage}`
-          toast(displayMessage, 'error', isNetworkError ? 5000 : undefined)
-          if (isNetworkError) {
-            lastNetworkErrorRef.current = { message: errorMessage, timestamp: now }
-          }
-        }
+        rearmAutosaveRef.current?.()
+        handleSaveError(err)
       })
-    }, 50)
-    return () => clearTimeout(timeoutId)
-  }, [
-    documentId,
-    dialogueMetadata.filename,
-    hasUnsavedChanges,
-    isGraphLoading,
-    isGraphSaving,
-    isLoadingDialogue,
-    isGenerating,
-    nodes.length,
-    sceneDirty,
-    titleDirty,
-    flagsDirty,
-    isDeletingDocument,
-    clientSeq,
-    autosaveRetryTick,
-    saveDialogue,
-    notifySaveOutcome,
-    toast,
-  ])
+    }
+
+    const arm = () => {
+      clearTimeout(timer)
+      const s = useGraphStore.getState()
+      const storeFilename = s.dialogueMetadata.filename || s.documentId || null
+      if (
+        !storeFilename ||
+        !s.hasUnsavedChanges ||
+        // Un graphe vide ne s'écrit pas, sauf si la fiche, le titre ou les flags ont changé.
+        (s.nodes.length === 0 && !s.sceneDirty && !s.titleDirty && !s.flagsDirty) ||
+        s.isDeletingDocument ||
+        s.isLoading ||
+        s.isSaving ||
+        isLoadingDialogue ||
+        s.isGenerating
+      ) {
+        return
+      }
+      const failedSave = failedSaveRef.current
+      if (failedSave && failedSave.documentId === storeFilename && failedSave.clientSeq === s.clientSeq) {
+        return
+      }
+      const blockedForMs = saveRetryBlockedUntilRef.current - Date.now()
+      timer = blockedForMs > 0 ? setTimeout(arm, blockedForMs) : setTimeout(() => send(storeFilename), 50)
+    }
+
+    rearmAutosaveRef.current = arm
+    arm()
+    const unsubscribe = useGraphStore.subscribe((state, previous) => {
+      if (!shallow(autosaveInputs(state), autosaveInputs(previous))) arm()
+    })
+    return () => {
+      unsubscribe()
+      clearTimeout(timer)
+      rearmAutosaveRef.current = null
+    }
+  }, [isLoadingDialogue, notifySaveOutcome, toast])
 
   const handleSave = useCallback(async () => {
     if (!activeDialogueFilename) {
@@ -507,7 +493,7 @@ export function useDialogueLoader(
 
     try {
       setIsLoadingDialogue(true)
-      const saveResponse = await saveDialogue()
+      const saveResponse = await useGraphStore.getState().saveDialogue()
       notifySaveOutcome(saveResponse)
       const state = useGraphStore.getState()
       const errors = state.validationErrors.filter((e) => e.severity === 'error')
@@ -536,7 +522,7 @@ export function useDialogueLoader(
     } finally {
       setIsLoadingDialogue(false)
     }
-  }, [activeDialogueFilename, saveDialogue, notifySaveOutcome, toast])
+  }, [activeDialogueFilename, notifySaveOutcome, toast])
 
   const saveRequested = useGraphViewStore((s) => s.saveRequested)
   useEffect(() => {

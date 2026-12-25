@@ -13,7 +13,6 @@ import { GraphEditor } from '../components/graph/GraphEditor'
 import { GraphValidationPanel } from '../components/graph/GraphValidationPanel'
 import { NodeContextMenu } from '../components/graph/NodeContextMenu'
 import { useBatchOperations } from '../hooks/useBatchOperations'
-import * as dialogueLoader from '../hooks/useDialogueLoader'
 import { useGraphToolbar } from '../hooks/useGraphToolbar'
 import { useReactFlowHandlers } from '../hooks/useReactFlowHandlers'
 import { useGraphStore } from '../store/graphStore'
@@ -93,7 +92,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  vi.restoreAllMocks()
   useGraphStore.getState().resetGraph()
 })
 
@@ -138,11 +136,6 @@ describe('une frappe et son enregistrement ne redessinent pas', () => {
   })
 
   it('l’éditeur masqué derrière le Script, même quand son enveloppe se redessine', () => {
-    vi.spyOn(dialogueLoader, 'useDialogueLoader').mockReturnValue({
-      isLoadingDialogue: false,
-      activeDialogueFilename: 'forge.json',
-      hasActiveDialogue: true,
-    })
     const { rerender } = render(editorInShell())
     const mounted = editorRenders.mock.calls.length
     expect(mounted).toBeGreaterThan(0)
