@@ -295,12 +295,11 @@ test.describe('Vue Jouer (story 20.24)', () => {
     await expect(page.getByTestId('scene-context-count')).toBeVisible({ timeout: E2E_MS.graphLoad })
     const before = await readDocument(request, id)
 
-    // P depuis le Script (hors champ) : la vue Jouer, sans surimpression.
+    // P depuis le Script (hors champ) : la vue Jouer.
     await page.getByTestId('scene-status-bar').click({ position: { x: 2, y: 2 } })
     await page.keyboard.press('p')
     await expect(page).toHaveURL(/vue=jouer/)
     await expect(page.getByTestId('play-view')).toBeVisible()
-    await expect(page.getByTestId('scenario-playthrough-overlay')).toHaveCount(0)
 
     // « Jouer » de la barre du graphe, puis « Preview scénario » de Qualités ▾.
     await page.keyboard.press('Alt+2')

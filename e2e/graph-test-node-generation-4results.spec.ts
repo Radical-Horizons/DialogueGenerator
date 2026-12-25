@@ -139,7 +139,6 @@ test.describe('Génération des issues d’un test - 4 résultats connectés (UI
       expect(req).toMatchObject({ parent_node_id: 'START', target_choice_index: 0 })
       expect(String(req.user_instructions)).toContain('Chaque issue tourne court.')
     }
-    await expect(page.getByTestId('ai-generation-outcomes')).toHaveCount(0)
 
     // Après génération, la vue se pose sur un seul nœud et `onlyRenderVisibleElements` ne rend que
     // les cartes visibles ; un ajustement demandé par le store renonce (graph_editor.md) : on passe
@@ -243,7 +242,6 @@ test.describe('Génération des issues d’un test - 4 résultats connectés (UI
     await start.getByRole('button', { name: 'Écrire l’issue Échec de la réponse 01' }).click()
     const slot = start.getByTestId('card-write-slot')
     await expect(slot).toContainText('ÉCHEC · RÉP. 01', { timeout: E2E_MS.ui })
-    await expect(page.getByTestId('ai-generation-outcomes')).toHaveCount(0)
     await slot.getByTestId('write-slot-instructions').fill('Il échoue de peu.')
     await slot.getByTestId('write-slot-instructions').press('Control+Enter')
 

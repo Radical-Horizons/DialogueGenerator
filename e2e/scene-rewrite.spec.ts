@@ -101,7 +101,7 @@ test.describe('Réécrire une sélection', () => {
 
     const card = page.getByRole('dialog', { name: 'Réécrire la sélection' })
     await expect(card).toBeVisible({ timeout: E2E_MS.ui })
-    await expect(page.getByTestId('command-palette')).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: 'Chercher, aller à, demander' })).toHaveCount(0)
     await expect(field).toHaveCount(0)
     await expect(script.locator('[data-rewrite="range"]')).toHaveText(SPAN)
     await expect(card.getByTestId('rewrite-estimate')).toContainText('TOKENS')

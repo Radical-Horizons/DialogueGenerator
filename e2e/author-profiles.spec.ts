@@ -111,7 +111,6 @@ test.describe('Profils d’auteur (story 20.27 lot B)', () => {
       await expect(row).toBeVisible({ timeout: E2E_MS.ui })
       await row.getByTestId('template-item-edit-btn').click()
       await expect(page.getByTestId('template-editor-modal')).toBeVisible({ timeout: E2E_MS.short })
-      await expect(page.getByTestId('template-editor-replace-snapshot-btn')).toHaveCount(0)
 
       await page.getByTestId('template-edit-name').fill(renamed)
       await expect(page.getByTestId('template-editor-save-state')).toHaveText(/ENREGISTRÉ · \d{2}:\d{2}/, {
