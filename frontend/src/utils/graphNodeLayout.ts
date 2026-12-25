@@ -9,24 +9,15 @@ import { parseDialogueLine, visibleDialogueBlocks } from './dialogueLineBlocks'
 /** Largeur d'une réplique dans cette géométrie. */
 export const GRAPH_DIALOGUE_NODE_WIDTH = 280
 
-/** Largeur d'une barre de test. */
-export const GRAPH_TEST_NODE_WIDTH = 200
+const TEST_BAR_WIDTH = 200
 
 /**
  * Marge horizontale entre boîtes de nœuds frères pour laisser de la place aux sous-graphes.
  */
 export const GRAPH_SIBLING_GAP_X = 64
 
-/** Pas entre colonnes pour des barres de test frères (largeur barre + marge). */
-export const GRAPH_TEST_NODE_COLUMN_STEP = GRAPH_TEST_NODE_WIDTH + GRAPH_SIBLING_GAP_X
-
-/**
- * Pas entre colonnes pour des enfants de type dialogue (largeur carte + marge).
- */
-export const GRAPH_SIBLING_COLUMN_STEP = GRAPH_DIALOGUE_NODE_WIDTH + GRAPH_SIBLING_GAP_X
-
-/** Décalage vertical standard parent → enfant (dialogue ou barre de test). */
-export const GRAPH_OFFSET_PARENT_TO_CHILD_Y = 140
+/** Décalage vertical minimal entre une réplique et ses barres de test. */
+const TEST_BAR_MIN_OFFSET_Y = 140
 /** Marge verticale minimale sous la boîte parent pour éviter les recouvrements. */
 export const GRAPH_PARENT_TO_CHILD_CLEARANCE_Y = 60
 
@@ -66,44 +57,20 @@ export function dialogueNodeHeight(node: Node): number {
 }
 
 /**
- * Calcule l'abscisse (top-left) d'un nœud enfant centré sous le parent, avec frères espacés.
- *
- * @param params.parentX - Abscisse du coin supérieur gauche du parent.
- * @param params.parentWidth - Largeur du parent.
- * @param params.childWidth - Largeur de l'enfant à placer.
- * @param params.siblingIndex - Index du frère dans la rangée (0 … siblingCount - 1).
- * @param params.siblingCount - Nombre de frères sur la même rangée.
- * @param params.columnStep - Pas horizontal optionnel (défaut : GRAPH_SIBLING_COLUMN_STEP).
- * @returns Abscisse du coin supérieur gauche de l'enfant.
+ * Place (coin haut gauche) d'une barre de test sous sa réplique : rangée centrée sur la réplique,
+ * sous sa hauteur mesurée ou estimée pour ne jamais la recouvrir.
  */
-export function childNodeTopLeftX(params: {
-  parentX: number
-  parentWidth: number
-  childWidth: number
-  siblingIndex: number
-  siblingCount: number
-  columnStep?: number
-}): number {
-  const step = params.columnStep ?? GRAPH_SIBLING_COLUMN_STEP
-  const parentCenter = params.parentX + params.parentWidth / 2
-  const offset =
-    params.siblingCount <= 1
-      ? 0
-      : (params.siblingIndex - (params.siblingCount - 1) / 2) * step
-  return parentCenter - params.childWidth / 2 + offset
-}
-
-/**
- * Calcule l'ordonnée (top-left) d'un enfant sous le parent en tenant compte
- * de la hauteur réelle/estimée du parent pour éviter les recouvrements verticaux.
- */
-export function childNodeTopLeftY(params: {
-  parentY: number
-  parentHeight: number
-  minimumOffset?: number
-  clearanceY?: number
-}): number {
-  const minimumOffset = params.minimumOffset ?? GRAPH_OFFSET_PARENT_TO_CHILD_Y
-  const clearanceY = params.clearanceY ?? GRAPH_PARENT_TO_CHILD_CLEARANCE_Y
-  return params.parentY + Math.max(minimumOffset, params.parentHeight + clearanceY)
+export function testBarPosition(
+  dialogueNode: Node,
+  siblingIndex: number,
+  siblingCount: number,
+): { x: number; y: number } {
+  const { x, y } = dialogueNode.position
+  const offset = (siblingIndex - (siblingCount - 1) / 2) * (TEST_BAR_WIDTH + GRAPH_SIBLING_GAP_X)
+  return {
+    x: x + (GRAPH_DIALOGUE_NODE_WIDTH - TEST_BAR_WIDTH) / 2 + offset,
+    y:
+      y +
+      Math.max(TEST_BAR_MIN_OFFSET_Y, dialogueNodeHeight(dialogueNode) + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y),
+  }
 }

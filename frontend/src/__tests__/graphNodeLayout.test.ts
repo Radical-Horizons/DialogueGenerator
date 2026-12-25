@@ -1,72 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import type { Node } from 'reactflow'
 import {
-  childNodeTopLeftX,
   dialogueNodeHeight,
   GRAPH_DIALOGUE_NODE_WIDTH,
-  GRAPH_SIBLING_COLUMN_STEP,
-  GRAPH_TEST_NODE_COLUMN_STEP,
-  GRAPH_TEST_NODE_WIDTH,
+  GRAPH_PARENT_TO_CHILD_CLEARANCE_Y,
+  testBarPosition,
 } from '../utils/graphNodeLayout'
 
-describe('graphNodeLayout', () => {
-  it('centre un enfant unique sous le parent (même largeur)', () => {
-    const x = childNodeTopLeftX({
-      parentX: 100,
-      parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-      childWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-      siblingIndex: 0,
-      siblingCount: 1,
-    })
-    expect(x).toBe(100)
+describe('testBarPosition', () => {
+  const reply = (height?: number): Node => ({
+    id: 'n',
+    type: 'dialogueNode',
+    position: { x: 120, y: 50 },
+    data: { id: 'n', line: 'Bonjour.' },
+    ...(height ? { height } : {}),
+  })
+  const center = 120 + GRAPH_DIALOGUE_NODE_WIDTH / 2
+
+  it('centre la barre d’une réponse testée unique sous sa réplique', () => {
+    expect(testBarPosition(reply(), 0, 1).x + 100).toBe(center)
   })
 
-  it('répartit deux frères avec un pas >= largeur dialogue + marge', () => {
-    const x0 = childNodeTopLeftX({
-      parentX: 0,
-      parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-      childWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-      siblingIndex: 0,
-      siblingCount: 2,
-    })
-    const x1 = childNodeTopLeftX({
-      parentX: 0,
-      parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-      childWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-      siblingIndex: 1,
-      siblingCount: 2,
-    })
-    expect(x1 - x0).toBe(GRAPH_SIBLING_COLUMN_STEP)
+  it('centre une rangée de cinq barres sans qu’elles se touchent', () => {
+    const xs = [0, 1, 2, 3, 4].map((rank) => testBarPosition(reply(), rank, 5).x)
+    expect((xs[0] + xs[4]) / 2 + 100).toBe(center)
+    expect(xs[1] - xs[0]).toBeGreaterThan(200)
   })
 
-  it('centre un TestNode (200px) sous un dialogue (280px)', () => {
-    const x = childNodeTopLeftX({
-      parentX: 0,
-      parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-      childWidth: GRAPH_TEST_NODE_WIDTH,
-      siblingIndex: 0,
-      siblingCount: 1,
-    })
-    const parentCenter = GRAPH_DIALOGUE_NODE_WIDTH / 2
-    expect(x + GRAPH_TEST_NODE_WIDTH / 2).toBeCloseTo(parentCenter, 5)
-  })
-
-  it('centre une rangée de barres de test avec le pas compact', () => {
-    const parentX = 120
-    const parentCenter = parentX + GRAPH_DIALOGUE_NODE_WIDTH / 2
-    const xs = [0, 1, 2, 3, 4].map((siblingIndex) =>
-      childNodeTopLeftX({
-        parentX,
-        parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-        childWidth: GRAPH_TEST_NODE_WIDTH,
-        siblingIndex,
-        siblingCount: 5,
-        columnStep: GRAPH_TEST_NODE_COLUMN_STEP,
-      }),
-    )
-    const centers = xs.map((x) => x + GRAPH_TEST_NODE_WIDTH / 2)
-    expect((centers[0] + centers[4]) / 2).toBeCloseTo(parentCenter, 5)
-    expect(xs[1] - xs[0]).toBe(GRAPH_TEST_NODE_COLUMN_STEP)
+  it('descend sous une réplique haute plutôt que de la recouvrir', () => {
+    expect(testBarPosition(reply(600), 0, 1).y).toBe(50 + 600 + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y)
   })
 })
 

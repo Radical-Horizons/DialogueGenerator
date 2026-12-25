@@ -12,14 +12,7 @@ import {
 } from './graphEdgeBuilders'
 import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { choiceHasNonemptyTest } from './graphChoiceLabels'
-import {
-  childNodeTopLeftX,
-  childNodeTopLeftY,
-  dialogueNodeHeight,
-  GRAPH_DIALOGUE_NODE_WIDTH,
-  GRAPH_TEST_NODE_COLUMN_STEP,
-  GRAPH_TEST_NODE_WIDTH,
-} from './graphNodeLayout'
+import { testBarPosition } from './graphNodeLayout'
 import { stableChoiceId } from './stableChoiceId'
 
 /** Résout l’identité stable d’un choix (choiceId ou fallback index). */
@@ -149,20 +142,7 @@ export function documentToGraph(
           typeof storedTestPosition.x === 'number' &&
           typeof storedTestPosition.y === 'number'
             ? { x: storedTestPosition.x, y: storedTestPosition.y }
-            : {
-                x: childNodeTopLeftX({
-                  parentX: position.x,
-                  parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-                  childWidth: GRAPH_TEST_NODE_WIDTH,
-                  siblingIndex: rank >= 0 ? rank : 0,
-                  siblingCount: Math.max(testedChoiceIndices.length, 1),
-                  columnStep: GRAPH_TEST_NODE_COLUMN_STEP,
-                }),
-                y: childNodeTopLeftY({
-                  parentY: position.y,
-                  parentHeight: dialogueNodeHeight(dialogueNode),
-                }),
-              }
+            : testBarPosition(dialogueNode, Math.max(rank, 0), Math.max(testedChoiceIndices.length, 1))
         nodes.push({
           id: testNodeId,
           type: 'testNode',

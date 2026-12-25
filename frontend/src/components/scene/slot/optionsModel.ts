@@ -1,8 +1,7 @@
 /**
  * Options d'une réplique générée (story 20.11 lot C) : libellés, raison d'une Variante éteinte,
- * job de variante du dialogue ouvert, projection pour la comparaison côte à côte.
+ * job de variante du dialogue ouvert, diagnostic pour la comparaison côte à côte.
  */
-import type { GenerationOptionSlot } from '../../../store/generationOptionsStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import {
@@ -14,7 +13,7 @@ import {
   type ReplyOptions,
   type WriteSlotGeneration,
 } from '../../../store/writeSlotStore'
-import type { GenerateUnityDialogueResponse } from '../../../types/api'
+import { computeOptionDiagnostics, type OptionDiagnostics } from '../../../utils/generationOptionDiagnostics'
 
 export const OPTIONS_LEGEND = 'TEXTE GÉNÉRÉ — S’ÉCLAIRCIT DÈS LA PREMIÈRE RETOUCHE'
 export const MAX_OPTIONS_REASON = `${MAX_REPLY_OPTIONS} OPTIONS AU PLUS — RÉESSAYER REMPLACE L’OPTION AFFICHÉE`
@@ -39,15 +38,7 @@ export function variantBlockedReason(
   return null
 }
 
-/** Une option, sous la forme que lit la comparaison (JSON Unity d'un seul nœud). */
-export function optionSlotOf(index: number, content: ReplyContent, speaker: string): GenerationOptionSlot {
-  const node = { speaker, line: content.line, choices: content.choices }
-  return {
-    index,
-    jobId: null,
-    status: 'completed',
-    error: null,
-    result: { json_content: JSON.stringify([node]), title: content.title } as GenerateUnityDialogueResponse,
-  }
+export function optionDiagnosticsOf(content: Omit<ReplyContent, 'title'>, speaker: string): OptionDiagnostics {
+  return computeOptionDiagnostics(JSON.stringify([{ speaker, line: content.line, choices: content.choices }]))
 }
 

@@ -17,14 +17,7 @@ import {
   buildTestResultEdge,
   TEST_RESULT_EDGE_CONFIG,
 } from './graphEdgeBuilders'
-import {
-  childNodeTopLeftX,
-  childNodeTopLeftY,
-  dialogueNodeHeight,
-  GRAPH_DIALOGUE_NODE_WIDTH,
-  GRAPH_TEST_NODE_COLUMN_STEP,
-  GRAPH_TEST_NODE_WIDTH,
-} from './graphNodeLayout'
+import { testBarPosition } from './graphNodeLayout'
 import { pickTestConnectionField } from './graphConnectionFields'
 
 /**
@@ -175,7 +168,6 @@ export function repositionTestNodesUnderDialogue(
   }
 
   const siblingCount = testedIndices.length
-  const parentHeight = dialogueNodeHeight(dialogueNode)
 
   testedIndices.forEach((choiceIndex, rank) => {
     const testBarId = `test-node-${dialogueNode.id}-choice-${choiceIndex}`
@@ -185,20 +177,7 @@ export function repositionTestNodesUnderDialogue(
     }
     testNodesToKeep.set(testBarId, {
       ...existing,
-      position: {
-        x: childNodeTopLeftX({
-          parentX: dialogueNode.position.x,
-          parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-          childWidth: GRAPH_TEST_NODE_WIDTH,
-          siblingIndex: rank,
-          siblingCount,
-          columnStep: GRAPH_TEST_NODE_COLUMN_STEP,
-        }),
-        y: childNodeTopLeftY({
-          parentY: dialogueNode.position.y,
-          parentHeight,
-        }),
-      },
+      position: testBarPosition(dialogueNode, rank, siblingCount),
     })
   })
 }
@@ -247,25 +226,9 @@ export function syncTestNodeFromChoice(
   const testedIndices = choicesForLayout
     .map((c, i) => (c?.test ? i : -1))
     .filter((i) => i >= 0)
-  const siblingCount = testedIndices.length > 0 ? testedIndices.length : 1
-  const rank = testedIndices.length > 0 ? testedIndices.indexOf(choiceIndex) : 0
-  const siblingIndex = rank >= 0 ? rank : 0
-  const dialogueNodePosition = dialogueNode.position
-  const defaultNewPosition = {
-    x: childNodeTopLeftX({
-      parentX: dialogueNodePosition.x,
-      parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-      childWidth: GRAPH_TEST_NODE_WIDTH,
-      siblingIndex,
-      siblingCount,
-      columnStep: GRAPH_TEST_NODE_COLUMN_STEP,
-    }),
-    y: childNodeTopLeftY({
-      parentY: dialogueNodePosition.y,
-      parentHeight: dialogueNodeHeight(dialogueNode),
-    }),
-  }
-  const testNodePosition = existingTestNode?.position ?? defaultNewPosition
+  const testNodePosition =
+    existingTestNode?.position ??
+    testBarPosition(dialogueNode, Math.max(testedIndices.indexOf(choiceIndex), 0), Math.max(testedIndices.length, 1))
 
   const testNode: Node = {
     id: testNodeId,
