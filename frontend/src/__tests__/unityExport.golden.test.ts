@@ -35,7 +35,7 @@ vi.mock('../api/graph', () => ({
   validateSchema: vi.fn(),
   saveGraphAndWrite: vi.fn(),
 }))
-vi.mock('../components/graph/graphEditorStandalone', () => ({
+vi.mock('../utils/unityExportFile', () => ({
   downloadUnityExport: vi.fn(),
 }))
 

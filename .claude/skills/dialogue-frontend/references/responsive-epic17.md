@@ -16,7 +16,7 @@ Largeur d'une colonne ou d'une toolbar → conteneur. Mobile/tablette → viewpo
 | Constante | px | Rôle |
 |-----------|-----|------|
 | `SEGMENTED_CHROME_COMFORT_MIN_WIDTH_PX` | 480 | Rail onglets segmentés |
-| `GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX` | 640 | Toolbar narrow |
+| `GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX` | 640 | Chrome du canvas du graphe (minimap) |
 | Modales | 520 | `useNarrowInlineSize(520)` + `modalTypography` |
 | Viewport desktop | 1024 | `useViewportMode` → `desktop` |
 | Viewport mobile | 768 | `useViewportMode` → `mobile` |
@@ -33,7 +33,7 @@ Largeur d'une colonne ou d'une toolbar → conteneur. Mobile/tablette → viewpo
 |------|---------|
 | Shell | `SceneShell` : `useSceneBinderLayout`, `useScenePhone` |
 | Onglets | `Tabs` (segmentés) |
-| Toolbar graphe | `GraphEditorHeader` + `useGraphToolbarLayoutMode` (17.10) ; `measureParentClientWidth: true` ; `useGraphToolbar` |
+| Toolbar graphe | `GraphEditorHeader` : une rangée au-dessus du canvas, à toute largeur ; `useGraphToolbar` |
 | Catalogue de templates | `generationPanelChrome` selon `isNarrow` |
 | Modales | ref + `useNarrowInlineSize(520)` + `modalTypography` |
 | Graphe | `GRAPH_VIEWPORT_INTERACTION_OPTIONS` — garder pan/zoom/pinch |
@@ -55,10 +55,9 @@ Largeur d'une colonne ou d'une toolbar → conteneur. Mobile/tablette → viewpo
 | 17.6 | Typo/densité | `responsiveChrome.ts` |
 | 17.8 | Callback ref hook | `useNarrowInlineSize.test.tsx` |
 | 17.9 | Extraction UI toolbar | sous-composants ; tests toolbar existants |
-| 17.10 | Hook layout binaire | `useGraphToolbarLayoutMode` + tests contrat (640px) |
-| 17.11 | Hardening tests | `GraphEditorHeader.saveStatusMount.test.tsx`, fixture partagée, preuve UI |
+| 17.11 | Hardening tests | `GraphSaveStatusIndicator.test.tsx`, fixture partagée, preuve UI |
 
-Coordination : Epic 14 (ARIA), Epic 12 (raccourcis desktop), `graph_editor.md` + `mergeNodeFormIntoStoreData`.
+Coordination : Epic 14 (ARIA), Epic 12 (raccourcis desktop), `graph_editor.md`.
 
 ## Pièges
 

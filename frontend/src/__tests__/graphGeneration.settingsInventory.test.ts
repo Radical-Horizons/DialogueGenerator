@@ -13,7 +13,6 @@ const SRC = resolve(process.cwd(), 'src')
 
 /** Fichiers qui construisent une requête de génération du graphe. */
 const GRAPH_REQUEST_FILES = [
-  'components/graph/NodeEditorPanel.tsx',
   'components/scene/slot/useWriteSlotEstimate.ts',
   'hooks/useSceneReplyEstimate.ts',
   'store/slices/generationSlice.ts',

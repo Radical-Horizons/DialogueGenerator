@@ -44,8 +44,9 @@ Components are organized by feature domain in `frontend/src/components/`.
 ### Graph Editor (`graph/`)
 - **GraphEditor.tsx**: Main graph editor component
 - **GraphCanvas.tsx**: Graph canvas with ReactFlow
-- **NodeEditorPanel.tsx**: Node editing panel
-- **ChoiceEditor.tsx**: Choice editing interface
+- **GraphEditorHeader.tsx**: graph tools above the canvas; undo, redo and « Actions ▾ » in the scene view bar
+- **nodes/TextCardNode.tsx**: card of a line, where everything is written
+- **conditions/ConditionEditor.tsx**, **effects/EffectEditor.tsx**, **AttributeSkillTestEditor.tsx**: editors opened from the mechanics chips
 - **nodes/DialogueNode.tsx**: Dialogue node component
 - **nodes/EndNode.tsx**: End node component
 - **nodes/TestNode.tsx**: Test node component
@@ -56,7 +57,7 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **NarrowOverlayDrawer.tsx**: Right-hand drawer on narrow screens
 
 ### Shared Components (`shared/`)
-- **Combobox.tsx**: Combobox input component
+- **Combobox.tsx**: searchable list, open while mounted (« Relier à… »)
 - **CommandPalette.tsx**: Command palette (Cmd+K)
 - **ConfirmDialog.tsx**: Confirmation dialog
 - **ErrorBoundary.tsx**: React error boundary

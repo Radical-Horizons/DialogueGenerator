@@ -227,7 +227,7 @@ export const nightTokens = {
     muted: '#8a8a95',
     /** Texte principal sur fond sombre. */
     strong: '#f2f2f5',
-    /** Répliques en serif (colonne de lecture, inspecteur) : teinte légèrement chaude. */
+    /** Répliques en serif (colonne de lecture) : teinte légèrement chaude. */
     dialogue: '#f0efe9',
   },
 

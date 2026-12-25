@@ -4,7 +4,7 @@
 import type { CSSProperties } from 'react'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
-import { buildUnityExportFilename } from '../graph/graphEditorStandalone'
+import { buildUnityExportFilename } from '../../utils/unityExportFile'
 import type { LastExportDownload } from '../../hooks/useUnityExportDownload'
 
 export interface ExportDownloadBannerProps {

@@ -105,7 +105,7 @@ Quand la preview locale ne peut pas reproduire le runtime (ex. agrégat communau
 | `load_attribute_entries()` | 8 caractéristiques canoniques (GDD Core System) |
 | `SkillCatalogService` | Compétences depuis `data/UnityData/SkillCatalog.csv` |
 
-**Client frontend :** `frontend/src/api/skillCheckCatalog.ts` — chargé au montage de l'éditeur pour alimenter `AttributeSkillTestEditor` et la validation inline (`documentValidationFieldErrors.ts`).
+**Client frontend :** `frontend/src/api/skillCheckCatalog.ts` — chargé au montage de l'éditeur pour alimenter `AttributeSkillTestEditor`, qui refuse sur place une valeur hors catalogue.
 
 **Tests :** `tests/services/test_skill_check_catalog.py`, injection prompt : `tests/services/test_prompt_skill_catalog_injection.py`.
 

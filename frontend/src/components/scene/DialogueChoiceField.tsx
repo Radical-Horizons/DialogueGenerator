@@ -1,9 +1,8 @@
 /**
  * Champ d'écriture du texte d'une réponse (story 18.6) sur `InSituTextField`, mêmes règles que
  * la réplique. Chaque frappe passe par `updateChoiceText` : `choices` reconstruit depuis le store
- * courant avec un seul `text` changé (garde-fou 3). C'est l'écrivain de `choices[].text` dans la
- * scène, que `NodeEditorPanel` montre en lecture (A14). Une demande
- * d'édition de la réponse (`choiceEditRequest`, posée par « + Réponse ») ouvre ce champ.
+ * courant avec un seul `text` changé (garde-fou 3) ; seul écrivain de `choices[].text` (A14). Une
+ * demande d'édition de la réponse (`choiceEditRequest`, posée par « + Réponse ») ouvre ce champ.
  */
 import { memo } from 'react'
 import { useGraphStore } from '../../store/graphStore'

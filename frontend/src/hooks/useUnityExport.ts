@@ -10,7 +10,7 @@ import type { UseToastFn } from '../components/shared'
 import type { SchemaValidationIssue } from '../types/graph'
 import { getErrorMessage } from '../types/errors'
 import { buildGraphSchemaApiPayload } from '../utils/buildGraphApiPayload'
-import { downloadUnityExport } from '../components/graph/graphEditorStandalone'
+import { downloadUnityExport } from '../utils/unityExportFile'
 import {
   EXPORT_VALIDATION_BLOCKED_MESSAGE,
   UNITY_PATH_UNAVAILABLE_MESSAGE,

@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, type ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import type { DialogueNodeData } from '../../../schemas/nodeEditorSchema'
+import type { DialogueNodeData } from '../../../types/dialogueNode'
 import { useGraphStore } from '../../../store/graphStore'
 
 type ChoiceRecord = Record<string, unknown>
@@ -44,7 +44,7 @@ export function ChoiceMechanicsForm({
 }: {
   nodeId: string
   choiceKey: string
-  /** Réponses de la réplique dans le store : le formulaire les indexe comme le panneau. */
+  /** Réponses de la réplique dans le store : le formulaire les indexe comme le document. */
   choices: ChoiceRecord[]
   index: number
   children: ReactNode

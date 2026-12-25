@@ -87,7 +87,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
     const queryClient = makeQueryClient()
     render(
       React.createElement(QueryClientProvider, { client: queryClient },
-        React.createElement(GraphEditor, { routeDialogueId: 'Dialogue_Unity' })
+        React.createElement(GraphEditor, { routeDialogueId: 'Dialogue_Unity', onShowGraphView: () => {} })
       )
     )
 
@@ -123,7 +123,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
     })
     const { queryByRole } = render(
       React.createElement(QueryClientProvider, { client: makeQueryClient() },
-        React.createElement(GraphEditor, { routeDialogueId: 'Dialogue_Unity' })
+        React.createElement(GraphEditor, { routeDialogueId: 'Dialogue_Unity', onShowGraphView: () => {} })
       )
     )
     await act(async () => {
@@ -155,7 +155,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
 
     render(
       React.createElement(QueryClientProvider, { client: makeQueryClient() },
-        React.createElement(GraphEditor, { routeDialogueId: 'Dialogue_Unity' })
+        React.createElement(GraphEditor, { routeDialogueId: 'Dialogue_Unity', onShowGraphView: () => {} })
       )
     )
     await act(async () => {

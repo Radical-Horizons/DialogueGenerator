@@ -10,7 +10,7 @@
  * et toute modification d'un choix avec test doit être répercutée sur le TestNode.
  */
 import type { Node, Edge } from 'reactflow'
-import type { Choice } from '../schemas/nodeEditorSchema'
+import type { Choice } from '../types/dialogueNode'
 import type { TestNodeParentInfo, TestNodeSyncResult } from '../types/testNode'
 import {
   buildChoiceEdge,
@@ -25,7 +25,7 @@ import {
   GRAPH_TEST_NODE_WIDTH,
 } from './graphNodeLayout'
 import { getLayoutNodeHeight } from './dagreLayout'
-import { pickTestConnectionField } from './mergeNodeEditorForm'
+import { pickTestConnectionField } from './graphConnectionFields'
 
 /**
  * Mapping handle TestNode → champ choice.
@@ -365,8 +365,8 @@ export function syncChoiceFromTestNode(
     ...existingChoice,
     test: testExplicit ? testNodeData.test : existingChoice.test,
     // Note: line du TestNode n'est pas synchronisé vers choice.text (choix.text reste inchangé)
-    // pickTestConnectionField : le choix graphe (post-connectNodes / génération) prime sur chaînes vides
-    // du formulaire au flush sélection (évite d'effacer test*Node avant autosave / document SoT).
+    // Le choix du graphe (connectNodes, génération) prime sur une chaîne vide de la barre de test :
+    // sinon test*Node serait effacé avant l'autosave.
     testCriticalFailureNode: pickTestConnectionField(
       ex.testCriticalFailureNode,
       testNodeData.criticalFailureNode

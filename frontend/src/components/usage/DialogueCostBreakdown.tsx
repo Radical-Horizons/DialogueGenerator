@@ -5,7 +5,7 @@
  * Clic sur une barre → tooltip avec les détails du nœud.
  *
  * Rendu nu (fond transparent, filets, pas de cadre) : le composant s'insère dans
- * l'inspecteur du graphe, la modale de coûts et le panneau de métadonnées.
+ * la modale de coûts et le panneau de métadonnées.
  * Montants en euros — les champs `*_cost_eur` de l'API.
  */
 import { useState, useCallback, type ReactNode } from 'react'

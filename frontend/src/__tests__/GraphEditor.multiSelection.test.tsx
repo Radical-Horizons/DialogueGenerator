@@ -80,7 +80,7 @@ function renderGraphEditor() {
     React.createElement(
       QueryClientProvider,
       { client: queryClient },
-      React.createElement(MemoryRouter, null, React.createElement(GraphEditor))
+      React.createElement(MemoryRouter, null, React.createElement(GraphEditor, { onShowGraphView: () => {} }))
     )
   )
 }

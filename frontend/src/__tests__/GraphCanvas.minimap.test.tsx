@@ -13,7 +13,7 @@ import { ReactFlowProvider } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { useGraphStore } from '../store/graphStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
-import { GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX } from '../theme/responsiveChrome'
+import { GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX } from '../theme/responsiveChrome'
 
 vi.mock('../api/graph', () => ({
   getNodePrompt: vi.fn(),
@@ -27,7 +27,7 @@ vi.mock('../api/graph', () => ({
  * jsdom mesure 0 px : le canvas serait « étroit » et la barrette perdrait ses boutons
  * (dont « CARTE »). On lui donne une largeur de bureau.
  */
-const CANVAS_WIDTH_PX = GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX + 400
+const CANVAS_WIDTH_PX = GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX + 400
 const CANVAS_HEIGHT_PX = 700
 const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
 const originalClientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight')

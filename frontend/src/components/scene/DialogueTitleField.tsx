@@ -1,6 +1,6 @@
 /**
  * Champ d'écriture du titre d'une réplique (story 18.7), dans l'en-tête de la carte et du bloc de
- * script : seul écrivain de `title` dans la scène, que `NodeEditorPanel` montre en lecture (A14).
+ * script : seul écrivain de `title` (A14).
  * Un titre généré s'y corrige comme un titre écrit à la main.
  */
 import { memo, type CSSProperties } from 'react'

@@ -5,7 +5,7 @@ import type { StateCreator } from 'zustand'
 import type { Node } from 'reactflow'
 import type { GraphState } from '../types/graphState'
 import type { GenerateNodeRequest, GenerateNodeResponse } from '../../types/graph'
-import type { Choice } from '../../schemas/nodeEditorSchema'
+import type { Choice } from '../../types/dialogueNode'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import {
   captureDialogueOrigin,

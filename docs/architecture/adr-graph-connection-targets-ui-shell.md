@@ -4,7 +4,7 @@
 **Artifact d’implémentation :** [`../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`](../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md).  
 Ce fichier est un **miroir / détail technique** dans `docs/` (pas le registre officiel des ADR).
 
-**Statut :** Implémenté (2026-03)  
+**Statut :** Implémenté (2026-03). Le formulaire de nœud n'existe plus : les décisions 1, 3 et 4 sont closes, un lien se pose dans la scène (`LinkTargetPicker`, port tiré vers une carte), et chaque champ s'écrit seul dans le store.  
 **Périmètre :** Frontend graphe — sélection des cibles (`targetNode`, `nextNode`, sorties TestNode), alignement formulaire / store, tests E2E.
 
 ## Contexte
@@ -37,12 +37,11 @@ Ce fichier est un **miroir / détail technique** dans `docs/` (pas le registre o
 ## Conséquences
 
 - **E2E** : **`e2e/graph-suite-link.spec.ts`** (suite d'une réplique reliée depuis son port, relue par GET) et **`e2e/scene-links.spec.ts`** (« Relier à… »).
-- **Tests unitaires / RTL** : `mergeNodeEditorForm.test.ts`, `ConnectionTargetSelect.test.tsx`, `nodeTargetLabel.test.ts`, resync panel, etc.
-- **Piste long terme (hors périmètre)** : séparer totalement « texte éditable » et « connexions uniquement graphe » pour réduire encore la surface form/edges (voir discussions plan merge/resync).
+- **Tests unitaires / RTL** : `responseLinks.test.tsx`, `targetPickerOptions.test.ts`, `graphConnectionFields.test.ts`.
 
 ## Fichiers de référence (non exhaustif)
 
-- `frontend/src/components/graph/ConnectionTargetSelect.tsx`
-- `frontend/src/utils/mergeNodeEditorForm.ts`, `nodeTargetLabel.ts`, `targetPickerOptions.ts`
+- `frontend/src/components/scene/links/LinkTargetPicker.tsx`
+- `frontend/src/utils/graphConnectionFields.ts`, `targetPickerOptions.ts`
 - `frontend/src/hooks/useDialogueLoader.ts` (autosave / normalisation id)
 - `frontend/src/components/scene/links/responseLink.ts`

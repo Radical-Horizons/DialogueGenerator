@@ -5,12 +5,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useUnityExportDownload } from '../hooks/useUnityExportDownload'
 
-vi.mock('../components/graph/graphEditorStandalone', () => ({
+vi.mock('../utils/unityExportFile', () => ({
   downloadUnityExport: vi.fn(),
   buildUnityExportFilename: (name: string) => (name.endsWith('.json') ? name : `${name}.json`),
 }))
 
-import { downloadUnityExport } from '../components/graph/graphEditorStandalone'
+import { downloadUnityExport } from '../utils/unityExportFile'
 
 describe('useUnityExportDownload', () => {
   beforeEach(() => {

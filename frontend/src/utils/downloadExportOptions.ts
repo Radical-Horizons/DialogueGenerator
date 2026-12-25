@@ -3,7 +3,7 @@
  *
  * Préfixe clés localStorage : ``dg-export-*`` (distinct de batchExportOptions).
  */
-import { buildUnityExportFilename } from '../components/graph/graphEditorStandalone'
+import { buildUnityExportFilename } from './unityExportFile'
 import { dialogueDocumentId } from './formatDialogueTitle'
 
 export type BatchDownloadFormat = 'zip' | 'individual'

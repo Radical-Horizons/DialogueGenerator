@@ -12,23 +12,12 @@ import { redesignShadow } from '../../theme/redesignTokens'
 
 interface DialogueCostModalProps {
   filename: string
-  /** `inspector` : rendu nu dans l'inspecteur de graphe (écran 2e), sans chrome flottant. */
-  variant?: 'floating' | 'inspector'
-  onClose?: () => void
+  onClose: () => void
 }
 
-export function DialogueCostModal({ filename, variant = 'floating', onClose }: DialogueCostModalProps) {
+export function DialogueCostModal({ filename, onClose }: DialogueCostModalProps) {
   const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
   const typo = isNarrow ? modalTypography.narrow : modalTypography.comfortable
-
-  // Variante inspecteur (écran 2e) : le breakdown seul, sans fond ni cadre de modale.
-  if (variant === 'inspector') {
-    return (
-      <div data-testid="dialogue-cost-inspector" style={{ padding: '0 18px 12px' }}>
-        <DialogueCostBreakdown dialogueId={usageDialogueId(filename)} />
-      </div>
-    )
-  }
 
   return (
     <div
@@ -47,7 +36,7 @@ export function DialogueCostModal({ filename, variant = 'floating', onClose }: D
         padding: '1rem',
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.()
+        if (e.target === e.currentTarget) onClose()
       }}
     >
       <div

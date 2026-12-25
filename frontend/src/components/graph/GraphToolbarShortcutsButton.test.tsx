@@ -10,7 +10,6 @@ import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
 import { useGraphToolbar } from '../../hooks/useGraphToolbar'
 import { formatShortcut, getAllShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useGraphStore } from '../../store/graphStore'
-import { graphToolbarChrome } from '../../theme/responsiveChrome'
 
 vi.mock('../../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
@@ -20,20 +19,7 @@ vi.mock('../../api/graph', () => ({
 }))
 
 function renderOpenTooltip(): HTMLElement {
-  render(
-    <GraphToolbarShortcutsButton
-      isNarrowToolbar={false}
-      chrome={graphToolbarChrome.comfortable}
-      chromeStyles={{
-        graphChromeTouch: {},
-        graphChromeTouchNarrow: {},
-        effectiveButtonPadding: '0',
-        effectiveButtonFontSizeRem: 1,
-      }}
-      showShortcutsTooltip
-      setShowShortcutsTooltip={() => {}}
-    />
-  )
+  render(<GraphToolbarShortcutsButton showShortcutsTooltip setShowShortcutsTooltip={() => {}} />)
   return screen.getByRole('tooltip')
 }
 

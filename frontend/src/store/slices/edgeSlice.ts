@@ -4,7 +4,7 @@
 import type { StateCreator } from 'zustand'
 import type { Edge } from 'reactflow'
 import type { GraphState } from '../types/graphState'
-import type { Choice } from '../../schemas/nodeEditorSchema'
+import type { Choice } from '../../types/dialogueNode'
 import {
   getParentChoiceForTestNode,
   syncTestNodeFromChoice,

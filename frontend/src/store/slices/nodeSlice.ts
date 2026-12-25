@@ -12,7 +12,7 @@ import {
   type GraphSnapshot,
   type NodeMechanicsField,
 } from '../types/graphState'
-import type { Choice } from '../../schemas/nodeEditorSchema'
+import type { Choice } from '../../types/dialogueNode'
 import type { RegenerationEntry } from '../../types/graph'
 import {
   getParentChoiceForTestNode,
@@ -27,7 +27,7 @@ import { normalizeTestBars } from '../../utils/graphNormalizers'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import { documentToGraph } from '../../utils/documentToGraph'
 import { isTextCardsWorkingLayout, mergeLayoutWithNodePositions, syncDocAndLayout } from '../../utils/syncDocLayout'
-import { applyLinearNextNodeFromGraphEdges } from '../../utils/mergeNodeEditorForm'
+import { applyLinearNextNodeFromGraphEdges } from '../../utils/graphConnectionFields'
 import { pruneGraphValidationDiagnostics } from '../../utils/pruneGraphValidationDiagnostics'
 import {
   deriveAutoDisplayName,
@@ -750,7 +750,7 @@ const UNDO_COALESCE_WINDOW_MS = 1000
 
 /**
  * Forme comparable d'une valeur : ordre des clés ignoré ; absent, null, '', NaN, [], {} et
- * `{ items: [] }` équivalents — ce sont les défauts que le formulaire ajoute à des données brutes.
+ * `{ items: [] }` équivalents — ce sont les défauts qu'un éditeur de mécanique ajoute à des données brutes.
  */
 function canonicalValue(value: unknown): unknown {
   if (value === undefined || value === null || value === '') return ''
@@ -950,9 +950,9 @@ export const createNodeSlice: StateCreator<GraphState, [], [], NodeSlice> = (set
     const patch = textField
       ? patchTextFieldOnly(nodeId, textField, (updates.data as Record<string, unknown>)[textField], state)
       : computeNodeUpdate(node, updates, state)
-    // Le flush du panneau réécrit en continu des valeurs que le store ne conserve pas (défauts
-    // du formulaire, ligne d'un TestNode reconstruite depuis le choix) : sans changement effectif,
-    // ni étape d'undo, ni redo vidé, ni document marqué modifié.
+    // Un appelant peut réécrire des valeurs que le store ne conserve pas (défauts d'un éditeur,
+    // ligne d'un TestNode reconstruite depuis le choix) : sans changement effectif, ni étape
+    // d'undo, ni redo vidé, ni document marqué modifié.
     const touchesNodeOutsideData = changed.some((key) => !key.startsWith('data.'))
     if (
       !textField &&

@@ -1,4 +1,4 @@
-/** Bouton d'aide et infobulle portée des raccourcis clavier du graphe (Story 17.9). */
+/** « ? » de la barre du graphe : infobulle portée des raccourcis clavier. */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
@@ -12,18 +12,12 @@ import {
 } from './graphToolbarConstants'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { graphToolbarChrome } from '../../theme/responsiveChrome'
 
 export function GraphToolbarShortcutsButton({
-  isNarrowToolbar,
-  chrome,
-  chromeStyles,
   showShortcutsTooltip,
   setShowShortcutsTooltip,
-}: Pick<
-  GraphToolbarToolsRowProps,
-  'isNarrowToolbar' | 'chrome' | 'chromeStyles' | 'showShortcutsTooltip' | 'setShowShortcutsTooltip'
->) {
-  const { graphChromeTouch, graphChromeTouchNarrow } = chromeStyles
+}: Pick<GraphToolbarToolsRowProps, 'showShortcutsTooltip' | 'setShowShortcutsTooltip'>) {
   const shortcutsButtonRef = useRef<HTMLButtonElement>(null)
   const hideShortcutsTooltipTimeoutRef = useRef<number | null>(null)
   const [shortcutsTooltipPos, setShortcutsTooltipPos] = useState<{
@@ -93,25 +87,14 @@ export function GraphToolbarShortcutsButton({
         }}
         onMouseLeave={() => scheduleHideShortcutsTooltip()}
         style={{
-          ...(isNarrowToolbar ? graphChromeTouchNarrow : graphChromeTouch),
-          ...(isNarrowToolbar
-            ? {
-                padding: chrome.buttonPadding,
-                borderRadius: '6px',
-                fontSize: `${chrome.buttonFontSizeRem}rem`,
-                border: `1px solid ${theme.border.primary}`,
-                backgroundColor: theme.button.default.background,
-              }
-            : {
-                // Écran 2e : « ? » nu, sans cercle bordé — zone tactile conservée.
-                width: chrome.touchMinPx,
-                height: chrome.touchMinPx,
-                padding: 0,
-                borderRadius: '50%',
-                fontSize: '12.5px',
-                border: 'none',
-                backgroundColor: 'transparent',
-              }),
+          minWidth: graphToolbarChrome.touchMinPx,
+          minHeight: graphToolbarChrome.touchMinPx,
+          boxSizing: 'border-box',
+          padding: 0,
+          borderRadius: '50%',
+          fontSize: '12.5px',
+          border: 'none',
+          backgroundColor: 'transparent',
           color: theme.text.secondary,
           cursor: 'pointer',
           fontWeight: 600,
@@ -122,7 +105,7 @@ export function GraphToolbarShortcutsButton({
         title="Raccourcis du graphe"
         aria-describedby={showShortcutsTooltip ? 'graph-shortcuts-tooltip' : undefined}
       >
-        {isNarrowToolbar ? 'Aide' : '?'}
+        ?
       </button>
       {showShortcutsTooltip &&
         shortcutsTooltipPos &&

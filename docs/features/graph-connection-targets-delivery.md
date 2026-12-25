@@ -5,6 +5,8 @@
 **Artifact implémentation :** [`../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`](../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md).  
 **Détail technique (`docs/`) :** [`../architecture/adr-graph-connection-targets-ui-shell.md`](../architecture/adr-graph-connection-targets-ui-shell.md)
 
+Le formulaire de nœud et ses sélecteurs, décrits ci-dessous, n'existent plus : un lien se pose dans la scène (« Relier à… », port tiré vers une carte).
+
 ## Livré (2026-03)
 
 | Thème | Description |

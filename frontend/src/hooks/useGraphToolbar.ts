@@ -49,7 +49,6 @@ export interface UseGraphToolbarReturn {
   setShowContextDroppingPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   showFlowSimulationPanel: boolean
   setShowFlowSimulationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
-  /** Story 9.4 — panneau preview scénario (variables / historique). */
   showGameSystemsIntegrationPanel: boolean
   setShowGameSystemsIntegrationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   /** Fenêtre « Règles de contexte » d'Actions ▾ (story 20.15), même éditeur que le tiroir Contexte. */
@@ -81,7 +80,6 @@ export interface UseGraphToolbarReturn {
   actionsDropdownRef: RefObject<HTMLDivElement>
   actionsDropdownBtnRef: RefObject<HTMLButtonElement>
   validationToolsDropdownRef: RefObject<HTMLDivElement>
-  canvasWrapperRef: RefObject<HTMLDivElement>
   reactFlowInstance: ReactFlowInstance | null
   handleAutoLayout: (direction?: 'TB' | 'LR' | 'BT' | 'RL') => Promise<void>
   handleOpenExportDialog: () => void
@@ -100,8 +98,6 @@ export interface UseGraphToolbarReturn {
   closePreview: () => void
   undo: () => void
   redo: () => void
-  canUndoNow: boolean
-  canRedoNow: boolean
   lastExportDownload: LastExportDownload | null
   isExportDownloading: boolean
   handleDownloadLastExport: () => void
@@ -204,7 +200,6 @@ export function useGraphToolbar(
   const actionsDropdownRef = useRef<HTMLDivElement>(null)
   const actionsDropdownBtnRef = useRef<HTMLButtonElement>(null)
   const validationToolsDropdownRef = useRef<HTMLDivElement>(null)
-  const canvasWrapperRef = useRef<HTMLDivElement>(null)
 
   const reactFlowInstance = useGraphViewStore((s) => s.reactFlowInstance)
 
@@ -216,8 +211,6 @@ export function useGraphToolbar(
     setLayoutSpacingMode,
     undo,
     redo,
-    canUndo,
-    canRedo,
     isLoading: isGraphLoading,
   } = useGraphStore()
 
@@ -550,9 +543,6 @@ export function useGraphToolbar(
     }
   }, [])
 
-  const canUndoNow = canUndo()
-  const canRedoNow = canRedo()
-
   return {
     showAutoLayoutDropdown,
     setShowAutoLayoutDropdown,
@@ -602,7 +592,6 @@ export function useGraphToolbar(
     actionsDropdownRef,
     actionsDropdownBtnRef,
     validationToolsDropdownRef,
-    canvasWrapperRef,
     reactFlowInstance,
     handleAutoLayout,
     handleOpenExportDialog,
@@ -621,8 +610,6 @@ export function useGraphToolbar(
     closePreview: exportPreview.closePreview,
     undo,
     redo,
-    canUndoNow,
-    canRedoNow,
     lastExportDownload: exportDownload.lastExportDownload,
     isExportDownloading: exportDownload.isDownloading,
     handleDownloadLastExport: exportDownload.handleDownloadLastExport,

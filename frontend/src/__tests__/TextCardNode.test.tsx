@@ -11,7 +11,6 @@ import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore, variantKey } from '../store/writeSlotStore'
 import { flushSceneDiagnostics } from '../store/sceneDiagnosticsStore'
@@ -137,7 +136,6 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       canEditDocument: true,
     })
     useGraphViewStore.setState({ zoomTier: 'write' })
-    useUiLayoutStore.setState({ inspectorTab: 'node' })
     useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
   })
 
@@ -747,9 +745,8 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(field().className).toContain('nowheel')
       expect(field().style.overflowY).toBe('auto')
       expect(screen.getByTestId('text-card-writing')).toHaveTextContent('EN ÉCRITURE')
-      // Le panneau n'est ni ouvert ni sollicité.
+      // Aucune demande d'édition : le clic a suffi.
       expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
-      expect(useUiLayoutStore.getState().inspectorTab).toBe('node')
     })
 
     it('chaque frappe part au store, seule la réplique change', () => {

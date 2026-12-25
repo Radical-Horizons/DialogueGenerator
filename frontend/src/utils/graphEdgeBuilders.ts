@@ -206,7 +206,7 @@ export function truncateChoiceLabel(
 
 /**
  * ID canonique pour un edge choix → cible (DialogueNode → node ou END).
- * Aligné backend / NodeEditorPanel disconnect.
+ * Aligné sur le backend.
  */
 export function choiceEdgeId(
   sourceId: string,

@@ -17,17 +17,17 @@ const OPTIONS: ComboboxOption[] = [
 const onChange = vi.fn()
 const onClose = vi.fn()
 
-function Host({ options = OPTIONS }: { options?: ComboboxOption[] }) {
+function Host() {
   const [open, setOpen] = useState(true)
   // Comme un popover : aucune touche n'en sort.
   return (
     <div onKeyDown={(event) => event.stopPropagation()}>
       {open && (
         <Combobox
-          options={options}
+          options={OPTIONS}
           value={null}
           onChange={onChange}
-          defaultOpen
+          placeholder="Titre ou id"
           aria-label="Réplique à relier"
           onClose={(restoreFocus) => {
             onClose(restoreFocus)

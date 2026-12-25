@@ -3,7 +3,7 @@
  * pour toutes les mécaniques d'une réponse, ancré sous la puce qui l'a ouvert (au-dessus si la
  * place manque), hors du zoom du canvas. Test en tête s'il existe, puis la suite de la réponse ou de
  * chaque issue (« Relier à… », « Délier » : `ChoiceLinkRows`), Trait requis, Respect, Influence,
- * Condition, Effets : un résumé et « modifier » ou « + ajouter », qui déplie l'éditeur du panneau.
+ * Condition, Effets : un résumé et « modifier » ou « + ajouter », qui déplie l'éditeur.
  * Chaque saisie s'écrit dans le store (`updateChoiceMechanics`).
  *
  * ÉCHAP (même dans un champ, sauf pour fermer une liste de suggestions) ou « ÉCHAP » ferment et
@@ -312,7 +312,6 @@ export function ChoiceMechanicsPopover({
               const written = value === undefined ? null : testValueOf(value)
               if (written !== null) write('test', written)
             }}
-            dcLabel="Difficulté"
           />
           <button
             type="button"

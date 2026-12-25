@@ -54,7 +54,6 @@ import { useGraphViewStore } from '../graphViewStore'
 import {
   blockingDraftReport,
   extractValidationIssuesFromApiError,
-  inlineValidationToastMessage,
   type DocumentFieldError,
 } from '../../utils/documentValidationFieldErrors'
 import {
@@ -430,9 +429,8 @@ async function checkJournalRecovery(
 
 function applySaveFieldValidationErrors(
   get: () => GraphState,
-  set: (partial: Partial<GraphState>) => void,
   error: unknown,
-): { fieldErrors: DocumentFieldError[]; userMessage: string } {
+): { fieldErrors: DocumentFieldError[]; unmappedMessages: string[] } {
   const snap = get()
   const { fieldErrors, unmappedMessages } = extractValidationIssuesFromApiError(
     error,
@@ -449,14 +447,7 @@ function applySaveFieldValidationErrors(
   } else {
     get().clearDocumentFieldErrors()
   }
-  const userMessage =
-    fieldErrors.length > 0
-      ? inlineValidationToastMessage(fieldErrors.length)
-      : (unmappedMessages[0] ?? getErrorMessage(error))
-  if (fieldErrors.length > 0) {
-    set({ lastSaveError: null })
-  }
-  return { fieldErrors, userMessage }
+  return { fieldErrors, unmappedMessages }
 }
 
 function revisionConflictOf(error: unknown): number | null {
@@ -1127,10 +1118,11 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
               : { layoutRevision: serverRevision },
           )
         }
-        const { fieldErrors, userMessage } = applySaveFieldValidationErrors(get, set, error)
+        const { fieldErrors, unmappedMessages } = applySaveFieldValidationErrors(get, error)
         set({
           isSaving: false,
-          lastSaveError: fieldErrors.length > 0 ? null : userMessage,
+          lastSaveError:
+            fieldErrors.length > 0 ? null : (unmappedMessages[0] ?? getErrorMessage(error)),
           syncStatus: isNetworkSaveError(error) ? 'offline' : 'error',
         })
         throw error

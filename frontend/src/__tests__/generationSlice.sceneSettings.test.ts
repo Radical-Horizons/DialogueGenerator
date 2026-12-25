@@ -1,7 +1,7 @@
 /**
  * Story 20.27 lot C : une suite générée depuis le graphe envoie les réglages des scènes
  * (Réglages › Modèles et budget). Le plafond de l'appel l'emporte ; sans plafond dans l'appel,
- * celui des Réglages vaut (NodeEditorPanel, petit lot, menu du canvas).
+ * celui des Réglages vaut (petit lot de la sélection multiple).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'

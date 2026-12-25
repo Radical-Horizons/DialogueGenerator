@@ -48,15 +48,13 @@ import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { useToast } from '../shared'
 import { theme } from '../../theme'
 import { redesignAccent, redesignMonoLabelStyle, redesignSpacing, redesignText } from '../../theme/redesignTokens'
-import { resolveGraphRouteTarget } from './graphEditorStandalone'
+import { resolveGraphRouteTarget } from './graphRouteTarget'
 import { useDialogueLoader } from '../../hooks/useDialogueLoader'
 import { useGraphToolbar } from '../../hooks/useGraphToolbar'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useBatchOperations } from '../../hooks/useBatchOperations'
 import { useBatchGenerateFromNodes } from '../../hooks/useBatchGenerateFromNodes'
 import { BatchGenerateFromNodesModal } from './BatchGenerateFromNodesModal'
-import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
-import { GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
 import { usageDialogueId } from '../../utils/usageDialogueId'
 import { SceneLoading } from '../scene/shell/SceneLoading'
 
@@ -71,7 +69,7 @@ interface GraphEditorProps {
    */
   sceneView?: 'script' | 'graphe' | 'jouer'
   /** Montre la vue Graphe (une commande d'Actions ▾ s'y ouvre). */
-  onShowGraphView?: () => void
+  onShowGraphView: () => void
   /** La liste des scènes est à relire (titre changé, enregistrement, génération). */
   onDialogueListChanged?: () => void
   /** Répliques annoncées par le classeur, pour « CHARGEMENT · n RÉPLIQUES ». */
@@ -136,10 +134,6 @@ export function GraphEditor({
     isLoadingDialogue,
     canvasHidden,
     savedCardsDirection
-  )
-  const { ref: workspaceRef, isNarrow: isWorkspaceNarrow } = useNarrowInlineSize(
-    GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX,
-    { measureParentClientWidth: true }
   )
   const {
     showValidationPanel,
@@ -255,17 +249,6 @@ export function GraphEditor({
     showValidationPanel &&
     (graphValidationErrors.length > 0 || Boolean(loreExplicitValidationSummary))
 
-  const schemaValidationPanelProps = {
-    isLoading: schemaValidationLoading,
-    isValid: schemaValidationIsValid,
-    errors: schemaValidationErrors,
-    errorCount: schemaValidationErrorCount,
-    warnings: schemaValidationWarnings,
-    structuredErrors: schemaValidationStructuredErrors,
-    onClose: handleToggleSchemaValidation,
-    onIssueClick: handleSchemaIssueClick,
-  }
-
   return (
     <div
       data-testid="graph-editor"
@@ -292,12 +275,10 @@ export function GraphEditor({
           display: 'flex',
           flexDirection: 'column',
         }}
-        ref={workspaceRef}
       >
         <GraphEditorHeader
           toolbar={toolbar}
           hasActiveDialogue={hasActiveDialogue}
-          activeDialogueFilename={activeDialogueFilename}
           onBatchTagApply={handleBatchTagSelection}
           handleBatchValidateSelection={handleBatchValidateSelection}
           handleBatchGenerateSelection={() => void startBatchGenerate()}
@@ -305,9 +286,10 @@ export function GraphEditor({
           handleBatchDeleteSelection={handleBatchDeleteSelection}
           canEditGraph={canEditGraph}
           canOpenGraphActions={canOpenGraphActions}
-          onToggleScenarioPlaythrough={openPlayView}
-          onToggleDialoguePreview={openPlayView}
-          scene={{ viewBarSlot: sceneViewBarSlot, canvasHidden, revealCanvas: onShowGraphView }}
+          onOpenPlayView={openPlayView}
+          viewBarSlot={sceneViewBarSlot}
+          canvasHidden={canvasHidden}
+          revealCanvas={onShowGraphView}
         />
 
         <GraphContextBreadcrumb />
@@ -402,7 +384,7 @@ export function GraphEditor({
                 position: 'relative',
               }}
             >
-              {toolbar.showSearchBar && !isWorkspaceNarrow && (
+              {toolbar.showSearchBar && (
                 <GraphSearchBar
                   onClose={() => {
                     toolbar.setShowSearchBar(false)
@@ -448,7 +430,14 @@ export function GraphEditor({
             )}
             <SchemaValidationPanel
               isOpen={showSchemaValidationPanel}
-              {...schemaValidationPanelProps}
+              isLoading={schemaValidationLoading}
+              isValid={schemaValidationIsValid}
+              errors={schemaValidationErrors}
+              errorCount={schemaValidationErrorCount}
+              warnings={schemaValidationWarnings}
+              structuredErrors={schemaValidationStructuredErrors}
+              onClose={handleToggleSchemaValidation}
+              onIssueClick={handleSchemaIssueClick}
             />
             {showCostBreakdown && !isGuest && activeDialogueFilename && (
               <DialogueCostModal

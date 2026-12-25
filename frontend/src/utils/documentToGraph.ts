@@ -356,7 +356,7 @@ export function graphToDocument(nodes: Node[], edges: Edge[]): UnityDocument {
   // Nœud dialogue sans choix : nextNode depuis arêtes « Suivant » legacy et/ou edgeType nextNode.
   // Si les deux coexistent (ex. disconnect incomplet + reconnect), la cible explicite nextNode prime.
   // Plusieurs « Suivant » seuls : l’ordre du tableau edges n’est pas canonique — tie-break via
-  // node.data.nextNode (mis à jour par connectNodes / ConnectionTargetSelect).
+  // node.data.nextNode (mis à jour par connectNodes).
   // `choices` absent compte comme vide, comme au chargement (`unityNode.choices ?? []`).
   for (const u of unityNodes) {
     const choices = u.choices as Record<string, unknown>[] | undefined

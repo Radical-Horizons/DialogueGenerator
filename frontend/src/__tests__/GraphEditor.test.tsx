@@ -10,7 +10,6 @@ import { MemoryRouter } from 'react-router-dom'
 import * as dialogueLoader from '../hooks/useDialogueLoader'
 import * as graphToolbar from '../hooks/useGraphToolbar'
 import * as batchOps from '../hooks/useBatchOperations'
-import * as narrowHook from '../hooks/useNarrowInlineSize'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { makeMockGraphToolbar } from '../testFixtures/graphToolbar'
 import { useGraphStore } from '../store/graphStore'
@@ -32,7 +31,7 @@ vi.mock('../components/usage/DialogueCostBreakdown', () => ({
 const realUseGraphToolbar = graphToolbar.useGraphToolbar
 
 function mountGraphEditor(
-  props: Parameters<typeof GraphEditor>[0] = {},
+  props: Partial<Parameters<typeof GraphEditor>[0]> = {},
   {
     realToolbar = false,
     realToolbarOverrides = { showAutoLayoutDropdown: true },
@@ -67,12 +66,11 @@ function mountGraphEditor(
     showValidationReportForSelection: false,
     setShowValidationReportForSelection: () => {},
   })
-  vi.spyOn(narrowHook, 'useNarrowInlineSize').mockReturnValue({ ref: () => {}, isNarrow: false })
 
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/scene?scene=forgeron&vue=graphe']}>
-        <GraphEditor {...props} />
+        <GraphEditor onShowGraphView={() => {}} {...props} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
