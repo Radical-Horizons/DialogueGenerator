@@ -127,6 +127,11 @@ export interface GraphState {
   layout: Record<string, unknown> | null
   documentRevision: number | null
   layoutRevision: number | null
+  /**
+   * Layout que le serveur tient (forme de `toPersistedLayout`) : l'enregistrement ne renvoie que
+   * celui qui en diffère. `null` tant qu'on n'en est pas sûr, il part alors toujours.
+   */
+  acknowledgedLayout: Record<string, unknown> | null
   /** Le document existe sur le serveur (lu ou déjà écrit) : l'autosave ne doit jamais le recréer. */
   documentPersisted: boolean
 
@@ -200,6 +205,7 @@ export interface GraphState {
     documentId: string
     documentRevision: number
     layoutRevision: number
+    acknowledgedLayout?: Record<string, unknown> | null
     loadSeq: number
     documentPersisted?: boolean
     scene?: SceneSheet | null
@@ -505,6 +511,7 @@ export const initialState = {
   layout: null as Record<string, unknown> | null,
   documentRevision: null as number | null,
   layoutRevision: null as number | null,
+  acknowledgedLayout: null as Record<string, unknown> | null,
   documentPersisted: false,
   scene: null as SceneSheet | null,
   sceneDirty: false,

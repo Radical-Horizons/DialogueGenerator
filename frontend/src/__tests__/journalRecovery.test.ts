@@ -376,6 +376,7 @@ describe('contenu journalisé', () => {
     serve(DOCUMENT, 3)
     await open()
     editLine('START', LOST_LINE)
+    state().updateNodePosition('node-a', { x: 560, y: 40 })
     state().setDocumentTitle('Atelier du cartographe')
     state().updateScene((sheet) => ({ ...sheet, brief: 'Un atelier encombré de cartes.' }))
     state().setDialogueFlagBindings([{ flagId: 'met_korga', type: 'bool', initialValue: false }])
