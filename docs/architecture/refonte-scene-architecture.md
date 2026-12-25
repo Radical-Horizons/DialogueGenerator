@@ -77,7 +77,7 @@ PNJ et le PJ à partir du graphe.
   (`docs/JsonDocUnity/Documentation/dialogue-format.schema.json`) : la racine n'a pas d'`additionalProperties`, donc
   une clé de tête en plus y est permise, alors que tous les objets imbriqués l'interdisent. Le chargeur C# n'est pas
   dans ce dépôt ; plutôt que de parier sur lui, l'export retire `scene` comme il retire déjà les métadonnées éditeur
-  des nœuds, par ses trois chemins (front `exportToUnity`, invité `useUnityExport.ts`, Python `save-and-write` et
+  des nœuds, par ses trois chemins (front `graphToDocument`, invité `useUnityExport.ts`, Python `save-and-write` et
   lot). Coût nul, export identique (fixtures 20.1).
 - **Sur disque : `scene` vit dans un fichier compagnon, pas dans le document.** Vérifié le 2026-11-20 :
   `PUT /api/v1/documents/{id}` (`api/routers/documents.py`, `resolve_document_base`) écrit par

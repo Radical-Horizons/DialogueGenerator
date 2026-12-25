@@ -134,11 +134,10 @@ DialogueGenerator/
 - `dialogues.ts`: Dialogue generation API calls
 - `graph.ts`: Graph editor API calls
 - `config.ts`: Configuration API calls
-- `vocabulary.ts`: Vocabulary API calls
+- `vocabulary.ts`: Vocabulary and narrative guides API calls
 - `flags.ts`: Game flags API calls
 - `gameSystemsIntegration.ts`: FR94 catalogue API
 - `documents.ts`: Document CRUD and preview API
-- `narrativeGuides.ts`: Narrative guides API calls
 - `unityDialogues.ts`: Unity dialogue file API calls
 - `llmUsage.ts`: LLM usage API calls
 
@@ -169,7 +168,6 @@ DialogueGenerator/
 **Purpose**: TypeScript type definitions
 - `api.ts`: API request/response types
 - `prompt.ts`: Prompt structure types
-- `generation.ts`: Generation types
 - `graph.ts`: Graph editor types
 - `flags.ts`: Game flags types
 - `gameSystemsIntegration.ts`: FR94 catalogue types

@@ -91,10 +91,9 @@ La vue Graphe occupe la zone de vue de la scène, entre la fiche et la barre d'�
 
 - Suppr, Retour arrière ou le menu de la carte : la réplique part sans question, un toast propose « Annuler » pendant 6 s
 
-## Vue Jouer de la scène (ancien « Preview scénario »)
+## Vue Jouer de la scène (« Preview scénario »)
 
-La surimpression plein écran (`ScenarioPlaythroughOverlay`) a été retirée par la story 20.24 lot C :
-le parcours joueur se fait dans la **vue Jouer** de la scène (`/scene?scene=<id>&vue=jouer`, ALT+3),
+Le parcours joueur se fait dans la **vue Jouer** de la scène (`/scene?scene=<id>&vue=jouer`, ALT+3),
 qui n'écrit rien dans le document.
 
 ### Accès

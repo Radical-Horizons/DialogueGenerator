@@ -349,7 +349,7 @@ apiClient.interceptors.request.use((config) => {
 Deterministic evaluation of dialogue conditions and affordances — **not** LLM-backed.
 
 ```
-DialoguePreviewPanel / DialogueNode
+PlayView (vue Jouer)
         │  previewGameSystemsState (graphViewStore)
         ▼
 frontend/src/utils/{skillChecks,effortPreview,reputationFr94,previewSimulationLimits}.ts

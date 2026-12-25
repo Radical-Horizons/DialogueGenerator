@@ -60,7 +60,6 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **ConfirmDialog.tsx**: Confirmation dialog
 - **ErrorBoundary.tsx**: React error boundary
 - **ShortcutsSheet.tsx**: Keyboard shortcuts help (`?`)
-- **Select.tsx**: Select dropdown component
 - **Tabs.tsx**: Tab component
 - **Toast.tsx**: Toast notification
 - **Tooltip.tsx**: Tooltip component
@@ -114,7 +113,7 @@ SceneShell (/scene)
 ## Reusable Components
 
 Most reusable components are in `shared/`:
-- Form components (Select, Combobox)
+- Form components (Combobox)
 - Feedback components (Toast, ConfirmDialog)
 - Layout components (Tabs)
 - Utility components (CommandPalette, ErrorBoundary)

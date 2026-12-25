@@ -6,7 +6,6 @@ Frontend uses **TypeScript** interfaces and types for type safety.
 ## Type Definitions Location
 - `frontend/src/types/api.ts`: API request/response types
 - `frontend/src/types/prompt.ts`: Prompt structure types
-- `frontend/src/types/generation.ts`: Generation types
 - `frontend/src/types/graph.ts`: Graph editor types
 - `frontend/src/types/flags.ts`: Game flags types
 - `frontend/src/types/gameSystemsIntegration.ts`: FR94 catalogue types
@@ -71,10 +70,6 @@ Frontend uses **TypeScript** interfaces and types for type safety.
 - Edge types
 - Layout types
 
-### Generation (`generation.ts`)
-- Generation state types
-- Variant types
-
 ### Errors (`errors.ts`)
 - API error types
 - Error code enums
@@ -83,11 +78,8 @@ Frontend uses **TypeScript** interfaces and types for type safety.
 
 - **Strict TypeScript**: All components and functions typed
 - **API Types**: Synchronized with backend Pydantic schemas
-- **Zod Validation**: Runtime validation for forms
 - **Type Guards**: Runtime type checking where needed
 
 ## Key Distinctions
 
 - `RawPrompt`: The actual prompt used for generation (from API)
-- `PreviewPrompt`: User-facing prompt preview
-- These are kept separate to avoid confusion in UI

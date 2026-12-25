@@ -1,5 +1,9 @@
 # Éditeur de Graphe Narratif - Implémentation Complète
 
+> Compte rendu de livraison du MVP (janvier 2026). L'éditeur qu'il décrit (page `/graph-editor`, nœuds
+> `DialogueNode` et `TestNode`, `NodeEditorPanel`, `Ctrl+S`, `Ctrl+4`) n'existe plus : le graphe d'aujourd'hui
+> est la vue Graphe d'une scène, décrite dans [`GRAPH_EDITOR.md`](./GRAPH_EDITOR.md).
+
 ## Résumé de l'Implémentation
 
 Implémentation réussie d'un éditeur de graphe narratif inspiré d'Articy:Draft X pour visualiser et éditer les dialogues Unity JSON sous forme de graphe interactif.
