@@ -44,14 +44,42 @@ vi.mock('../api/unityDialogues', () => ({
   }),
 }))
 
-// Un journal illisible se relit sans fin : sous minuteries simulées, `runAllTimersAsync` n'en sort pas.
+// Un journal illisible se relit sans fin, exprès : sous minuteries simulées, `runAllTimersAsync` n'en sort
+// pas dès que l'échec arrive pendant qu'il tourne, donc selon la charge du poste.
 vi.mock('../api/editJournal', () => ({
   getEditJournal: vi.fn().mockResolvedValue({ journal: { entries: {} }, revision: 1 }),
   putEditJournal: vi.fn().mockResolvedValue({ revision: 2 }),
+  putEditJournalKeepalive: vi.fn().mockResolvedValue(null),
 }))
+vi.mock('../api/costs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/costs')>()),
+  getBudget: vi.fn(() => new Promise(() => {})),
+}))
+vi.mock('../api/dialogues', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/dialogues')>()),
+  estimateTokens: vi.fn(() => new Promise(() => {})),
+}))
+
+/** Un appel oublié ci-dessus échoue ici à chaque fois, au lieu d'échouer un jour sur un poste chargé. */
+const network = vi.hoisted(() => ({ calls: [] as string[] }))
+vi.mock('../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/client')>()
+  const refuse = (method: string) => (url: string) => {
+    network.calls.push(`${method} ${url}`)
+    return Promise.reject(new Error(`Appel réseau non simulé : ${method} ${url}`))
+  }
+  Object.assign(actual.default, {
+    get: refuse('GET'),
+    post: refuse('POST'),
+    put: refuse('PUT'),
+    delete: refuse('DELETE'),
+  })
+  return actual
+})
 
 describe('GraphEditor autosave (ADR-006)', () => {
   beforeEach(() => {
+    network.calls.length = 0
     vi.useFakeTimers()
     // Reset store à un état minimal et contrôlé : un dialogue déjà chargé ne serait pas relu.
     useGraphStore.getState().resetGraph()
@@ -72,6 +100,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+    expect(network.calls).toEqual([])
   })
 
   it('déclenche saveDialogue automatiquement quand hasUnsavedChanges=true et dialogue ouvert', async () => {

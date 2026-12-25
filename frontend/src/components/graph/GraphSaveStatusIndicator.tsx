@@ -1,46 +1,24 @@
 /**
  * État d'enregistrement en mono (board `Gestes` 01) : l'état se lit dans le libellé, jamais par la
- * seule couleur de la pastille.
+ * seule couleur de la pastille. Abonné à l'état affiché, pas à ce qui le compose : frapper dans un
+ * graphe déjà modifié ne le redessine pas.
  */
+import { useShallow } from 'zustand/react/shallow'
+import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useJournalAvailability } from '../../utils/graphJournal'
 import { deriveGraphSaveStatus } from '../../utils/graphSaveStatus'
 
-interface GraphSaveStatusIndicatorProps {
-  activeDialogueFilename: string | null
-  lastSaveError: string | null
-  isGraphSaving: boolean
-  hasUnsavedChanges: boolean
-  /** Timestamp ms — `GraphState.lastSavedAt`. */
-  lastSavedAt: number | null
-  syncStatus: 'synced' | 'offline' | 'error'
-}
-
 const SAVE_PULSE_ANIMATION = 'graph-save-status-pulse'
 
-export function GraphSaveStatusIndicator({
-  activeDialogueFilename,
-  lastSaveError,
-  isGraphSaving,
-  hasUnsavedChanges,
-  lastSavedAt,
-  syncStatus,
-}: GraphSaveStatusIndicatorProps) {
+export function GraphSaveStatusIndicator({ activeDialogueFilename }: { activeDialogueFilename: string | null }) {
   const online = useOnlineStatus()
   const journalAvailable = useJournalAvailability((s) => s.available)
+  const status = useGraphStore(useShallow((s) => deriveGraphSaveStatus({ ...s, online, journalAvailable })))
   if (!activeDialogueFilename) return null
 
-  const status = deriveGraphSaveStatus({
-    syncStatus,
-    isSaving: isGraphSaving,
-    hasUnsavedChanges,
-    lastSavedAt,
-    lastSaveError,
-    online,
-    journalAvailable,
-  })
   const textColor =
     status.kind === 'error'
       ? theme.state.error.color

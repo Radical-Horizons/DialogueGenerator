@@ -1,6 +1,7 @@
 /**
  * Commandes de la scène dans la palette CTRL+K : `commands` pour la scène ouverte, `trailingCommands`
- * pour ce qui vaut aussi depuis l'Accueil.
+ * pour ce qui vaut aussi depuis l'Accueil. Palette fermée, rien ne se lit ni ne se construit : leur
+ * hôte reste monté toute la séance.
  */
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -28,10 +29,10 @@ import type { SceneView } from '../../../utils/sceneRoute'
  */
 function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; label: string } | null {
   const steps = useScriptPath(sceneId)
-  const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
+  const documentNodes = useGraphStore((s) => (sceneId ? (s.document as { nodes?: unknown } | null)?.nodes : undefined))
   const selected = useGraphStore((s) => {
     const id = s.selectedNodeId
-    if (!id) return null
+    if (!sceneId || !id) return null
     return parseTestNodeId(id, s.nodes)?.dialogueNodeId ?? id
   })
   return useMemo(() => {
@@ -48,7 +49,11 @@ function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; label: s
   }, [sceneId, documentNodes, selected, steps])
 }
 
+const NO_COMMANDS: PaletteCommand[] = []
+
 export interface ScenePaletteCommandsOptions {
+  /** Palette ouverte. */
+  open: boolean
   sceneId: string | null
   view: SceneView
   /** Scène de l'adresse chargée dans le graphe. */
@@ -66,6 +71,7 @@ export interface ScenePaletteCommandsOptions {
 }
 
 export function useScenePaletteCommands({
+  open,
   sceneId,
   view,
   sceneOpen,
@@ -81,9 +87,9 @@ export function useScenePaletteCommands({
 }: ScenePaletteCommandsOptions): { commands: PaletteCommand[]; trailingCommands: PaletteCommand[] } {
   const navigate = useNavigate()
   const discussionAccess = useDiscussionAccess()
-  const reviewPending = useLotPendingCount(useOpenSceneLot())
+  const reviewPending = useLotPendingCount(useOpenSceneLot(open))
   const sceneLens = useGraphViewStore((s) => s.sceneLens)
-  const whyTarget = useWhyPaletteTarget(sceneOpen ? sceneId : null)
+  const whyTarget = useWhyPaletteTarget(open && sceneOpen ? sceneId : null)
   const whyAvailable = useDiscussionStore((s) =>
     whyTarget === null
       ? false
@@ -91,7 +97,7 @@ export function useScenePaletteCommands({
   )
   const commands = useMemo<PaletteCommand[]>(
     () =>
-      sceneOpen
+      open && sceneOpen
         ? [
             { id: 'scene.view-script', label: 'Vue Script', shortcut: 'alt+1', run: () => switchView('script') },
             { id: 'scene.view-graph', label: 'Vue Graphe', shortcut: 'alt+2', run: () => switchView('graphe') },
@@ -137,10 +143,11 @@ export function useScenePaletteCommands({
               : []),
             { id: 'scene.focus', label: 'Mode focus', shortcut: 'ctrl+\\', run: toggleFocus },
           ]
-        : [],
-    [sceneOpen, switchView, toggleFocus, view, sceneLens, readingDrawersAllowed, whyTarget, whyAvailable, discussionAccess],
+        : NO_COMMANDS,
+    [open, sceneOpen, switchView, toggleFocus, view, sceneLens, readingDrawersAllowed, whyTarget, whyAvailable, discussionAccess],
   )
   const trailingCommands = useMemo<PaletteCommand[]>(() => {
+    if (!open) return NO_COMMANDS
     const list: PaletteCommand[] = []
     if (canCreateScene) {
       list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
@@ -169,7 +176,7 @@ export function useScenePaletteCommands({
     list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
     if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     return list
-  }, [canCreateScene, createNewScene, isGuest, openSettings, contextDrawerAllowed, lotDrawerAllowed, reviewPending, navigate])
+  }, [open, canCreateScene, createNewScene, isGuest, openSettings, contextDrawerAllowed, lotDrawerAllowed, reviewPending, navigate])
 
   return { commands, trailingCommands }
 }

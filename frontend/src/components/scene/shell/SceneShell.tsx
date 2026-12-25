@@ -9,21 +9,20 @@
  * Story 20.26 (lot A) : tant qu'une scène est ouverte, sa reprise est gardée pour l'Accueil.
  * Lot C : l'Accueil relit le classeur après une suppression et ouvre une scène depuis le rapport
  * de validation, sur son nœud fautif.
+ * Une frappe et son enregistrement ne la redessinent pas (`SceneShell.renders.test.tsx`) : elle ne lit
+ * ni nœuds, ni liste entière des scènes ; ce qui en dépend a son propre composant ou s'abonne hors rendu.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import * as unityDialoguesAPI from '../../../api/unityDialogues'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
+import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import type { UnityDialogueMetadata } from '../../../types/api'
-import { ScenePalette } from '../palette/ScenePalette'
 import { useOpenSettings } from '../../../hooks/useOpenSettings'
-import { SceneBinder } from './SceneBinder'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
 import { useLotAnchor } from '../lot/useSceneLot'
 import { useDrawerStore } from '../../../store/drawerStore'
@@ -31,14 +30,15 @@ import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneBinderRail } from './SceneBinderRail'
 import { useSceneBinderLayout } from '../../../hooks/useSceneBinderLayout'
 import { useSceneFocus, useSceneFocusKeys } from './useSceneFocus'
-import { useScenePaletteCommands } from './useScenePaletteCommands'
+import { ScenePaletteHost } from './ScenePaletteHost'
+import { SceneListBinder, SceneListHome } from './SceneListViews'
+import { useOpenSceneEntry } from './useSceneList'
 import { useSceneShortcuts } from './useSceneShortcuts'
 import { useSceneViews } from './useSceneViews'
 import { SceneDrawers } from './SceneDrawers'
 import { SceneHeader } from './SceneHeader'
 import { SceneStatusBar } from './SceneStatusBar'
 import { SceneViewBar } from './SceneViewBar'
-import { SceneHome } from './SceneHome'
 import { ViewErrorBoundary } from '../../shared/AppErrorBoundary'
 import { SceneLoading } from './SceneLoading'
 import {
@@ -89,19 +89,11 @@ export function SceneShell() {
     setSearchParams(next, { replace: true })
   }, [viewCorrected, view, searchParams, setSearchParams])
 
-  const scenesQuery = useQuery({
-    queryKey: SCENE_BINDER_QUERY_KEY,
-    queryFn: () => unityDialoguesAPI.listUnityDialogues(),
-  })
-  const scenes = scenesQuery.data?.dialogues ?? null
-  const currentEntry = useMemo(
-    () => (scenes && sceneId ? scenes.find((s) => isSameScene(s.filename, sceneId)) : undefined),
-    [scenes, sceneId],
-  )
+  const { entry: currentEntry, isLoading: scenesLoading, isError: scenesFailed } = useOpenSceneEntry(sceneId)
   // Une scène absente du classeur ne s'ouvre pas : rien n'est chargé, donc rien d'enregistré.
   // Classeur illisible : on laisse le graphe tenter le chargement, il dit lui-même l'échec.
-  const canOpenScene = Boolean(sceneId) && (Boolean(currentEntry) || scenesQuery.isError)
-  const sceneMissing = Boolean(sceneId) && !canOpenScene && !scenesQuery.isLoading
+  const canOpenScene = Boolean(sceneId) && (Boolean(currentEntry) || scenesFailed)
+  const sceneMissing = Boolean(sceneId) && !canOpenScene && !scenesLoading
 
   // Mode Focus (story 20.16) : seulement sur une scène ouverte ; l'Accueil garde son classeur.
   const sceneFocus = useSceneFocus(sceneId)
@@ -182,9 +174,7 @@ export function SceneShell() {
     ? null
     : storeHoldsScene && typeof storeTitle === 'string' && storeTitle.trim()
       ? storeTitle.trim()
-      : currentEntry
-        ? getDialogueDisplayTitle(currentEntry)
-        : sceneId
+      : (currentEntry?.title ?? sceneId)
 
   const sceneOpen = canOpenScene && storeHoldsScene
   useSceneShortcuts({ view, switchView, sceneOpen, isGuest, openSettings })
@@ -214,7 +204,7 @@ export function SceneShell() {
     selectView('script')
   }, [selectView])
 
-  const replyCount = typeof currentEntry?.reply_count === 'number' ? currentEntry.reply_count : null
+  const replyCount = currentEntry?.replyCount ?? null
 
   const newScene = useNewScene()
   // Un échec de création ne survit ni à un changement de scène ni à la sortie de l'enveloppe.
@@ -252,7 +242,7 @@ export function SceneShell() {
   )
 
   // Adresse d'une scène : ses morceaux partent sans attendre la liste. Accueil : une fois affiché, au repos.
-  const homeReady = !sceneId && !scenesQuery.isLoading
+  const homeReady = !sceneId && !scenesLoading
   useEffect(() => {
     if (sceneId) void preloadScene()
     else if (homeReady) return whenIdle(() => void preloadScene())
@@ -261,25 +251,10 @@ export function SceneShell() {
     if (sceneOpen) return whenIdle(() => void preloadSceneExtras())
   }, [sceneOpen])
   useLotAnchor(sceneId, view, lotDrawerAllowed)
-  const { commands: paletteCommands, trailingCommands: paletteTrailingCommands } = useScenePaletteCommands({
-    sceneId,
-    view,
-    sceneOpen,
-    switchView,
-    toggleFocus,
-    openSettings,
-    isGuest,
-    canCreateScene: newScene.canCreate,
-    createNewScene: newScene.createNewScene,
-    readingDrawersAllowed,
-    contextDrawerAllowed,
-    lotDrawerAllowed,
-  })
 
   const binderProps = {
-    scenes,
-    isLoading: scenesQuery.isLoading,
-    loadError: scenesQuery.isError,
+    isLoading: scenesLoading,
+    loadError: scenesFailed,
     currentSceneId: canOpenScene ? sceneId : null,
     onOpenScene: openScene,
     showAccountLinks: !isGuest,
@@ -314,7 +289,7 @@ export function SceneShell() {
       />
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
         {layout.binderMode === 'open' && (
-          <SceneBinder {...binderProps} onCollapse={layout.collapseBinder} />
+          <SceneListBinder {...binderProps} onCollapse={layout.collapseBinder} />
         )}
         {layout.binderMode === 'rail' && (
           <SceneBinderRail
@@ -421,10 +396,9 @@ export function SceneShell() {
             sceneId && !sceneMissing ? (
               <SceneLoading testId="scene-empty-state" />
             ) : (
-              <SceneHome
-                scenes={scenes}
-                isLoading={scenesQuery.isLoading}
-                loadError={scenesQuery.isError}
+              <SceneListHome
+                isLoading={scenesLoading}
+                loadError={scenesFailed}
                 onCreateScene={createScene}
                 creating={newScene.creating}
                 createError={newScene.error}
@@ -470,7 +444,7 @@ export function SceneShell() {
           returnFocusRef={binderButtonRef}
           inertRootRef={envelopeRef}
         >
-          <SceneBinder
+          <SceneListBinder
             {...binderProps}
             variant="drawer"
             onCollapse={layout.closeDrawer}
@@ -478,11 +452,20 @@ export function SceneShell() {
           />
         </SceneBinderDrawer>
       )}
-      <ScenePalette
-        openSceneId={sceneOpen ? sceneId : null}
-        commands={paletteCommands}
-        trailingCommands={paletteTrailingCommands}
+      <ScenePaletteHost
         askScreen={homeShown || !sceneOpen ? 'accueil' : sceneAskScreen(view)}
+        sceneId={sceneId}
+        view={view}
+        sceneOpen={sceneOpen}
+        switchView={switchView}
+        toggleFocus={toggleFocus}
+        openSettings={openSettings}
+        isGuest={isGuest}
+        canCreateScene={newScene.canCreate}
+        createNewScene={newScene.createNewScene}
+        readingDrawersAllowed={readingDrawersAllowed}
+        contextDrawerAllowed={contextDrawerAllowed}
+        lotDrawerAllowed={lotDrawerAllowed}
       />
     </div>
   )

@@ -54,18 +54,25 @@ export interface UseEstimationReturn {
   budgetExceeded: boolean
 }
 
+export interface EstimationRunner extends UseEstimationReturn {
+  /** Relance l'attente ; la requête se lit à l'échéance et ne repart que si elle a changé. */
+  schedule: (read: () => EstimationInput) => void
+  /** Annule l'attente ; la même requête, redemandée ensuite, repart. */
+  cancel: () => void
+}
+
 /**
- * Un seul hook pour l'estimation, graphe ou dialogue : relancée 400 ms après le dernier
- * changement de la requête.
+ * Estimation 400 ms après la dernière demande, sans rendu entre-temps : pour une requête qui se lit
+ * dans un store et change à chaque frappe.
  */
-export function useEstimation(input: EstimationInput): UseEstimationReturn {
+export function useEstimationRunner(): EstimationRunner {
   const [result, setResult] = useState<EstimationResult | null>(null)
   const [budgetExceeded, setBudgetExceeded] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** Demande en cours : une réponse arrivée après une autre demande, ou écran fermé, ne compte plus. */
   const latestRunRef = useRef(0)
 
-  const runEstimate = useCallback(async () => {
+  const runEstimate = useCallback(async (input: EstimationInput) => {
     if (!input.request) return
     const run = ++latestRunRef.current
     const isLatest = () => latestRunRef.current === run
@@ -97,25 +104,50 @@ export function useEstimation(input: EstimationInput): UseEstimationReturn {
         // Estimation indisponible : l'emplacement s'affiche sans elle.
       }
     }
-  }, [input.type, input.request])
+  }, [])
+
+  const sentRef = useRef<string | null>(null)
+
+  const schedule = useCallback(
+    (read: () => EstimationInput) => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null
+        const input = read()
+        const json = input.request ? JSON.stringify(input) : null
+        if (json === sentRef.current) return
+        sentRef.current = json
+        void runEstimate(input)
+      }, DEBOUNCE_MS)
+    },
+    [runEstimate],
+  )
+
+  const cancel = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = null
+    sentRef.current = null
+  }, [])
 
   useEffect(
     () => () => {
       latestRunRef.current += 1
+      cancel()
     },
-    [],
+    [cancel],
   )
 
+  return { result, budgetExceeded, schedule, cancel }
+}
+
+/** {@link useEstimationRunner} pour une requête connue au rendu. */
+export function useEstimation({ type, request }: EstimationInput): UseEstimationReturn {
+  const { result, budgetExceeded, schedule, cancel } = useEstimationRunner()
+
   useEffect(() => {
-    if (!input.request) return
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => {
-      void runEstimate()
-    }, DEBOUNCE_MS)
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-    }
-  }, [input.type, input.request, runEstimate])
+    if (request) schedule(() => ({ type, request }) as EstimationInput)
+    else cancel()
+  }, [type, request, schedule, cancel])
 
   return { result, budgetExceeded }
 }

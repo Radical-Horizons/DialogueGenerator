@@ -2,50 +2,75 @@
  * Branchements du lot dans la scène (story 20.12 lot B) : ancre des portées `choice` / `node`
  * et lecture réactive du lot de la scène ouverte.
  */
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
-import { useScriptPath } from '../../../store/scriptPathStore'
+import { scriptPathReader, useScriptPathStore } from '../../../store/scriptPathStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import type { SceneLotJob } from '../../../api/sceneLots'
-import { listOpenSlots, resolveScriptPath } from '../../../utils/scriptPath'
+import { derivedSelector } from '../../../utils/reuseUnchanged'
+import { listOpenSlots, resolveScriptPath, scriptCounters, type ScriptStep } from '../../../utils/scriptPath'
 import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import type { SceneView } from '../../../utils/sceneRoute'
 import { LOT_LABELS, lotOpenSlotKeys, lotPhase, lotSlotChoiceKey, type LotAnchor } from '../../../utils/sceneLotModel'
 
-/**
- * Script (et Jouer) : la suite qui termine la lecture. Graphe : la carte sélectionnée et sa
- * première réponse ouverte (sans réponse ouverte : la réplique seule).
- */
-export function useLotAnchor(sceneId: string | null, view: SceneView, enabled: boolean): void {
-  const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
-  const selectedNodeId = useGraphStore((s) => s.selectedNodeId)
-  const graphNodes = useGraphStore((s) => s.nodes)
-  const savedPath = useScriptPath(sceneId)
+type GraphState = ReturnType<typeof useGraphStore.getState>
 
-  const anchor = useMemo<LotAnchor | null>(() => {
-    if (!enabled) return null
-    if (view === 'graphe') {
-      if (!selectedNodeId) return null
-      const nodeId = parseTestNodeId(selectedNodeId, graphNodes)?.dialogueNodeId ?? selectedNodeId
-      if (!graphNodes.some((node) => node.id === nodeId && node.type === 'dialogueNode')) return null
-      const first = listOpenSlots(documentNodes).find((slot) => slot.parentNodeId === nodeId)
-      return { parentNodeId: nodeId, choiceIndex: first ? first.choiceIndex : null }
-    }
-    const ending = resolveScriptPath(documentNodes, savedPath).ending
-    if (ending.kind !== 'slot') return null
-    return { parentNodeId: ending.parentNodeId, choiceIndex: ending.choiceIndex }
-  }, [enabled, view, selectedNodeId, graphNodes, documentNodes, savedPath])
+const NO_STEPS: ScriptStep[] = []
 
-  useEffect(() => {
-    useSceneLotStore.getState().setAnchor(anchor)
-  }, [anchor])
+const documentNodesOf = (state: GraphState): unknown => (state.document as { nodes?: unknown } | null)?.nodes
+
+/** Suites à écrire de la scène ouverte. */
+export const selectOpenSlotCount = derivedSelector(documentNodesOf, (nodes) => scriptCounters(nodes).openSlots)
+
+/** Carte sélectionnée et sa première réponse ouverte (sans réponse ouverte : la réplique seule). */
+function selectedCardAnchor(state: GraphState): LotAnchor | null {
+  const { selectedNodeId, nodes } = state
+  if (!selectedNodeId) return null
+  const nodeId = parseTestNodeId(selectedNodeId, nodes)?.dialogueNodeId ?? selectedNodeId
+  if (!nodes.some((node) => node.id === nodeId && node.type === 'dialogueNode')) return null
+  const first = listOpenSlots(documentNodesOf(state)).find((slot) => slot.parentNodeId === nodeId)
+  return { parentNodeId: nodeId, choiceIndex: first ? first.choiceIndex : null }
 }
 
-/** Lot de la scène ouverte, ou `null` (aucun lot, ou lot d'une autre scène). */
-export function useOpenSceneLot(): SceneLotJob | null {
-  const job = useSceneLotStore((s) => s.job)
+/** Suite qui termine la lecture. */
+function readingEndAnchor(state: GraphState, path: ScriptStep[]): LotAnchor | null {
+  const { ending } = resolveScriptPath(documentNodesOf(state), path)
+  return ending.kind === 'slot' ? { parentNodeId: ending.parentNodeId, choiceIndex: ending.choiceIndex } : null
+}
+
+/**
+ * Tient l'ancre du lot : la fin de lecture en Script (et Jouer), la carte sélectionnée en Graphe.
+ * Abonné hors rendu : l'enveloppe qui l'appelle ne se redessine ni à la frappe ni à la sélection.
+ */
+export function useLotAnchor(sceneId: string | null, view: SceneView, enabled: boolean): void {
+  useEffect(() => {
+    const { setAnchor } = useSceneLotStore.getState()
+    if (!enabled) {
+      setAnchor(null)
+      return
+    }
+    const readPath = sceneId ? scriptPathReader(sceneId) : () => NO_STEPS
+    let read: unknown[] = []
+    const update = () => {
+      const state = useGraphStore.getState()
+      const path = readPath()
+      // Le lot d'une autre scène repart sans ancre (`resumeForDialogue`) : il la reprend ici.
+      const inputs = [state.document, state.nodes, state.selectedNodeId, path, useSceneLotStore.getState().dialogueId]
+      if (read.length > 0 && inputs.every((input, i) => input === read[i])) return
+      read = inputs
+      setAnchor(view === 'graphe' ? selectedCardAnchor(state) : readingEndAnchor(state, path))
+    }
+    update()
+    const stops = [useGraphStore, useScriptPathStore, useSceneLotStore].map((store) => store.subscribe(update))
+    return () => stops.forEach((stop) => stop())
+  }, [sceneId, view, enabled])
+}
+
+/** Lot de la scène ouverte, ou `null` (aucun lot, ou lot d'une autre scène) ; `read` faux : pas lu. */
+export function useOpenSceneLot(read = true): SceneLotJob | null {
+  const job = useSceneLotStore((s) => (read ? s.job : null))
   const lotDialogue = useSceneLotStore((s) => s.dialogueId)
   const open = useGraphStore((s) => openDialogueId(s))
   return job && lotDialogue === open ? job : null
@@ -140,10 +165,16 @@ function currentSlotKey(slot: SceneLotJob['slots'][number], nodes: Array<{ id: s
 export function useLotSlotMark(slotKey: string | null): string | null {
   const job = useOpenSceneLot()
   const marksVisible = useSceneLotStore((s) => s.marksVisible)
-  const nodes = useGraphStore((s) => s.nodes)
-  if (!job || !marksVisible || !slotKey || lotPhase(job) === 'setup') return null
-  const open = lotOpenSlotKeys(job)
-  const slot = job.slots.find((entry) => open.has(entry.key) && currentSlotKey(entry, nodes) === slotKey)
-  if (!slot) return null
-  return lotPhase(job) === 'running' && job.detail === slot.key ? LOT_LABELS.markNow : LOT_LABELS.slotInLot
+  return useGraphStore(
+    useCallback(
+      ({ nodes }: GraphState) => {
+        if (!job || !marksVisible || !slotKey || lotPhase(job) === 'setup') return null
+        const open = lotOpenSlotKeys(job)
+        const slot = job.slots.find((entry) => open.has(entry.key) && currentSlotKey(entry, nodes) === slotKey)
+        if (!slot) return null
+        return lotPhase(job) === 'running' && job.detail === slot.key ? LOT_LABELS.markNow : LOT_LABELS.slotInLot
+      },
+      [job, marksVisible, slotKey],
+    ),
+  )
 }
