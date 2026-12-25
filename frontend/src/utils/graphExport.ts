@@ -4,6 +4,7 @@
 
 import { resolveToken } from '../theme/publishTokens'
 import { redesignSurface } from '../theme/redesignTokens'
+import { importWithReload } from './lazyWithReload'
 
 /** Marque un chrome du canvas à laisser hors de l'image (barrette de zoom, carte de la scène). */
 export const EXPORT_EXCLUDE_ATTR = 'data-export-exclude'
@@ -33,6 +34,8 @@ async function releaseCanvasFocus(reactFlowElement: HTMLElement): Promise<void> 
   await nextFrame()
 }
 
+const loadHtmlToImage = () => importWithReload('export-image', () => import('html-to-image'))
+
 /**
  * Exporte le graphe visible en PNG.
  * Utilise html-to-image pour capturer le canvas ReactFlow.
@@ -44,7 +47,7 @@ export async function exportGraphToPNG(
 ): Promise<void> {
   try {
     // Import dynamique pour éviter de charger la lib si non utilisée
-    const htmlToImage = await import('html-to-image')
+    const htmlToImage = await loadHtmlToImage()
     
     // Trouver l'élément ReactFlow dans le DOM
     const reactFlowElement = document.querySelector('.react-flow') as HTMLElement
@@ -84,7 +87,7 @@ export async function exportGraphToSVG(
 ): Promise<void> {
   try {
     // Import dynamique
-    const htmlToImage = await import('html-to-image')
+    const htmlToImage = await loadHtmlToImage()
     
     // Trouver l'élément ReactFlow
     const reactFlowElement = document.querySelector('.react-flow') as HTMLElement

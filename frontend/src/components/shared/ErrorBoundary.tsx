@@ -7,8 +7,8 @@ import { logger } from '../../utils/logging'
 
 interface Props {
   children: ReactNode
-  /** Écran de remplacement ; la fonction reçoit de quoi retenter l'affichage. */
-  fallback?: ReactNode | ((retry: () => void) => ReactNode)
+  /** Écran de remplacement ; la fonction reçoit de quoi retenter l'affichage, et l'erreur. */
+  fallback?: ReactNode | ((retry: () => void, error: Error | null) => ReactNode)
   onError?: (error: Error, errorInfo: ErrorInfo) => void
 }
 
@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       const { fallback } = this.props
       if (fallback) {
-        return typeof fallback === 'function' ? fallback(this.retry) : fallback
+        return typeof fallback === 'function' ? fallback(this.retry, this.state.error) : fallback
       }
 
       return (
