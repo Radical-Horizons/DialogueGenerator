@@ -25,21 +25,14 @@ export function VocabularyGuidesTab() {
   const {
     vocabularyConfig,
     totalTerms,
-    vocabularyStats,
+    termsByPopularity,
     error: vocabularyError,
     setLevelMode,
-    loadVocabulary,
     loadStats,
     clearError: clearVocabularyError,
   } = useVocabularyStore()
   
-  const {
-    includeNarrativeGuides,
-    error: guidesError,
-    toggleGuides,
-    loadNarrativeGuides,
-    clearError: clearGuidesError,
-  } = useNarrativeGuidesStore()
+  const { includeNarrativeGuides, toggleGuides } = useNarrativeGuidesStore()
   
   const {
     lastSyncTime,
@@ -50,74 +43,27 @@ export function VocabularyGuidesTab() {
   } = useSyncStore()
   
   // Erreur combinée pour l'affichage
-  const error = vocabularyError || guidesError || syncError
+  const error = vocabularyError || syncError
 
   const [isLoading, setIsLoading] = useState(false)
-  const [hasInitialized, setHasInitialized] = useState(false)
 
-  // Charger les données au montage (une seule fois)
   useEffect(() => {
-    if (hasInitialized) return
-    
-    const loadData = async () => {
-      setIsLoading(true)
-      try {
-        await Promise.all([
-          loadVocabulary().catch((err) => {
-            console.error('Erreur lors du chargement du vocabulaire:', err)
-          }),
-          loadNarrativeGuides().catch((err) => {
-            console.error('Erreur lors du chargement des guides:', err)
-          }),
-          loadStats().catch((err) => {
-            console.error('Erreur lors du chargement des stats:', err)
-          }),
-        ])
-      } catch (err) {
-        console.error('Erreur lors du chargement initial:', err)
-      } finally {
-        setIsLoading(false)
-        setHasInitialized(true)
-      }
-    }
-    loadData()
-  }, [hasInitialized, loadVocabulary, loadNarrativeGuides, loadStats])
+    setIsLoading(true)
+    void loadStats().finally(() => setIsLoading(false))
+  }, [loadStats])
 
   // Calculer le nombre de termes selon le niveau et le mode
   const getFilteredCount = (level: PopularityLevel, mode: VocabularyMode): number => {
-    if (!vocabularyStats || !vocabularyStats.by_popularité) {
-      return 0
-    }
-
-    const stats = vocabularyStats.by_popularité || {}
-    
-    if (mode === 'none') {
-      return 0
-    } else if (mode === 'all') {
-      // Pour "all", compter uniquement les termes de ce niveau spécifique
-      return stats[level] || 0
-    } else {
-      // Pour "auto", on ne peut pas savoir sans le contexte, donc on retourne juste le nombre du niveau
-      return stats[level] || 0
-    }
+    return mode === 'none' ? 0 : termsByPopularity?.[level] || 0
   }
 
   const handleSync = async () => {
     await syncFromNotion()
-    // Recharger les données après synchronisation
-    await Promise.all([
-      loadVocabulary().catch((err) => {
-        console.error('Erreur lors du rechargement du vocabulaire:', err)
-      }),
-      loadNarrativeGuides().catch((err) => {
-        console.error('Erreur lors du rechargement des guides:', err)
-      }),
-    ])
+    await loadStats()
   }
   
   const clearError = () => {
     clearVocabularyError()
-    clearGuidesError()
     clearSyncError()
   }
 
@@ -275,7 +221,7 @@ export function VocabularyGuidesTab() {
                     )}
                     {currentMode === 'auto' && (
                       <span>
-                        Seuls les termes de niveau {level} mentionnés dans le contexte seront inclus ({vocabularyStats?.by_popularité?.[level] || 0} terme(s) au total pour ce niveau)
+                        Seuls les termes de niveau {level} mentionnés dans le contexte seront inclus ({termsByPopularity?.[level] || 0} terme(s) au total pour ce niveau)
                       </span>
                     )}
                   </div>
@@ -286,7 +232,7 @@ export function VocabularyGuidesTab() {
         </div>
 
         {/* Statistiques */}
-        {vocabularyStats && vocabularyStats.by_popularité && (
+        {termsByPopularity && (
           <div
             style={{
               marginTop: '1rem',
@@ -301,7 +247,7 @@ export function VocabularyGuidesTab() {
             </strong>
             <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem' }}>
               <li>Total : {totalTerms || 0} termes</li>
-              {Object.entries(vocabularyStats.by_popularité).map(
+              {Object.entries(termsByPopularity).map(
                 ([popularité, count]) => (
                   <li key={popularité}>
                     {popularité} : {count || 0} terme(s)
