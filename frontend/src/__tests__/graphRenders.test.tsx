@@ -15,6 +15,7 @@ import { NodeContextMenu } from '../components/graph/NodeContextMenu'
 import { useBatchOperations } from '../hooks/useBatchOperations'
 import { useGraphToolbar } from '../hooks/useGraphToolbar'
 import { useReactFlowHandlers } from '../hooks/useReactFlowHandlers'
+import { useOpeningNodeId } from '../hooks/useSceneReplyEstimate'
 import { useGraphStore } from '../store/graphStore'
 
 const { editorRenders, headerRenders } = vi.hoisted(() => ({ editorRenders: vi.fn(), headerRenders: vi.fn() }))
@@ -160,5 +161,33 @@ describe('une frappe et son enregistrement ne redessinent pas', () => {
     expect(mounted).toBeGreaterThan(0)
     typeAndSave('Bonsoir à toi')
     expect(headerRenders).toHaveBeenCalledTimes(mounted)
+  })
+})
+
+describe('ouverture de la scène (`useOpeningNodeId`)', () => {
+  it('une frappe ne la redessine pas, un nouveau début la met à jour', () => {
+    useGraphStore.setState({ nodes: [reply('a', 'Bonjour'), reply('b', 'Bien')], edges: [{ id: 'e1', source: 'a', target: 'b' }] })
+    const renders = vi.fn()
+    const { result } = renderHook(() => {
+      renders()
+      return useOpeningNodeId()
+    })
+    act(() => useGraphStore.getState().updateNode('a', { data: { line: 'Bonsoir' } }))
+    expect(renders).toHaveBeenCalledTimes(1)
+    expect(result.current).toBe('a')
+
+    act(() => useGraphStore.setState({ edges: [{ id: 'e2', source: 'b', target: 'a' }] }))
+    expect(result.current).toBe('b')
+  })
+
+  it('un enregistrement ne relit aucun nœud', () => {
+    const typeReads = vi.fn(() => 'dialogueNode')
+    const watched = Object.defineProperty(reply('a', 'Bonjour'), 'type', { get: typeReads, enumerable: true })
+    useGraphStore.setState({ nodes: [watched], edges: [] })
+    renderHook(() => useOpeningNodeId())
+    typeReads.mockClear()
+    act(() => useGraphStore.setState({ isSaving: true }))
+    act(() => useGraphStore.setState({ isSaving: false, lastSavedAt: 1 }))
+    expect(typeReads).not.toHaveBeenCalled()
   })
 })
