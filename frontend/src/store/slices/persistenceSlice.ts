@@ -175,11 +175,10 @@ function persistFirstTextCardsLayout(
   if (state.canEditDocument === false || useAuthStore.getState().user?.role === 'guest' || !state.layout) {
     return
   }
-  void documentsAPI
-    .putLayout(documentId, {
-      layout: toPersistedLayout(state.layout),
-      revision: state.layoutRevision ?? 1,
-    })
+  const layout = toPersistedLayout(layoutToSave(state))
+  void trackAcknowledgedLayout(get, set, documentId, loadSeq, layout, () =>
+    documentsAPI.putLayout(documentId, { layout, revision: state.layoutRevision ?? 1 }),
+  )
     .then(({ revision }) => {
       if (get().activeLoadSeq === loadSeq && get().documentId === documentId) {
         set({ layoutRevision: revision })
@@ -228,6 +227,14 @@ export interface SavePayload {
   flagBindings: DialogueFlagBinding[]
 }
 
+/** Layout de travail tel qu'un enregistrement l'envoie : positions du graphe et cycles voulus. */
+function layoutToSave(state: GraphState): Record<string, unknown> {
+  return mergeIntentionalCycleIdsIntoLayout(
+    mergeLayoutWithNodePositions(state.layout ?? buildLayoutFromNodes(state.nodes), state.nodes),
+    state.intentionalCycles,
+  )
+}
+
 export function buildSavePayload(state: GraphState): SavePayload {
   const document = graphToDocument(state.nodes, state.edges) as unknown as Record<string, unknown>
   // Le graphe ne porte pas le titre (Éditer, fiche de scène) mais ne doit pas l'effacer.
@@ -235,14 +242,7 @@ export function buildSavePayload(state: GraphState): SavePayload {
   if (typeof documentTitle === 'string' && documentTitle.trim()) document.title = documentTitle
   const flagBindings = state.dialogueFlagBindings ?? []
   applyBindingsToDocument(document, flagBindings)
-  const layout = mergeIntentionalCycleIdsIntoLayout(
-    mergeLayoutWithNodePositions(
-      state.layout ?? buildLayoutFromNodes(state.nodes),
-      state.nodes,
-    ) as Record<string, unknown>,
-    state.intentionalCycles,
-  )
-  return { document, scene: state.scene, layout, flagBindings }
+  return { document, scene: state.scene, layout: layoutToSave(state), flagBindings }
 }
 
 const layoutPositionsOf = (layout: Record<string, unknown>) =>
@@ -460,6 +460,51 @@ async function trackRevisionInFlight<T>(
   }
 }
 
+/** PUT de layout partis, toutes scènes confondues, et ceux encore en vol. */
+const layoutPuts = { started: 0, inFlight: 0 }
+
+/** Rend de quoi vérifier, plus tard, qu'aucun PUT de layout n'était en vol ni n'est parti depuis. */
+function watchLayoutPuts(): () => boolean {
+  const { started, inFlight } = layoutPuts
+  return () => inFlight === 0 && layoutPuts.started === started
+}
+
+/**
+ * Suit un PUT de layout dans `acknowledgedLayout`. Pendant l'envoi, après un échec ou quand deux
+ * envois se croisent, on ne sait plus ce que le serveur tient : la valeur reste `null`.
+ */
+async function trackAcknowledgedLayout<T>(
+  get: () => GraphState,
+  set: (partial: Partial<GraphState>) => void,
+  documentId: string,
+  loadSeq: number,
+  layout: Record<string, unknown>,
+  put: () => Promise<T>,
+): Promise<T> {
+  const isStillOpen = () => openDialogueId(get()) === documentId && get().activeLoadSeq === loadSeq
+  layoutPuts.started += 1
+  const undisturbed = watchLayoutPuts()
+  layoutPuts.inFlight += 1
+  if (isStillOpen()) set({ acknowledgedLayout: null })
+  try {
+    const result = await put()
+    if (undisturbed() && isStillOpen()) set({ acknowledgedLayout: layout })
+    return result
+  } finally {
+    layoutPuts.inFlight -= 1
+  }
+}
+
+/** Layout lu au serveur, sous la forme que lui donnerait un enregistrement sans modification. */
+function storedLayoutAsPersisted(serverLayout: Record<string, unknown>): Record<string, unknown> {
+  return toPersistedLayout(
+    mergeIntentionalCycleIdsIntoLayout(
+      toTextCardsWorkingLayout(serverLayout),
+      readIntentionalCycleIdsFromLayout(serverLayout),
+    ),
+  )
+}
+
 export const createPersistenceSlice: StateCreator<GraphState, [], [], PersistenceSlice> = (
   set,
   get,
@@ -533,6 +578,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
 
   loadDialogueByDocumentId: async (documentId: string) => {
     const loadSeq = get().activeLoadSeq
+    const noLayoutPutSince = watchLayoutPuts()
     set({ isLoading: true })
     try {
       const [docResponse, layoutResponse] = await Promise.all([
@@ -570,6 +616,10 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         documentId,
         documentRevision: docResponse.revision,
         layoutRevision,
+        acknowledgedLayout:
+          noLayoutPutSince() && hasLayoutPositions(layoutPositions)
+            ? storedLayoutAsPersisted(serverLayout)
+            : null,
         loadSeq,
         documentPersisted: true,
         scene,
@@ -727,6 +777,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       documentId: rest.documentId,
       documentRevision: rest.documentRevision,
       layoutRevision: rest.layoutRevision,
+      acknowledgedLayout: rest.acknowledgedLayout ?? null,
       documentPersisted: rest.documentPersisted ?? false,
       scene: rest.scene ?? null,
       sceneDirty: false,
@@ -886,8 +937,10 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           (await documentsAPI.putDocument(documentId, body)),
         )
       }
+      const persistedLayout = toPersistedLayout(layoutPayload)
+      const isLayoutAcknowledged = () => sameJson(get().acknowledgedLayout, persistedLayout)
       const putLayoutAt = async (revision: number) => {
-        const body = { layout: toPersistedLayout(layoutPayload), revision }
+        const body = { layout: persistedLayout, revision }
         return trackRevisionInFlight('layout', revision, async () =>
           (options?.keepalive ? await documentsAPI.putLayoutKeepalive(documentId, body) : null) ??
           (await documentsAPI.putLayout(documentId, body)),
@@ -895,6 +948,17 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       }
       const documentRevision = expectedRevisions?.document ?? state.documentRevision ?? 1
       const layoutRevision = expectedRevisions?.layout ?? state.layoutRevision ?? 1
+      const saveLayout = async () => {
+        const { result } = await trackAcknowledgedLayout(
+          get,
+          set,
+          documentId,
+          saveLoadSeq,
+          persistedLayout,
+          () => putOverwritingRevisionConflict(putLayoutAt, layoutRevision),
+        )
+        return result
+      }
       let failedStage: 'document' | 'layout' = 'document'
       // Avant le PUT et une seule fois : copiée ici, la saisie survit à un plantage de l'onglet.
       // Une reprise proposée garde son entrée tant que l'auteur n'a pas choisi : le même
@@ -910,9 +974,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       const documentPut = putOverwritingRevisionConflict(putDocumentAt, documentRevision)
       void documentPut.catch(() => undefined)
       // En quittant la page, plus rien ne s'exécute après la réponse du document : le layout part en même temps.
-      const earlyLayout = options?.keepalive
-        ? putOverwritingRevisionConflict(putLayoutAt, layoutRevision)
-        : null
+      const earlyLayout = options?.keepalive && !isLayoutAcknowledged() ? saveLayout() : null
       void earlyLayout?.catch(() => undefined)
 
       try {
@@ -928,8 +990,12 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           documentPersisted: true,
         })
         failedStage = 'layout'
-        const { result: layoutRes } = await (earlyLayout ??
-          putOverwritingRevisionConflict(putLayoutAt, layoutRevision))
+        // Document modifié ailleurs : sa disposition l'est peut-être aussi, celle du graphe ouvert
+        // l'emporte avec lui.
+        const layoutRes =
+          earlyLayout || replacedNewerVersion || !isLayoutAcknowledged()
+            ? await (earlyLayout ?? saveLayout())
+            : null
         // Document et layout acquittés : l'entrée de cet enregistrement n'a plus lieu d'être.
         if (journaled) void acknowledgeJournal(documentId, snap.clientSeq)
         if (!isActiveSave()) {
@@ -946,7 +1012,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           // Positions remplacées pendant le PUT (annulation, restauration) : celles envoyées ont vieilli.
           ...(get().layout === state.layout ? { layout: layoutPayload } : {}),
           documentRevision: docRes.revision,
-          layoutRevision: layoutRes.revision,
+          ...(layoutRes ? { layoutRevision: layoutRes.revision } : {}),
           isSaving: false,
           hasUnsavedChanges: hasNewerChanges,
           lastSaveError: null,

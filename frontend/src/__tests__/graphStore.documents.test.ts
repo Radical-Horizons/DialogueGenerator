@@ -195,6 +195,9 @@ describe('graphStore - document SoT load/save', () => {
   })
 
   describe('saveDialogue with document SoT', () => {
+    /** Une disposition que le serveur tient déjà ne repart pas. */
+    const moveStartCard = (x: number) => useGraphStore.getState().updateNodePosition('START', { x, y: 40 })
+
     it('calls putDocument and putLayout when document is set', async () => {
       vi.mocked(documentsAPI.getDocument).mockResolvedValue({
         document: sampleDocument,
@@ -209,6 +212,7 @@ describe('graphStore - document SoT load/save', () => {
       vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 2 })
       const { loadDialogueByDocumentId, saveDialogue } = useGraphStore.getState()
       await loadDialogueByDocumentId('test-doc')
+      moveStartCard(60)
       await saveDialogue()
       expect(documentsAPI.putDocument).toHaveBeenCalledWith(
         'test-doc',
@@ -261,6 +265,7 @@ describe('graphStore - document SoT load/save', () => {
       vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 2 })
       const { loadDialogueByDocumentId, saveDialogue } = useGraphStore.getState()
       await loadDialogueByDocumentId('test-doc')
+      moveStartCard(60)
       const stateBeforeSave = useGraphStore.getState()
       const startPosition = stateBeforeSave.nodes.find((node) => node.id === 'START')!.position
       useGraphStore.setState({
@@ -322,6 +327,7 @@ describe('graphStore - document SoT load/save', () => {
 
       // Mark unsaved changes
       updateNode('START', { data: { line: 'Dirty', speaker: 'NPC' } })
+      moveStartCard(60)
       expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
 
       await saveDialogue()
@@ -361,6 +367,7 @@ describe('graphStore - document SoT load/save', () => {
       useGraphStore.getState().updateNode('START', {
         data: { line: 'Dirty', speaker: 'NPC' },
       })
+      moveStartCard(60)
 
       await expect(useGraphStore.getState().saveDialogue()).rejects.toThrow('layout unavailable')
       expect(useGraphStore.getState().documentRevision).toBe(2)
@@ -402,11 +409,13 @@ describe('graphStore - document SoT load/save', () => {
         .mockResolvedValueOnce({ revision: 3 })
 
       await useGraphStore.getState().loadDialogueByDocumentId('test-doc')
+      moveStartCard(60)
       const firstSave = useGraphStore.getState().saveDialogue()
       await Promise.resolve()
       useGraphStore.getState().updateNode('START', {
         data: { line: 'Accepted', speaker: 'NPC' },
       })
+      moveStartCard(120)
       const secondSave = useGraphStore.getState().saveDialogue()
 
       expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1)
@@ -489,6 +498,7 @@ describe('graphStore - document SoT load/save', () => {
 
       await store().loadDialogueByDocumentId('test-doc')
       write({ line: 'Envoyée' })
+      moveStartCard(60)
       const savePromise = store().saveDialogue()
       write({ speaker: 'Korga' })
       resolveDocumentSave({ revision: 2 })

@@ -33,19 +33,18 @@ export function NodeContextMenu({
   onRegenerate,
   onOpenVersions,
 }: NodeContextMenuProps) {
-  const { duplicateNode, setSelectedNode } = useGraphStore()
   const { getNode } = useReactFlow()
 
   const handleDuplicate = useCallback(() => {
-    duplicateNode(id)
+    useGraphStore.getState().duplicateNode(id)
     onClose()
-  }, [id, duplicateNode, onClose])
+  }, [id, onClose])
 
   const handleEdit = useCallback(() => {
     useGraphViewStore.getState().requestNodeEdit(id)
-    setSelectedNode(id)
+    useGraphStore.getState().setSelectedNode(id)
     onClose()
-  }, [id, setSelectedNode, onClose])
+  }, [id, onClose])
 
   // Sans question : un toast propose d'annuler (story 20.18 lot C).
   const handleDelete = useCallback(() => {
@@ -60,10 +59,10 @@ export function NodeContextMenu({
 
   const handleGenerate = useCallback(() => {
     // Emplacement à écrire sur la première cible ouverte de la réplique (story 20.11 lot D).
-    setSelectedNode(id)
+    useGraphStore.getState().setSelectedNode(id)
     useGraphViewStore.getState().requestWriteSlot(id)
     onClose()
-  }, [id, setSelectedNode, onClose])
+  }, [id, onClose])
 
   return (
     <div

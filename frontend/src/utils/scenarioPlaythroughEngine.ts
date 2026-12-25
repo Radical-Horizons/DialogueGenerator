@@ -6,6 +6,7 @@ import type { FlagDefinition } from '../types/flags'
 import type { ChoiceEffect } from '../types/choiceEffects'
 import type { VisibilityConditionsBlock, VisibilityEvalState } from '../types/visibilityConditions'
 import type { PreviewGameSystemsState } from '../store/graphViewStore'
+import type { GraphStructure } from './graphStructure'
 import { evaluateVisibilityConditions, formatConditionAtomSummary } from './visibilityConditions'
 import { applyChoiceEffectsToEvalState } from './choiceEffects'
 import { linesForAppliedChoiceEffects } from './previewEffectHistory'
@@ -179,7 +180,10 @@ export function playthroughTestDetail(
 /**
  * Trouve le nœud de départ : id START, sinon racine sans arête entrante.
  */
-export function findPlaythroughStartNode(nodes: Node[], edges: Edge[]): string | null {
+export function findPlaythroughStartNode(
+  nodes: GraphStructure['nodes'],
+  edges: GraphStructure['edges'],
+): string | null {
   const explicit = nodes.find((n) => n.id === 'START')
   if (explicit) return explicit.id
 

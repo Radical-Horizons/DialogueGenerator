@@ -4,6 +4,7 @@
  */
 import { useCallback } from 'react'
 import { createPortal } from 'react-dom'
+import { useShallow } from 'zustand/react/shallow'
 import { theme } from '../../theme'
 import { redesignHairline } from '../../theme/redesignTokens'
 import { useGraphStore } from '../../store/graphStore'
@@ -59,19 +60,16 @@ export function GraphEditorHeader({
   // et les gestes de sélection multiple s'y coupent, depuis toute vue : ils mèneraient au graphe en
   // lecture. Le Script écrit par ses propres gestes (emplacements, « + Réponse »).
   const graphWritable = canEditGraph && !phone
-  const {
-    nodes,
-    edges,
-    selectedNodeId,
-    selectedNodeIds,
-    validationErrors: graphValidationErrors,
-    intentionalCycles,
-    createEmptyNode,
-    addNode,
-    setHighlightedNodes,
-  } = useGraphStore()
-  const canUndoNow = useGraphStore((s) => s.undoStack.length > 0)
-  const canRedoNow = useGraphStore((s) => s.redoStack.length > 0)
+  const { hasNodes, selectedNodeId, selectedNodeIds, setHighlightedNodes, canUndoNow, canRedoNow } = useGraphStore(
+    useShallow((s) => ({
+      hasNodes: s.nodes.length > 0,
+      selectedNodeId: s.selectedNodeId,
+      selectedNodeIds: s.selectedNodeIds,
+      setHighlightedNodes: s.setHighlightedNodes,
+      canUndoNow: s.undoStack.length > 0,
+      canRedoNow: s.redoStack.length > 0,
+    }))
+  )
 
   const {
     showAutoLayoutDropdown,
@@ -135,10 +133,8 @@ export function GraphEditorHeader({
     onRenameMechanic: renameAllowed && graphWritable ? openRename : undefined,
     onSceneVersions: versionsAllowed ? openSceneVersions : undefined,
     onOpenPlayView,
-    nodes,
+    hasNodes,
     selectedNodeId,
-    createEmptyNode,
-    addNode,
     reactFlowInstance,
     setShowActionsDropdown,
     setShowJumpToNodeModal,
@@ -214,10 +210,6 @@ export function GraphEditorHeader({
       />
       <div aria-hidden style={{ flex: 1, minWidth: 0 }} />
       <GraphHealthBadge
-        nodes={nodes}
-        edges={edges}
-        graphValidationErrors={graphValidationErrors}
-        intentionalCycles={intentionalCycles}
         showValidationPanel={showValidationPanel}
         setShowValidationPanel={setShowValidationPanel}
       />

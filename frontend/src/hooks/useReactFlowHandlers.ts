@@ -87,19 +87,6 @@ export function useReactFlowHandlers(
    */
   const overlayDragRef = useRef(false)
 
-  const {
-    setSelectedNode,
-    setSelectedNodes,
-    clearSelection,
-    updateNodePosition,
-    moveNodes,
-    updateNodeDimensionsBatch,
-    markDirty,
-    _pushUndoSnapshot,
-    connectNodes,
-    linkTestOutcome,
-  } = useGraphStore()
-
   useEffect(() => {
     return () => {
       if (positionRafRef.current !== null) {
@@ -120,12 +107,12 @@ export function useReactFlowHandlers(
         view.setDragPositions({ ...view.dragPositions, ...pending })
       } else {
         for (const [nodeId, position] of pendingEntries) {
-          updateNodePosition(nodeId, position, true)
+          useGraphStore.getState().updateNodePosition(nodeId, position, true)
         }
       }
     }
     positionRafRef.current = null
-  }, [updateNodePosition])
+  }, [])
 
   const schedulePositionUpdate = useCallback(
     (nodeId: string, position: { x: number; y: number }) => {
@@ -158,7 +145,7 @@ export function useReactFlowHandlers(
           const currentSet = new Set(currentIds)
           const changed =
             currentSet.size !== nextIds.length || nextIds.some((id) => !currentSet.has(id))
-          if (changed) setSelectedNodes(nextIds)
+          if (changed) state.setSelectedNodes(nextIds)
           continue
         }
         if (change.type === 'position' && change.position && change.id) {
@@ -205,7 +192,7 @@ export function useReactFlowHandlers(
           if (isDragging) {
             schedulePositionUpdate(change.id, change.position)
           } else {
-            updateNodePosition(change.id, change.position)
+            useGraphStore.getState().updateNodePosition(change.id, change.position)
           }
           continue
         }
@@ -219,7 +206,7 @@ export function useReactFlowHandlers(
       if (Object.keys(dimensionUpdates).length > 0) {
         const batch = { ...dimensionUpdates }
         requestAnimationFrame(() => {
-          updateNodeDimensionsBatch(batch)
+          useGraphStore.getState().updateNodeDimensionsBatch(batch)
           if (!fitViewRequestedAfterDimensionsRef.current) {
             fitViewRequestedAfterDimensionsRef.current = true
             useGraphViewStore.getState().requestFitView()
@@ -227,30 +214,21 @@ export function useReactFlowHandlers(
         })
       }
     },
-    [
-      setSelectedNodes,
-      updateNodePosition,
-      updateNodeDimensionsBatch,
-      schedulePositionUpdate,
-      fitViewRequestedAfterDimensionsRef,
-    ]
+    [schedulePositionUpdate, fitViewRequestedAfterDimensionsRef]
   )
 
-  const onNodeClick = useCallback(
-    (event: React.MouseEvent, node: Node) => {
-      if (event.shiftKey) return
-      setSelectedNode(node.id)
-    },
-    [setSelectedNode]
-  )
+  const onNodeClick = useCallback((event: React.MouseEvent, node: Node) => {
+    if (event.shiftKey) return
+    useGraphStore.getState().setSelectedNode(node.id)
+  }, [])
 
   const onNodeDoubleClick = useCallback((_event: React.MouseEvent, node: Node) => {
     useGraphViewStore.getState().focusNode(node.id)
   }, [])
 
   const onPaneClick = useCallback(() => {
-    clearSelection()
-  }, [clearSelection])
+    useGraphStore.getState().clearSelection()
+  }, [])
 
   const onOutcomeNeeded = options?.onOutcomeNeeded
   const onConnect = useCallback(
@@ -259,7 +237,7 @@ export function useReactFlowHandlers(
       if (!connection.source || !connection.target) return
       const sourceHandle = connection.sourceHandle || ''
       // Les issues partent de la réponse, sa barre de test n'est pas à l'écran.
-      const { nodes } = useGraphStore.getState()
+      const { nodes, connectNodes, linkTestOutcome } = useGraphStore.getState()
       const port = parseChoicePort(connection.source, sourceHandle, nodes)
       if (port?.outcome) {
         linkTestOutcome(connection.source, port.choiceIndex, port.outcome, connection.target)
@@ -274,11 +252,7 @@ export function useReactFlowHandlers(
       let choiceIndex: number | undefined
       if (sourceHandle.startsWith('choice:') || sourceHandle.startsWith('choice-')) {
         connectionType = 'choice'
-        choiceIndex = getChoiceIndexFromSourceHandle(
-          connection.source,
-          sourceHandle,
-          useGraphStore.getState().nodes
-        )
+        choiceIndex = getChoiceIndexFromSourceHandle(connection.source, sourceHandle, nodes)
       } else if (!sourceHandle && isDialogueNodeWithoutChoices(nodes, connection.source)) {
         // Port sans id d'une réplique sans réponse (« SUITE → ») : sa seule suite, qui remplace
         // l'ancienne. En `default`, une seconde arête s'ajoutait et `nextNode` restait inchangé.
@@ -292,7 +266,7 @@ export function useReactFlowHandlers(
         connection.sourceHandle ?? undefined
       )
     },
-    [connectNodes, linkTestOutcome, onOutcomeNeeded]
+    [onOutcomeNeeded]
   )
 
   const onConnectStart = useCallback(
@@ -340,7 +314,7 @@ export function useReactFlowHandlers(
 
   const onNodeDragStart = useCallback(
     (event: React.MouseEvent, node: Node) => {
-      _pushUndoSnapshot()
+      useGraphStore.getState()._pushUndoSnapshot()
       overlayDragRef.current = true
       const state = useGraphStore.getState()
       const ids = state.selectedNodeIds
@@ -389,7 +363,7 @@ export function useReactFlowHandlers(
       dragStartPositionsRef.current = positions
       dragGroupModeRef.current = 'with-children'
     },
-    [_pushUndoSnapshot]
+    []
   )
 
   const onNodeDragStop = useCallback(
@@ -401,7 +375,7 @@ export function useReactFlowHandlers(
       pendingPositionsRef.current = {}
       const startPositions = dragStartPositionsRef.current
       const groupMode = dragGroupModeRef.current
-      const ids = useGraphStore.getState().selectedNodeIds
+      const { selectedNodeIds: ids, moveNodes, markDirty } = useGraphStore.getState()
       overlayDragRef.current = false
       const commit = (moves: Record<string, { x: number; y: number }>) => {
         moveNodes(moves)
@@ -439,7 +413,7 @@ export function useReactFlowHandlers(
       dragGroupModeRef.current = null
       multiDragRef.current = null
     },
-    [moveNodes, markDirty]
+    []
   )
 
   return {

@@ -46,6 +46,8 @@ async function loadDirtyDialogue() {
   })
   await useGraphStore.getState().loadDialogueByDocumentId('doc')
   useGraphStore.getState().updateNode('START', { data: { line: 'Modifié', speaker: 'NPC' } })
+  // Une carte déplacée : sans elle, la disposition que le serveur tient ne repartirait pas.
+  useGraphStore.getState().updateNodePosition('END', { x: 560, y: 40 })
 }
 
 describe('saveDialogue — stabilité', () => {
