@@ -215,37 +215,25 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
     }
   })
 
-  test('AC#2 (API): le serveur refuse la génération à 100 % (429 QUOTA_EXCEEDED)', async ({ page }) => {
+  test('AC#2 (API): le serveur refuse une génération que le quota ne couvre pas (429 QUOTA_EXCEEDED)', async ({ page }) => {
     const baseline = (await (await page.request.get(`${API_BASE}/api/v1/costs/budget`)).json()) as {
       quota: number
     }
     // Sans restauration, le quota admin local restait à 0,001 $ : toute génération
     // suivante (autres specs, usage réel du poste) tombait en QUOTA_EXCEEDED.
     try {
-      await page.request.put(`${API_BASE}/api/v1/costs/budget`, {
-        data: { quota: 0.001 },
+      // Sous l'estimation d'un seul appel : le refus ne dépend pas de ce qui a déjà été dépensé.
+      await page.request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: 0.001 } })
+      const generateResponse = await page.request.post(`${API_BASE}/api/v1/dialogues/generate/unity-dialogue`, {
+        data: {
+          user_instructions: 'Test generation',
+          context_selections: { characters_full: ['TEST_CHAR'] },
+        },
+        failOnStatusCode: false,
       })
 
-      const budgetResponse = await page.request.get(`${API_BASE}/api/v1/costs/budget`)
-      const budget = await budgetResponse.json()
-
-      if (budget.percentage >= 100) {
-        const generateResponse = await page.request.post(`${API_BASE}/api/v1/dialogues/generate/unity-dialogue`, {
-          data: {
-            user_instructions: 'Test generation',
-            context_selections: {
-              characters_full: ['TEST_CHAR'],
-            },
-          },
-          failOnStatusCode: false,
-        })
-
-        expect(generateResponse.status()).toBe(429)
-        const errorData = await generateResponse.json()
-        expect(errorData.error.code).toBe('QUOTA_EXCEEDED')
-      } else {
-        test.skip(true, 'Budget n\'est pas à 100% - nécessite setup manuel du budget à 100%')
-      }
+      expect(generateResponse.status()).toBe(429)
+      expect((await generateResponse.json()).error.code).toBe('QUOTA_EXCEEDED')
     } finally {
       await page.request.put(`${API_BASE}/api/v1/costs/budget`, { data: { quota: baseline.quota } })
     }

@@ -174,9 +174,6 @@ test.describe('Graph Cycle Validation (Story 0.6)', () => {
     const result = await validateGraphAPI(request, graph)
     expect(result.warnings).toBeDefined()
     const cycleWarnings = (result.warnings || []).filter((w: any) => w.type === 'cycle_detected')
-    if (cycleWarnings.length < 2) {
-      test.skip(true, `API a retourné ${cycleWarnings.length} cycle(s) pour ce graphe (attendu ≥2)`)
-    }
     const cycleIds = cycleWarnings.map((w: any) => w.cycle_id)
     const uniqueCycleIds = new Set(cycleIds)
     expect(uniqueCycleIds.size).toBeGreaterThanOrEqual(2)

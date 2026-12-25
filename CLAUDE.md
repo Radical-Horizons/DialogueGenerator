@@ -76,7 +76,7 @@ Grille complète : **`/test-tiers`**. Obligations agents et protocole Vitest : `
 
 - **Backend** : `npm run test:backend:smoke` (T0) · `test:backend:fast` (T2) · `test:backend:full` (T3)
 - **Agrégat T0** : `npm run test:smoke` · **T2** : `npm run test:premerge`
-- **E2E** : `npm run test:e2e:smoke` (fumée) · `npm run test:e2e:verify` (complet) · `npm run test:e2e:pwa` (PWA, non inclus dans verify) · `npm run test:e2e:scene` (scène, vrai serveur au modèle factice, ports 4343/3300 ; joué par la CI en trois parts)
+- **E2E** : `npm run test:e2e:smoke` (fumée) · `npm run test:e2e:verify` (complet) · `npm run test:e2e:pwa` (PWA, non inclus dans verify) · `npm run test:e2e:scene` (vrai serveur au modèle factice, ports 4343/3300 ; toutes les specs, une nouvelle y entre seule, joué par la CI en quatre parts ; restent locales `e2e-llm-preflight`, à clé réelle, et `perf-document-load`, une mesure)
 - **Lint frontend** : `npm --prefix frontend run lint` — baseline **zéro erreur**
 - **Lint Python** : `npm run lint:python` (`ruff.toml` : F et E9 seulement) — baseline **zéro erreur**, bloquant en CI, premier geste de `test:premerge`
 - **Typecheck frontend** : `npm --prefix frontend run typecheck` (`tsc --noEmit`) — baseline **zéro erreur**, tests inclus. Ni `vite build` (transpile seul) ni Vitest ne vérifient les types : c'est le seul garde-fou. Même job CI que l'ESLint.
@@ -148,7 +148,7 @@ Spécialistes dans `.claude/agents/`. Invocables via l'outil `Agent` avec leur `
 
 ⚠️ Ne jamais écrire à la main sous `_bmad/` : `bmad setup` en est propriétaire (seul `_bmad/render/`, gitignoré, est son cache de rendu). Les surcharges durables vont dans `_bmad/custom/` (un fichier `<nom-du-skill>.toml` par skill surchargé). Epic 20 : `bmad-build.toml` et `bmad-build-auto.toml` chargent la même règle `ui_refonte_scene.md`.
 
-**Brownfield** : le dépôt a déjà ~259 fichiers pytest, ~231 Vitest et 20 specs Playwright. La contrainte « ne pas regénérer de tests déjà couverts » est injectée via `_bmad/custom/bmad-testarch-automate.toml` (`persistent_facts`) — elle remplace l'ancienne règle `tea_automate_brownfield.md`, devenue caduque quand les workflows TEA sont passés en skills.
+**Brownfield** : le dépôt a déjà ~259 fichiers pytest, ~231 Vitest et 60 specs Playwright. La contrainte « ne pas regénérer de tests déjà couverts » est injectée via `_bmad/custom/bmad-testarch-automate.toml` (`persistent_facts`) — elle remplace l'ancienne règle `tea_automate_brownfield.md`, devenue caduque quand les workflows TEA sont passés en skills.
 
 ## Caveats non évidents
 
