@@ -81,6 +81,7 @@ import { openDiscussion, useDiscussionAccess } from '../discussion/discussionAcc
 import { readNodes, resolveScriptPath, scriptNodeTitle, shortestScriptPaths } from '../../../utils/scriptPath'
 import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
+import { useBinderRefreshAfterSave } from './useBinderRefreshAfterSave'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
@@ -248,10 +249,7 @@ export function SceneShell() {
   }, [queryClient])
 
   // Chaque enregistrement automatique change le nombre de répliques et l'ordre du classeur.
-  const documentSaved = useGraphViewStore((s) => s.documentSaved)
-  useEffect(() => {
-    if (documentSaved) refreshBinder()
-  }, [documentSaved, refreshBinder])
+  useBinderRefreshAfterSave(sceneId, refreshBinder)
 
   const leaveDeletedScene = useCallback(() => {
     refreshBinder()

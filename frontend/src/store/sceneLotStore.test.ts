@@ -324,6 +324,13 @@ describe('sceneLotStore — réglage et lancement', () => {
     }
   })
 
+  it('invité : aucun lot demandé au serveur, qui les réserve aux comptes', async () => {
+    vi.mocked(getSceneLotForDialogue).mockClear()
+    await useSceneLotStore.getState().resumeForDialogue(SCENE, { readOnly: true, guest: true })
+    expect(getSceneLotForDialogue).not.toHaveBeenCalled()
+    expect(useSceneLotStore.getState()).toMatchObject({ dialogueId: SCENE, readOnly: true, job: null })
+  })
+
   it('un résultat relu ne se repose pas', async () => {
     await act(async () => {
       await useSceneLotStore.getState().resumeForDialogue(SCENE)

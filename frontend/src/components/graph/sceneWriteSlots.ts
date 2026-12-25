@@ -10,6 +10,8 @@ import { useGraphViewStore, type WriteSlotRequest } from '../../store/graphViewS
 import { useEditJournalStore } from '../../store/editJournalStore'
 import { freeOutcomesOf, isGroupTarget, useWriteSlotStore } from '../../store/writeSlotStore'
 import { openDialogueId } from '../../store/utils/dialogueOrigin'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 import { normalizeDialogueFilenameKey } from '../../utils/formatDialogueTitle'
@@ -77,6 +79,7 @@ export function useSceneWriteSlots({
     if (!serveWriteSlotRequest(request)) toast(NOTHING_TO_WRITE_MESSAGE, 'info')
   }, [request, readOnly, toast])
 
+  const isGuest = useAuthStore(selectIsGuest)
   const dialogueId = useGraphStore((s) => openDialogueId(s))
   useEffect(() => {
     if (loading || !dialogueId) return
@@ -89,10 +92,10 @@ export function useSceneWriteSlots({
     useWriteSlotStore.getState().resumeJobs(dialogueId)
     // Lot de la scène (story 20.12 lot B) : son suivi reprend ; ses résultats en attente ne sont
     // posés qu'en écriture (lecture seule : l'avancement seul, dans la barre d'état).
-    void useSceneLotStore.getState().resumeForDialogue(dialogueId, { readOnly })
+    void useSceneLotStore.getState().resumeForDialogue(dialogueId, { readOnly, guest: isGuest })
     // Recherche de fiches (story 15.4) arrivée pendant que la scène était fermée.
     useSceneSearchStore.getState().poseReceived(dialogueId)
-  }, [loading, dialogueId, filename, readOnly])
+  }, [loading, dialogueId, filename, readOnly, isGuest])
 
   const arrivals = useWriteSlotStore((s) => s.arrivals)
   const seenArrivals = useRef(arrivals)
