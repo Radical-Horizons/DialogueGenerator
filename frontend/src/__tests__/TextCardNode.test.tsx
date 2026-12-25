@@ -1747,6 +1747,7 @@ describe('TextCardNode — marques des diagnostics (story 20.14)', () => {
 describe('TextCardNode — « Pourquoi ? » au pied de la carte (story 20.21)', () => {
   beforeEach(async () => {
     const { useDiscussionStore } = await import('../store/discussionStore')
+    const { useDrawerStore } = await import('../store/drawerStore')
     useGraphStore.getState().resetGraph()
     useGraphStore.setState({
       documentId: 'forgeron.json',
@@ -1756,7 +1757,8 @@ describe('TextCardNode — « Pourquoi ? » au pied de la carte (story 20.21)', 
     useGraphViewStore.setState({ zoomTier: 'write' })
     useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never, isAuthenticated: true })
     useDiscussionStore.getState().reset('forgeron')
-    useDiscussionStore.setState({ drawerAllowed: true, generated: new Set(['START']) })
+    useDiscussionStore.setState({ generated: new Set(['START']) })
+    useDrawerStore.getState().setAllowed('discussion', true)
   })
 
   it('palier écrire : dans la rangée de « + Réponse », hors chaîne de TAB, sans glisser', () => {

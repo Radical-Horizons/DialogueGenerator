@@ -3,6 +3,7 @@
  * lot › · CTRL+MAJ+↵ » ; avec un lot, son état, « n / N SUITES » et « Détail › » ; s'il reste des
  * répliques À VALIDER, « n répliques à valider — revoir en série › » (lot C).
  */
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { redesignAccent, redesignFont, redesignHairline, redesignState, redesignText } from '../../../theme/redesignTokens'
 import { drawerLinkStyle } from '../shell/contextDrawerStyles'
@@ -11,7 +12,7 @@ import { useLotPendingCount, useOpenSceneLot } from './useSceneLot'
 
 export function ThreadLotEntry({ onOpen }: { onOpen: () => void }) {
   const job = useOpenSceneLot()
-  const drawerOpen = useSceneLotStore((s) => s.drawerOpen)
+  const drawerOpen = useDrawerStore((s) => s.open?.kind === 'lot')
   const phase = lotPhase(job)
   const pending = useLotPendingCount(job)
 

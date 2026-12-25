@@ -143,7 +143,7 @@ réflexion n'est revenu sur cette génération.
 ## Front livré (story 20.21)
 
 Pas de panneau sur le nœud : le **tiroir Discussion** de la scène (380 px, ÉCHAP ferme, un seul
-tiroir à la fois avec Contexte et Lot ; absent au téléphone), décision A15 de
+tiroir à la fois, `store/drawerStore.ts` ; absent au téléphone), décision A15 de
 [`refonte-scene-architecture.md`](refonte-scene-architecture.md), board
 `docs/design/refonte-scene/Discussion.dc.html`.
 
@@ -198,7 +198,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   envoi avec la question telle que tapée, ses extraits figés. Modèle : `default_model` (pas de
   génération d'origine). Invité : `403` sur les 4 routes d'écriture, tiroir verrouillé côté front.
 - Code : `store/askStore.ts`, `store/utils/conversationErrors.ts` (erreurs partagées avec la
-  Discussion), `components/scene/discussion/AskDrawer*.tsx`, `openAsk.ts`, `components/help/`. E2E
+  Discussion), `components/scene/discussion/AskDrawer*.tsx`, `components/help/`. E2E
   sur client factice : `e2e/scene-ask.spec.ts`, `e2e/helpers/ask.ts`.
 
 ## Notes d'intention (option C, story 20.23)

@@ -1787,8 +1787,10 @@ describe('ScriptView — « Pourquoi ? » dans l’en-tête du bloc (story 20.21
   it('actif sur la réplique générée, grisé sur les autres ; ouvre le tiroir sur la sienne', async () => {
     await loadDoc()
     const { useDiscussionStore } = await import('../../../store/discussionStore')
+    const { useDrawerStore } = await import('../../../store/drawerStore')
     useDiscussionStore.getState().reset(SCENE)
-    useDiscussionStore.setState({ drawerAllowed: true, generated: new Set(['node-a']) })
+    useDiscussionStore.setState({ generated: new Set(['node-a']) })
+    useDrawerStore.getState().setAllowed('discussion', true)
     renderScript()
     const generated = within(block('Réplique Réussite de Grish')).getByTestId('why-button')
     expect(generated).toHaveAttribute('data-why', 'on')
@@ -1796,13 +1798,13 @@ describe('ScriptView — « Pourquoi ? » dans l’en-tête du bloc (story 20.21
     expect(manual).toHaveAttribute('aria-disabled', 'true')
     useDiscussionStore.setState({ open: vi.fn() as never })
     fireEvent.click(generated)
-    expect(useDiscussionStore.getState().open).toHaveBeenCalledWith('node-a', 'writer', undefined)
+    expect(useDiscussionStore.getState().open).toHaveBeenCalledWith('node-a', 'writer')
   })
 
   it('sans tiroir possible (téléphone) : absent', async () => {
     await loadDoc()
-    const { useDiscussionStore } = await import('../../../store/discussionStore')
-    useDiscussionStore.setState({ drawerAllowed: false })
+    const { useDrawerStore } = await import('../../../store/drawerStore')
+    useDrawerStore.getState().setAllowed('discussion', false)
     renderScript()
     expect(screen.queryByTestId('why-button')).toBeNull()
   })

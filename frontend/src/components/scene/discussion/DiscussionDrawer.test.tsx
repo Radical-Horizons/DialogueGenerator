@@ -9,6 +9,7 @@ import type { Node } from 'reactflow'
 import * as api from '../../../api/aiConversations'
 import type { AIConversation } from '../../../api/aiConversations'
 import { useDiscussionStore } from '../../../store/discussionStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { DiscussionDrawer } from './DiscussionDrawer'
 
@@ -67,7 +68,9 @@ function setup(state: Partial<ReturnType<typeof useDiscussionStore.getState>>) {
   }
   useGraphStore.setState({ documentId: 'forgeron.json', nodes: [node], document: { nodes: [] } as never })
   useDiscussionStore.getState().reset('forgeron')
-  useDiscussionStore.setState({ nodeId: 'START', ...state })
+  useDrawerStore.getState().setAllowed('discussion', true)
+  useDrawerStore.getState().openDrawer({ kind: 'discussion', nodeId: 'START' })
+  useDiscussionStore.setState(state)
   const onClose = vi.fn()
   render(
     <MemoryRouter>

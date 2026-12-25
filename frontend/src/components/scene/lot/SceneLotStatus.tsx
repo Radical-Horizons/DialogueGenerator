@@ -6,6 +6,7 @@
  * ouvre la revue en série (lot C).
  */
 import { useMemo, type RefObject } from 'react'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { redesignAccent, redesignHairline, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
@@ -18,7 +19,7 @@ export interface SceneLotStatusProps {
   /** Le tiroir peut s'ouvrir (écrivain, ni téléphone ni lecture seule). */
   drawerAllowed: boolean
   buttonRef?: RefObject<HTMLButtonElement>
-  /** Ferme les popovers et le tiroir Contexte avant d'ouvrir celui du lot. */
+  /** Ferme le popover de la barre avant d'ouvrir le tiroir. */
   onBeforeToggle?: () => void
 }
 
@@ -46,16 +47,15 @@ const plainButton = (color: string) => ({
 
 export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: SceneLotStatusProps) {
   const job = useOpenSceneLot()
-  const drawerOpen = useSceneLotStore((s) => s.drawerOpen)
+  const open = useDrawerStore((s) => s.open?.kind === 'lot')
   const pending = useLotPendingCount(job)
   const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
   const openSlots = useMemo(() => scriptCounters(documentNodes).openSlots, [documentNodes])
   const phase = lotPhase(job)
-  const open = drawerOpen && drawerAllowed
 
   const toggle = () => {
     if (!open) onBeforeToggle?.()
-    useSceneLotStore.getState().toggleDrawer()
+    useDrawerStore.getState().toggleDrawer({ kind: 'lot' })
   }
 
   if (!job || phase === 'setup') {

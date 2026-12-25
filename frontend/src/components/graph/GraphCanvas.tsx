@@ -19,9 +19,9 @@ import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useTextCardGraph } from '../../hooks/useTextCardGraph'
 import { useZoomTierMoveHandlers } from '../../hooks/useZoomTierMoveHandlers'
 import { useAuthStore } from '../../store/authStore'
+import { useDrawerStore } from '../../store/drawerStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
 import { useWriteSlotStore } from '../../store/writeSlotStore'
 import { redesignHairline, redesignSurface } from '../../theme/redesignTokens'
 import { GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
@@ -96,7 +96,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
   )
   const isGuest = useAuthStore((s) => s.user?.role === 'guest')
   const sceneReadOnly = useSceneReadOnly()
-  const versionsAllowed = useVersionsDrawerStore((s) => s.drawerAllowed)
+  const versionsAllowed = useDrawerStore((s) => s.allowed.versions)
   // Au téléphone (story 20.18 lot A, README § 12) : en lecture, comme un invité ; repassé à 768 px
   // ou plus, le graphe redevient éditable sans rechargement.
   const canvasReadOnly = useScenePhone()
@@ -316,7 +316,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
               : undefined
           }
           onOpenVersions={
-            versionsAllowed ? (nodeId) => useVersionsDrawerStore.getState().open(nodeId) : undefined
+            versionsAllowed
+              ? (nodeId) => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId })
+              : undefined
           }
         />
       )}

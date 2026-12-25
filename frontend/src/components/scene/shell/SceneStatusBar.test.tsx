@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { Node } from 'reactflow'
 import * as graphAPI from '../../../api/graph'
 import { useAuthStore } from '../../../store/authStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useLLMStore } from '../../../store/llmStore'
@@ -491,7 +492,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
       setScene()
     })
     const context = () => screen.getByTestId('scene-context-count')
-    const bar = () => render(<SceneStatusBar hasScene onToggleContext={() => undefined} />)
+    const bar = () => render(<SceneStatusBar hasScene contextDrawerAllowed />)
     afterEach(() => {
       useSceneFicheStatusStore.setState({ statuses: {} })
       useSceneSearchStore.setState({ runs: {} })
@@ -857,14 +858,13 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
   })
 
   it('sans lot : « 2 SUITES À ÉCRIRE · CTRL+MAJ+↵ » ouvre le tiroir', () => {
-    const openDrawer = vi.fn()
-    useSceneLotStore.setState({ openDrawer })
+    useDrawerStore.getState().setAllowed('lot', true)
     render(<SceneStatusBar hasScene lotDrawerAllowed />)
     const entry = screen.getByTestId('scene-lot-entry')
     expect(entry).toHaveTextContent('2 SUITES À ÉCRIRE')
     expect(entry).toHaveTextContent('CTRL+MAJ+↵')
     fireEvent.click(entry)
-    expect(openDrawer).toHaveBeenCalled()
+    expect(useDrawerStore.getState().open).toEqual({ kind: 'lot' })
   })
 
   it('lot en cours : « LOT · 1 / 2 », « 1 RESTANTE », INTERROMPRE', () => {

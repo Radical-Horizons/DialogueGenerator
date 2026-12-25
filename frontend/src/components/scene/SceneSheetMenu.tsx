@@ -17,7 +17,7 @@ import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice'
-import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
+import { useDrawerStore } from '../../store/drawerStore'
 import { theme } from '../../theme'
 import {
   redesignHairline,
@@ -89,7 +89,7 @@ export function SceneSheetMenu({
   const canDelete = useGraphStore((state) => state.canDeleteDocument)
   const isOwner = useGraphStore((state) => state.isDocumentOwner)
   const isDeleting = useGraphStore((state) => state.isDeletingDocument)
-  const versionsAllowed = useVersionsDrawerStore((state) => state.drawerAllowed)
+  const versionsAllowed = useDrawerStore((state) => state.allowed.versions)
   const toast = useToast()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -193,7 +193,7 @@ export function SceneSheetMenu({
       ? [
           {
             label: SCENE_VERSIONS_LABELS.title,
-            onSelect: () => useVersionsDrawerStore.getState().openScene(),
+            onSelect: () => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: null }),
           },
         ]
       : []),

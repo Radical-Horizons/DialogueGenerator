@@ -1,8 +1,9 @@
 /**
  * Discussion avec l'IA sur une réplique (story 20.21, board `Discussion`, architecture A15).
  *
- * Mémoire de session, par dialogue : le nœud du tiroir ouvert, l'aperçu (trace et coût du premier
- * tour, sans conversation créée), la conversation active, la question en cours et l'état du tour.
+ * Mémoire de session, par dialogue : l'aperçu (trace et coût du premier tour, sans conversation
+ * créée), la conversation active, la question en cours et l'état du tour, pour la réplique du tiroir
+ * ouvert (`drawerStore`) ; la quitter les vide.
  * Rien n'appelle le modèle avant `send` ; la conversation n'est créée qu'au premier envoi. Les
  * discussions de la scène se lisent une fois par dialogue (`?dialogue_id=`) et se comptent par
  * `node_id`. Les erreurs se lisent sur `error.code` : un 409 `conversation_full` n'est jamais un
@@ -25,6 +26,7 @@ import {
   type AIConversationTurnEstimate,
 } from '../api/aiConversations'
 import { usageDialogueId } from '../utils/usageDialogueId'
+import { drawerNodeId, useDrawerStore } from './drawerStore'
 import { useGraphStore } from './graphStore'
 import { classifyTurnFailure, serverError } from './utils/conversationErrors'
 import { openDialogueId } from './utils/dialogueOrigin'
@@ -44,8 +46,6 @@ export type DiscussionTurnError = 'model' | null
 interface DiscussionState {
   /** Dialogue (identifiant d'usage, sans `.json`) dont le store garde l'état. */
   dialogueId: string | null
-  /** Réplique du tiroir ouvert, `null` = tiroir fermé. */
-  nodeId: string | null
   lock: DiscussionLock
   preview: { generation: AIConversationGeneration; maxMessages: number } | null
   previewState: 'idle' | 'loading' | 'ready' | 'error'
@@ -70,13 +70,9 @@ interface DiscussionState {
   generated: ReadonlySet<string> | null
   /** Discussions de la scène par réplique, la plus récente d'abord. */
   discussions: Readonly<Record<string, readonly AIConversationSummary[]>>
-  /** Posé par la scène : tiroir possible (scène chargée, hors téléphone). « Pourquoi ? » sinon absent. */
-  drawerAllowed: boolean
-  setDrawerAllowed: (allowed: boolean) => void
 
-  /** `conversationId` : une discussion précise de la réplique (tiroir Versions), sinon la dernière. */
+  /** Ouvre le tiroir. `conversationId` : une discussion précise de la réplique (tiroir Versions), sinon la dernière. */
   open: (nodeId: string, access: DiscussionAccess, conversationId?: string) => Promise<void>
-  close: () => void
   /** Repartir de la génération, sans l'échange en cours (état « premier »). */
   newDiscussion: () => Promise<void>
   setDraft: (text: string) => void
@@ -129,6 +125,14 @@ function openUsageDialogueId(): string | null {
   return id ? usageDialogueId(id) : null
 }
 
+/** Réplique du tiroir Discussion, `null` = fermé. */
+const openNodeId = (): string | null => drawerNodeId(useDrawerStore.getState(), 'discussion')
+
+function clearEstimateTimer(): void {
+  if (estimateTimer !== null) clearTimeout(estimateTimer)
+  estimateTimer = null
+}
+
 function byUpdatedDesc(a: AIConversationSummary, b: AIConversationSummary): number {
   return b.updated_at.localeCompare(a.updated_at)
 }
@@ -165,10 +169,9 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
     return dialogueId
   }
 
-  const stillOn = (seq: number, dialogueId: string, nodeId: string) =>
-    seq === openSeq && get().dialogueId === dialogueId && get().nodeId === nodeId
   /** Le tiroir montre encore cette réplique, rouvert ou non depuis le départ du tour. */
-  const onNode = (dialogueId: string, nodeId: string) => get().dialogueId === dialogueId && get().nodeId === nodeId
+  const onNode = (dialogueId: string, nodeId: string) => get().dialogueId === dialogueId && openNodeId() === nodeId
+  const stillOn = (seq: number, dialogueId: string, nodeId: string) => seq === openSeq && onNode(dialogueId, nodeId)
 
   const markLost = (nodeId: string) => {
     const lost = new Set(get().lost)
@@ -256,27 +259,21 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
 
   return {
     dialogueId: null,
-    nodeId: null,
     ...perNode,
     lost: new Set<string>(),
     generated: null,
     discussions: {},
-    drawerAllowed: false,
-
-    setDrawerAllowed: (allowed) => {
-      if (get().drawerAllowed !== allowed) set({ drawerAllowed: allowed })
-      if (!allowed && get().nodeId !== null) get().close()
-    },
 
     open: async (nodeId, access, conversationId) => {
       const dialogueId = current()
       if (!dialogueId) return
       const sameConversation = !conversationId || get().conversation?.id === conversationId
-      if (get().nodeId === nodeId && !get().lock && access === 'writer' && sameConversation) return
+      if (openNodeId() === nodeId && !get().lock && access === 'writer' && sameConversation) return
+      // Le tiroir d'abord : le contenu de la réplique quittée se vide avant que celui-ci n'arrive.
+      if (!useDrawerStore.getState().openDrawer({ kind: 'discussion', nodeId })) return
       const seq = ++openSeq
-      if (estimateTimer !== null) clearTimeout(estimateTimer)
-      estimateTimer = null
-      set({ nodeId, ...perNode, lock: access === 'writer' ? null : access })
+      clearEstimateTimer()
+      set({ ...perNode, lock: access === 'writer' ? null : access })
       if (access !== 'writer') return
       const pending = turnsInFlight.get(turnKey(dialogueId, nodeId))
       if (pending !== undefined) set({ sending: true, pendingQuestion: pending })
@@ -290,16 +287,9 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
       else await loadPreview(seq, dialogueId, nodeId)
     },
 
-    close: () => {
-      openSeq++
-      estimateSeq++
-      if (estimateTimer !== null) clearTimeout(estimateTimer)
-      estimateTimer = null
-      set({ nodeId: null, ...perNode })
-    },
-
     newDiscussion: async () => {
-      const { dialogueId, nodeId, lock, sending } = get()
+      const { dialogueId, lock, sending } = get()
+      const nodeId = openNodeId()
       if (!dialogueId || !nodeId || lock || sending) return
       const seq = ++openSeq
       set({ ...perNode })
@@ -308,7 +298,7 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
 
     setDraft: (text) => {
       set({ draft: text })
-      if (estimateTimer !== null) clearTimeout(estimateTimer)
+      clearEstimateTimer()
       estimateTimer = setTimeout(() => {
         estimateTimer = null
         void get().refreshEstimate()
@@ -317,7 +307,8 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
 
     send: async () => {
       const state = get()
-      const { dialogueId, nodeId } = state
+      const { dialogueId } = state
+      const nodeId = openNodeId()
       const question = state.draft.trim()
       if (!dialogueId || !nodeId || !question) return
       if (state.sending || state.lock || state.full || state.budgetBlocked) return
@@ -325,8 +316,7 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
       const key = turnKey(dialogueId, nodeId)
       if (turnsInFlight.has(key)) return
       turnsInFlight.set(key, question)
-      if (estimateTimer !== null) clearTimeout(estimateTimer)
-      estimateTimer = null
+      clearEstimateTimer()
       set({ sending: true, pendingQuestion: question, draft: '', turnError: null })
       let conversation = state.conversation
       try {
@@ -369,14 +359,15 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
     },
 
     refreshEstimate: async () => {
-      const { dialogueId, nodeId, conversation, lock, full, draft } = get()
+      const { dialogueId, conversation, lock, full, draft } = get()
+      const nodeId = openNodeId()
       if (!dialogueId || !nodeId || lock || full) return
       const seq = ++estimateSeq
       try {
         const estimate = conversation
           ? await estimateAIConversationTurn(conversation.id, draft)
           : (await previewAIConversation(dialogueNodeSubject(dialogueId, nodeId), draft)).estimate
-        if (seq !== estimateSeq || get().nodeId !== nodeId || get().dialogueId !== dialogueId) return
+        if (seq !== estimateSeq || !onNode(dialogueId, nodeId)) return
         set({ estimate })
       } catch {
         // L'estimation garde sa dernière valeur ; l'envoi dira l'erreur s'il y en a une.
@@ -402,14 +393,22 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
     },
 
     reset: (dialogueId = null) => {
-      openSeq++
-      estimateSeq++
       listSeq++
-      if (estimateTimer !== null) clearTimeout(estimateTimer)
-      estimateTimer = null
-      set({ dialogueId, nodeId: null, ...perNode, lost: new Set<string>(), generated: null, discussions: {} })
+      useDrawerStore.getState().closeDrawer('discussion')
+      set({ dialogueId, ...perNode, lost: new Set<string>(), generated: null, discussions: {} })
     },
   }
+})
+
+// Réplique quittée (tiroir fermé, remplacé ou passé à une autre) : rien n'en reste, et ce qui en
+// arrive encore est ignoré. Un tour parti continue (`turnsInFlight`).
+useDrawerStore.subscribe((state, previous) => {
+  const left = drawerNodeId(previous, 'discussion')
+  if (left === null || left === drawerNodeId(state, 'discussion')) return
+  openSeq++
+  estimateSeq++
+  clearEstimateTimer()
+  useDiscussionStore.setState({ ...perNode })
 })
 
 let subscribed = false

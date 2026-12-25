@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { discussionMessageCount, useDiscussionStore, DEFAULT_MAX_MESSAGES } from '../../../store/discussionStore'
+import { drawerNodeId, useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useReplyOptions } from '../../../store/writeSlotStore'
 import { redesignAccent, redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
@@ -243,7 +244,7 @@ export function DiscussionDrawer({ onClose, inertRootRef }: DiscussionDrawerProp
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   useModalDrawer({ panelRef, onClose, returnFocusRef, inertRootRef })
 
-  const nodeId = useDiscussionStore((s) => s.nodeId)
+  const nodeId = useDrawerStore((s) => drawerNodeId(s, 'discussion'))
   const lock = useDiscussionStore((s) => s.lock)
   const preview = useDiscussionStore((s) => s.preview)
   const previewState = useDiscussionStore((s) => s.previewState)
