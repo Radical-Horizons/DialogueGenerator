@@ -18,7 +18,7 @@ import {
 } from './editJournalStore'
 import { generatedKey, useWriteSlotStore } from './writeSlotStore'
 import { getEditJournal, putEditJournal, putEditJournalKeepalive } from '../api/editJournal'
-import { commitNodeText } from '../components/scene/nodeTextField'
+import { commitNodeText } from './utils/nodeTextField'
 import type { EditJournal } from '../types/editJournal'
 
 vi.mock('../api/editJournal', () => ({

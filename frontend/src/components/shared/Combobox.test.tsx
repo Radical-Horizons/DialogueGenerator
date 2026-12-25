@@ -6,7 +6,8 @@ import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { Combobox, type ComboboxOption } from './Combobox'
+import { Combobox } from './Combobox'
+import type { ComboboxOption } from '../../types/combobox'
 
 const OPTIONS: ComboboxOption[] = [
   { value: 'node-a', label: 'Le marché', detail: 'Grish · Combien pour la lame ? · node-a' },

@@ -34,28 +34,16 @@ describe('useLLMStore', () => {
     localStorage.clear();
     const { result } = renderHook(() => useLLMStore());
     act(() => {
-      result.current.setProvider('openai');
       result.current.setModel('gpt-6.2-sol');
-      result.current.setAvailableModels([]);
+      useLLMStore.setState({ availableModels: [] });
     });
   });
 
   it('should have initial state', () => {
     const { result } = renderHook(() => useLLMStore());
 
-    expect(result.current.provider).toBe('openai');
     expect(result.current.model).toBe('gpt-6.2-sol');
     expect(result.current.availableModels).toEqual([]);
-  });
-
-  it('should set provider', () => {
-    const { result } = renderHook(() => useLLMStore());
-
-    act(() => {
-      result.current.setProvider('mistral');
-    });
-
-    expect(result.current.provider).toBe('mistral');
   });
 
   it('should set model', () => {
@@ -66,41 +54,6 @@ describe('useLLMStore', () => {
     });
 
     expect(result.current.model).toBe('mistral-large-4');
-  });
-
-  it('should set available models', () => {
-    const { result } = renderHook(() => useLLMStore());
-
-    const models = [
-      {
-        api_identifier: 'gpt-6.2-sol',
-        display_name: 'GPT-6.2 Sol',
-        client_type: 'openai' as const,
-        parameters: { default_temperature: 0.7, max_tokens: 4096 },
-      },
-      {
-        api_identifier: 'mistral-large-4',
-        display_name: 'Mistral Small Creative',
-        client_type: 'mistral' as const,
-        parameters: { default_temperature: 0.7, max_tokens: 32000 },
-      },
-    ];
-
-    act(() => {
-      result.current.setAvailableModels(models);
-    });
-
-    expect(result.current.availableModels).toEqual(models);
-  });
-
-  it('should persist provider to localStorage', () => {
-    const { result } = renderHook(() => useLLMStore());
-
-    act(() => {
-      result.current.setProvider('mistral');
-    });
-
-    expect(localStorage.getItem('llm-provider')).toBe('mistral');
   });
 
   it('should persist model to localStorage', () => {
@@ -133,20 +86,6 @@ describe('useLLMStore', () => {
 
     expect(result.current.model).toBe('gpt-6.2-sol');
     expect(localStorage.getItem('llm-model')).toBe('gpt-6.2-sol');
-  });
-
-  it('should persist and retrieve provider from localStorage', () => {
-    const { result } = renderHook(() => useLLMStore());
-
-    // Définir un provider
-    act(() => {
-      result.current.setProvider('mistral');
-    });
-
-    // Vérifier que le localStorage a été mis à jour
-    expect(localStorage.getItem('llm-provider')).toBe('mistral');
-    // Vérifier que l'état a été mis à jour
-    expect(result.current.provider).toBe('mistral');
   });
 
   it('should persist and retrieve model from localStorage', () => {
@@ -188,13 +127,11 @@ describe('useLLMStore', () => {
         api_identifier: 'gpt-6.2-sol',
         display_name: 'GPT-6.2 Sol',
         client_type: 'openai' as const,
-        parameters: { default_temperature: 0.7, max_tokens: 4096 },
       },
       {
         api_identifier: 'mistral-large-4',
         display_name: 'Mistral Small Creative',
         client_type: 'mistral' as const,
-        parameters: { default_temperature: 0.7, max_tokens: 32000 },
       },
     ];
 
@@ -234,7 +171,7 @@ describe('useLLMStore', () => {
     const initialState = result.current;
 
     act(() => {
-      result.current.setProvider('mistral');
+      result.current.setModel('mistral-large-4');
     });
 
     // Le state doit être un nouvel objet (immutable)

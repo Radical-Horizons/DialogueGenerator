@@ -87,16 +87,11 @@ class ContextBuilderFactory:
             project_root_dir=project_root_dir
         )
         
-        # 2. ContextFormatter (nécessaire pour le formatage)
-        from services.context_formatter import ContextFormatter
-        context_config = ContextFormatter.load_config(config_file_path)
-        context_formatter = ContextFormatter(context_config, config_file_path)
-        
-        # 3. ContextSerializer (sérialisation XML/JSON/texte)
+        # 2. ContextSerializer (sérialisation XML/JSON/texte)
         from services.context_serializer import ContextSerializer
         context_serializer = ContextSerializer()
         
-        # 4. ContextTruncator (comptage et troncature de tokens)
+        # 3. ContextTruncator (comptage et troncature de tokens)
         from services.context_truncator import ContextTruncator
         context_truncator = ContextTruncator()
         
@@ -107,7 +102,6 @@ class ContextBuilderFactory:
             gdd_categories_path=gdd_categories_path,
             gdd_import_path=gdd_import_path,
             gdd_loader=gdd_loader,
-            context_formatter=context_formatter,
             context_serializer=context_serializer,
             context_truncator=context_truncator
         )

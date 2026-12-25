@@ -26,19 +26,12 @@ class NarrativeGuidesService:
         self.cache = cache
         logger.info("NarrativeGuidesService initialisé")
     
-    def load_guides(self, force_refresh: bool = False) -> Dict[str, Any]:
+    def load_guides(self) -> Dict[str, Any]:
         """Charge les guides depuis le cache.
-        
-        Args:
-            force_refresh: Si True, force le rechargement (ignore le cache).
         
         Returns:
             Dictionnaire avec les guides (dialogue_guide, narrative_guide).
         """
-        if force_refresh:
-            logger.info("Rechargement forcé des guides (cache ignoré)")
-            return {}
-
         cache = self.cache
         if cache is None:
             cache = get_notion_cache()

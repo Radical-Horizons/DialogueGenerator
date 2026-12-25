@@ -2,7 +2,7 @@
 
 Règles du jeu, prompt système, nombre de réponses et longueur maximale des Réglages
 doivent atteindre le prompt (ou le client LLM) sur chaque voie du graphe : suite, test,
-lot de choix, régénération, job de lot, estimation et expand-tree. On lit le prompt
+lot de choix, job de lot, estimation et expand-tree. On lit le prompt
 réellement passé au client factice, avec le vrai ``PromptEngine``. Aucun appel LLM réel.
 Le lieu d'une fiche de scène est rangé en région + sous-lieu (``split_scene_place``).
 """
@@ -190,32 +190,6 @@ def test_generate_node_blank_system_prompt_keeps_server_default(
     assert response.status_code == 200, response.text
     systems = _system_prompts(llm_client)
     assert systems and all(system and system.strip() for system in systems)
-
-
-@pytest.mark.parametrize("settings", [SETTINGS, {}], ids=["reglages", "defaut"])
-def test_regenerate_applies_scene_settings(
-    settings: Dict[str, Any], client: TestClient, llm_client: MagicMock
-) -> None:
-    """Régénération : mêmes réglages que la suite."""
-    llm_client.max_tokens = 4000
-    response = client.post(
-        f"{BASE}/nodes/node-1/regenerate",
-        json={
-            "dialogue_id": "current",
-            "new_instructions": "Plus court",
-            "parent_node_id": "P",
-            "parent_node_content": PARENT,
-            "context_selections": SELECTIONS,
-            "player_character_id": PLAYER,
-            **settings,
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    (_assert_settings_in if settings else _assert_settings_absent)(_sent(llm_client)[0])
-    if settings:
-        assert _system_prompts(llm_client)[0] == SYSTEM
-        assert llm_client.max_tokens == 2000
 
 
 @pytest.mark.parametrize("endpoint", ["estimate-cost", "prompt-preview"])

@@ -67,7 +67,7 @@ Autres constats :
 La provenance passe par deux `ContextVar` (`services/llm_call_provenance.py`) : le router ouvre
 un dict partagé `node_id → call_id`, et chaque site qui crée des nœuds capture, **dans sa propre
 tâche asyncio**, l'appel qui les a produits. Les routers annotent ensuite chaque nœud sur son
-record (generate-node, regenerate, job batch au fil des parents, expand-tree), en une écriture
+record (generate-node, job batch au fil des parents, expand-tree), en une écriture
 groupée hors boucle d'événements, et **seulement si l'utilisateur peut modifier le dialogue
 visé** : sinon un autre rédacteur pourrait planter la génération que rejouerait votre
 conversation.
@@ -86,7 +86,6 @@ défaut (l'effort reste au défaut de l'API).
 | `POST /api/v1/ai-conversations/{id}/messages` | Pose une question, renvoie la réponse |
 | `POST /api/v1/ai-conversations/preview` | Trace et estimation du premier tour, sans rien créer ni appeler (20.21) |
 | `POST /api/v1/ai-conversations/{id}/estimate` | Estimation du prochain tour, sans appel (20.21) |
-| `DELETE /api/v1/ai-conversations/{id}` | Supprime |
 
 À la création, la génération est **copiée** dans la conversation (instantané), avec le nœud
 **tel qu'il est aujourd'hui** dans le dialogue quand il est lisible : l'IA voit ce que l'auteur
@@ -143,7 +142,7 @@ réflexion n'est revenu sur cette génération.
 ## Front livré (story 20.21)
 
 Pas de panneau sur le nœud : le **tiroir Discussion** de la scène (380 px, ÉCHAP ferme, un seul
-tiroir à la fois avec Contexte et Lot ; absent au téléphone), décision A15 de
+tiroir à la fois, `store/drawerStore.ts` ; absent au téléphone), décision A15 de
 [`refonte-scene-architecture.md`](refonte-scene-architecture.md), board
 `docs/design/refonte-scene/Discussion.dc.html`.
 
@@ -198,7 +197,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   envoi avec la question telle que tapée, ses extraits figés. Modèle : `default_model` (pas de
   génération d'origine). Invité : `403` sur les 4 routes d'écriture, tiroir verrouillé côté front.
 - Code : `store/askStore.ts`, `store/utils/conversationErrors.ts` (erreurs partagées avec la
-  Discussion), `components/scene/discussion/AskDrawer*.tsx`, `openAsk.ts`, `components/help/`. E2E
+  Discussion), `components/scene/discussion/AskDrawer*.tsx`, `components/help/`. E2E
   sur client factice : `e2e/scene-ask.spec.ts`, `e2e/helpers/ask.ts`.
 
 ## Notes d'intention (option C, story 20.23)
@@ -221,8 +220,8 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   (`generation.intention`, tirée de `output_text`) : bloc « INTENTION DÉCLARÉE À LA GÉNÉRATION » en
   tête, absent sans intention. Ni le tiroir Versions, ni l'emplacement, ni les cartes ne la montrent.
 - **Non couverts** (restent sans intention même interrupteur ouvert) : lot FR88 de la sélection
-  multiple (`/batch-generate`), `expand-tree` (`api/routers/graph_expansion.py`), régénération d'un
-  nœud (`api/routers/graph_node_history.py`) et ouverture d'une scène vide (`/dialogues/generate/jobs`).
+  multiple (`/batch-generate`), `expand-tree` (`api/routers/graph_expansion.py`) et ouverture d'une
+  scène vide (`/dialogues/generate/jobs`).
 - **Expérience** : `scripts/llm_probes/intent_notes_experiment.py`. 20 réponses déjà reliées de
   vraies scènes (4 par scène au plus, graine fixe, scènes à fiche d'abord ; fixtures `e2e-*`,
   `voknir_latelier_du_cartographe` et `Dialogue_Unity` écartées d'office), chacune seul lien vers

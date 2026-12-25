@@ -94,53 +94,6 @@ def record_graph_export_validation_exception(
     )
 
 
-def record_unity_export_success(
-    export_log_service: ExportLogService,
-    llm_usage_service: LLMUsageService,
-    *,
-    document: Dict[str, Any],
-    filename: str,
-    skip_validation: bool = False,
-) -> None:
-    """Journalise POST /unity/export réussi."""
-    dialogue_id = _dialogue_id_from_filename(filename)
-    entry = metadata_from_document(
-        document,
-        dialogue_id=dialogue_id,
-        filename=filename,
-        export_status="success",
-        skip_validation=skip_validation,
-        source="unity_export",
-        llm_usage_service=llm_usage_service,
-    )
-    export_log_service.log_export(entry)
-
-
-def record_unity_export_failure(
-    export_log_service: ExportLogService,
-    llm_usage_service: LLMUsageService,
-    *,
-    document: Optional[Dict[str, Any]],
-    filename: str,
-    errors: List[str],
-    skip_validation: bool = False,
-) -> None:
-    """Journalise POST /unity/export échoué."""
-    dialogue_id = _dialogue_id_from_filename(filename)
-    doc = document if document is not None else {"schemaVersion": "1.2.0", "nodes": []}
-    entry = metadata_from_document(
-        doc,
-        dialogue_id=dialogue_id,
-        filename=filename,
-        export_status="failure",
-        skip_validation=skip_validation,
-        errors=errors,
-        source="unity_export",
-        llm_usage_service=llm_usage_service,
-    )
-    export_log_service.log_export(entry)
-
-
 def record_batch_export_item(
     export_log_service: ExportLogService,
     llm_usage_service: LLMUsageService,

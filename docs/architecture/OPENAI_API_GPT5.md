@@ -654,4 +654,4 @@ Le code a été refactorisé en classes séparées pour améliorer la maintenabi
 - Code d'implémentation: `core/llm/openai/client.py::OpenAIClient.generate_variants()`
 - Configuration des modèles: `llm_config.json`, `constants.py::ModelNames`
 - Schémas API: `api/schemas/dialogue.py::GenerateUnityDialogueRequest`
-- Interface frontend: `frontend/src/components/generation/ReasoningTraceViewer.tsx`
+- Interface frontend: ligne « TRACE ▸ » de l'emplacement à écrire, `frontend/src/components/scene/slot/WriteSlot.tsx`

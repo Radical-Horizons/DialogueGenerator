@@ -209,7 +209,7 @@ Veuillez définir une clé secrète sécurisée dans .env ou les variables d'env
 
 ## Limites anti-DoS (Epic 9)
 
-Les endpoints de preview et validation document bornent la taille des payloads **authentifiés** pour éviter un abus CPU/mémoire. Constantes dans `services/dialogue_preview_limits.py` :
+L'endpoint de preview d'un document borne la taille des payloads **authentifiés** pour éviter un abus CPU/mémoire. Constantes dans `services/dialogue_preview_limits.py` :
 
 | Limite | Valeur | Endpoint / champ |
 |--------|--------|------------------|
@@ -219,7 +219,6 @@ Les endpoints de preview et validation document bornent la taille des payloads *
 | `MAX_PREVIEW_GAME_SYSTEMS_SKILLS` | 128 | `preview` → `game_systems_state.skills` |
 | `MAX_PREVIEW_GAME_SYSTEMS_REPUTATION_VALUES` | 256 | `preview` → `game_systems_state.reputation_values` |
 | `MAX_PREVIEW_GAME_SYSTEMS_FACTION_TITLES` | 64 | `preview` → `game_systems_state.faction_titles` |
-| `MAX_VALIDATE_FLAG_REFERENCES_INLINE_NODES` | 5000 | `POST /documents/{id}/validate-flag-references` → `document.nodes` |
 
 Dépassement → `422` (validation Pydantic) avant exécution métier.
 
@@ -231,7 +230,7 @@ Les routes d'export Unity (graphe `save-and-write`, bibliothèque `batch-export`
 |----------|--------|------|
 | `safe_document_id` | `services/unity_persisted_document_io.py` | Normalise l'id document (pas de `..`, `/`, `\`) |
 | `safe_export_filename` | `services/unity_dialogue_download_service.py` | Basename uniquement, extension `.json` forcée |
-| `validate_document_id` | `services/document_id_validation.py` | Refuse séparateurs, `..`, lettres de lecteur et noms réservés de Windows avant toute écriture (`save-and-write`, `PUT /documents/{id}`, `POST /dialogues/unity/export`) |
+| `validate_document_id` | `services/document_id_validation.py` | Refuse séparateurs, `..`, lettres de lecteur et noms réservés de Windows avant toute écriture (`save-and-write`, `PUT /documents/{id}`) |
 
 Comportement en cas d'abus : `ValidationException` (422) ou `ValueError` côté service — pas d'écriture hors du dossier Unity. Tests : `tests/services/test_unity_dialogue_download_service.py`, `tests/api/test_unity_export_story_5_1.py`.
 

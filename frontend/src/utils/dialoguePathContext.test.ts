@@ -85,9 +85,9 @@ describe('dialoguePathContext', () => {
     expect(steps[1].testOutcomeAfter).toBe(
       'Échec ou échec critique du test Intelligence+Orientation:15',
     )
-    const prompt = formatGenerationPrompt(steps, 'Continue', undefined, 'Théomaque')
+    const prompt = formatGenerationPrompt(steps, 'Continue')
     expect(prompt).toContain(
-      'Théomaque: Lire les cicatrices.\n[Échec ou échec critique du test Intelligence+Orientation:15]\nVoknir: Les cartes se dérobent.',
+      'PJ: Lire les cicatrices.\n[Échec ou échec critique du test Intelligence+Orientation:15]\nVoknir: Les cartes se dérobent.',
     )
   })
 

@@ -11,10 +11,9 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_config_service
 from api.main import app
-from api.routers import dialogues, graph_io
+from api.routers import graph_io
 from api.routers.auth import get_current_user
 from services.configuration_service import ConfigurationService
-from services.document_persistence_service import DocumentPersistenceService
 from services.repositories.sqlite.connection import DatabaseConnection
 
 
@@ -136,7 +135,7 @@ def test_other_writer_get_put_layout_and_delete_are_403_without_mutation(
             json={"journal": {"entries": {"START": {"versions": []}}}, "revision": 2},
         ),
         client.get("/api/v1/unity-dialogues/private.json"),
-        client.delete("/api/v1/unity-dialogues/private.json"),
+        client.delete("/api/v1/documents/private"),
         client.post(
             "/api/v1/unity-dialogues/graph/save-and-write",
             json={
@@ -148,14 +147,6 @@ def test_other_writer_get_put_layout_and_delete_are_403_without_mutation(
                     "edge_count": 0,
                 },
                 "document_id": "private",
-            },
-        ),
-        client.post(
-            "/api/v1/dialogues/unity/export",
-            json={
-                "json_content": json.dumps(original),
-                "title": "Private",
-                "filename": "private",
             },
         ),
     ]
@@ -307,41 +298,6 @@ def test_save_and_write_losing_the_creation_race_is_a_conflict_whoever_won(
     assert json.loads((dialogue_dir / "Test_Dialogue.json").read_text(encoding="utf-8")) == created
 
 
-@pytest.mark.parametrize("rival", ["writer-a", "writer-b"], ids=["même compte", "autre compte"])
-def test_unity_export_losing_the_creation_race_is_a_conflict_whoever_won(
-    rbac_client: tuple[TestClient, MagicMock, Path, Path],
-    monkeypatch: pytest.MonkeyPatch,
-    rival: str,
-) -> None:
-    """Nom pris pendant la validation : 409, et le dialogue créé entre-temps reste intact."""
-    client, _, dialogue_dir, _ = rbac_client
-    created = {"schemaVersion": "1.2.0", "title": "Rival", "nodes": []}
-
-    def write_as_the_rival(*args: Any, **kwargs: Any) -> Any:
-        """Le rival passe entre le contrôle d'existence et l'écriture."""
-        monkeypatch.setattr(DocumentPersistenceService, "write_document", write)
-        app.dependency_overrides[get_current_user] = lambda: _user(rival)
-        assert client.put(
-            "/api/v1/documents/course", json={"document": created, "revision": 1}
-        ).status_code == 200
-        return write(*args, **kwargs)
-
-    write = DocumentPersistenceService.write_document
-    monkeypatch.setattr(DocumentPersistenceService, "write_document", write_as_the_rival)
-    monkeypatch.setattr(
-        dialogues, "validate_unity_export_document", lambda _: MagicMock(is_valid=True, errors=[])
-    )
-
-    response = client.post(
-        "/api/v1/dialogues/unity/export",
-        json={"json_content": json.dumps({"schemaVersion": "1.2.0", "nodes": []}), "title": "C", "filename": "course"},
-    )
-
-    assert response.status_code == 409, response.text
-    assert "canonical_revision_required" in response.text
-    assert json.loads((dialogue_dir / "course.json").read_text(encoding="utf-8")) == created
-
-
 def test_indexed_storage_path_cannot_authorize_homonymous_file(
     rbac_client: tuple[TestClient, MagicMock, Path, Path],
     tmp_path: Path,
@@ -363,26 +319,6 @@ def test_indexed_storage_path_cannot_authorize_homonymous_file(
 
     assert client.get("/api/v1/documents/path-bound").status_code == 403
     assert (original_dir / "path-bound.json").exists()
-
-
-def test_inline_validation_allows_unsaved_document(
-    rbac_client: tuple[TestClient, MagicMock, Path, Path],
-) -> None:
-    """La validation inline authentifiée ne crée ni ne requiert d'ownership."""
-    client, _, dialogue_dir, _ = rbac_client
-    response = client.post(
-        "/api/v1/documents/not-yet-saved/validate-flag-references",
-        json={"document": {"schemaVersion": "1.2.0", "nodes": []}},
-    )
-
-    assert response.status_code == 200
-    assert not (dialogue_dir / "not-yet-saved.json").exists()
-    assert (
-        app.state.container.get_dialogues_index_repository().find_by_document_id(
-            "not-yet-saved"
-        )
-        is None
-    )
 
 
 def test_delete_does_not_require_layout_configuration(

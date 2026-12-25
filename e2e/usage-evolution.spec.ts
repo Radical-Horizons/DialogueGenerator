@@ -180,7 +180,8 @@ test.describe('Usage et coûts — évolution', () => {
 
   test('un modèle filtré : sans légende ; aucun appel : export inactif', async ({ page }) => {
     await page.goto('/usage')
-    await page.getByLabel('MODÈLE').selectOption({ label: MODELS[0] }, { timeout: E2E_MS.graphLoad })
+    await expect(plot(page, COST)).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await page.getByLabel('MODÈLE', { exact: true }).selectOption({ label: MODELS[0] })
     await expect(page.getByText('Autres modèles (2)')).toHaveCount(0)
     await expect(plot(page, COST)).toBeVisible()
     await page.getByLabel('DU', { exact: true }).fill('2020-01-01')

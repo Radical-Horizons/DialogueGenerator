@@ -14,7 +14,6 @@ export interface DocumentSchemaValidationState {
   errorCount: number
   warnings: SchemaValidationIssue[]
   structuredErrors: SchemaValidationIssue[]
-  documentLabel: string | null
 }
 
 const INITIAL_STATE: DocumentSchemaValidationState = {
@@ -25,7 +24,6 @@ const INITIAL_STATE: DocumentSchemaValidationState = {
   errorCount: 0,
   warnings: [],
   structuredErrors: [],
-  documentLabel: null,
 }
 
 export function useDocumentSchemaValidation() {
@@ -35,12 +33,11 @@ export function useDocumentSchemaValidation() {
     setState(INITIAL_STATE)
   }, [])
 
-  const validateDocument = useCallback(async (documentId: string, documentLabel: string) => {
+  const validateDocument = useCallback(async (documentId: string) => {
     setState({
       ...INITIAL_STATE,
       isOpen: true,
       isLoading: true,
-      documentLabel,
     })
     try {
       const res = await validateDocumentSchema(documentId)
@@ -52,7 +49,6 @@ export function useDocumentSchemaValidation() {
         errorCount: res.error_count,
         warnings: res.warnings ?? [],
         structuredErrors: res.structured_errors ?? [],
-        documentLabel,
       })
     } catch (err) {
       setState({
@@ -63,7 +59,6 @@ export function useDocumentSchemaValidation() {
         errorCount: 1,
         warnings: [],
         structuredErrors: [],
-        documentLabel,
       })
     }
   }, [])

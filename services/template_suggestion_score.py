@@ -1,8 +1,7 @@
-"""Scorer déterministe des suggestions de templates (Story 6.9, miroir TS)."""
+"""Scorer déterministe des suggestions de templates (Story 6.9)."""
 
 from __future__ import annotations
 
-import hashlib
 import unicodedata
 from dataclasses import dataclass
 import re
@@ -11,8 +10,6 @@ from typing import Sequence
 REASON_KW = "Correspond aux mots-clés du brief"
 REASON_GDD = "Même personnages ou lieux que votre contexte"
 REASON_RENCONTRE = "Première rencontre (fiche ou flag catalogue)"
-REASON_PERSO = "Souvent chargé"
-REASON_CONTEXT = "Déjà choisi dans un scénario similaire"
 
 _TOKEN_RE = re.compile(r"[^a-z0-9]+")
 MAX_SUGGESTIONS = 10
@@ -41,13 +38,11 @@ class SuggestionCandidateFeatures:
     instructions: str
     characters: tuple[str, ...]
     locations: tuple[str, ...]
-    use_count: int
-    context_use_count: int = 0
 
 
 @dataclass(frozen=True)
 class SuggestionScore:
-    """Résultat du scorer : entier 0–100 et raisons FR."""
+    """Résultat du scorer : entier 0–85 et raisons FR."""
 
     score: int
     reasons: tuple[str, ...]
@@ -73,7 +68,7 @@ def _norm_name(value: str) -> str:
 
 
 def _half_up(value: float) -> int:
-    """Arrondi half-up pour rester aligné avec ``Math.floor(x + 0.5)``."""
+    """Arrondi half-up : ``round`` arrondirait au pair le plus proche."""
     return int(value + 0.5)
 
 
@@ -162,23 +157,11 @@ def has_first_meeting_flag(
     return False
 
 
-def suggestion_context_key(scene_type: str, characters: Sequence[str]) -> str:
-    """Signature courte du scénario (sceneType + persos triés)."""
-    folded_scene = _fold(scene_type or "")
-    if folded_scene == "generic":
-        folded_scene = ""
-    parts = [folded_scene] + sorted(
-        _fold(item) for item in characters if str(item).strip()
-    )
-    raw = "|".join(parts)
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
-
-
 def score_candidate(
     features: SuggestionCandidateFeatures,
     query: SuggestionQuery,
 ) -> SuggestionScore:
-    """Calcule le score 0–100 et les raisons associées."""
+    """Calcule le score (85 au plus) et les raisons associées."""
     query_tokens = normalize_tokens(f"{query.instructions} {query.scene_type}")
     candidate_tokens = normalize_tokens(
         " ".join(
@@ -205,10 +188,7 @@ def score_candidate(
         and is_first_meeting(features.scene_type_hint, features.name, features.category)
         else 0
     )
-    perso = min(max(features.use_count, 0), 10) * 1.5
-    context = min(max(features.context_use_count, 0), 10) * 2
-    total = kw + gdd + rencontre + perso + context
-    score = min(100, _half_up(total))
+    score = kw + gdd + rencontre
     reasons: list[str] = []
     if kw > 0:
         reasons.append(REASON_KW)
@@ -216,8 +196,4 @@ def score_candidate(
         reasons.append(REASON_GDD)
     if rencontre > 0:
         reasons.append(REASON_RENCONTRE)
-    if perso > 0:
-        reasons.append(REASON_PERSO)
-    if context > 0:
-        reasons.append(REASON_CONTEXT)
     return SuggestionScore(score=score, reasons=tuple(reasons))

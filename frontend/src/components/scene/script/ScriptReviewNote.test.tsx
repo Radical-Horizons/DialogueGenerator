@@ -15,7 +15,7 @@ import { scriptPathStorageKey, useScriptPathStore } from '../../../store/scriptP
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 import { SceneHealthPopover } from '../shell/SceneHealthPopover'
 import { ScriptView } from './ScriptView'
-import { commitNodeText } from '../nodeTextField'
+import { commitNodeText } from '../../../store/utils/nodeTextField'
 
 vi.mock('../../../api/sceneReview', () => ({ estimateSceneReview: vi.fn(), reviewScene: vi.fn() }))
 vi.mock('../../../api/documents', () => ({

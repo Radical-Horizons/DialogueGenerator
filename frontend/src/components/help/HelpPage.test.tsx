@@ -3,7 +3,7 @@
  * dans l'adresse, retour à l'écran quitté, invité, téléphone, contenus refusés.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,6 +13,7 @@ import { useAppearanceStore } from '../../store/appearanceStore'
 import { useAskStore } from '../../store/askStore'
 import { useAuthStore } from '../../store/authStore'
 import { useCommandPaletteStore } from '../../store/commandPaletteStore'
+import { useDrawerStore } from '../../store/drawerStore'
 import { HelpPage } from './HelpPage'
 
 vi.mock('../../api/help', () => ({ listHelpGuides: vi.fn() }))
@@ -98,7 +99,8 @@ describe('HelpPage', () => {
     vi.mocked(helpAPI.listHelpGuides).mockResolvedValue(GUIDES)
     restoreViewport = mockViewport(1440)
     signIn('writer')
-    useAskStore.setState({ drawerAllowed: true, isOpen: false })
+    useDrawerStore.setState({ open: null })
+    useDrawerStore.getState().setAllowed('ask', true)
   })
 
   afterEach(() => {
@@ -210,7 +212,7 @@ describe('HelpPage', () => {
     ['téléphone', 'writer' as const, false],
   ])('aucun résultat, %s : pas de question à l’IA', async (_name, role, drawerAllowed) => {
     signIn(role)
-    useAskStore.setState({ drawerAllowed })
+    useDrawerStore.getState().setAllowed('ask', drawerAllowed)
     renderAt('/aide?q=doublage')
     expect(await screen.findByTestId('help-no-result')).toBeInTheDocument()
     expect(screen.queryByTestId('help-ask')).toBeNull()
@@ -257,6 +259,38 @@ describe('HelpPage', () => {
     expect(await screen.findByRole('heading', { name: 'Lot et revue', level: 1 })).toBeInTheDocument()
     expect(screen.getByTestId('help-section-lancer-un-lot')).not.toHaveAttribute('aria-current')
     expect(scrolled).not.toHaveBeenCalled()
+  })
+
+  it('défilement : nouveau contenu en haut, « précédent » à la position quittée, une lettre sans effet', async () => {
+    const user = userEvent.setup()
+    const router = renderAt('/aide')
+    await screen.findByTestId('help-guide')
+    const box = screen.getByTestId('help-scroll')
+    const scrollTo = (top: number) => {
+      box.scrollTop = top
+      fireEvent.scroll(box)
+    }
+    scrollTo(300)
+    await user.type(screen.getByTestId('help-search'), 'l')
+    expect(box.scrollTop).toBe(300)
+    await user.clear(screen.getByTestId('help-search'))
+    await user.click(screen.getByTestId('help-nav-lot-et-revue'))
+    expect(box.scrollTop).toBe(0)
+    scrollTo(120)
+    await act(() => router.navigate(-1))
+    expect(await screen.findByRole('heading', { name: 'Premiers pas', level: 1 })).toBeInTheDocument()
+    expect(box.scrollTop).toBe(300)
+    await user.type(screen.getByTestId('help-search'), 'lot')
+    await screen.findByTestId('help-results')
+    expect(box.scrollTop).toBe(0)
+  })
+
+  it('résultat sur l’introduction : marquée, sans section du sommaire', async () => {
+    renderAt('/aide?guide=premiers-pas#en-bref')
+    const intro = await screen.findByTestId('help-section-en-bref')
+    expect(intro).toHaveAttribute('aria-current', 'location')
+    expect(intro.style.boxShadow).toContain('inset 2px')
+    expect(within(screen.getByTestId('help-summary')).queryByRole('link', { current: 'location' })).toBeNull()
   })
 
   it('téléphone : retour, recherche, guides et sections repliés, cibles de 44 px', async () => {

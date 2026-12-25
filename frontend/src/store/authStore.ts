@@ -28,8 +28,6 @@ export interface AuthState {
   clearBootError: () => void
 }
 
-export type UseAuthStoreReturn = ReturnType<typeof useAuthStore>
-
 const STORAGE_KEY = 'auth-storage'
 
 /** Promise partagée pour StrictMode / appels concurrents à initialize(). */

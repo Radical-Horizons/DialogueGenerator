@@ -10,6 +10,7 @@ import type { DocumentFieldError } from '../../utils/documentValidationFieldErro
 import type { SceneSheet } from '../../utils/sceneSheet'
 import type { JournalEntry } from '../../utils/graphJournal'
 import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
+import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../../utils/textCardLayout'
 import type { SceneVersionContent } from '../../types/sceneVersions'
 
 /** Story 20.28 : journal local différent du serveur, proposé à la reprise. */
@@ -18,7 +19,6 @@ export interface JournalRecovery {
   entry: JournalEntry
   /** Le serveur a avancé depuis la révision d'où partait l'enregistrement perdu. */
   conflict: boolean
-  serverRevision: number
 }
 
 /** Story 2.14 FR35: snapshot du graphe pour undo/redo (incl. SoT document + layout). */
@@ -48,8 +48,8 @@ export interface GraphSnapshotHeader {
 /** Ce qui remplace l'état du serveur : il garde alors celui-ci comme version de la scène (10.5). */
 export type VersionOrigin = 'lot' | 'rename' | 'restore'
 
-/** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / test / end). */
-export type NodeType = 'dialogue' | 'test' | 'end'
+/** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / end). */
+export type NodeType = 'dialogue' | 'end'
 
 /**
  * Champs d'une réponse qu'écrit le popover « Mécaniques de la réponse » (story 20.9 lot A).
@@ -77,7 +77,6 @@ export interface GraphFilters {
   allowedSpeakers?: string[]
 }
 
-export type GraphLayoutSpacingMode = 'compact' | 'normal' | 'large'
 
 export interface GraphMetadata {
   title: string
@@ -103,8 +102,6 @@ export interface GraphState {
   validationErrors: ValidationErrorDetail[]
   /** Bandeau contradictions explicites (champ API `summary_explicit_only`, FR39 AC #5). */
   loreExplicitValidationSummary: string | null
-  /** True pendant l’appel validate-lore-explicit */
-  loreExplicitValidationLoading: boolean
   highlightedNodeIds: string[]
   highlightedCycleNodes: string[]
   intentionalCycles: string[]
@@ -127,6 +124,11 @@ export interface GraphState {
   layout: Record<string, unknown> | null
   documentRevision: number | null
   layoutRevision: number | null
+  /**
+   * Layout que le serveur tient (forme de `toPersistedLayout`) : l'enregistrement ne renvoie que
+   * celui qui en diffère. `null` tant qu'on n'en est pas sûr, il part alors toujours.
+   */
+  acknowledgedLayout: Record<string, unknown> | null
   /** Le document existe sur le serveur (lu ou déjà écrit) : l'autosave ne doit jamais le recréer. */
   documentPersisted: boolean
 
@@ -186,13 +188,6 @@ export interface GraphState {
 
   // Actions CRUD
   loadDialogueByDocumentId: (documentId: string) => Promise<void>
-  /**
-   * Cartes de texte de la scène (story 20.7), posé par `GraphEditor` selon son mode : vrai en
-   * scène, faux ailleurs. Le dialogue déjà ouvert reprend les positions de la vue demandée
-   * (`nodesLR` en scène, `nodes` ailleurs) ; une première ouverture en scène les calcule et
-   * les enregistre.
-   */
-  setTextCardsMode: (on: boolean) => void
   /** Charge depuis le JSON brut (projection frontend uniquement). Utilisé quand l’API documents renvoie 404. */
   loadDialogueFromRawJson: (jsonContent: string, documentId: string) => Promise<void>
   /** Incrémente la séquence de chargement pour annulation des requêtes obsolètes. */
@@ -207,6 +202,7 @@ export interface GraphState {
     documentId: string
     documentRevision: number
     layoutRevision: number
+    acknowledgedLayout?: Record<string, unknown> | null
     loadSeq: number
     documentPersisted?: boolean
     scene?: SceneSheet | null
@@ -322,8 +318,6 @@ export interface GraphState {
   ) => boolean
   /** @param skipMarkDirty Si true, n'appelle pas markDirty (utilisé pour batch : appeler markDirty une fois après). */
   disconnectNodes: (edgeId: string, skipMarkDirty?: boolean) => void
-  /** Met à jour le libellé d'une edge de type choice (Story 2.5 AC #4). */
-  updateChoiceEdgeLabel: (edgeId: string, newText: string) => void
   /** Normalise les couleurs des edges depuis le handle source parent. Retourne true si l'état a changé. */
   normalizeEdgeColors: (opts?: { skipMarkDirty?: boolean }) => boolean
   setSelectedNode: (nodeId: string | null) => void
@@ -349,15 +343,8 @@ export interface GraphState {
     skipMarkDirty?: boolean,
     pushUndoSnapshot?: boolean
   ) => void
-  /**
-   * Pose plusieurs positions en une écriture, sans reprojeter le document ni marquer modifié :
-   * réservé au prototype de cartes sans nœuds de test (Story 20.2).
-   */
+  /** Pose plusieurs positions en une écriture, sans reprojeter le document ni marquer modifié. */
   moveNodes: (positions: Record<string, { x: number; y: number }>) => void
-  updateNodeDimensions: (
-    nodeId: string,
-    dimensions: { width: number; height: number }
-  ) => void
   /** Batch dimension updates in one set() to avoid cascade re-renders (StoreUpdater loop). */
   updateNodeDimensionsBatch: (
     updates: Record<string, { width: number; height: number }>
@@ -370,8 +357,6 @@ export interface GraphState {
     options: Record<string, unknown>
   ) => Promise<{
     nodeId: string | null
-    /** Nœuds réellement ajoutés au graphe. */
-    generatedCount?: number
     batchInfo?: {
       generatedChoices: number
       connectedChoices: number
@@ -408,7 +393,6 @@ export interface GraphState {
     options?: Record<string, unknown>
   ) => Promise<{
     nodeId: string | null
-    generatedCount?: number
     batchInfo?: {
       generatedChoices: number
       connectedChoices: number
@@ -421,24 +405,20 @@ export interface GraphState {
   acceptNode: (nodeId: string) => Promise<void>
   rejectNode: (nodeId: string) => Promise<void>
 
-  // Régénération (Story 1.10) - historique instructions
-  addToRegenerationHistory: (nodeId: string, instructions: string) => void
-  regenerateNode: (nodeId: string, newInstructions: string) => Promise<void>
-
   // Validation
   validateGraph: () => Promise<void>
   /** Retire les erreurs missing_display_name pour les nœuds corrigés (retour UI immédiat). */
   pruneMissingDisplayNameErrors: (nodeIds: string[]) => void
   /** FR38 — fusionne les erreurs lore avec la validation structurelle courante */
-  validateLoreExplicit: (contextSelections?: Record<string, unknown>) => Promise<void>
+  validateLoreExplicit: () => Promise<void>
 
   // Persistence
   /** `keepalive` : le PUT du document survit au déchargement de la page (F5, fermeture). */
   saveDialogue: (options?: { keepalive?: boolean }) => Promise<SaveGraphResponse>
-  exportToUnity: (opts?: { keepStatusForDraft?: boolean }) => string
 
   // Layout
-  applyAutoLayout: (algorithm: string, direction: string) => Promise<void>
+  /** « Disposer ▾ » : redispose toutes les cartes et garde la direction choisie. */
+  applyAutoLayout: (direction: TextCardLayoutDirection) => void
 
   // Reset
   resetGraph: () => void
@@ -501,7 +481,6 @@ export const initialState = {
   activeSaveSeq: 0,
   validationErrors: [] as ValidationErrorDetail[],
   loreExplicitValidationSummary: null as string | null,
-  loreExplicitValidationLoading: false,
   highlightedNodeIds: [] as string[],
   highlightedCycleNodes: [] as string[],
   intentionalCycles: (() => {
@@ -524,6 +503,7 @@ export const initialState = {
   layout: null as Record<string, unknown> | null,
   documentRevision: null as number | null,
   layoutRevision: null as number | null,
+  acknowledgedLayout: null as Record<string, unknown> | null,
   documentPersisted: false,
   scene: null as SceneSheet | null,
   sceneDirty: false,

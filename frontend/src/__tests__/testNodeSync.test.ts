@@ -11,14 +11,9 @@ import {
   syncChoiceFromTestNode,
   syncTestNodeResultEdges,
   TEST_HANDLE_TO_CHOICE_FIELD,
-  CHOICE_FIELD_TO_HANDLE,
 } from '../utils/testNodeSync'
 import { normalizeTestBars } from '../utils/graphNormalizers'
-import {
-  GRAPH_DIALOGUE_NODE_WIDTH,
-  GRAPH_TEST_NODE_COLUMN_STEP,
-  GRAPH_TEST_NODE_WIDTH,
-} from '../utils/graphNodeLayout'
+import { testBarPosition } from '../utils/graphNodeLayout'
 
 describe('testNodeSync', () => {
   describe('parseTestNodeId', () => {
@@ -386,14 +381,8 @@ describe('testNodeSync', () => {
         .sort((left, right) => left.position.x - right.position.x)
 
       expect(testNodes).toHaveLength(5)
-      const parentCenterX = parent.position.x + GRAPH_DIALOGUE_NODE_WIDTH / 2
-      const firstCenter = testNodes[0].position.x + GRAPH_TEST_NODE_WIDTH / 2
-      const lastCenter =
-        testNodes[4].position.x + GRAPH_TEST_NODE_WIDTH / 2
-      const rowCenter = (firstCenter + lastCenter) / 2
-      expect(rowCenter).toBeCloseTo(parentCenterX, 1)
-      expect(testNodes[1].position.x - testNodes[0].position.x).toBe(
-        GRAPH_TEST_NODE_COLUMN_STEP,
+      expect(testNodes.map((node) => node.position)).toEqual(
+        testNodes.map((_, rank) => testBarPosition(parent, rank, 5)),
       )
     })
   })
@@ -593,20 +582,6 @@ describe('testNodeSync', () => {
       expect(TEST_HANDLE_TO_CHOICE_FIELD['failure']).toBe('testFailureNode')
       expect(TEST_HANDLE_TO_CHOICE_FIELD['success']).toBe('testSuccessNode')
       expect(TEST_HANDLE_TO_CHOICE_FIELD['critical-success']).toBe('testCriticalSuccessNode')
-    })
-
-    it('should have correct mapping CHOICE_FIELD_TO_HANDLE', () => {
-      expect(CHOICE_FIELD_TO_HANDLE['testCriticalFailureNode']).toBe('critical-failure')
-      expect(CHOICE_FIELD_TO_HANDLE['testFailureNode']).toBe('failure')
-      expect(CHOICE_FIELD_TO_HANDLE['testSuccessNode']).toBe('success')
-      expect(CHOICE_FIELD_TO_HANDLE['testCriticalSuccessNode']).toBe('critical-success')
-    })
-
-    it('should have bidirectional mapping', () => {
-      // Pour chaque handle, le mapping inverse doit être correct
-      Object.entries(TEST_HANDLE_TO_CHOICE_FIELD).forEach(([handle, field]) => {
-        expect(CHOICE_FIELD_TO_HANDLE[field]).toBe(handle)
-      })
     })
   })
 })

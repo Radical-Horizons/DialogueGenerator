@@ -437,35 +437,6 @@ def test_cancel_job_forbidden_for_non_owner(client: TestClient, monkeypatch) -> 
         app.dependency_overrides.pop(get_current_user, None)
 
 
-def test_get_job_status_forbidden_for_non_owner(client: TestClient, monkeypatch) -> None:
-    """Un utilisateur ne peut pas lire le statut du job d'un autre."""
-    monkeypatch.setattr(
-        "api.routers.streaming.job_ownership_disabled",
-        lambda: False,
-    )
-
-    async def user_alice() -> dict:
-        return {"id": "1", "username": "alice", "email": "alice@example.com"}
-
-    app.dependency_overrides[get_current_user] = user_alice
-    try:
-        create_resp = client.post(
-            "/api/v1/dialogues/generate/jobs",
-            json=_minimal_job_request(),
-        )
-        assert create_resp.status_code == 201
-        job_id = create_resp.json()["job_id"]
-
-        async def user_bob() -> dict:
-            return {"id": "2", "username": "bob", "email": "bob@example.com"}
-
-        app.dependency_overrides[get_current_user] = user_bob
-        status_resp = client.get(f"/api/v1/dialogues/generate/jobs/{job_id}")
-        assert status_resp.status_code == 403
-    finally:
-        app.dependency_overrides.pop(get_current_user, None)
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("extra", "action"), [({}, "opening"), ({"variant": True}, "variant")])
 async def test_cancel_returns_draft_and_engaged_cost_and_records_usage(

@@ -3,18 +3,16 @@
  * la scène du panneau de contexte — PNJ Uresaïr, PJ L'Éthérée — au lieu de celle du dialogue.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import type { Edge, Node } from 'reactflow'
+import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as graphAPI from '../api/graph'
 
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
-  regenerateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 const VOKNIR = "Voknir Esh'Maradel"
@@ -54,44 +52,14 @@ describe('generationSlice — PJ/PNJ lus dans le dialogue ouvert', () => {
     })
 
     expect(graphAPI.generateNode).toHaveBeenCalledWith(
-      expect.objectContaining({ npc_speaker_id: VOKNIR, player_character_id: 'Uresaïr' }),
-      expect.any(Object),
-    )
-  })
-
-  it('regenerateNode transmet la scène du dialogue (PJ + scene_protagonists)', async () => {
-    useGraphStore.getState().addNode(voknirNode('START', '*Il se tourne vers Uresaïr.*'))
-    const child: Node = {
-      ...voknirNode('node-child', '« Les cartes saignent. »'),
-      data: {
-        id: 'node-child',
-        speaker: VOKNIR,
-        line: '« Les cartes saignent. »',
-        choices: [],
-        gddContextSelectionsSnapshot: {
-          ...panelSelections,
-          scene_protagonists: { personnage_a: "L'Éthérée", personnage_b: 'Uresaïr' },
-        },
-      },
-    }
-    useGraphStore.getState().addNode(child)
-    const edge: Edge = { id: 'START->node-child', source: 'START', target: 'node-child' }
-    useGraphStore.setState({ edges: [edge] })
-    vi.mocked(graphAPI.regenerateNode).mockResolvedValue({
-      node: { id: 'node-child', speaker: VOKNIR, line: '« Autre version. »' },
-      suggested_connections: [],
-    })
-
-    await useGraphStore.getState().regenerateNode('node-child', 'Plus sec')
-
-    expect(graphAPI.regenerateNode).toHaveBeenCalledWith(
-      'node-child',
       expect.objectContaining({
+        npc_speaker_id: VOKNIR,
         player_character_id: 'Uresaïr',
         context_selections: expect.objectContaining({
           scene_protagonists: { personnage_a: 'Uresaïr', personnage_b: VOKNIR },
         }),
       }),
+      expect.any(Object),
     )
   })
 })

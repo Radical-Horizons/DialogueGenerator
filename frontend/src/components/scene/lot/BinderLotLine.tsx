@@ -2,7 +2,7 @@
  * Ligne LOT de la scène ouverte dans le classeur (story 20.12 lot B, board `Lot`).
  */
 import { redesignAccent, redesignFont, redesignState } from '../../../theme/redesignTokens'
-import { LOT_LABELS, lotPhase, okCount } from './sceneLotModel'
+import { LOT_LABELS, lotPhase, okCount } from '../../../utils/sceneLotModel'
 import { useLotPendingCount, useOpenSceneLot } from './useSceneLot'
 
 export function BinderLotLine() {

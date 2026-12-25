@@ -11,7 +11,7 @@ import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { useLLMStore } from '../../../store/llmStore'
 import { useGraphStore } from '../../../store/graphStore'
 import type { SceneLotJob, SceneLotPreviewResponse } from '../../../api/sceneLots'
-import { LOT_LABELS } from './sceneLotModel'
+import { LOT_LABELS } from '../../../utils/sceneLotModel'
 
 vi.mock('../../../api/sceneLots', () => ({
   previewSceneLot: vi.fn(),

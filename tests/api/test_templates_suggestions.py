@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, Iterator
 from unittest.mock import Mock
-from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -178,12 +177,7 @@ def test_empty_context_returns_empty_list(suggest_client: TestClient) -> None:
 
 
 def test_generic_scene_type_alone_returns_empty(suggest_client: TestClient) -> None:
-    """Placeholder Generic + brief vide : vide, même après usage perso."""
-    used = suggest_client.post(
-        "/api/v1/templates/suggestions/used",
-        json={"source": "prebuilt", "id": "confrontation"},
-    )
-    assert used.status_code == 200
+    """Placeholder Generic + brief vide : vide."""
     response = suggest_client.post(
         "/api/v1/templates/suggestions",
         json=_suggest_body(sceneType="Generic"),
@@ -266,38 +260,8 @@ def test_acl_hides_foreign_custom(suggest_client: TestClient) -> None:
     assert secret_id not in ids
 
 
-def test_personal_usage_boosts_after_used(suggest_client: TestClient) -> None:
-    """POST used incrémente ; un second suggest remonte via usage perso."""
-    used = suggest_client.post(
-        "/api/v1/templates/suggestions/used",
-        json={"source": "prebuilt", "id": "confrontation"},
-    )
-    assert used.status_code == 200
-    assert used.json()["useCount"] == 1
-    for _ in range(4):
-        again = suggest_client.post(
-            "/api/v1/templates/suggestions/used",
-            json={"source": "prebuilt", "id": "confrontation"},
-        )
-        assert again.status_code == 200
-    response = suggest_client.post(
-        "/api/v1/templates/suggestions",
-        json=_suggest_body(instructions="confrontation"),
-    )
-    assert response.status_code == 200
-    match = next(item for item in response.json() if item["id"] == "confrontation")
-    assert "Souvent chargé" in match["reasons"]
-
-
-def test_guest_reads_suggestions_but_does_not_record_usage(
-    suggest_client: TestClient,
-) -> None:
-    """Guest : les suggestions se lisent (200), leur usage ne s'enregistre pas (403).
-
-    `POST /suggestions` est une lecture malgré le verbe — elle renvoie un classement
-    et n'écrit rien, donc elle reste ouverte au mode démo. `POST /suggestions/used`
-    incrémente un compteur persisté : c'est une écriture.
-    """
+def test_guest_reads_suggestions(suggest_client: TestClient) -> None:
+    """`POST /suggestions` est une lecture malgré le verbe : ouverte au mode démo."""
     app.dependency_overrides[get_current_user] = lambda: _user("guest", "guest")
 
     listed = suggest_client.post(
@@ -305,44 +269,3 @@ def test_guest_reads_suggestions_but_does_not_record_usage(
         json=_suggest_body(instructions="confrontation"),
     )
     assert listed.status_code == 200
-
-    recorded = suggest_client.post(
-        "/api/v1/templates/suggestions/used",
-        json={"source": "prebuilt", "id": "confrontation"},
-    )
-    assert recorded.status_code == 403
-
-
-def test_contextual_usage_boosts_similar_scenario(suggest_client: TestClient) -> None:
-    """Used avec sceneType+persos → raison scénario similaire au suggest identique."""
-    for _ in range(2):
-        used = suggest_client.post(
-            "/api/v1/templates/suggestions/used",
-            json={
-                "source": "prebuilt",
-                "id": "confrontation",
-                "sceneType": "Négociation",
-                "characters": ["char-alpha"],
-            },
-        )
-        assert used.status_code == 200
-    response = suggest_client.post(
-        "/api/v1/templates/suggestions",
-        json=_suggest_body(
-            instructions="confrontation",
-            sceneType="Négociation",
-            characters=["char-alpha"],
-        ),
-    )
-    assert response.status_code == 200
-    match = next(item for item in response.json() if item["id"] == "confrontation")
-    assert "Déjà choisi dans un scénario similaire" in match["reasons"]
-
-
-def test_used_invalid_source_400(suggest_client: TestClient) -> None:
-    """Source inconnue → 422 (validation schéma)."""
-    response = suggest_client.post(
-        "/api/v1/templates/suggestions/used",
-        json={"source": "other", "id": str(uuid4())},
-    )
-    assert response.status_code == 422

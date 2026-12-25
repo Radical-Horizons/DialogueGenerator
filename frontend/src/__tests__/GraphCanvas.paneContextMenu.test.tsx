@@ -40,7 +40,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function renderGraphCanvas() {
@@ -147,9 +146,10 @@ describe('GraphCanvas — pane context menu (Story 2.12)', () => {
     expect(capturedOnNodeContextMenu).toBeDefined()
   })
 
-  it('Story 2.13 AC #1 #5 : clic "Auto-layout" dans PaneContextMenu appelle applyAutoLayout("dagre", "TB")', async () => {
+  it('Story 2.13 AC #1 #5 : clic "Auto-layout" dans PaneContextMenu dispose dans la direction enregistrée des cartes', async () => {
     const store = useGraphStore.getState()
-    const applySpy = vi.spyOn(store, 'applyAutoLayout').mockResolvedValue(undefined)
+    const applySpy = vi.spyOn(store, 'applyAutoLayout').mockReturnValue(undefined)
+    useGraphStore.setState({ layout: { nodes: {}, nodesLRDirection: 'TB' } })
     renderGraphCanvas()
     await act(async () => {
       const fakeEvent = {
@@ -164,7 +164,7 @@ describe('GraphCanvas — pane context menu (Story 2.12)', () => {
     await act(async () => {
       autoLayoutItem!.click()
     })
-    expect(applySpy).toHaveBeenCalledWith('dagre', 'TB')
+    expect(applySpy).toHaveBeenCalledWith('TB')
     applySpy.mockRestore()
   })
 })

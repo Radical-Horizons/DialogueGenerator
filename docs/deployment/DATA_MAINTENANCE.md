@@ -70,7 +70,7 @@ Un trait est une entrée des bases **Qualités** ou **Défauts** ; la relation �
 
 Les **dialogues Unity JSON générés** sont exportés vers un **chemin fixe** (pas dans `data/UnityData/`) :
 - **Chemin** : `DialogueGenerator/Assets/Dialogue/` (dossier réel, plus de lien symbolique), posé par `DEFAULT_UNITY_DIALOGUES_PATH` dans `services/configuration_service.py`
-- L'export se fait via l'endpoint `/api/v1/dialogues/unity/export`
+- L'export se fait via l'endpoint `POST /api/v1/unity-dialogues/graph/save-and-write`
 
 **⚠️ Problème d'export à résoudre** : Le dossier `Assets/Dialogue/` n'est plus un lien symbolique mais un dossier réel. L'export automatique vers Unity doit être revu pour fonctionner correctement en production. Voir Epic 1 pour les améliorations prévues.
 
@@ -165,7 +165,7 @@ Pour vérifier que les données sont correctement chargées :
 - Documentation des chemins : `.cursor/rules/gdd_paths.mdc`
 
 ### Unity
-- Export des dialogues : `api/routers/dialogues.py` (endpoint `/api/v1/dialogues/unity/export`)
+- Export des dialogues : `api/routers/graph_io.py` (endpoint `POST /api/v1/unity-dialogues/graph/save-and-write`)
 - Configuration du chemin Unity : `services/configuration_service.py` (méthode `get_unity_dialogues_path()`)
 - Schéma JSON Unity : `docs/resources/dialogue-format.schema.json`
 - Validateur de schéma : `api/utils/unity_schema_validator.py`

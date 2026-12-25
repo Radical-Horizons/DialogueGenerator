@@ -8,7 +8,7 @@ import { memo } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { InSituTextField } from './InSituTextField'
-import { commitChoiceText, readChoiceText } from './nodeTextField'
+import { commitChoiceText, readChoiceText } from '../../store/utils/nodeTextField'
 import { useRewriteAvailable } from './rewrite/useRewriteAvailable'
 import { useReviewHighlights } from '../../store/sceneReviewStore'
 

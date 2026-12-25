@@ -1,5 +1,5 @@
 /** État du champ « Consigne » d'une régénération et coût estimé avec elle (voir `RedoInstructions`). */
-import { useMemo, useRef, type RefObject } from 'react'
+import { useRef, type RefObject } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { useWriteSlotStore, variantKey, type ReplySource } from '../../../store/writeSlotStore'
@@ -52,14 +52,13 @@ export function useRedoInstructions(nodeId: string): RedoInstructionsState {
 
 /** Estimation d'une régénération de cette réplique, avec cette consigne ; `source` inconnue : aucune. */
 export function useRedoEstimate(nodeId: string, source: ReplySource | null, instructions: string, enabled: boolean) {
-  const nodes = useGraphStore((state) => state.nodes)
-  const choiceIndex = useMemo(() => {
+  const choiceIndex = useGraphStore((state) => {
     if (source?.kind !== 'continuation' || source.choiceKey === null) return null
-    const parent = nodes.find((node) => node.id === source.parentNodeId)
+    const parent = state.nodes.find((node) => node.id === source.parentNodeId)
     const choices = (parent?.data?.choices ?? []) as unknown[]
     const index = choices.findIndex((choice, i) => choiceKeyOf(choice, i) === source.choiceKey)
     return index < 0 ? null : index
-  }, [nodes, source])
+  })
   const continuation = source?.kind === 'continuation'
   const graph = useWriteSlotEstimate(
     {

@@ -912,3 +912,7 @@
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-onboarding-et-guidance/tickets/story-trouver-l-aide-depuis-n-importe-quel-ecran-plan.md`
   summary: "(préexistant) L'export Unity par un compte sans droit d'écriture sur la scène échouerait."
   evidence: "déduit du code, non joué : `useUnityExport` enregistre d'abord le dialogue par révision, puis lit `GET /dialogues/{id}/preview-export` ; un lecteur recevrait 403 à l'enregistrement."
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-onboarding-et-guidance/tickets/story-trouver-l-aide-depuis-n-importe-quel-ecran-plan.md`
+  summary: "(préexistant) Export Unity refusé par le schéma depuis Script ou Jouer : seul un message court s'affiche, la liste des erreurs n'est visible que dans la vue Graphe."
+  evidence: "`useUnityExport` remplit les erreurs de validation, dont le panneau (`GraphValidationPanel`) est rendu dans `GraphEditor`, masqué hors de la vue Graphe. Le guide `ecrire-et-generer` le dit."

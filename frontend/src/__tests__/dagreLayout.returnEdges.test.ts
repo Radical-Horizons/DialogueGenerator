@@ -18,7 +18,11 @@ function edge(source: string, target: string, choiceIndex = 0): Edge {
 }
 
 function layout(nodes: Node[], edges: Edge[]): Map<string, Node> {
-  const layouted = calculateDagreLayout(nodes, edges, { direction: 'TB', spacingMode: 'normal' })
+  const layouted = calculateDagreLayout(nodes, edges, {
+    direction: 'TB',
+    nodeSpacing: { x: 120, y: 240 },
+    nodeSize: () => ({ width: 280, height: 160 }),
+  })
   return new Map(layouted.map((node) => [node.id, node]))
 }
 

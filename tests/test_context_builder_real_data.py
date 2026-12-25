@@ -73,103 +73,21 @@ class TestContextBuilderRealData:
         print(f"\n[OK] Personnage trouve: {details1.get('Nom')}")
         print(f"  Espece: {details1.get('Espèce', 'N/A')}")
         print(f"  Occupation: {details1.get('Occupation/Rôle', 'N/A')}")
-    
-    def test_build_context_with_akthar(self, real_context_builder: ContextBuilder):
-        """Test pour construire le contexte avec Akthar.
 
-        Le ``Nom`` canonique dans le GDD est ``Akthar-Neth Amatru`` ; les variantes
-        d'affichage (ex. titre « l'Exégète ») ne matchent pas la clé ``Nom``.
-        """
-        all_characters = real_context_builder.get_characters_names()
-        akthar_name = next(
-            (n for n in all_characters if "Akthar-Neth" in n),
+    def test_context_text_names_the_character(self, real_context_builder: ContextBuilder):
+        """Le contexte de prompt cite la fiche choisie, apostrophe typographique ou droite."""
+        name = next(
+            (n for n in real_context_builder.get_characters_names() if "\u2019" in n),
             None,
-        )
-        assert akthar_name is not None, (
-            "Aucun personnage dont le nom GDD contient « Akthar-Neth » ; "
-            "impossible de valider build_context avec les données chargées."
-        )
+        ) or real_context_builder.get_characters_names()[0]
 
-        # Construire le contexte avec ce personnage
-        context = real_context_builder.build_context(
-            selected_elements={
-                "characters": [akthar_name],
-                "locations": [],
-                "items": [],
-                "species": [],
-                "communities": []
-            },
-            scene_instruction="Test de contexte",
-            max_tokens=2000
-        )
-        
-        assert context is not None, "Le contexte construit est None"
-        assert len(context) > 0, "Le contexte construit est vide"
-        
-        # Vérifier que le contexte contient des informations sur le personnage
-        assert akthar_name in context or "Akthar" in context or "Amatru" in context, (
-            f"Le contexte ne contient pas d'informations sur le personnage. "
-            f"Contexte: {context[:500]}"
-        )
-        
-        print("\n✓ Contexte construit avec succès")
-        print(f"  Longueur: {len(context)} caractères")
-        print(f"  Début: {context[:200]}...")
-    
-    def test_build_context_with_custom_fields_akthar(self, real_context_builder: ContextBuilder):
-        """Test pour construire le contexte avec champs personnalisés pour Akthar."""
-        # Récupérer le nom exact du GDD (avec apostrophe typographique)
-        all_characters = real_context_builder.get_characters_names()
-        akthar_name_gdd = all_characters[0] if all_characters else None
-        assert akthar_name_gdd is not None, "Aucun personnage chargé"
-        
-        # Construire le contexte avec des champs spécifiques
-        field_configs = {
-            "characters": ["Nom", "Résumé", "Introduction", "Faiblesse", "Compulsion", "Désir Principal", "Caractérisation", "Contexte Background"]
-        }
-        
-        if hasattr(real_context_builder, 'build_context_with_custom_fields'):
-            # Test avec le nom du GDD (apostrophe typographique)
-            context1 = real_context_builder.build_context_with_custom_fields(
-                selected_elements={
-                    "characters": [akthar_name_gdd],
-                    "locations": [],
-                    "items": [],
-                    "species": [],
-                    "communities": []
-                },
-                scene_instruction="Test de contexte avec champs personnalisés",
-                field_configs=field_configs,
-                organization_mode="default",
-                max_tokens=2000
-            )
-            
-            assert context1 is not None, "Le contexte construit est None"
-            assert len(context1) > 0, "Le contexte construit est vide"
-            assert akthar_name_gdd in context1 or "Akthar" in context1, "Le nom du personnage devrait être dans le contexte"
-            
-            # Test avec nom normalisé (apostrophe droite) - devrait fonctionner grâce à la normalisation
-            akthar_name_normalized = akthar_name_gdd.replace('\u2019', "'").replace('\u2018', "'")
-            if akthar_name_normalized != akthar_name_gdd:
-                context2 = real_context_builder.build_context_with_custom_fields(
-                    selected_elements={
-                        "characters": [akthar_name_normalized],
-                        "locations": [],
-                        "items": [],
-                        "species": [],
-                        "communities": []
-                    },
-                    scene_instruction="Test de contexte avec champs personnalisés (normalisé)",
-                    field_configs=field_configs,
-                    organization_mode="default",
-                    max_tokens=2000
+        def rendered(selected_name: str) -> str:
+            return real_context_builder.serialize_context_to_text(
+                real_context_builder.build_context_json(
+                    {"characters": [selected_name]}, " ", organization_mode="narrative"
                 )
-                assert context2 is not None, "Le contexte construit est None (nom normalisé)"
-                assert len(context2) > 0, "Le contexte construit est vide (nom normalisé)"
-            
-            print("\n[OK] Contexte avec champs personnalises construit")
-            print(f"  Longueur: {len(context1)} caracteres")
-            print(f"  Contient 'Nom': {'Nom' in context1}")
-            print(f"  Contient 'Resume': {'Résumé' in context1 or 'Resume' in context1}")
-        else:
-            pytest.skip("build_context_with_custom_fields n'est pas disponible")
+            )
+
+        context = rendered(name)
+        assert f"--- {name} ---" in context
+        assert rendered(name.replace("\u2019", "'")) == context

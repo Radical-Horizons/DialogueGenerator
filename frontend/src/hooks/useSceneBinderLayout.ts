@@ -2,10 +2,13 @@
  * Disposition du classeur d'une scène (story 20.5, lot D ; README § 12) : ouvert (252 px) à
  * partir de 1280 px, rail (48 px) entre 1024 et 1280, tiroir en dessous. Le repli à la main
  * se mémorise au-dessus de 1280 ; en dessous, ouvrir le rail ne vaut que pour la session et se
- * perd au changement de palier. En mode Focus (`useSceneFocus`, story 20.16), le classeur est
- * masqué, tiroir compris, sans toucher au repli mémorisé.
+ * perd au changement de palier. Le tiroir est une sorte de plus de `drawerStore` : il en remplace un
+ * autre ou est remplacé, et élargir la fenêtre lui retire son droit. En mode Focus (`useSceneFocus`,
+ * story 20.16), le classeur est masqué, tiroir compris, sans toucher au repli mémorisé.
  */
 import { useCallback, useEffect, useState } from 'react'
+import { useDrawerStore } from '../store/drawerStore'
+import { useDrawerHost } from './useDrawerHost'
 import { useMediaQuery } from './useMediaQuery'
 
 export const SCENE_BINDER_COLLAPSED_STORAGE_KEY = 'ui.sceneBinderCollapsed'
@@ -63,6 +66,8 @@ export interface SceneBinderLayout {
   closeDrawer: () => void
 }
 
+const closeDrawer = () => useDrawerStore.getState().closeDrawer('binder')
+
 export function useSceneBinderLayout(focusActive = false): SceneBinderLayout {
   const wide = useMediaQuery(SCENE_WIDE_QUERY)
   const medium = useMediaQuery(SCENE_MEDIUM_QUERY)
@@ -71,13 +76,10 @@ export function useSceneBinderLayout(focusActive = false): SceneBinderLayout {
 
   const [wideCollapsed, setWideCollapsed] = useState(readCollapsed)
   const [mediumOpen, setMediumOpen] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const drawer = useDrawerHost('binder', tier === 'narrow')
 
-  // Ce qui s'ouvre sous 1280 px ne vaut que pour le palier où on l'a ouvert.
-  useEffect(() => {
-    setMediumOpen(false)
-    setDrawerOpen(false)
-  }, [tier])
+  // Le rail ouvert à la main ne vaut que pour le palier où on l'a ouvert.
+  useEffect(() => setMediumOpen(false), [tier])
 
   const openBinder = useCallback(() => {
     if (tier === 'wide') {
@@ -86,7 +88,7 @@ export function useSceneBinderLayout(focusActive = false): SceneBinderLayout {
     } else if (tier === 'medium') {
       setMediumOpen(true)
     } else {
-      setDrawerOpen(true)
+      useDrawerStore.getState().openDrawer({ kind: 'binder' })
     }
   }, [tier])
 
@@ -97,11 +99,9 @@ export function useSceneBinderLayout(focusActive = false): SceneBinderLayout {
     } else if (tier === 'medium') {
       setMediumOpen(false)
     } else {
-      setDrawerOpen(false)
+      closeDrawer()
     }
   }, [tier])
-
-  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
   let binderMode: SceneBinderMode
   if (focusActive) binderMode = 'hidden'
@@ -113,7 +113,7 @@ export function useSceneBinderLayout(focusActive = false): SceneBinderLayout {
     tier,
     compact: phone,
     binderMode,
-    drawerOpen: tier === 'narrow' && drawerOpen && !focusActive,
+    drawerOpen: drawer !== null && !focusActive,
     openBinder,
     collapseBinder,
     closeDrawer,

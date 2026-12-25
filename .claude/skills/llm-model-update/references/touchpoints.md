@@ -25,7 +25,6 @@ Inventaire pour `/llm-model-update`. Mettre à jour cette liste si un nouveau po
 |--------|------|
 | `api/schemas/dialogue.py` | Whitelist Unity structured output + effort Literal |
 | `api/schemas/graph.py` | Expand-tree : slug cheap imposé |
-| `frontend/src/utils/generationConfigNormalization.ts` | Miroir whitelist Unity |
 
 ## UI / defaults
 
@@ -40,7 +39,7 @@ Inventaire pour `/llm-model-update`. Mettre à jour cette liste si un nouveau po
 | Chemin | Rôle |
 |--------|------|
 | `scripts/generate_dialogue_tree.py` | CLI expand-tree |
-| `e2e/graph-node-accept-reject.spec.ts` | `selectOption` modèle |
+| `e2e/multi-provider-llm.spec.ts` | `selectOption` modèle |
 | `data/presets/*.json` | `llmModel` persisté |
 | `docs/troubleshooting/e2e-llm.md` | Preflight E2E LLM |
 

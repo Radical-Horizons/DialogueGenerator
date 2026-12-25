@@ -189,47 +189,6 @@ def test_prompt_xml_format(real_client):
 
 @pytest.mark.integration
 @pytest.mark.api
-def test_debug_raw_json_endpoint(real_client):
-    """Test que l'endpoint debug/raw-json retourne le JSON brut."""
-    from core.context.context_builder import ContextBuilder
-    cb = ContextBuilder()
-    cb.load_gdd_files()
-    all_characters = cb.get_characters_names()
-    test_character = all_characters[0] if all_characters else "Test Character"
-    
-    response = real_client.post(
-        "/api/v1/dialogues/debug/raw-json",
-        json={
-            "context_selections": {
-                "characters_full": [test_character],
-                "locations_full": [],
-                "items_full": [],
-                "species_full": [],
-                "communities_full": []
-            },
-            "user_instructions": "Test debug endpoint",
-            "max_context_tokens": 10000
-        }
-    )
-    
-    assert response.status_code == 200
-    data = response.json()
-    
-    # Vérifier la structure de la réponse
-    assert "structured_context" in data
-    assert "prompt_hash" in data
-    
-    # Vérifier que structured_context est un dict (JSON)
-    structured_context = data["structured_context"]
-    assert isinstance(structured_context, dict)
-    
-    # Vérifier la structure de base du JSON
-    assert "sections" in structured_context
-    assert "metadata" in structured_context
-
-
-@pytest.mark.integration
-@pytest.mark.api
 def test_structured_prompt_remains_json(real_client):
     """Test que structured_prompt reste en JSON pour l'UI."""
     from core.context.context_builder import ContextBuilder

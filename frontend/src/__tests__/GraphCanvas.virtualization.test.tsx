@@ -1,7 +1,7 @@
 /**
  * Story 2.1 (FR22) + Story 2.2 (FR23): virtualisation React Flow.
  * Vérifie que onlyRenderVisibleElements est activé pour les graphes 500+ nœuds (NFR-P1),
- * couleurs par type (AC #2), régression edges après sélection.
+ * régression edges après sélection.
  * Story 2.2: virtualisation active ⇒ nœuds hors viewport non rendus (mémoire); perf <1s / <100ms (NFR-P1/P4) assurées par virtualisation.
  */
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
@@ -11,7 +11,7 @@ import { ReactFlowProvider } from 'reactflow'
 import type { Node } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { DialogueNode, TestNode, EndNode } from '../components/graph/nodes'
+import { EndNode } from '../components/graph/nodes/EndNode'
 import { useGraphStore } from '../store/graphStore'
 import { redesignNodeBorder } from '../theme/redesignTokens'
 
@@ -45,13 +45,11 @@ vi.mock('reactflow', async (importOriginal) => {
   }
 })
 
-// Mock graph API used by DialogueNode (prompt/regenerate)
 vi.mock('../api/graph', () => ({
   getNodePrompt: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function renderGraphCanvas() {
@@ -64,13 +62,10 @@ function renderGraphCanvas() {
   )
 }
 
-function createMockNode(id: string, type: 'dialogueNode' | 'testNode' | 'endNode'): Node {
+function createMockNode(id: string, type: 'dialogueNode' | 'endNode'): Node {
   const base = { id, type, position: { x: 0, y: 0 }, data: {} }
   if (type === 'dialogueNode') {
     return { ...base, data: { id, speaker: 'Speaker', line: 'Preview text' } }
-  }
-  if (type === 'testNode') {
-    return { ...base, data: { id, test: 'Test', line: 'Test preview' } }
   }
   return base
 }
@@ -102,13 +97,10 @@ describe('GraphCanvas virtualization (Story 2.1)', () => {
     expect(capturedReactFlowProps.onlyRenderVisibleElements).toBe(true)
   })
 
-  it('keeps nodeTypes (dialogueNode, testNode, endNode) unchanged (AC #2)', () => {
+  it('registers one component per drawn node type : dialogueNode, endNode, unreachedFrame (AC #2)', () => {
     renderGraphCanvas()
     const { nodeTypes } = capturedReactFlowProps
-    expect(nodeTypes).toBeDefined()
-    expect(nodeTypes?.dialogueNode).toBeDefined()
-    expect(nodeTypes?.testNode).toBeDefined()
-    expect(nodeTypes?.endNode).toBeDefined()
+    expect(Object.keys(nodeTypes ?? {}).sort()).toEqual(['dialogueNode', 'endNode', 'unreachedFrame'])
   })
 
   it(
@@ -217,7 +209,7 @@ describe('GraphCanvas virtualization (Story 2.1)', () => {
   })
 })
 
-describe('Node type colors (AC #2) - dialogue=bleu, test=orange, end=gris', () => {
+describe('Carte de fin', () => {
   beforeAll(() => {
     if (typeof globalThis.ResizeObserver === 'undefined') {
       globalThis.ResizeObserver = class ResizeObserver {
@@ -246,31 +238,6 @@ describe('Node type colors (AC #2) - dialogue=bleu, test=orange, end=gris', () =
     dragging: false,
     zIndex: 0,
     isConnectable: true,
-  })
-
-  // Refonte 2e : bordure neutre (token `nodeBorder.default`) par défaut sur les trois types.
-  it('DialogueNode uses neutral redesign border when not selected', () => {
-    render(
-      React.createElement(
-        ReactFlowProvider,
-        null,
-        React.createElement(DialogueNode, defaultNodeProps('dialogueNode', { speaker: 'A', line: 'Hi' }) as React.ComponentProps<typeof DialogueNode>)
-      )
-    )
-    const node = screen.getByTestId('graph-node-content')
-    expect(node.getAttribute('style')).toContain(`1px solid ${redesignNodeBorder.default}`)
-  })
-
-  it('TestNode uses neutral redesign border when not selected', () => {
-    render(
-      React.createElement(
-        ReactFlowProvider,
-        null,
-        React.createElement(TestNode, defaultNodeProps('testNode', { test: 'T', line: 'L' }) as React.ComponentProps<typeof TestNode>)
-      )
-    )
-    const node = screen.getByTestId('graph-node-content')
-    expect(node.getAttribute('style')).toContain(`1px solid ${redesignNodeBorder.default}`)
   })
 
   it('EndNode uses neutral redesign border when not selected', () => {

@@ -8,8 +8,6 @@ import { estimateTokens } from '../api/dialogues'
 import { getBudget } from '../api/costs'
 import type { EstimateCostRequest, EstimateCostResponse } from '../types/graph'
 import type { EstimateTokensRequest, EstimateTokensResponse } from '../types/api'
-import type { EstimationResult, EstimationState } from '../types/estimation'
-import { getErrorMessage } from '../types/errors'
 
 const DEBOUNCE_MS = 400
 
@@ -27,17 +25,18 @@ export interface EstimationInputDialogue {
 
 export type EstimationInput = EstimationInputGraph | EstimationInputDialogue
 
+export interface EstimationResult {
+  prompt_tokens: number
+  completion_tokens: number
+  /** `null` si le serveur ne le donne pas (flux dialogue). */
+  estimated_cost_eur: number | null
+}
+
 function mapGraphResponse(res: EstimateCostResponse): EstimationResult {
   return {
     prompt_tokens: res.prompt_tokens,
     completion_tokens: res.completion_tokens,
     estimated_cost_eur: res.estimated_cost_eur,
-    provider: res.provider,
-    model_id: res.model_id,
-    alternative_provider: res.alternative_provider,
-    alternative_cost_eur: res.alternative_cost_eur,
-    cost_difference_pct: res.cost_difference_pct,
-    per_node_breakdown: res.per_node_breakdown,
   }
 }
 
@@ -50,92 +49,105 @@ function mapDialogueResponse(res: EstimateTokensResponse): EstimationResult {
 }
 
 export interface UseEstimationReturn {
+  /** `null` tant qu'aucune réponse n'est arrivée, ou si l'estimation a échoué. */
   result: EstimationResult | null
-  state: EstimationState
-  error: string | null
-  runEstimate: () => Promise<void>
   budgetExceeded: boolean
-  budgetWarning90: boolean
+}
+
+export interface EstimationRunner extends UseEstimationReturn {
+  /** Relance l'attente ; la requête se lit à l'échéance et ne repart que si elle a changé. */
+  schedule: (read: () => EstimationInput) => void
+  /** Annule l'attente ; la même requête, redemandée ensuite, repart. */
+  cancel: () => void
 }
 
 /**
- * Un seul hook pour l'estimation : graphe ou dialogue.
- * Déclenchement manuel + debounce automatique quand le request change.
+ * Estimation 400 ms après la dernière demande, sans rendu entre-temps : pour une requête qui se lit
+ * dans un store et change à chaque frappe.
  */
-export function useEstimation(input: EstimationInput): UseEstimationReturn {
+export function useEstimationRunner(): EstimationRunner {
   const [result, setResult] = useState<EstimationResult | null>(null)
-  const [state, setState] = useState<EstimationState>('idle')
-  const [error, setError] = useState<string | null>(null)
   const [budgetExceeded, setBudgetExceeded] = useState(false)
-  const [budgetWarning90, setBudgetWarning90] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   /** Demande en cours : une réponse arrivée après une autre demande, ou écran fermé, ne compte plus. */
   const latestRunRef = useRef(0)
 
-  const runEstimate = useCallback(async () => {
+  const runEstimate = useCallback(async (input: EstimationInput) => {
     if (!input.request) return
     const run = ++latestRunRef.current
     const isLatest = () => latestRunRef.current === run
 
     if (input.type === 'graph') {
-      setState('loading')
-      setError(null)
       setResult(null)
       setBudgetExceeded(false)
-      setBudgetWarning90(false)
       try {
         const data = await estimateCost(input.request)
         if (!isLatest()) return
         setResult(mapGraphResponse(data))
-        setState('success')
         const budget = await getBudget()
         if (!isLatest()) return
         const projected = budget.amount + data.estimated_cost_eur
-        const pct = budget.quota > 0 ? (projected / budget.quota) * 100 : 0
-        setBudgetExceeded(pct >= 100)
-        setBudgetWarning90(pct >= 90 && pct < 100)
-      } catch (err) {
-        if (!isLatest()) return
-        setState('error')
-        setError(getErrorMessage(err, 'Erreur estimation'))
+        setBudgetExceeded(budget.quota > 0 && projected >= budget.quota)
+      } catch {
+        // Estimation indisponible : l'emplacement s'affiche sans elle.
       }
       return
     }
 
     if (input.type === 'dialogue') {
-      setState('loading')
-      setError(null)
       setResult(null)
       try {
         const data = await estimateTokens(input.request)
         if (!isLatest()) return
         setResult(mapDialogueResponse(data))
-        setState('success')
-      } catch (err) {
-        if (!isLatest()) return
-        setState('error')
-        setError(getErrorMessage(err, 'Erreur estimation'))
+      } catch {
+        // Estimation indisponible : l'emplacement s'affiche sans elle.
       }
     }
-  }, [input.type, input.request])
+  }, [])
+
+  const sentRef = useRef<string | null>(null)
+
+  const schedule = useCallback(
+    (read: () => EstimationInput) => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null
+        const input = read()
+        const json = input.request ? JSON.stringify(input) : null
+        if (json === sentRef.current) return
+        sentRef.current = json
+        void runEstimate(input)
+      }, DEBOUNCE_MS)
+    },
+    [runEstimate],
+  )
+
+  const cancel = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = null
+    sentRef.current = null
+  }, [])
 
   useEffect(
     () => () => {
       latestRunRef.current += 1
+      cancel()
     },
-    [],
+    [cancel],
   )
 
-  useEffect(() => {
-    if (!input.request) return
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => {
-      void runEstimate()
-    }, DEBOUNCE_MS)
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-    }
-  }, [input.type, input.request, runEstimate])
+  return { result, budgetExceeded, schedule, cancel }
+}
 
-  return { result, state, error, runEstimate, budgetExceeded, budgetWarning90 }
+/** {@link useEstimationRunner} pour une requête connue au rendu. */
+export function useEstimation({ type, request }: EstimationInput): UseEstimationReturn {
+  const { result, budgetExceeded, schedule, cancel } = useEstimationRunner()
+
+  useEffect(() => {
+    if (request) schedule(() => ({ type, request }) as EstimationInput)
+    else cancel()
+  }, [type, request, schedule, cancel])
+
+  return { result, budgetExceeded }
 }

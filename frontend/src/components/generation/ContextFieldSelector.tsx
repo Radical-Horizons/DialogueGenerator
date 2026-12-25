@@ -9,7 +9,6 @@ import { fieldPathTreeHierarchy } from './fieldPathTreeHierarchy'
 
 export interface ContextFieldSelectorProps {
   elementType: string
-  onFieldsChange?: (fields: string[]) => void
   showOnlyEssential?: boolean  // Si true, n'affiche que les champs essentiels
 }
 
@@ -27,7 +26,6 @@ function isEnabledFlag(value: boolean | string | undefined): boolean {
 
 export function ContextFieldSelector({
   elementType,
-  onFieldsChange,
   showOnlyEssential = false,
 }: ContextFieldSelectorProps) {
   const {
@@ -215,11 +213,7 @@ export function ContextFieldSelector({
   const handleToggleField = useCallback((fieldPath: string) => {
     // La logique de désélection des champs essentiels est gérée dans toggleField du store
     toggleField(elementType, fieldPath)
-    const newSelection = selectedFields.includes(fieldPath)
-      ? selectedFields.filter(f => f !== fieldPath)
-      : [...selectedFields, fieldPath]
-    onFieldsChange?.(newSelection)
-  }, [elementType, selectedFields, toggleField, onFieldsChange])
+  }, [elementType, toggleField])
 
   const toggleExpanded = useCallback((path: string) => {
     setExpandedPaths(prev => {

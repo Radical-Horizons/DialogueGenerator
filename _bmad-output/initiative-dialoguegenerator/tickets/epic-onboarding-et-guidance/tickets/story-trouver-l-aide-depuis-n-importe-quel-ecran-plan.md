@@ -3,7 +3,7 @@ title: "Trouver l'aide depuis n'importe quel écran"
 type: feature
 ticket: 2
 created: '2026-12-25'
-status: in-review
+status: done
 baseline_revision: '9ad8c41fce0f992ed982099ca407f242d946c15f'
 route: full
 route_source: auto
@@ -137,6 +137,17 @@ Données : `tests/fixtures/help_published_anchors.json` (67 ancres relevées ava
 - 2026-12-25 : plan, maquette et ton approuvés par l'auteur (« Oui, approuve »), avec trois vérifications ajoutées ci-dessous (« Vérifications demandées à l'accord »).
 
 ## Review Triage Log
+
+- `HelpPage` : résultats ouverts à la position du guide quitté — **medium**, vérifié (une seule zone défile, `shownGuideId` nul en recherche). Corrigé : tout nouveau contenu part du haut.
+- `HelpPage` : « précédent » rend un guide à la position de l'autre — **medium**, vérifié. Corrigé : position notée par entrée d'historique.
+- `useReadingSection` : un caractère tapé ramène le sommaire à la section 1 — **low**, vérifié. Corrigé : section recalculée d'après la position.
+- `HelpGuideArticle` : introduction visée sans marque — **low**, vérifié. Corrigé : même barre, aucune section marquée au sommaire.
+- `test_help_guides.py` : la table `HELP_IMAGES` n'était pas contrôlée — **medium**, vérifié. Corrigé : test des noms et des tailles.
+- Guides : compte et **Connexion** absents d'une scène au téléphone — **medium**, vérifié (`PhoneSceneHeader`). Corrigé dans `scene-et-vues.md` et `ecrans.md`.
+- `ecrans.md` : « Aide » d'Usage et d'Administration oublié — **low**, vérifié. Corrigé.
+- « 8 au maximum » faux en mode cutscene (4) — **false** pour l'app : aucun écran n'active ce mode, seul un document importé le porte ; limite de 8 jouée à l'écran.
+- `scene-help.spec.ts` : thème Papier laissé au compte si le test échoue — **medium**, vérifié. Corrigé : `finally`, enregistrement attendu.
+- Relecture personnelle : « l'export s'arrête et liste les erreurs » ne vaut que pour la vue Graphe — **medium**. Guide corrigé, défaut d'écran reporté.
 
 ## Design Notes
 

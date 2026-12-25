@@ -61,7 +61,7 @@ L'API doit tourner sur le **port 4243** (aligné avec le proxy Vite en E2E). Pla
 
 ## Specs de génération du graphe (sans LLM)
 
-Les anciennes consignes de cette section (modèle choisi dans le panneau de génération, dialogue fixe « Tunnel vertébral », attente du brouillon local avant rechargement) visaient le panneau `AIGenerationPanel`, retiré en 20.11 lot D. Les specs de génération ouvrent désormais l'emplacement à écrire et rejouent un job simulé (`mockWriteSlotJobs`, `e2e/helpers/writeSlotJob.ts`) : ni modèle, ni clé, ni budget réel. `test:e2e:llm` ne lance plus que le preflight, comme `test:e2e:llm:preflight`.
+Les specs de génération ouvrent l'emplacement à écrire et rejouent un job simulé (`mockWriteSlotJobs`, `e2e/helpers/writeSlotJob.ts`) : ni modèle, ni clé, ni budget réel. `test:e2e:llm` ne lance que le preflight, comme `test:e2e:llm:preflight`.
 
 ## Dépannage
 

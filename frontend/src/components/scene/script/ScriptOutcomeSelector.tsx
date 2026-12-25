@@ -3,7 +3,7 @@ import { redesignPalette, redesignState, redesignSurface, redesignText } from '.
 import { SCRIPT_OUTCOME_LABELS, type ScriptOutcome } from '../../../utils/scriptPath'
 import { monoText } from './scriptModel'
 import { useTouchDensity } from '../choiceRowGestures'
-import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 const OUTCOME_COLORS = [

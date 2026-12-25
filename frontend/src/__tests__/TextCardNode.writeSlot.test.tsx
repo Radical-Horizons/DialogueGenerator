@@ -261,7 +261,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
 
   it('placé là où la suite de la réponse sera posée (cartes de la scène), pas sur la colonne suivante', () => {
     useGraphStore.setState({
-      layout: { textCards: true, nodes: {} },
+      layout: { nodes: {} },
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 100, y: 40 }, data }],
     })
     renderCard()

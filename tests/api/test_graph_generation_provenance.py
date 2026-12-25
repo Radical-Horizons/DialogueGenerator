@@ -223,7 +223,6 @@ def graph_client(
         return client
 
     monkeypatch.setattr("api.routers.graph_generation.create_llm_client_for_router", create_client)
-    monkeypatch.setattr("api.routers.graph_node_history.create_llm_client_for_router", create_client)
     monkeypatch.setattr("api.routers.graph_expansion.create_llm_client_for_router", create_client)
     app.dependency_overrides[get_config_service] = lambda: config
     app.dependency_overrides[get_context_builder] = lambda: context_builder
@@ -302,6 +301,7 @@ def test_generate_all_choices_annotates_each_node_on_its_call(
     assert response.status_code == 200, response.text
     nodes = response.json()["nodes"]
     assert len(nodes) == 2
+    assert {node["title"] for node in nodes} == {"Nœud 1", "Nœud 2"}, "chaque titre vient avec sa réplique"
 
     entries = _generation_logs(client, "D")
     _assert_each_node_on_its_record(nodes, entries)
@@ -374,34 +374,6 @@ def test_untracked_client_generates_without_annotation(graph_client: Dict[str, A
     )
     assert response.status_code == 200, response.text
     assert _generation_logs(client, "D") == []
-
-
-def test_regenerate_annotates_with_path_node_id(
-    graph_client: Dict[str, Any], usage: LLMUsageService
-) -> None:
-    """Régénération : le record porte l'id du chemin, pas l'id généré, et son type d'action."""
-    client: TestClient = graph_client["client"]
-    response = client.post(
-        f"{GRAPH}/nodes/NODE_KEPT/regenerate",
-        json={
-            "dialogue_id": "current",
-            "new_instructions": "Plus sec",
-            "parent_node_id": "P",
-            "parent_node_content": _parent([{"text": "Bonjour"}]),
-            "via_choice_index": 0,
-        },
-    )
-    assert response.status_code == 200, response.text
-    node = response.json()["node"]
-    assert node["id"] == "NODE_KEPT"
-    # Story 18.7 : le titre est régénéré avec la réplique.
-    assert node["title"] == "Nœud 1"
-    entries = _generation_logs(client, "current")
-    assert [entry["node_id"] for entry in entries] == ["NODE_KEPT"]
-    assert _line_of_record(entries[0]) == node["line"]
-    [record] = usage.repository.get_by_dialogue_id("current")
-    assert record.context_relevance is not None
-    assert record.action == "regeneration"
 
 
 def test_sibling_record_survives_annotation_via_api(graph_client: Dict[str, Any], usage: LLMUsageService) -> None:

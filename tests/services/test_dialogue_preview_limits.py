@@ -1,4 +1,4 @@
-"""Tests limites preview / validation inline (durcissement PR #43)."""
+"""Tests des limites de la preview (durcissement PR #43)."""
 
 from __future__ import annotations
 
@@ -6,32 +6,15 @@ import pytest
 from pydantic import ValidationError
 
 from api.schemas.dialogue_preview import DialoguePreviewRequest
-from api.schemas.documents import ValidateFlagReferencesRequest
 from api.schemas.game_systems import PreviewGameSystemsState
 from services.dialogue_preview_eval import parse_visibility_block
-from services.dialogue_preview_limits import (
-    MAX_PREVIEW_FLAG_STATES,
-    MAX_VALIDATE_FLAG_REFERENCES_INLINE_NODES,
-)
+from services.dialogue_preview_limits import MAX_PREVIEW_FLAG_STATES
 
 
 def test_dialogue_preview_request_rejects_oversized_flag_states() -> None:
     with pytest.raises(ValidationError):
         DialoguePreviewRequest.model_validate(
             {"flag_states": {f"F{i}": False for i in range(MAX_PREVIEW_FLAG_STATES + 1)}}
-        )
-
-
-def test_validate_flag_references_request_rejects_oversized_inline_document() -> None:
-    with pytest.raises(ValidationError):
-        ValidateFlagReferencesRequest.model_validate(
-            {
-                "document": {
-                    "nodes": [{"id": f"N{i}", "line": "x"} for i in range(
-                        MAX_VALIDATE_FLAG_REFERENCES_INLINE_NODES + 1
-                    )],
-                }
-            }
         )
 
 

@@ -80,26 +80,10 @@ Manages context configuration.
 - Update settings
 
 ### `syncStore.ts`
-Manages synchronization state.
-
-**State:**
-- Sync status
-- Pending changes
-
-**Actions:**
-- Sync operations
-- Conflict resolution
+Notion sync of the vocabulary and narrative guides (`syncFromNotion`): running, last date, error.
 
 ### `commandPaletteStore.ts`
-Manages command palette state.
-
-**State:**
-- Available commands
-- Command history
-
-**Actions:**
-- Command execution
-- History management
+Open state of the palette, and the commands published by the mounted components (« Actions ▾ » of the graph…).
 
 ## Data Flow
 

@@ -1006,3 +1006,38 @@ def test_put_document_refuses_an_unsafe_name(
     assert response.status_code == 422
     assert not list(tmp_path.rglob("*outside*"))
     assert not list(unity_dir.iterdir())
+
+
+def test_delete_document_removes_every_sidecar(
+    client: TestClient, mock_config_service: MagicMock, tmp_path: Path
+) -> None:
+    """Révision, séquence et disposition partent avec le document ; une seconde fois, 404."""
+    dialogue_dir = tmp_path / "Dialogue"
+    layout_dir = tmp_path / "Layouts"
+    dialogue_dir.mkdir()
+    layout_dir.mkdir()
+    mock_config_service.get_unity_dialogues_path.return_value = dialogue_dir
+    mock_config_service.get_unity_layouts_path.return_value = layout_dir
+    (dialogue_dir / "gone.json").write_text(json.dumps(_doc_v1_1_0()), encoding="utf-8")
+    (dialogue_dir / "gone.meta").write_text(json.dumps({"revision": 1}), encoding="utf-8")
+    (dialogue_dir / "gone.seq").write_text("1", encoding="utf-8")
+    (layout_dir / "gone.layout.json").write_text(json.dumps({"nodes": {}}), encoding="utf-8")
+    (layout_dir / "gone.layout.meta").write_text(json.dumps({"revision": 1}), encoding="utf-8")
+
+    assert client.delete("/api/v1/documents/gone").status_code == 204
+
+    assert not list(dialogue_dir.iterdir())
+    assert not list(layout_dir.iterdir())
+    assert client.delete("/api/v1/documents/gone").status_code == 404
+
+
+def test_delete_document_without_unity_path_is_refused(
+    client: TestClient, mock_config_service: MagicMock
+) -> None:
+    """Dossier Unity non configuré : 422, pas d'erreur serveur."""
+    mock_config_service.get_unity_dialogues_path.return_value = None
+
+    response = client.delete("/api/v1/documents/gone")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"

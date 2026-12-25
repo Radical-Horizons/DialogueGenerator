@@ -38,10 +38,6 @@ ROUTES = {
         f"{GRAPH}/batch-generate-from-nodes/jobs",
         {"document_id": "D", "parents": [{**SPEC, "parent_node_id": f"N{i}"} for i in range(10)]},
     ),
-    "regenerate": (
-        f"{GRAPH}/nodes/N1/regenerate",
-        {**SPEC, "dialogue_id": "D", "new_instructions": "Autrement"},
-    ),
     "ouverture": (
         "/api/v1/dialogues/generate/jobs",
         {"dialogue_id": "D", "user_instructions": "Ouverture", "context_selections": {"characters_full": ["Voknir"]}},

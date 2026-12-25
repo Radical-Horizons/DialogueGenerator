@@ -37,14 +37,11 @@ export function mergeLayoutWithNodePositions(
   }
 }
 
-/** Marque un layout en mémoire dont `nodes` porte les positions des cartes de texte. */
-const TEXT_CARDS_LAYOUT_MARKER = 'textCards'
-
 /**
- * Cartes de texte de la scène (stories 20.2, 20.7) : tout le store lit `layout.nodes`. À
- * l'ouverture en scène, on y met les positions des cartes (`nodesLR` côté serveur, quelle
- * que soit leur direction) et on garde de côté les positions du graphe historique (`nodes`),
- * que `toPersistedLayout` remet à leur place avant tout enregistrement.
+ * Layout de travail (stories 20.2, 20.7) : tout le store lit `layout.nodes`. À l'ouverture, on y
+ * met les positions des cartes (`nodesLR` côté serveur, quelle que soit leur direction) et on garde
+ * de côté celles du graphe d'avant les cartes (`nodes` côté serveur), que `toPersistedLayout`
+ * remet à leur place avant tout enregistrement : « De haut en bas » y lit l'ordre des frères.
  */
 export function toTextCardsWorkingLayout(
   persisted: Record<string, unknown>
@@ -54,21 +51,12 @@ export function toTextCardsWorkingLayout(
     ...rest,
     nodes: nodesLR ?? {},
     nodesTB: nodes ?? {},
-    [TEXT_CARDS_LAYOUT_MARKER]: true,
   }
 }
 
-export function isTextCardsWorkingLayout(
-  layout: Record<string, unknown> | null | undefined
-): boolean {
-  return layout?.[TEXT_CARDS_LAYOUT_MARKER] === true
-}
-
-/** Inverse de `toTextCardsWorkingLayout` ; un layout ordinaire est rendu tel quel. */
+/** Inverse de `toTextCardsWorkingLayout`. */
 export function toPersistedLayout(layout: Record<string, unknown>): Record<string, unknown> {
-  if (!isTextCardsWorkingLayout(layout)) return layout
   const { nodes, nodesTB, ...rest } = layout
-  delete rest[TEXT_CARDS_LAYOUT_MARKER]
   return { ...rest, nodes: nodesTB ?? {}, nodesLR: nodes ?? {} }
 }
 

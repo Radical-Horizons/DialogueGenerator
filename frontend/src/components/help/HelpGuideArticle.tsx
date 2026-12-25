@@ -180,8 +180,8 @@ export function HelpGuideArticle({
               outline: 'none',
               padding: intro ? '11px 0' : '14px 0 9px',
               borderTop: intro ? 'none' : settingsHairline,
-              boxShadow: target && !intro ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
-              paddingLeft: target && !intro ? 14 : 0,
+              boxShadow: target ? `inset 2px 0 0 ${redesignAccent.base}` : 'none',
+              paddingLeft: target ? 14 : 0,
             }}
           >
             {!intro && (

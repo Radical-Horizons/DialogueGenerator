@@ -45,5 +45,11 @@ describe('MainLayout responsive shell', () => {
     expect(inline).toContain(`var(${shellSafeAreaCssVars.left})`)
     expect(inline).toContain(`var(${shellSafeAreaCssVars.right})`)
   })
+
+  it('n’ajoute aucune marge autour de la page : Usage et Administration touchent les bords', async () => {
+    const { MainLayout } = await import('./MainLayout')
+    const { getByRole } = render(<MainLayout><div>content</div></MainLayout>)
+    expect(getByRole('main').style.padding).toBe('')
+  })
 })
 

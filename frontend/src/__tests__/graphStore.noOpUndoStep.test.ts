@@ -10,7 +10,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function dialogueNode(id: string, data: Record<string, unknown> = {}): Node {
@@ -69,24 +68,6 @@ describe('graphStore — pas d’étape d’undo sans changement', () => {
 
     const state = useGraphStore.getState()
     expect(updated).toEqual([])
-    expect(state.undoStack).toHaveLength(0)
-    expect(state.redoStack).toHaveLength(1)
-    expect(state.hasUnsavedChanges).toBe(false)
-  })
-
-  it('valider le libellé d’une réponse sans le changer ne crée pas d’étape', () => {
-    const store = useGraphStore.getState()
-    store.addNode(dialogueNode('a', { choices: [{ text: 'Original' }] }))
-    store.addNode(dialogueNode('b'))
-    store.connectNodes('a', 'b', 0, 'choice')
-    const edgeId = useGraphStore.getState().edges.find((e) => e.source === 'a')!.id
-    store.updateChoiceEdgeLabel(edgeId, 'Texte')
-    store.clearUndoHistory()
-    withPendingRedo()
-
-    useGraphStore.getState().updateChoiceEdgeLabel(edgeId, 'Texte')
-
-    const state = useGraphStore.getState()
     expect(state.undoStack).toHaveLength(0)
     expect(state.redoStack).toHaveLength(1)
     expect(state.hasUnsavedChanges).toBe(false)

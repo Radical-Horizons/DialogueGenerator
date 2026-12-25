@@ -1,6 +1,6 @@
 """Tests pour le service de tracking d'utilisation LLM."""
 import pytest
-from datetime import date, datetime, timedelta, UTC
+from datetime import datetime, UTC
 from unittest.mock import Mock
 from services.llm_usage_service import LLMUsageService
 from services.llm_pricing_service import LLMPricingService
@@ -143,43 +143,6 @@ def test_track_usage_with_error(usage_service, mock_repository):
     assert saved_record.error_message == "API Error"
     # Story 1.15 AC#5 : une erreur API ne rend aucun token, donc 0 €
     assert saved_record.estimated_cost == 0.0
-
-
-def test_get_usage_history(usage_service, mock_repository):
-    """Teste la récupération de l'historique."""
-    # Mock des enregistrements
-    mock_records = [
-        LLMUsageRecord(
-            request_id=f"req_{i}",
-            timestamp=datetime.now(UTC),
-            model_name="gpt-5.6-terra",
-            prompt_tokens=1000,
-            completion_tokens=500,
-            total_tokens=1500,
-            estimated_cost=0.005,
-            duration_ms=2500,
-            success=True,
-            endpoint="generate/variants",
-            k_variants=3
-        )
-        for i in range(10)
-    ]
-    mock_repository.get_by_date_range.return_value = mock_records
-    
-    start_date = date.today() - timedelta(days=7)
-    end_date = date.today()
-    
-    records = usage_service.get_usage_history(
-        start_date=start_date,
-        end_date=end_date
-    )
-    
-    assert len(records) == 10
-    mock_repository.get_by_date_range.assert_called_once_with(
-        start_date=start_date,
-        end_date=end_date,
-        model_name=None
-    )
 
 
 # ── Tests Story 1.12 ─────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 /** Liens des anciennes pages vers la scène : même dialogue, dans la vue qui a repris sa fonction. */
-import { SCENE_PATH, buildSceneHref, type SceneView } from './sceneRoute'
+import { SCENE_PATH, buildSceneHref, type SceneView } from '../../../utils/sceneRoute'
 
 /** Accueil des scènes (`/scene` sans scène). */
 export const SCENE_HOME_HREF = SCENE_PATH

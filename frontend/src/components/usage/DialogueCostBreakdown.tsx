@@ -88,8 +88,6 @@ function SummaryRow({ label, children }: { label: string; children: ReactNode })
 interface DialogueCostBreakdownProps {
   /** Nom du fichier dialogue (ex: "mon_dialogue.json") */
   dialogueId: string
-  /** Callback déclenché lors du clic sur un dialogue dans la vue comparaison */
-  onSelectDialogue?: (dialogueId: string) => void
 }
 
 interface TooltipState {
@@ -98,7 +96,7 @@ interface TooltipState {
   y: number
 }
 
-export function DialogueCostBreakdown({ dialogueId, onSelectDialogue }: DialogueCostBreakdownProps) {
+export function DialogueCostBreakdown({ dialogueId }: DialogueCostBreakdownProps) {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
   const [showComparison, setShowComparison] = useState(false)
 
@@ -128,7 +126,6 @@ export function DialogueCostBreakdown({ dialogueId, onSelectDialogue }: Dialogue
       <AllDialoguesComparison
         currentDialogueId={dialogueId}
         onBack={() => setShowComparison(false)}
-        onSelectDialogue={onSelectDialogue}
       />
     )
   }
@@ -247,10 +244,9 @@ export function DialogueCostBreakdown({ dialogueId, onSelectDialogue }: Dialogue
 interface AllDialoguesComparisonProps {
   currentDialogueId: string
   onBack: () => void
-  onSelectDialogue?: (dialogueId: string) => void
 }
 
-function AllDialoguesComparison({ currentDialogueId, onBack, onSelectDialogue }: AllDialoguesComparisonProps) {
+function AllDialoguesComparison({ currentDialogueId, onBack }: AllDialoguesComparisonProps) {
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['all-dialogues-costs'],
     queryFn: getAllDialoguesCosts,
@@ -297,16 +293,7 @@ function AllDialoguesComparison({ currentDialogueId, onBack, onSelectDialogue }:
               <div
                 key={d.dialogue_id}
                 className={`dcb__compare-row${isCurrent ? ' dcb__compare-row--current' : ''}`}
-                role={onSelectDialogue ? 'button' : undefined}
-                tabIndex={onSelectDialogue ? 0 : undefined}
                 aria-label={`Dialogue ${d.dialogue_id}, coût ${cost}`}
-                onClick={() => onSelectDialogue?.(d.dialogue_id)}
-                onKeyDown={(e) => {
-                  if ((e.key === 'Enter' || e.key === ' ') && onSelectDialogue) {
-                    e.preventDefault()
-                    onSelectDialogue(d.dialogue_id)
-                  }
-                }}
               >
                 <span
                   className="dcb__dot"

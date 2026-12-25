@@ -55,6 +55,13 @@ describe('computeOptionDiagnostics', () => {
     expect(d.uncitedCount).toBe(2)
   })
 
+  it('reconnaît un nom entier, sans tenir compte de la casse, des accents ni du type d’apostrophe', () => {
+    const json = JSON.stringify([{ line: 'Merci. Grish T’vok a fui le cloitre perforé.', choices: [] }])
+    const d = computeOptionDiagnostics(json, ["Grish T'vok", 'Cloître Perforé', 'Mer'])
+    expect(d.citedEntities).toEqual(["Grish T'vok", 'Cloître Perforé'])
+    expect(d.uncitedCount).toBe(1)
+  })
+
   it('mesure la longueur sur la réplique parlée, hors didascalie', () => {
     const short = computeOptionDiagnostics(
       JSON.stringify({ node: { line: 'Trois mots seulement.', choices: [] } })

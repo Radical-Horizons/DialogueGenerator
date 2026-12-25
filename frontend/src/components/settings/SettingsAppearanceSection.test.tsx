@@ -8,7 +8,7 @@ import { SettingsAppearanceSection } from './SettingsAppearanceSection'
 import { useAppearanceStore } from '../../store/appearanceStore'
 import { useAuthStore } from '../../store/authStore'
 import { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE } from '../../utils/appearance'
-import { settingsSaveLabel, type SettingsSaveState } from './settingsModel'
+import { settingsSaveLabel, type SettingsSaveState } from '../../utils/settingsModel'
 
 const putUserSettingsNamespace = vi.hoisted(() => vi.fn())
 vi.mock('../../api/userSettings', () => ({

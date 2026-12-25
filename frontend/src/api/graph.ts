@@ -13,8 +13,6 @@ import type {
   EstimateCostRequest,
   PromptPreviewResponse,
   EstimateCostResponse,
-  RegenerateNodeRequest,
-  RegenerateNodeResponse,
   NodePromptResponse,
   ValidateGraphRequest,
   ValidateGraphResponse,
@@ -26,8 +24,6 @@ import type {
   ValidateLoreExplicitResponse,
   EvaluateDialogueQualityRequest,
   EvaluateDialogueQualityResponse,
-  CalculateLayoutRequest,
-  CalculateLayoutResponse,
   DetectAiSlopRequest,
   DetectAiSlopResponse,
   DetectContextDroppingRequest,
@@ -204,19 +200,6 @@ export async function putContextDroppingRules(rules: ContextDroppingRules): Prom
 }
 
 /**
- * Calcule un layout automatique pour le graphe.
- */
-export async function calculateLayout(
-  request: CalculateLayoutRequest
-): Promise<CalculateLayoutResponse> {
-  const response = await apiClient.post<CalculateLayoutResponse>(
-    `/api/v1/unity-dialogues/graph/calculate-layout`,
-    request
-  )
-  return response.data
-}
-
-/**
  * Valide la conformité du graphe courant contre le schéma JSON Unity (FR48).
  */
 export async function validateSchema(request: ValidateSchemaRequest): Promise<ValidateSchemaResponse> {
@@ -264,21 +247,6 @@ export async function rejectNode(
     `/api/v1/unity-dialogues/graph/nodes/${nodeId}/reject`,
     { dialogue_id: dialogueId }
   )
-}
-
-/**
- * Régénère un nœud avec de nouvelles instructions (Story 1.10).
- */
-export async function regenerateNode(
-  nodeId: string,
-  request: RegenerateNodeRequest
-): Promise<RegenerateNodeResponse> {
-  const response = await apiClient.post<RegenerateNodeResponse>(
-    `/api/v1/unity-dialogues/graph/nodes/${nodeId}/regenerate`,
-    request,
-    { timeout: 120000 }
-  )
-  return response.data
 }
 
 /**

@@ -139,30 +139,6 @@ describe('graphStore - undo/redo', () => {
       undo()
       expect(useGraphStore.getState().nodes[0].position).toEqual({ x: 10, y: 20 })
     })
-
-    it('after updateChoiceEdgeLabel, undo() restores previous label', () => {
-      const { addNode, connectNodes, updateChoiceEdgeLabel, undo } = useGraphStore.getState()
-      addNode({
-        id: 'a',
-        type: 'dialogueNode',
-        position: { x: 0, y: 0 },
-        data: { id: 'a', speaker: '', line: '', choices: [{ text: 'Original', targetNode: undefined }] },
-      })
-      addNode({
-        id: 'b',
-        type: 'dialogueNode',
-        position: { x: 100, y: 0 },
-        data: { id: 'b', speaker: '', line: '', choices: [] },
-      })
-      connectNodes('a', 'b', 0)
-      const edge = useGraphStore.getState().edges.find((e) => e.source === 'a' && e.target === 'b')
-      expect(edge?.label).toBeDefined()
-      updateChoiceEdgeLabel(edge!.id, 'Updated text')
-      expect(useGraphStore.getState().edges.find((e) => e.id === edge!.id)?.label).not.toBe('Original')
-      undo()
-      const choice = (useGraphStore.getState().nodes.find((n) => n.id === 'a')?.data?.choices as { text?: string }[])?.[0]
-      expect(choice?.text).toBe('Original')
-    })
   })
 
   describe('redo', () => {

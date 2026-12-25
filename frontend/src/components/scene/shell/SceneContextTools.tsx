@@ -72,7 +72,7 @@ export function SceneContextTools({
       )}
       {diagnosticsNodeId && (
         <div data-testid="context-drawer-diagnostics" style={{ marginTop: 9 }}>
-          <ContextRelevancePanel embedded />
+          <ContextRelevancePanel />
           <ContextUsagePanel />
         </div>
       )}

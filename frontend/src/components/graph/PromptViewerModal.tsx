@@ -18,7 +18,6 @@ import { monoCaps } from '../scene/shell/contextDrawerStyles'
 import { SceneDrawerModal } from '../scene/shell/SceneDrawerModal'
 
 export interface PromptViewerModalProps {
-  isOpen: boolean
   /** Données du prompt (raw_prompt, tokens, message). */
   data: NodePromptResponse | null
   /** Erreur à afficher si chargement échoué. */
@@ -82,7 +81,6 @@ function parsePromptSections(raw: string): Array<{ title: string; content: strin
 }
 
 export const PromptViewerModal = memo(function PromptViewerModal({
-  isOpen,
   data,
   error,
   isLoading = false,
@@ -100,8 +98,6 @@ export const PromptViewerModal = memo(function PromptViewerModal({
       console.error('Copy failed:', e)
     }
   }, [data?.raw_prompt])
-
-  if (!isOpen) return null
 
   const title = !data ? 'PROMPT DE LA RÉPLIQUE' : data.is_historical ? 'PROMPT ENVOYÉ AU MODÈLE' : 'PROMPT RECONSTRUIT'
   const totalTokens =

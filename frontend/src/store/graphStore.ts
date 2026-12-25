@@ -7,7 +7,7 @@
 import { create } from 'zustand'
 
 // Re-exports pour la compatibilité descendante avec les imports existants
-export type { GraphState, GraphMetadata } from './types/graphState'
+export type { GraphState } from './types/graphState'
 export { initialState } from './types/graphState'
 
 import type { GraphState } from './types/graphState'

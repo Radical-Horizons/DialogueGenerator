@@ -1,6 +1,6 @@
 # Les écrans
 
-Contenu de chaque écran. En haut : recherche et commandes (CTRL+K), compte.
+Contenu de chaque écran. En haut : recherche et commandes (CTRL+K), compte (sauf dans une scène au téléphone).
 
 ## Scène — vue Script
 
@@ -79,4 +79,4 @@ Guide : [Usage et coûts](reglages-et-profils.md#usage-et-couts).
 - Au centre : guide ouvert.
 - À droite, à partir de 1280 px : sections du guide.
 
-Ouvrir l'aide : **Aide** dans le classeur, les Réglages, les Fiches et les Profils, palette (CTRL+K) ou liste des raccourcis (?).
+Ouvrir l'aide : **Aide** dans le classeur, les Réglages, les Fiches et les Profils, en haut d'Usage et coûts et d'Administration, palette (CTRL+K) ou liste des raccourcis (?).

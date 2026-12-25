@@ -85,24 +85,6 @@ async def create_collection(
     return _to_response(view)
 
 
-@router.get("/{collection_id}", response_model=CollectionResponse)
-async def get_collection(
-    collection_id: str,
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    collection_service: Annotated[
-        CollectionService, Depends(get_collection_service)
-    ],
-) -> CollectionResponse:
-    """Retourne une collection possédée."""
-    try:
-        return _to_response(collection_service.get(collection_id, current_user))
-    except CollectionNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-
-
 @router.put("/{collection_id}", response_model=CollectionResponse)
 async def update_collection(
     collection_id: str,
@@ -184,30 +166,6 @@ async def add_dialogues_to_collection(
             detail=str(exc),
         ) from exc
     except CollectionDocumentNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-    return _to_response(view)
-
-
-@router.delete("/{collection_id}/dialogues", response_model=CollectionResponse)
-async def remove_dialogues_from_collection(
-    collection_id: str,
-    body: CollectionDialoguesRequest,
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    collection_service: Annotated[
-        CollectionService, Depends(get_collection_service)
-    ],
-) -> CollectionResponse:
-    """Retire des dialogues d'une collection."""
-    require_non_guest(current_user)
-    document_ids = _validate_document_ids(body.document_ids)
-    try:
-        view = collection_service.remove_dialogues(
-            collection_id, current_user, document_ids
-        )
-    except CollectionNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),

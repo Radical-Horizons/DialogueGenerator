@@ -9,7 +9,7 @@ All endpoints (except `/auth/login` and `/auth/guest`) require JWT authenticatio
 
 **Session invité** : toute requête non `GET` répond `403`, sauf la liste `GUEST_ALLOWED_WRITES` de `api/authz.py` (connexion, journaux du front, validations et aperçus sans écriture ni coût) ; les lectures de `GUEST_DENIED_READS` (journaux, prompts, configuration Notion et LLM) aussi. `PUT /config/llm` est réservé à l'administrateur.
 
-**Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality`, `regenerate` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
+**Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
 
 ---
 
@@ -161,28 +161,6 @@ downloadable attachment. Admin only. Exports are capped at 10 000 rows; respon
 headers `X-Audit-Export-Total`, `X-Audit-Export-Returned`, and
 `X-Audit-Export-Truncated` indicate whether older matches were omitted.
 
-### GET `/admin/app-settings`
-List persisted, allowlisted non-secret settings.
-
-### GET `/admin/app-settings/{key}`
-Read an allowlisted setting. An absent setting returns `404`.
-
-### PUT `/admin/app-settings/{key}`
-Create or replace a boolean setting and record `updated_by`. The only
-allowlisted key is `notion_sync_enabled`; secret or unknown keys return `422`.
-`updated_by` is nullable only when `DISABLE_AUTH=true` supplies the synthetic
-development admin, which has no persisted SQLite user row. Authenticated admins
-always persist their user ID.
-
-```json
-{
-  "value": true
-}
-```
-
-### DELETE `/admin/app-settings/{key}`
-Delete an allowlisted setting. Returns `204`, or `404` if absent.
-
 ---
 
 ## Context Endpoints (`/api/v1/context`)
@@ -242,29 +220,15 @@ Get a specific community by name.
 
 **Response:** `CommunityResponse`
 
-### GET `/context/regions`
+### GET `/context/locations/regions`
 List all available regions.
 
 **Response:** `RegionListResponse`
 
-### GET `/context/sublocations`
-List all sub-locations.
+### GET `/context/locations/scene/sub-locations/{name}`
+List the sub-locations of a scene region.
 
 **Response:** `SubLocationListResponse`
-
-### POST `/context/linked-elements`
-Get linked elements for selected context items.
-
-**Request Body:** `LinkedElementsRequest`
-
-**Response:** `LinkedElementsResponse`
-
-### POST `/context/build`
-Build context summary from selected elements.
-
-**Request Body:** `BuildContextRequest`
-
-**Response:** `BuildContextResponse`
 
 ### POST `/context/select-context`
 Choisit les fiches du GDD utiles à une consigne (présélection de passages sans modèle, puis un seul appel au modèle économique), puis construit le contexte avec elles. Rien n'est enregistré. Refusé à l'invité. Hors pré-filtre du middleware de coût : le budget est contrôlé dans la route, au prix du modèle économique sur le plafond d'un appel (20 000 tokens d'entrée, 4 000 de sortie).
@@ -374,39 +338,11 @@ dialogue absent → `404`.
 ### POST `/dialogues/estimate-tokens`
 Estimate token count for a prompt without generating dialogue.
 
-**Request Body:** `EstimateTokensRequest`
-```json
-{
-  "context_selection": {
-    "characters_full": ["string"],
-    "characters_excerpt": ["string"],
-    "locations_full": ["string"],
-    "locations_excerpt": ["string"],
-    "items_full": ["string"],
-    "items_excerpt": ["string"],
-    "species_full": ["string"],
-    "species_excerpt": ["string"],
-    "communities_full": ["string"],
-    "communities_excerpt": ["string"],
-    "dialogues_examples": ["string"],
-    "scene_protagonists": {},
-    "scene_location": {},
-    "generation_settings": {}
-  },
-  "user_instruction": "string",
-  "system_prompt_override": "string (optional)",
-  "model_name": "string (optional)"
-}
-```
+**Request Body:** `EstimateTokensRequest` — les champs communs de `BasePromptRequest` (`user_instructions` et `context_selections` requis ; `npc_speaker_id`, `player_character_id`, `max_context_tokens`, `system_prompt_override`, `author_profile`, `game_rules`, `max_choices`, `narrative_tags`, `vocabulary_config`, `llm_model_identifier`…), plus `field_configs`.
 
-**Response:** `EstimateTokensResponse`
-```json
-{
-  "estimated_tokens": 0,
-  "raw_prompt": "string",
-  "prompt_sections": {}
-}
-```
+`context_selections` (`ContextSelection`) porte les fiches par type et par mode (`characters_full`, `characters_excerpt`, et de même pour `locations`, `items`, `species`, `communities`), `scene_protagonists`, `scene_location`, `generation_settings` et `gdd_search`.
+
+**Response:** `EstimateTokensResponse` — `context_tokens`, `selection_tokens`, `context_token_breakdown`, `token_count`, `total_estimated_tokens`, `completion_tokens`, `estimated_cost_eur`, `raw_prompt`, `prompt_hash`, `structured_prompt`.
 
 ### POST `/dialogues/preview-prompt`
 Preview the full prompt that would be sent to LLM.
@@ -421,42 +357,9 @@ Generate Unity dialogue nodes using LLM.
 Le job d'ouverture d'une scène (`POST /dialogues/generate/jobs`) prend le même corps ; `variant: true` y inscrit
 l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique ».
 
-**Request Body:** `GenerateUnityDialogueRequest`
-```json
-{
-  "context_selection": {},
-  "user_instruction": "string",
-  "system_prompt_override": "string (optional)",
-  "model_name": "string (optional)",
-  "temperature": 0.0,
-  "max_tokens": 0,
-  "variants_count": 1
-}
-```
+**Request Body:** `GenerateUnityDialogueRequest` — les champs communs de `BasePromptRequest`, plus `reasoning_effort`, `reasoning_summary`, `top_p`, `dialogue_id` et `variant`.
 
-**Response:** `GenerateUnityDialogueResponse`
-```json
-{
-  "variants": [
-    {
-      "nodes": [],
-      "reasoning_trace": "string (optional)"
-    }
-  ],
-  "usage": {
-    "prompt_tokens": 0,
-    "completion_tokens": 0,
-    "total_tokens": 0
-  }
-}
-```
-
-### POST `/dialogues/unity/export`
-Write Unity JSON to the configured Unity dialogues directory (validation bloquante avant écriture). Remplace l'ancien chemin documenté `/export/unity-dialogue`.
-
-**Request Body:** `ExportUnityDialogueRequest` — `json_content`, optional `filename`, `title`.
-
-**Response:** `ExportUnityDialogueResponse` — `filename`, `success`.
+**Response:** `GenerateUnityDialogueResponse` — `json_content`, `title`, `raw_prompt`, `prompt_hash`, `estimated_tokens`, `warning`, `structured_prompt`, `reasoning_trace`.
 
 ### POST `/dialogues/batch-export`
 Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.
@@ -509,7 +412,6 @@ Tous les routes ci-dessous exigent un **JWT** (`Authorization: Bearer …`), com
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/load` | Charger un graphe depuis le stockage |
-| `POST` | `/unity-dialogues/graph/save` | Sauvegarder le graphe |
 | `POST` | `/unity-dialogues/graph/save-and-write` | Sauvegarde + écriture disque (flux principal client) |
 | `POST` | `/unity-dialogues/graph/preview-export` | Preview export graphe sans écriture (FR53) |
 
@@ -551,7 +453,6 @@ sans intention. Même champ sur le job diffusé
 | `GET` | `/unity-dialogues/graph/prompt` | Récupération prompt associé au nœud (paramètres query selon schéma) |
 | `POST` | `/unity-dialogues/graph/nodes/{node_id}/accept` | Accepter proposition générée |
 | `POST` | `/unity-dialogues/graph/nodes/{node_id}/reject` | Rejeter |
-| `POST` | `/unity-dialogues/graph/nodes/{node_id}/regenerate` | Régénérer |
 
 **Schémas** : corps et réponses typés dans `api/schemas/graph.py` (ex. `DetectContextDroppingRequest` / `DetectContextDroppingResponse` avec `kind` : `context_dropping` \| `too_subtle` \| `mandatory_missing`).
 
@@ -584,7 +485,6 @@ la seconde attend la première et la voit dans son contexte).
 | `POST` | `/ai-conversations/{id}/messages` | Pose une question → `201` + `{user_message, assistant_message}` |
 | `POST` | `/ai-conversations/preview` | Trace de génération et estimation du premier tour, **sans** créer de conversation ni appeler le LLM → `AIConversationPreviewResponse` (story 20.21) |
 | `POST` | `/ai-conversations/{id}/estimate` | Estimation du prochain tour (historique + question en cours), aucun appel → `AIConversationTurnEstimate` (story 20.21) |
-| `DELETE` | `/ai-conversations/{id}` | Supprime → `204` (n'exige pas l'accès au dialogue) |
 
 **Corps `POST /ai-conversations`** :
 
@@ -655,7 +555,7 @@ caractères, non blanc). La paire question/réponse n'est persistée que si le m
 | `503` | `ALL_LLM_PROVIDERS_UNAVAILABLE` | Chaîne de repli épuisée |
 
 **Traçabilité nœud → appel LLM** : chaque appel LLM a un `call_id` unique dans
-`data/llm_usage/` ; generate-node, regenerate, jobs batch (parent par parent, au fil du lot)
+`data/llm_usage/` ; generate-node, jobs batch (parent par parent, au fil du lot)
 et expand-tree annotent chaque nœud renvoyé sur **son** appel
 (`GET /llm-usage/dialogue/{dialogue_id}/generation-logs`). L'annotation n'a lieu que si
 l'utilisateur peut **éditer** le dialogue visé (`require_edit`) : sinon la génération est
@@ -694,82 +594,26 @@ Persistance des **règles** utilisées par défaut lors d’un `POST .../detect-
 
 ---
 
-## Narrative Guides Endpoints (`/api/v1/narrative-guides`)
+## Vocabulaire et guides narratifs (`/api/vocabulary`, `/api/narrative-guides`)
 
-### GET `/narrative-guides`
-List all narrative guides.
+Préfixe `/api`, sans `v1`. Le contenu (termes, texte des guides) ne sort pas par l'API : le serveur l'ajoute lui-même aux prompts.
 
-**Response:** List of narrative guides
-
-### GET `/narrative-guides/{id}`
-Get a specific narrative guide.
-
-**Response:** Narrative guide data
-
-### POST `/narrative-guides`
-Create or update narrative guide.
-
-**Request Body:** Narrative guide data
-
-**Response:** Created/updated guide
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/api/vocabulary/stats` | `VocabularyStatsResponse` : `total` et nombre de termes par popularité (`by_popularité`) |
+| `POST` | `/api/vocabulary/sync` | Relit le vocabulaire dans Notion. `VocabularySyncResponse` : `success`, `terms_count`, `last_sync`, `error` |
+| `POST` | `/api/narrative-guides/sync` | Relit les guides dans Notion. `NarrativeGuidesSyncResponse` : `success`, longueur de chaque guide, `last_sync`, `error` |
 
 ---
 
-## Vocabulary Endpoints (`/api/v1/vocabulary`)
-
-### GET `/vocabulary`
-List vocabulary entries.
-
-**Response:** Vocabulary list
-
-### POST `/vocabulary`
-Add vocabulary entry.
-
-**Request Body:** Vocabulary entry data
-
-**Response:** Created entry
-
-### GET `/vocabulary/{term}`
-Get specific vocabulary term.
-
-**Response:** Vocabulary term data
-
----
-
-## Mechanics Flags Endpoints (`/api/v1/mechanics/flags`)
+## Mechanics Flags (`/api/v1/mechanics/flags`)
 
 ### GET `/mechanics/flags`
-List all available game flags.
+Catalogue des flags, lu dans `data/UnityData/*.csv`. L'API ne l'écrit pas.
 
-**Response:** Flag catalog
+**Query Parameters (optionnels) :** `q`, `category`, `favorites_only`, `semantic_type`, `scope`.
 
-### POST `/mechanics/flags/validate`
-Validate flag requirements.
-
-**Request Body:** Flag validation request
-
-**Response:** Validation result
-
-### POST `/mechanics/flags/check`
-Check flag conditions.
-
-**Request Body:** Flag check request
-
-**Response:** Check result
-
-### POST `/mechanics/flags/combinations`
-Get valid flag combinations.
-
-**Request Body:** Combination request
-
-**Response:** Valid combinations
-
-### POST `/mechanics/flags/suggest`
-Suggest flags based on context.
-
-**Request Body:** Suggestion request
-
-**Response:** Suggested flags
+**Response:** `FlagsCatalogResponse` (`flags[]`, `total`).
 
 ---
 
@@ -1057,121 +901,43 @@ Exemple `simulation_limits` (agrégat communautaire) :
 ]
 ```
 
-### POST `/documents/{document_id}/validate-flag-references`
-Validation FR93 des références de flags (`visibilityConditions`, `choiceEffects`) vs `dialogueFlags` déclarés.
-
-**Request Body (optionnel):** `{ "document": { ... } }` — sinon lecture du fichier persisté.
-
-**Response:** `ValidateFlagReferencesResponse` — `valid`, `summary`, `errors`, `warnings` (types `dialogue_flag_undeclared`, `dialogue_flag_unused`).
-
-La même analyse est fusionnée dans `POST /api/v1/unity-dialogues/graph/validate` lorsque le client envoie `document`.
-
 **Guide utilisateur :** [`docs/guides/game-systems-integration.md`](../guides/game-systems-integration.md)
 
 ---
 
 ## Configuration Endpoints (`/api/v1/config`)
 
-### GET `/config`
-Get application configuration.
+Schémas : `api/schemas/config.py` et `api/schemas/dialogue.py`. Les écritures de modèles et de configuration LLM sont réservées à l'administrateur.
 
-**Response:** Configuration object
+### Modèles LLM
 
-### PUT `/config`
-Update application configuration.
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/config/llm` | Configuration LLM (`LLMConfigResponse`) |
+| `PUT` | `/config/llm` | Remplace les clés envoyées |
+| `GET` | `/config/llm/models` | Catalogue des modèles (`LLMModelsListResponse`) |
+| `POST` | `/config/llm/models` | Ajoute ou remplace un modèle OpenRouter ; `201` |
+| `PATCH` | `/config/llm/models/{api_identifier}` | Modifie un modèle OpenRouter |
+| `DELETE` | `/config/llm/models/{api_identifier}` | Retire un modèle OpenRouter ; `204` |
 
-**Request Body:** Configuration updates
+### Champs de contexte
 
-**Response:** Updated configuration
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/config/context-fields/default` | Champs essentiels et champs par défaut (`DefaultFieldConfigResponse`) |
+| `GET` | `/config/context-fields/{element_type}` | Champs détectés dans les fiches d'un type (`ContextFieldsResponse`) |
+| `POST` | `/config/context-fields/suggestions` | Champs suggérés pour un contexte de génération |
+| `POST` | `/config/context-fields/preview` | Aperçu du contexte des fiches données (`ContextPreviewResponse`) |
+| `POST` | `/config/context-fields/invalidate-cache` | Oublie les champs détectés ; `element_type` facultatif |
 
-### GET `/config/fields`
-Get available context fields.
+### Prompts et chemins
 
-**Response:** Field definitions
-
-### GET `/config/system-prompts`
-Get system prompt templates.
-
-**Response:** System prompt list
-
-### POST `/config/system-prompts`
-Create or update system prompt.
-
-**Request Body:** System prompt data
-
-**Response:** Created/updated prompt
-
-### GET `/config/scene-instructions`
-Get scene instruction templates.
-
-**Response:** Scene instruction list
-
-### POST `/config/scene-instructions`
-Create or update scene instruction.
-
-**Request Body:** Scene instruction data
-
-**Response:** Created/updated instruction
-
-### GET `/config/author-profiles`
-Get author profile templates.
-
-**Response:** Author profile list
-
-### GET `/config/llm-models`
-Get available LLM models.
-
-**Response:** LLM model list
-
-### GET `/config/llm-pricing`
-Get LLM pricing information.
-
-**Response:** Pricing data
-
-### GET `/config/context-fields`
-Get context field definitions.
-
-**Response:** Context field list
-
-### GET `/config/context-fields/{field_name}`
-Get specific context field definition.
-
-**Response:** Field definition
-
-### PUT `/config/context-fields/{field_name}`
-Update context field definition.
-
-**Request Body:** Field updates
-
-**Response:** Updated field
-
-### GET `/config/validation`
-Get validation configuration.
-
-**Response:** Validation config
-
-### POST `/config/validate-field`
-Validate a specific field value.
-
-**Request Body:** Field validation request
-
-**Response:** Validation result
-
-### POST `/config/validate-fields`
-Validate multiple field values.
-
-**Request Body:** Fields validation request
-
-**Response:** Validation results
-
-### GET `/config/field-suggestions`
-Get field value suggestions.
-
-**Query Parameters:**
-- `field_name`: Field to get suggestions for
-- `query`: Search query (optional)
-
-**Response:** Field suggestions
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/config/default-system-prompt` | Prompt système par défaut |
+| `GET` | `/config/template-file-paths` | Dossiers des prompts et profils sur le serveur |
+| `GET` | `/config/unity-dialogues-path` | Dossier des dialogues Unity |
+| `PUT` | `/config/unity-dialogues-path` | Change ce dossier |
 
 ---
 
@@ -1420,14 +1186,6 @@ Oversized maps return `422` validation error at parse time (`services/dialogue_p
 
 **Errors:** `404` document missing; `409` if `revision` in body ≠ stored revision.
 
-### POST `/documents/{document_id}/validate-flag-references`
-
-Validate flag references against `dialogueFlags` (Epic 9 — story 9.5, FR93).
-
-**Request Body (optional):** `ValidateFlagReferencesRequest` — `{ document? }`. If `document` omitted, reads from storage. Inline `document.nodes` capped at **5000** nodes.
-
-**Response:** `ValidateFlagReferencesResponse` — `{ valid, summary, used_flag_count, errors[], warnings[] }`
-
 ---
 
 ## Game Systems Integration (`/api/v1/mechanics/systems`)
@@ -1473,12 +1231,6 @@ Façade de lecture compatible, protégée par la même autorité owner/admin.
 
 **Response:** Dialogue file content
 
-### DELETE `/unity-dialogues/{filename}`
-Façade de suppression compatible déléguée au service canonique (document,
-révisions, layout, séquence et index).
-
-**Response:** `204 No Content`
-
 Les anciennes écritures sans révision (`graph/save-and-write`, export et
 expansion persistée) peuvent créer un nouveau document indexé mais répondent
 `409 canonical_revision_required` si le fichier existe déjà. Toute mise à jour
@@ -1521,7 +1273,6 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/load` | Load graph into editor session |
-| POST | `/save` | Save graph |
 | POST | `/save-and-write` | Save and write Unity file |
 | POST | `/preview-export` | Preview graph export without disk write (FR53) |
 
@@ -1537,7 +1288,7 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/validate` | Orphans, broken refs, cycles (`GraphValidationService.validate_graph`) |
-| POST | `/validate-schema` | Unity JSON schema conformance (`validate_unity_json` on serialized graph). **Empty `nodes` list → `is_valid: true`** (no-op). |
+| POST | `/validate-schema` | Unity JSON schema conformance (`validate_unity_json_structured` on serialized graph). **Empty `nodes` list → `is_valid: true`** (no-op). |
 | POST | `/validate-lore-explicit` | Explicit lore vs GDD facts (`ContextBuilder` + `validate_explicit_lore_contradictions`) |
 
 ### Flow & layout
@@ -1562,7 +1313,6 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | GET | `/prompt` | Prompt payload for node generation context |
 | POST | `/nodes/{node_id}/accept` | Accept pending generated node |
 | POST | `/nodes/{node_id}/reject` | Reject / remove |
-| POST | `/nodes/{node_id}/regenerate` | Regenerate node |
 
 **OpenAPI:** `/api/docs` and `/api/redoc` list full request/response models (`api/schemas/graph.py`, `api/schemas/dialogue_quality.py`).
 
@@ -1646,6 +1396,135 @@ Receive frontend log entries.
 **Request Body:** Frontend log data (`level`, `message`, `logger`, `error`, `context`). Une entrée trop longue est tronquée, un niveau inconnu vaut `INFO`.
 
 **Response:** `200` `{"status": "ok", ...}` ; `429` au-delà de 120 entrées par minute et par adresse
+
+---
+
+## Autres routes
+
+Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré depuis le code, qui fait foi.
+
+### Contexte et règles (`/api/v1/context`)
+
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/context/locations/scene/regions` | Noms du sélecteur de région d'une scène |
+| `GET` | `/context/narrative-contexts` | Structures narratives, chapitres et scènes du GDD |
+| `POST` | `/context/estimate-tokens` | Tokens d'une sélection de fiches |
+| `POST` | `/context/optimize` | Sélection réduite qui tient dans le budget de tokens |
+| `POST` | `/context/precomputed-entity-tokens` | Tokens précompilés par fiche |
+| `POST` | `/context/suggestions` | Fiches liées à une fiche, filtrées par les règles |
+| `POST` | `/context/gdd-content-fingerprint` | Empreinte des fiches d'une sélection |
+| `GET` | `/context/gdd-entity-history` | Modifications d'une fiche vues par la synchro Notion |
+| `POST` | `/context/rules` | Crée une règle de sélection |
+| `PUT` | `/context/rules/{rule_id}` | Modifie une règle |
+| `DELETE` | `/context/rules/{rule_id}` | Supprime une règle |
+| `GET` | `/context/rules/by-dialogue-type/{dialogue_type}` | Règles d'un type de dialogue, sinon les règles globales |
+
+### Dialogues et bibliothèque
+
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/dialogues/{document_id}/metadata` | Métadonnées d'un dialogue lisible |
+| `POST` | `/dialogues/{document_id}/validate-schema` | Valide un document enregistré contre le schéma Unity |
+| `POST` | `/dialogues/batch-validate` | Valide un petit lot (moins de 20), dans la requête |
+| `POST` | `/dialogues/batch-validate/jobs` | Valide un lot de 20 ou plus, en tâche |
+| `GET` | `/dialogues/batch-validate/jobs/{job_id}` | État et rapport de la tâche |
+| `POST` | `/dialogues/batch-validate/jobs/{job_id}/cancel` | Annule la tâche |
+| `GET` | `/dialogues/generate/jobs/{job_id}/stream` | Flux SSE du job d'ouverture d'une scène |
+| `POST` | `/dialogues/generate/jobs/{job_id}/cancel` | Annule ce job |
+| `GET` | `/unity-dialogues/search` | Recherche plein texte dans les dialogues visibles |
+| `GET` | `/unity-dialogues/schema` | Métadonnées du schéma Unity de référence |
+| `GET` | `/collections` | Collections de l'appelant |
+| `POST` | `/collections` | Crée une collection |
+| `PUT` | `/collections/{collection_id}` | Modifie une collection |
+| `DELETE` | `/collections/{collection_id}` | Supprime une collection, pas ses dialogues |
+| `POST` | `/collections/{collection_id}/dialogues` | Ajoute des dialogues à une collection |
+
+### Génération dans le graphe (`/api/v1/unity-dialogues/graph`)
+
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `POST` | `/unity-dialogues/graph/prompt-preview` | Prompt de la prochaine suite, par section, sans appel au modèle |
+| `POST` | `/unity-dialogues/graph/generate-node/jobs` | Lance la génération diffusée d'un nœud (un seul appel) |
+| `GET` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/stream` | Flux SSE : brouillon, trace, coût engagé, résultat |
+| `POST` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/cancel` | Interrompt la génération |
+| `POST` | `/unity-dialogues/graph/scene-lots/preview` | Portées, emplacements et coût d'un lot, sans appel au modèle |
+| `POST` | `/unity-dialogues/graph/scene-lots` | Lance un lot, ou le reprend par `resume_job_id` |
+| `GET` | `/unity-dialogues/graph/scene-lots` | Lot de l'appelant sur un dialogue |
+| `GET` | `/unity-dialogues/graph/scene-lots/{job_id}` | État du lot et résultats |
+| `POST` | `/unity-dialogues/graph/scene-lots/{job_id}/cancel` | Interrompt le lot, qui peut reprendre |
+| `POST` | `/unity-dialogues/graph/scene-lots/{job_id}/abandon` | Abandonne le lot |
+| `POST` | `/unity-dialogues/graph/scene-lots/{job_id}/applied` | Note les résultats déjà traités par le front |
+| `POST` | `/unity-dialogues/graph/batch-generate-from-nodes/jobs` | Génère depuis plusieurs nœuds choisis |
+| `GET` | `/unity-dialogues/graph/batch-generate-from-nodes/jobs/{job_id}` | État et rapport de cette tâche |
+| `POST` | `/unity-dialogues/graph/batch-generate-from-nodes/jobs/{job_id}/cancel` | Annule cette tâche |
+| `POST` | `/unity-dialogues/graph/expand-tree` | Génère un dialogue complet par expansion |
+| `POST` | `/unity-dialogues/graph/rewrite-span` | Trois remplacements d'un passage |
+| `POST` | `/unity-dialogues/graph/rewrite-span/estimate` | Coût d'une réécriture, sans appel au modèle |
+| `POST` | `/unity-dialogues/graph/scene-review` | Relecture d'une scène |
+| `POST` | `/unity-dialogues/graph/scene-review/estimate` | Coût d'une relecture, sans appel au modèle |
+
+### Templates et profils d'auteur
+
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/templates` | Templates visibles |
+| `POST` | `/templates` | Crée un template |
+| `GET` | `/templates/{template_id}` | Lit un template |
+| `PUT` | `/templates/{template_id}` | Modifie un template |
+| `DELETE` | `/templates/{template_id}` | Supprime un template |
+| `GET` | `/templates/{template_id}/validate` | Vérifie ses références au GDD |
+| `GET` | `/templates/{template_id}/versions` | Versions gardées |
+| `POST` | `/templates/{template_id}/versions/{version_id}/restore` | Restaure une version |
+| `GET` | `/templates/prebuilt` | Templates fournis avec le projet |
+| `GET` | `/templates/prebuilt/{slug}` | Lit un template fourni |
+| `POST` | `/templates/suggestions` | Classe les templates lisibles selon la scène, sans modèle |
+| `GET` | `/templates/ab-test` | Essais A/B |
+| `POST` | `/templates/ab-test` | Lance un essai A/B (payant) |
+| `GET` | `/templates/ab-test/{test_id}` | État et résultats |
+| `PATCH` | `/templates/ab-test/{test_id}/feedback` | Avis sur une génération |
+| `POST` | `/templates/ab-test/{test_id}/rerun` | Relance un essai |
+| `GET` | `/author-profiles` | Profils visibles |
+| `POST` | `/author-profiles` | Crée un profil |
+| `GET` | `/author-profiles/prebuilt` | Voix fournies avec le projet |
+| `GET` | `/author-profiles/{profile_id}` | Lit un profil |
+| `PUT` | `/author-profiles/{profile_id}` | Modifie un profil |
+| `DELETE` | `/author-profiles/{profile_id}` | Supprime un profil |
+
+### Fiches et images du GDD
+
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/gdd-fiches` | Catégories, fiches et scènes qui les utilisent |
+| `GET` | `/gdd-fiches/search` | Recherche plein texte |
+| `GET` | `/gdd-fiches/{category}/{entry_id}` | Une fiche en lecture |
+| `GET` | `/gdd-fiches/trait-axes/{entry_id}` | Axes de caractère d'un personnage |
+| `GET` | `/gdd-images` | Fiches qui ont une image, avec leur version |
+| `GET` | `/gdd-images/{entry_id}/{variant}` | Image WebP |
+| `PUT` | `/gdd-images/{entry_id}` | Dépose une image |
+| `DELETE` | `/gdd-images/{entry_id}` | Retire une image |
+| `POST` | `/gdd-notion-sync/sync-entity` | Synchronise une seule fiche depuis Notion |
+| `POST` | `/gdd-notion-sync/full-sync/unpause` | Reprend une synchronisation en pause |
+| `POST` | `/gdd-notion-sync/full-sync/cancel` | Annule la synchronisation en cours |
+
+### Coûts et suivi
+
+| Méthode | Chemin | Rôle |
+|--------|--------|------|
+| `GET` | `/costs/budget` | Quota et dépense du mois |
+| `PUT` | `/costs/budget` | Change le quota |
+| `GET` | `/llm-usage/dialogues/costs` | Coût de chaque dialogue |
+| `GET` | `/llm-usage/dialogue/{dialogue_id}/costs` | Coûts d'un dialogue, par nœud |
+| `GET` | `/llm-usage/dialogue/{dialogue_id}/context-relevance-history` | Pertinence du contexte, dans le temps |
+| `GET` | `/llm-usage/dialogue/{dialogue_id}/nodes/{node_id}/context-relevance` | Pertinence du contexte d'un nœud |
+| `GET` | `/llm-usage/dialogue/{dialogue_id}/nodes/{node_id}/context-usage` | Sections du GDD utilisées par un nœud |
+| `POST` | `/llm-usage/nodes/{node_id}/mark-deleted` | Marque un nœud supprimé dans l'historique des coûts |
+| `POST` | `/llm-usage/calls/{call_id}/option-kept` | Note l'option gardée d'une réplique |
+| `POST` | `/admin/reindex` | Refait l'index de recherche (administrateur) |
+| `GET` | `/admin/search-stats` | État de cet index (administrateur) |
+| `GET` | `/healthcheck` | Santé ; aussi `GET /health`, hors `/api/v1` |
+| `GET` | `/health/detailed` | Santé des dépendances, hors `/api/v1` |
+| `GET` | `/metrics` | Métriques Prometheus, hors `/api/v1` |
 
 ---
 

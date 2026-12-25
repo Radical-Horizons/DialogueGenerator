@@ -2,7 +2,7 @@
  * Réglages › Raccourcis (story 20.27) : la table `GENERAL_SHORTCUTS`, en CTRL. Lisible par l'invité.
  */
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
-import { GENERAL_SHORTCUTS, formatShortcutLabel } from '../shared/generalShortcuts'
+import { GENERAL_SHORTCUTS, formatShortcutLabel } from '../../utils/generalShortcuts'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { HelpLink } from '../help/HelpLink'
 import { SettingsBlock } from './SettingsBlock'

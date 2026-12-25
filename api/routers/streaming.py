@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, Header, Request, HTTPException, status
 from fastapi.responses import StreamingResponse
 
 from api.routers.auth import get_current_user
-from api.schemas.generation_jobs import GenerationJobCreate, GenerationJobResponse, GenerationJobStatus
+from api.schemas.generation_jobs import GenerationJobCreate, GenerationJobResponse
 from api.services.generation_job_manager import (
     CANCELLED_EVENT,
     get_job_manager,
@@ -616,34 +616,3 @@ async def cancel_job(
         "job_id": job_id,
         **state,
     }
-
-
-@router.get("/generate/jobs/{job_id}", response_model=GenerationJobStatus)
-async def get_job_status(
-    job_id: str,
-    _user: Annotated[dict, Depends(get_current_user)],
-) -> GenerationJobStatus:
-    """Récupère le statut d'un job.
-    
-    Args:
-        job_id: ID du job.
-        
-    Returns:
-        Statut du job.
-    """
-    job_manager = get_job_manager()
-    job = job_manager.get_job(job_id)
-
-    if not job:
-        raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
-
-    _ensure_job_owned_by(job, _user)
-
-    return GenerationJobStatus(
-        job_id=job['job_id'],
-        status=job['status'],
-        result=job.get('result'),
-        error=job.get('error'),
-        created_at=job['created_at'],
-        updated_at=job['updated_at'],
-    )

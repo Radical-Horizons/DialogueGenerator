@@ -6,7 +6,7 @@
 import { memo, type CSSProperties } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { InSituLineField } from './InSituLineField'
-import { commitNodeText, readNodeText } from './nodeTextField'
+import { commitNodeText, readNodeText } from '../../store/utils/nodeTextField'
 
 export const DialogueTitleField = memo(function DialogueTitleField({
   nodeId,

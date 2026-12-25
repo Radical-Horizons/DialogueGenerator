@@ -16,7 +16,6 @@ vi.mock('../api/graph', () => ({
   validateSchema: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 const toastMock = vi.fn()
@@ -73,7 +72,7 @@ describe('useGraphToolbar handleExportUnity (Story 5.1)', () => {
     })
 
     const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false)
+      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
     )
 
     await act(async () => {
@@ -92,7 +91,7 @@ describe('useGraphToolbar handleExportUnity (Story 5.1)', () => {
     const focusSpy = vi.spyOn(useGraphViewStore.getState(), 'focusNode')
 
     const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false)
+      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
     )
 
     act(() => {
@@ -121,7 +120,7 @@ describe('useGraphToolbar handleExportUnity (Story 5.1)', () => {
     })
 
     const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false)
+      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
     )
 
     await act(async () => {
@@ -150,7 +149,7 @@ describe('useGraphToolbar handleExportUnity (Story 5.1)', () => {
     })
 
     const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false)
+      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
     )
 
     await act(async () => {
@@ -184,7 +183,7 @@ describe('useGraphToolbar handleExportUnity (Story 5.1)', () => {
     })
 
     const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_export.json', false)
+      useGraphToolbar(toastMock, 'test_export.json', false, false, 'LR')
     )
 
     await act(async () => {

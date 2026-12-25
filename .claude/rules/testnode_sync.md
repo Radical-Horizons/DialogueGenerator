@@ -4,12 +4,12 @@ paths:
   - "frontend/src/utils/testNodeSync.ts"
   - "frontend/src/components/graph/**"
 ---
-- **Source of Truth** : Le choix parent (JSON Unity) est la source de vérité. Les TestNodes sont des vues dérivées (artefacts de visualisation ReactFlow).
-- **Synchronisation bidirectionnelle** : Toute modification TestNode → choix parent, toute modification choix → TestNode. Utiliser `testNodeSync.ts` pour toute logique de sync.
+- **Source of Truth** : Le choix parent (JSON Unity) est la source de vérité. Un TestNode est un nœud du store (`type: 'testNode'`), dérivé du choix : aucun composant ne le dessine.
+- **Synchronisation bidirectionnelle** : toute modification TestNode → choix parent, toute modification choix → TestNode. Utiliser `testNodeSync.ts` pour toute logique de sync.
 - **Module utilitaire** : `frontend/src/utils/testNodeSync.ts` (SRP) avec `parseTestNodeId()`, `getParentChoiceForTestNode()`, `syncTestNodeFromChoice()`, `syncChoiceFromTestNode()`, `syncTestNodeResultEdges()`.
 - **graphStore.ts** : `updateNode()`, `deleteNode()`, `connectNodes()`, `disconnectNodes()` détectent TestNode et synchronisent automatiquement avec choix parent.
 - **Anti-récursion** : TestNode → choix → TestNode en une seule passe. Le TestNode est toujours resynchronisé depuis le choix (choix a le dernier mot).
-- **Mapping handles** : `TEST_HANDLE_TO_CHOICE_FIELD` et `CHOICE_FIELD_TO_HANDLE` pour convertir handles TestNode ↔ champs choice.
+- **Mapping handles** : `TEST_HANDLE_TO_CHOICE_FIELD` donne le champ de la réponse que relie chaque sortie d'une barre.
 - **Format ID TestNode** : `test-node-{dialogueNodeId}-choice-{choiceIndex}`. Parser avec `parseTestNodeId()`.
 - **À l'écran** : les TestNodes restent dans le store mais le canvas des cartes n'en rend aucun (story 20.8) : `projectTextCardGraph` (`utils/textCardGraph.ts`) fait partir leurs liens de la réponse (`choice:<clé>:<issue>`), et `linkTestOutcome` relie une issue depuis la carte.
 - **Enregistrement** : `graphToDocument` lit les `test*Node` dans la réponse, jamais sur les arêtes d'un TestNode (une issue à `END` n'a pas d'arête et s'y perdait). Toute mutation d'arête de TestNode doit donc mettre la réponse à jour.

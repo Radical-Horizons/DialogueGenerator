@@ -128,4 +128,11 @@ describe('GraphSearchBar (Story 2.7)', () => {
     expect(useGraphStore.getState().highlightedNodeIds).toEqual([])
     expect(onClose).toHaveBeenCalled()
   })
+
+  it('un locuteur ajouté pendant que la barre est ouverte y apparaît aussitôt', () => {
+    render(<GraphSearchBar onClose={onClose} />)
+    expect(screen.queryByRole('option', { name: 'Carole' })).toBeNull()
+    act(() => useGraphStore.getState().addNode(makeDialogueNode('n4', 'Me voici', 'Carole')))
+    expect(screen.getByRole('option', { name: 'Carole' })).toBeInTheDocument()
+  })
 })

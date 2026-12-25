@@ -16,20 +16,6 @@ const hoisted = vi.hoisted(() => {
   const syncMissingDisplayNamesMock = vi.fn(() => ['n1', 'n2'])
   const batchDeleteNodesMock = vi.fn()
   const validateGraphMock = vi.fn(() => Promise.resolve())
-  const defaultGraphStoreMock = () => ({
-    nodes: [{ id: 'O1', position: { x: 0, y: 0 }, data: {} }],
-    edges: [],
-    selectedNodeIds: [] as string[],
-    setSelectedNode: setSelectedNodeMock,
-    syncNodeDocumentId: syncNodeDocumentIdMock,
-    syncMissingDisplayNames: syncMissingDisplayNamesMock,
-    pruneMissingDisplayNameErrors: vi.fn(),
-    intentionalCycles: [],
-    markCycleAsIntentional: vi.fn(),
-    unmarkCycleAsIntentional: vi.fn(),
-    batchDeleteNodes: batchDeleteNodesMock,
-    validateGraph: validateGraphMock,
-  })
   return {
     focusNodeMock,
     requestFitViewOnNodeIdsMock,
@@ -38,7 +24,6 @@ const hoisted = vi.hoisted(() => {
     syncMissingDisplayNamesMock,
     batchDeleteNodesMock,
     validateGraphMock,
-    defaultGraphStoreMock,
   }
 })
 
@@ -50,12 +35,7 @@ const {
   syncMissingDisplayNamesMock,
   batchDeleteNodesMock,
   validateGraphMock,
-  defaultGraphStoreMock,
 } = hoisted
-
-vi.mock('../store/graphStore', () => ({
-  useGraphStore: vi.fn(() => hoisted.defaultGraphStoreMock()),
-}))
 
 // Story 20.18 lot C : la suppression passe par le toast d'annulation, qui appelle `batchDeleteNodes`.
 vi.mock('../hooks/useNodeRemovalToast', () => ({
@@ -76,7 +56,19 @@ describe('GraphValidationPanel (FR36)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(useGraphStore).mockImplementation(() => defaultGraphStoreMock() as ReturnType<typeof useGraphStore>)
+    useGraphStore.setState({
+      nodes: [{ id: 'O1', position: { x: 0, y: 0 }, data: {} }],
+      edges: [],
+      selectedNodeIds: [],
+      intentionalCycles: [],
+      setSelectedNode: setSelectedNodeMock,
+      syncNodeDocumentId: syncNodeDocumentIdMock,
+      syncMissingDisplayNames: syncMissingDisplayNamesMock,
+      pruneMissingDisplayNameErrors: vi.fn(),
+      markCycleAsIntentional: vi.fn(),
+      unmarkCycleAsIntentional: vi.fn(),
+      validateGraph: validateGraphMock,
+    })
   })
 
   it('affiche une seule ligne pour missing_display_name avec le décompte', () => {
@@ -263,14 +255,7 @@ describe('GraphValidationPanel (FR36)', () => {
   })
 
   it('FR41 : résumé cycles + clic déclenche requestFitViewOnNodeIds', () => {
-    vi.mocked(useGraphStore).mockImplementation(
-      () =>
-        ({
-          ...defaultGraphStoreMock(),
-          nodes: [{ id: 'A', position: { x: 0, y: 0 }, data: {} }],
-          edges: [],
-        }) as ReturnType<typeof useGraphStore>
-    )
+    useGraphStore.setState({ nodes: [{ id: 'A', position: { x: 0, y: 0 }, data: {} }], edges: [] })
     const warnings = [
       {
         type: 'cycle_detected',
@@ -342,13 +327,7 @@ describe('GraphValidationPanel (FR36)', () => {
   })
 
   it('FR40 : bouton supprimer orphelins sélectionnés les retire (toast d’annulation) puis revalide', () => {
-    vi.mocked(useGraphStore).mockImplementation(
-      () =>
-        ({
-          ...defaultGraphStoreMock(),
-          selectedNodeIds: ['O1'],
-        }) as ReturnType<typeof useGraphStore>
-    )
+    useGraphStore.setState({ selectedNodeIds: ['O1'] })
 
     render(
       <GraphValidationPanel

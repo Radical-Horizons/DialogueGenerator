@@ -10,10 +10,12 @@ describe('forgetRetiredPreferences', () => {
   it('efface les clés des réglages retirés et laisse les autres', () => {
     window.localStorage.setItem('ui.legacyInspector', '1')
     window.localStorage.setItem('generation_draft', '{}')
+    window.localStorage.setItem('llm-provider', 'openai')
     window.localStorage.setItem('ui.sceneResume', '{}')
     forgetRetiredPreferences()
     expect(window.localStorage.getItem('ui.legacyInspector')).toBeNull()
     expect(window.localStorage.getItem('generation_draft')).toBeNull()
+    expect(window.localStorage.getItem('llm-provider')).toBeNull()
     expect(window.localStorage.getItem('ui.sceneResume')).toBe('{}')
   })
 

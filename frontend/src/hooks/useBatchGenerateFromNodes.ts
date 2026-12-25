@@ -63,20 +63,6 @@ function contextForParent(parentId: string): Record<string, unknown> {
   return sceneGenerationFor(parentId).contextSelections as unknown as Record<string, unknown>
 }
 
-function emptyLocalReport(partial: Partial<BatchGenerateReport> = {}): BatchGenerateReport {
-  return {
-    items: [],
-    cancelled: false,
-    started_at: new Date().toISOString(),
-    finished_at: new Date().toISOString(),
-    ok_count: 0,
-    error_count: 0,
-    skipped_count: 0,
-    total_nodes_generated: 0,
-    ...partial,
-  }
-}
-
 function summarizeLocal(items: BatchGenerateParentItem[], cancelled: boolean): BatchGenerateReport {
   return {
     items,
@@ -535,5 +521,3 @@ export function useBatchGenerateFromNodes(
     retryFailedParents,
   }
 }
-
-export { emptyLocalReport, hasUnconnectedChoice }

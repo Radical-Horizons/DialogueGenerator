@@ -72,7 +72,7 @@ def test_scene_protagonists_are_added_and_aliases_deduplicated() -> None:
         context_field_manager=_FieldManager(),
     )
 
-    result = service.build_context_core(
+    result = service.build_context_json(
         selected_elements={
             "characters": ["Dame Alice"],
             "_scene_protagonists": {"personnage_a": "Alice", "personnage_b": "Bob"},
@@ -84,7 +84,8 @@ def test_scene_protagonists_are_added_and_aliases_deduplicated() -> None:
         element_modes={"characters": {"Dame Alice": "full"}},
     )
 
-    assert [item.name for item in result.categories[0].items] == ["Alice", "Bob"]
+    context_section = next(s for s in result.sections if s.categories)
+    assert [item.name for item in context_section.categories[0].items] == ["Alice", "Bob"]
 
 
 def test_build_context_json_uses_canonical_item_names() -> None:

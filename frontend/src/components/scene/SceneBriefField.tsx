@@ -23,11 +23,11 @@ import {
   addMentionedEntry,
   findMentionQuery,
   sheetEntryNames,
-  speakerKey,
   splitBriefMentions,
   type MentionCategory,
   type SceneSheet,
 } from '../../utils/sceneSheet'
+import { speakerKey } from '../../utils/sceneDramatis'
 import {
   redesignAccent,
   redesignHairline,

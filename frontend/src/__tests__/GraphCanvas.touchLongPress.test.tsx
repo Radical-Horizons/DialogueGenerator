@@ -18,7 +18,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function stubCoarseMatchMedia() {
@@ -26,7 +25,8 @@ function stubCoarseMatchMedia() {
     'matchMedia',
     (query: string) =>
       ({
-        matches: query.includes('pointer: coarse'),
+        // Tablette tactile : au téléphone, le graphe est en lecture seule et n'a pas de menu.
+        matches: query.includes('pointer: coarse') || query.includes('min-width: 768px'),
         media: query,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
@@ -122,7 +122,7 @@ describe('GraphCanvas — long press context menu (17.2)', () => {
     })
 
     expect(screen.getByRole('menuitem', { name: /éditer/i })).toBeTruthy()
-    expect(screen.getByRole('menuitem', { name: /générer/i })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Générer' })).toBeTruthy()
   })
 
   it('mouvement > seuil annule le long press sur le pane', async () => {

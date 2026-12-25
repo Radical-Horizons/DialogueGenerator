@@ -3,7 +3,7 @@
  * Script : n'existe que si la réplique a des versions et que le tiroir peut s'ouvrir (ni téléphone,
  * ni scène absente). Ouvre ou referme le tiroir Versions sur la réplique.
  */
-import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
+import { drawerNodeId, useDrawerStore } from '../../../store/drawerStore'
 import { redesignAccent, redesignFont, redesignHairline, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { useVersionCount } from './useNodeVersions'
 import { VERSIONS_DRAWER_ID, VERSIONS_LABELS as L } from './versionsLabels'
@@ -15,8 +15,8 @@ export interface VersionsButtonProps {
 }
 
 export function VersionsButton({ nodeId, buttonProps }: VersionsButtonProps) {
-  const allowed = useVersionsDrawerStore((s) => s.drawerAllowed)
-  const open = useVersionsDrawerStore((s) => s.nodeId === nodeId)
+  const allowed = useDrawerStore((s) => s.allowed.versions)
+  const open = useDrawerStore((s) => drawerNodeId(s, 'versions') === nodeId)
   const count = useVersionCount(nodeId)
   if (!allowed || count === 0) return null
   return (
@@ -29,7 +29,7 @@ export function VersionsButton({ nodeId, buttonProps }: VersionsButtonProps) {
       {...buttonProps}
       onClick={(event) => {
         event.stopPropagation()
-        useVersionsDrawerStore.getState().toggle(nodeId)
+        useDrawerStore.getState().toggleDrawer({ kind: 'versions', nodeId })
       }}
       style={{
         height: 22,

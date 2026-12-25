@@ -1,15 +1,11 @@
-import type { Edge, Node } from 'reactflow'
+import type { GraphStructure } from './graphStructure'
 import type { ValidationErrorDetail } from '../types/graph'
 
 export interface GraphValidationWarningSummary {
   visibleWarnings: ValidationErrorDetail[]
-  visibleWarningCount: number
   countsByType: Record<string, number>
   disconnectedBranchCount: number
-  coveredUnreachableCount: number
-  remainingUnreachableCount: number
   cycleCount: number
-  otherWarningCount: number
   actionableWarningCount: number
 }
 
@@ -53,8 +49,8 @@ function filterVisibleWarnings(
 }
 
 export function summarizeGraphValidationWarnings(
-  nodes: Node[],
-  edges: Edge[],
+  nodes: GraphStructure['nodes'],
+  edges: GraphStructure['edges'],
   validationErrors: ValidationErrorDetail[],
   intentionalCycles: string[]
 ): GraphValidationWarningSummary {
@@ -130,13 +126,9 @@ export function summarizeGraphValidationWarnings(
 
   return {
     visibleWarnings,
-    visibleWarningCount: visibleWarnings.length,
     countsByType,
     disconnectedBranchCount: orphanRoots.size,
-    coveredUnreachableCount: coveredUnreachable.size,
-    remainingUnreachableCount,
     cycleCount,
-    otherWarningCount,
     actionableWarningCount:
       orphanRoots.size + remainingUnreachableCount + cycleCount + otherWarningCount,
   }

@@ -13,8 +13,6 @@ import { maxChoicesOf, nextFreeChoiceId } from '../utils/stableChoiceId'
 vi.mock('../api/graph', () => ({
 }))
 
-type Mode = 'scene' | 'document'
-
 function makeDocument() {
   return {
     schemaVersion: '1.1.0',
@@ -48,9 +46,9 @@ function makeDocument() {
   }
 }
 
-function load(mode: Mode) {
+function load() {
   const document = makeDocument()
-  const layout = mode === 'scene' ? toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) : { nodes: {} }
+  const layout = toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
   const projected = documentToGraph(document, layout as { nodes?: Record<string, { x: number; y: number }> })
   const { nodes, edges } = normalizeTestBars(projected.nodes, projected.edges, layout as never)
   useGraphStore.getState().resetGraph()
@@ -91,11 +89,11 @@ describe('utils stableChoiceId (story 18.6, lot B)', () => {
   })
 })
 
-describe.each<Mode>(['scene', 'document'])('graphStore addChoice / removeChoice (%s)', (mode) => {
+describe('graphStore addChoice / removeChoice', () => {
   beforeEach(() => {
     now = 3_000_000
     vi.spyOn(Date, 'now').mockImplementation(() => now)
-    load(mode)
+    load()
   })
 
   afterEach(() => {
@@ -153,7 +151,7 @@ describe.each<Mode>(['scene', 'document'])('graphStore addChoice / removeChoice 
     expect(state().addChoice('d1')).toBeNull()
     expect(choicesOf('d1')).toHaveLength(8)
 
-    load(mode)
+    load()
     const doc = state().document as { nodes: Array<Record<string, unknown>> }
     doc.nodes[0].cutsceneMode = true
     useGraphStore.setState({

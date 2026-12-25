@@ -1,11 +1,11 @@
-"""Validation titres de faction et diagnostics sociaux FR94."""
+"""Diagnostics sociaux FR94 du rapport de validation d'un document."""
 
 from __future__ import annotations
 
 import logging
-from typing import Any, Literal, Mapping
+from typing import Any, Mapping
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import TypeAdapter
 
 from api.schemas.choice_effects import ChoiceEffectAtom, ReputationDeltaEffect
 from api.schemas.visibility_conditions import ReputationCondition, VisibilityConditionsBlock
@@ -16,38 +16,6 @@ INFLUENCE_RESPECT_SYSTEM_LABEL = "Influence & Respect (PJ possédés)"
 logger = logging.getLogger(__name__)
 _visibility_block_adapter = TypeAdapter(VisibilityConditionsBlock)
 _choice_effect_adapter = TypeAdapter(ChoiceEffectAtom)
-
-
-class FactionTitleValidationResult(BaseModel):
-    """Résultat de validation d'une condition de titre de faction."""
-
-    model_config = {"extra": "forbid"}
-
-    valid: bool
-    source: Literal["one_way_flag", "title_catalog"] | None = None
-    message: str | None = None
-
-
-def validate_faction_title_condition(
-    condition: dict[str, Any],
-    catalog_title_ids: set[str] | None = None,
-) -> FactionTitleValidationResult:
-    """Valide qu'un titre vient d'un flag one-way ou du catalogue titres."""
-    flag_id = str(condition.get("flagId", ""))
-    if flag_id.startswith("Flag_faction_titre_"):
-        return FactionTitleValidationResult(valid=True, source="one_way_flag")
-
-    title_id = str(condition.get("titleId", ""))
-    if title_id and title_id in (catalog_title_ids or set()):
-        return FactionTitleValidationResult(valid=True, source="title_catalog")
-
-    return FactionTitleValidationResult(
-        valid=False,
-        message=(
-            "Un titre de faction doit référencer un flag one-way "
-            "`Flag_faction_titre_{faction}` ou une entrée du catalogue titres."
-        ),
-    )
 
 
 def social_system_confusion_message(axis_id: str) -> str:

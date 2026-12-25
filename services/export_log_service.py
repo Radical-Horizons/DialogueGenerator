@@ -26,7 +26,7 @@ _WRITE_LOCK = threading.Lock()
 
 ExportStatus = Literal["success", "failure"]
 ValidationStatus = Literal["valid", "invalid", "skipped"]
-ExportSource = Literal["graph", "library", "batch", "unity_export"]
+ExportSource = Literal["graph", "library", "batch"]
 
 
 @dataclass
@@ -84,7 +84,7 @@ def build_export_log_metadata(
         file_size_bytes: Taille octets du JSON écrit, ou ``None`` si échec.
         errors: Messages d'erreur structurés.
         warnings_gdd: Avertissements validateur export non bloquants.
-        source: Origine de l'export (graphe, bibliothèque, batch, API unity/export).
+        source: Origine de l'export (graphe, bibliothèque, batch).
         llm_usage_service: Service coûts LLM pour snapshot ``cost_eur``.
 
     Returns:

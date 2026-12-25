@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom'
 import type { Node } from 'reactflow'
 import * as graphAPI from '../../../api/graph'
 import { useAuthStore } from '../../../store/authStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useLLMStore } from '../../../store/llmStore'
@@ -42,13 +43,11 @@ const MODELS = [
     api_identifier: 'gpt-6.2-sol',
     display_name: 'GPT-6.2 Sol',
     client_type: 'openai' as const,
-    parameters: { default_temperature: 0.7, max_tokens: 4096 },
   },
   {
     api_identifier: 'gpt-6-luna',
     display_name: 'GPT-6 Luna',
     client_type: 'openai' as const,
-    parameters: { default_temperature: 0.7, max_tokens: 4096 },
   },
 ]
 
@@ -146,7 +145,7 @@ const footer = () => screen.getByRole('contentinfo', { name: 'État de la scène
 describe('SceneStatusBar (story 20.5, lot B)', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useLLMStore.setState({ model: 'gpt-6.2-sol', provider: 'openai', availableModels: MODELS })
+    useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
@@ -495,7 +494,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
       setScene()
     })
     const context = () => screen.getByTestId('scene-context-count')
-    const bar = () => render(<SceneStatusBar hasScene onToggleContext={() => undefined} />, { wrapper: MemoryRouter })
+    const bar = () => render(<SceneStatusBar hasScene contextDrawerAllowed />, { wrapper: MemoryRouter })
     afterEach(() => {
       useSceneFicheStatusStore.setState({ statuses: {} })
       useSceneSearchStore.setState({ runs: {} })
@@ -656,7 +655,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
 describe('SceneStatusBar — ambiance (story 20.20 lot A, board `Ambiance`)', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useLLMStore.setState({ model: 'gpt-6.2-sol', provider: 'openai', availableModels: MODELS })
+    useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
@@ -730,7 +729,7 @@ describe('formatTokensPerReply', () => {
 
   it('réduite (< 768 px, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE · ?, et aucune estimation demandée', async () => {
     useGraphStore.getState().resetGraph()
-    useLLMStore.setState({ model: 'gpt-6.2-sol', provider: 'openai', availableModels: MODELS })
+    useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     setWriter()
     setScene()
     render(<SceneStatusBar hasScene compact />, { wrapper: MemoryRouter })
@@ -842,7 +841,7 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
 
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useLLMStore.setState({ model: 'gpt-6.2-sol', provider: 'openai', availableModels: MODELS })
+    useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
@@ -861,14 +860,13 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
   })
 
   it('sans lot : « 2 SUITES À ÉCRIRE · CTRL+MAJ+↵ » ouvre le tiroir', () => {
-    const openDrawer = vi.fn()
-    useSceneLotStore.setState({ openDrawer })
+    useDrawerStore.getState().setAllowed('lot', true)
     render(<SceneStatusBar hasScene lotDrawerAllowed />, { wrapper: MemoryRouter })
     const entry = screen.getByTestId('scene-lot-entry')
     expect(entry).toHaveTextContent('2 SUITES À ÉCRIRE')
     expect(entry).toHaveTextContent('CTRL+MAJ+↵')
     fireEvent.click(entry)
-    expect(openDrawer).toHaveBeenCalled()
+    expect(useDrawerStore.getState().open).toEqual({ kind: 'lot' })
   })
 
   it('lot en cours : « LOT · 1 / 2 », « 1 RESTANTE », INTERROMPRE', () => {

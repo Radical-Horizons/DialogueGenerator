@@ -31,11 +31,11 @@ import {
   NARRATIVE_CATEGORIES,
   removeLinkedEntry,
   sceneAuthorProfileId,
-  speakerKey,
   type MentionCategory,
   type NarrativeCategory,
   type SceneSheet,
 } from '../../../utils/sceneSheet'
+import { speakerKey } from '../../../utils/sceneDramatis'
 import { ChosenFicheReason } from './ChosenFicheReason'
 import { DroppedFiches } from './DroppedFiches'
 import { LostFicheRow } from './LostFicheRow'

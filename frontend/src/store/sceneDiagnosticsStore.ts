@@ -15,6 +15,7 @@ import {
   type SceneDiagnostic,
   type SceneDiagnostics,
 } from '../utils/sceneDiagnostics'
+import { sameJson } from '../utils/sameJson'
 
 export const SCENE_DIAGNOSTICS_DELAY_MS = 300
 
@@ -52,12 +53,6 @@ export const useSceneDiagnosticsStore = create<SceneDiagnosticsState>()((set) =>
 
 export const choiceDiagnosticKey = (nodeId: string, choiceKey: string) => `${nodeId}|${choiceKey}`
 
-/** Erreur à marquer sur une réponse, ou `null`. */
-export const selectChoiceDiagnostic =
-  (nodeId: string, choiceKey: string) =>
-  (state: SceneDiagnosticsState): SceneDiagnostic | null =>
-    state.byChoice.get(choiceDiagnosticKey(nodeId, choiceKey)) ?? null
-
 /** Erreur à marquer sur la réplique elle-même, ou `null`. */
 export const selectNodeDiagnostic =
   (nodeId: string) =>
@@ -76,6 +71,12 @@ function documentNodesOf(state: GraphState): unknown {
 
 function apply(documentId: string | null, nodes: unknown): void {
   const diagnostics = computeSceneDiagnostics(nodes)
+  const known = useSceneDiagnosticsStore.getState()
+  // Mêmes diagnostics : mêmes objets, pour que ni le Script ni les cartes ne se redessinent.
+  if (known.documentId === documentId && sameJson(known.diagnostics, diagnostics)) {
+    useSceneDiagnosticsStore.setState({ computeCount: known.computeCount + 1 })
+    return
+  }
   const byChoice = emptyIndex()
   const byNode = emptyIndex()
   for (const diagnostic of diagnostics.errors) {

@@ -17,7 +17,7 @@ import {
 } from '../../../theme/redesignTokens'
 import { groupThousands, type ScriptCounters } from '../../../utils/scriptPath'
 import { monoText } from './scriptModel'
-import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 export interface ThreadEntry {

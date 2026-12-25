@@ -39,7 +39,7 @@ import {
   settingsHref,
   settingsSectionHint,
   type SettingsSaveState,
-} from './settingsModel'
+} from '../../utils/settingsModel'
 
 export const SETTINGS_GUEST_TEXT = 'Les réglages demandent un compte'
 

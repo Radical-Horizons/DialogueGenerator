@@ -22,7 +22,6 @@ export function SceneModelPopover({ open, onToggle, onClose, compact = false }: 
   const model = useLLMStore((s) => s.model)
   const availableModels = useLLMStore((s) => s.availableModels)
   const setModel = useLLMStore((s) => s.setModel)
-  const setProvider = useLLMStore((s) => s.setProvider)
   const loadModels = useLLMStore((s) => s.loadModels)
 
   useEffect(() => {
@@ -71,7 +70,6 @@ export function SceneModelPopover({ open, onToggle, onClose, compact = false }: 
               aria-pressed={selected}
               data-testid={`scene-model-option-${m.api_identifier}`}
               onClick={() => {
-                setProvider(m.client_type)
                 setModel(m.api_identifier)
                 onClose()
               }}

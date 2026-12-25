@@ -8,7 +8,7 @@ import type {
 } from '../../api/llmUsage'
 import { EMPTY_NUMBER, formatCost, formatDurationMs, formatNumber } from '../../utils/formatCurrency'
 import { setPendingValidationFocus } from '../../utils/pendingValidationFocus'
-import { buildSceneHref } from '../scene/shell/sceneRoute'
+import { buildSceneHref } from '../../utils/sceneRoute'
 import { formatCallDate, nextSort, OUTCOME_LABELS, sortState, type UsageSortColumn } from './usageModel'
 
 interface UsageHistoryTableProps {

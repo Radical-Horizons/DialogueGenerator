@@ -1,6 +1,6 @@
 /**
- * Graphe que dessine le canvas (story 20.8) : celui du store hors de la scène ; sur les cartes, sa
- * projection sans barres de test, ses liens lointains et les issues par lesquelles on arrive.
+ * Graphe que dessine le canvas (story 20.8) : celui du store sans ses barres de test, avec ses
+ * liens lointains et les issues par lesquelles on arrive.
  * Chaque valeur garde son identité tant que son contenu ne change pas : une frappe dans une
  * réplique ne redessine aucun lien (20.2).
  */
@@ -10,9 +10,6 @@ import { sameArrayOr, sameSetOr } from '../utils/reuseUnchanged'
 import { findFarEdgeIds, incomingOutcomesByCard, projectTextCardGraph } from '../utils/textCardGraph'
 import type { TestOutcomeHandle } from '../utils/graphEdgeBuilders'
 
-const NO_FAR_EDGE: ReadonlySet<string> = new Set()
-const NO_OUTCOME: ReadonlyMap<string, TestOutcomeHandle[]> = new Map()
-
 export interface TextCardGraph {
   nodes: Node[]
   edges: Edge[]
@@ -21,14 +18,11 @@ export interface TextCardGraph {
   incomingOutcomes: ReadonlyMap<string, TestOutcomeHandle[]>
 }
 
-export function useTextCardGraph(textCards: boolean, storeNodes: Node[], storeEdges: Edge[]): TextCardGraph {
+export function useTextCardGraph(storeNodes: Node[], storeEdges: Edge[]): TextCardGraph {
   const previousEdgesRef = useRef<Edge[] | null>(null)
   const previousIdsRef = useRef<Set<string> | null>(null)
 
-  const projected = useMemo(
-    () => (textCards ? projectTextCardGraph(storeNodes, storeEdges) : { nodes: storeNodes, edges: storeEdges }),
-    [textCards, storeNodes, storeEdges]
-  )
+  const projected = useMemo(() => projectTextCardGraph(storeNodes, storeEdges), [storeNodes, storeEdges])
   const { nodes } = projected
   const edges = useMemo(() => {
     previousEdgesRef.current = sameArrayOr(previousEdgesRef.current, projected.edges)
@@ -39,13 +33,10 @@ export function useTextCardGraph(textCards: boolean, storeNodes: Node[], storeEd
     return previousIdsRef.current
   }, [nodes])
   const farEdgeIds = useMemo(
-    () => (textCards ? findFarEdgeIds([...nodeIds].map((id) => ({ id })), edges) : NO_FAR_EDGE),
-    [textCards, nodeIds, edges]
+    () => findFarEdgeIds([...nodeIds].map((id) => ({ id })), edges),
+    [nodeIds, edges]
   )
-  const incomingOutcomes = useMemo(
-    () => (textCards ? incomingOutcomesByCard(edges, farEdgeIds) : NO_OUTCOME),
-    [textCards, edges, farEdgeIds]
-  )
+  const incomingOutcomes = useMemo(() => incomingOutcomesByCard(edges, farEdgeIds), [edges, farEdgeIds])
   return useMemo(
     () => ({ nodes, edges, nodeIds, farEdgeIds, incomingOutcomes }),
     [nodes, edges, nodeIds, farEdgeIds, incomingOutcomes]

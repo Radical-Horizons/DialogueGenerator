@@ -17,6 +17,7 @@ Pour exécuter les tests d'intégration (avec vraies données) :
 import pytest
 import json
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 import logging
 
@@ -123,6 +124,12 @@ def mock_gdd_project_root(monkeypatch, temp_test_dir: Path):
         json.dump({}, f)
 
     return temp_test_dir
+
+
+def _rendered(builder: ContextBuilder, selected: dict[str, list[str]], **settings: Any) -> str:
+    """Texte du contexte tel qu'il part dans le prompt."""
+    return builder.serialize_context_to_text(builder.build_context_json(selected, " ", **settings))
+
 
 @pytest.mark.unit
 class TestContextBuilderInitialization:
@@ -395,64 +402,20 @@ class TestContextBuilderDataAccess:
         assert details["Nom"] == "LieuTest1"
         assert details["Catégorie"] == "Ville"
 
-    def test_get_items_names(self, cb_with_data: ContextBuilder):
-        names = cb_with_data.get_items_names()
-        assert "Épée Légendaire" in names
-        assert len(names) == 1
-
     def test_get_item_details_by_name(self, cb_with_data: ContextBuilder):
         details = cb_with_data.get_item_details_by_name("Épée Légendaire")
         assert details["Nom"] == "Épée Légendaire"
         assert details["Type"] == "Arme"
-
-    def test_get_species_names(self, cb_with_data: ContextBuilder):
-        names = cb_with_data.get_species_names()
-        assert "Dragon" in names
-        assert len(names) == 1
 
     def test_get_species_details_by_name(self, cb_with_data: ContextBuilder):
         details = cb_with_data.get_species_details_by_name("Dragon")
         assert details["Nom"] == "Dragon"
         assert details["Habitat"] == "Montagnes"
 
-    def test_get_communities_names(self, cb_with_data: ContextBuilder):
-        names = cb_with_data.get_communities_names()
-        assert "Guilde des Voleurs" in names
-        assert len(names) == 1
-
     def test_get_community_details_by_name(self, cb_with_data: ContextBuilder):
         details = cb_with_data.get_community_details_by_name("Guilde des Voleurs")
         assert details["Nom"] == "Guilde des Voleurs"
         assert details["Réputation"] == "Méfiance"
-
-    def test_get_dialogue_examples_titles(self, cb_with_data: ContextBuilder):
-        titles = cb_with_data.get_dialogue_examples_titles()
-        assert "Rencontre Marchand" in titles # From Titre
-        assert "Discours Royal" in titles     # From Nom
-        assert len(titles) == 2
-
-    def test_get_dialogue_example_details_by_title(self, cb_with_data: ContextBuilder):
-        details_by_title = cb_with_data.get_dialogue_example_details_by_title("Rencontre Marchand")
-        assert details_by_title is not None
-        assert details_by_title["ID"] == "D001"
-
-        details_by_nom = cb_with_data.get_dialogue_example_details_by_title("Discours Royal")
-        assert details_by_nom is not None
-        assert details_by_nom["ID"] == "D002"
-        
-        details_by_id = cb_with_data.get_dialogue_example_details_by_title("D001") # Should also work if ID is in title list
-        assert details_by_id is not None 
-        assert details_by_id["Titre"] == "Rencontre Marchand"
-
-    def test_get_quests_names(self, cb_with_data: ContextBuilder):
-        names = cb_with_data.get_quests_names()
-        assert "La Quête du Graal" in names
-        assert len(names) == 1
-
-    def test_get_quest_details_by_name(self, cb_with_data: ContextBuilder):
-        details = cb_with_data.get_quest_details_by_name("La Quête du Graal")
-        assert details["Nom"] == "La Quête du Graal"
-        assert details["Donneur"] == "Roi Arthur"
 
     def test_get_empty_list_if_no_data(self, mock_gdd_project_root, dummy_context_config_file):
         # Setup: Ensure a category (e.g., objets) has no JSON file or an empty one
@@ -468,13 +431,8 @@ class TestContextBuilderDataAccess:
         )
         cb.load_gdd_files() # Reload with objets.json potentially missing or empty
         
-        assert cb.get_items_names() == []
+        assert cb.items == []
         assert cb.get_item_details_by_name("Inexistant") is None
-
-    def test_get_narrative_structures(self, cb_with_data: ContextBuilder):
-        # Assuming narrative_structures.json would be loaded similarly if present
-        # For now, it will be empty as per mock_gdd_project_root setup
-        assert cb_with_data.get_narrative_structures() == []
 
     def test_get_macro_structure(self, mock_gdd_project_root, dummy_context_config_file):
         macro_data = {"titre": "Macro Structure Test", "actes": ["Acte 1"]}
@@ -486,7 +444,7 @@ class TestContextBuilderDataAccess:
             gdd_import_path=mock_gdd_project_root / "import" / "Bible_Narrative",
         )
         cb.load_gdd_files()
-        assert cb.get_macro_structure() == macro_data
+        assert cb.macro_structure == macro_data
 
     def test_get_micro_structure(self, mock_gdd_project_root, dummy_context_config_file):
         micro_data = {"titre": "Micro Structure Test", "séquences": ["Seq A"]}
@@ -498,7 +456,7 @@ class TestContextBuilderDataAccess:
             gdd_import_path=mock_gdd_project_root / "import" / "Bible_Narrative",
         )
         cb.load_gdd_files()
-        assert cb.get_micro_structure() == micro_data
+        assert cb.micro_structure == micro_data
 
     def test_get_regions(self, cb_with_data: ContextBuilder):
         regions = cb_with_data.get_regions()
@@ -507,20 +465,6 @@ class TestContextBuilderDataAccess:
         assert "LieuTest1" not in regions # LieuTest1 is a Ville, not Région
         assert len(regions) == 2
 
-    def test_get_sub_locations(self, cb_with_data: ContextBuilder):
-        sub_locs_foret = cb_with_data.get_sub_locations("Forêt Sombre")
-        assert "Clairière" in sub_locs_foret
-        assert "Grotte Secrète" in sub_locs_foret
-        assert len(sub_locs_foret) == 2
-
-        sub_locs_montagne = cb_with_data.get_sub_locations("Montagne Grise")
-        assert sub_locs_montagne == [] # Contains: "" in data
-
-        sub_locs_non_region = cb_with_data.get_sub_locations("LieuTest1")
-        assert sub_locs_non_region == [] # Not a region
-        
-        sub_locs_inexistant = cb_with_data.get_sub_locations("Région Inexistante")
-        assert sub_locs_inexistant == []
 
 @pytest.mark.unit
 class TestContextBuilderContextBuilding:
@@ -630,62 +574,12 @@ class TestContextBuilderContextBuilding:
         cb.load_gdd_files()
         return cb
 
-    def test_extract_from_dict(self, cb_for_context: ContextBuilder):
-        data = {"user": {"name": "John", "details": {"age": 30}}}
-        assert cb_for_context._context_formatter._extract_from_dict(data, "user.name") == "John"
-        assert cb_for_context._context_formatter._extract_from_dict(data, "user.details.age") == 30
-        assert cb_for_context._context_formatter._extract_from_dict(data, "user.address", default="N/A") == "N/A"
-        assert cb_for_context._context_formatter._extract_from_dict(data, "non.existent.path") == "N/A" # Default default
-        assert cb_for_context._context_formatter._extract_from_dict({}, "any.path", default="Empty") == "Empty"
-
-    def test_get_prioritized_info_character(self, cb_for_context: ContextBuilder):
-        elara_data = cb_for_context.get_character_details_by_name("Elara")
-        # Test avec level=1
-        info_lvl1 = cb_for_context._context_formatter.format_element(elara_data, "characters", 1)
-        assert "Nom: Elara" in info_lvl1 
-        assert "Occupation: Mage" in info_lvl1
-        assert 'Background: {"Origine": "Une tour lointaine et mystérieuse"}' in info_lvl1
-
-        # Test avec level=2
-        info_lvl2 = cb_for_context._context_formatter.format_element(elara_data, "characters", 2)
-        assert "Nom: Elara" in info_lvl2
-        assert "Occupation: Mage" in info_lvl2
-        assert 'Background: {"Origine": "Une tour lointaine et mystérieuse"}' in info_lvl2
-        assert 'Traits: {"Personnalité": "Sage et réservée"}' in info_lvl2
-
-    def test_get_prioritized_info_item_condition_path_not_exists(self, cb_for_context: ContextBuilder):
-        amulette = cb_for_context.get_item_details_by_name("Amulette de Clairvoyance")
-        # Amulette n'a pas Attributs.Statistiques, donc Fonctionnement.Texte devrait s'afficher
-        info_amulette = cb_for_context._context_formatter.format_element(amulette, "item", 1)
-        assert "Objet: Amulette de Clairvoyance" in info_amulette
-        assert "Effet Principal: Permet de voir l'invisible brièvement" in info_amulette
-        assert "Stats (prioritaire)" not in info_amulette
-
-        orbe = cb_for_context.get_item_details_by_name("Orbe des Tempêtes")
-        # Orbe a Attributs.Statistiques, donc cela devrait s'afficher, et PAS Fonctionnement.Texte
-        info_orbe = cb_for_context._context_formatter.format_element(orbe, "item", 1)
-        assert "Objet: Orbe des Tempêtes" in info_orbe
-        assert "Stats (prioritaire): +10 Foudre, -5 Feu" in info_orbe
-        assert "Effet Principal" not in info_orbe
-
-    def test_get_prioritized_info_dialogue_example_conditional_flag(self, cb_for_context: ContextBuilder):
-        dialogue_data = cb_for_context.get_dialogue_example_details_by_title("Le Secret d'Elara")
-        
-        info_with_type = cb_for_context._context_formatter.format_element(dialogue_data, "dialogue_example", 1, include_dialogue_type=True)
-        assert "Titre Dialogue: Le Secret d'Elara" in info_with_type
-        assert "Type de Dialogue: Révélation" in info_with_type
-        
-        info_without_type = cb_for_context._context_formatter.format_element(dialogue_data, "dialogue_example", 1, include_dialogue_type=False)
-        assert "Titre Dialogue: Le Secret d'Elara" in info_without_type
-        assert "Type de Dialogue: Révélation" not in info_without_type
-
-    def test_build_context_basic_structure_and_content(self, cb_for_context: ContextBuilder):
+    def test_context_text_basic_structure_and_content(self, cb_for_context: ContextBuilder):
         selected = {
             "characters": ["Elara"],
             "locations": ["La Bibliothèque Infinie"]
         }
-        instruction = "Elara explore la bibliothèque."
-        context_str = cb_for_context.build_context(selected, instruction, max_tokens=3000)
+        context_str = _rendered(cb_for_context, selected, organization_mode="narrative")
     
         assert "--- CHARACTERS ---" in context_str
         # Avec le mode "narrative", les champs sont organisés en sections
@@ -696,10 +590,9 @@ class TestContextBuilderContextBuilding:
         assert "labyrinthe" in context_str or "savoir" in context_str or "secrets" in context_str
         # L'objectif de la scène n'est PAS dans le contexte (ajouté séparément dans le prompt)
 
-    def test_build_context_includes_vision_when_space(self, cb_for_context: ContextBuilder):
+    def test_context_text_includes_vision_when_space(self, cb_for_context: ContextBuilder):
         selected = {"characters": ["Grog"]}
-        instruction = "Grog se bat."
-        context_str = cb_for_context.build_context(selected, instruction, max_tokens=1000)
+        context_str = _rendered(cb_for_context, selected, organization_mode="narrative")
 
         assert "--- CHARACTERS ---" in context_str
         # Avec le mode "narrative", les champs sont organisés en sections
@@ -707,26 +600,24 @@ class TestContextBuilderContextBuilding:
         assert "### Vision Globale" not in context_str
         assert "Vision du monde" not in context_str
 
-    def test_build_context_empty_selection(self, cb_for_context: ContextBuilder):
+    def test_context_text_empty_selection(self, cb_for_context: ContextBuilder):
         selected = {
             "characters": [], "locations": [], "items": [],
             "species": [], "communities": [], "quests": [], "dialogues_examples": []
         }
-        instruction = "Une scène vide."
-        context_str = cb_for_context.build_context(selected, instruction, max_tokens=500)
+        context_str = _rendered(cb_for_context, selected, organization_mode="narrative")
         
         # L'objectif de la scène n'est PAS dans le contexte (ajouté séparément dans le prompt par prompt_engine)
         # Le contexte devrait être vide quand il n'y a pas d'éléments sélectionnés
         assert context_str.strip() == ""
 
-    def test_build_context_element_order(self, cb_for_context: ContextBuilder):
+    def test_context_text_element_order(self, cb_for_context: ContextBuilder):
         selected = {
             "locations": ["Le Pic du Destin"],
             "items": ["Amulette de Clairvoyance"],
             "characters": ["Grog"],
         }
-        instruction = "Test order"
-        context_str = cb_for_context.build_context(selected, instruction, max_tokens=3000) # Augmenté
+        context_str = _rendered(cb_for_context, selected, organization_mode="narrative")
 
         char_idx = context_str.find("--- CHARACTERS ---")
         loc_idx = context_str.find("--- LOCATIONS ---")
@@ -751,7 +642,7 @@ class TestContextBuilderContextBuilding:
         assert "Le Pic du Destin" in context_str
         assert "Amulette de Clairvoyance" in context_str
 
-    def test_build_context_with_custom_fields_includes_element_markers(self, cb_for_context: ContextBuilder):
+    def test_context_text_includes_element_markers(self, cb_for_context: ContextBuilder):
         """Test que le prompt généré inclut des marqueurs explicites pour chaque élément."""
         selected = {
             "characters": ["Elara", "Grog"],
@@ -764,12 +655,11 @@ class TestContextBuilderContextBuilding:
             "item": ["Nom"],
         }
         
-        context_str = cb_for_context.build_context_with_custom_fields(
-            selected_elements=selected,
-            scene_instruction="Test",
+        context_str = _rendered(
+            cb_for_context,
+            selected,
             field_configs=field_configs,
-            organization_mode="default",
-            max_tokens=10000
+            organization_mode="default"
         )
         
         # Vérifier la présence des marqueurs pour les personnages (nom de fiche)
@@ -796,24 +686,6 @@ class TestContextBuilderContextBuilding:
         assert "La Bibliothèque Infinie" in context_str
         assert "Amulette de Clairvoyance" in context_str
 
-    def test_build_context_with_custom_fields_markers_with_narrative_mode(self, cb_for_context: ContextBuilder):
-        """Test que les marqueurs sont présents même en mode narrative."""
-        selected = {"characters": ["Elara", "Grog"]}
-        field_configs = {"character": ["Nom", "Occupation"]}
-        
-        context_str = cb_for_context.build_context_with_custom_fields(
-            selected_elements=selected,
-            scene_instruction="Test",
-            field_configs=field_configs,
-            organization_mode="narrative",
-            max_tokens=10000
-        )
-        
-        # Les marqueurs doivent être présents même en mode narrative (nom de fiche)
-        assert "--- Elara ---" in context_str
-        assert "--- Grog ---" in context_str
-        assert "--- CHARACTERS ---" in context_str
-        
         # En mode narrative, il peut y avoir des sections de niveau 4 (IDENTITÉ, etc.)
         # mais les marqueurs d'éléments utilisent le nom canonique de la fiche
 
@@ -866,7 +738,7 @@ class TestContextBuilderLinkedElements:
     def test_extract_linked_names(self, cb_for_linking: ContextBuilder):
         from services.element_linker import ElementLinker
         linker = ElementLinker()
-        item_names = cb_for_linking.get_items_names()
+        item_names = [item["Nom"] for item in cb_for_linking.items]
         field_text = "Dague Empoisonnée, Messages Codés, Artefact Inconnu"
         extracted = linker.extract_linked_names(field_text, item_names)
         assert extracted == {"Dague Empoisonnée", "Messages Codés"}
@@ -925,7 +797,7 @@ class TestContextBuilderTokenization:
 
 
 class TestContextBuilderCustomFieldsWithModes:
-    """Tests pour build_context_with_custom_fields avec element_modes (full/excerpt)."""
+    """Tests du contexte rendu selon element_modes (full/excerpt)."""
     
     @pytest.fixture
     def cb_for_modes(self, mock_gdd_project_root, temp_test_dir) -> ContextBuilder:
@@ -962,21 +834,18 @@ class TestContextBuilderCustomFieldsWithModes:
             {
                 "Nom": "Elara",
                 "Occupation": "Mage",
-                "Background": {"Origine": "Un long texte sur l'origine d'Elara qui devrait être tronqué en mode excerpt"},
+                "Background": {"Origine": "Un long texte sur l'origine d'Elara"},
                 "Traits": {"Personnalité": "Curieuse et déterminée"}
             }
         ]}
         with open(mock_gdd_project_root / "GDD" / "categories" / "personnages.json", "w", encoding="utf-8") as f:
             json.dump(char_data, f)
         
-        # Ces textes sont délibérément plus longs que les limites de troncature du config
-        # (Physiologie: truncate=100, Culture et traditions: truncate=80) pour que
-        # le mode excerpt applique bien la troncature par champ.
         species_data = {"especes": [
             {
                 "Nom": "Van'Doei",
-                "Biologie": {"Physiologie": "Un très long texte sur la physiologie des Van'Doei qui devrait absolument être tronqué en mode excerpt car il dépasse largement la limite de cent caractères définie dans la configuration de test."},
-                "Société et culture": {"Culture et traditions": "Un texte détaillé sur la culture Van'Doei qui doit être tronqué à quatre-vingts caractères maximum selon la config."}
+                "Biologie": {"Physiologie": "Un texte sur la physiologie des Van'Doei."},
+                "Société et culture": {"Culture et traditions": "Un texte sur la culture Van'Doei."}
             }
         ]}
         with open(mock_gdd_project_root / "GDD" / "categories" / "especes.json", "w", encoding="utf-8") as f:
@@ -1004,18 +873,17 @@ class TestContextBuilderCustomFieldsWithModes:
         cb.load_gdd_files()
         return cb
     
-    def test_build_context_with_custom_fields_full_mode(self, cb_for_modes: ContextBuilder):
+    def test_context_text_full_mode(self, cb_for_modes: ContextBuilder):
         """Test que le mode full inclut tous les champs sans troncature."""
         selected = {"characters": ["Elara"]}
         field_configs = {"character": ["Nom", "Occupation", "Background.Origine", "Traits.Personnalité"]}
         element_modes = {"characters": {"Elara": "full"}}
         
-        context_str = cb_for_modes.build_context_with_custom_fields(
-            selected_elements=selected,
-            scene_instruction="Test",
+        context_str = _rendered(
+            cb_for_modes,
+            selected,
             field_configs=field_configs,
             organization_mode="default",
-            max_tokens=10000,
             element_modes=element_modes
         )
         
@@ -1025,32 +893,27 @@ class TestContextBuilderCustomFieldsWithModes:
         assert "Mage" in context_str
         assert "Origine" in context_str
         assert "Personnalité" in context_str
-        # Le texte complet devrait être présent (pas de troncature)
         assert "Un long texte sur l'origine" in context_str
         assert "(extrait)" not in context_str  # Pas de label "(extrait)" en mode full
     
-    def test_build_context_with_custom_fields_excerpt_mode(self, cb_for_modes: ContextBuilder):
-        """Test que le mode excerpt utilise uniquement les champs avec label '(extrait)' et applique la troncature."""
+    def test_context_text_excerpt_mode(self, cb_for_modes: ContextBuilder):
+        """Test que le mode excerpt utilise uniquement les champs avec label '(extrait)'."""
         selected = {"characters": ["Elara"]}
         field_configs = None  # Utiliser la config par défaut
         element_modes = {"characters": {"Elara": "excerpt"}}
         
-        context_str = cb_for_modes.build_context_with_custom_fields(
-            selected_elements=selected,
-            scene_instruction="Test",
+        context_str = _rendered(
+            cb_for_modes,
+            selected,
             field_configs=field_configs,
             organization_mode="default",
-            max_tokens=10000,
             element_modes=element_modes
         )
         
-        # En mode excerpt, seuls les champs avec "(extrait)" devraient être présents
-        # Le champ "Origine (extrait)" devrait être présent
-        assert "Origine" in context_str or "origine" in context_str.lower()
-        # Le texte devrait être tronqué
-        assert "... (extrait)" in context_str
+        assert "Origine (extrait)" in context_str
+        assert "Personnalité" not in context_str
     
-    def test_build_context_with_custom_fields_mixed_modes(self, cb_for_modes: ContextBuilder):
+    def test_context_text_mixed_modes(self, cb_for_modes: ContextBuilder):
         """Test avec plusieurs éléments en modes différents."""
         selected = {
             "characters": ["Elara"],
@@ -1062,24 +925,20 @@ class TestContextBuilderCustomFieldsWithModes:
             "species": {"Van'Doei": "excerpt"}
         }
         
-        context_str = cb_for_modes.build_context_with_custom_fields(
-            selected_elements=selected,
-            scene_instruction="Test",
+        context_str = _rendered(
+            cb_for_modes,
+            selected,
             field_configs=field_configs,
             organization_mode="default",
-            max_tokens=10000,
             element_modes=element_modes
         )
         
-        # Elara en mode full devrait avoir tout
-        # Note: build_context_with_custom_fields avec organization_mode="default" utilise le format linéaire
         assert "Elara" in context_str
-        assert "Un long texte sur l'origine" in context_str
+        assert "Curieuse et déterminée" in context_str
+        assert "Origine (extrait)" not in context_str
         
-        # Van'Doei en mode excerpt devrait être tronqué
-        assert "Van'Doei" in context_str or "VAN'DOEI" in context_str
-        # Vérifier qu'il y a de la troncature pour les espèces
-        assert "... (extrait)" in context_str
+        assert "Van'Doei" in context_str
+        assert "Physiologie (extrait)" in context_str
     
     def test_get_field_config_for_mode_full(self, cb_for_modes: ContextBuilder):
         """Test get_field_config_for_mode en mode full via ContextFieldManager."""

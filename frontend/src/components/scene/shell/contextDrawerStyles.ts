@@ -123,7 +123,3 @@ export function formatTokens(value: number): string {
 export function formatTotalTokens(value: number): string {
   return formatTokens(value >= 1000 ? Math.round(value / 100) * 100 : value)
 }
-
-export function formatEuros(value: number): string {
-  return value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}

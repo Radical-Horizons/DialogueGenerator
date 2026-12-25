@@ -45,11 +45,9 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **GraphEditor.tsx**: Main graph editor component
 - **GraphCanvas.tsx**: Graph canvas with ReactFlow
 - **GraphEditorHeader.tsx**: graph tools above the canvas; undo, redo and « Actions ▾ » in the scene view bar
-- **nodes/TextCardNode.tsx**: card of a line, where everything is written
+- **nodes/TextCardNode.tsx**: card of a line, where everything is written; its parts (header, line, responses, test outcomes, review footer, reduced zoom tiers) live in **nodes/textCard/**
 - **conditions/ConditionEditor.tsx**, **effects/EffectEditor.tsx**, **AttributeSkillTestEditor.tsx**: editors opened from the mechanics chips
-- **nodes/DialogueNode.tsx**: Dialogue node component
 - **nodes/EndNode.tsx**: End node component
-- **nodes/TestNode.tsx**: Test node component
 
 ### Layout (`layout/`)
 - **MainLayout.tsx**: Main application layout
@@ -62,7 +60,6 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **ConfirmDialog.tsx**: Confirmation dialog
 - **ErrorBoundary.tsx**: React error boundary
 - **ShortcutsSheet.tsx**: Keyboard shortcuts help (`?`)
-- **Select.tsx**: Select dropdown component
 - **Tabs.tsx**: Tab component
 - **Toast.tsx**: Toast notification
 - **Tooltip.tsx**: Tooltip component
@@ -116,7 +113,7 @@ SceneShell (/scene)
 ## Reusable Components
 
 Most reusable components are in `shared/`:
-- Form components (Select, Combobox)
+- Form components (Combobox)
 - Feedback components (Toast, ConfirmDialog)
 - Layout components (Tabs)
 - Utility components (CommandPalette, ErrorBoundary)

@@ -85,8 +85,6 @@ export interface AuditLogListParams {
 }
 
 // Dialogue
-export type ElementMode = 'full' | 'excerpt'
-
 export interface ContextSelection {
   // Listes séparées par mode pour chaque type d'élément
   characters_full: string[]

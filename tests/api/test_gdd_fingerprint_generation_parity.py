@@ -121,38 +121,16 @@ def _generate(client: TestClient) -> str:
     return fingerprint
 
 
-def _regenerate(client: TestClient) -> str:
-    """Régénère un nœud et renvoie son empreinte."""
-    with patch("api.routers.graph_node_history._validate_dialogue_exists"):
-        response = client.post(
-            "/api/v1/unity-dialogues/graph/nodes/gen-1/regenerate",
-            json={
-                "dialogue_id": "current",
-                "new_instructions": "Plus sombre",
-                "preserve_connections": True,
-                "parent_node_id": "parent-1",
-                "parent_node_content": {"id": "parent-1", "speaker": "PNJ", "line": "Parent"},
-                "context_selections": SELECTIONS,
-            },
-        )
-    assert response.status_code == 200
-    fingerprint = response.json()["context_gdd_content_fingerprint"]
-    assert fingerprint
-    return fingerprint
-
-
-@pytest.mark.parametrize("produce", [_generate, _regenerate], ids=["generate", "regenerate"])
-def test_fresh_node_is_not_stale(client: TestClient, produce: Any) -> None:
+def test_fresh_node_is_not_stale(client: TestClient) -> None:
     """L'empreinte d'un nœud neuf est celle que recalcule le contrôle du badge."""
-    assert produce(client) == _check_fingerprint(client, SELECTIONS)
+    assert _generate(client) == _check_fingerprint(client, SELECTIONS)
 
 
-@pytest.mark.parametrize("produce", [_generate, _regenerate], ids=["generate", "regenerate"])
 def test_node_is_stale_after_selected_sheet_changes(
-    client: TestClient, fake_builder: FakeGddBuilder, produce: Any
+    client: TestClient, fake_builder: FakeGddBuilder
 ) -> None:
     """Modifier une fiche sélectionnée change l'empreinte : le badge reste utile."""
-    stored = produce(client)
+    stored = _generate(client)
     fake_builder.sheets[("characters", "Aria")]["sections"] = ["Fiche réécrite"]
     clear_gdd_content_fingerprint_cache()
 

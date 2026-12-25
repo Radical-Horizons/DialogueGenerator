@@ -80,47 +80,10 @@ class TestVocabularyService:
         
         assert len(terms) == 0
     
-    def test_filter_by_popularity_mondialement(self, vocabulary_service):
-        """Test du filtrage par niveau Mondialement."""
-        all_terms = vocabulary_service.load_vocabulary()
-        filtered = vocabulary_service.filter_by_popularity(all_terms, "Mondialement")
-        
-        assert len(filtered) == 1
-        assert filtered[0]["term"] == "Alteir"
-        assert filtered[0]["popularité"] == "Mondialement"
-    
-    def test_filter_by_popularity_regionalement(self, vocabulary_service):
-        """Test du filtrage par niveau Régionalement (inclut Mondialement + Régionalement)."""
-        all_terms = vocabulary_service.load_vocabulary()
-        filtered = vocabulary_service.filter_by_popularity(all_terms, "Régionalement")
-        
-        assert len(filtered) == 2
-        assert all(t["popularité"] in ["Mondialement", "Régionalement"] for t in filtered)
-        # Vérifier le tri par popularité puis alphabétique
-        assert filtered[0]["popularité"] == "Mondialement"
-        assert filtered[1]["popularité"] == "Régionalement"
-    
-    def test_filter_by_popularity_localement(self, vocabulary_service):
-        """Test du filtrage par niveau Localement (inclut Mondialement + Régionalement + Localement)."""
-        all_terms = vocabulary_service.load_vocabulary()
-        filtered = vocabulary_service.filter_by_popularity(all_terms, "Localement")
-        
-        assert len(filtered) == 3
-        assert all(t["popularité"] in ["Mondialement", "Régionalement", "Localement"] for t in filtered)
-    
-    def test_filter_by_popularity_invalid_level(self, vocabulary_service):
-        """Test du filtrage avec un niveau invalide (utilise le défaut)."""
-        all_terms = vocabulary_service.load_vocabulary()
-        filtered = vocabulary_service.filter_by_popularity(all_terms, "InvalidLevel")
-        
-        # Devrait utiliser le défaut (Régionalement)
-        assert len(filtered) == 2
-    
     def test_format_for_prompt(self, vocabulary_service):
         """Test du formatage pour injection dans le prompt."""
         all_terms = vocabulary_service.load_vocabulary()
-        filtered = vocabulary_service.filter_by_popularity(all_terms, "Régionalement")
-        formatted = vocabulary_service.format_for_prompt(filtered)
+        formatted = vocabulary_service.format_for_prompt(all_terms)
         
         assert "[VOCABULAIRE ALTEIR]" in formatted
         assert "Alteir: Le monde principal du jeu" in formatted
@@ -140,17 +103,7 @@ class TestVocabularyService:
         all_terms = vocabulary_service.load_vocabulary()
         stats = vocabulary_service.get_statistics(all_terms)
         
-        assert stats["total"] == 4
-        assert stats["by_popularité"]["Mondialement"] == 1
-        assert stats["by_popularité"]["Régionalement"] == 1
-        assert stats["by_popularité"]["Localement"] == 1
-        assert stats["by_popularité"]["Communautaire"] == 1
-        assert stats["by_category"]["Magie"] == 1
-        assert stats["by_category"]["Géographie"] == 1
-    
-    def test_count_terms_by_popularity(self, vocabulary_service):
-        """Test du comptage des termes par niveau de popularité."""
-        all_terms = vocabulary_service.load_vocabulary()
-        filtered = vocabulary_service.filter_by_popularity(all_terms, "Régionalement")
-        
-        assert len(filtered) == 2  # Mondialement + Régionalement
+        assert stats == {
+            "total": 4,
+            "by_popularité": {"Mondialement": 1, "Régionalement": 1, "Localement": 1, "Communautaire": 1},
+        }

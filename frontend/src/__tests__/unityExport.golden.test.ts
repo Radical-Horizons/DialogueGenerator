@@ -3,7 +3,8 @@
  *
  * Chaque dialogue de `tests/fixtures/unity_dialogues/inputs/` est chargé comme le
  * fait l'éditeur (`loadDialogueFromRawJson`) puis passé par deux chemins :
- * - `front-canonique` : `exportToUnity` (`graphToDocument`) ;
+ * - `front-canonique` : `graphToDocument`, la projection que l'enregistrement persiste (sans
+ *   le statut de validation, qui ne part jamais à Unity) ;
  * - `front-payload` : le corps que `useUnityExport` envoie à `save-and-write`, capturé
  *   sur `saveGraphAndWrite` pour un dialogue sans `documentId`, positions mises à zéro.
  *   Il sert aussi d'entrée au chemin `python-graphe` du pytest : régénérer ici d'abord.
@@ -42,6 +43,7 @@ vi.mock('../utils/unityExportFile', () => ({
 import * as graphAPI from '../api/graph'
 import { useGraphStore } from '../store/graphStore'
 import { useUnityExport, type UnityExportSchemaState } from '../hooks/useUnityExport'
+import { graphToDocument } from '../utils/documentToGraph'
 
 /** Vitest tourne depuis `frontend/` (CI et scripts npm), comme les tests PWA. */
 const GOLDEN_ROOT = resolve(process.cwd(), '..', 'tests', 'fixtures', 'unity_dialogues')
@@ -87,7 +89,10 @@ async function loadFixture(fixture: string): Promise<void> {
 
 async function renderCanonical(fixture: string): Promise<string> {
   await loadFixture(fixture)
-  return useGraphStore.getState().exportToUnity()
+  const { nodes, edges } = useGraphStore.getState()
+  const document = graphToDocument(nodes, edges)
+  for (const node of document.nodes as Array<Record<string, unknown>>) delete node.status
+  return JSON.stringify(document, null, 2)
 }
 
 /** Corps que `useUnityExport` envoie vraiment à `saveGraphAndWrite` (dialogue sans `documentId`). */

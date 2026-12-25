@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 from typing import Annotated, NoReturn, Optional
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, status
 
 from api.dependencies import get_ai_conversation_service, get_request_id, require_non_guest
 from api.exceptions import APIException, NotFoundException, ValidationException
@@ -335,19 +335,3 @@ async def estimate_ai_conversation_turn(
     except _DOMAIN_ERRORS as exc:
         _raise_http(exc, request_id, conversation_id)
     return _estimate_response(estimate)
-
-
-@router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_ai_conversation(
-    conversation_id: str,
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    service: Annotated[AIConversationService, Depends(get_ai_conversation_service)],
-    request_id: Annotated[str, Depends(get_request_id)],
-) -> Response:
-    """Supprime une conversation de l'utilisateur."""
-    require_non_guest(current_user)
-    try:
-        await asyncio.to_thread(service.delete, conversation_id, current_user)
-    except _DOMAIN_ERRORS as exc:
-        _raise_http(exc, request_id, conversation_id)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

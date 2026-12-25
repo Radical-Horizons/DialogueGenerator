@@ -89,7 +89,7 @@ Les prompts sans marqueurs explicites sont toujours supportés via un fallback :
 
 ### Backend
 
-Les marqueurs sont ajoutés dans `context_builder.py`, méthode `build_context_with_custom_fields()`, avant chaque appel à `organize_context()`.
+`ContextBuilder.build_context_json()` rend les fiches en structure (`PromptStructure`) ; les marqueurs sont écrits à la sérialisation, par `TextSerializer` (`services/context_serializer/text_serializer.py`), avec le nom de la fiche : `--- Akthar-Neth Amatru ---`.
 
 ### Frontend
 
@@ -105,6 +105,6 @@ Le parsing des marqueurs est effectué dans `frontend/src/utils/promptSections.t
 
 ## Références
 
-- Code backend : `context_builder.py` (ligne ~597)
+- Code backend : `core/context/context_builder.py`, `services/context_serializer/text_serializer.py`
 - Code frontend : `frontend/src/utils/promptSections.ts`
 - Service d'organisation : `services/context_organizer.py`

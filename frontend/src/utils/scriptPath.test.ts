@@ -24,7 +24,7 @@ import {
 import { choiceHasNonemptyTest, countOpenTestOutcomes, isOpenTarget } from './graphChoiceLabels'
 import * as sceneWordCount from './sceneWordCount'
 
-const { countDocumentWords, readingMinutes } = sceneWordCount
+const { countWords, readingMinutes } = sceneWordCount
 
 const FIXTURES_DIR = resolve(process.cwd(), '..', 'tests', 'fixtures', 'unity_dialogues', 'inputs')
 
@@ -219,14 +219,16 @@ describe('états mono et puces', () => {
 function referenceCounters(nodes: ScriptNode[]) {
   let openSlots = 0
   let emptyResponses = 0
+  let words = 0
   for (const node of nodes) {
+    words += countWords(node.line)
     for (const choice of node.choices ?? []) {
+      words += countWords(choice.text)
       if (typeof choice.text !== 'string' || !choice.text.trim()) emptyResponses += 1
       if (!isOpenTarget(choice.targetNode)) continue
       openSlots += choiceHasNonemptyTest(choice) ? countOpenTestOutcomes(choice) : 1
     }
   }
-  const words = countDocumentWords(nodes)
   return { replies: nodes.length, words, minutes: readingMinutes(words), openSlots, emptyResponses }
 }
 

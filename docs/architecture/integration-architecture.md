@@ -63,8 +63,8 @@ proxy: {
 **Frontend → Backend:**
 ```
 POST /api/v1/auth/login
-  Body: { email, password }
-  Response: { access_token, token_type }
+  Body: { username, password }
+  Response: { access_token, token_type, expires_in }
 ```
 
 **Token Management:**
@@ -86,9 +86,6 @@ GET /api/v1/context/characters
 GET /api/v1/context/locations
 GET /api/v1/context/items
 ...
-POST /api/v1/context/build
-  Body: { context_selection, ... }
-  Response: { context_summary, ... }
 ```
 
 **Data Flow:**
@@ -97,60 +94,57 @@ POST /api/v1/context/build
 3. Backend returns element lists
 4. Frontend stores in Zustand stores
 5. User selects elements
-6. Frontend sends selection to `/context/build`
-7. Backend constructs context summary
-8. Backend returns formatted context
+6. The selection travels with each generation or estimate request; the backend builds the context there
 
 ### 3. Dialogue Generation Flow
 
 **Frontend → Backend:**
 ```
-POST /api/v1/dialogues/estimate-tokens
-  Body: { context_selection, user_instruction, ... }
-  Response: { estimated_tokens, raw_prompt, ... }
+POST /api/v1/unity-dialogues/graph/estimate-cost
+POST /api/v1/unity-dialogues/graph/generate-node/jobs
+GET  /api/v1/unity-dialogues/graph/generate-node/jobs/{job_id}/stream   (SSE)
+POST /api/v1/unity-dialogues/graph/generate-node/jobs/{job_id}/cancel
 
-POST /api/v1/dialogues/generate/unity-dialogue
-  Body: { context_selection, user_instruction, model_name, ... }
-  Response: { variants: [...], usage: {...} }
+POST /api/v1/dialogues/generate/jobs                                    (first line of an empty scene)
+GET  /api/v1/dialogues/generate/jobs/{job_id}/stream                    (SSE)
 ```
 
 **Generation Flow:**
-1. User selects context and enters instruction
-2. Frontend calls `estimate-tokens` to preview
-3. User confirms and calls `generate/unity-dialogue`
-4. Backend:
-   - Builds context from GDD data
-   - Constructs prompt via PromptEngine
-   - Calls OpenAI API
-   - Validates and structures response
-5. Backend returns Unity dialogue nodes
-6. Frontend displays variants
-7. User can edit and export
+1. The author writes an instruction in a slot of the scene (Script or Graph view)
+2. The frontend creates a job; the scene sheet (cast, place, brief) and the author's settings travel with it
+3. Backend:
+   - Checks the monthly budget against the estimate
+   - Builds context from GDD data and the prompt via PromptEngine
+   - Calls the LLM and streams `draft` and `trace` events
+   - Validates and structures the response
+4. The `complete` event carries the generated nodes; the frontend links them to their parent
+5. The author keeps, edits or rejects the text; the scene saves itself
 
 ### 4. Configuration Flow
 
 **Frontend → Backend:**
 ```
-GET /api/v1/config
-GET /api/v1/config/system-prompts
-GET /api/v1/config/scene-instructions
-PUT /api/v1/config
+GET /api/v1/config/llm/models
+GET /api/v1/config/default-system-prompt
+GET /api/v1/config/context-fields/{element_type}
+GET /api/v1/config/unity-dialogues-path
+PUT /api/v1/config/unity-dialogues-path
+GET /api/v1/users/me/settings
+PUT /api/v1/users/me/settings/{namespace}
 ```
 
 **Configuration Management:**
-- Backend reads from `config/*.json` files
-- Frontend can read and update via API
-- Changes persisted to JSON files
+- Server configuration lives in `config/*.json`; changes made through the API are written back there
+- Author preferences (appearance, generation settings) are stored per account by `/users/me/settings`
 
 ### 5. Graph Editor Flow
 
 **Frontend → Backend:**
 ```
-POST /api/v1/graph/validate
-POST /api/v1/graph/layout
-POST /api/v1/graph/export
-POST /api/v1/graph/import
-POST /api/v1/graph/save
+POST /api/v1/unity-dialogues/graph/validate
+POST /api/v1/unity-dialogues/graph/calculate-layout
+POST /api/v1/unity-dialogues/graph/preview-export
+POST /api/v1/unity-dialogues/graph/save-and-write
 ```
 
 **Graph Operations:**
@@ -254,7 +248,7 @@ apiClient.interceptors.request.use((config) => {
 
 ### Synchronization Points
 - **Context Selection**: Frontend → Backend on build request
-- **Dialogue Generation**: Frontend → Backend → OpenAI → Backend → Frontend
+- **Dialogue Generation**: Frontend → Backend → LLM → Backend → Frontend (streamed over SSE)
 - **Configuration**: Bidirectional via API
 
 ## Error Handling Integration
@@ -349,19 +343,13 @@ apiClient.interceptors.request.use((config) => {
 Deterministic evaluation of dialogue conditions and affordances — **not** LLM-backed.
 
 ```
-DialoguePreviewPanel / DialogueNode
+PlayView (vue Jouer)
         │  previewGameSystemsState (graphViewStore)
         ▼
-frontend/src/utils/{skillChecks,effortPreview,reputationFr94,previewSimulationLimits}.ts
-        │  postDocumentPreview (optional server round-trip)
-        ▼
-POST /api/v1/documents/{id}/preview
-        │  DialoguePreviewRequest.game_systems_state
-        ▼
-services/game_systems_{skill_checks,effort,reputation}.py
-        ▼
-DialoguePreviewResponse (masking + simulation_limits)
+frontend/src/utils/{skillChecks,effortPreview,visibilityConditions,previewSimulationLimits}.ts
 ```
+
+The view never calls the server. `POST /api/v1/documents/{id}/preview` (`services/dialogue_preview_service.py`) counts the lines and answers hidden by a simulated state and echoes `game_systems_state` with `simulation_limits`; no screen uses it today.
 
 **Catalogue UI:** `getGameSystemsIntegrationCatalog()` → `GET /mechanics/systems/integration`.
 
@@ -375,6 +363,5 @@ Guide: [`docs/guides/game-systems-integration.md`](../guides/game-systems-integr
 
 ### Potential Enhancements
 - **WebSocket**: Real-time updates (if needed)
-- **Server-Sent Events**: Progress updates for long operations
 - **GraphQL**: Alternative to REST (if complexity grows)
 - **gRPC**: High-performance inter-service communication (if needed)

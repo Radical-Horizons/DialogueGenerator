@@ -4,7 +4,7 @@
  */
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { ErrorBoundary } from './ErrorBoundary'
-import { toastManager } from './Toast'
+import { toastManager } from '../../store/toastStore'
 import { ChunkLoadError } from '../../utils/chunkLoadError'
 import { useJournalAvailability } from '../../utils/graphJournal'
 import { isServerReachable, wouldLoseText } from '../../utils/lazyWithReload'

@@ -7,8 +7,8 @@ import { Link } from 'react-router-dom'
 import { formatCost } from '../../utils/formatCurrency'
 import { redesignAccent, redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import { nextBudgetResetMonth } from '../../utils/budgetReached'
-import { settingsHref } from '../settings/settingsModel'
-import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
+import { settingsHref } from '../../utils/settingsModel'
+import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
 
 const mono = { fontFamily: redesignFont.mono, fontSize: '11px' } as const

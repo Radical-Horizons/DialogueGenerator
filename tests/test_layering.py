@@ -69,7 +69,6 @@ KNOWN_API_IMPORTS: frozenset[tuple[str, str]] = frozenset(
         ("services/template_ab_testing_service.py", "api.schemas.dialogue"),
         ("services/template_ab_testing_service.py", "api.schemas.dialogue_quality"),
         ("services/template_ab_testing_service.py", "api.schemas.template"),
-        ("services/template_access_service.py", "api.schemas.template"),
         ("services/template_service.py", "api.schemas.preset"),
         ("services/template_service.py", "api.schemas.template"),
         ("services/template_suggestion_service.py", "api.schemas.template"),

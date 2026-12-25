@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useJournalAvailability } from '../../utils/graphJournal'
 import { logger } from '../../utils/logging'
 import { AppErrorBoundary, DrawerErrorBoundary, ViewErrorBoundary } from './AppErrorBoundary'
-import { ToastContainer, toastManager } from './Toast'
+import { ToastContainer } from './Toast'
+import { toastManager } from '../../store/toastStore'
 
 let broken = true
 function Fragile() {

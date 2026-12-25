@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { ensurePwaPngIcons } from '../utils/pwaIcons'
 
 function loadManifest() {
   const path = resolve(process.cwd(), 'public', 'manifest.webmanifest')
@@ -20,9 +19,6 @@ function loadManifest() {
 
 describe('PWA manifest', () => {
   it('exposes a valid manifest with required fields and icons', () => {
-    // Ensure PNG assets exist for platforms that require them.
-    ensurePwaPngIcons({ iconsDirAbs: resolve(process.cwd(), 'public', 'icons') })
-
     const manifestPath = resolve(process.cwd(), 'public', 'manifest.webmanifest')
     expect(existsSync(manifestPath)).toBe(true)
 

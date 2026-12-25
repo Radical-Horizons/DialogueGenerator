@@ -1,5 +1,5 @@
 /**
- * Tests pour ModelSelector - Sélecteur provider/model
+ * Tests pour ModelSelector
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -12,7 +12,6 @@ vi.mock('../store/llmStore', () => ({
 }));
 
 describe('ModelSelector', () => {
-  const mockSetProvider = vi.fn();
   const mockSetModel = vi.fn();
   const mockLoadModels = vi.fn();
 
@@ -21,29 +20,24 @@ describe('ModelSelector', () => {
       api_identifier: 'gpt-5.6-terra',
       display_name: 'GPT-5.6 Terra',
       client_type: 'openai',
-      parameters: { default_temperature: 0.7, max_tokens: 4096 },
     },
     {
       api_identifier: 'gpt-5.6-sol',
       display_name: 'GPT-5.6 Terra Pro',
       client_type: 'openai',
-      parameters: { default_temperature: 0.7, max_tokens: 4096 },
     },
     {
       api_identifier: 'labs-mistral-small-creative',
       display_name: 'Mistral Small Creative',
       client_type: 'mistral',
-      parameters: { default_temperature: 0.7, max_tokens: 32000 },
     },
   ];
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseLLMStore.mockReturnValue({
-      provider: 'openai',
       model: 'gpt-5.6-terra',
       availableModels: mockAvailableModels,
-      setProvider: mockSetProvider,
       setModel: mockSetModel,
       loadModels: mockLoadModels,
     });
@@ -76,15 +70,6 @@ describe('ModelSelector', () => {
     expect(screen.getByText('Mistral Small Creative')).toBeInTheDocument();
   });
 
-  it('should display provider icons', () => {
-    render(<ModelSelector />);
-
-    // Le composant ne rend pas de texte "Provider actuel:" - vérifier juste que le select est présent
-    const select = screen.getByRole('combobox');
-    expect(select).toBeInTheDocument();
-    expect(select).toHaveValue('gpt-5.6-terra');
-  });
-
   it('should change model on selection', async () => {
     render(<ModelSelector />);
 
@@ -92,7 +77,6 @@ describe('ModelSelector', () => {
     fireEvent.change(select, { target: { value: 'labs-mistral-small-creative' } });
 
     await waitFor(() => {
-      expect(mockSetProvider).toHaveBeenCalledWith('mistral');
       expect(mockSetModel).toHaveBeenCalledWith('labs-mistral-small-creative');
     });
   });
@@ -106,10 +90,8 @@ describe('ModelSelector', () => {
 
   it('should handle empty model list', () => {
     mockUseLLMStore.mockReturnValue({
-      provider: 'openai',
       model: 'gpt-5.6-terra',
       availableModels: [],
-      setProvider: mockSetProvider,
       setModel: mockSetModel,
       loadModels: mockLoadModels,
     });
@@ -121,12 +103,10 @@ describe('ModelSelector', () => {
     expect(select).toBeInTheDocument();
   });
 
-  it('should display correct provider for Mistral model', () => {
+  it('should display the Mistral model', () => {
     mockUseLLMStore.mockReturnValue({
-      provider: 'mistral',
       model: 'labs-mistral-small-creative',
       availableModels: mockAvailableModels,
-      setProvider: mockSetProvider,
       setModel: mockSetModel,
       loadModels: mockLoadModels,
     });
@@ -134,21 +114,5 @@ describe('ModelSelector', () => {
     render(<ModelSelector />);
 
     expect(screen.getByText(/Mistral Small Creative/i)).toBeInTheDocument();
-  });
-
-  it('should update provider when model from different provider is selected', async () => {
-    render(<ModelSelector />);
-
-    // Sélectionner le select
-    const select = screen.getByRole('combobox');
-
-    // Sélectionner un autre modèle OpenAI
-    fireEvent.change(select, { target: { value: 'gpt-5.6-sol' } });
-
-    // Vérifier que le modèle a changé sans changer de provider
-    await waitFor(() => {
-      expect(mockSetProvider).toHaveBeenCalledWith('openai');
-      expect(mockSetModel).toHaveBeenCalledWith('gpt-5.6-sol');
-    });
   });
 });

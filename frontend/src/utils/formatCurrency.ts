@@ -94,30 +94,19 @@ export function formatCostDetail(value: number | null | undefined, currency: Cur
   })
 }
 
-/** Nombre nu (tokens, compteurs) : « 1 234 », « 21,2 ». */
-export function formatNumber(value: number | null | undefined, fractionDigits = 0): string {
+/** Nombre entier (tokens, compteurs) : « 1 234 ». */
+export function formatNumber(value: number | null | undefined): string {
   if (!isDisplayable(value)) return EMPTY_NUMBER
-  return new Intl.NumberFormat(LOCALE, {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }).format(withoutNegativeZero(value))
+  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }).format(withoutNegativeZero(value))
 }
 
-/**
- * Pourcentage **déjà exprimé sur 100** (82.3, pas 0.823) : « 82,3 % ».
- * `signed` écrit le signe des écarts : « +12,3 % », « -95,7 % ».
- */
-export function formatPercent(
-  percentage: number | null | undefined,
-  fractionDigits = 1,
-  { signed = false }: { signed?: boolean } = {}
-): string {
+/** Pourcentage **déjà exprimé sur 100** (82.3, pas 0.823) : « 82,3 % ». */
+export function formatPercent(percentage: number | null | undefined, fractionDigits = 1): string {
   if (!isDisplayable(percentage)) return EMPTY_NUMBER
   return new Intl.NumberFormat(LOCALE, {
     style: 'percent',
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
-    signDisplay: signed ? 'exceptZero' : 'auto',
   }).format(withoutNegativeZero(percentage) / 100)
 }
 
@@ -141,4 +130,9 @@ export function formatDurationMs(ms: number | null | undefined, fractionDigits =
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(ms / 1000)
+}
+
+/** Montant à deux décimales, sans symbole : « 0,18 ». */
+export function formatEuros(value: number): string {
+  return value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }

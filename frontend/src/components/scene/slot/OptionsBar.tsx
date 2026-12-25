@@ -37,7 +37,7 @@ import { CARD_ACTIONS_GAP, cardActionButton, keyHint, secondaryButtonFor } from 
 import { RedoInstructionsButton, RedoInstructionsField, RedoRefusal } from './RedoInstructions'
 import { useRedoEstimate, useRedoInstructions } from './useRedoInstructions'
 import { useTouchDensity } from '../choiceRowGestures'
-import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import {
   OPTIONS_LEGEND,

@@ -19,8 +19,6 @@ POPULARITY_ORDER = {
     "Occulte": 5
 }
 
-DEFAULT_MIN_POPULARITY = "Régionalement"
-
 
 class VocabularyService:
     """Service pour gérer le vocabulaire Alteir.
@@ -41,19 +39,12 @@ class VocabularyService:
         self.cache = cache
         logger.info("VocabularyService initialisé")
     
-    def load_vocabulary(self, force_refresh: bool = False) -> List[Dict[str, Any]]:
+    def load_vocabulary(self) -> List[Dict[str, Any]]:
         """Charge le vocabulaire depuis le cache.
         
-        Args:
-            force_refresh: Si True, force le rechargement (ignore le cache).
-            
         Returns:
             Liste des termes avec leurs métadonnées.
         """
-        if force_refresh:
-            logger.info("Rechargement forcé du vocabulaire (cache ignoré)")
-            return []
-        
         cache = self.cache
         if cache is None:
             cache = get_notion_cache()
@@ -73,55 +64,6 @@ class VocabularyService:
         terms = vocabulary_data.get("terms", [])
         logger.info(f"Vocabulaire chargé: {len(terms)} termes")
         return terms
-    
-    def filter_by_popularity(
-        self,
-        terms: List[Dict[str, Any]],
-        min_level: str = DEFAULT_MIN_POPULARITY
-    ) -> List[Dict[str, Any]]:
-        """Filtre les termes par niveau de popularité.
-        
-        Inclut le niveau sélectionné + tous les niveaux plus populaires.
-        
-        Args:
-            terms: Liste des termes à filtrer.
-            min_level: Niveau de popularité minimum ("Mondialement", "Régionalement", etc.).
-                      Si "Localement" est sélectionné, inclut Mondialement + Régionalement + Localement.
-        
-        Returns:
-            Liste des termes filtrés, triés par popularité puis alphabétiquement.
-        """
-        if not terms:
-            return []
-        
-        # Vérifier que le niveau est valide
-        if min_level not in POPULARITY_ORDER:
-            logger.warning(f"Niveau de popularité invalide: {min_level}. Utilisation du défaut: {DEFAULT_MIN_POPULARITY}")
-            min_level = DEFAULT_MIN_POPULARITY
-        
-        min_order = POPULARITY_ORDER[min_level]
-        
-        # Filtrer les termes
-        filtered_terms = []
-        for term in terms:
-            popularity = term.get("popularité")
-            if popularity in POPULARITY_ORDER and POPULARITY_ORDER[popularity] <= min_order:
-                filtered_terms.append(term)
-        
-        # Trier par popularité (ordre croissant) puis alphabétiquement par terme
-        filtered_terms.sort(
-            key=lambda t: (
-                POPULARITY_ORDER.get(t.get("popularité", "Occulte"), 99),
-                t.get("term", "").lower()
-            )
-        )
-        
-        logger.info(
-            f"Filtrage vocabulaire: {len(filtered_terms)}/{len(terms)} termes "
-            f"(niveau minimum: {min_level})"
-        )
-        
-        return filtered_terms
     
     def format_for_prompt(
         self,
@@ -166,36 +108,19 @@ class VocabularyService:
         return formatted_text
     
     def get_statistics(self, terms: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Calcule des statistiques sur le vocabulaire.
+        """Compte les termes, au total et par niveau de popularité.
         
         Args:
             terms: Liste des termes.
         
         Returns:
-            Dictionnaire avec statistiques (nombre par popularité, par catégorie, etc.).
+            ``total`` et ``by_popularité`` (niveau → nombre de termes).
         """
-        stats = {
-            "total": len(terms),
-            "by_popularité": {},
-            "by_category": {},
-            "by_type": {}
-        }
-        
+        by_level: Dict[str, int] = {}
         for term in terms:
-            # Par popularité
-            popularity = term.get("popularité", "Occulte")
-            stats["by_popularité"][popularity] = stats["by_popularité"].get(popularity, 0) + 1
-            
-            # Par catégorie
-            category = term.get("category", "Autre")
-            stats["by_category"][category] = stats["by_category"].get(category, 0) + 1
-            
-            # Par type
-            type_term = term.get("type", "")
-            if type_term:
-                stats["by_type"][type_term] = stats["by_type"].get(type_term, 0) + 1
-        
-        return stats
+            level = term.get("popularité", "Occulte")
+            by_level[level] = by_level.get(level, 0) + 1
+        return {"total": len(terms), "by_popularité": by_level}
     
     def filter_by_context_mentions(
         self,

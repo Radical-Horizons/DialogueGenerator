@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countDocumentWords, countSceneWords, countWords, formatSceneReading, readingMinutes } from './sceneWordCount'
+import { countSceneWords, countWords, formatSceneReading, readingMinutes } from './sceneWordCount'
 
 describe('sceneWordCount (barre d’état, story 20.5)', () => {
   it('compte les mots Unicode, chiffres et _ compris, sans la ponctuation ni les didascalies en double', () => {
@@ -20,16 +20,6 @@ describe('sceneWordCount (barre d’état, story 20.5)', () => {
     expect(countSceneWords(nodes)).toBe(6)
     const edited = nodes.map((n) => (n.id === 'START' ? { ...n, data: { ...n.data, line: 'Bonjour' } } : n))
     expect(countSceneWords(edited)).toBe(4)
-  })
-
-  it('compte les nœuds du document Unity (répliques et réponses)', () => {
-    const nodes = [
-      { id: 'START', line: 'Bonjour à vous', choices: [{ text: 'Salut' }, { text: '' }, {}] },
-      { id: 'node-1', line: '*Il sourit.* Bien.' },
-      null,
-    ]
-    expect(countDocumentWords(nodes)).toBe(7)
-    expect(countDocumentWords(undefined)).toBe(0)
   })
 
   it('lit à 200 mots par minute, jamais « 0 min » pour une scène écrite', () => {

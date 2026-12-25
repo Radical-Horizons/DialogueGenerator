@@ -268,7 +268,6 @@ def test_writer_without_access_gets_403_and_404(env: Env) -> None:
     assert env.client.post(
         f"{BASE}/{conversation_id}/messages", json={"content": "?"}
     ).status_code == 404
-    assert env.client.delete(f"{BASE}/{conversation_id}").status_code == 404
 
 
 def test_node_without_trace_returns_404(env: Env) -> None:
@@ -339,16 +338,15 @@ def test_revoked_share_returns_403_on_read_and_message(env: Env) -> None:
 
 
 def test_guest_cannot_write(env: Env) -> None:
-    """Invité ⇒ 403 sur création, message et suppression."""
+    """Invité ⇒ 403 sur création et message."""
     conversation_id = _create(env).json()["id"]
     env.as_user("guest", role="guest")
     assert _create(env).status_code == 403
     assert env.client.post(f"{BASE}/{conversation_id}/messages", json={"content": "?"}).status_code == 403
-    assert env.client.delete(f"{BASE}/{conversation_id}").status_code == 403
 
 
-def test_list_filters_and_delete(env: Env) -> None:
-    """Liste filtrée par dialogue / nœud ; suppression 204 puis 404."""
+def test_list_filters(env: Env) -> None:
+    """Liste filtrée par dialogue / nœud."""
     _seed_generation(env.usage, "D", "M")
     on_n = _create(env).json()["id"]
     on_m = _create(env, node_id="M").json()["id"]
@@ -359,9 +357,6 @@ def test_list_filters_and_delete(env: Env) -> None:
     assert {c["id"] for c in by_dialogue.json()} == {on_n, on_m}
     assert by_dialogue.json()[0]["message_count"] == 0
     assert env.client.get(BASE, params={"node_id": "N"}).status_code == 422
-
-    assert env.client.delete(f"{BASE}/{on_m}").status_code == 204
-    assert env.client.get(f"{BASE}/{on_m}").status_code == 404
 
 
 @pytest.mark.parametrize("content", ["", "   ", "x" * 4001])

@@ -118,6 +118,26 @@ def test_shipped_guides_links_and_images_lead_somewhere() -> None:
     assert links > 0 and images > 0
 
 
+def test_displayed_help_images_match_the_guides_and_the_files() -> None:
+    """La table du front, seule à décider de l'affichage, connaît chaque image citée et sa taille."""
+    table = (HELP_IMAGES_DIR.parent / "helpImages.ts").read_text(encoding="utf-8")
+    declared = {
+        name: (int(width), int(height))
+        for name, width, height in re.findall(r"^  '?([a-z-]+)'?: \{ width: (\d+), height: (\d+)", table, re.MULTILINE)
+    }
+    cited = {
+        match.split(" ")[0]
+        for guide in read_all_guides(default_guides_dir())
+        for section in guide.sections
+        for match in re.findall(r"!\[[^\]]*\]\(([^)]*)\)", section.text)
+    }
+    assert cited == set(declared)
+    for name, size in declared.items():
+        for theme in ("nuit", "papier"):
+            with Image.open(HELP_IMAGES_DIR / f"{name}-{theme}.webp") as image:
+                assert image.size == size, f"{name}-{theme}"
+
+
 def test_shipped_help_images_stay_light() -> None:
     """Images des guides : une par thème, 960 px de large et 80 Ko au plus, mêmes dimensions."""
     names = {path.name.rsplit("-", 1)[0] for path in HELP_IMAGES_DIR.glob("*.webp")}

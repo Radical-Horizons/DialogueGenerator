@@ -57,9 +57,8 @@ const EXEMPT_SELECTOR = [
  */
 export function isLongPressExempt(target: Element): boolean {
   if (target.closest(EXEMPT_SELECTOR)) return true
-  // React Flow pose lui-même `role="button"` sur un nœud ou un lien focalisable : eux gardent le menu.
   const roleButton = target.closest('[role="button"]')
-  return roleButton !== null && !roleButton.matches('.react-flow__node, .react-flow__edge')
+  return roleButton !== null && !roleButton.matches('.react-flow__node')
 }
 
 export interface GraphContextMenuLongPressHandlers {

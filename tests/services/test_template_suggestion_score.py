@@ -1,14 +1,12 @@
-"""Tests du scorer pur 6.9 (golden alignés sur le miroir TS)."""
+"""Tests du scorer pur 6.9."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 
 from services.template_suggestion_score import (
-    REASON_CONTEXT,
     REASON_GDD,
     REASON_KW,
-    REASON_PERSO,
     REASON_RENCONTRE,
     SuggestionCandidateFeatures,
     SuggestionQuery,
@@ -33,7 +31,6 @@ def _features(**overrides: object) -> SuggestionCandidateFeatures:
         instructions="Brief tension",
         characters=("char-alpha",),
         locations=("loc-alpha",),
-        use_count=0,
     )
     return replace(base, **overrides)  # type: ignore[arg-type]
 
@@ -119,30 +116,6 @@ def test_rencontre_initiale_boosts_salutation() -> None:
     assert not has_rencontre_initiale_text({"npc": "  "})
     assert has_rencontre_initiale_text({"npc": "Bonjour."})
     assert is_first_meeting("rencontre_initiale", "X", "Y")
-
-
-def test_personal_and_context_usage_boost() -> None:
-    """5 Chargers perso et usage contextuel élèvent le score d'un jumeau."""
-    query = SuggestionQuery(
-        instructions="confrontation",
-        scene_type="",
-        characters=(),
-        locations=(),
-        has_rencontre_initiale=False,
-    )
-    unused = score_candidate(_features(characters=(), locations=()), query)
-    used = score_candidate(
-        _features(characters=(), locations=(), use_count=5),
-        query,
-    )
-    assert used.score > unused.score
-    assert REASON_PERSO in used.reasons
-    contextual = score_candidate(
-        _features(characters=(), locations=(), context_use_count=3),
-        query,
-    )
-    assert contextual.score > unused.score
-    assert REASON_CONTEXT in contextual.reasons
 
 
 def test_normalize_and_keyword_helpers() -> None:

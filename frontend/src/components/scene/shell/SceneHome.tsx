@@ -43,7 +43,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
-import { isSameScene } from './sceneRoute'
+import { isSameScene } from '../../../utils/sceneRoute'
 import { SceneHomeFilterBar, type SceneHomeCollectionActions } from './SceneHomeFilterBar'
 import { SceneHomeExportsMenu, SceneHomeSelectionBar } from './SceneHomeSelectionBar'
 import {
@@ -54,7 +54,7 @@ import {
   sceneCharacterOptions,
   sceneHomeShownLabel,
   sceneStateCounts,
-} from './sceneHomeFilters'
+} from '../../../utils/sceneHomeFilters'
 import { sceneHomeSummary } from './sceneHomeModel'
 import { sceneCover, sceneCoverWantsIndex } from './sceneCoverModel'
 import { ErrorLine } from './home/ErrorLine'

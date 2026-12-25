@@ -1,32 +1,24 @@
 /**
  * Badge santé de la barre du graphe : validité, erreurs ou avertissements ; un clic ouvre le détail.
  */
-import type { Edge, Node } from 'reactflow'
+import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
 import { redesignFont } from '../../theme/redesignTokens'
 import {
   formatGraphWarningBadgeLabel,
   summarizeGraphValidationWarnings,
 } from '../../utils/graphValidationSummary'
-import type { ValidationErrorDetail } from '../../types/graph'
+import { selectGraphStructure } from '../../utils/graphStructure'
 
 interface GraphHealthBadgeProps {
-  nodes: Node[]
-  edges: Edge[]
-  graphValidationErrors: ValidationErrorDetail[]
-  intentionalCycles: string[]
   showValidationPanel: boolean
   setShowValidationPanel: React.Dispatch<React.SetStateAction<boolean>>
 }
 
-export function GraphHealthBadge({
-  nodes,
-  edges,
-  graphValidationErrors,
-  intentionalCycles,
-  showValidationPanel,
-  setShowValidationPanel,
-}: GraphHealthBadgeProps) {
+export function GraphHealthBadge({ showValidationPanel, setShowValidationPanel }: GraphHealthBadgeProps) {
+  const { nodes, edges } = useGraphStore(selectGraphStructure)
+  const graphValidationErrors = useGraphStore((s) => s.validationErrors)
+  const intentionalCycles = useGraphStore((s) => s.intentionalCycles)
   const errors = graphValidationErrors.filter((e) => e.severity === 'error')
   const warningSummary = summarizeGraphValidationWarnings(
     nodes,

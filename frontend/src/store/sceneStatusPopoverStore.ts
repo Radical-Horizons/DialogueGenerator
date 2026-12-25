@@ -9,13 +9,11 @@ export type SceneStatusPopover = 'health' | 'model' | 'shortcuts'
 interface SceneStatusPopoverState {
   open: SceneStatusPopover | null
   toggle: (which: SceneStatusPopover) => void
-  show: (which: SceneStatusPopover) => void
   close: () => void
 }
 
 export const useSceneStatusPopoverStore = create<SceneStatusPopoverState>()((set) => ({
   open: null,
   toggle: (which) => set((state) => ({ open: state.open === which ? null : which })),
-  show: (which) => set({ open: which }),
   close: () => set({ open: null }),
 }))

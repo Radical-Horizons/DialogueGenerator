@@ -11,6 +11,7 @@ import { useLLMStore } from '../store/llmStore'
 import type { ContextSelection } from '../types/api'
 import type { EstimateCostRequest } from '../types/graph'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
+import { selectGraphStructure } from '../utils/graphStructure'
 import { findPlaythroughStartNode } from '../utils/scenarioPlaythroughEngine'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { chosenInSelection, pageKey } from '../utils/sceneSearch'
@@ -48,14 +49,8 @@ export function countContextFiches(selection: ContextSelection, missing: Readonl
 
 /** Le texte et la position des répliques n'entrent pas ici : ni frappe ni glisser ne relancent. */
 export function useOpeningNodeId(): string | null {
-  const nodeIds = useGraphStore((s) => s.nodes.map((n) => `${n.id}|${n.type ?? ''}`).join(','))
-  const edgeIds = useGraphStore((s) => s.edges.map((e) => `${e.source}>${e.target}`).join(','))
-  return useMemo(() => {
-    void nodeIds
-    void edgeIds
-    const { nodes, edges } = useGraphStore.getState()
-    return findPlaythroughStartNode(nodes, edges)
-  }, [nodeIds, edgeIds])
+  const { nodes, edges } = useGraphStore(selectGraphStructure)
+  return useMemo(() => findPlaythroughStartNode(nodes, edges), [nodes, edges])
 }
 
 /** Ce qui fait le prompt d'une suite de la fiche : sa sérialisation est la clé de relance. */

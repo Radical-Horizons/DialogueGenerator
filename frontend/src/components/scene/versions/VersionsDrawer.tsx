@@ -12,11 +12,11 @@ import { NO_PROMPT_REASON, useNodePromptAvailability } from '../../../hooks/useN
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useDiscussionStore } from '../../../store/discussionStore'
+import { drawerNodeId, useDrawerStore } from '../../../store/drawerStore'
 import { restoreLineVersion, useEditJournalStore } from '../../../store/editJournalStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useLLMStore } from '../../../store/llmStore'
-import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import {
   redesignAccent,
   redesignControl,
@@ -41,7 +41,7 @@ import { drawerLinkStyle, monoCaps } from '../shell/contextDrawerStyles'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import { DrawerBody, DrawerFrame, DrawerHeader } from '../discussion/discussionParts'
 import { messageTimeLabel } from '../discussion/discussionLabels'
-import { openDiscussion, useDiscussionAccess } from '../discussion/discussionAccess'
+import { useDiscussionAccess } from '../discussion/discussionAccess'
 import { useNodeVersions, type NodeVersions } from './useNodeVersions'
 import { VERSIONS_DRAWER_ID, VERSIONS_LABELS as L } from './versionsLabels'
 
@@ -193,7 +193,7 @@ function DiscussionsSection({ nodeId }: { nodeId: string }) {
           key={discussion.id}
           type="button"
           data-testid="versions-discussion"
-          onClick={() => openDiscussion(nodeId, access, discussion.id)}
+          onClick={() => void useDiscussionStore.getState().open(nodeId, access, discussion.id)}
           style={{
             display: 'grid',
             gridTemplateColumns: 'minmax(0, 1fr) auto',
@@ -395,7 +395,7 @@ export function VersionsDrawer({ onClose, inertRootRef }: VersionsDrawerProps) {
   const promptOpen = useGraphViewStore((s) => s.promptViewerNodeId !== null)
   useModalDrawer({ panelRef, onClose, returnFocusRef, inertRootRef, active: !promptOpen })
 
-  const nodeId = useVersionsDrawerStore((s) => s.nodeId)
+  const nodeId = useDrawerStore((s) => drawerNodeId(s, 'versions'))
   const status = useEditJournalStore((s) => s.status)
   const readOnly = useSceneReadOnly()
   const versions = useNodeVersions(nodeId)

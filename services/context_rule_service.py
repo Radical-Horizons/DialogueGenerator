@@ -43,14 +43,6 @@ class ContextRuleService:
     # API publique
     # -------------------------------------------------------------------------
 
-    def list_rules(self) -> list[ContextRule]:
-        """Retourne toutes les règles triées par priorité croissante.
-
-        Returns:
-            Liste des règles triées par ``priority`` (plus petit = premier).
-        """
-        return sorted(self._load_rules(), key=lambda r: r.priority)
-
     def create_rule(self, data: CreateRuleRequest) -> ContextRule:
         """Crée et persiste une nouvelle règle.
 

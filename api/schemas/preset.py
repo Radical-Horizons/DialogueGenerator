@@ -58,20 +58,6 @@ class Preset(BaseModel):
         return v
 
 
-class PresetCreate(BaseModel):
-    """Modèle pour création de preset."""
-    name: str = Field(..., description="Nom du preset", min_length=1)
-    icon: str = Field(default="📋", description="Emoji icône")
-    configuration: PresetConfiguration = Field(..., description="Configuration")
-
-
-class PresetUpdate(BaseModel):
-    """Modèle pour mise à jour de preset (tous champs optionnels)."""
-    name: Optional[str] = Field(None, description="Nouveau nom", min_length=1)
-    icon: Optional[str] = Field(None, description="Nouvel emoji")
-    configuration: Optional[PresetConfiguration] = Field(None, description="Nouvelle configuration")
-
-
 class PresetValidationResult(BaseModel):
     """Résultat de validation des références GDD."""
     valid: bool = Field(..., description="True si toutes références valides")

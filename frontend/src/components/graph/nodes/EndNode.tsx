@@ -19,10 +19,7 @@ import {
 
 interface ValidationError {
   type: string
-  node_id?: string
   message: string
-  severity: string
-  target?: string
 }
 
 interface EndNodeData {

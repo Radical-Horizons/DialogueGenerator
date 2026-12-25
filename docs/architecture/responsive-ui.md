@@ -37,7 +37,7 @@ Le layout ne repose pas uniquement sur des media queries CSS. Deux mécanismes c
 ## Layout shell (`SceneShell`)
 
 - `useSceneBinderLayout` place le classeur selon la largeur ; `useScenePhone()` (< 768px) est la seule source de l'écran téléphone de la scène.
-- Tiroirs de 380 px, un seul à la fois ; jamais au téléphone.
+- Tiroirs de 380 px, jamais au téléphone ; classeur en tiroir sous 1024px. Un seul ouvert à la fois, classeur compris (`store/drawerStore.ts`) ; élargir la fenêtre ferme celui du classeur.
 - `useShellKeyboardFocusScroller` garde le champ ouvert au-dessus du clavier logiciel ; scroller `MainLayout`.
 - `shellSafeAreaCssVars` + `App.css` : marges `env(safe-area-inset-*)` via variables CSS (évite `env()` inline rejeté par jsdom).
 

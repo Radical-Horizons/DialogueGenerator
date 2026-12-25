@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
+import { useDrawerStore } from './drawerStore'
 import { useSceneLotStore } from './sceneLotStore'
 import { useEditJournalStore } from './editJournalStore'
 import { generatedKey, useWriteSlotStore } from './writeSlotStore'
@@ -173,6 +174,8 @@ beforeEach(async () => {
   useWriteSlotStore.getState().reset()
   await load()
   useSceneLotStore.setState({ dialogueId: SCENE })
+  useDrawerStore.getState().setAllowed('lot', true)
+  useDrawerStore.getState().closeDrawer()
 })
 
 afterEach(() => {
@@ -183,7 +186,7 @@ describe('sceneLotStore — réglage et lancement', () => {
   it("l'aperçu suit chaque réglage sans aucun appel de génération", async () => {
     vi.mocked(previewSceneLot).mockResolvedValue(PREVIEW)
     await act(async () => {
-      useSceneLotStore.getState().openDrawer()
+      useDrawerStore.getState().openDrawer({ kind: 'lot' })
     })
     await flush()
     act(() => useSceneLotStore.getState().setSettings({ skipEmpty: false }))
@@ -575,16 +578,17 @@ describe('sceneLotStore — revue en série (lot C)', () => {
 
   it('ouvrir : première À VALIDER, tiroir fermé ; fermer garde la marque des rejets', async () => {
     await poseLot()
-    useSceneLotStore.setState({ drawerOpen: true })
+    act(() => void useDrawerStore.getState().openDrawer({ kind: 'lot' }))
     act(() => useSceneLotStore.getState().openReview())
-    expect(useSceneLotStore.getState()).toMatchObject({ reviewOpen: true, drawerOpen: false, reviewCurrent: 'START|0|-' })
+    expect(useSceneLotStore.getState()).toMatchObject({ reviewOpen: true, reviewCurrent: 'START|0|-' })
+    expect(useDrawerStore.getState().open).toBeNull()
     act(() => useSceneLotStore.getState().markReviewRejected('START|0|-'))
     act(() => useSceneLotStore.getState().closeReview())
     expect(useSceneLotStore.getState().reviewOpen).toBe(false)
     expect(useSceneLotStore.getState().reviewRejected.has('START|0|-')).toBe(true)
     // Le tiroir remplace la revue.
     act(() => useSceneLotStore.getState().openReview())
-    act(() => useSceneLotStore.getState().openDrawer())
+    act(() => void useDrawerStore.getState().openDrawer({ kind: 'lot' }))
     expect(useSceneLotStore.getState().reviewOpen).toBe(false)
   })
 

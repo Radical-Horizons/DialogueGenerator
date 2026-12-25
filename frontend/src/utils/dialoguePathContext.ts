@@ -166,7 +166,6 @@ export function formatGenerationPrompt(
   pathSteps: DialoguePathStep[],
   userInstructions: string,
   culminatingChoiceText?: string,
-  playerChoiceLabel = "PJ",
 ): string {
   const lines = ["Historique du dialogue (du début jusqu'au nœud parent):"]
   if (pathSteps.length === 0) {
@@ -175,7 +174,7 @@ export function formatGenerationPrompt(
   for (const step of pathSteps) {
     lines.push(`${step.speaker}: ${step.line}`)
     if (step.playerChoiceAfter) {
-      lines.push(`${playerChoiceLabel}: ${step.playerChoiceAfter}`)
+      lines.push(`PJ: ${step.playerChoiceAfter}`)
     }
     if (step.testOutcomeAfter) {
       lines.push(`[${step.testOutcomeAfter}]`)
@@ -195,12 +194,10 @@ export function buildEnrichedGenerationPrompt(options: {
   parentLine: string
   userInstructions: string
   choiceText?: string
-  playerChoiceLabel?: string
 }): string {
-  const playerLabel = options.playerChoiceLabel ?? 'PJ'
   const pathSteps = buildAncestorPathSteps(options.nodes, options.parentNodeId)
   if (pathSteps.length > 0) {
-    return formatGenerationPrompt(pathSteps, options.userInstructions, options.choiceText, playerLabel)
+    return formatGenerationPrompt(pathSteps, options.userInstructions, options.choiceText)
   }
   if (options.choiceText !== undefined) {
     return [

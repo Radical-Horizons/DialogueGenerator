@@ -13,7 +13,7 @@ import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { useTemplateStore } from '../../store/templateStore'
-import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
+import { useDrawerStore } from '../../store/drawerStore'
 import * as documentsAPI from '../../api/documents'
 import * as graphAPI from '../../api/graph'
 import * as templatesAPI from '../../api/templates'
@@ -199,7 +199,7 @@ beforeEach(() => {
     loadedRevision: useGddRevisionStore.getState().revision,
   })
   vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-    layout: { nodes: { START: { x: 0, y: 0 } } },
+    layout: { nodesLR: { START: { x: 0, y: 0 } } },
     revision: 1,
   })
   vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 4 })
@@ -266,18 +266,17 @@ describe('entrées et droits', () => {
   })
 
   it('« Versions de la scène » en tête dès que le tiroir est permis, lecteur compris (story 10.5)', async () => {
-    useVersionsDrawerStore.setState({ drawerAllowed: true })
+    useDrawerStore.getState().setAllowed('versions', true)
     try {
       signIn('guest')
       render(<Harness />)
       await open({ can_edit: false, can_delete: false, is_owner: false })
       expect(entryLabels()).toEqual(['Versions de la scène', 'Flags du dialogue', 'Métadonnées'])
       fireEvent.click(screen.getByRole('menuitem', { name: 'Versions de la scène' }))
-      expect(useVersionsDrawerStore.getState()).toMatchObject({ scene: true, nodeId: null })
+      expect(useDrawerStore.getState().open).toEqual({ kind: 'versions', nodeId: null })
     } finally {
-      useVersionsDrawerStore.getState().setDrawerAllowed(false)
+      useDrawerStore.getState().setAllowed('versions', false)
     }
-    expect(useVersionsDrawerStore.getState().scene).toBe(false)
   })
 
   it('le menu est là, fiche repliée comme dépliée', async () => {

@@ -1,30 +1,9 @@
-"""Tests titres de faction et diagnostics sociaux FR94 (Story 9.6 Task 5)."""
+"""Tests des diagnostics sociaux FR94 (Story 9.6 Task 5)."""
 
 from services.game_systems_social_diagnostics import (
     diagnose_reputation_axis_confusion,
     validate_document_social_systems,
-    validate_faction_title_condition,
 )
-
-
-def test_faction_title_condition_accepts_one_way_flag() -> None:
-    """Une condition de titre peut référencer un flag one-way de faction."""
-    result = validate_faction_title_condition({"flagId": "Flag_faction_titre_garde"})
-
-    assert result.valid is True
-    assert result.source == "one_way_flag"
-    assert result.message is None
-
-
-def test_faction_title_condition_accepts_catalog_title() -> None:
-    """Une condition de titre peut référencer une valeur de catalogue titres."""
-    result = validate_faction_title_condition(
-        {"titleId": "garde_capitaine"},
-        catalog_title_ids={"garde_capitaine"},
-    )
-
-    assert result.valid is True
-    assert result.source == "title_catalog"
 
 
 def test_influence_respect_axes_are_reported_as_social_system_not_reputation() -> None:

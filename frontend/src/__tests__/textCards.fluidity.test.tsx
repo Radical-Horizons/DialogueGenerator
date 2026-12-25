@@ -11,7 +11,6 @@ import * as graphAPI from '../api/graph'
 import { useReactFlowHandlers } from '../hooks/useReactFlowHandlers'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { cloneJson } from '../utils/cloneJson'
 import * as journal from '../utils/graphJournal'
 import { createQuietTask, QUIET_WORK_DELAY_MS } from '../utils/quietWork'
@@ -27,7 +26,6 @@ vi.mock('../api/documents', () => ({
 
 vi.mock('../api/graph', () => ({
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 vi.mock('../utils/graphJournal', async (importOriginal) => ({
@@ -53,11 +51,10 @@ const stored = {
   'node-b': { x: 1000, y: 0 },
 }
 
-async function openDocument(scene: boolean) {
-  useUiLayoutStore.setState({ textCards: scene })
+async function openDocument() {
   vi.mocked(documentsAPI.getDocument).mockResolvedValue({ document, schemaVersion: '1.1.0', revision: 1 })
   vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-    layout: scene ? { nodes: {}, nodesLR: stored } : { nodes: stored },
+    layout: { nodes: {}, nodesLR: stored },
     revision: 1,
   })
   await useGraphStore.getState().loadDialogueByDocumentId('doc')
@@ -82,7 +79,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
-  useUiLayoutStore.setState({ textCards: false })
 })
 
 describe('cartes de la scène : glisser', () => {
@@ -90,7 +86,7 @@ describe('cartes de la scène : glisser', () => {
     renderHook(() => useReactFlowHandlers({ current: true }))
 
   it('sans début de glisser de nœud (rectangle de sélection, flèches), le store reçoit tout', async () => {
-    await openDocument(true)
+    await openDocument()
     const { result, unmount } = render()
 
     act(() => result.current.onNodesChange([move({ x: 30, y: 45 })]))
@@ -116,7 +112,7 @@ describe('cartes de la scène : glisser', () => {
   })
 
   it('garde le store du graphe intact pendant le geste et écrit tout le groupe au lâcher', async () => {
-    await openDocument(true)
+    await openDocument()
     const { result, unmount } = render()
     const nodesBefore = useGraphStore.getState().nodes
     const seqBefore = useGraphStore.getState().clientSeq
@@ -156,22 +152,11 @@ describe('cartes de la scène : glisser', () => {
     expect(nodeById('node-b').position).toEqual(stored['node-b'])
     unmount()
   })
-
-  it('drapeau éteint : chaque image du glisser écrit toujours dans le store', async () => {
-    await openDocument(false)
-    const { result, unmount } = render()
-
-    act(() => result.current.onNodeDragStart({ ctrlKey: true } as React.MouseEvent, nodeById('START')))
-    act(() => result.current.onNodesChange([move({ x: 30, y: 45 })]))
-    await vi.waitFor(() => expect(nodeById('START').position).toEqual({ x: 30, y: 45 }))
-    expect(useGraphViewStore.getState().dragPositions).toBeNull()
-    unmount()
-  })
 })
 
 describe('cartes de la scène : travaux différés à la pause', () => {
   it('enregistre tout de suite, journalise une fois par enregistrement, valide après la pause', async () => {
-    await openDocument(true)
+    await openDocument()
     vi.useFakeTimers()
     editLine('Une suite')
     editLine('Une suite tapée')
@@ -189,7 +174,7 @@ describe('cartes de la scène : travaux différés à la pause', () => {
   })
 
   it('ne valide pas si la saisie a repris ou si le graphe a été vidé entre-temps', async () => {
-    await openDocument(true)
+    await openDocument()
     vi.useFakeTimers()
     editLine('Une suite')
     await useGraphStore.getState().saveDialogue()
@@ -203,28 +188,17 @@ describe('cartes de la scène : travaux différés à la pause', () => {
     expect(graphAPI.validateGraph).not.toHaveBeenCalled()
   })
 
-  it('drapeau éteint : journal à l’enregistrement seulement et validation avec lui', async () => {
-    await openDocument(false)
-    editLine('Une suite')
-    expect(journal.writeJournalEntry).not.toHaveBeenCalled()
-    await useGraphStore.getState().saveDialogue()
-    expect(journal.writeJournalEntry).toHaveBeenCalledTimes(1)
-    expect(journal.acknowledgeJournal).toHaveBeenCalledTimes(1)
-    expect(graphAPI.validateGraph).toHaveBeenCalledTimes(1)
-  })
-
-  it('une saisie continue repousse le travail, jamais au-delà du délai maximal', () => {
+  it('une saisie continue repousse le travail jusqu’à la pause, et seul le dernier demandé est fait', () => {
     vi.useFakeTimers()
     const work = vi.fn()
-    const task = createQuietTask(1000, 3000)
+    const task = createQuietTask(1000)
     for (let i = 0; i < 4; i++) {
-      task.schedule(work)
+      task.schedule(() => work(i))
       vi.advanceTimersByTime(700)
     }
     expect(work).not.toHaveBeenCalled()
-    task.schedule(work)
-    vi.advanceTimersByTime(200)
-    expect(work).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(300)
+    expect(work.mock.calls).toEqual([[3]])
   })
 })
 

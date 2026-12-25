@@ -2,16 +2,14 @@
  * Slice UI du store graphe : état d'interface, cycles, métadonnées, dirty flag.
  */
 import type { StateCreator } from 'zustand'
-import type {
-  GraphState,
-  GraphLayoutSpacingMode,
-} from '../types/graphState'
+import type { GraphState } from '../types/graphState'
+import type { GraphLayoutSpacingMode } from '../../utils/textCardLayout'
 import { initialState } from '../types/graphState'
 import * as graphAPI from '../../api/graph'
 import { useGraphViewStore } from '../graphViewStore'
 import { nodeTargetDisplayLabel } from '../../utils/nodeTargetLabel'
 import { visibleCycleHighlightNodeIds } from '../../utils/graphValidationSummary'
-import { isTestBarId, isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
+import { isTestBarId } from '../../utils/syncDocLayout'
 import { cardIdOf } from '../../utils/textCardGraph'
 import { openSceneContext } from './sceneSlice'
 
@@ -22,16 +20,11 @@ const LORE_VALIDATION_TYPES = new Set<string>([
   'lore_potential_ambiguity',
 ])
 
-/**
- * Nœuds que la vue montre : les cartes de la scène n'ont pas de barre de test (story 20.8), elles
- * ne s'y sélectionnent, ne s'y cherchent et ne s'y comptent pas.
- */
-const shownNodes = (state: GraphState) =>
-  isTextCardsWorkingLayout(state.layout) ? state.nodes.filter((node) => !isTestBarId(node.id)) : state.nodes
+/** Nœuds que la vue montre : une barre de test ne s'y sélectionne, ne s'y cherche ni ne s'y compte. */
+const shownNodes = (state: GraphState) => state.nodes.filter((node) => !isTestBarId(node.id))
 
-/** Nœud à sélectionner : sur les cartes, une barre de test renvoie à la carte de sa réponse. */
-const selectableId = (state: GraphState, nodeId: string) =>
-  isTextCardsWorkingLayout(state.layout) ? cardIdOf(nodeId, state.nodes) : nodeId
+/** Nœud à sélectionner : une barre de test renvoie à la carte de sa réponse. */
+const selectableId = (state: GraphState, nodeId: string) => cardIdOf(nodeId, state.nodes)
 
 export type UISlice = Pick<
   GraphState,
@@ -113,14 +106,10 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
     }))
   },
 
-  validateLoreExplicit: async (contextSelections) => {
+  validateLoreExplicit: async () => {
     // Même contexte que la génération : celui de la fiche de scène, pas le panneau global.
     const scene = openSceneContext(get())
-    const selections =
-      contextSelections && typeof contextSelections === 'object'
-        ? contextSelections
-        : (scene.contextSelections as unknown as Record<string, unknown>)
-    set({ loreExplicitValidationLoading: true, loreExplicitValidationSummary: null })
+    set({ loreExplicitValidationSummary: null })
     try {
       const state = get()
       const response = await graphAPI.validateLoreExplicit({
@@ -138,7 +127,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
           label: e.label,
           data: e.data,
         })),
-        context_selections: selections,
+        context_selections: scene.contextSelections as unknown as Record<string, unknown>,
         scene_instruction: scene.brief,
         gdd_lore_facts: [],
       })
@@ -157,14 +146,10 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
           get().intentionalCycles
         ),
         loreExplicitValidationSummary: response.summary_explicit_only,
-        loreExplicitValidationLoading: false,
       })
     } catch (error) {
       console.error('Erreur lors de la validation lore explicite:', error)
-      set({
-        loreExplicitValidationLoading: false,
-        loreExplicitValidationSummary: null,
-      })
+      set({ loreExplicitValidationSummary: null })
       throw error
     }
   },

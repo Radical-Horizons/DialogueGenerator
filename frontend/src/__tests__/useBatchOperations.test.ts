@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useBatchOperations } from '../hooks/useBatchOperations'
 import { useGraphStore } from '../store/graphStore'
-import { toastManager, UNDO_TOAST_MS } from '../components/shared/Toast'
+import { toastManager, UNDO_TOAST_MS } from '../store/toastStore'
 
 const toastMock = vi.fn()
 

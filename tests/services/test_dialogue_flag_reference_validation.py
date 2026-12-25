@@ -83,6 +83,5 @@ def test_summary_ok_counts():
     doc = _minimal_doc(declared=["VF_A"], ref_in_visibility="VF_A")
     result = analyze_dialogue_flag_references(doc, catalog_flag_ids=frozenset({"VF_A"}))
     assert result.error_count == 0
-    assert result.used_flag_count == 1
     assert "0 erreur" in result.summary.lower()
     assert "1" in result.summary  # flags utilisés

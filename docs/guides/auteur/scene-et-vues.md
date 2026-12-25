@@ -98,6 +98,6 @@ CTRL+\ ou **Focus** dans la barre du Script : classeur, fiche et fil masqués. �
 
 ## Invité et lecture seule
 
-Sans compte : lecture, vue Jouer, comparaison, export et aide. Écriture, génération et questions à l'IA réservées aux comptes (**Connexion**, en haut à droite).
+Sans compte : lecture, vue Jouer, comparaison, export et aide. Écriture, génération et questions à l'IA réservées aux comptes (**Connexion** en haut à droite, ou **Se connecter pour écrire** dans une scène).
 
 Visibilité des scènes : un invité lit toutes les scènes. Un compte voit les siennes et celles partagées avec lui.

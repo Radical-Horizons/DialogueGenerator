@@ -3,7 +3,7 @@
  * liste blanche (`docs/guides/auteur/`), recherche locale dans `?q=`, retour à l'écran quitté gardé
  * dans l'historique. Une seule requête, les guides entiers. Ouverte à l'invité.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { listHelpGuides, type HelpGuide } from '../../api/help'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
@@ -15,6 +15,7 @@ import { useAskStore } from '../../store/askStore'
 import { useAuthStore } from '../../store/authStore'
 import { selectIsGuest } from '../../store/authSelectors'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
+import { useDrawerStore } from '../../store/drawerStore'
 import { redesignDisclosureArrow, redesignFont, redesignText } from '../../theme/redesignTokens'
 import {
   HELP_DEFAULT_GUIDE,
@@ -29,9 +30,8 @@ import {
 import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { AppPageShell } from '../layout/AppPageShell'
 import { profilesHref } from '../profiles/profilesModel'
-import { openAsk } from '../scene/discussion/openAsk'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
-import { settingsHref } from '../settings/settingsModel'
+import { settingsHref } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
 import { HelpGuideArticle, HelpSummary } from './HelpGuideArticle'
 import { HelpGuideList, HelpGuidesColumn, HelpReturnLink } from './HelpGuidesColumn'
@@ -54,7 +54,7 @@ export function HelpPage() {
   const { stacked, compact } = useAppPageSize()
   const summaryRail = useMediaQuery(HELP_SUMMARY_RAIL_QUERY)
   const isGuest = useAuthStore(selectIsGuest)
-  const askAllowed = useAskStore((s) => s.drawerAllowed)
+  const askAllowed = useDrawerStore((s) => s.allowed.ask)
   const { canCreate, createNewScene } = useNewScene()
 
   const guideId = searchParams.get(HELP_GUIDE_PARAM) || HELP_DEFAULT_GUIDE
@@ -113,6 +113,23 @@ export function HelpPage() {
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const shownGuide = searching ? null : guide
+  // Guides et résultats défilent dans la même zone : un nouveau contenu part du haut, « précédent »
+  // rend la position quittée, une lettre tapée sous un guide n'y change rien.
+  const positions = useRef(new Map<string, number>())
+  const shownContent = searching ? `q:${query}` : (guide?.id ?? '')
+  const lastContent = useRef('')
+  useLayoutEffect(() => {
+    const box = stacked ? document.scrollingElement : scrollRef.current
+    if (!box || !shownContent) return
+    const changed = lastContent.current !== shownContent
+    lastContent.current = shownContent
+    if (changed && !anchor) box.scrollTop = navigationType === 'POP' ? (positions.current.get(location.key) ?? 0) : 0
+    const source: Element | Window = stacked ? window : box
+    const remember = () => void positions.current.set(location.key, box.scrollTop)
+    remember()
+    source.addEventListener('scroll', remember, { passive: true })
+    return () => source.removeEventListener('scroll', remember)
+  }, [shownContent, anchor, location.key, navigationType, stacked])
   const sectionIds = useMemo(() => (shownGuide ? summarySections(shownGuide).map((section) => section.id) : []), [shownGuide])
   const readingId = useReadingSection({
     scrollRef: stacked ? null : scrollRef,
@@ -120,14 +137,6 @@ export function HelpPage() {
     anchor: shownGuide ? anchor : '',
     navigationKey: location.key,
   })
-  const shownGuideId = shownGuide?.id
-  useEffect(() => {
-    if (!shownGuideId || anchor || navigationType === 'POP') return
-    const box = scrollRef.current && !stacked ? scrollRef.current : document.scrollingElement
-    if (box) box.scrollTop = 0
-    // Seul un changement de guide remonte en haut.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownGuideId])
 
   const [open, setOpen] = useState<'guides' | 'summary' | null>(null)
   // Un guide ou une section choisis replient les listes ; une réponse de l'IA qui y mène s'efface.
@@ -136,7 +145,7 @@ export function HelpPage() {
     if (firstKey.current === location.key) return
     firstKey.current = location.key
     setOpen(null)
-    if (useAskStore.getState().isOpen) useAskStore.getState().close()
+    useDrawerStore.getState().closeDrawer('ask')
   }, [location.key])
 
   useKeyboardShortcuts(
@@ -158,7 +167,7 @@ export function HelpPage() {
     return list
   }, [canCreate, createNewScene, navigate, isGuest])
 
-  const askAI = !isGuest && askAllowed ? () => openAsk({ mode: 'ui', text: query.trim(), screen: 'aide' }, 'writer') : undefined
+  const askAI = !isGuest && askAllowed ? () => useAskStore.getState().open({ mode: 'ui', text: query.trim(), screen: 'aide' }, 'writer') : undefined
   const currentId = searching ? null : guideId
   const summary = (layout: 'rail' | 'list') =>
     guide && (

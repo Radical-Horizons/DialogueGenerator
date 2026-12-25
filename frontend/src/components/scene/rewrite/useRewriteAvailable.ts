@@ -1,5 +1,5 @@
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
-import { SCENE_TABLET_QUERY } from '../shell/useSceneBinderLayout'
+import { SCENE_TABLET_QUERY } from '../../../hooks/useSceneBinderLayout'
 
 /**
  * Réécrire une sélection (story 20.13) : jamais en lecture seule (invité, droit absent) ni au

@@ -9,7 +9,7 @@ import { act, fireEvent, render, cleanup, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
-import { GENERAL_SHORTCUTS, isSingleCharacterShortcut } from '../components/shared/generalShortcuts'
+import { GENERAL_SHORTCUTS } from '../utils/generalShortcuts'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { PlayView } from '../components/scene/play/PlayView'
 import { SceneLotReview } from '../components/scene/lot/SceneLotReview'
@@ -87,6 +87,10 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
+
+/** Touches sans CTRL / ALT / MAJ : celles qui ne doivent jamais partir d'un champ de saisie. */
+const NAMED_FIELD_KEYS = new Set(['tab', 'enter', 'space', 'escape', 'delete', 'backspace'])
+const isSingleCharacterShortcut = (key: string) => !key.includes('+') && !NAMED_FIELD_KEYS.has(key)
 
 // ---------------------------------------------------------------------------------------------
 // Frappe

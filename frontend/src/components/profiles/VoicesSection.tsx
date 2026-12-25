@@ -22,7 +22,7 @@ import {
   redesignState,
   redesignText,
 } from '../../theme/redesignTokens'
-import type { SettingsSaveState } from '../settings/settingsModel'
+import type { SettingsSaveState } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
 import { VoiceEditor } from './VoiceEditor'
 import { duplicatedVoiceName, groupVoices, type VoiceSelection } from './profilesModel'

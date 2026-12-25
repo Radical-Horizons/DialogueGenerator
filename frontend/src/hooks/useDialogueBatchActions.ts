@@ -16,7 +16,7 @@ import {
   saveDownloadExportOptions,
   type DownloadExportOptions,
 } from '../utils/downloadExportOptions'
-import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
+import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
 import { downloadAllExportedFiles, downloadPersistedUnityDialogue } from '../utils/unityExportDownload'
 import { toDocumentId, useBatchUnityExport, type UseBatchUnityExportResult } from './useBatchUnityExport'
 import { useBatchDialogueValidation, type UseBatchDialogueValidationResult } from './useBatchDialogueValidation'
@@ -215,7 +215,7 @@ export function useDialogueBatchActions({
   const { validateDocument } = docSchemaValidation
   const validateDocumentSchema = useCallback(
     (dialogue: UnityDialogueMetadata) => {
-      void validateDocument(toDocumentId(dialogue.filename), getDialogueDisplayTitle(dialogue))
+      void validateDocument(toDocumentId(dialogue.filename))
     },
     [validateDocument],
   )

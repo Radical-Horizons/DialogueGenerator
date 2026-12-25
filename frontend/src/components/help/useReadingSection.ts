@@ -33,6 +33,18 @@ export function useReadingSection({ scrollRef, sectionIds, anchor, navigationKey
   )
   const idsKey = sectionIds.join('|')
 
+  const measure = useCallback(() => {
+    const ids = idsKey ? idsKey.split('|') : []
+    const box = scroller()
+    if (!box || box.scrollTop <= 0) return ids[0] ?? null
+    const edge = scrollRef?.current ? box.getBoundingClientRect().top : 0
+    const tops = ids.flatMap((id) => {
+      const element = document.getElementById(id)
+      return element ? [{ id, top: element.getBoundingClientRect().top - edge }] : []
+    })
+    return readingSectionAt(tops, box.scrollTop + box.clientHeight >= box.scrollHeight - 2)
+  }, [idsKey, scroller, scrollRef])
+
   useEffect(() => {
     const ids = idsKey ? idsKey.split('|') : []
     const target = anchor ? document.getElementById(anchor) : null
@@ -40,31 +52,25 @@ export function useReadingSection({ scrollRef, sectionIds, anchor, navigationKey
       target.scrollIntoView?.({ block: 'start' })
       target.focus?.({ preventScroll: true })
       landedAtRef.current = scroller()?.scrollTop ?? null
-      setReadingId(ids.includes(anchor) ? anchor : (ids[0] ?? null))
+      // L'introduction n'est pas au sommaire : rien n'y est marqué tant qu'elle est visée.
+      setReadingId(ids.includes(anchor) ? anchor : null)
     } else {
       landedAtRef.current = null
-      setReadingId(ids[0] ?? null)
+      setReadingId(measure())
     }
-  }, [anchor, navigationKey, idsKey, scroller])
+  }, [anchor, navigationKey, idsKey, scroller, measure])
 
   useEffect(() => {
-    const ids = idsKey ? idsKey.split('|') : []
     const source: HTMLElement | Window = scrollRef?.current ?? window
     const onScroll = () => {
       const box = scroller()
       if (!box || (landedAtRef.current !== null && Math.abs(box.scrollTop - landedAtRef.current) < 1)) return
       landedAtRef.current = null
-      const edge = scrollRef?.current ? box.getBoundingClientRect().top : 0
-      const tops = ids.flatMap((id) => {
-        const element = document.getElementById(id)
-        return element ? [{ id, top: element.getBoundingClientRect().top - edge }] : []
-      })
-      const atBottom = box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 2
-      setReadingId(readingSectionAt(tops, atBottom))
+      setReadingId(measure())
     }
     source.addEventListener('scroll', onScroll, { passive: true })
     return () => source.removeEventListener('scroll', onScroll)
-  }, [scrollRef, scroller, idsKey])
+  }, [scrollRef, scroller, measure])
 
   return readingId
 }

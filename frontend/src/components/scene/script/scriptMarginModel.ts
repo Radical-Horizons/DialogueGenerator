@@ -4,7 +4,8 @@
  */
 import { redesignSpeaker, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { entityInitials } from '../../../utils/entityInitials'
-import { speakerKey, type SceneSheet } from '../../../utils/sceneSheet'
+import { speakerKey } from '../../../utils/sceneDramatis'
+import type { SceneSheet } from '../../../utils/sceneSheet'
 
 export const SCRIPT_MARGIN_WIDTH = 44
 export const SCRIPT_MARGIN_GAP = 20

@@ -3,9 +3,9 @@
  * génération (fiche de scène, Réglages, modèle de session, réponse et issue visées), consigne
  * comprise, relancée 400 ms après la dernière frappe (`useEstimation`).
  */
-import { useMemo } from 'react'
-import { useEstimation } from '../../../hooks/useEstimation'
-import { useSceneGeneration } from '../../../hooks/useSceneSheet'
+import { useEffect, useMemo } from 'react'
+import { useEstimation, useEstimationRunner } from '../../../hooks/useEstimation'
+import { selectContentNodes, useSceneGeneration } from '../../../hooks/useSceneSheet'
 import { useGraphStore } from '../../../store/graphStore'
 import { generateNodeParentContent, reopenTarget } from '../../../store/slices/generationSlice'
 import { useLLMStore } from '../../../store/llmStore'
@@ -22,6 +22,9 @@ import { OPENING_DEFAULT_INSTRUCTION } from '../../../store/writeSlotStore'
 /**
  * `reopenNodeId` : estimation d'une variante (story 20.11 lot C), la réponse qui mène à cette
  * réplique remise ouverte, comme la requête facturée.
+ *
+ * Le dialogue entier part dans la requête, donc chaque frappe la change : elle se lit dans le store à
+ * l'échéance, sans que la frappe redessine l'emplacement.
  */
 export function useWriteSlotEstimate(
   target: WriteSlotTarget,
@@ -29,49 +32,58 @@ export function useWriteSlotEstimate(
   enabled: boolean,
   reopenNodeId: string | null = null,
 ) {
-  const nodes = useGraphStore((state) => state.nodes)
-  const layout = useGraphStore((state) => state.layout)
+  const { result, budgetExceeded, schedule, cancel } = useEstimationRunner()
   const sceneGeneration = useSceneGeneration(target.parentNodeId)
   const sceneSettings = useSceneGenerationSettingsStore((state) => state.settings)
   const model = useLLMStore((state) => state.model)
   const reasoningEffort = useLLMStore((state) => state.reasoningEffort)
   const { parentNodeId, choiceIndex, outcome } = target
 
-  const request = useMemo<EstimateCostRequest | null>(() => {
-    if (!enabled) return null
-    const parent = nodes.find((node) => node.id === parentNodeId)
-    if (!parent) return null
-    return {
-      parent_node_id: parentNodeId,
-      parent_node_content: reopenNodeId
-        ? reopenTarget(generateNodeParentContent({ nodes, layout }, parent), reopenNodeId)
-        : generateNodeParentContent({ nodes, layout }, parent),
-      user_instructions: composeSceneInstructions(
-        sceneGeneration.brief,
-        instructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION,
-      ),
-      context_selections: sceneGeneration.contextSelections as unknown as Record<string, unknown>,
-      llm_model_identifier: model,
-      target_choice_index: choiceIndex ?? undefined,
-      ...(outcome ? { target_outcome: outcome } : {}),
-      generate_all_choices: false,
-      dialogue_nodes: serializeDialogueNodesForApi(reopenNodeId ? nodes.filter((node) => node.id !== reopenNodeId) : nodes),
-      npc_speaker_id: sceneGeneration.npcSpeakerId,
-      player_character_id: sceneGeneration.playerCharacterId,
-      narrative_tags: sceneGeneration.narrativeTags,
-      author_profile: sceneGeneration.authorProfile,
-      // Mêmes réglages que la requête facturée (`buildGenerateNodeRequest`), lus dans leurs stores.
-      ...currentGraphGenerationSettings(sceneGeneration.maxContextTokens, model),
+  useEffect(() => {
+    if (!enabled) {
+      cancel()
+      return
     }
+    const buildRequest = (): EstimateCostRequest | null => {
+      const { nodes } = useGraphStore.getState()
+      const parent = nodes.find((node) => node.id === parentNodeId)
+      if (!parent) return null
+      return {
+        parent_node_id: parentNodeId,
+        parent_node_content: reopenNodeId
+          ? reopenTarget(generateNodeParentContent({ nodes }, parent), reopenNodeId)
+          : generateNodeParentContent({ nodes }, parent),
+        user_instructions: composeSceneInstructions(
+          sceneGeneration.brief,
+          instructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION,
+        ),
+        context_selections: sceneGeneration.contextSelections as unknown as Record<string, unknown>,
+        llm_model_identifier: model,
+        target_choice_index: choiceIndex ?? undefined,
+        ...(outcome ? { target_outcome: outcome } : {}),
+        generate_all_choices: false,
+        dialogue_nodes: serializeDialogueNodesForApi(reopenNodeId ? nodes.filter((node) => node.id !== reopenNodeId) : nodes),
+        npc_speaker_id: sceneGeneration.npcSpeakerId,
+        player_character_id: sceneGeneration.playerCharacterId,
+        narrative_tags: sceneGeneration.narrativeTags,
+        author_profile: sceneGeneration.authorProfile,
+        // Mêmes réglages que la requête facturée (`buildGenerateNodeRequest`), lus dans leurs stores.
+        ...currentGraphGenerationSettings(sceneGeneration.maxContextTokens, model),
+      }
+    }
+    const estimate = () => schedule(() => ({ type: 'graph', request: buildRequest() }))
+    estimate()
+    let content = selectContentNodes(useGraphStore.getState())
+    return useGraphStore.subscribe((state) => {
+      const next = selectContentNodes(state)
+      if (next === content) return
+      content = next
+      estimate()
+    })
     // `reasoningEffort` et `sceneSettings` ne servent qu'à relire les Réglages quand ils changent.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, nodes, layout, parentNodeId, choiceIndex, outcome, instructions, sceneGeneration, model, reasoningEffort, sceneSettings, reopenNodeId])
+  }, [enabled, parentNodeId, choiceIndex, outcome, instructions, sceneGeneration, model, reasoningEffort, sceneSettings, reopenNodeId, schedule, cancel])
 
-  // Une carte déplacée change `nodes` sans changer la requête : même identité, pas de nouvelle estimation.
-  const json = request ? JSON.stringify(request) : null
-  const stableRequest = useMemo<EstimateCostRequest | null>(() => (json ? (JSON.parse(json) as EstimateCostRequest) : null), [json])
-
-  return useEstimation({ type: 'graph', request: stableRequest })
+  return { result, budgetExceeded }
 }
 
 /**

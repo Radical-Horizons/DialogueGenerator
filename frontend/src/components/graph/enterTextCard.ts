@@ -7,7 +7,6 @@
  */
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { estimateTextCardHeight, textCardWidth } from '../../utils/textCardLayout'
 import { ZOOM_TIER_WRITE_MIN } from '../../utils/zoomTiers'
 
@@ -126,14 +125,4 @@ export function enterTextCard(nodeId: string, edit: boolean): void {
   if (!edit) return
   bringCardToWriteTier(nodeId)
   useGraphViewStore.getState().requestNodeEdit(nodeId)
-}
-
-/**
- * Carte créée à la main : en scène, on y entre ; faux hors scène (section Graphe de `/`), où
- * l'appelant garde son comportement.
- */
-export function enterCreatedTextCard(nodeId: string): boolean {
-  if (!useUiLayoutStore.getState().textCards) return false
-  enterTextCard(nodeId, true)
-  return true
 }

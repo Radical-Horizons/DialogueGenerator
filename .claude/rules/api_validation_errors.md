@@ -8,10 +8,10 @@ paths:
 ---
 # Validation API explicite
 
-- Les plafonds Pydantic (`Field(ge/le)`) doivent rester **≥ toute valeur que le frontend peut envoyer** pour ce champ, ou le frontend doit normaliser **avant** l'appel (voir `generationConfigNormalization.ts`).
-- Garder alignés : `constants.py` `Defaults`, `api/schemas/dialogue.py`, `frontend/src/constants.ts` (`API_MAX_COMPLETION_TOKENS`).
+- Les plafonds Pydantic (`Field(ge/le)`) doivent rester **≥ toute valeur que le frontend peut envoyer** pour ce champ, ou le frontend doit normaliser **avant** l'appel (voir `utils/sceneGenerationSettings.ts`).
+- Garder alignés : `constants.py` `Defaults`, `api/schemas/dialogue.py`, `api/schemas/graph_generation_settings.py`, `frontend/src/utils/sceneGenerationSettings.ts` (`MAX_COMPLETION_TOKENS`, `MAX_CHOICES_CAP`).
 - Les handlers FastAPI (`api/main.py` `validation_exception_handler`) renvoient déjà `error.details` par champ : le frontend doit les afficher en prod (`getErrorMessage`), pas seulement en dev.
-- Pour les paramètres simples du panneau génération : proposer une normalisation automatique (`detectGenerationConfigFixes` + bouton « Corriger ») plutôt qu'un échec silencieux.
+- Un nombre hors bornes dans Réglages › Modèles et budget : la raison s'écrit sous le champ et la valeur n'est pas enregistrée (`SceneGenerationSettings`), jamais un échec silencieux à la génération.
 
 ## Save dialogue Unity (PUT /documents) → réplique en faute
 

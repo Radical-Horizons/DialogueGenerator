@@ -1,12 +1,12 @@
 /**
  * Écran 2e : trait des liens dérivé dans GraphCanvas depuis l'état du store.
  * Choix et suites neutres (1,5 px), issues de test dans leur couleur, et chemin
- * sortant du nœud sélectionné en accent — qui revient au neutre à la désélection.
+ * sortant de la carte sélectionnée en accent, qui revient au neutre à la désélection.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
 import { act, render } from '@testing-library/react'
-import type { Edge } from 'reactflow'
+import { ReactFlowProvider, type Edge } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { useGraphStore } from '../store/graphStore'
 import {
@@ -20,20 +20,15 @@ type ReactFlowProps = Record<string, unknown>
 
 let capturedReactFlowProps: ReactFlowProps | null = null
 
-vi.mock('reactflow', () => ({
+const renderCanvas = () =>
+  render(React.createElement(ReactFlowProvider, null, React.createElement(GraphCanvas)))
+
+vi.mock('reactflow', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('reactflow')>()),
   default: (props: ReactFlowProps) => {
     capturedReactFlowProps = props
     return React.createElement('div', { 'data-testid': 'mock-reactflow' })
   },
-  Background: () => null,
-  Controls: () => null,
-  MiniMap: () => null,
-  ReactFlowProvider: ({ children }: { children: React.ReactNode }) =>
-    React.createElement(React.Fragment, null, children),
-  useReactFlow: () => ({
-    fitView: vi.fn(),
-    getNode: vi.fn(),
-  }),
 }))
 
 vi.mock('../api/graph', () => ({
@@ -41,7 +36,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 const TEST_NODE_ID = 'test-node-p-choice-1'
@@ -57,7 +51,13 @@ function seedGraph() {
           id: 'p',
           choices: [
             { text: 'A', choiceId: 'a', targetNode: 'c' },
-            { text: 'B', choiceId: 'b', test: 'Raison+Diplomatie:8' },
+            {
+              text: 'B',
+              choiceId: 'b',
+              test: 'Raison+Diplomatie:8',
+              testSuccessNode: 's',
+              testFailureNode: 'f',
+            },
           ],
         },
       },
@@ -138,9 +138,9 @@ describe('GraphCanvas — trait des liens (écran 2e)', () => {
   })
 
   it('choix et suites : un seul trait neutre à 1,5 px', () => {
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
-    for (const id of ['e:p:choice:a', 'e:p:choice:b:test', 'c-next-n']) {
+    for (const id of ['e:p:choice:a', 'c-next-n']) {
       const edge = renderedEdges().find((e) => e.id === id)
       expect(edge?.style).toMatchObject({
         stroke: EDGE_NEUTRAL_COLOR,
@@ -152,13 +152,12 @@ describe('GraphCanvas — trait des liens (écran 2e)', () => {
   })
 
   it('sélection d’un nœud : ses liens sortants passent à l’accent, la désélection rend le neutre', async () => {
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     await act(async () => {
       useGraphStore.getState().setSelectedNode('p')
     })
     expect(strokeOf('e:p:choice:a')).toBe(redesignAccent.base)
-    expect(strokeOf('e:p:choice:b:test')).toBe(redesignAccent.base)
     expect(strokeOf('c-next-n')).toBe(EDGE_NEUTRAL_COLOR)
 
     await act(async () => {
@@ -170,25 +169,25 @@ describe('GraphCanvas — trait des liens (écran 2e)', () => {
     await act(async () => {
       useGraphStore.getState().clearSelection()
     })
-    for (const id of ['e:p:choice:a', 'e:p:choice:b:test', 'c-next-n']) {
+    for (const id of ['e:p:choice:a', 'c-next-n']) {
       expect(strokeOf(id)).toBe(EDGE_NEUTRAL_COLOR)
     }
   })
 
-  it('issues de test : gardent leur couleur, TestNode sélectionné ou non', async () => {
-    render(React.createElement(GraphCanvas))
+  it('issues de test : gardent leur couleur, carte de la réponse sélectionnée ou non', async () => {
+    renderCanvas()
     expect(strokeOf(`${TEST_NODE_ID}-success-s`)).toBe(SUCCESS_COLOR)
     expect(strokeOf(`${TEST_NODE_ID}-failure-f`)).toBe(FAILURE_COLOR)
 
     await act(async () => {
-      useGraphStore.getState().setSelectedNode(TEST_NODE_ID)
+      useGraphStore.getState().setSelectedNode('p')
     })
     expect(strokeOf(`${TEST_NODE_ID}-success-s`)).toBe(SUCCESS_COLOR)
     expect(strokeOf(`${TEST_NODE_ID}-failure-f`)).toBe(FAILURE_COLOR)
   })
 
   it('handles d’entrée : couleur au repos, indépendante de la sélection du parent', async () => {
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
     await act(async () => {
       useGraphStore.getState().setSelectedNode('p')
     })

@@ -1,6 +1,6 @@
 /**
  * Inventaire (story 20.27 lot C) : toute requête de génération du graphe (suite, test, lot,
- * régénération, estimation) prend ses réglages — règles du jeu, prompt système, nombre de
+ * estimation) prend ses réglages — règles du jeu, prompt système, nombre de
  * réponses, longueur maximale — dans `graphGenerationSettings`, qui lit Réglages › Modèles et
  * budget. Aucun fichier du graphe ne fige un mode de réponses.
  */
@@ -24,7 +24,7 @@ const GRAPH_REQUEST_FILES = [
 const LOT_REQUEST_USERS = ['hooks/useBatchGenerateFromNodes.ts', 'store/sceneLotStore.ts']
 
 /** Une requête du graphe : contenu du parent, job de lot ou appel direct de l'API du graphe. */
-const GRAPH_REQUEST = /\bparent_node_content:|\bstartBatchGenerateFromNodesJob\(|\bgraphAPI\.(generateNode|regenerateNode)\(/
+const GRAPH_REQUEST = /\bparent_node_content:|\bstartBatchGenerateFromNodesJob\(|\bgraphAPI\.generateNode\(/
 const SHARED_SETTINGS = /\b(currentGraphGenerationSettings|graphGenerationSettings)\(/
 const FROZEN_CHOICES_MODE = /choices_mode:\s*['"](capped|free)['"]/
 /** Hors balayage : clients d'API et types, qui décrivent la requête sans la remplir. */

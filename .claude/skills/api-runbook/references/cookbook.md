@@ -57,7 +57,7 @@ Adapter le corps selon [`api/schemas/dialogue.py`](../../../api/schemas/dialogue
 pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/context/precomputed-entity-tokens -BodyJson '{ ... }'
 ```
 
-Voir `POST /api/v1/context/precomputed-entity-tokens` dans [`api/routers/context.py`](../../../api/routers/context.py).
+Voir `POST /api/v1/context/precomputed-entity-tokens` dans [`api/routers/context_build.py`](../../../../api/routers/context_build.py).
 
 ### Lister / détail personnage
 
@@ -121,7 +121,6 @@ npm run api:invoke -- -Method POST -Path /api/v1/unity-dialogues/graph/expand-tr
 | Tâche | Chemin |
 |-------|--------|
 | Estimer tokens prompt dialogue | `POST /api/v1/dialogues/estimate-tokens` |
-| Générer variantes | `POST /api/v1/dialogues/generate/variants` |
 | Usage LLM | `GET /api/v1/llm-usage/...` |
 | Budget coûts | `GET /api/v1/costs/budget` |
 

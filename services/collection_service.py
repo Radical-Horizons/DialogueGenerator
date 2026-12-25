@@ -200,15 +200,3 @@ class CollectionService:
         self._ensure_documents_exist(unique_ids)
         self._collections.add_documents(collection_id, unique_ids)
         return self.get(collection_id, current_user)
-
-    def remove_dialogues(
-        self,
-        collection_id: str,
-        current_user: Mapping[str, object],
-        document_ids: list[str],
-    ) -> CollectionView:
-        """Retire des dialogues d'une collection possédée."""
-        self._require_owned(collection_id, current_user)
-        unique_ids = list(dict.fromkeys(document_ids))
-        self._collections.remove_documents(collection_id, unique_ids)
-        return self.get(collection_id, current_user)

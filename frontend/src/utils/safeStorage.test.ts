@@ -87,7 +87,6 @@ describe('modules lus à l’ouverture de l’app, stockage refusé', () => {
     const { useLLMStore } = await import('../store/llmStore')
     expect(useLLMStore.getState().model).toBe('gpt-6.1-terra')
     useLLMStore.getState().setModel('gpt-6-luna')
-    useLLMStore.getState().setProvider('openai')
     expect(useLLMStore.getState().model).toBe('gpt-6-luna')
   })
 })

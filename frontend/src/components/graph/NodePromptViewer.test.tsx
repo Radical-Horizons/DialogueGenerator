@@ -7,7 +7,6 @@ import { NodePromptViewer } from './NodePromptViewer'
 import { getNodePrompt } from '../../api/graph'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { useAuthStore } from '../../store/authStore'
 
 vi.mock('../../api/graph', async (importOriginal) => ({
@@ -50,7 +49,6 @@ describe('NodePromptViewer', () => {
 
   it('par-dessus le graphe : ni SUPPR, ni RETOUR ARRIÈRE, ni raccourci n’atteignent la carte sélectionnée', async () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
-    useUiLayoutStore.setState({ textCards: true })
     useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
     const onWindowKey = vi.fn()
     const present = () => useGraphStore.getState().nodes.some((n) => n.id === 'START')
@@ -80,7 +78,6 @@ describe('NodePromptViewer', () => {
       expect(present()).toBe(false)
     } finally {
       window.removeEventListener('keydown', onWindowKey)
-      useUiLayoutStore.setState({ textCards: false })
       useAuthStore.setState({ user: null })
       vi.unstubAllGlobals()
     }

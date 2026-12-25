@@ -38,6 +38,7 @@ import {
   pollErrorMessage,
   TRANSIENT_POLL_DELAY_MS,
 } from './batchJobPolling'
+import { useDrawerStore } from './drawerStore'
 import { useGraphStore } from './graphStore'
 import { useReceivedTextsStore, type UnplacedReason } from './receivedTexts'
 import { busySlotRefs, registerLotSlotGuard, useWriteSlotStore, type SlotIdentity } from './writeSlotStore'
@@ -53,7 +54,7 @@ import {
   scopeAvailable,
   type LotAnchor,
   type LotSettings,
-} from '../components/scene/lot/sceneLotModel'
+} from '../utils/sceneLotModel'
 
 const POLL_INTERVAL_MS = 800
 
@@ -71,7 +72,6 @@ export interface LotLaunchError {
 interface SceneLotState {
   /** Dialogue de la scène ouverte, celui que suit le store. */
   dialogueId: string | null
-  drawerOpen: boolean
   settings: LotSettings
   anchor: LotAnchor | null
   preview: SceneLotPreviewResponse | null
@@ -93,9 +93,6 @@ interface SceneLotState {
   /** Emplacements rejetés pendant cette session (leur nœud est parti) : lignes REJETÉE. */
   reviewRejected: Set<string>
 
-  openDrawer: () => void
-  closeDrawer: () => void
-  toggleDrawer: () => void
   setSettings: (patch: Partial<LotSettings>) => void
   setAnchor: (anchor: LotAnchor | null) => void
   setMarksVisible: (visible: boolean) => void
@@ -106,7 +103,7 @@ interface SceneLotState {
   abandon: () => Promise<void>
   /** `guest` : les lots sont réservés aux comptes, rien n'est demandé au serveur (403). */
   resumeForDialogue: (dialogueId: string, options?: { readOnly?: boolean; guest?: boolean }) => Promise<void>
-  /** Ouvre la revue sur la première réplique À VALIDER ; ferme le tiroir. */
+  /** Ouvre la revue sur la première réplique À VALIDER ; ferme le tiroir ouvert. */
   openReview: () => void
   closeReview: () => void
   setReviewCurrent: (slotKey: string | null) => void
@@ -179,6 +176,8 @@ function errorCode(error: unknown): { status?: number; code?: string; jobId?: st
     message: response?.data?.error?.message,
   }
 }
+
+const isLotDrawerOpen = (): boolean => useDrawerStore.getState().open?.kind === 'lot'
 
 function isActive(job: SceneLotJob | null): boolean {
   return lotPhase(job) === 'running'
@@ -405,7 +404,6 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
 
   return {
     dialogueId: null,
-    drawerOpen: false,
     settings: DEFAULT_LOT_SETTINGS,
     anchor: null,
     preview: null,
@@ -419,14 +417,6 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
     readOnly: false,
     ...EMPTY_REVIEW,
 
-    openDrawer: () => {
-      // Un seul des deux à la fois : le tiroir remplace la revue (board `Lot`).
-      set({ drawerOpen: true, launchError: null, reviewOpen: false })
-      if (lotPhase(get().job) === 'setup') void get().refreshPreview()
-    },
-    closeDrawer: () => set({ drawerOpen: false }),
-    toggleDrawer: () => (get().drawerOpen ? get().closeDrawer() : get().openDrawer()),
-
     setSettings: (patch) => {
       const next = { ...get().settings, ...patch }
       if (!depthApplies(next.scope) && patch.depthOn === undefined && patch.scope !== undefined) next.depthOn = false
@@ -438,10 +428,7 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       if (sameAnchor(anchor, get().anchor)) return
       set({ anchor })
       // Les comptes des portées réponse et réplique suivent l'ancre, même si la portée retenue est autre.
-      const { drawerOpen, job } = get()
-      if (drawerOpen && lotPhase(job) === 'setup') {
-        void get().refreshPreview()
-      }
+      if (isLotDrawerOpen() && lotPhase(get().job) === 'setup') void get().refreshPreview()
     },
 
     setMarksVisible: (marksVisible) => set({ marksVisible }),
@@ -566,7 +553,6 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
           previewLoading: false,
           launching: false,
           dialogueId,
-          drawerOpen: false,
           job: null,
           preview: null,
           previewError: null,
@@ -596,7 +582,8 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       if (!job || readOnly) return
       const queue = lotReviewQueue(job, nodeStatusMap(useGraphStore.getState().nodes), get().reviewRejected)
       const first = nextPending(queue, -1, 1)
-      set({ reviewOpen: true, drawerOpen: false, reviewCurrent: first < 0 ? null : queue[first].slot.key })
+      useDrawerStore.getState().closeDrawer()
+      set({ reviewOpen: true, reviewCurrent: first < 0 ? null : queue[first].slot.key })
     },
 
     closeReview: () => set({ reviewOpen: false }),
@@ -616,7 +603,6 @@ export const useSceneLotStore = create<SceneLotState>((set, get) => {
       applyChain = Promise.resolve()
       set({
         dialogueId: null,
-        drawerOpen: false,
         settings: DEFAULT_LOT_SETTINGS,
         anchor: null,
         preview: null,
@@ -646,13 +632,21 @@ useSceneLotStore.subscribe((state, previous) => {
   clearRefusals(LOT_WILL_WRITE_MESSAGE)
 })
 
+// Tiroir ouvert : il remplace la revue (board `Lot`) et relit ce que le lot peut écrire.
+useDrawerStore.subscribe((state, previous) => {
+  if (state.open === previous.open || state.open?.kind !== 'lot') return
+  useSceneLotStore.setState({ launchError: null, reviewOpen: false })
+  const { job, refreshPreview } = useSceneLotStore.getState()
+  if (lotPhase(job) === 'setup') void refreshPreview()
+})
+
 // Tiroir en réglage : une génération isolée qui part ou finit change ce que le lot peut écrire.
 let busySignature = '[]'
 useWriteSlotStore.subscribe((state, previous) => {
   if (state.generations === previous.generations) return
-  const { dialogueId, drawerOpen, job, refreshPreview } = useSceneLotStore.getState()
+  const { dialogueId, job, refreshPreview } = useSceneLotStore.getState()
   const signature = JSON.stringify(dialogueId ? busySlotRefs(dialogueId) : [])
   if (signature === busySignature) return
   busySignature = signature
-  if (drawerOpen && lotPhase(job) === 'setup') void refreshPreview()
+  if (isLotDrawerOpen() && lotPhase(job) === 'setup') void refreshPreview()
 })

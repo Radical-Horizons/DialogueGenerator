@@ -275,8 +275,8 @@ def test_anciens_fichiers_lus_sans_reecriture(usage: Usage) -> None:
     record = usage.history()["records"][0]
     assert (record["action_label"], record["account_label"], record["outcome"]) == ("Autre", "Autre", "success")
     assert [r.action for r in usage.repository.get_all()] == [None, None]
-    billed = usage.service.get_billed_calls("auteur-a", date(2026, 12, 1), date(2026, 12, 31))
-    assert [line.estimated_cost for line in billed] == [0.5]
+    lines = usage.service.repository.get_cost_lines(date(2026, 12, 1), date(2026, 12, 31))
+    assert [line.estimated_cost for line in lines if line.billable_user_id == "auteur-a"] == [0.5]
     usage.call(minutes=24 * 60)
     assert path.read_bytes() == before
 

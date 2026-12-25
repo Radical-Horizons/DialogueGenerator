@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  parseDialogueLine,
-  serializeDialogueBlocks,
-  visibleDialogueBlocks,
-} from './dialogueLineBlocks'
+import { parseDialogueLine, visibleDialogueBlocks } from './dialogueLineBlocks'
 
 const shown = (line: string) =>
   visibleDialogueBlocks(parseDialogueLine(line)).map(({ kind, text }) => ({ kind, text }))
@@ -80,8 +76,8 @@ describe('parseDialogueLine', () => {
     expect(shown(line)).toEqual(expected)
   })
 
-  it.each(ALL_INPUTS)('rend %j à l’identique après sérialisation', (line) => {
-    expect(serializeDialogueBlocks(parseDialogueLine(line))).toBe(line)
+  it.each(ALL_INPUTS)('rend %j à l’identique, bloc après bloc', (line) => {
+    expect(parseDialogueLine(line).map((block) => block.raw).join('')).toBe(line)
   })
 
   it.each(ALL_INPUTS)('partitionne %j et positionne chaque texte', (line) => {

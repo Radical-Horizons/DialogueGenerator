@@ -153,26 +153,11 @@ class TestElementRepository:
         
         assert result == []
     
-    # Tests de compatibilité avec l'ancienne interface
-    def test_get_characters_names(self, repository):
-        """Test de méthode de compatibilité get_characters_names()."""
-        names = repository.get_characters_names()
-        
-        assert len(names) == 2
-        assert "Character 1" in names
-    
-    def test_get_character_details_by_name(self, repository):
-        """Test de méthode de compatibilité get_character_details_by_name()."""
-        character = repository.get_character_details_by_name("Character 1")
-        
-        assert character is not None
-        assert character["Nom"] == "Character 1"
-    
-    def test_get_dialogue_example_details_by_title(self, repository):
+    def test_get_by_name_dialogue_title(self, repository):
         """Test de récupération par titre pour les dialogues."""
         # Peut chercher par Nom ou Titre
-        dialogue1 = repository.get_dialogue_example_details_by_title("Dialogue 1")
-        dialogue2 = repository.get_dialogue_example_details_by_title("Title 1")
+        dialogue1 = repository.get_by_name(ElementCategory.DIALOGUES, "Dialogue 1")
+        dialogue2 = repository.get_by_name(ElementCategory.DIALOGUES, "Title 1")
         
         assert dialogue1 is not None
         assert dialogue2 is not None

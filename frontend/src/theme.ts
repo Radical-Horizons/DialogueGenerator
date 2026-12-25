@@ -64,7 +64,6 @@ export const theme = {
     primary: ui.textPrimary,
     secondary: ui.textSecondary,
     tertiary: ui.textTertiary,
-    inverse: ui.textInverse,
     onWarning: ui.textOnWarning,
   },
   // Couleurs de bouton
@@ -75,7 +74,6 @@ export const theme = {
       color: ui.buttonDefaultColor,
       border: ui.buttonDefaultBorder,
       hover: {
-        background: ui.buttonDefaultHoverBackground,
         border: ui.buttonDefaultHoverBorder,
       },
     },
@@ -96,7 +94,6 @@ export const theme = {
     selected: {
       background: ui.buttonSelectedBackground,
       color: ui.buttonSelectedColor,
-      border: ui.buttonSelectedBorder,
     },
   },
   // Couleurs d'input
@@ -139,7 +136,6 @@ export const theme = {
     },
     selected: {
       background: ui.stateSelectedBackground,
-      color: ui.stateSelectedColor,
     },
     hover: {
       background: ui.stateHoverBackground,

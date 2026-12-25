@@ -35,7 +35,7 @@ const LOADING: NodePromptState = { data: null, error: null, isLoading: true }
 export function useNodePromptAvailability(nodeId: string | null): NodePromptAvailability {
   const signedIn = useIsSceneWriter()
   const dialogueId = useGraphStore(openDialogueId)
-  // Sans historique lu pour ce dialogue (lecteur, hors scène), rien ne dit « jamais générée ».
+  // Sans historique lu pour ce dialogue (lecteur), rien ne dit « jamais générée ».
   const unknown = useDiscussionStore(
     (state) => state.generated === null || !dialogueId || state.dialogueId !== usageDialogueId(dialogueId),
   )

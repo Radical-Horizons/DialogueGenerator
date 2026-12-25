@@ -21,6 +21,7 @@ const getLayoutMock = vi.fn()
 vi.mock('../api/documents', () => ({
   getDocument: (id: string) => getDocumentMock(id),
   getLayout: (id: string) => getLayoutMock(id),
+  putLayout: () => Promise.resolve({ revision: 2 }),
 }))
 
 // Le chargement attend la validation : sans ce mock, elle part sur le réseau.

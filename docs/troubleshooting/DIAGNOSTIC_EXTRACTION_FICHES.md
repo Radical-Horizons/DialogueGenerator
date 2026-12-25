@@ -19,7 +19,7 @@ Le problème vient de la façon dont les `field_configs` sont utilisés dans l'e
 
 ### Problème dans le frontend
 
-Le frontend envoie toujours `field_configs` avec les champs essentiels ajoutés (ligne 319-323 de `GenerationPanel.tsx`). Si les champs essentiels ne sont pas chargés ou contiennent seulement quelques champs, alors seulement ces champs seront extraits.
+Le frontend envoie toujours `field_configs` avec les champs essentiels ajoutés (`fieldConfigsWithEssential`). Si les champs essentiels ne sont pas chargés ou contiennent seulement quelques champs, alors seulement ces champs seront extraits.
 
 ## Solution
 
@@ -68,5 +68,5 @@ Actuellement, le code vérifie `if fields_for_element:` à la ligne 779 de `cont
 ## Fichiers à modifier
 
 1. `context_builder.py` : Améliorer la logique de fallback pour les listes vides
-2. `frontend/src/components/generation/GenerationPanel.tsx` : Ne pas envoyer `field_configs` si tous les types sont vides
+2. `frontend/src/components/scene/shell/sceneOptimizeRequest.ts` : Ne pas envoyer `field_configs` si tous les types sont vides
 3. `frontend/src/store/contextConfigStore.ts` : S'assurer que les champs essentiels sont correctement chargés

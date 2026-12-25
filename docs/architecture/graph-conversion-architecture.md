@@ -109,18 +109,14 @@ Les `TestNode` (barre avec 4 handles) sont **uniquement** des artefacts de visua
 - **Dans ReactFlow** : Un `TestNode` est créé automatiquement pour visualiser ces connexions
 - **À l'export** : Les `TestNode` sont **exclus** du JSON Unity, seuls les champs `test*Node` dans les choix sont exportés
 
-### ⚠️ Export canonique obligatoire pour la sauvegarde
+### ⚠️ Le fichier Unity vient toujours du serveur
 
-**Problème** : `graphStore.exportToUnity()` (logique locale frontend) ne gère **pas** correctement :
-- Les TestNodes avec 4 résultats (`testCriticalFailureNode`, `testCriticalSuccessNode`)
-- La reconstruction complexe des connexions depuis les edges
-- La validation Unity
+`graphToDocument` (front) projette le graphe en document, issues de test et liens compris, mais ne normalise ni ne valide rien : son résultat s'enregistre, il ne se télécharge pas.
 
-**Solution** : Toujours utiliser `saveDialogue()` → API `/save-and-write` pour obtenir le JSON canonique et persister sur disque. Preview sans écriture : `POST /preview-export`.
+- **Enregistrer** : `PUT /api/v1/documents/{id}`, au fil de la saisie.
+- **Exporter** : `validate-schema` bloquant, enregistrement, puis `GET /api/v1/dialogues/{id}/preview-export` sert le fichier normalisé. Un graphe jamais enregistré passe par `POST /save-and-write`.
 
 **Stratégie save/sync (ADR-006)** : Store = document (une seule source de vérité). Pas de mode draft/save : toute modification est journalisée localement (IndexedDB) et synchronisée vers le serveur en micro-batch 100 ms max avec **seq** monotone. Le serveur applique seq/last_seq et écriture atomique (tmp → fsync → rename). Détails : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` (ADR-006).
-
-**Exception acceptable (hors ADR-006)** : `graphStore.exportToUnity()` reste utilisable pour export local (draft) si besoin ; la persistance disque et la cohérence passent par l'API.
 
 ## Décisions architecturales
 
@@ -140,18 +136,9 @@ Les `TestNode` (barre avec 4 handles) sont **uniquement** des artefacts de visua
    - Le même service est utilisé par l'API web et les tests Python
    - Évite la duplication de logique
 
-### Pourquoi le frontend a aussi unityJsonToGraph() ?
+### Pourquoi le frontend projette-t-il aussi ?
 
-**Contexte** : `GraphView.tsx` (composant read-only) utilise `unityJsonToGraph()` localement. **GraphView** n'est pas couverte par ADR-007 (canvas éditeur) ; sa source est le prop `json_content` ; elle peut rester en mode uncontrolled.
-
-**Raison actuelle** : Composant d'affichage simple qui reçoit déjà le JSON Unity et le convertit directement pour la visualisation.
-
-**Avenir** : Cette fonction pourrait être dépréciée au profit de l'API `/load`, mais ce n'est **pas critique** car :
-- C'est un composant read-only (pas d'export)
-- La logique est moins complexe (pas besoin de reconstruction inverse)
-- Performance acceptable (pas de latence réseau si JSON déjà en mémoire)
-
-**Recommandation** : Documenter que c'est une "projection de présentation" et que la projection canonique reste côté backend.
+Le canvas s'affiche et s'enregistre sans aller-retour serveur : `documentToGraph` construit nœuds et liens depuis le document et son layout, `graphToDocument` fait le chemin inverse. Les deux doivent rester alignés sur `GraphConversionService`, qui garde la validation et la normalisation de l'export.
 
 ## Glossaire
 

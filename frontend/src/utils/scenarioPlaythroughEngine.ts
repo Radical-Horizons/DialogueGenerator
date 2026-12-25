@@ -1,11 +1,12 @@
 /**
- * Moteur pur de navigation playthrough (Preview scénario mode Visual Novel).
+ * Moteur pur de la vue Jouer : verrous des réponses, tests, effets et couverture.
  */
 import type { Edge, Node } from 'reactflow'
 import type { FlagDefinition } from '../types/flags'
 import type { ChoiceEffect } from '../types/choiceEffects'
 import type { VisibilityConditionsBlock, VisibilityEvalState } from '../types/visibilityConditions'
 import type { PreviewGameSystemsState } from '../store/graphViewStore'
+import type { GraphStructure } from './graphStructure'
 import { evaluateVisibilityConditions, formatConditionAtomSummary } from './visibilityConditions'
 import { applyChoiceEffectsToEvalState } from './choiceEffects'
 import { linesForAppliedChoiceEffects } from './previewEffectHistory'
@@ -32,18 +33,6 @@ export interface PlaythroughChoicePresentation {
   selectable: boolean
 }
 
-export interface PlaythroughStep {
-  kind: 'dialogue' | 'test' | 'end'
-  nodeId: string
-  speaker?: string
-  line?: string
-  choices: PlaythroughChoicePresentation[]
-  continueTarget?: string
-  testSummary?: string
-  testIssue?: SkillCheckIssue
-  autoAdvanceTarget?: string
-}
-
 export interface PlaythroughCoverage {
   visitedNodeCount: number
   totalDialogueNodes: number
@@ -64,7 +53,7 @@ export interface PlaythroughRuntimeContext {
   catalogById?: Record<string, FlagDefinition>
   /**
    * Valeurs des traits du PJ (vue Jouer, story 20.24 lot B). Absent : les exigences de trait
-   * ne sont pas simulées (aperçu de scénario de `/`, rejeu des pas déjà joués).
+   * ne sont pas simulées (rejeu des pas déjà joués, couverture).
    */
   traits?: Record<string, number>
   /** Nom du PJ de la fiche, dans la raison d'un verrou de trait ; « PJ » par défaut. */
@@ -191,7 +180,10 @@ export function playthroughTestDetail(
 /**
  * Trouve le nœud de départ : id START, sinon racine sans arête entrante.
  */
-export function findPlaythroughStartNode(nodes: Node[], edges: Edge[]): string | null {
+export function findPlaythroughStartNode(
+  nodes: GraphStructure['nodes'],
+  edges: GraphStructure['edges'],
+): string | null {
   const explicit = nodes.find((n) => n.id === 'START')
   if (explicit) return explicit.id
 
@@ -400,61 +392,6 @@ export function getChoicePresentation(
     skillCheckSummary,
     hasEffects: Boolean(choice.choiceEffects?.length),
     selectable: true,
-  }
-}
-
-/**
- * Résout l'écran courant pour le nœud donné.
- */
-export function resolvePlaythroughStep(
-  nodeId: string,
-  graph: PlaythroughGraphContext,
-  ctx: PlaythroughRuntimeContext,
-): PlaythroughStep | null {
-  const node = nodeById(graph.nodes, nodeId)
-  if (!node) return null
-
-  if (node.type === 'endNode') {
-    return { kind: 'end', nodeId, line: 'Fin du dialogue.', choices: [] }
-  }
-
-  if (node.type === 'testNode') {
-    const evalResult = evaluateLegacyTestNode(node, ctx)
-    const issue = evalResult?.issue ?? 'succès'
-    const autoTarget = resolveTestNodeTarget(node, issue, graph.edges)
-    return {
-      kind: 'test',
-      nodeId,
-      line: (node.data as { line?: string }).line,
-      testSummary: evalResult?.summary,
-      testIssue: issue,
-      autoAdvanceTarget: autoTarget ?? undefined,
-      choices: [],
-    }
-  }
-
-  const data = dialogueData(node)
-  const nodeBlockReason = choiceBlockReason(data.visibilityConditions, ctx.evalState)
-  const choicesRaw = (data.choices ?? []) as Array<{
-    text?: string
-    visibilityConditions?: VisibilityConditionsBlock
-    effortCost?: number
-    choiceEffects?: ChoiceEffect[]
-    skillCheck?: SkillCheckDefinition
-    targetNode?: string
-    test?: string
-  }>
-
-  const choices = choicesRaw.map((ch, idx) => getChoicePresentation(nodeId, idx, ch, ctx))
-  const hasChoices = choices.length > 0
-
-  return {
-    kind: 'dialogue',
-    nodeId,
-    speaker: data.speaker,
-    line: nodeBlockReason ? `[Masqué] ${nodeBlockReason}` : data.line,
-    choices: hasChoices ? choices : [],
-    continueTarget: !hasChoices ? data.nextNode : undefined,
   }
 }
 

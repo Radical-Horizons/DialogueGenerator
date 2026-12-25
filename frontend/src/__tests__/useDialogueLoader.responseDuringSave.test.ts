@@ -30,7 +30,7 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-vi.mock('../components/shared/Toast', () => ({ toastManager: { show: vi.fn() } }))
+vi.mock('../store/toastStore', () => ({ toastManager: { show: vi.fn() } }))
 
 function documentOf(name: string) {
   return {

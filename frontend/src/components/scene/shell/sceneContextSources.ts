@@ -11,9 +11,9 @@ import {
   addMentionedEntry,
   applySelectionsToSheet,
   sceneRefFor,
-  speakerKey,
   type MentionCategory,
 } from '../../../utils/sceneSheet'
+import { speakerKey } from '../../../utils/sceneDramatis'
 import { listFiches, sceneDroppedFiches } from '../../../utils/sceneFicheChoices'
 import { chosenInSelection } from '../../../utils/sceneSearch'
 import type { ContextSelection, SuggestionEntityType, SuggestionItem } from '../../../types/api'

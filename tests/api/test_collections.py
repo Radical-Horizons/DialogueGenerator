@@ -27,6 +27,14 @@ def _user(user_id: str, role: str = "writer") -> dict[str, object]:
     }
 
 
+def _members(client: TestClient, collection_id: str) -> set[str] | None:
+    """Dialogues d'une collection telle que la liste la rend, ``None`` si elle n'y est pas."""
+    listed = client.get("/api/v1/collections").json()
+    return next(
+        (set(entry["dialogue_ids"]) for entry in listed if entry["id"] == collection_id), None
+    )
+
+
 @pytest.fixture
 def collections_client(
     tmp_path: Path,
@@ -110,8 +118,7 @@ def test_add_two_documents_and_filter_membership(
     assert added.status_code == 200
     assert set(added.json()["dialogue_ids"]) == {"doc-a", "doc-b"}
 
-    fetched = client.get(f"/api/v1/collections/{collection_id}")
-    assert set(fetched.json()["dialogue_ids"]) == {"doc-a", "doc-b"}
+    assert _members(client, collection_id) == {"doc-a", "doc-b"}
 
 
 def test_document_in_multiple_collections(
@@ -136,8 +143,8 @@ def test_document_in_multiple_collections(
         ).status_code
         == 200
     )
-    assert "shared-doc" in client.get(f"/api/v1/collections/{c1}").json()["dialogue_ids"]
-    assert "shared-doc" in client.get(f"/api/v1/collections/{c2}").json()["dialogue_ids"]
+    assert _members(client, c1) == {"shared-doc"}
+    assert _members(client, c2) == {"shared-doc"}
 
 
 def test_delete_collection_keeps_dialogues(
@@ -158,7 +165,7 @@ def test_delete_collection_keeps_dialogues(
     deleted = client.delete(f"/api/v1/collections/{collection_id}")
     assert deleted.status_code == 200
     assert deleted.json()["removed_dialogue_count"] == 3
-    assert client.get(f"/api/v1/collections/{collection_id}").status_code == 404
+    assert _members(client, collection_id) is None
     for doc_id in ("d1", "d2", "d3"):
         assert client.get(f"/api/v1/documents/{doc_id}").status_code == 200
 
@@ -205,14 +212,21 @@ def test_add_unknown_document_returns_404(
 def test_non_owner_gets_404(
     collections_client: tuple[TestClient, Path],
 ) -> None:
-    """GET/PUT/DELETE d'une collection d'autrui → 404."""
+    """Collection d'autrui : absente de la liste, PUT, ajout et DELETE → 404."""
     client, _ = collections_client
     collection_id = client.post(
         "/api/v1/collections",
         json={"name": "Privée"},
     ).json()["id"]
     app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
-    assert client.get(f"/api/v1/collections/{collection_id}").status_code == 404
+    assert _members(client, collection_id) is None
+    assert (
+        client.post(
+            f"/api/v1/collections/{collection_id}/dialogues",
+            json={"document_ids": ["quelconque"]},
+        ).status_code
+        == 404
+    )
     assert (
         client.put(
             f"/api/v1/collections/{collection_id}",
@@ -252,38 +266,6 @@ def test_guest_mutate_forbidden(
         ).status_code
         == 403
     )
-    assert (
-        client.request(
-            "DELETE",
-            f"/api/v1/collections/{collection_id}/dialogues",
-            json={"document_ids": ["guest-doc"]},
-        ).status_code
-        == 403
-    )
-
-
-def test_remove_dialogues_from_collection(
-    collections_client: tuple[TestClient, Path],
-) -> None:
-    """DELETE membership retire le document sans supprimer le dialogue."""
-    client, _ = collections_client
-    _create_owned(client, "to-remove")
-    collection_id = client.post(
-        "/api/v1/collections",
-        json={"name": "WithDoc"},
-    ).json()["id"]
-    client.post(
-        f"/api/v1/collections/{collection_id}/dialogues",
-        json={"document_ids": ["to-remove"]},
-    )
-    removed = client.request(
-        "DELETE",
-        f"/api/v1/collections/{collection_id}/dialogues",
-        json={"document_ids": ["to-remove"]},
-    )
-    assert removed.status_code == 200
-    assert removed.json()["dialogue_ids"] == []
-    assert client.get("/api/v1/documents/to-remove").status_code == 200
 
 
 def test_rename_collection(

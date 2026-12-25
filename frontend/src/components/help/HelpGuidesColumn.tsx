@@ -10,8 +10,8 @@ import { redesignAccent, redesignFont, redesignText } from '../../theme/redesign
 import { helpHref, type HelpLinkState, type HelpOrigin } from '../../utils/helpRoute'
 import { FICHES_PATH } from '../fiches/gddFichesModel'
 import { profilesHref } from '../profiles/profilesModel'
-import { SCENE_PATH } from '../scene/shell/sceneRoute'
-import { settingsHref } from '../settings/settingsModel'
+import { SCENE_PATH } from '../../utils/sceneRoute'
+import { settingsHref } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel } from '../settings/settingsStyles'
 
 export function HelpReturnLink({ origin, stacked }: { origin: HelpOrigin; stacked: boolean }) {

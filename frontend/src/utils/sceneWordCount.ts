@@ -40,21 +40,6 @@ export function countSceneWords(nodes: readonly DramatisGraphNode[]): number {
   return words
 }
 
-/**
- * Même compte sur les nœuds du document Unity (`document.nodes`), qui ne contient ni barres de
- * test ni fin : référence des tests de `scriptCounters`.
- */
-export function countDocumentWords(nodes: unknown): number {
-  if (!Array.isArray(nodes)) return 0
-  let words = 0
-  for (const node of nodes) {
-    if (!node || typeof node !== 'object') continue
-    const { line, choices } = node as { line?: unknown; choices?: unknown }
-    words += countLineAndChoices(line, choices)
-  }
-  return words
-}
-
 /** Minutes de lecture arrondies ; une scène écrite ne se lit jamais en « 0 min ». */
 export function readingMinutes(words: number): number {
   if (words <= 0) return 0

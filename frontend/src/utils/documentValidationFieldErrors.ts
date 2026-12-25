@@ -193,19 +193,6 @@ export function dedupeFieldErrors(errors: DocumentFieldError[]): DocumentFieldEr
   return [...seen.values()]
 }
 
-/** Construit les erreurs champ depuis issues structurées ou validationReport. */
-export function mapValidationRowsToFieldErrors(
-  rows: ValidationReportRow[],
-  unityNodes: Array<{ id?: string }>,
-  graphNodes?: Node[],
-): DocumentFieldError[] {
-  const unityNodeIndexMap = graphNodes ? buildUnityNodeIndexToIdMap(graphNodes) : undefined
-  const mapped = rows
-    .map((row) => rowToFieldError(row, unityNodes, graphNodes, unityNodeIndexMap))
-    .filter((e): e is DocumentFieldError => e !== null)
-  return dedupeFieldErrors(mapped)
-}
-
 function rowsFromApiError(error: unknown): ValidationReportRow[] {
   if (!error || typeof error !== 'object' || !('response' in error)) {
     return []

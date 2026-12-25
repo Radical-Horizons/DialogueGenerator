@@ -10,6 +10,8 @@ Trois chantiers :
 2. **États de génération** — pendant l'appel, après l'appel, mode écriture, tablette.
 3. **Éditeur de graphe** — barre d'outils unique et inspecteur à onglets à la place de 7 panneaux flottants.
 
+Handoff d'août 2026 : les listes « Fichiers repo » citent le code de l'époque, dont la plupart des composants n'existent plus. Ce qui reste valable est dit dans `.claude/rules/ui_redesign_2026.md`.
+
 ## À propos des fichiers de design
 
 Les fichiers `.dc.html` de ce dossier (copiés dans le dépôt sous `docs/design/refonte-ui-2026/`) sont des **références de design réalisées en HTML** : des prototypes qui montrent l'aspect et le comportement visés. **Ce n'est pas du code de production à copier.** Le travail consiste à **recréer ces écrans dans le codebase existant** (React 18 + TypeScript, styles inline + `theme.ts`, ReactFlow, Zustand), avec ses patterns établis — pas à introduire une nouvelle stack, ni Tailwind, ni CSS modules.

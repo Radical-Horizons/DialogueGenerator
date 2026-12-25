@@ -178,15 +178,6 @@ class AIConversationsRepository:
         )
         return [self._conversation_from_row(row) for row in rows]
 
-    def delete(self, conversation_id: str) -> bool:
-        """Supprime une conversation (ses messages partent en CASCADE)."""
-        with self._database.transaction(immediate=True) as connection:
-            cursor = connection.execute(
-                "DELETE FROM ai_conversations WHERE id = ?",
-                (conversation_id,),
-            )
-            return cursor.rowcount > 0
-
     def list_messages(self, conversation_id: str) -> list[AIConversationMessageEntry]:
         """Messages d'une conversation dans l'ordre."""
         rows = self._database.execute_fetchall(

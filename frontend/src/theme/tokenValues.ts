@@ -269,21 +269,6 @@ export const nightTokens = {
   },
 
   /**
-   * Palette catégorielle du graphe historique : pastille du locuteur, anneau d'un choix à effets.
-   * Volontairement hors des états — un locuteur en rouge ne se lit pas comme une erreur.
-   */
-  category: {
-    violet: '#9013FE',
-    amber: '#F5A623',
-    red: '#E74C3C',
-    green: '#27AE60',
-    teal: '#16A085',
-    purple: '#8E44AD',
-    orange: '#D35400',
-    effects: '#9B59B6',
-  },
-
-  /**
    * Couleur des ombres portées (menus, popovers, modales, tiroirs) : la clé dit l'opacité Nuit,
    * Papier suit la même échelle en encre chaude, plus légère.
    */
@@ -390,7 +375,6 @@ export const nightTokens = {
     textPrimary: 'rgba(255, 255, 255, 0.95)',
     textSecondary: 'rgba(255, 255, 255, 0.75)',
     textTertiary: 'rgba(255, 255, 255, 0.55)',
-    textInverse: '#213547',
     /** Chiffre posé sur une pastille d'avertissement (`stateWarningColor`). */
     textOnWarning: '#000000',
     buttonDefaultColor: 'rgba(255, 255, 255, 0.87)',
@@ -404,7 +388,6 @@ export const nightTokens = {
     buttonSecondaryBorder: '#2e2e36',
     buttonSelectedBackground: '#1a3a5a',
     buttonSelectedColor: '#ffffff',
-    buttonSelectedBorder: '#4f7fff',
     inputBackground: '#1c1c22',
     inputBorder: '#6a6a78',
     inputColor: 'rgba(255, 255, 255, 0.87)',
@@ -424,7 +407,6 @@ export const nightTokens = {
     stateLoreColor: '#e9d5ff',
     stateLoreBorder: '#c084fc',
     stateSelectedBackground: '#1a3a5a',
-    stateSelectedColor: '#74c0fc',
     stateHoverBackground: '#323238',
     statePendingBorder: '#F5A623',
     stateAcceptedBorder: '#27AE60',
@@ -451,7 +433,6 @@ export const THEMED_FAMILIES = [
   'text',
   'graphEdge',
   'outcome',
-  'category',
   'shadow',
   'backdrop',
   'ui',
@@ -617,16 +598,6 @@ export const paperTokens = {
     success: '#1d7a44',
     criticalSuccess: '#1f5fbf',
   },
-  category: {
-    violet: '#6a1fb8',
-    amber: '#9a5b06',
-    red: '#b83232',
-    green: '#1d7a44',
-    teal: '#0f6e5f',
-    purple: '#6e3485',
-    orange: '#a6420a',
-    effects: '#7a3f96',
-  },
   shadow: {
     a10: 'rgba(28, 25, 20, 0.04)',
     a20: 'rgba(28, 25, 20, 0.07)',
@@ -666,7 +637,6 @@ export const paperTokens = {
     textPrimary: '#1b1916',
     textSecondary: '#3d3932',
     textTertiary: '#625d53',
-    textInverse: '#f5f2ea',
     textOnWarning: '#ffffff',
     buttonDefaultColor: '#2c2924',
     buttonDefaultBorder: '#d6d0c3',
@@ -679,7 +649,6 @@ export const paperTokens = {
     buttonSecondaryBorder: '#d6d0c3',
     buttonSelectedBackground: '#dde5f6',
     buttonSelectedColor: '#1b1916',
-    buttonSelectedBorder: '#2f5bd3',
     inputBackground: '#fbfaf6',
     inputBorder: '#8a8477',
     inputColor: '#1b1916',
@@ -699,7 +668,6 @@ export const paperTokens = {
     stateLoreColor: '#6b3d99',
     stateLoreBorder: '#8a55c0',
     stateSelectedBackground: '#dde5f6',
-    stateSelectedColor: '#1f3f9a',
     stateHoverBackground: '#e6e0d3',
     statePendingBorder: '#9a5b06',
     stateAcceptedBorder: '#1d7a44',

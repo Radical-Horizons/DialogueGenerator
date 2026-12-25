@@ -2,7 +2,7 @@
 import asyncio
 import logging
 from typing import Annotated, Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request, status
 
 from api.authz import require_admin_user
 from api.routers.auth import get_current_user
@@ -31,7 +31,6 @@ from services.field_suggestion_service import FieldSuggestionService
 from api.utils.context_field_cache import get_context_field_cache
 from core.context.context_builder import ContextBuilder
 from services.llm_pricing_service import LLMPricingService
-from constants import is_production_environment
 
 logger = logging.getLogger(__name__)
 
@@ -95,15 +94,6 @@ class LLMModelPatchRequest(BaseModel):
     input_price_per_1M: Optional[float] = Field(default=None, ge=0.0)
     output_price_per_1M: Optional[float] = Field(default=None, ge=0.0)
     pricing_description: Optional[str] = None
-
-
-class ContextConfigResponse(BaseModel):
-    """Réponse contenant la configuration de contexte.
-    
-    Attributes:
-        config: Configuration de contexte complète.
-    """
-    config: dict
 
 
 class UnityDialoguesPathRequest(BaseModel):
@@ -503,38 +493,6 @@ async def delete_llm_model(
     pricing_service.remove_model_pricing(api_identifier)
 
 
-@router.get(
-    "/context",
-    response_model=ContextConfigResponse,
-    status_code=status.HTTP_200_OK
-)
-async def get_context_config(
-    request: Request,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> ContextConfigResponse:
-    """Récupère la configuration de contexte.
-    
-    Args:
-        request: La requête HTTP.
-        config_service: Service de configuration injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Configuration de contexte.
-    """
-    try:
-        context_config = config_service.get_context_config()
-        return ContextConfigResponse(config=context_config)
-    except Exception as e:
-        logger.exception(f"Erreur lors de la récupération de la config contexte (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de la récupération de la configuration de contexte",
-            details={"error": str(e)},
-            request_id=request_id
-        )
-
-
 @router.post(
     "/context-fields/invalidate-cache",
     status_code=status.HTTP_200_OK
@@ -733,79 +691,6 @@ async def set_unity_dialogues_path(
         logger.exception(f"Erreur lors de la configuration du chemin Unity (request_id: {request_id})")
         raise InternalServerException(
             message="Erreur lors de la configuration du chemin Unity",
-            details={"error": str(e)},
-            request_id=request_id
-        )
-
-
-# IMPORTANT: Cette route doit être définie AVANT /context-fields/{element_type}
-# pour éviter que "validate" soit interprété comme un type d'élément
-@router.get(
-    "/context-fields/validate",
-    status_code=status.HTTP_200_OK
-)
-async def validate_context_fields(
-    request: Request,
-    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> Dict[str, Any]:
-    """Valide que context_config.json ne référence que des champs existants.
-    
-    Args:
-        request: La requête HTTP.
-        context_builder: ContextBuilder injecté.
-        config_service: ConfigurationService injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Rapport de validation avec les champs valides et invalides.
-    """
-    try:
-        from services.context_field_validator import ContextFieldValidator
-        
-        context_config = config_service.get_context_config()
-        validator = ContextFieldValidator(context_builder)
-        validation_results = validator.validate_all_configs(context_config)
-        
-        # Construire la réponse
-        report = {
-            "summary": {
-                "total_element_types": len(validation_results),
-                "total_errors": sum(1 for r in validation_results.values() if r.has_errors()),
-                "total_warnings": sum(1 for r in validation_results.values() if r.has_warnings()),
-            },
-            "results": {}
-        }
-        
-        for element_type, result in validation_results.items():
-            report["results"][element_type] = {
-                "total_fields_in_config": result.total_fields_in_config,
-                "total_fields_detected": result.total_fields_detected,
-                "valid_fields_count": len(result.valid_fields),
-                "invalid_fields_count": len(result.invalid_fields),
-                "has_errors": result.has_errors(),
-                "has_warnings": result.has_warnings(),
-                "invalid_fields": [
-                    {
-                        "path": issue.field_path,
-                        "issue_type": issue.issue_type,
-                        "severity": issue.severity,
-                        "message": issue.message,
-                        "suggested_path": issue.suggested_path
-                    }
-                    for issue in result.invalid_fields
-                ]
-            }
-        
-        # Ajouter le rapport texte complet
-        report["text_report"] = validator.get_validation_report(context_config)
-        
-        return report
-    except Exception as e:
-        logger.exception(f"Erreur lors de la validation des champs (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de la validation des champs",
             details={"error": str(e)},
             request_id=request_id
         )
@@ -1197,32 +1082,3 @@ async def get_template_file_paths(
             details={"error": str(e)},
             request_id=request_id
         )
-
-
-
-
-@router.get(
-    "/debug/prompt-engine",
-    status_code=status.HTTP_200_OK
-)
-async def debug_prompt_engine_loaded_code() -> JSONResponse:
-    """Expose des infos de debug sur le PromptEngine chargé côté serveur (dev)."""
-    if is_production_environment():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-
-    import inspect
-    import core.prompt.prompt_engine as pe_module
-    from core.prompt.prompt_engine import PromptEngine
-
-    try:
-        src = inspect.getsource(PromptEngine.build_prompt)
-    except Exception:
-        src = ""
-
-    return JSONResponse(
-        content={
-            "prompt_engine_module_file": getattr(pe_module, "__file__", None),
-            "has_prompt_input_parameter": "PromptInput" in src,
-            "has_xml_format": "<prompt>" in src or 'create_xml_document' in src,
-        }
-    )

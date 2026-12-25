@@ -1,10 +1,10 @@
 /**
  * Panneau d'erreurs de validation du graphe (overlay absolu).
- * Extrait de GraphEditor pour isoler ce bloc JSX.
- * Appelle useGraphStore() en interne pour les actions de navigation et les cycles intentionnels.
  */
 import { useCallback, useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useGraphStore } from '../../store/graphStore'
+import { selectGraphStructure } from '../../utils/graphStructure'
 import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
 import { theme } from '../../theme'
 import type { ValidationErrorDetail } from '../../types/graph'
@@ -42,19 +42,26 @@ export function GraphValidationPanel({
   loreDialogueScopeKey = 'default',
   onClose,
 }: GraphValidationPanelProps) {
+  const { nodes, edges } = useGraphStore(selectGraphStructure)
   const {
-    nodes,
-    edges,
     selectedNodeIds,
     setSelectedNode,
     syncNodeDocumentId,
     syncMissingDisplayNames,
     intentionalCycles,
-    pruneMissingDisplayNameErrors,
     markCycleAsIntentional,
     unmarkCycleAsIntentional,
-    validateGraph,
-  } = useGraphStore()
+  } = useGraphStore(
+    useShallow((s) => ({
+      selectedNodeIds: s.selectedNodeIds,
+      setSelectedNode: s.setSelectedNode,
+      syncNodeDocumentId: s.syncNodeDocumentId,
+      syncMissingDisplayNames: s.syncMissingDisplayNames,
+      intentionalCycles: s.intentionalCycles,
+      markCycleAsIntentional: s.markCycleAsIntentional,
+      unmarkCycleAsIntentional: s.unmarkCycleAsIntentional,
+    }))
+  )
 
   const {
     showIgnored,
@@ -138,23 +145,21 @@ export function GraphValidationPanel({
     if (selectedOrphanIdsToDelete.length === 0) return
     removeNodesWithUndoToast(selectedOrphanIdsToDelete)
     try {
+      await useGraphStore.getState().validateGraph()
+    } catch {
+      /* validateGraph loggue déjà */
+    }
+  }, [selectedOrphanIdsToDelete])
+
+  const handleDisplayNamesRepaired = useCallback(async (fixedNodeIds: string[]) => {
+    const { pruneMissingDisplayNameErrors, validateGraph } = useGraphStore.getState()
+    pruneMissingDisplayNameErrors(fixedNodeIds)
+    try {
       await validateGraph()
     } catch {
       /* validateGraph loggue déjà */
     }
-  }, [selectedOrphanIdsToDelete, validateGraph])
-
-  const handleDisplayNamesRepaired = useCallback(
-    async (fixedNodeIds: string[]) => {
-      pruneMissingDisplayNameErrors(fixedNodeIds)
-      try {
-        await validateGraph()
-      } catch {
-        /* validateGraph loggue déjà */
-      }
-    },
-    [pruneMissingDisplayNameErrors, validateGraph]
-  )
+  }, [])
 
   const tone: 'error' | 'warning' | 'success' =
     errors.length > 0 ? 'error' : warnings.length > 0 ? 'warning' : 'success'

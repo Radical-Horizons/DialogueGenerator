@@ -30,16 +30,20 @@ def rules_client(tmp_path, monkeypatch):
     app.dependency_overrides.pop(get_context_rule_service, None)
 
 
+def _global_rules(client: TestClient) -> list[dict]:
+    """Règles globales, lues par un type de dialogue qui n'en a aucune à lui."""
+    response = client.get("/api/v1/context/rules/by-dialogue-type/sans-regle")
+    assert response.status_code == 200
+    assert response.json()["source"] == "fallback_global"
+    return response.json()["rules"]
+
+
 class TestContextRulesCRUD:
     """Tests CRUD des endpoints /api/v1/context/rules."""
 
     def test_list_rules_empty(self, rules_client: TestClient) -> None:
-        """GET /rules retourne une liste vide initialement."""
-        response = rules_client.get("/api/v1/context/rules")
-        assert response.status_code == 200
-        data = response.json()
-        assert data["rules"] == []
-        assert data["total"] == 0
+        """Aucune règle au départ."""
+        assert _global_rules(rules_client) == []
 
     def test_create_rule_returns_201(self, rules_client: TestClient) -> None:
         """POST /rules avec un corps valide retourne 201 et la règle créée."""
@@ -51,13 +55,9 @@ class TestContextRulesCRUD:
         assert data["enabled"] is True
 
     def test_create_rule_then_list(self, rules_client: TestClient) -> None:
-        """Après création, GET /rules retourne la règle."""
+        """Après création, la lecture retourne la règle."""
         rules_client.post("/api/v1/context/rules", json=SAMPLE_RULE_PAYLOAD)
-        response = rules_client.get("/api/v1/context/rules")
-        assert response.status_code == 200
-        data = response.json()
-        assert data["total"] == 1
-        assert data["rules"][0]["name"] == SAMPLE_RULE_PAYLOAD["name"]
+        assert [rule["name"] for rule in _global_rules(rules_client)] == [SAMPLE_RULE_PAYLOAD["name"]]
 
     def test_update_rule_enabled_false(self, rules_client: TestClient) -> None:
         """PUT /rules/{id} avec enabled=false désactive la règle."""
@@ -88,8 +88,7 @@ class TestContextRulesCRUD:
         delete_resp = rules_client.delete(f"/api/v1/context/rules/{rule_id}")
         assert delete_resp.status_code == 204
 
-        list_resp = rules_client.get("/api/v1/context/rules")
-        assert list_resp.json()["total"] == 0
+        assert _global_rules(rules_client) == []
 
     def test_delete_rule_not_found(self, rules_client: TestClient) -> None:
         """DELETE /rules/{id} avec un id inconnu retourne 404."""
@@ -121,14 +120,13 @@ class TestContextRulesCRUD:
         # Modifier
         rules_client.put(f"/api/v1/context/rules/{rule_id}", json={"name": "Modifié"})
         # Vérifier
-        rules = rules_client.get("/api/v1/context/rules").json()["rules"]
-        assert rules[0]["name"] == "Modifié"
+        assert _global_rules(rules_client)[0]["name"] == "Modifié"
         # Supprimer
         rules_client.delete(f"/api/v1/context/rules/{rule_id}")
-        assert rules_client.get("/api/v1/context/rules").json()["total"] == 0
+        assert _global_rules(rules_client) == []
 
     def test_rules_by_dialogue_type_fallback_then_specific(self, rules_client: TestClient) -> None:
-        """GET by-dialogue-type fallback global, puis spécifique après PUT."""
+        """GET by-dialogue-type : fallback global, puis spécifique une fois une règle du type créée."""
         # Règle globale
         rules_client.post("/api/v1/context/rules", json=SAMPLE_RULE_PAYLOAD)
 
@@ -138,20 +136,14 @@ class TestContextRulesCRUD:
         assert len(fallback.json()["rules"]) == 1
 
         # Règles spécifiques salutation
-        put_resp = rules_client.put(
-            "/api/v1/context/rules/by-dialogue-type/salutation",
-            json=[{
-                "name": "Salut -> personnage",
-                "conditions": [{"entity_type": "location"}],
-                "suggested_types": ["character"],
-            }],
+        rules_client.post(
+            "/api/v1/context/rules",
+            json={**SAMPLE_RULE_PAYLOAD, "name": "Salut -> personnage", "dialogueType": "Salutation"},
         )
-        assert put_resp.status_code == 200
-        put_data = put_resp.json()
-        assert put_data["source"] == "specific"
-        assert put_data["dialogueType"] == "salutation"
-        assert len(put_data["rules"]) == 1
-        assert put_data["rules"][0]["dialogueType"] == "salutation"
+        specific = rules_client.get("/api/v1/context/rules/by-dialogue-type/salutation").json()
+        assert specific["source"] == "specific"
+        assert specific["dialogueType"] == "salutation"
+        assert [rule["dialogueType"] for rule in specific["rules"]] == ["salutation"]
 
         # Un autre type reste en fallback global
         other = rules_client.get("/api/v1/context/rules/by-dialogue-type/confrontation")

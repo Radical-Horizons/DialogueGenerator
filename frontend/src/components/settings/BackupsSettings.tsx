@@ -30,8 +30,8 @@ import {
 } from '../../theme/redesignTokens'
 import { getErrorMessage } from '../../types/errors'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
-import { SCENE_BINDER_QUERY_KEY } from '../scene/shell/sceneBinderQuery'
-import { buildSceneHref } from '../scene/shell/sceneRoute'
+import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
+import { buildSceneHref } from '../../utils/sceneRoute'
 import {
   archiveDate,
   archiveSize,

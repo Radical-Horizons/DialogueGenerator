@@ -70,8 +70,7 @@ describe('useEstimation', () => {
 
     await act(async () => slow.reject(new Error('Network Error')))
 
-    expect(result.current.state).toBe('success')
-    expect(result.current.error).toBeNull()
+    expect(result.current.result?.prompt_tokens).toBe(200)
   })
 
   it('n’écrit plus rien une fois l’écran fermé', async () => {

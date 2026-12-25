@@ -4,8 +4,8 @@ import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
 import { NODE_DRAG_TOOLTIP } from './nodeDragTooltip'
 import { formatShortcut } from '../../hooks/useKeyboardShortcuts'
+import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
 import {
-  GRAPH_SHORTCUT_KEYS,
   GRAPH_SHORTCUTS_TOOLTIP_ESTIMATE_WIDTH_PX,
   GRAPH_SHORTCUTS_TOOLTIP_GAP_PX,
   GRAPH_SHORTCUTS_TOOLTIP_Z,

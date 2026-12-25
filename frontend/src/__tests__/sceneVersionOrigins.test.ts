@@ -35,7 +35,7 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-vi.mock('../components/shared/Toast', () => ({ toastManager: { show: vi.fn() } }))
+vi.mock('../store/toastStore', () => ({ toastManager: { show: vi.fn() } }))
 
 const choice = (choiceId: string, targetNode = 'END') => ({ choiceId, text: choiceId, targetNode })
 const reply = (id: string, choices: unknown[]): Node => ({

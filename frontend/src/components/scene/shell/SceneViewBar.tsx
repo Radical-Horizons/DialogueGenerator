@@ -17,7 +17,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
-import type { SceneView } from './sceneRoute'
+import type { SceneView } from '../../../utils/sceneRoute'
 
 interface ViewTab {
   id: SceneView

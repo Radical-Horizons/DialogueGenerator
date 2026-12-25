@@ -196,22 +196,6 @@ class ElementResolver:
                 return record
         return None
     
-    def get_dialogue_examples_titles(self) -> List[str]:
-        """Récupère les titres des exemples de dialogues.
-        
-        Returns:
-            Liste des titres (vide si repository non disponible).
-        """
-        if self._element_repository is None:
-            return []
-        
-        element_list = self._element_repository.get_all(ElementCategory.DIALOGUES)
-        return [
-            d.get("Nom") or d.get("Titre") or d.get("ID")
-            for d in element_list
-            if isinstance(d, dict)
-        ]
-    
     def prioritize_elements(self, selected_elements: Dict[str, List[str]]) -> Dict[str, List[str]]:
         """Priorise les éléments selon l'ordre standard.
         

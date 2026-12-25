@@ -1,6 +1,6 @@
 /**
- * Stories 20.2 et 20.7 : mode des cartes de la scène, palier, dispositions gauche → droite et
- * haut → bas (ordre d'avant), positions des cartes séparées de celles du graphe historique.
+ * Stories 20.2 et 20.7 : palier, dispositions gauche → droite et haut → bas (ordre d'avant),
+ * positions des cartes séparées de celles du graphe d'avant.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Edge, Node } from 'reactflow'
@@ -8,7 +8,6 @@ import fixture from '../../../e2e/fixtures/perf-graph-500.json'
 import * as documentsAPI from '../api/documents'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { documentToGraph, graphToDocument, type UnityDocument } from '../utils/documentToGraph'
 import { toPersistedLayout, toTextCardsWorkingLayout } from '../utils/syncDocLayout'
@@ -99,20 +98,6 @@ function serve(layout: Record<string, unknown>) {
 const open = () => useGraphStore.getState().loadDialogueByDocumentId('doc')
 
 describe('cartes de texte — stores', () => {
-  beforeEach(() => localStorage.clear())
-
-  it('mode des cartes éteint par défaut et jamais rangé dans localStorage', async () => {
-    vi.resetModules()
-    const fresh = await import('../store/uiLayoutStore')
-    expect(fresh.useUiLayoutStore.getState().textCards).toBe(false)
-    fresh.useUiLayoutStore.getState().setTextCards(true)
-    expect(fresh.useUiLayoutStore.getState().textCards).toBe(true)
-    expect(Object.keys(localStorage)).toEqual([])
-    vi.resetModules()
-    const reloaded = await import('../store/uiLayoutStore')
-    expect(reloaded.useUiLayoutStore.getState().textCards).toBe(false)
-  })
-
   it('porte le palier courant', () => {
     useGraphViewStore.getState().setZoomTier('situate')
     expect(useGraphViewStore.getState().zoomTier).toBe('situate')
@@ -132,7 +117,6 @@ describe('cartes de texte — layout', () => {
       nodesLR: { START: { x: 9, y: 9 } },
       intentionalCycleIds: ['a'],
     })
-    expect(toPersistedLayout(persisted)).toBe(persisted)
   })
 
   it('liens sans étiquette, réponse testée vers sa barre de test, document intact', () => {
@@ -393,9 +377,7 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     vi.mocked(documentsAPI.putDocument).mockReset().mockResolvedValue({ revision: 2 })
     vi.mocked(documentsAPI.putLayout).mockReset().mockResolvedValue({ revision: 2 })
     useGraphStore.getState().resetGraph()
-    useUiLayoutStore.setState({ textCards: true })
     useAuthStore.setState({ user: { id: '1', username: 'admin', role: 'admin' } as never })
-    return () => useUiLayoutStore.setState({ textCards: false })
   })
 
   it('première ouverture : LR calculée et enregistrée à part, positions TB gardées', async () => {
@@ -480,14 +462,13 @@ describe('cartes de texte — ouverture et enregistrement', () => {
       const node = nodes.find((n) => n.id === 'START') as Node
       updateNode('START', { data: { ...node.data, line: 'Nouvelle réplique' } })
     }
-    useUiLayoutStore.setState({ textCards: false })
-    serve({ nodes: topToBottom })
-    await open()
-    edit()
-    const reference = graphToDocument(useGraphStore.getState().nodes, useGraphStore.getState().edges)
+    const [start, ...rest] = document.nodes
+    const reprojected = documentToGraph(
+      { ...document, nodes: [{ ...start, line: 'Nouvelle réplique' }, ...rest] },
+      undefined
+    )
+    const reference = graphToDocument(reprojected.nodes, reprojected.edges)
 
-    useUiLayoutStore.setState({ textCards: true })
-    useGraphStore.getState().resetGraph()
     serve({ nodes: topToBottom, nodesLR: stored })
     await open()
     const untouched = useGraphStore.getState().nodes.find((n) => n.id === 'node-a')
@@ -515,7 +496,7 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     const piled = Object.fromEntries(Object.keys(topToBottom).map((id) => [id, { x: 0, y: 0 }]))
     serve({ nodes: topToBottom, nodesLR: piled })
     await open()
-    await useGraphStore.getState().applyAutoLayout('dagre', 'TB')
+    useGraphStore.getState().applyAutoLayout('TB')
 
     const positions = positionsOf(useGraphStore.getState().nodes)
     expect(positions['node-c'].y).toBeGreaterThan(positions.START.y)
@@ -533,7 +514,7 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     const piled = Object.fromEntries(Object.keys(topToBottom).map((id) => [id, { x: 0, y: 0 }]))
     serve({ nodes: topToBottom, nodesLR: piled })
     await open()
-    await useGraphStore.getState().applyAutoLayout('dagre', 'LR')
+    useGraphStore.getState().applyAutoLayout('LR')
 
     const positions = positionsOf(useGraphStore.getState().nodes)
     for (const child of ['node-a', 'node-b', 'node-c']) {
@@ -580,77 +561,16 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
   })
 
-  it('hors scène : le document garde ses positions TB et ses positions LR', async () => {
-    useUiLayoutStore.setState({ textCards: false })
-    serve({ nodes: topToBottom, nodesLR: { START: { x: 11, y: 12 } } })
-    await open()
-
-    expect(positionsOf(useGraphStore.getState().nodes)).toEqual(topToBottom)
-    useGraphStore.getState().updateNodePosition('START', { x: 5, y: 5 })
-    await useGraphStore.getState().saveDialogue()
-    const saved = vi.mocked(documentsAPI.putLayout).mock.calls.at(-1)?.[1].layout
-    expect(saved).toMatchObject({
-      nodes: { START: { x: 5, y: 5 } },
-      nodesLR: { START: { x: 11, y: 12 } },
-    })
-  })
-
-  it('passer de la scène à la section Graphe de / et retour : positions de chaque vue, état « à valider » gardé', async () => {
-    const stored = {
-      START: { x: 11, y: 12 },
-      'node-a': { x: 700, y: 1 },
-      'node-b': { x: 701, y: 2 },
-      'node-c': { x: 702, y: 3 },
-    }
-    serve({ nodes: topToBottom, nodesLR: stored })
-    await open()
-    useGraphStore.setState({
-      nodes: useGraphStore
-        .getState()
-        .nodes.map((n) => (n.id === 'node-c' ? { ...n, data: { ...n.data, status: 'pending' } } : n)),
-    })
-    useGraphStore.getState().updateNodePosition('START', { x: 20, y: 20 })
-
-    useGraphStore.getState().setTextCardsMode(false)
-    let state = useGraphStore.getState()
-    expect(useUiLayoutStore.getState().textCards).toBe(false)
-    expect(positionsOf(state.nodes)).toEqual(topToBottom)
-    expect(state.nodes.find((n) => n.id === 'node-c')?.data.status).toBe('pending')
-    expect(state.undoStack).toEqual([])
-
-    useGraphStore.getState().setTextCardsMode(true)
-    state = useGraphStore.getState()
-    expect(positionsOf(state.nodes)).toEqual({ ...stored, START: { x: 20, y: 20 } })
-    expect(state.nodes.find((n) => n.id === 'node-c')?.data.status).toBe('pending')
-    expect(documentsAPI.putLayout).not.toHaveBeenCalled()
-  })
-
-  it('dialogue ouvert hors scène puis affiché en scène sans positions LR : disposition calculée et enregistrée', async () => {
-    useUiLayoutStore.setState({ textCards: false })
-    serve({ nodes: topToBottom })
-    await open()
-
-    useGraphStore.getState().setTextCardsMode(true)
-    const positions = positionsOf(useGraphStore.getState().nodes)
-    expect(positions['node-c'].x).toBeGreaterThan(positions.START.x + TEXT_CARD_WIDTH)
-    const saved = vi.mocked(documentsAPI.putLayout).mock.calls[0][1].layout as {
-      nodes: unknown
-      nodesLR: Record<string, unknown>
-    }
-    expect(saved.nodes).toMatchObject(topToBottom)
-    expect(saved.nodesLR.START).toEqual(positions.START)
-  })
-
   it('« Disposer ▾ » enregistre la direction avec les cartes, sans toucher aux positions TB', async () => {
     serve({ nodes: topToBottom, nodesLR: { START: { x: 11, y: 12 } } })
     await open()
-    await useGraphStore.getState().applyAutoLayout('dagre', 'TB')
+    useGraphStore.getState().applyAutoLayout('TB')
     expect(textCardsDirection(useGraphStore.getState().layout)).toBe('TB')
     await useGraphStore.getState().saveDialogue()
     const saved = vi.mocked(documentsAPI.putLayout).mock.calls.at(-1)?.[1].layout
     expect(saved).toMatchObject({ nodes: topToBottom, nodesLRDirection: 'TB' })
 
-    await useGraphStore.getState().applyAutoLayout('dagre', 'LR')
+    useGraphStore.getState().applyAutoLayout('LR')
     expect(textCardsDirection(useGraphStore.getState().layout)).toBe('LR')
   })
 
@@ -671,7 +591,7 @@ describe('cartes de texte — ouverture et enregistrement', () => {
   })
 
   it.each(['LR', 'TB'] as const)(
-    'scène (%s) : une réplique sans position LR (créée hors scène) se pose à côté de son parent',
+    'scène (%s) : une réplique sans position LR (créée hors du canvas) se pose à côté de son parent',
     async (direction) => {
       const partial = {
         START: { x: 500, y: 600 },
@@ -695,18 +615,10 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     }
   )
 
-  it('bascule vers la scène : cartes sans parent placé empilées sur l’estimation, jamais la hauteur mesurée', async () => {
-    useUiLayoutStore.setState({ textCards: false })
+  it('cartes sans parent placé : empilées à droite, sans chevauchement', async () => {
     serve({ nodes: topToBottom, nodesLR: { 'node-a': { x: 1000, y: 0 } } })
     await open()
-    // Mesure du DOM écrite dans le store par React Flow (section Graphe de /) : 1 500 px.
-    useGraphStore.setState({
-      nodes: useGraphStore
-        .getState()
-        .nodes.map((n) => ({ ...n, height: 1500, measured: { width: 360, height: 1500 } }) as Node),
-    })
 
-    useGraphStore.getState().setTextCardsMode(true)
     const nodes = useGraphStore.getState().nodes
     // node-a seul est placé : START (sans parent) et ses suites forment la pile, à droite.
     const piled = ['START', 'node-b', 'node-c']
@@ -720,36 +632,16 @@ describe('cartes de texte — ouverture et enregistrement', () => {
     }
   })
 
-  it('section Graphe de / : une réplique créée en scène (absente de nodes) se pose sous son parent, jamais à x = 0', async () => {
-    useUiLayoutStore.setState({ textCards: false })
-    const withoutC = {
-      START: { x: 500, y: 0 },
-      'node-a': { x: 200, y: 400 },
-      'node-b': { x: 500, y: 400 },
-    }
-    serve({ nodes: withoutC, nodesLR: topToBottom })
-    await open()
-
-    const positions = positionsOf(useGraphStore.getState().nodes)
-    expect(positions['node-a']).toEqual(withoutC['node-a'])
-    expect(positions['node-c'].y).toBeGreaterThan(withoutC.START.y)
-    expect(positions['node-c'].x).toBeGreaterThan(withoutC.START.x)
-  })
-
-  it('bascule vers la scène : une réplique absente de nodesLR se pose à côté de son parent', async () => {
-    useUiLayoutStore.setState({ textCards: false })
+  it('suite d’une issue sans position : à côté de la carte de la réponse, la barre n’est pas son parent', async () => {
     serve({ nodes: topToBottom, nodesLR: { START: { x: 500, y: 600 }, 'node-a': { x: 1000, y: 0 } } })
     await open()
 
-    useGraphStore.getState().setTextCardsMode(true)
     const positions = positionsOf(useGraphStore.getState().nodes)
     expect(positions['node-c'].x).toBeGreaterThan(500 + TEXT_CARD_WIDTH)
     expect(positions['node-c']).not.toEqual(topToBottom['node-c'])
-    // Suite d'une issue : à côté de la carte de la réponse, la barre n'est pas son parent.
     expect(positions['node-b'].x).toBe(positions['node-c'].x)
   })
 })
-
 
 describe('paliers « lire » et « situer » : texte sur la place réservée à la carte', () => {
   const card = (line: string, choices = [{ text: 'Oui.' }, { text: 'Non.' }]) => ({ data: { line, choices } })

@@ -358,22 +358,29 @@ test.describe('Aide', () => {
     await page.goto('/aide?guide=jouer#tests-et-issues')
     const image = page.getByRole('img', { name: /issue d'un test/ })
     await expect(image).toHaveAttribute('src', /jouer-test-nuit/, { timeout: E2E_MS.ui })
-    await page.goto('/reglages?section=apparence')
-    await page.getByText('Papier', { exact: true }).first().click()
-    await page.goto('/aide?guide=jouer#tests-et-issues')
-    await expect(image).toHaveAttribute('src', /jouer-test-papier/, { timeout: E2E_MS.ui })
-    await image.scrollIntoViewIfNeeded()
-    await page.waitForTimeout(500)
-    await proof(page, 'jouer-papier')
-    await page.goto('/aide')
-    await expect(page.getByTestId('help-guide')).toBeVisible()
-    await proof(page, 'guide-papier')
-    await page.goto('/aide?q=issue')
-    await expect(page.getByTestId('help-results')).toBeVisible()
-    await proof(page, 'recherche-papier')
-    await page.goto('/reglages?section=apparence')
-    await page.getByText('Nuit', { exact: true }).first().click()
-    await page.waitForTimeout(1500)
+    // Le thème va au compte : enregistrement attendu, Nuit rendue même si le test échoue.
+    const chooseTheme = async (label: 'Papier' | 'Nuit') => {
+      await page.goto('/reglages?section=apparence')
+      const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/users/me/settings/interface') && r.ok())
+      await page.getByText(label, { exact: true }).first().click()
+      await saved
+    }
+    try {
+      await chooseTheme('Papier')
+      await page.goto('/aide?guide=jouer#tests-et-issues')
+      await expect(image).toHaveAttribute('src', /jouer-test-papier/, { timeout: E2E_MS.ui })
+      await image.scrollIntoViewIfNeeded()
+      await page.waitForTimeout(500)
+      await proof(page, 'jouer-papier')
+      await page.goto('/aide')
+      await expect(page.getByTestId('help-guide')).toBeVisible()
+      await proof(page, 'guide-papier')
+      await page.goto('/aide?q=issue')
+      await expect(page.getByTestId('help-results')).toBeVisible()
+      await proof(page, 'recherche-papier')
+    } finally {
+      await chooseTheme('Nuit')
+    }
   })
 
   test.describe('à 375 px, au doigt', () => {

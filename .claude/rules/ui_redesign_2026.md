@@ -93,15 +93,8 @@ Branche `refonte-ui-2026`. **Les cinq écrans de la maquette sont implémentés*
 2b, 2c, 2d, 2e. Reste ouvert seulement ce qui est listé dans
 `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
 
-Correspondance écran → code (point d'entrée). Depuis la story 20.11 lot D, la page Générer (1c, 2a, 2b, 2c,
-2d) est **retirée** : ses fonctions vivent dans la scène (fiche, emplacement à écrire, options sur place, Réglages),
-voir `docs/design/refonte-scene/README.md` § 13. Reste :
-
-| Écran | Où ça vit |
-|---|---|
-| ~~1c, 2a, 2c, 2d~~ | retirés en 20.11 lot D (fiche de scène, emplacement à écrire `components/scene/slot/`) |
-| **2b** comparaison | `OptionsCompareDialog` (vue côte à côte des options d'une réplique, 20.11 lot C) |
-| **2e** graphe | retiré : la vue Graphe de la scène (cartes de texte, `components/graph/`) |
+Où vivent les fonctions de ces écrans aujourd'hui : `docs/design/refonte-scene/README.md` § 13. Un seul écran de la
+maquette sert encore tel quel : **2b**, la vue côte à côte des options d'une réplique (`OptionsCompareDialog`).
 
 ## Pièges rencontrés — ne pas les refaire
 
@@ -116,8 +109,7 @@ voir `docs/design/refonte-scene/README.md` § 13. Reste :
   contrôles et rend un **arc** au lieu d'un filet. Le motif unique est
   `redesignTab.buttonStyle()` + `redesignTab.labelStyle()` (mono capitales,
   `letter-spacing: 0.08em`, `box-shadow: inset 0 -1px 0` sur un `<span>` interne).
-  Ne pas restyler une barre à la main — vécu en août 2026 sur la colonne de
-  génération. (Garde d'origine `GenerationInputTabs.test.tsx`, retirée avec la page en 20.11 lot D.)
+  Ne pas restyler une barre à la main (vécu en août 2026).
 - **Jamais un `set` Zustand par delta SSE.** `EventSource` livre tous les messages d'une
   lecture réseau dans la même tâche, et chaque `set` y déclenche un rendu synchrone des
   abonnés sans sélecteur. Dès que le rendu dépasse l'intervalle entre
@@ -128,10 +120,9 @@ voir `docs/design/refonte-scene/README.md` § 13. Reste :
 - **`useNarrowInlineSize` : le `ResizeObserver` vit dans un effet**, pas dans la
   callback ref. Sous `React.StrictMode` le cleanup le déconnecterait sans jamais le
   recréer — hook aveugle après le premier paint.
-- **Mocks de store et sélecteurs.** Plusieurs suites remplacent `useGenerationStore`
-  par un `mockReturnValue` qui ignore le sélecteur et renvoie l'objet entier. Un
-  composant qui lit déjà le store sans sélecteur doit se servir de ses propres
-  valeurs, et les hooks partagés coercent avec `=== true`.
+- **Mocks de store et sélecteurs.** Un store remplacé par `mockReturnValue` ignore le
+  sélecteur et renvoie l'objet entier : simuler le store par une fonction qui applique
+  le sélecteur (`mockImplementation((selector) => selector(state))`).
 - **« NŒUDS » de la toolbar ≠ « RÉPLIQUES » de la liste.** Le canvas compte aussi les
   nœuds de test et de fin dérivés ; le fichier compte les nœuds écrits. Deux mesures,
   deux mots — ne pas les uniformiser sans changer la logique.

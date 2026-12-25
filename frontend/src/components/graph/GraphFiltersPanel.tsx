@@ -1,18 +1,16 @@
 /**
- * Story 2.9 FR30: panneau filtres graphe — types de nœuds (dialogue/test/end), speakers.
+ * Story 2.9 FR30: panneau filtres graphe — types de nœuds (dialogue/end), speakers.
  * Temps réel, pas de bouton Valider. Accessible (focus trap, Escape).
  */
 import { useCallback, useEffect, useRef } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import type { NodeType } from '../../store/types/graphState'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
 import { applyNodeFilters } from './graphFilterUtils'
 import { theme } from '../../theme'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 
 const NODE_TYPE_LABELS: Record<NodeType, string> = {
   dialogue: 'Dialogue',
-  test: 'Test',
   end: 'Fin',
 }
 
@@ -23,9 +21,8 @@ export interface GraphFiltersPanelProps {
 
 export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
   const storeNodes = useGraphStore((s) => s.nodes)
-  // Les cartes de la scène n'ont pas de barre de test : ni à filtrer, ni à compter.
-  const textCards = useUiLayoutStore((s) => s.textCards)
-  const nodes = textCards ? storeNodes.filter((node) => node.type !== 'testNode') : storeNodes
+  // Les barres de test n'ont pas de carte : ni à filtrer, ni à compter.
+  const nodes = storeNodes.filter((node) => node.type !== 'testNode')
   const graphFilters = useGraphStore((s) => s.graphFilters)
   const setFilters = useGraphStore((s) => s.setFilters)
   const resetFilters = useGraphStore((s) => s.resetFilters)
@@ -144,7 +141,7 @@ export function GraphFiltersPanel({ isOpen, onClose }: GraphFiltersPanelProps) {
           <legend style={{ marginBottom: 6, color: theme.text.secondary, fontSize: '0.9rem' }}>
             Types de nœuds
           </legend>
-          {(textCards ? (['dialogue', 'end'] as const) : (['dialogue', 'test', 'end'] as const)).map((type) => (
+          {(['dialogue', 'end'] as const).map((type) => (
             <label
               key={type}
               style={{

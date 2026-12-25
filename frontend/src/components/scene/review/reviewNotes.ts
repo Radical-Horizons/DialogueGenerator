@@ -12,7 +12,7 @@ import { scriptPlacePath } from '../../../utils/sceneDiagnostics'
 import { readNodes, resolveScriptPath, scriptNodeTitle, shortestScriptPaths, type ScriptStep } from '../../../utils/scriptPath'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
 import { rewriteFieldFor } from '../rewrite/rewriteRegistry'
-import type { SceneView } from '../shell/sceneRoute'
+import type { SceneView } from '../../../utils/sceneRoute'
 
 export const REVIEW_LABELS = {
   /** Board : « RELECTURE · 3 — À LA DEMANDE · PASSE DE 11:20 ». */

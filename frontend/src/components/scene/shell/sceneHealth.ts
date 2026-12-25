@@ -7,8 +7,6 @@ import type { SceneDiagnostics } from '../../../utils/sceneDiagnostics'
 import { warningCount } from '../../../utils/sceneDiagnostics'
 import type { ExportCheck } from '../../../store/sceneDiagnosticsStore'
 
-export { sceneHealthStatus, type SceneHealthTone } from '../../../utils/sceneDiagnostics'
-
 export const SCENE_HEALTH_EMPTY_TEXT =
   "Aucun problème. Les erreurs et les avertissements de la scène s'afficheront ici, chacun avec un lien vers sa réplique."
 

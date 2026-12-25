@@ -12,8 +12,8 @@ import { useCommandPaletteStore, type PaletteCommand } from '../../../store/comm
 import { useGraphStore } from '../../../store/graphStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import type { GddFichesSearchResponse } from '../../../types/gddFiches'
-import { GENERAL_SHORTCUTS } from '../../shared/generalShortcuts'
-import { GRAPH_SHORTCUT_KEYS } from '../../graph/graphToolbarConstants'
+import { GENERAL_SHORTCUTS } from '../../../utils/generalShortcuts'
+import { GRAPH_SHORTCUT_KEYS } from '../../../utils/graphShortcutKeys'
 import { ScenePalette } from './ScenePalette'
 import { GRAPH_JUMP_PALETTE_ID, paletteShortcutLabel } from './paletteCommands'
 

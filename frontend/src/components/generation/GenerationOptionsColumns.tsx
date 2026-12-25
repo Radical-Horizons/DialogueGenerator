@@ -12,6 +12,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { theme } from '../../theme'
 import {
   redesignAccent,
+  redesignControl,
   redesignFont,
   redesignHairline,
   redesignRadius,
@@ -21,27 +22,19 @@ import {
   OPTIONS_COLUMNS_LABEL_WIDTH_PX,
   OPTIONS_COLUMN_MIN_WIDTH_PX,
 } from '../../theme/responsiveChrome'
-import type { GenerationOptionSlot } from '../../store/generationOptionsStore'
 import { formatOptionMeta, type OptionDiagnostics } from '../../utils/generationOptionDiagnostics'
-import {
-  STATUS_LABELS,
-  ghostButtonStyle,
-  keepButtonStyle,
-  statusColor,
-} from './generationOptionsChrome'
 import { DialogueLineText } from '../shared/DialogueLineText'
 
 export interface GenerationOptionsColumnsProps {
-  slots: GenerationOptionSlot[]
+  /** Une colonne par option, dans l'ordre. */
   diagnostics: OptionDiagnostics[]
-  /** Option retenue : celle qui porte « Garder ». `null` = aucune prête. */
-  retainedIndex: number | null
-  keptIndex: number | null
+  /** Option retenue : celle qui porte « Garder ». */
+  retainedIndex: number
   canRelaunch: boolean
   onRetain: (index: number) => void
-  onKeep: (slot: GenerationOptionSlot) => void
-  onEdit: (slot: GenerationOptionSlot) => void
-  onVariant: (slot: GenerationOptionSlot) => void
+  onKeep: (index: number) => void
+  onEdit: (index: number) => void
+  onVariant: () => void
 }
 
 const rowLabelStyle: CSSProperties = {
@@ -53,27 +46,31 @@ const rowLabelStyle: CSSProperties = {
   color: redesignText.label,
 }
 
-/** Message d'une option qui n'a pas (encore) de contenu à comparer. */
-function slotPlaceholder(slot: GenerationOptionSlot): { text: string; color: string } {
-  switch (slot.status) {
-    case 'running':
-      return { text: 'En écriture…', color: redesignAccent.text }
-    case 'pending':
-      return { text: 'En attente.', color: redesignText.muted }
-    case 'cancelled':
-      return { text: 'Annulée.', color: redesignText.muted }
-    case 'error':
-      return { text: slot.error ?? 'La génération a échoué.', color: theme.state.error.color }
-    default:
-      return { text: '', color: redesignText.muted }
-  }
+const ghostButtonStyle: CSSProperties = {
+  height: 30,
+  padding: '0 12px',
+  borderRadius: redesignRadius.control,
+  border: `1px solid ${redesignControl.border}`,
+  background: 'transparent',
+  color: redesignText.body,
+  cursor: 'pointer',
+  fontSize: '12.5px',
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
+}
+
+const keepButtonStyle: CSSProperties = {
+  ...ghostButtonStyle,
+  border: 'none',
+  background: redesignAccent.fill,
+  color: theme.button.primary.color,
+  fontWeight: 600,
+  padding: '0 14px',
 }
 
 export function GenerationOptionsColumns({
-  slots,
   diagnostics,
   retainedIndex,
-  keptIndex,
   canRelaunch,
   onRetain,
   onKeep,
@@ -95,14 +92,14 @@ export function GenerationOptionsColumns({
     }
   }
 
-  /** Une rangée : son libellé, puis une cellule par option (vide tant qu'elle n'est pas prête). */
+  /** Une rangée : son libellé, puis une cellule par option. */
   const row = (key: string, label: string, render: (diag: OptionDiagnostics) => ReactNode) => [
     <span key={`${key}-label`} style={rowLabelStyle}>
       {label}
     </span>,
-    ...slots.map((slot) => (
-      <div key={`${key}-${slot.index}`} data-testid={`options-cell-${key}-${slot.index}`} style={cellStyle(slot.index)}>
-        {slot.status === 'completed' ? render(diagnostics[slot.index] ?? diagnostics[0]) : null}
+    ...diagnostics.map((diag, index) => (
+      <div key={`${key}-${index}`} data-testid={`options-cell-${key}-${index}`} style={cellStyle(index)}>
+        {render(diag)}
       </div>
     )),
   ]
@@ -112,24 +109,21 @@ export function GenerationOptionsColumns({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: `${OPTIONS_COLUMNS_LABEL_WIDTH_PX}px repeat(${slots.length}, minmax(${OPTIONS_COLUMN_MIN_WIDTH_PX}px, 1fr))`,
+          gridTemplateColumns: `${OPTIONS_COLUMNS_LABEL_WIDTH_PX}px repeat(${diagnostics.length}, minmax(${OPTIONS_COLUMN_MIN_WIDTH_PX}px, 1fr))`,
           alignItems: 'stretch',
           borderBottom: `1px solid ${redesignHairline.standard}`,
         }}
       >
         <span style={{ ...rowLabelStyle, borderTopColor: redesignHairline.strong }} />
-        {slots.map((slot) => {
-          const retained = slot.index === retainedIndex
-          const kept = keptIndex === slot.index
-          const ready = slot.status === 'completed'
-          const placeholder = slotPlaceholder(slot)
+        {diagnostics.map((diag, index) => {
+          const retained = index === retainedIndex
           return (
             <div
-              key={`head-${slot.index}`}
-              data-testid={`options-column-head-${slot.index}`}
+              key={`head-${index}`}
+              data-testid={`options-column-head-${index}`}
               data-retained={retained ? 'true' : 'false'}
               style={{
-                ...cellStyle(slot.index),
+                ...cellStyle(index),
                 borderTopColor: redesignHairline.strong,
                 display: 'flex',
                 flexDirection: 'column',
@@ -144,26 +138,20 @@ export function GenerationOptionsColumns({
                     color: retained ? redesignAccent.text : redesignText.label,
                   }}
                 >
-                  OPTION {slot.index + 1}
+                  OPTION {index + 1}
                 </span>
                 <span
                   style={{
                     fontFamily: redesignFont.mono,
                     fontSize: '9.5px',
                     letterSpacing: '0.08em',
-                    color: retained && !kept && ready ? redesignAccent.text : statusColor(slot.status, kept),
+                    color: retained ? redesignAccent.text : theme.state.accepted.border,
                   }}
                 >
-                  {kept ? 'GARDÉE' : retained && ready ? 'RETENUE' : STATUS_LABELS[slot.status]}
+                  {retained ? 'RETENUE' : 'PRÊTE'}
                 </span>
               </span>
-              {ready ? (
-                <span style={{ fontSize: '12px', color: redesignText.muted }}>
-                  {formatOptionMeta(diagnostics[slot.index] ?? diagnostics[0])}
-                </span>
-              ) : (
-                <span style={{ fontSize: '12px', lineHeight: 1.45, color: placeholder.color }}>{placeholder.text}</span>
-              )}
+              <span style={{ fontSize: '12px', color: redesignText.muted }}>{formatOptionMeta(diag)}</span>
             </div>
           )
         })}
@@ -309,80 +297,55 @@ export function GenerationOptionsColumns({
         ))}
 
         <span style={rowLabelStyle} />
-        {slots.map((slot) => {
-          const retained = slot.index === retainedIndex
-          const kept = keptIndex === slot.index
-          const ready = slot.status === 'completed'
-          return (
-            <div
-              key={`actions-${slot.index}`}
-              style={{ ...cellStyle(slot.index), display: 'flex', flexWrap: 'wrap', gap: 9, paddingBottom: 14 }}
+        {diagnostics.map((_, index) => (
+          <div
+            key={`actions-${index}`}
+            style={{ ...cellStyle(index), display: 'flex', flexWrap: 'wrap', gap: 9, paddingBottom: 14 }}
+          >
+            {index === retainedIndex ? (
+              <button
+                type="button"
+                data-testid={`option-keep-${index}`}
+                onClick={() => onKeep(index)}
+                style={keepButtonStyle}
+              >
+                Garder
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid={`option-retain-${index}`}
+                onClick={() => onRetain(index)}
+                style={ghostButtonStyle}
+              >
+                Retenir
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid={`option-edit-${index}`}
+              onClick={() => onEdit(index)}
+              title="Retenir cette option et corriger sa réplique"
+              style={ghostButtonStyle}
             >
-              {ready && retained && (
-                <button
-                  type="button"
-                  data-testid={`option-keep-${slot.index}`}
-                  onClick={() => onKeep(slot)}
-                  style={keepButtonStyle(kept)}
-                >
-                  {kept ? 'Gardée' : 'Garder'}
-                </button>
-              )}
-              {ready && !retained && (
-                <button
-                  type="button"
-                  data-testid={`option-retain-${slot.index}`}
-                  onClick={() => onRetain(slot.index)}
-                  style={ghostButtonStyle}
-                >
-                  Retenir
-                </button>
-              )}
-              {ready && (
-                <button
-                  type="button"
-                  data-testid={`option-edit-${slot.index}`}
-                  onClick={() => onEdit(slot)}
-                  title="Garder cette option et l'ouvrir dans l'éditeur"
-                  style={ghostButtonStyle}
-                >
-                  Éditer
-                </button>
-              )}
-              {ready && (
-                <button
-                  type="button"
-                  data-testid={`option-variant-${slot.index}`}
-                  onClick={() => onVariant(slot)}
-                  disabled={!canRelaunch}
-                  title="Régénérer uniquement cette option avec la même requête"
-                  style={{
-                    ...ghostButtonStyle,
-                    color: redesignText.secondary,
-                    cursor: canRelaunch ? 'pointer' : 'not-allowed',
-                  }}
-                >
-                  Variante
-                </button>
-              )}
-              {slot.status === 'error' && (
-                <button
-                  type="button"
-                  data-testid={`option-retry-${slot.index}`}
-                  onClick={() => onVariant(slot)}
-                  disabled={!canRelaunch}
-                  style={{
-                    ...ghostButtonStyle,
-                    color: redesignText.secondary,
-                    cursor: canRelaunch ? 'pointer' : 'not-allowed',
-                  }}
-                >
-                  Réessayer
-                </button>
-              )}
-            </div>
-          )
-        })}
+              Éditer
+            </button>
+            <button
+              type="button"
+              data-testid={`option-variant-${index}`}
+              onClick={onVariant}
+              disabled={!canRelaunch}
+              title="Régénérer uniquement cette option avec la même requête"
+              style={{
+                ...ghostButtonStyle,
+                color: redesignText.secondary,
+                cursor: canRelaunch ? 'pointer' : 'not-allowed',
+              }}
+            >
+              Variante
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   )

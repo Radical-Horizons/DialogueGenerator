@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { waitFor } from '@testing-library/react'
 import { useBatchValidationJobStore } from './batchValidationJobStore'
 import * as batchApi from '../api/batchValidation'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from './toastStore'
 
 vi.mock('../api/batchValidation', () => ({
   getBatchValidateJob: vi.fn(),

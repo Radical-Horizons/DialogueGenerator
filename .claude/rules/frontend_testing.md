@@ -95,7 +95,7 @@ const fn = useCallback(() => {
 **Patterns de test** :
 
 - **Vrai hook + wrapper dimensionné** : utile pour l'intégration (conteneur `width: 480` / `1440` : le composant se monte et l'effet mesure).
-- **Mock du hook** : reste valide pour **accélérer** les suites lourdes ou isoler un composant qui n’a pas besoin de sa page ; utiliser `vi.mock('../../hooks/useNarrowInlineSize', …)` avec des seuils cohérents (`PANEL_COMFORT_MIN_WIDTH_PX`, etc.).
+- **Mock du hook** : reste valide pour **accélérer** les suites lourdes ou isoler un composant qui n’a pas besoin de sa page ; utiliser `vi.mock('../../hooks/useNarrowInlineSize', …)` avec des seuils cohérents (`GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX`, etc.).
 
 **Attention** : combiner `useViewportMode` (`window.innerWidth`) et `useNarrowInlineSize` sans fixer **à la fois** le viewport jsdom et les `style.width` pertinents peut rester fragile — préférer un mock ciblé si le test n’a pas vocation à couvrir la mesure.
 

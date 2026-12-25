@@ -9,16 +9,16 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
+import { useAskStore } from '../../../store/askStore'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useDiscussionStore } from '../../../store/discussionStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useRenameMechanicStore } from '../../../store/renameMechanicStore'
 import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
-import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
-import { openAsk } from '../discussion/openAsk'
 import * as sceneParts from './sceneParts'
 import { SceneShell } from './SceneShell'
 
@@ -115,12 +115,12 @@ it('aucune première ouverture ne démonte le graphe ni ne relance ses effets', 
     ['ScriptView', () => fireEvent.click(viewButton('SCRIPT'))],
     ['PlayView', () => fireEvent.click(viewButton('JOUER'))],
     ['SceneLotReview', () => useSceneLotStore.setState({ reviewOpen: true })],
-    ['SceneLotDrawer', () => useSceneLotStore.getState().openDrawer()],
+    ['SceneLotDrawer', () => useDrawerStore.getState().openDrawer({ kind: 'lot' })],
     ['SceneContextDrawer', () => fireEvent.click(screen.getByRole('button', { name: /CONTEXTE/i }))],
     ['DiscussionDrawer', () => useDiscussionStore.getState().open('START', 'writer')],
-    ['AskDrawer', () => openAsk({ mode: 'gdd', text: 'Qui est le forgeron ?', screen: 'scene.graphe' }, 'writer')],
-    ['VersionsDrawer', () => useVersionsDrawerStore.getState().open('START')],
-    ['SceneVersionsDrawer', () => useVersionsDrawerStore.getState().openScene()],
+    ['AskDrawer', () => useAskStore.getState().open({ mode: 'gdd', text: 'Qui est le forgeron ?', screen: 'scene.graphe' }, 'writer')],
+    ['VersionsDrawer', () => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: 'START' })],
+    ['SceneVersionsDrawer', () => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: null })],
     ['RenameMechanicWindow', () => useRenameMechanicStore.getState().openRename()],
     ['ReplyComparisonWindow', () => useReplyComparisonStore.getState().openPicker('START')],
   ]

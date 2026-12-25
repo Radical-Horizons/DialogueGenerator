@@ -582,35 +582,6 @@ class GenerateUnityDialogueResponse(BaseModel):
 
 
 
-class ExportUnityDialogueRequest(BaseModel):
-    """Requête pour exporter un dialogue Unity JSON vers un fichier.
-    
-    Attributes:
-        json_content: Contenu JSON du dialogue au format Unity (tableau de nœuds).
-        title: Titre descriptif du dialogue (utilisé pour générer le nom de fichier).
-        filename: Nom de fichier optionnel (si non fourni, généré à partir du titre).
-    """
-    json_content: str = Field(..., description="Contenu JSON du dialogue au format Unity")
-    title: str = Field(..., description="Titre descriptif du dialogue")
-    filename: Optional[str] = Field(None, description="Nom de fichier optionnel (sans extension)")
-
-
-class ExportUnityDialogueResponse(BaseModel):
-    """Réponse pour l'export d'un dialogue Unity JSON.
-    
-    Attributes:
-        filename: Nom du fichier créé.
-        success: Indique si l'export a réussi.
-        file_path: Déprécié — absent des réponses API (évite la fuite de chemins serveur).
-    """
-    filename: str = Field(..., description="Nom du fichier créé")
-    success: bool = Field(..., description="Indique si l'export a réussi")
-    file_path: Optional[str] = Field(
-        None,
-        description="Déprécié — non renseigné (utiliser filename)",
-    )
-
-
 class BatchExportFailedItemResponse(BaseModel):
     """Échec d'export pour un document du batch (Story 5.2)."""
 

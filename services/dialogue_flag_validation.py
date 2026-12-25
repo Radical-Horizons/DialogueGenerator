@@ -5,9 +5,7 @@ Logique pure, testable sans FastAPI ni I/O fichier.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, MutableMapping, Tuple, Union
-
-BoundValue = Union[bool, int, float, str]
+from typing import Any, Dict, List, Mapping, MutableMapping, Tuple
 
 
 def infer_semantic_type(csv_type: str, enum_values: List[str]) -> str:

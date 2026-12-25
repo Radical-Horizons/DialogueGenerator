@@ -7,7 +7,6 @@ import type { GraphFilters, NodeType } from '../../store/types/graphState'
 
 const NODE_TYPE_MAP: Record<string, NodeType> = {
   dialogueNode: 'dialogue',
-  testNode: 'test',
   endNode: 'end',
 }
 

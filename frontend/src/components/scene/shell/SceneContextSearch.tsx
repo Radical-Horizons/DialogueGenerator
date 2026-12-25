@@ -17,9 +17,11 @@ import { chosenInSelection, pageKey } from '../../../utils/sceneSearch'
 import { hasSearchMatter } from '../../../utils/sceneSearchRequest'
 import { listFiches, sceneKeptFiches } from '../../../utils/sceneFicheChoices'
 import type { StaleReason } from '../../../utils/sceneSearchFreshness'
-import { speakerKey, type SceneSheet } from '../../../utils/sceneSheet'
+import { speakerKey } from '../../../utils/sceneDramatis'
+import type { SceneSheet } from '../../../utils/sceneSheet'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
-import { drawerLinkStyle, formatEuros, monoCaps, sectionStyle } from './contextDrawerStyles'
+import { drawerLinkStyle, monoCaps, sectionStyle } from './contextDrawerStyles'
+import { formatEuros } from '../../../utils/formatCurrency'
 import { isPlaceRegion } from './contextFicheRows'
 
 const EXPECTED_SECONDS = 10

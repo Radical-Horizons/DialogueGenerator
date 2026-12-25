@@ -24,7 +24,7 @@ export function SceneBinderDrawer({ onClose, returnFocusRef, inertRootRef, child
   useModalDrawer({ panelRef, onClose, returnFocusRef, inertRootRef })
 
   return (
-    <div data-testid="scene-binder-drawer" style={{ position: 'fixed', inset: 0, zIndex: 900 }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 900 }}>
       <div
         data-testid="scene-binder-scrim"
         aria-hidden="true"
@@ -33,6 +33,7 @@ export function SceneBinderDrawer({ onClose, returnFocusRef, inertRootRef, child
       />
       <div
         ref={panelRef}
+        data-testid="scene-binder-drawer"
         role="dialog"
         aria-modal="true"
         aria-label="Classeur"

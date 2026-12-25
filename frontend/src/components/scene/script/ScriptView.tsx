@@ -24,7 +24,7 @@ import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle
 import { redesignAccent, redesignText } from '../../../theme/redesignTokens'
 import { ThreadLotEntry } from '../lot/ThreadLotEntry'
 import { useLotSlotMark, useOpenSceneLot } from '../lot/useSceneLot'
-import { LOT_LABELS, lotReviewQueue, nodeStatusMap } from '../lot/sceneLotModel'
+import { LOT_LABELS, lotReviewQueue, nodeStatusMap } from '../../../utils/sceneLotModel'
 import {
   endingSlotKey,
   followStep,
@@ -38,14 +38,14 @@ import {
   shortestScriptPaths,
   type ScriptOutcome,
 } from '../../../utils/scriptPath'
-import type { SceneTier } from '../shell/useSceneBinderLayout'
+import type { SceneTier } from '../../../hooks/useSceneBinderLayout'
 import { FOCUS_SLOT_BLOCK, useSceneFocusStore } from '../shell/useSceneFocus'
 import { scrollBehavior } from '../../../utils/appearance'
 import { ScriptBlock } from './ScriptBlock'
 import { ScriptSlot } from './ScriptSlot'
 import { SCRIPT_MARGIN_INSET, scriptMargin, speakerEntryId } from './scriptMarginModel'
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
-import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { redesignHairline } from '../../../theme/redesignTokens'
 import { useWriteSlotStore, type WriteSlotTarget } from '../../../store/writeSlotStore'
 import { TEST_RESULT_EDGE_CONFIG } from '../../../utils/graphEdgeBuilders'
@@ -56,7 +56,8 @@ import {
   ScriptThreadPopover,
   type ThreadEntry,
 } from './ScriptThread'
-import { monoText, speakerColor, writeContinuation, writeOpening } from './scriptModel'
+import { monoText, speakerColor } from './scriptModel'
+import { writeContinuation, writeOpening } from '../../../store/writeSlot/documentWrites'
 import { isControlFocused, isModalOpen, moveScriptFocus } from './scriptKeyboard'
 
 export interface ScriptViewProps {

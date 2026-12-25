@@ -26,22 +26,9 @@ describe('PromptViewerModal', () => {
     })
   })
 
-  it('renders nothing when isOpen is false', () => {
-    render(
-      <PromptViewerModal
-        isOpen={false}
-        data={defaultData}
-        error={null}
-        onClose={mockOnClose}
-      />
-    )
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
   it('renders modal with title and prompt content when open', () => {
     render(
       <PromptViewerModal
-        isOpen
         data={defaultData}
         error={null}
         onClose={mockOnClose}
@@ -58,7 +45,6 @@ describe('PromptViewerModal', () => {
   it('displays message when data.message is set', () => {
     render(
       <PromptViewerModal
-        isOpen
         data={defaultData}
         error={null}
         onClose={mockOnClose}
@@ -70,7 +56,6 @@ describe('PromptViewerModal', () => {
   it('displays tokens line when prompt_tokens and completion_tokens are present', () => {
     render(
       <PromptViewerModal
-        isOpen
         data={defaultData}
         error={null}
         onClose={mockOnClose}
@@ -86,7 +71,6 @@ describe('PromptViewerModal', () => {
     Object.assign(navigator, { clipboard: { writeText } })
     render(
       <PromptViewerModal
-        isOpen
         data={defaultData}
         error={null}
         onClose={mockOnClose}
@@ -102,7 +86,6 @@ describe('PromptViewerModal', () => {
   it('displays error when error prop is set', () => {
     render(
       <PromptViewerModal
-        isOpen
         data={null}
         error="Dialogue introuvable"
         onClose={mockOnClose}
@@ -114,7 +97,6 @@ describe('PromptViewerModal', () => {
   it('displays loading state', () => {
     render(
       <PromptViewerModal
-        isOpen
         data={null}
         error={null}
         isLoading
@@ -127,7 +109,6 @@ describe('PromptViewerModal', () => {
   it('calls onClose when Fermer is clicked', () => {
     render(
       <PromptViewerModal
-        isOpen
         data={defaultData}
         error={null}
         onClose={mockOnClose}
@@ -145,7 +126,6 @@ describe('PromptViewerModal', () => {
     }
     render(
       <PromptViewerModal
-        isOpen
         data={dataWithSections}
         error={null}
         onClose={mockOnClose}
@@ -161,7 +141,6 @@ describe('PromptViewerModal', () => {
   it('prompt envoyé : titre « envoyé », et le début avant la première section reste lisible', () => {
     render(
       <PromptViewerModal
-        isOpen
         data={{
           ...defaultData,
           is_historical: true,
@@ -182,7 +161,7 @@ describe('PromptViewerModal', () => {
     const modal = (isOpen: boolean) => (
       <div onKeyDown={outer}>
         <button type="button">Ouvreur</button>
-        <PromptViewerModal isOpen={isOpen} data={defaultData} error={null} onClose={mockOnClose} />
+        {isOpen && <PromptViewerModal data={defaultData} error={null} onClose={mockOnClose} />}
       </div>
     )
     const { rerender } = render(modal(false))

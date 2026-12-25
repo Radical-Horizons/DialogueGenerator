@@ -39,7 +39,7 @@ DialogueGenerator/
 │   ├── repositories/     # Data access abstractions
 │   ├── json_renderer/    # Unity JSON rendering
 │   ├── context_serializer/ # Context serialization
-│   ├── game_systems_*.py # FR94 pure evaluators (skill checks, effort, reputation, social diagnostics)
+│   ├── game_systems_*.py # FR94 catalogue and save-time diagnostics (evaluation lives in the frontend)
 │   └── [service files]   # Various business services
 │
 ├── models/                # Data models
@@ -85,9 +85,9 @@ DialogueGenerator/
 ### `api/routers/`
 **Purpose**: REST API endpoint handlers
 - `auth.py`: Authentication endpoints (login, refresh, logout)
-- `context.py`: GDD context endpoints (characters, locations, items, etc.)
+- `context_*.py`: GDD context endpoints (characters, locations, items, etc.)
 - `dialogues.py`: Dialogue generation endpoints
-- `graph.py`: Graph editor endpoints
+- `graph_*.py`: Graph editor endpoints
 - `config.py`: Configuration endpoints
 - `vocabulary.py`: Vocabulary endpoints
 - `narrative_guides.py`: Narrative guides endpoints
@@ -134,11 +134,10 @@ DialogueGenerator/
 - `dialogues.ts`: Dialogue generation API calls
 - `graph.ts`: Graph editor API calls
 - `config.ts`: Configuration API calls
-- `vocabulary.ts`: Vocabulary API calls
+- `vocabulary.ts`: Vocabulary and narrative guides API calls
 - `flags.ts`: Game flags API calls
 - `gameSystemsIntegration.ts`: FR94 catalogue API
 - `documents.ts`: Document CRUD and preview API
-- `narrativeGuides.ts`: Narrative guides API calls
 - `unityDialogues.ts`: Unity dialogue file API calls
 - `llmUsage.ts`: LLM usage API calls
 
@@ -169,7 +168,6 @@ DialogueGenerator/
 **Purpose**: TypeScript type definitions
 - `api.ts`: API request/response types
 - `prompt.ts`: Prompt structure types
-- `generation.ts`: Generation types
 - `graph.ts`: Graph editor types
 - `flags.ts`: Game flags types
 - `gameSystemsIntegration.ts`: FR94 catalogue types
@@ -177,7 +175,7 @@ DialogueGenerator/
 - `errors.ts`: Error types
 
 ### `frontend/src/utils/` (FR94 evaluators)
-- `skillChecks.ts`, `effortPreview.ts`, `reputationFr94.ts`, `socialDiagnostics.ts`, `previewSimulationLimits.ts`: Mirror backend `services/game_systems_*.py`
+- `skillChecks.ts`, `effortPreview.ts`, `visibilityConditions.ts`, `socialDiagnostics.ts`, `previewSimulationLimits.ts`: conditions, tests and effort are evaluated here; the social diagnostics and simulation limits mirror the backend
 
 ### `frontend/src/components/graph/systems/`
 - `GameSystemsIntegrationPanel.tsx`: FR94 catalogue side panel

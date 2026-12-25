@@ -1,7 +1,6 @@
 /**
  * Système de toast notifications.
  */
-/* eslint-disable react-refresh/only-export-components */
 import { useState, useCallback, useEffect } from 'react'
 import { theme } from '../../theme'
 import { isMotionReduced } from '../../utils/appearance'
@@ -14,33 +13,15 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { toastDurationMs, toastManager, type Toast } from '../../store/toastStore'
-
-export * from '../../store/toastStore'
-export { useToast } from '../../hooks/useToast'
+import { useToastExpiry } from '../../hooks/useToast'
 
 interface ToastProps {
   toast: Toast
   onRemove: (id: string) => void
 }
 
-/** Retire le toast à la fin de sa durée. */
-export function useToastExpiry(toast: Toast, onRemove: (id: string) => void): void {
-  useEffect(() => {
-    const duration = toastDurationMs(toast)
-    const timer = setTimeout(() => {
-      onRemove(toast.id)
-    }, duration)
-
-    return () => clearTimeout(timer)
-  }, [toast, onRemove])
-}
-
 const COUNTDOWN_KEYFRAMES = '@keyframes dgToastCountdown { from { width: 100%; } to { width: 0%; } }'
 
-/**
- * Barre de décompte d'un toast d'annulation (board `Gestes` n° 02) : 2 px d'accent qui se vident
- * sur la durée du toast. En mouvement réduit, elle reste pleine et immobile.
- */
 /** Charte : aucun chiffre en sans-serif. Les nombres d'un message (« 2 répliques supprimées ») passent en mono. */
 export function ToastMessageText({ message }: { message: string }) {
   return (
@@ -58,6 +39,10 @@ export function ToastMessageText({ message }: { message: string }) {
   )
 }
 
+/**
+ * Barre de décompte d'un toast d'annulation (board `Gestes` n° 02) : 2 px d'accent qui se vident
+ * sur la durée du toast. En mouvement réduit, elle reste pleine et immobile.
+ */
 export function ToastCountdownBar({ durationMs }: { durationMs: number }) {
   const [still] = useState(isMotionReduced)
   return (

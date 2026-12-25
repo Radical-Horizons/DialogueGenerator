@@ -110,13 +110,6 @@ class ContextRule(BaseModel):
     )
 
 
-class RulesListResponse(BaseModel):
-    """Réponse de la liste des règles."""
-
-    rules: list[ContextRule]
-    total: int
-
-
 class DialogueTypeRulesResponse(BaseModel):
     """Réponse de lecture des règles pour un type de dialogue."""
 

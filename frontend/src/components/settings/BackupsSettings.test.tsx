@@ -26,7 +26,7 @@ import {
   type SceneBackups,
 } from '../../api/sceneBackups'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
-import { SCENE_BINDER_QUERY_KEY } from '../scene/shell/sceneBinderQuery'
+import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
 import { BackupsSettings } from './BackupsSettings'
 
 const archive = (id: string, over: Partial<SceneArchive> = {}): SceneArchive => ({

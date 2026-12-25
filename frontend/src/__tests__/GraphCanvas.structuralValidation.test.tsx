@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
 import { render } from '@testing-library/react'
+import { ReactFlowProvider } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { useGraphStore } from '../store/graphStore'
 import { theme } from '../theme'
@@ -12,20 +13,15 @@ type ReactFlowProps = Record<string, unknown>
 
 let capturedReactFlowProps: ReactFlowProps | null = null
 
-vi.mock('reactflow', () => ({
+const renderCanvas = () =>
+  render(React.createElement(ReactFlowProvider, null, React.createElement(GraphCanvas)))
+
+vi.mock('reactflow', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('reactflow')>()),
   default: (props: ReactFlowProps) => {
     capturedReactFlowProps = props
     return React.createElement('div', { 'data-testid': 'mock-reactflow' })
   },
-  Background: () => null,
-  Controls: () => null,
-  MiniMap: () => null,
-  ReactFlowProvider: ({ children }: { children: React.ReactNode }) =>
-    React.createElement(React.Fragment, null, children),
-  useReactFlow: () => ({
-    fitView: vi.fn(),
-    getNode: vi.fn(),
-  }),
 }))
 
 vi.mock('../api/graph', () => ({
@@ -33,7 +29,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 describe('GraphCanvas validation structurelle FR36', () => {
@@ -69,7 +64,7 @@ describe('GraphCanvas validation structurelle FR36', () => {
       ],
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     const rfNodes = capturedReactFlowProps?.nodes as Array<{
       id: string
@@ -106,7 +101,7 @@ describe('GraphCanvas validation structurelle FR36', () => {
       ],
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     const rfNodes = capturedReactFlowProps?.nodes as Array<{ id: string; style?: { border?: string } }>
     const n1 = rfNodes!.find((n) => n.id === 'n1')
@@ -141,7 +136,7 @@ describe('GraphCanvas validation structurelle FR36', () => {
       ],
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     const rfNodes = capturedReactFlowProps?.nodes as Array<{ id: string; style?: { border?: string } }>
     const n1 = rfNodes!.find((n) => n.id === 'n1')
@@ -170,7 +165,7 @@ describe('GraphCanvas validation structurelle FR36', () => {
       ],
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     const rfNodes = capturedReactFlowProps?.nodes as Array<{ id: string; style?: { border?: string } }>
     const n1 = rfNodes!.find((n) => n.id === 'n1')

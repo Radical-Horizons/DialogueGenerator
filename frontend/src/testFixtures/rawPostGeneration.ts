@@ -3,7 +3,7 @@
  */
 import type { Node, Edge } from 'reactflow'
 
-export const RAW_POST_GENERATION_NODE = {
+const RAW_POST_GENERATION_NODE = {
   id: 'START',
   speaker: 'PNJ',
   line: 'Bonjour voyageur',
@@ -18,11 +18,6 @@ export const RAW_POST_GENERATION_NODE = {
     },
   ],
 } as const
-
-export const RAW_POST_GENERATION_DOCUMENT = {
-  schemaVersion: '1.2.0',
-  nodes: [{ ...RAW_POST_GENERATION_NODE }],
-}
 
 /** Nodes/edges React Flow pour graphToDocument / tests Vitest. */
 export function postGenerationReactFlowGraph(): { nodes: Node[]; edges: Edge[] } {

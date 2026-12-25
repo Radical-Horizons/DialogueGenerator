@@ -15,9 +15,9 @@ import { useAuthStore } from '../../store/authStore'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 import { normalizeDialogueFilenameKey } from '../../utils/formatDialogueTitle'
-import { isScenePhoneNow } from '../scene/shell/useSceneBinderLayout'
+import { isScenePhoneNow } from '../../hooks/useSceneBinderLayout'
 import { NOTHING_TO_WRITE_MESSAGE, openCardWriteSlot, openFirstOpenSlot } from '../scene/slot/slotModel'
-import type { UseToastFn } from '../shared'
+import type { UseToastFn } from '../../store/toastStore'
 
 type SlotRequest = Pick<WriteSlotRequest, 'nodeId'> & Partial<Pick<WriteSlotRequest, 'choiceIndex' | 'outcome'>>
 

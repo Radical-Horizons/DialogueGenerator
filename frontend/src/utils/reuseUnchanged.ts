@@ -1,3 +1,5 @@
+import { sameJson } from './sameJson'
+
 /**
  * Rend le même objet tant que ses entrées ne changent pas (Story 20.2, prototype de cartes) :
  * React Flow ne redessine alors que les cartes et les liens réellement modifiés.
@@ -17,6 +19,22 @@ export function reuseUnchanged<S extends object, R>(
   const result = build()
   cache.set(source, { inputs, result })
   return result
+}
+
+/**
+ * Sélecteur d'une valeur calculée : refaite quand ce qu'elle lit change, jamais à chaque écriture du
+ * store, et rendue telle quelle si son contenu est le même. L'abonné ne se redessine que si la valeur
+ * change, alors qu'une frappe remplace `nodes` et `document`.
+ */
+export function derivedSelector<S, I, R>(read: (state: S) => I, derive: (input: I) => R): (state: S) => R {
+  let seen: { input: I; result: R } | null = null
+  return (state) => {
+    const input = read(state)
+    if (seen && Object.is(seen.input, input)) return seen.result
+    const result = derive(input)
+    seen = { input, result: seen && sameJson(seen.result, result) ? seen.result : result }
+    return seen.result
+  }
 }
 
 /** L'ancien tableau si chaque élément est le même objet : ce qui en dépend n'est pas recalculé. */

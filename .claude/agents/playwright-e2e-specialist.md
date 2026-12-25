@@ -1,6 +1,6 @@
 ---
 name: playwright-e2e-specialist
-description: Playwright E2E runner and fixer. Use when stabilizing or parallelizing the e2e/ suite, debugging flaky graph/auth/presets specs, or applying targeted corrections after npx playwright test failures. May edit e2e/*.ts, playwright.config.ts, and frontend only when the UI contract is wrong.
+description: Playwright E2E runner and fixer. Use when stabilizing or parallelizing the e2e/ suite, debugging flaky graph/auth/templates specs, or applying targeted corrections after npx playwright test failures. May edit e2e/*.ts, playwright.config.ts, and frontend only when the UI contract is wrong.
 model: sonnet
 ---
 

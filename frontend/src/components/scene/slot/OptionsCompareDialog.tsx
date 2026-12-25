@@ -8,10 +8,10 @@ import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { GenerationOptionsColumns } from '../../generation/GenerationOptionsColumns'
 import { ModalFocusTrap } from '../../shared/ModalFocusTrap'
+import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useWriteSlotStore, type ReplyOptions } from '../../../store/writeSlotStore'
-import { computeOptionDiagnostics } from '../../../utils/generationOptionDiagnostics'
 import {
   redesignBackdrop,
   redesignControl,
@@ -21,7 +21,7 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { monoText } from '../script/scriptModel'
-import { optionSlotOf, useVariantGeneration, variantBlockedReason } from './optionsModel'
+import { optionDiagnosticsOf, useVariantGeneration, variantBlockedReason } from './optionsModel'
 
 export function OptionsCompareDialog({
   nodeId,
@@ -33,27 +33,26 @@ export function OptionsCompareDialog({
   onClose: () => void
 }) {
   const node = useGraphStore((state) => state.nodes.find((n) => n.id === nodeId))
+  const { sheet } = useSceneSheet()
   const variantJob = useVariantGeneration(nodeId)
   const budgetReached = useWriteSlotStore((state) => state.reachedBudget !== null)
   const speaker = typeof node?.data?.speaker === 'string' ? node.data.speaker : reply.source.speaker
 
-  const slots = useMemo(() => {
-    const data = (node?.data ?? {}) as { title?: unknown; line?: unknown; choices?: unknown }
+  const diagnostics = useMemo(() => {
+    const data = (node?.data ?? {}) as { line?: unknown; choices?: unknown }
     return reply.options.map((option, index) =>
-      optionSlotOf(
-        index,
+      optionDiagnosticsOf(
         index === reply.shown
           ? {
-              title: typeof data.title === 'string' ? data.title : '',
               line: typeof data.line === 'string' ? data.line : '',
               choices: Array.isArray(data.choices) ? (data.choices as Record<string, unknown>[]) : [],
             }
           : option,
         speaker,
+        sheet,
       ),
     )
-  }, [reply, node, speaker])
-  const diagnostics = useMemo(() => slots.map((slot) => computeOptionDiagnostics(slot.result?.json_content)), [slots])
+  }, [reply, node, speaker, sheet])
 
   const store = useWriteSlotStore.getState()
   return createPortal(
@@ -115,19 +114,17 @@ export function OptionsCompareDialog({
             </button>
           </div>
           <GenerationOptionsColumns
-            slots={slots}
             diagnostics={diagnostics}
             retainedIndex={reply.shown}
-            keptIndex={null}
             canRelaunch={variantBlockedReason(reply, variantJob, budgetReached) === null}
             onRetain={(index) => store.showOption(nodeId, index)}
-            onKeep={(slot) => {
-              store.showOption(nodeId, slot.index)
+            onKeep={(index) => {
+              store.showOption(nodeId, index)
               onClose()
               void store.keepOption(nodeId)
             }}
-            onEdit={(slot) => {
-              store.showOption(nodeId, slot.index)
+            onEdit={(index) => {
+              store.showOption(nodeId, index)
               onClose()
               useGraphViewStore.getState().requestNodeEdit(nodeId)
             }}

@@ -3,7 +3,7 @@
  */
 import { create } from 'zustand'
 import * as contextAPI from '../api/context'
-import type { ContextRule, CreateRuleRequest, UpdateRuleRequest } from '../types/api'
+import type { ContextRule, CreateRuleRequest } from '../types/api'
 import { getErrorMessage } from '../types/errors'
 
 interface ContextRulesState {
@@ -15,7 +15,6 @@ interface ContextRulesState {
 
   loadRulesByDialogueType: (dialogueType: string) => Promise<void>
   createRule: (request: CreateRuleRequest) => Promise<void>
-  updateRule: (ruleId: string, request: UpdateRuleRequest) => Promise<void>
   toggleRule: (ruleId: string) => Promise<void>
   /** Ré-ordonne les règles selon l'ordre fourni (liste d'IDs) en assignant priority=index+1. */
   reorderRules: (orderedIds: string[]) => Promise<void>
@@ -46,18 +45,6 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       set(state => ({ rules: [...state.rules, created] }))
     } catch (err) {
       const message = getErrorMessage(err, 'Erreur lors de la création')
-      set({ error: message })
-    }
-  },
-
-  updateRule: async (ruleId: string, request: UpdateRuleRequest) => {
-    try {
-      const updated = await contextAPI.updateRule(ruleId, request)
-      set(state => ({
-        rules: state.rules.map(r => (r.id === ruleId ? updated : r)),
-      }))
-    } catch (err) {
-      const message = getErrorMessage(err, 'Erreur lors de la mise à jour')
       set({ error: message })
     }
   },

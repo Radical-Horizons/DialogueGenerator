@@ -252,39 +252,6 @@ def test_generate_node_without_settings_keeps_model_default(
     assert llm_client.reasoning_effort == "medium"
 
 
-def test_regenerate_applies_budget_and_reasoning(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Régénération : mêmes réglages que generate-node."""
-    orchestrator = _generation_services()
-    llm_client = MagicMock()
-    llm_client.reasoning_effort = None
-    monkeypatch.setattr(
-        "api.routers.graph_node_history.create_llm_client_for_router",
-        lambda *args, **kwargs: llm_client,
-    )
-    monkeypatch.setattr(
-        "api.routers.graph_node_history._validate_dialogue_exists",
-        lambda *args, **kwargs: None,
-    )
-    body = _body(max_context_tokens=80000, reasoning_effort="low")
-    response = client.post(
-        f"{BASE}/nodes/NEW/regenerate",
-        json={
-            "dialogue_id": "scene.json",
-            "new_instructions": "Plus court.",
-            "parent_node_id": body["parent_node_id"],
-            "parent_node_content": body["parent_node_content"],
-            "context_selections": body["context_selections"],
-            "max_context_tokens": 80000,
-            "reasoning_effort": "low",
-        },
-    )
-    assert response.status_code == 200, response.text
-    assert orchestrator.generate.call_args.kwargs["max_context_tokens"] == 80000
-    assert llm_client.reasoning_effort == "low"
-
-
 def test_fallback_client_forwards_reasoning_effort() -> None:
     """Le client à repli transmet le niveau à chaque client de la chaîne qui en a un."""
     created: List[MagicMock] = []

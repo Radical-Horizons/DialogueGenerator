@@ -18,7 +18,7 @@ import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenera
 import { cancelGenerationJob, createGenerationJob } from '../api/dialogues'
 import { postOptionKept } from '../api/llmUsage'
 import { getBudget } from '../api/costs'
-import { commitNodeText } from '../components/scene/nodeTextField'
+import { commitNodeText } from './utils/nodeTextField'
 import { useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { useLLMStore } from './llmStore'

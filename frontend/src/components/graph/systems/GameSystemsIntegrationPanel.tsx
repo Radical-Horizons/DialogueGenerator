@@ -5,24 +5,14 @@ import { theme } from '../../../theme'
 import type { GameSystemsIntegrationCatalog } from '../../../types/gameSystemsIntegration'
 
 interface GameSystemsIntegrationPanelProps {
-  catalog?: GameSystemsIntegrationCatalog
   onClose: () => void
 }
 
-export function GameSystemsIntegrationPanel({
-  catalog: providedCatalog,
-  onClose,
-}: GameSystemsIntegrationPanelProps) {
-  const [catalog, setCatalog] = useState<GameSystemsIntegrationCatalog | undefined>(providedCatalog)
+export function GameSystemsIntegrationPanel({ onClose }: GameSystemsIntegrationPanelProps) {
+  const [catalog, setCatalog] = useState<GameSystemsIntegrationCatalog>()
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (providedCatalog) {
-      setCatalog(providedCatalog)
-      setError(null)
-      return
-    }
-
     let cancelled = false
     void (async () => {
       try {
@@ -42,7 +32,7 @@ export function GameSystemsIntegrationPanel({
     return () => {
       cancelled = true
     }
-  }, [providedCatalog])
+  }, [])
 
   return (
     <aside

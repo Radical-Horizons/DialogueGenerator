@@ -15,7 +15,7 @@ import { redesignHairline, redesignState, redesignSurface, redesignText } from '
 import { formatCost } from '../../../utils/formatCurrency'
 import { DialogueLineText } from '../../shared/DialogueLineText'
 import { monoText } from '../script/scriptModel'
-import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { secondaryButtonFor } from './slotStyles'
 import { UNPLACED_LABELS } from './unplacedLabels'
 

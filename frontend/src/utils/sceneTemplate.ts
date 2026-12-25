@@ -12,10 +12,10 @@ import {
   newLinkedEntries,
   sceneRefFor,
   selectionKeyOf,
-  speakerKey,
   type SceneRef,
   type SceneSheet,
 } from './sceneSheet'
+import { speakerKey } from './sceneDramatis'
 import { isForbiddenNpc, isPlayableCharacter } from './sceneDramatis'
 
 /** Où la configuration d'un template range un lieu : région, et sous-lieu éventuel. */

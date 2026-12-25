@@ -13,16 +13,13 @@ import { resolveSceneAuthorProfile } from '../store/sceneProfileStore'
 import { serializeDialogueNodesForApi } from './dialoguePathContext'
 import { currentGraphGenerationSettings } from './graphGenerationSettings'
 import { composeSceneInstructions, sceneAuthorProfileId, sceneTones } from './sceneSheet'
-import { isTextCardsWorkingLayout } from './syncDocLayout'
 import { withoutAbsentOutcomes } from './textCardGraph'
 
-/** Parent tel que la vue le montre : sur les cartes, une suite vers une carte disparue est à écrire. */
+/** Parent tel que la vue le montre : une suite vers une carte disparue est à écrire. */
 export function shownParent(parentId: string): Node | undefined {
-  const { nodes, layout } = useGraphStore.getState()
+  const { nodes } = useGraphStore.getState()
   const node = nodes.find((n) => n.id === parentId)
-  return node && isTextCardsWorkingLayout(layout)
-    ? withoutAbsentOutcomes(node, new Set(nodes.map((n) => n.id)))
-    : node
+  return node && withoutAbsentOutcomes(node, new Set(nodes.map((n) => n.id)))
 }
 
 /** Contexte, PNJ, PJ et brief d'un parent du lot : ceux de la fiche de scène. */

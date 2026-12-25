@@ -107,26 +107,6 @@ describe('NodeContextMenu — Story 2.12', () => {
     expect(editIdx).toBeLessThan(genIdx)
   })
 
-  it('barre de test (section Graphe de /) : « Générer » appelle son handler avec l’id de la barre', () => {
-    mockGetNode.mockReturnValue({ type: 'testNode' })
-    const onClose = vi.fn()
-    const onGenerateFromTestNode = vi.fn()
-    render(
-      <ReactFlowProvider>
-        <NodeContextMenu
-          id="test-node-START-choice-0"
-          top={0}
-          left={0}
-          onClose={onClose}
-          onGenerateFromTestNode={onGenerateFromTestNode}
-        />
-      </ReactFlowProvider>
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Générer' }))
-    expect(onGenerateFromTestNode).toHaveBeenCalledWith('test-node-START-choice-0')
-    expect(onClose).toHaveBeenCalled()
-  })
-
   it('« Générer » d’une réplique : emplacement à écrire demandé sur sa première cible ouverte (20.11 lot D)', () => {
     useGraphViewStore.getState().clearWriteSlotRequest()
     const onClose = vi.fn()
@@ -135,14 +115,6 @@ describe('NodeContextMenu — Story 2.12', () => {
     expect(useGraphViewStore.getState().writeSlotRequest).toMatchObject({ nodeId: 'START', choiceIndex: null, outcome: null })
     expect(mockSetSelectedNode).toHaveBeenCalledWith('START')
     expect(onClose).toHaveBeenCalled()
-  })
-
-  it('« Générer » d’une barre de test sans handler : « 4 ISSUES » de la réponse testée (20.11 lot D)', () => {
-    useGraphViewStore.getState().clearWriteSlotRequest()
-    mockGetNode.mockReturnValue({ type: 'testNode' })
-    renderMenu('test-node-START-choice-1')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Générer' }))
-    expect(useGraphViewStore.getState().writeSlotRequest).toMatchObject({ nodeId: 'START', choiceIndex: 1, outcome: null })
   })
 
   it('« Supprimer » retire la réplique sans question (toast d’annulation, story 20.18 lot C)', () => {
@@ -202,7 +174,7 @@ describe('NodeContextMenu — Régénérer en scène (story 20.11 lot C)', () =>
     mockGetNode.mockReturnValue({ type: 'dialogueNode' })
   })
 
-  it('sans `onRegenerate` (hors scène, invité) : pas de « Régénérer »', () => {
+  it('sans `onRegenerate` (invité, lecture seule) : pas de « Régénérer »', () => {
     renderMenu()
     expect(screen.queryByText('Régénérer')).toBeNull()
   })
@@ -253,7 +225,7 @@ describe('NodeContextMenu — Régénérer en scène (story 20.11 lot C)', () =>
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('« Comparer avec… » absent d’une barre de test et hors scène (12.2)', () => {
+  it('« Comparer avec… » absent d’une barre de test et au téléphone (12.2)', () => {
     renderMenu()
     expect(screen.queryByTestId('node-context-compare')).toBeNull()
     mockGetNode.mockReturnValue({ type: 'testNode' })
@@ -267,7 +239,7 @@ describe('NodeContextMenu — Régénérer en scène (story 20.11 lot C)', () =>
     expect(screen.queryByTestId('node-context-compare')).toBeNull()
   })
 
-  it('sans `onOpenVersions` (hors scène) : pas de « Versions »', () => {
+  it('sans `onOpenVersions` (téléphone) : pas de « Versions »', () => {
     renderMenu()
     expect(screen.queryByTestId('node-context-versions')).toBeNull()
   })

@@ -7,7 +7,6 @@ import type { Node, Edge } from 'reactflow'
 import type { GraphState, GraphSnapshot, GraphSnapshotHeader } from '../types/graphState'
 import { openDialogueId } from '../utils/dialogueOrigin'
 import { cloneJson } from '../../utils/cloneJson'
-import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
 import { describeHistoryChange } from '../../utils/historyAnnouncement'
 
 const MAX_UNDO_SNAPSHOTS = 50
@@ -34,15 +33,11 @@ function cloneSnapshot(state: {
   document: Record<string, unknown> | null
   layout: Record<string, unknown> | null
 }): GraphSnapshot {
-  // Cartes de la scène (20.2) : même copie, sans repasser par le texte JSON.
-  const clone = isTextCardsWorkingLayout(state.layout)
-    ? cloneJson
-    : <T>(value: T) => JSON.parse(JSON.stringify(value)) as T
   return {
-    nodes: state.nodes.map((n) => ({ ...n, data: clone(n.data) })),
+    nodes: state.nodes.map((n) => ({ ...n, data: cloneJson(n.data) })),
     edges: state.edges.map((e) => ({ ...e })),
-    document: state.document ? clone(state.document) : null,
-    layout: state.layout ? clone(state.layout) : null,
+    document: state.document ? cloneJson(state.document) : null,
+    layout: state.layout ? cloneJson(state.layout) : null,
   }
 }
 

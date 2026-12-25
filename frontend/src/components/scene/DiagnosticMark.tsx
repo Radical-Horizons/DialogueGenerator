@@ -12,7 +12,7 @@ import { flushSceneDiagnostics, useSceneDiagnosticsStore } from '../../store/sce
 import { redesignFont, redesignState, redesignText } from '../../theme/redesignTokens'
 import type { SceneDiagnostic } from '../../utils/sceneDiagnostics'
 import { chainStopProps } from './fieldChain'
-import { useScenePhone } from './shell/useSceneBinderLayout'
+import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from './shell/binderStyles'
 
 const monoMeta: CSSProperties = {

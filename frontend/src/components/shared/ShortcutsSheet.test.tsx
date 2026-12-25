@@ -13,7 +13,7 @@ import {
   collectHelpShortcuts,
   formatShortcutLabel,
   groupHelpShortcuts,
-} from './generalShortcuts'
+} from '../../utils/generalShortcuts'
 
 const allKeys = () => GENERAL_SHORTCUTS.flatMap((s) => s.keys)
 

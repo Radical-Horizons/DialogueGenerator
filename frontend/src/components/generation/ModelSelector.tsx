@@ -1,5 +1,5 @@
 /**
- * Composant ModelSelector - Sélecteur provider/model LLM
+ * Sélecteur du modèle LLM, groupé par fournisseur
  */
 import React, { useEffect } from 'react';
 import { useLLMStore } from '../../store/llmStore';
@@ -11,13 +11,7 @@ export interface ModelSelectorProps {
 }
 
 export const ModelSelector: React.FC<ModelSelectorProps> = ({ style }) => {
-  const {
-    model,
-    availableModels,
-    setProvider,
-    setModel,
-    loadModels,
-  } = useLLMStore();
+  const { model, availableModels, setModel, loadModels } = useLLMStore();
 
   useEffect(() => {
     loadModels();
@@ -32,21 +26,11 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({ style }) => {
     return acc;
   }, {} as Record<string, typeof availableModels>);
 
-  const handleModelChange = (selectedModel: typeof availableModels[0]) => {
-    setProvider(selectedModel.client_type);
-    setModel(selectedModel.api_identifier);
-  };
-
   return (
     <StyledSelect
       id="model-select"
       value={model}
-      onChange={(e) => {
-        const selectedModel = availableModels.find((m) => m.api_identifier === e.target.value);
-        if (selectedModel) {
-          handleModelChange(selectedModel);
-        }
-      }}
+      onChange={(e) => setModel(e.target.value)}
       style={{
         width: '100%',
         padding: '0.5rem',

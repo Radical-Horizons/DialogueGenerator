@@ -5,16 +5,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '@/store/graphStore'
 import type { Node } from 'reactflow'
 import { documentToGraph } from '@/utils/documentToGraph'
-import { toTextCardsWorkingLayout } from '@/utils/syncDocLayout'
 
 vi.mock('@/api/graph', () => ({
   acceptNode: vi.fn(),
   rejectNode: vi.fn(),
-  regenerateNode: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function makeDialogueNode(
@@ -51,14 +48,12 @@ describe('graphStore - searchNodes & getUniqueSpeakers (Story 2.7)', () => {
       expect(useGraphStore.getState().searchNodes('au revoir')).toEqual(['n2'])
     })
 
-    it('cartes de la scène : aucune barre de test trouvée ; graphe historique : la barre aussi', () => {
+    it('aucune barre de test trouvée : le texte d’une réponse testée mène à sa carte', () => {
       const doc = {
         schemaVersion: '1.1.0',
         nodes: [{ id: 'START', line: 'Forcer ?', choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }] }],
       }
       useGraphStore.setState({ ...documentToGraph(doc, undefined), layout: { nodes: {} } })
-      expect(useGraphStore.getState().searchNodes('forcer')).toEqual(['START', 'test-node-START-choice-0'])
-      useGraphStore.setState({ layout: toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) })
       expect(useGraphStore.getState().searchNodes('forcer')).toEqual(['START'])
     })
 

@@ -13,13 +13,13 @@ describe('graphStore graphFilters', () => {
     })
   })
 
-  it('setFilters({ hiddenTypes: ["test"] }) updates graphFilters', () => {
-    useGraphStore.getState().setFilters({ hiddenTypes: ['test'] })
-    expect(useGraphStore.getState().graphFilters).toEqual({ hiddenTypes: ['test'] })
+  it('setFilters({ hiddenTypes: ["end"] }) updates graphFilters', () => {
+    useGraphStore.getState().setFilters({ hiddenTypes: ['end'] })
+    expect(useGraphStore.getState().graphFilters).toEqual({ hiddenTypes: ['end'] })
   })
 
   it('setFilters({}) makes all nodes visible (empty filters)', () => {
-    useGraphStore.getState().setFilters({ hiddenTypes: ['test'] })
+    useGraphStore.getState().setFilters({ hiddenTypes: ['end'] })
     useGraphStore.getState().setFilters({})
     expect(useGraphStore.getState().graphFilters).toEqual({})
   })
@@ -32,11 +32,11 @@ describe('graphStore graphFilters', () => {
 
   it('setFilters with hiddenTypes + allowedSpeakers stores intersection', () => {
     useGraphStore.getState().setFilters({
-      hiddenTypes: ['test'],
+      hiddenTypes: ['end'],
       allowedSpeakers: ['Akthar'],
     })
     expect(useGraphStore.getState().graphFilters).toEqual({
-      hiddenTypes: ['test'],
+      hiddenTypes: ['end'],
       allowedSpeakers: ['Akthar'],
     })
   })

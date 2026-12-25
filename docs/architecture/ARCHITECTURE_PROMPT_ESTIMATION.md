@@ -11,11 +11,12 @@
 
 ```python
 # api/routers/dialogues.py:147
-context_text = context_builder.build_context(
+structured_context = context_builder.build_context_json(
     selected_elements=context_selections_dict,
     scene_instruction=request_data.user_instructions,
     max_tokens=request_data.max_context_tokens
 )
+context_text = context_builder.serialize_context_to_text(structured_context)
 ```
 
 **Résultat** :
