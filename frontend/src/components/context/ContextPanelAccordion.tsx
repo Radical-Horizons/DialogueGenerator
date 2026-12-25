@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { Badge } from '../shared'
@@ -48,12 +48,10 @@ export interface ContextPanelAccordionSectionProps {
   children: ReactNode
   testId?: string
   summaryTestId?: string
-  defaultOpen?: boolean
   /** Style atténué pour sections vides ou inactives. */
   muted?: boolean
   /** Compteur affiché en badge à droite du titre. */
   badgeCount?: number
-  bodyStyle?: CSSProperties
 }
 
 export function ContextPanelAccordionSection({
@@ -61,16 +59,13 @@ export function ContextPanelAccordionSection({
   children,
   testId,
   summaryTestId,
-  defaultOpen = false,
   muted = false,
   badgeCount,
-  bodyStyle,
 }: ContextPanelAccordionSectionProps) {
   return (
     <details
       data-testid={testId}
       className="context-panel-accordion-section"
-      open={defaultOpen || undefined}
       style={{
         borderBottom: `1px solid ${theme.border.primary}`,
       }}
@@ -99,14 +94,7 @@ export function ContextPanelAccordionSection({
           </Badge>
         )}
       </summary>
-      <div
-        style={{
-          padding: '0 0.75rem 0.5rem',
-          ...bodyStyle,
-        }}
-      >
-        {children}
-      </div>
+      <div style={{ padding: '0 0.75rem 0.5rem' }}>{children}</div>
     </details>
   )
 }

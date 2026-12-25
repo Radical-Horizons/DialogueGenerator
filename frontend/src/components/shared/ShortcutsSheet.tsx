@@ -9,12 +9,10 @@ import { redesignAccent, redesignControl, redesignFont, redesignRadius, redesign
 import { collectHelpShortcuts, formatShortcutLabel, groupHelpShortcuts } from './generalShortcuts'
 
 interface Props {
-  /** Hauteur maximale de la liste (la feuille garde son champ visible). */
-  maxListHeight?: string
   autoFocus?: boolean
 }
 
-export function ShortcutsSheet({ maxListHeight = '60vh', autoFocus = false }: Props) {
+export function ShortcutsSheet({ autoFocus = false }: Props) {
   const [query, setQuery] = useState('')
   const inputId = useId()
   // Lue au montage : le registre change avec les écrans montés.
@@ -46,7 +44,7 @@ export function ShortcutsSheet({ maxListHeight = '60vh', autoFocus = false }: Pr
           width: '100%',
         }}
       />
-      <div style={{ maxHeight: maxListHeight, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ maxHeight: '60vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {groups.length === 0 ? (
           <p data-testid="shortcuts-empty" style={{ margin: 0, fontSize: '12px', color: redesignText.secondary }}>
             Aucun raccourci ne correspond à « {query.trim()} ».

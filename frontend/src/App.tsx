@@ -109,7 +109,7 @@ function AppRoutes() {
         <Route
           path="/login"
           element={
-            <MainLayout fullWidth>
+            <MainLayout>
               <LoginForm />
             </MainLayout>
           }

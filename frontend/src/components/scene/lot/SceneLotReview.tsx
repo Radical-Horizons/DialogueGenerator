@@ -93,7 +93,7 @@ const linkButton: CSSProperties = {
   gap: 9,
 }
 
-const keyHint = (color: string = redesignText.label): CSSProperties => ({ ...monoText(10, '0.05em'), color })
+const keyHint: CSSProperties = { ...monoText(10, '0.05em'), color: redesignText.label }
 
 function statusLabel(status: LotReviewRow['status']): string {
   return status === 'accepted' ? LOT_LABELS.stateKept : status === 'rejected' ? LOT_LABELS.stateRejected : LOT_LABELS.statePending
@@ -405,7 +405,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
             <span style={{ flex: 1 }} />
             <button type="button" data-testid="lot-review-close" onClick={onClose} style={linkButton}>
               {LOT_LABELS.back}
-              <span style={keyHint()}>{LOT_LABELS.escape}</span>
+              <span style={keyHint}>{LOT_LABELS.escape}</span>
             </button>
           </div>
         </div>
@@ -448,7 +448,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
               </span>
               <button type="button" onClick={onClose} style={{ ...outlineButton, height: 32 }}>
                 {LOT_LABELS.back}
-                <span style={keyHint()}>{LOT_LABELS.escape}</span>
+                <span style={keyHint}>{LOT_LABELS.escape}</span>
               </button>
             </div>
           )}
@@ -500,7 +500,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
                 }}
               >
                 {LOT_LABELS.reject}
-                <span style={keyHint()}>R</span>
+                <span style={keyHint}>R</span>
               </button>
               {rewriteAvailable && (
                 <button
@@ -518,7 +518,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
                   }}
                 >
                   {REWRITE_LABELS.reviewButton}
-                  <span style={keyHint()}>CTRL+K</span>
+                  <span style={keyHint}>CTRL+K</span>
                 </button>
               )}
               <span style={{ flex: 1 }} />
@@ -649,7 +649,7 @@ export function SceneLotReview({ onClose }: SceneLotReviewProps) {
             )
           })}
         </ol>
-        <span style={{ ...keyHint(), lineHeight: 1.6, whiteSpace: 'pre' }}>
+        <span style={{ ...keyHint, lineHeight: 1.6, whiteSpace: 'pre' }}>
           {`${LOT_LABELS.keysMove}\n${LOT_LABELS.keysDecide}`}
         </span>
       </aside>

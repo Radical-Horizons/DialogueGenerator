@@ -24,7 +24,6 @@ export interface UseGddNotionSyncPerimeterState {
   checkAllDatabaseSources: () => void
   uncheckAllDatabaseSources: () => void
   checkEssentialDatabaseSources: () => void
-  computeIncludedCategoriesPayload: () => string[]
   runIncludedCategories: () => string[] | undefined
 }
 
@@ -75,10 +74,6 @@ export function useGddNotionSyncPerimeter({
     void persistIncludedPerimeter(files)
   }, [databaseSources, persistIncludedPerimeter, setIncludedDbFiles])
 
-  const computeIncludedCategoriesPayload = useCallback((): string[] => {
-    return computeIncludedCategoriesPayloadFromSelection(config?.sources ?? [], includedDbFiles)
-  }, [config?.sources, includedDbFiles])
-
   /**
    * Filtre éphémère envoyé au run. ``undefined`` tant que la config n'est pas chargée :
    * les cases ne reflètent pas encore le périmètre serveur, envoyer ``[]`` reviendrait à
@@ -88,8 +83,8 @@ export function useGddNotionSyncPerimeter({
     if (!config) {
       return undefined
     }
-    return computeIncludedCategoriesPayload()
-  }, [config, computeIncludedCategoriesPayload])
+    return computeIncludedCategoriesPayloadFromSelection(config.sources ?? [], includedDbFiles)
+  }, [config, includedDbFiles])
 
   const runScopeDbCount = useMemo(() => {
     const payload = computeIncludedCategoriesPayloadFromSelection(
@@ -109,7 +104,6 @@ export function useGddNotionSyncPerimeter({
     checkAllDatabaseSources,
     uncheckAllDatabaseSources,
     checkEssentialDatabaseSources,
-    computeIncludedCategoriesPayload,
     runIncludedCategories,
   }
 }

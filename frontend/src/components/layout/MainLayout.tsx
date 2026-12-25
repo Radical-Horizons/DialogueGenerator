@@ -10,12 +10,7 @@ import { useShellKeyboardFocusScroller } from '../../hooks/useShellKeyboardFocus
 import { shellSafeAreaCssVars } from '../../theme/responsiveChrome'
 import { ReactNode, useEffect } from 'react'
 
-interface MainLayoutProps {
-  children: ReactNode
-  fullWidth?: boolean
-}
-
-export function MainLayout({ children, fullWidth = false }: MainLayoutProps) {
+export function MainLayout({ children }: { children: ReactNode }) {
   const commandPalette = useCommandPalette()
   const viewportMode = useViewportMode()
   const shellKeyboardNarrow = viewportMode !== 'desktop'
@@ -58,9 +53,7 @@ export function MainLayout({ children, fullWidth = false }: MainLayoutProps) {
       }}
     >
       <Header />
-      <main style={{ flex: 1, overflow: 'hidden', ...(fullWidth ? { padding: '2rem' } : {}) }}>
-        {children}
-      </main>
+      <main style={{ flex: 1, overflow: 'hidden', padding: '2rem' }}>{children}</main>
       <CommandPalette
         isOpen={commandPalette.isOpen}
         onClose={commandPalette.close}

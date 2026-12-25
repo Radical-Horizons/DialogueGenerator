@@ -100,11 +100,11 @@ const labelStyle: React.CSSProperties = {
   ...settingsMonoLabel,
 }
 
-const textareaStyle = (invalid = false): React.CSSProperties => ({
+const textareaStyle: React.CSSProperties = {
   width: '100%',
   minHeight: 96,
   padding: `${redesignSpacing.sm}px ${redesignSpacing.md}px`,
-  border: `1px solid ${invalid ? theme.state.error.color : redesignControl.inputBorder}`,
+  border: `1px solid ${redesignControl.inputBorder}`,
   borderRadius: redesignRadius.control,
   backgroundColor: redesignSurface.base,
   color: redesignText.strong,
@@ -113,7 +113,7 @@ const textareaStyle = (invalid = false): React.CSSProperties => ({
   lineHeight: 1.5,
   boxSizing: 'border-box',
   resize: 'vertical',
-})
+}
 
 const numberStyle = (invalid: boolean): React.CSSProperties => ({
   width: 120,
@@ -271,7 +271,7 @@ export function SceneGenerationSettings({
           onChange={(e) => apply({ gameRules: e.target.value }, { immediate: false })}
           onBlur={flush}
           spellCheck={false}
-          style={textareaStyle()}
+          style={textareaStyle}
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: redesignSpacing.sm, ...hintStyle }}>
           <span style={{ flex: 1 }}>Envoyées à chaque génération ; vides, aucune règle.</span>
@@ -297,7 +297,7 @@ export function SceneGenerationSettings({
           onBlur={flush}
           spellCheck={false}
           placeholder="Vide : celui du serveur."
-          style={textareaStyle()}
+          style={textareaStyle}
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: redesignSpacing.sm, ...hintStyle }}>
           <span style={{ flex: 1 }}>Vide, les générations prennent celui du serveur.</span>

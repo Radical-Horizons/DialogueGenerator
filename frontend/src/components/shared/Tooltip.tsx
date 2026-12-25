@@ -10,6 +10,8 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 
+const SHOW_DELAY_MS = 300
+
 export interface TooltipProps {
   /**
    * Contenu à afficher dans le tooltip.
@@ -25,11 +27,6 @@ export interface TooltipProps {
    */
   position?: 'top' | 'bottom' | 'left' | 'right'
   /**
-   * Délai avant l'affichage du tooltip (en ms).
-   * @default 300
-   */
-  delay?: number
-  /**
    * Largeur maximale du tooltip.
    * @default '300px'
    */
@@ -43,7 +40,6 @@ export function Tooltip({
   content,
   children,
   position = 'top',
-  delay = 300,
   maxWidth = '300px',
 }: TooltipProps) {
   const [isVisible, setIsVisible] = useState(false)
@@ -106,7 +102,7 @@ export function Tooltip({
       requestAnimationFrame(() => {
         updateTooltipPosition()
       })
-    }, delay)
+    }, SHOW_DELAY_MS)
   }
 
   const hideTooltip = () => {

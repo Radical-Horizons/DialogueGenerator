@@ -95,9 +95,9 @@ describe('formatCostDetail', () => {
 })
 
 describe('formatNumber', () => {
-  it('groupe les milliers et met une virgule décimale', () => {
+  it('groupe les milliers et arrondit à l’entier', () => {
     expect(formatNumber(1234567)).toBe(`1${NNBSP}234${NNBSP}567`)
-    expect(formatNumber(21.24, 1)).toBe('21,2')
+    expect(formatNumber(21.24)).toBe('21')
     expect(formatNumber(Number.NaN)).toBe(EMPTY_NUMBER)
   })
 })
@@ -106,11 +106,6 @@ describe('formatPercent', () => {
   it('prend un pourcentage sur 100 et met une espace avant %', () => {
     expect(formatPercent(82.3)).toBe(`82,3${NBSP}%`)
     expect(formatPercent(100)).toBe(`100,0${NBSP}%`)
-  })
-
-  it('signe les écarts sur demande', () => {
-    expect(formatPercent(12.3, 1, { signed: true })).toBe(`+12,3${NBSP}%`)
-    expect(formatPercent(-95.7, 1, { signed: true })).toBe(`-95,7${NBSP}%`)
   })
 })
 

@@ -55,7 +55,6 @@ export function ContextSuggestionsPanel({ source }: { source: ContextSuggestions
       title="Suggestions"
       badgeCount={suggestions.length}
       muted={suggestions.length === 0}
-      bodyStyle={{ padding: '0 0.75rem 0.5rem' }}
     >
       {suggestions.length === 0 ? (
         <p

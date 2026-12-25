@@ -188,18 +188,17 @@ describe('cartes de la scène : travaux différés à la pause', () => {
     expect(graphAPI.validateGraph).not.toHaveBeenCalled()
   })
 
-  it('une saisie continue repousse le travail, jamais au-delà du délai maximal', () => {
+  it('une saisie continue repousse le travail jusqu’à la pause, et seul le dernier demandé est fait', () => {
     vi.useFakeTimers()
     const work = vi.fn()
-    const task = createQuietTask(1000, 3000)
+    const task = createQuietTask(1000)
     for (let i = 0; i < 4; i++) {
-      task.schedule(work)
+      task.schedule(() => work(i))
       vi.advanceTimersByTime(700)
     }
     expect(work).not.toHaveBeenCalled()
-    task.schedule(work)
-    vi.advanceTimersByTime(200)
-    expect(work).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(300)
+    expect(work.mock.calls).toEqual([[3]])
   })
 })
 

@@ -44,12 +44,8 @@ export interface UseGddNotionSyncConfigState {
 
 /**
  * @param phase Phase de l'UI de sync ; un changement redéclenche la lecture du statut.
- * @param onSettingsSaved Appelé après un enregistrement réussi des réglages.
  */
-export function useGddNotionSyncConfig(
-  phase: string,
-  onSettingsSaved?: () => void,
-): UseGddNotionSyncConfigState {
+export function useGddNotionSyncConfig(phase: string): UseGddNotionSyncConfigState {
   const [config, setConfig] = useState<GddNotionSyncConfigPublic | null>(null)
   const [configLoadError, setConfigLoadError] = useState<string | null>(null)
   const [serverStatus, setServerStatus] = useState<GddNotionSyncStatusResponse | null>(null)
@@ -149,7 +145,6 @@ export function useGddNotionSyncConfig(
       setIncludedDbFiles(deriveIncludedDbFilesFromConfig(r.config))
       setTokenInput('')
       setSaveMessage('Réglages sauvegardés sur le serveur.')
-      onSettingsSaved?.()
     } catch (e) {
       const text = getErrorMessage(e, 'Échec de l’enregistrement')
       setSaveError(text)
@@ -163,7 +158,6 @@ export function useGddNotionSyncConfig(
     autoSync,
     archiveRetentionSetting,
     tokenInput,
-    onSettingsSaved,
   ])
 
   return {

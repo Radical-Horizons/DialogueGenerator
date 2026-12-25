@@ -26,11 +26,10 @@ export const BUDGET_SAVE_DELAY_MS = 800
 const QUOTA_ERROR_ID = 'quota-error'
 
 interface BudgetSettingsProps {
-  onBudgetUpdated?: (budget: BudgetResponse) => void
   onSaveStateChange?: (state: SettingsSaveState) => void
 }
 
-export function BudgetSettings({ onBudgetUpdated, onSaveStateChange }: BudgetSettingsProps) {
+export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
   const [budget, setBudget] = useState<BudgetResponse | null>(null)
   const [quota, setQuota] = useState<string>('')
   const [loading, setLoading] = useState(true)
@@ -45,8 +44,8 @@ export function BudgetSettings({ onBudgetUpdated, onSaveStateChange }: BudgetSet
   const requestSeqRef = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const mountedRef = useRef(true)
-  const callbacksRef = useRef({ onBudgetUpdated, onSaveStateChange })
-  callbacksRef.current = { onBudgetUpdated, onSaveStateChange }
+  const onSaveStateChangeRef = useRef(onSaveStateChange)
+  onSaveStateChangeRef.current = onSaveStateChange
 
   // Le pied de l'écran Réglages reste monté quand la section change : l'issue d'un envoi lui
   // est toujours dite, même composant démonté ; seuls les états locaux sont alors ignorés.
@@ -60,22 +59,21 @@ export function BudgetSettings({ onBudgetUpdated, onSaveStateChange }: BudgetSet
     if (inFlightRef.current === null && value === savedQuotaRef.current) return
     inFlightRef.current = value
     const seq = ++requestSeqRef.current
-    callbacksRef.current.onSaveStateChange?.({ status: 'saving' })
+    onSaveStateChangeRef.current?.({ status: 'saving' })
     try {
       const updated = await updateBudget(value)
       // Une réponse dépassée par un envoi plus récent ne dit plus rien.
       if (seq !== requestSeqRef.current) return
       savedQuotaRef.current = updated.quota
       if (mountedRef.current) setBudget(updated)
-      callbacksRef.current.onBudgetUpdated?.(updated)
       if (parseFloat(quotaRef.current) !== updated.quota) return
       if (mountedRef.current) setFieldError(null)
-      callbacksRef.current.onSaveStateChange?.({ status: 'saved', at: new Date() })
+      onSaveStateChangeRef.current?.({ status: 'saved', at: new Date() })
     } catch (err: unknown) {
       if (seq !== requestSeqRef.current) return
       const reason = getErrorMessage(err)
       if (mountedRef.current) setFieldError(reason)
-      callbacksRef.current.onSaveStateChange?.({ status: 'error', reason })
+      onSaveStateChangeRef.current?.({ status: 'error', reason })
     } finally {
       if (seq === requestSeqRef.current) inFlightRef.current = null
     }
@@ -113,12 +111,12 @@ export function BudgetSettings({ onBudgetUpdated, onSaveStateChange }: BudgetSet
     const error = validateQuota(value)
     if (error) {
       setFieldError(error)
-      callbacksRef.current.onSaveStateChange?.({ status: 'error', reason: error })
+      onSaveStateChangeRef.current?.({ status: 'error', reason: error })
       return null
     }
     setFieldError(null)
     if (inFlightRef.current === null && value === savedQuotaRef.current) {
-      callbacksRef.current.onSaveStateChange?.({ status: 'idle' })
+      onSaveStateChangeRef.current?.({ status: 'idle' })
       return null
     }
     return value
@@ -135,7 +133,7 @@ export function BudgetSettings({ onBudgetUpdated, onSaveStateChange }: BudgetSet
     const value = check(raw)
     if (value === null) return
     pendingRef.current = value
-    callbacksRef.current.onSaveStateChange?.({ status: 'saving' })
+    onSaveStateChangeRef.current?.({ status: 'saving' })
     timerRef.current = setTimeout(() => {
       timerRef.current = null
       void save(value)

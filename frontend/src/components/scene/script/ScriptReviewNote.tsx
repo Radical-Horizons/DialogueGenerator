@@ -35,9 +35,9 @@ const linkStyle: CSSProperties = {
   cursor: 'pointer',
 }
 
-const monoStyle = (size: number, spacing: string): CSSProperties => ({
+const monoStyle = (spacing: string): CSSProperties => ({
   fontFamily: redesignFont.mono,
-  fontSize: `${size}px`,
+  fontSize: '10px',
   letterSpacing: spacing,
 })
 
@@ -157,7 +157,7 @@ function ScriptReviewNote({
         aria-hidden="true"
         style={{ position: 'absolute', left: -31, top: 8, width: 22, borderTop: `1px dotted ${redesignState.pendingLine}` }}
       />
-      <span style={{ ...monoStyle(10, '0.1em'), display: 'flex', alignItems: 'center', gap: 7, color: redesignState.pending }}>
+      <span style={{ ...monoStyle('0.1em'), display: 'flex', alignItems: 'center', gap: 7, color: redesignState.pending }}>
         <span aria-hidden="true" style={{ width: 6, height: 6, flex: 'none', borderRadius: 99, background: redesignState.pending }} />
         {REVIEW_LABELS.marginTitle(note.title)}
       </span>
@@ -172,7 +172,7 @@ function ScriptReviewNote({
               style={{ fontFamily: redesignFont.serif, fontSize: '15px', lineHeight: 1.35, color: redesignText.secondary }}
             >
               {passage.excerpt}{' '}
-              <span style={{ ...monoStyle(10, '0.06em'), color: redesignText.label }}>
+              <span style={{ ...monoStyle('0.06em'), color: redesignText.label }}>
                 {reviewPlace(nodes, passage, paths).short}
               </span>
             </li>
@@ -197,7 +197,7 @@ function ScriptReviewNote({
           >
             {fix === 'rewrite' ? REVIEW_LABELS.rewrite : REVIEW_LABELS.correct}
             {fix === 'rewrite' && (
-              <span style={{ ...monoStyle(10, '0.05em'), marginLeft: 5, color: redesignText.label }}>CTRL+K</span>
+              <span style={{ ...monoStyle('0.05em'), marginLeft: 5, color: redesignText.label }}>CTRL+K</span>
             )}
           </button>
         )}
