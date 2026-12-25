@@ -161,28 +161,6 @@ downloadable attachment. Admin only. Exports are capped at 10 000 rows; respon
 headers `X-Audit-Export-Total`, `X-Audit-Export-Returned`, and
 `X-Audit-Export-Truncated` indicate whether older matches were omitted.
 
-### GET `/admin/app-settings`
-List persisted, allowlisted non-secret settings.
-
-### GET `/admin/app-settings/{key}`
-Read an allowlisted setting. An absent setting returns `404`.
-
-### PUT `/admin/app-settings/{key}`
-Create or replace a boolean setting and record `updated_by`. The only
-allowlisted key is `notion_sync_enabled`; secret or unknown keys return `422`.
-`updated_by` is nullable only when `DISABLE_AUTH=true` supplies the synthetic
-development admin, which has no persisted SQLite user row. Authenticated admins
-always persist their user ID.
-
-```json
-{
-  "value": true
-}
-```
-
-### DELETE `/admin/app-settings/{key}`
-Delete an allowlisted setting. Returns `204`, or `404` if absent.
-
 ---
 
 ## Context Endpoints (`/api/v1/context`)

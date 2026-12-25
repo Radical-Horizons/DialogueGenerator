@@ -44,7 +44,6 @@ from services.template_service import TemplateService
 from services.template_ab_testing_service import TemplateABTestingService
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
 from services.repositories.sqlite import (
-    AppSettingsRepository,
     DatabaseConnection,
     DialoguesIndexRepository,
     UserRepository,
@@ -114,11 +113,6 @@ def get_user_repository(request: Request) -> UserRepository:
 def get_user_settings_repository(request: Request) -> UserSettingsRepository:
     """Retourne le repository des préférences utilisateur du container."""
     return get_service_container(request).get_user_settings_repository()
-
-
-def get_app_settings_repository(request: Request) -> AppSettingsRepository:
-    """Retourne le repository des réglages applicatifs du container."""
-    return get_service_container(request).get_app_settings_repository()
 
 
 def get_dialogues_index_repository(request: Request) -> DialoguesIndexRepository:

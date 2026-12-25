@@ -39,7 +39,6 @@ from services.context_dropping_rules_service import ContextDroppingRulesService
 from services.repositories.sqlite.bootstrap import resolve_database_path
 from services.repositories.sqlite import (
     AIConversationsRepository,
-    AppSettingsRepository,
     AuditLogsRepository,
     CollectionsRepository,
     DatabaseConnection,
@@ -158,7 +157,6 @@ class ServiceContainer:
         self._database_connection: Optional[DatabaseConnection] = database_connection
         self._user_repository: Optional[UserRepository] = None
         self._user_settings_repository: Optional[UserSettingsRepository] = None
-        self._app_settings_repository: Optional[AppSettingsRepository] = None
         self._dialogues_index_repository: Optional[DialoguesIndexRepository] = None
         self._dialogue_shares_repository: Optional[DialogueSharesRepository] = None
         self._collections_repository: Optional[CollectionsRepository] = None
@@ -223,16 +221,6 @@ class ServiceContainer:
                 )
                 logger.info("UserSettingsRepository initialisé dans le container.")
             return self._user_settings_repository
-
-    def get_app_settings_repository(self) -> AppSettingsRepository:
-        """Retourne le repository des réglages applicatifs partagé."""
-        with self._creation_lock:
-            if self._app_settings_repository is None:
-                self._app_settings_repository = AppSettingsRepository(
-                    self.get_database_connection()
-                )
-                logger.info("AppSettingsRepository initialisé dans le container.")
-            return self._app_settings_repository
 
     def get_dialogues_index_repository(self) -> DialoguesIndexRepository:
         """Retourne le repository d'index des dialogues partagé."""
@@ -998,7 +986,6 @@ class ServiceContainer:
             self._database_connection = None
             self._user_repository = None
             self._user_settings_repository = None
-            self._app_settings_repository = None
             self._dialogues_index_repository = None
             self._dialogue_shares_repository = None
             self._collections_repository = None
