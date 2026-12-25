@@ -16,7 +16,6 @@ class GDDDataAccessor:
     Centralise toutes les méthodes d'accès aux données GDD :
     - Propriétés directes (characters, locations, items, etc.)
     - Méthodes de récupération par nom (get_*_names, get_*_details_by_name)
-    - Méthodes de récupération de structures (narrative, macro, micro)
     - Méthodes de gestion des éléments liés (regions, linked_elements)
     
     Respecte le principe SRP : responsabilité unique d'accès aux données.
@@ -149,36 +148,6 @@ class GDDDataAccessor:
             return []
         return self._element_resolver.get_names("locations")
     
-    def get_items_names(self) -> List[str]:
-        """Récupère la liste des noms d'objets."""
-        if self._element_resolver is None:
-            return []
-        return self._element_resolver.get_names("items")
-    
-    def get_species_names(self) -> List[str]:
-        """Récupère la liste des noms d'espèces."""
-        if self._element_resolver is None:
-            return []
-        return self._element_resolver.get_names("species")
-    
-    def get_communities_names(self) -> List[str]:
-        """Récupère la liste des noms de communautés."""
-        if self._element_resolver is None:
-            return []
-        return self._element_resolver.get_names("communities")
-    
-    def get_quests_names(self) -> List[str]:
-        """Récupère la liste des noms de quêtes."""
-        if self._element_resolver is None:
-            return []
-        return self._element_resolver.get_names("quests")
-    
-    def get_dialogue_examples_titles(self) -> List[str]:
-        """Récupère les titres des exemples de dialogues."""
-        if self._element_resolver is None:
-            return []
-        return self._element_resolver.get_dialogue_examples_titles()
-    
     # Méthodes de récupération des détails par nom via ElementResolver
     def get_character_details_by_name(self, name: str) -> Optional[Dict[str, Any]]:
         """Récupère les détails d'un personnage par nom."""
@@ -209,31 +178,6 @@ class GDDDataAccessor:
         if self._element_resolver is None:
             return None
         return self._element_resolver.get_by_name("communities", name)
-    
-    def get_quest_details_by_name(self, name: str) -> Optional[Dict[str, Any]]:
-        """Récupère les détails d'une quête par nom."""
-        if self._element_resolver is None:
-            return None
-        return self._element_resolver.get_by_name("quests", name)
-    
-    def get_dialogue_example_details_by_title(self, title: str) -> Optional[Dict[str, Any]]:
-        """Récupère les détails d'un exemple de dialogue par titre."""
-        if self._element_resolver is None:
-            return None
-        return self._element_resolver.get_by_name("dialogues_examples", title)
-    
-    # Méthodes de récupération des structures
-    def get_narrative_structures(self) -> List[Dict[str, Any]]:
-        """Récupère les structures narratives."""
-        return self.narrative_structures
-    
-    def get_macro_structure(self) -> Optional[Dict[str, Any]]:
-        """Récupère la structure macro."""
-        return self.macro_structure
-    
-    def get_micro_structure(self) -> Optional[Dict[str, Any]]:
-        """Récupère la structure micro."""
-        return self.micro_structure
     
     # Méthodes de gestion des éléments liés via ElementLinker
     def get_regions(self) -> List[str]:

@@ -56,8 +56,8 @@ Graph editor API calls:
 
 ### `vocabulary.ts`
 Vocabulary API calls:
-- `getVocabulary()`, `syncVocabulary()`, `getVocabularyStats()`: vocabulary, read from Notion
-- `getNarrativeGuides()`, `syncNarrativeGuides()`: narrative guides, read from Notion
+- `getVocabularyStats()`, `syncVocabulary()`: vocabulary counts and Notion sync
+- `syncNarrativeGuides()`: Notion sync of the narrative guides
 
 ### `flags.ts`
 Game mechanics flags API calls:

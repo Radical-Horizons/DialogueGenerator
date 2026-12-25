@@ -17,7 +17,7 @@ Trois familles de systèmes sont intégrées aux dialogues :
 | Gestion de l'Effort | `effort` | Coût PE (`effortCost`), grisage si pool insuffisant |
 | Réputation | `reputation` | Conditions/effets FR94, paliers calculés à la volée |
 
-La logique d'évaluation est **déterministe** (services Python + utilitaires TypeScript miroirs). Elle ne passe pas par le LLM.
+La logique d'évaluation est **déterministe** et vit dans les utilitaires TypeScript du front. Elle ne passe pas par le LLM. Le serveur porte le catalogue, les limites de simulation et les diagnostics de sauvegarde.
 
 ---
 
@@ -74,7 +74,7 @@ Le store `graphViewStore.previewGameSystemsState` (et la vue Jouer, qui en part)
 
 ### Clés de réputation FR94
 
-Format stable (voir `ReputationCondition.state_key()` dans `services/game_systems_reputation.py`) :
+Format stable (voir `frontend/src/utils/visibilityConditions.ts`) :
 
 ```
 fr94::{heroineId}::{targetKind}::{targetId}::{axis}::{readMode}
@@ -154,7 +154,7 @@ Sur un choix, champ `skillCheck` (camelCase dans le JSON dialogue) :
 
 Les choix avec skill check **restent visibles** en preview ; le routage utilise `branches[issue]` → `targetNode`.
 
-**Code :** `services/game_systems_skill_checks.py`, `frontend/src/utils/skillChecks.ts`.
+**Code :** `frontend/src/utils/skillChecks.ts`.
 
 ---
 
@@ -162,7 +162,7 @@ Les choix avec skill check **restent visibles** en preview ; le routage utilise 
 
 Champ `effortCost` (nombre) sur un choix. En preview, si `effortCost > effortPool` simulé, le choix est **grisé/désactivé** avec explication du déficit.
 
-**Code :** `services/game_systems_effort.py`, `frontend/src/utils/effortPreview.ts`.
+**Code :** `frontend/src/utils/effortPreview.ts`.
 
 ---
 
@@ -194,9 +194,9 @@ Calculés à la volée depuis la valeur numérique (9 paliers : Hostilité → I
 
 ### Titres de faction
 
-Kind `faction_title` : doit référencer `Flag_faction_titre_{faction}` ou un `titleId` du catalogue. Les titres ne sont **pas** accordés automatiquement par palier de réputation.
+Kind `faction_title` : `flagId` (flag one-way `Flag_faction_titre_{faction}`, seul lu par l'évaluation) ou `titleId`. Les titres ne sont **pas** accordés automatiquement par palier de réputation.
 
-**Code :** `services/game_systems_reputation.py`, `frontend/src/utils/visibilityConditions.ts`.
+**Code :** `frontend/src/utils/visibilityConditions.ts`.
 
 ---
 
@@ -209,7 +209,7 @@ Kind `faction_title` : doit référencer `Flag_faction_titre_{faction}` ou un `t
 | `social_system_confusion` | `Influence` ou `Respect` utilisés comme axe de Réputation — ils appartiennent au système **Influence & Respect (PJ possédés)** |
 | `reputation_palier_runtime_only` | Tentative de stocker un palier (`RepPalier*`) dans `dialogueFlags` |
 
-**Code :** `services/game_systems_social_diagnostics.py`, `frontend/src/utils/socialDiagnostics.ts`.
+**Code :** `services/game_systems_social_diagnostics.py`, `services/game_systems_reputation.py`, `frontend/src/utils/socialDiagnostics.ts`.
 
 ---
 

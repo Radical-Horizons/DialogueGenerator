@@ -49,49 +49,6 @@ class TestVocabularyEndpoints:
     """Tests pour les endpoints du vocabulaire."""
     
     @patch('services.vocabulary_service.get_notion_cache')
-    def test_get_vocabulary_success(self, mock_get_cache, client, mock_cache, sample_vocabulary_data):
-        """Test GET /api/vocabulary avec succès."""
-        mock_get_cache.return_value = mock_cache
-        
-        response = client.get("/api/vocabulary")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "terms" in data
-        assert "total" in data
-        assert "filtered_count" in data
-        assert data["total"] == 2
-    
-    @patch('services.vocabulary_service.get_notion_cache')
-    def test_get_vocabulary_with_min_popularite(self, mock_get_cache, client, mock_cache):
-        """Test GET /api/vocabulary avec filtrage par popularité."""
-        mock_get_cache.return_value = mock_cache
-        
-        response = client.get("/api/vocabulary?min_popularité=Régionalement")
-        
-        assert response.status_code == 200
-        data = response.json()
-        # Devrait inclure Mondialement + Régionalement = 2 termes
-        assert data["filtered_count"] == 2
-    
-    @patch('services.vocabulary_service.get_notion_cache')
-    def test_get_vocabulary_empty_cache(self, mock_get_cache, client, tmp_path):
-        """Test GET /api/vocabulary avec cache vide."""
-        empty_cache = NotionCache(cache_dir=tmp_path / "notion_cache")
-        # S'assurer que le cache est vraiment vide
-        empty_cache.invalidate("vocabulary")
-        mock_get_cache.return_value = empty_cache
-        
-        response = client.get("/api/vocabulary")
-        
-        assert response.status_code == 200
-        data = response.json()
-        # Le cache vide devrait retourner 0 termes ou une liste vide
-        assert "total" in data
-        assert "terms" in data
-        assert isinstance(data["terms"], list)
-    
-    @patch('services.vocabulary_service.get_notion_cache')
     def test_get_vocabulary_stats(self, mock_get_cache, client, mock_cache):
         """Test GET /api/vocabulary/stats."""
         mock_get_cache.return_value = mock_cache
@@ -99,12 +56,20 @@ class TestVocabularyEndpoints:
         response = client.get("/api/vocabulary/stats")
         
         assert response.status_code == 200
-        data = response.json()
-        assert "total" in data
-        assert "by_popularité" in data
-        assert "by_category" in data
-        assert "by_type" in data
-        assert data["total"] == 2
+        assert response.json() == {
+            "total": 2,
+            "by_popularité": {"Mondialement": 1, "Régionalement": 1},
+        }
+    
+    @patch('services.vocabulary_service.get_notion_cache')
+    def test_get_vocabulary_stats_empty_cache(self, mock_get_cache, client, tmp_path):
+        """Vocabulaire jamais synchronisé : des comptes à zéro, pas une erreur."""
+        mock_get_cache.return_value = NotionCache(cache_dir=tmp_path / "notion_cache")
+        
+        response = client.get("/api/vocabulary/stats")
+        
+        assert response.status_code == 200
+        assert response.json() == {"total": 0, "by_popularité": {}}
     
     def test_sync_vocabulary(self, client):
         """Test POST /api/vocabulary/sync."""
@@ -124,24 +89,6 @@ class TestVocabularyEndpoints:
 
 class TestNarrativeGuidesEndpoints:
     """Tests pour les endpoints des guides narratifs."""
-    
-    @patch('services.narrative_guides_service.get_notion_cache')
-    def test_get_narrative_guides_success(self, mock_get_cache, client, tmp_path):
-        """Test GET /api/narrative-guides avec succès."""
-        cache = NotionCache(cache_dir=tmp_path / "notion_cache")
-        cache.set("dialogue_guide", {"content": "Guide des dialogues"})
-        cache.set("narrative_guide", {"content": "Guide de narration"})
-        mock_get_cache.return_value = cache
-        
-        response = client.get("/api/narrative-guides")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "dialogue_guide" in data
-        assert "narrative_guide" in data
-        assert "rules" in data
-        assert data["dialogue_guide"] == "Guide des dialogues"
-        assert data["narrative_guide"] == "Guide de narration"
     
     def test_sync_narrative_guides(self, client):
         """Test POST /api/narrative-guides/sync."""

@@ -46,8 +46,6 @@ def mock_flag_service():
     
     mock_service.search = MagicMock(return_value=mock_definitions)
     mock_service.load_definitions = MagicMock(return_value=mock_definitions)
-    mock_service.upsert_definition = MagicMock()
-    mock_service.reload = MagicMock()
     
     return mock_service
 
@@ -185,60 +183,3 @@ def test_list_flags_favorites_only(client, mock_flag_service):
         semantic_type=None,
         scope=None,
     )
-
-
-def test_upsert_flag_success(client, mock_flag_service):
-    """Test de la création/mise à jour d'un flag."""
-    # Configurer le mock pour retourner le flag créé
-    mock_flag_service.search = MagicMock(return_value=[
-        {
-            "id": "NEW_FLAG",
-            "type": "bool",
-            "category": "Choice",
-            "label": "New Flag",
-            "description": "A new flag",
-            "defaultValue": "false",
-            "tags": ["new"],
-            "isFavorite": False
-        }
-    ])
-    
-    request_data = {
-        "id": "NEW_FLAG",
-        "type": "bool",
-        "category": "Choice",
-        "label": "New Flag",
-        "description": "A new flag",
-        "defaultValue": "false",
-        "tags": ["new"],
-        "isFavorite": False
-    }
-    
-    response = client.post("/api/v1/mechanics/flags", json=request_data)
-    
-    assert response.status_code == 200
-    data = response.json()
-    assert data["success"] is True
-    assert "flag" in data
-    assert data["flag"]["id"] == "NEW_FLAG"
-    
-    # Vérifier que upsert_definition a été appelé
-    mock_flag_service.upsert_definition.assert_called_once()
-
-
-def test_upsert_flag_invalid(client, mock_flag_service):
-    """Test de l'upsert avec données invalides."""
-    # Manque le champ "label"
-    request_data = {
-        "id": "INVALID_FLAG",
-        "type": "bool",
-        "category": "Event",
-        "defaultValue": "false",
-        "tags": [],
-        "isFavorite": False
-    }
-    
-    response = client.post("/api/v1/mechanics/flags", json=request_data)
-    
-    # Validation Pydantic doit échouer (422)
-    assert response.status_code == 422

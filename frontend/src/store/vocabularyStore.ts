@@ -4,10 +4,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import * as vocabularyAPI from '../api/vocabulary'
-import type {
-  VocabularyTerm,
-  VocabularyResponse,
-} from '../api/vocabulary'
 import { getErrorMessage } from '../types/errors'
 
 export type PopularityLevel =
@@ -30,13 +26,11 @@ export interface VocabularyConfig {
 interface VocabularyState {
   // État du vocabulaire
   vocabularyConfig: VocabularyConfig
-  vocabularyTerms: VocabularyTerm[]
-  vocabularyStats: VocabularyResponse['statistics'] | null
+  termsByPopularity: Record<string, number> | null
   totalTerms: number
   
   // Actions
   setLevelMode: (level: PopularityLevel, mode: VocabularyMode) => void
-  loadVocabulary: () => Promise<void>
   loadStats: () => Promise<void>
   clearError: () => void
   error: string | null
@@ -56,8 +50,7 @@ export const useVocabularyStore = create<VocabularyState>()(
   persist(
     (set) => ({
       vocabularyConfig: DEFAULT_VOCABULARY_CONFIG,
-      vocabularyTerms: [],
-      vocabularyStats: null,
+      termsByPopularity: null,
       totalTerms: 0,
       error: null,
 
@@ -70,34 +63,12 @@ export const useVocabularyStore = create<VocabularyState>()(
         }))
       },
 
-      loadVocabulary: async () => {
-        try {
-          set({ error: null })
-          // Charger tous les termes (le filtrage sera fait côté backend lors de la génération)
-          const response = await vocabularyAPI.getVocabulary()
-          set({
-            vocabularyTerms: response.terms,
-            totalTerms: response.total,
-            vocabularyStats: response.statistics,
-          })
-        } catch (err) {
-          const errorMessage =
-            getErrorMessage(err, 'Erreur lors du chargement du vocabulaire')
-          set({ error: errorMessage })
-          console.error('Erreur lors du chargement du vocabulaire:', err)
-        }
-      },
-
       loadStats: async () => {
         try {
           set({ error: null })
           const stats = await vocabularyAPI.getVocabularyStats()
           set({
-            vocabularyStats: {
-              by_popularité: stats.by_popularité,
-              by_category: stats.by_category,
-              by_type: stats.by_type,
-            },
+            termsByPopularity: stats.by_popularité,
             totalTerms: stats.total,
           })
         } catch (err) {

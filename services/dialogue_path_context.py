@@ -4,10 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-from services.dialogue_dramatic_progression import DIALOGUE_GENERATION_GLOBAL_CONSTRAINTS
-
-DIALOGUE_GENERATION_CONSTRAINTS_SUFFIX = DIALOGUE_GENERATION_GLOBAL_CONSTRAINTS
-
 ENTRY_NODE_ID = "START"
 
 # Ordre de lecture d'un choix testé : l'issue « normale » avant l'issue critique,

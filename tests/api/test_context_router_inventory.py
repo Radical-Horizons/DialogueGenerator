@@ -28,7 +28,6 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("GET", "/api/v1/context/locations/scene/sub-locations/{name}"),
     ("GET", "/api/v1/context/locations/{name}"),
     ("GET", "/api/v1/context/narrative-contexts"),
-    ("GET", "/api/v1/context/rules"),
     ("GET", "/api/v1/context/rules/by-dialogue-type/{dialogue_type}"),
     ("GET", "/api/v1/context/species"),
     ("GET", "/api/v1/context/species/{name}"),
@@ -42,7 +41,6 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("POST", "/api/v1/context/select-context/status"),
     ("POST", "/api/v1/context/select-context/{search_id}/cancel"),
     ("POST", "/api/v1/context/suggestions"),
-    ("PUT", "/api/v1/context/rules/by-dialogue-type/{dialogue_type}"),
     ("PUT", "/api/v1/context/rules/{rule_id}"),
 }
 

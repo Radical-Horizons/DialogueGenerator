@@ -123,12 +123,10 @@ The backend follows a **layered architecture** with clear separation of concerns
 - `context_construction_service.py`: Context building
 - `context_field_validator.py`: Field validation
 - Various catalog services (skills, traits, flags, vocabulary)
-- **Game systems FR94** (pure deterministic logic, mirrored in frontend utils):
+- **Game systems FR94** (deterministic; conditions and tests are evaluated in the frontend utils):
   - `game_systems_integration_service.py`: Static catalogue
-  - `game_systems_skill_checks.py`: Skill check evaluation (4 issues)
-  - `game_systems_effort.py`: Effort pool access
-  - `game_systems_reputation.py`: FR94 conditions, RepPalier, deltas
-  - `game_systems_social_diagnostics.py`: Faction titles, Influence/Respect confusion, document scan
+  - `game_systems_reputation.py`: refuses a `RepPalier*` stored in `dialogueFlags`
+  - `game_systems_social_diagnostics.py`: Influence/Respect confusion, document scan
 
 **API Services** (`api/services/`):
 - `auth_service.py`: Authentication logic

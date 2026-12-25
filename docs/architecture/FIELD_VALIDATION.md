@@ -54,7 +54,7 @@ Même si des champs invalides sont référencés, ils sont automatiquement filtr
    - Les champs invalides sont ignorés avec un log warning
 
 2. **Dans `services/context_organizer.py`** :
-   - `organize_context()` vérifie que chaque champ peut être extrait des données
+   - `organize_context_json()` vérifie que chaque champ peut être extrait des données
    - Les champs non trouvés sont ignorés silencieusement
 
 ## API d'inspection

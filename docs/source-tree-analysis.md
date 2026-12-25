@@ -39,7 +39,7 @@ DialogueGenerator/
 │   ├── repositories/     # Data access abstractions
 │   ├── json_renderer/    # Unity JSON rendering
 │   ├── context_serializer/ # Context serialization
-│   ├── game_systems_*.py # FR94 pure evaluators (skill checks, effort, reputation, social diagnostics)
+│   ├── game_systems_*.py # FR94 catalogue and save-time diagnostics (evaluation lives in the frontend)
 │   └── [service files]   # Various business services
 │
 ├── models/                # Data models
@@ -175,7 +175,7 @@ DialogueGenerator/
 - `errors.ts`: Error types
 
 ### `frontend/src/utils/` (FR94 evaluators)
-- `skillChecks.ts`, `effortPreview.ts`, `visibilityConditions.ts`, `socialDiagnostics.ts`, `previewSimulationLimits.ts`: Mirror backend `services/game_systems_*.py`
+- `skillChecks.ts`, `effortPreview.ts`, `visibilityConditions.ts`, `socialDiagnostics.ts`, `previewSimulationLimits.ts`: conditions, tests and effort are evaluated here; the social diagnostics and simulation limits mirror the backend
 
 ### `frontend/src/components/graph/systems/`
 - `GameSystemsIntegrationPanel.tsx`: FR94 catalogue side panel

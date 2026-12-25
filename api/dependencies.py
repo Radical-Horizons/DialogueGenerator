@@ -28,7 +28,6 @@ from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
 from services.cost_governance_service import CostGovernanceService
 from services.vocabulary_service import VocabularyService
-from services.narrative_guides_service import NarrativeGuidesService
 from services.notion_import_service import NotionImportService
 from services.context_rule_service import ContextRuleService
 from services.context_dropping_rules_service import ContextDroppingRulesService
@@ -539,24 +538,6 @@ def get_vocabulary_service(request: Request) -> VocabularyService:
     """
     container = get_service_container(request)
     return container.get_vocabulary_service()
-
-
-def get_narrative_guides_service(request: Request) -> NarrativeGuidesService:
-    """Retourne le service des guides narratifs.
-    
-    Utilise le ServiceContainer depuis app.state (système unifié).
-    
-    Args:
-        request: La requête HTTP (injecté automatiquement par FastAPI).
-        
-    Returns:
-        Instance de NarrativeGuidesService.
-        
-    Raises:
-        RuntimeError: Si le ServiceContainer n'est pas initialisé dans app.state.
-    """
-    container = get_service_container(request)
-    return container.get_narrative_guides_service()
 
 
 def get_notion_import_service(request: Request) -> NotionImportService:

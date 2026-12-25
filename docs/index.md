@@ -46,7 +46,6 @@ Located in `[architecture/](./architecture/)`
 - [Prompt Composition Architecture](./architecture/ARCHITECTURE_PROMPT_COMPOSITION.md) - Prompt composition architecture
 - [Prompt Estimation Architecture](./architecture/ARCHITECTURE_PROMPT_ESTIMATION.md) - Prompt estimation architecture
 - [Graph Editor](./architecture/GRAPH_EDITOR.md) - Graph editor documentation
-- [Graph Editor Implementation](./architecture/GRAPH_EDITOR_IMPLEMENTATION.md) - Graph editor implementation
 - [ADR — Cibles de connexion UI & coque éditeur](./architecture/adr-graph-connection-targets-ui-shell.md) - Miroir technique ; registre BMad **ADR-009** dans `v10-architectural-decisions-adrs.md`
 - [Field Validation](./architecture/FIELD_VALIDATION.md) - Field validation documentation
 - [Missing API Features](./architecture/FONCTIONNALITES_MANQUANTES_API.md) - Missing API features

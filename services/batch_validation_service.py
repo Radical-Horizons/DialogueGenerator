@@ -27,9 +27,7 @@ logger = logging.getLogger(__name__)
 BatchItemStatus = Literal["valid", "invalid", "skipped", "cancelled", "denied"]
 IssueSource = Literal["graph", "schema", "lore"]
 
-BATCH_VALIDATE_SYNC_MAX = 19
 BATCH_VALIDATE_JOB_MIN = 20
-BATCH_VALIDATE_HARD_MAX = 500
 
 
 @dataclass

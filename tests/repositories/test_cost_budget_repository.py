@@ -22,8 +22,8 @@ def budget_repository(temp_storage_file):
     return FileCostBudgetRepository(storage_file=str(temp_storage_file))
 
 
-def test_get_budget_existing(budget_repository, temp_storage_file):
-    """Teste get_budget avec budget existant."""
+def test_get_stored_budget_existing(budget_repository, temp_storage_file):
+    """Teste get_stored_budget avec budget existant."""
     # Setup: créer un budget existant
     data = {
         "budgets": {
@@ -37,7 +37,7 @@ def test_get_budget_existing(budget_repository, temp_storage_file):
     }
     temp_storage_file.write_text(json.dumps(data, indent=2), encoding='utf-8')
     
-    budget = budget_repository.get_budget("user_1", "2026-01")
+    budget = budget_repository.get_stored_budget("user_1")
     
     assert budget is not None
     assert budget["month"] == "2026-01"
@@ -45,30 +45,9 @@ def test_get_budget_existing(budget_repository, temp_storage_file):
     assert budget["quota"] == 100.0
 
 
-def test_get_budget_not_existing(budget_repository):
-    """Teste get_budget avec budget inexistant."""
-    budget = budget_repository.get_budget("user_unknown", "2026-01")
-    assert budget is None
-
-
-def test_get_budget_wrong_month(budget_repository, temp_storage_file):
-    """Teste get_budget avec mois différent."""
-    # Setup: créer un budget pour un mois différent
-    data = {
-        "budgets": {
-            "user_1": {
-                "month": "2025-12",
-                "amount": 75.0,
-                "quota": 100.0,
-                "updated_at": datetime.now().isoformat()
-            }
-        }
-    }
-    temp_storage_file.write_text(json.dumps(data, indent=2), encoding='utf-8')
-    
-    budget = budget_repository.get_budget("user_1", "2026-01")
-    
-    # Devrait retourner None car le mois ne correspond pas
+def test_get_stored_budget_not_existing(budget_repository):
+    """Teste get_stored_budget avec budget inexistant."""
+    budget = budget_repository.get_stored_budget("user_unknown")
     assert budget is None
 
 
@@ -157,7 +136,6 @@ def test_unreadable_file_is_refused_and_left_in_place(
     temp_storage_file.write_bytes(content)
 
     for operation in (
-        lambda: budget_repository.get_budget("user_1", "2026-01"),
         lambda: budget_repository.get_stored_budget("user_1"),
         lambda: budget_repository.update_budget("user_2", "2026-01", 0.0, 10.0),
         lambda: budget_repository.add_cost("user_2", "2026-01", 1.0, quota=10.0),
@@ -223,7 +201,7 @@ def test_update_budget_concurrent_requests(budget_repository, temp_storage_file)
     assert len(errors) == 0, f"Erreurs lors des updates concurrents: {errors}"
     
     # Vérifier que le montant final est correct (50 + 10 = 60€)
-    final_budget = budget_repository.get_budget("user_1", month)
+    final_budget = budget_repository.get_stored_budget("user_1")
     assert final_budget is not None
     # Le montant devrait être 50 + 10 = 60€ (toutes les updates ont été appliquées)
     # Note: Avec le lock, toutes les updates sont sérialisées, donc le résultat devrait être exact
@@ -264,6 +242,6 @@ def test_update_budget_concurrent_users(budget_repository, temp_storage_file):
     
     # Vérifier que tous les budgets ont été mis à jour correctement
     for user_id in users:
-        budget = budget_repository.get_budget(user_id, month)
+        budget = budget_repository.get_stored_budget(user_id)
         assert budget is not None
         assert budget["amount"] == 25.0

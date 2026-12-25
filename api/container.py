@@ -47,9 +47,6 @@ from services.repositories.sqlite import (
     UserRepository,
     UserSettingsRepository,
 )
-from services.repositories.sqlite.template_suggestion_usage_repository import (
-    TemplateSuggestionUsageRepository,
-)
 from services.audit_log_service import AuditLogService
 from services.scene_backup_remote import SceneBackupRemote
 from services.scene_backup_service import SceneBackupService
@@ -177,9 +174,6 @@ class ServiceContainer:
         self._dialogue_sharing_service: Optional[DialogueSharingService] = None
         self._item_access_service: Optional[OwnedItemAccessService] = None
         self._author_profile_service: Optional[AuthorProfileService] = None
-        self._template_suggestion_usage_repository: Optional[
-            TemplateSuggestionUsageRepository
-        ] = None
         self._template_suggestion_service: Optional[TemplateSuggestionService] = None
         self._auth_service: Optional[AuthService] = None
         self._database_initialization_failed = database_initialization_failed
@@ -495,26 +489,11 @@ class ServiceContainer:
                 logger.info("AuthorProfileService initialisé dans le container.")
             return self._author_profile_service
 
-    def get_template_suggestion_usage_repository(
-        self,
-    ) -> TemplateSuggestionUsageRepository:
-        """Retourne le repository des compteurs d'usage suggestions."""
-        with self._creation_lock:
-            if self._template_suggestion_usage_repository is None:
-                self._template_suggestion_usage_repository = (
-                    TemplateSuggestionUsageRepository(self.get_database_connection())
-                )
-                logger.info(
-                    "TemplateSuggestionUsageRepository initialisé dans le container."
-                )
-            return self._template_suggestion_usage_repository
-
     def get_template_suggestion_service(self) -> TemplateSuggestionService:
         """Retourne le service de suggestions de templates."""
         with self._creation_lock:
             if self._template_suggestion_service is None:
                 self._template_suggestion_service = TemplateSuggestionService(
-                    usage_repository=self.get_template_suggestion_usage_repository(),
                     access_service=self.get_item_access_service(),
                 )
                 logger.info("TemplateSuggestionService initialisé dans le container.")
