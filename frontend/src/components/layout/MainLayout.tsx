@@ -53,7 +53,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
       }}
     >
       <Header />
-      <main style={{ flex: 1, overflow: 'hidden', padding: '2rem' }}>{children}</main>
+      <main style={{ flex: 1, overflow: 'hidden' }}>{children}</main>
       <CommandPalette
         isOpen={commandPalette.isOpen}
         onClose={commandPalette.close}

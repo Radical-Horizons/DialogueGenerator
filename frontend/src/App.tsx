@@ -110,7 +110,9 @@ function AppRoutes() {
           path="/login"
           element={
             <MainLayout>
-              <LoginForm />
+              <div style={{ padding: '2rem' }}>
+                <LoginForm />
+              </div>
             </MainLayout>
           }
         />
