@@ -1,4 +1,6 @@
 """Tests unitaires pour UnityDialogueOrchestrator."""
+import threading
+
 import pytest
 from unittest.mock import Mock, AsyncMock, patch
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
@@ -64,6 +66,38 @@ def sample_request_data():
         context_selections=context_selection,
         llm_model_identifier="gpt-5.6-luna"
     )
+
+
+@pytest.mark.asyncio
+async def test_opening_prompt_is_built_off_the_event_loop(orchestrator, sample_request_data, mock_services) -> None:
+    """Fiches, contexte et prompt prennent plusieurs centaines de ms : pas dans la boucle."""
+    context_builder = Mock()
+    _wire_context_builder_mock(context_builder)
+    seen: dict[str, int] = {}
+
+    def record(name: str, value: object):
+        def call(*_args: object, **_kwargs: object) -> object:
+            seen[name] = threading.get_ident()
+            return value
+        return call
+
+    context_builder.get_characters_names.side_effect = record("catalog", ["character_1"])
+    context_builder.serialize_context_to_text.side_effect = record("serialize", "Contexte")
+    orchestrator.dialogue_service.context_builder = context_builder
+    mock_services["skill_service"].load_skills.return_value = []
+    mock_services["trait_service"].get_trait_labels.return_value = []
+    mock_services["prompt_engine"].build_prompt.side_effect = record(
+        "build_prompt", Mock(raw_prompt="p", prompt_hash="h", token_count=1, structured_prompt=None)
+    )
+
+    events = orchestrator.generate_with_events(sample_request_data, check_cancelled=lambda: False)
+    async for event in events:
+        if event.data.get("step") == "Generating":
+            break
+    await events.aclose()
+
+    assert set(seen) == {"catalog", "serialize", "build_prompt"}
+    assert threading.get_ident() not in seen.values()
 
 
 @pytest.mark.asyncio

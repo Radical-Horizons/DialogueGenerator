@@ -17,7 +17,8 @@ from api.exceptions import (
     InternalServerException,
     NotFoundException,
 )
-from api.main import api_exception_handler, http_exception_handler
+from api.main import api_exception_handler, app, http_exception_handler, unreadable_budget_handler
+from services.repositories.cost_budget_repository import CostBudgetUnreadableError
 
 
 def test_api_exception_handler_redacts_internal_details_in_production(
@@ -165,3 +166,22 @@ def test_http_exception_detail_shapes(detail: Any, expected: dict[str, Any]) -> 
 
     assert response.status_code == 409
     assert _error(response) == {**expected, "request_id": "req-9"}
+
+
+def test_unreadable_budget_says_why_the_call_is_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Budget illisible hors du middleware : même message que lui, chemin du fichier au journal."""
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    request = MagicMock()
+    request.state.request_id = "req-9"
+
+    response = asyncio.run(
+        unreadable_budget_handler(request, CostBudgetUnreadableError("Budgets LLM illisibles dans /opt/x.json"))
+    )
+
+    error = json.loads(response.body.decode("utf-8"))["error"]
+    assert response.status_code == 500
+    assert error["code"] == "BUDGET_CHECK_ERROR"
+    assert "budget" in error["message"]
+    assert error["details"] == {}
+    assert error["request_id"] == "req-9"
+    assert app.exception_handlers[CostBudgetUnreadableError] is unreadable_budget_handler
