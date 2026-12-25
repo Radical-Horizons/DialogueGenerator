@@ -177,7 +177,7 @@ DialogueGenerator/
 - `errors.ts`: Error types
 
 ### `frontend/src/utils/` (FR94 evaluators)
-- `skillChecks.ts`, `effortPreview.ts`, `reputationFr94.ts`, `socialDiagnostics.ts`, `previewSimulationLimits.ts`: Mirror backend `services/game_systems_*.py`
+- `skillChecks.ts`, `effortPreview.ts`, `visibilityConditions.ts`, `socialDiagnostics.ts`, `previewSimulationLimits.ts`: Mirror backend `services/game_systems_*.py`
 
 ### `frontend/src/components/graph/systems/`
 - `GameSystemsIntegrationPanel.tsx`: FR94 catalogue side panel

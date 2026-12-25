@@ -346,7 +346,7 @@ Deterministic evaluation of dialogue conditions and affordances — **not** LLM-
 DialoguePreviewPanel / DialogueNode
         │  previewGameSystemsState (graphViewStore)
         ▼
-frontend/src/utils/{skillChecks,effortPreview,reputationFr94,previewSimulationLimits}.ts
+frontend/src/utils/{skillChecks,effortPreview,visibilityConditions,previewSimulationLimits}.ts
         │  postDocumentPreview (optional server round-trip)
         ▼
 POST /api/v1/documents/{id}/preview

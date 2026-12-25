@@ -196,7 +196,7 @@ Calculés à la volée depuis la valeur numérique (9 paliers : Hostilité → I
 
 Kind `faction_title` : doit référencer `Flag_faction_titre_{faction}` ou un `titleId` du catalogue. Les titres ne sont **pas** accordés automatiquement par palier de réputation.
 
-**Code :** `services/game_systems_reputation.py`, `frontend/src/utils/reputationFr94.ts`.
+**Code :** `services/game_systems_reputation.py`, `frontend/src/utils/visibilityConditions.ts`.
 
 ---
 

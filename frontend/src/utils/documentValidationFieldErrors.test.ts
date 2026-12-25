@@ -1,10 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
   extractJsonPathFromMessage,
-  mapValidationRowsToFieldErrors,
   unityPathToFormField,
   extractValidationIssuesFromApiError,
+  type ValidationReportRow,
 } from './documentValidationFieldErrors'
+
+/** Erreurs de champ d'un enregistrement refusé avec ce rapport. */
+const fieldErrorsOf = (validationReport: ValidationReportRow[], unityNodes: Array<{ id?: string }>) =>
+  extractValidationIssuesFromApiError({ response: { status: 400, data: { validationReport } } }, unityNodes).fieldErrors
 
 describe('documentValidationFieldErrors', () => {
   it('parse path from bracket message', () => {
@@ -17,7 +21,7 @@ describe('documentValidationFieldErrors', () => {
 
   it('maps structured row to form field', () => {
     const nodes = [{ id: 'START' }]
-    const errors = mapValidationRowsToFieldErrors(
+    const errors = fieldErrorsOf(
       [
         {
           code: 'schema_pattern',
@@ -38,7 +42,7 @@ describe('documentValidationFieldErrors', () => {
 
   it('maps legacy choices too long message without path', () => {
     const nodes = [{ id: 'START' }]
-    const errors = mapValidationRowsToFieldErrors(
+    const errors = fieldErrorsOf(
       [
         {
           message:
@@ -54,7 +58,7 @@ describe('documentValidationFieldErrors', () => {
 
   it('maps choices array errors to the choices section', () => {
     const nodes = [{ id: 'START' }]
-    const errors = mapValidationRowsToFieldErrors(
+    const errors = fieldErrorsOf(
       [
         {
           code: 'schema_max_items',
@@ -72,7 +76,7 @@ describe('documentValidationFieldErrors', () => {
 
   it('humanizes legacy test regex error for inline display', () => {
     const nodes = [{ id: 'START' }]
-    const errors = mapValidationRowsToFieldErrors(
+    const errors = fieldErrorsOf(
       [
         {
           message:

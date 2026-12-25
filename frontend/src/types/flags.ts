@@ -2,9 +2,6 @@
  * Types TypeScript pour les flags in-game.
  */
 
-// Union type pour les valeurs de flags
-export type FlagValue = boolean | number | string
-
 export interface FlagDefinition {
   id: string
   type: 'bool' | 'int' | 'float' | 'string'
