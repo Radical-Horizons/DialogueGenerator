@@ -25,10 +25,6 @@ GDD context element models:
 - `CommunityListResponse`: Community list
 - `RegionListResponse`: Region list
 - `SubLocationListResponse`: Sub-location list
-- `LinkedElementsRequest`: Request for linked elements
-- `LinkedElementsResponse`: Linked elements response
-- `BuildContextRequest`: Context building request
-- `BuildContextResponse`: Built context summary
 
 ### `dialogue.py`
 Dialogue generation models:
@@ -39,8 +35,6 @@ Dialogue generation models:
 - `PreviewPromptResponse`: Full prompt preview
 - `GenerateUnityDialogueRequest`: Unity dialogue generation request
 - `GenerateUnityDialogueResponse`: Generated dialogue variants
-- `ExportUnityDialogueRequest`: Unity dialogue export request
-- `ExportUnityDialogueResponse`: Export result
 
 ### `flags.py`
 Game mechanics flags models:

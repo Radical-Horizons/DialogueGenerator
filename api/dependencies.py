@@ -20,7 +20,6 @@ from services.configuration_service import ConfigurationService
 # InteractionService supprimé - système obsolète
 from services.dialogue_generation_service import DialogueGenerationService
 from services.batch_validation_service import BatchValidationService
-from services.linked_selector import LinkedSelectorService
 # FileInteractionRepository supprimé - système obsolète
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
 from services.llm_usage_service import LLMUsageService
@@ -338,21 +337,6 @@ def get_dialogue_generation_service(
     """
     container = get_service_container(request)
     return container.get_dialogue_generation_service()
-
-
-def get_linked_selector_service(request: Request) -> LinkedSelectorService:
-    """Retourne le service de sélection d'éléments liés.
-    
-    Utilise le ServiceContainer depuis app.state (système unifié).
-    
-    Args:
-        request: La requête HTTP (injecté automatiquement par FastAPI).
-        
-    Returns:
-        Instance de LinkedSelectorService.
-    """
-    container = get_service_container(request)
-    return container.get_linked_selector_service()
 
 
 def get_cost_budget_repository() -> FileCostBudgetRepository:

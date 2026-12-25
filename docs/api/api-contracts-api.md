@@ -220,29 +220,15 @@ Get a specific community by name.
 
 **Response:** `CommunityResponse`
 
-### GET `/context/regions`
+### GET `/context/locations/regions`
 List all available regions.
 
 **Response:** `RegionListResponse`
 
-### GET `/context/sublocations`
-List all sub-locations.
+### GET `/context/locations/scene/sub-locations/{name}`
+List the sub-locations of a scene region.
 
 **Response:** `SubLocationListResponse`
-
-### POST `/context/linked-elements`
-Get linked elements for selected context items.
-
-**Request Body:** `LinkedElementsRequest`
-
-**Response:** `LinkedElementsResponse`
-
-### POST `/context/build`
-Build context summary from selected elements.
-
-**Request Body:** `BuildContextRequest`
-
-**Response:** `BuildContextResponse`
 
 ### POST `/context/select-context`
 Choisit les fiches du GDD utiles à une consigne (présélection de passages sans modèle, puis un seul appel au modèle économique), puis construit le contexte avec elles. Rien n'est enregistré. Refusé à l'invité. Hors pré-filtre du middleware de coût : le budget est contrôlé dans la route, au prix du modèle économique sur le plafond d'un appel (20 000 tokens d'entrée, 4 000 de sortie).

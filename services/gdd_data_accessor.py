@@ -17,7 +17,7 @@ class GDDDataAccessor:
     - Propriétés directes (characters, locations, items, etc.)
     - Méthodes de récupération par nom (get_*_names, get_*_details_by_name)
     - Méthodes de récupération de structures (narrative, macro, micro)
-    - Méthodes de gestion des éléments liés (regions, sub_locations, linked_elements)
+    - Méthodes de gestion des éléments liés (regions, linked_elements)
     
     Respecte le principe SRP : responsabilité unique d'accès aux données.
     """
@@ -242,12 +242,6 @@ class GDDDataAccessor:
             return []
         return self._element_linker.get_regions(self.locations)
     
-    def get_sub_locations(self, region_name: str) -> List[str]:
-        """Récupère les noms listés dans ``Contient`` pour la fiche ``region_name``."""
-        if self._element_linker is None or not self.locations or not region_name:
-            return []
-        return self._element_linker.get_sub_locations(region_name, self.locations)
-
     def get_scene_region_names(self) -> List[str]:
         """Noms « région » pour le widget Scène principale."""
         if self._element_linker is None or not self.locations:

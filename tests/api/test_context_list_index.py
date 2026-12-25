@@ -113,7 +113,6 @@ class _LoopProbe:
         *(f"{category}/Uresaïr" for category in LISTS),
         "narrative-contexts",
         "locations/regions",
-        "locations/regions/Forge/sub-locations",
         "locations/scene/regions",
         "locations/scene/sub-locations/Forge",
     ],

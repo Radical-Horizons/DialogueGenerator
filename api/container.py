@@ -32,7 +32,6 @@ from services.dialogue_generation_service import DialogueGenerationService
 from services.llm_usage_service import LLMUsageService
 from services.export_log_service import ExportLogService
 from services.unity_dialogue_generation_service import UnityDialogueGenerationService
-from services.linked_selector import LinkedSelectorService
 from services.notion_import_service import NotionImportService
 from services.context_rule_service import ContextRuleService
 from services.context_dropping_rules_service import ContextDroppingRulesService
@@ -146,7 +145,6 @@ class ServiceContainer:
         self._graph_node_orchestrator: Optional["GraphNodeOrchestrator"] = None
         self._graph_prompt_context_factory: Optional["GraphPromptContextFactory"] = None
         self._dialogue_tree_expansion_service: Optional["DialogueTreeExpansionService"] = None
-        self._linked_selector_service: Optional[LinkedSelectorService] = None
         self._notion_import_service: Optional[NotionImportService] = None
         self._context_rule_service: Optional[ContextRuleService] = None
         self._cd_rules_service: Optional[ContextDroppingRulesService] = None
@@ -834,21 +832,6 @@ class ServiceContainer:
         return self._dialogue_tree_expansion_service
     
     @_created_once
-    def get_linked_selector_service(self) -> LinkedSelectorService:
-        """Retourne le service de sélection d'éléments liés.
-        
-        Returns:
-            Instance de LinkedSelectorService.
-        """
-        if self._linked_selector_service is None:
-            context_builder = self.get_context_builder()
-            self._linked_selector_service = LinkedSelectorService(
-                context_builder=context_builder
-            )
-            logger.info("LinkedSelectorService initialisé dans le container.")
-        return self._linked_selector_service
-    
-    @_created_once
     def get_notion_import_service(self) -> NotionImportService:
         """Retourne le service d'import Notion.
         
@@ -1029,7 +1012,6 @@ class ServiceContainer:
         self._unity_generation_service = None
         self._graph_node_orchestrator = None
         self._dialogue_tree_expansion_service = None
-        self._linked_selector_service = None
         self._notion_import_service = None
         self._context_rule_service = None
         self._cd_rules_service = None

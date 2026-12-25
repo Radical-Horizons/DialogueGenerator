@@ -50,10 +50,6 @@ def mock_context_builder():
         "Thieves Guild": {"Nom": "Thieves Guild", "Description": "Guilde des voleurs"},
     }.get(name))
     mock_builder.get_regions = MagicMock(return_value=["Forest", "Desert", "Mountain"])
-    mock_builder.get_sub_locations = MagicMock(side_effect=lambda name: {
-        "Forest": ["Deep Woods", "River Edge"],
-        "Desert": ["Oasis", "Dunes"],
-    }.get(name, []))
     mock_builder.build_context = MagicMock(return_value="Test context text")
     mock_builder._count_tokens = MagicMock(return_value=150)
     # Mocks pour build_context_json et serialize_context_to_text (nouveaux)
@@ -159,60 +155,6 @@ def test_list_regions(client):
     assert isinstance(data["regions"], list)
 
 
-def test_get_sub_locations(client):
-    """Test de récupération des sous-lieux d'une région."""
-    # Utiliser une région qui existe réellement dans les données GDD
-    # ou tester que l'endpoint fonctionne structurellement
-    response = client.get("/api/v1/context/locations/regions/NonExistentRegion/sub-locations")
-    # Si la région n'existe pas, on doit avoir 404
-    # Si elle existe, on doit avoir 200
-    assert response.status_code in [200, 404]
-    if response.status_code == 200:
-        data = response.json()
-        assert "sub_locations" in data
-        assert "total" in data
-        assert "region_name" in data
-        assert isinstance(data["sub_locations"], list)
-
-
-def test_get_sub_locations_region_not_found(mock_context_builder, monkeypatch):
-    """Test de récupération des sous-lieux d'une région inexistante."""
-    mock_context_builder.get_location_details_by_name.return_value = None
-    monkeypatch.setattr("api.dependencies.get_context_builder", lambda: mock_context_builder)
-    from api.main import app
-    test_client = TestClient(app)
-    response = test_client.get("/api/v1/context/locations/regions/Unknown/sub-locations")
-    assert response.status_code == 404
-
-
-def test_get_linked_elements(client, mock_context_builder, monkeypatch):
-    """Test de récupération des éléments liés."""
-    from services.linked_selector import LinkedSelectorService
-    from api.dependencies import get_linked_selector_service
-    
-    mock_selector = MagicMock(spec=LinkedSelectorService)
-    mock_selector.get_elements_to_select = MagicMock(return_value={"Alice", "Sword", "Forest"})
-    
-    from api.main import app
-    app.dependency_overrides[get_linked_selector_service] = lambda cb: mock_selector
-    
-    # Vérifier le format de requête attendu
-    response = client.post(
-        "/api/v1/context/linked-elements",
-        json={
-            "character_a": "Alice",
-            "scene_region": "Forest",
-        }
-    )
-    # Peut être 200 si le format est correct, ou 422 si validation échoue
-    assert response.status_code in [200, 422]
-    if response.status_code == 200:
-        data = response.json()
-        assert "linked_elements" in data
-        assert "total" in data
-        assert isinstance(data["linked_elements"], list)
-
-
 class TestLocations:
     """Tests pour les endpoints de lieux."""
     
@@ -277,44 +219,6 @@ class TestItems:
         response = client.get("/api/v1/context/items/Unknown")
         
         assert response.status_code == 404
-
-
-class TestBuildContext:
-    """Tests pour l'endpoint de construction de contexte."""
-    
-    def test_build_context(self, client, mock_context_builder):
-        """Test de construction de contexte."""
-        request_data = {
-            "context_selections": {
-                "characters_full": ["Alice"],
-                "locations_full": ["Forest"]
-            },
-            "user_instructions": "Test scene",
-            "max_tokens": 10000
-        }
-        
-        response = client.post("/api/v1/context/build", json=request_data)
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "context" in data
-        assert "token_count" in data
-        assert isinstance(data["token_count"], int)
-        assert data["context"] == "Test context text"
-    
-    def test_build_context_empty_selection(self, client, mock_context_builder):
-        """Test de construction avec sélection vide."""
-        request_data = {
-            "context_selections": {},
-            "max_tokens": 10000
-        }
-        
-        response = client.post("/api/v1/context/build", json=request_data)
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "context" in data
-        assert "token_count" in data
 
 
 class TestEstimateTokens:

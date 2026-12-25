@@ -86,9 +86,6 @@ GET /api/v1/context/characters
 GET /api/v1/context/locations
 GET /api/v1/context/items
 ...
-POST /api/v1/context/build
-  Body: { context_selection, ... }
-  Response: { context_summary, ... }
 ```
 
 **Data Flow:**
@@ -97,9 +94,7 @@ POST /api/v1/context/build
 3. Backend returns element lists
 4. Frontend stores in Zustand stores
 5. User selects elements
-6. Frontend sends selection to `/context/build`
-7. Backend constructs context summary
-8. Backend returns formatted context
+6. The selection travels with each generation or estimate request; the backend builds the context there
 
 ### 3. Dialogue Generation Flow
 

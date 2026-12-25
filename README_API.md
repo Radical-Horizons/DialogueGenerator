@@ -137,9 +137,8 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
 - `GET /api/v1/context/communities` - Liste communautés
 - `GET /api/v1/context/communities/{name}` - Détails d'une communauté
 - `GET /api/v1/context/locations/regions` - Liste régions
-- `GET /api/v1/context/locations/regions/{name}/sub-locations` - Sous-lieux d'une région
-- `POST /api/v1/context/linked-elements` - Suggère des éléments liés
-- `POST /api/v1/context/build` - Construire contexte
+- `GET /api/v1/context/locations/scene/sub-locations/{name}` - Sous-lieux d'une région de scène
+- `POST /api/v1/context/suggestions` - Suggère des éléments liés
 
 ### Configuration
 

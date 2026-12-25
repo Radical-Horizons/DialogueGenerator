@@ -12,7 +12,7 @@ from typing import List, Set, Tuple
 from api.main import app
 from api.utils.route_table import api_routes
 
-#: Contrat figé : les 30 endpoints exposés sous ``/api/v1/context``.
+#: Contrat figé : tous les endpoints exposés sous ``/api/v1/context``.
 EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("DELETE", "/api/v1/context/rules/{rule_id}"),
     ("GET", "/api/v1/context/characters"),
@@ -24,7 +24,6 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("GET", "/api/v1/context/items/{name}"),
     ("GET", "/api/v1/context/locations"),
     ("GET", "/api/v1/context/locations/regions"),
-    ("GET", "/api/v1/context/locations/regions/{name}/sub-locations"),
     ("GET", "/api/v1/context/locations/scene/regions"),
     ("GET", "/api/v1/context/locations/scene/sub-locations/{name}"),
     ("GET", "/api/v1/context/locations/{name}"),
@@ -33,10 +32,8 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("GET", "/api/v1/context/rules/by-dialogue-type/{dialogue_type}"),
     ("GET", "/api/v1/context/species"),
     ("GET", "/api/v1/context/species/{name}"),
-    ("POST", "/api/v1/context/build"),
     ("POST", "/api/v1/context/estimate-tokens"),
     ("POST", "/api/v1/context/gdd-content-fingerprint"),
-    ("POST", "/api/v1/context/linked-elements"),
     ("POST", "/api/v1/context/optimize"),
     ("POST", "/api/v1/context/precomputed-entity-tokens"),
     ("POST", "/api/v1/context/rules"),
@@ -96,7 +93,6 @@ def test_static_location_routes_resolve_before_dynamic_name() -> None:
         "/api/v1/context/locations/regions",
         "/api/v1/context/locations/scene/regions",
         "/api/v1/context/locations/scene/sub-locations/{name}",
-        "/api/v1/context/locations/regions/{name}/sub-locations",
     ):
         assert ordered_paths.index(static_path) < dynamic_index, (
             f"{static_path} est enregistré après /locations/{{name}} : "
