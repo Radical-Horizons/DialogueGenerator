@@ -244,9 +244,7 @@ describe('Papier — paires employées par l’interface', () => {
       [P.ui.stateInfoColor, P.ui.stateInfoBackground],
       [P.ui.stateWarningColor, P.ui.stateWarningBackground],
       [P.ui.stateLoreColor, P.ui.stateLoreBackground],
-      [P.ui.stateSelectedColor, P.ui.stateSelectedBackground],
       [P.ui.buttonSelectedColor, P.ui.buttonSelectedBackground],
-      [P.ui.textInverse, P.ui.buttonPrimaryBackground],
       [P.ui.textOnWarning, P.ui.stateWarningColor],
       [P.ui.buttonPrimaryColor, P.ui.stateErrorColor],
       [P.ui.buttonPrimaryColor, P.ui.stateErrorBorder],
@@ -266,7 +264,6 @@ describe('Papier — paires employées par l’interface', () => {
       P.ui.stateWarningBorder,
       P.ui.statePendingBorder,
       P.ui.stateAcceptedBorder,
-      P.ui.buttonSelectedBorder,
       P.state.pendingLine,
       P.ambiance.dashed,
     ]

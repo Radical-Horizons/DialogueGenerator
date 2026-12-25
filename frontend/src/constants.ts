@@ -7,10 +7,10 @@
 /**
  * Noms des modèles LLM utilisés dans l'application.
  *
- * Miroir de `ModelNames` (constants.py). Le code vise des rôles (`STANDARD`, `PREMIUM`, `ECONOMY`) :
+ * Miroir des modèles courants de `ModelNames` (constants.py) ; les anciens identifiants ne vivent que
+ * dans `LEGACY_MODEL_ID_MAP`. Le code vise des rôles (`STANDARD`, `PREMIUM`, `ECONOMY`) :
  * changer de famille ne touche que ce bloc et la config backend.
  * Famille courante : GPT-6.1 Terra (défaut), GPT-6.2 Sol (le plus capable), GPT-6 Luna (volume).
- * GPT-6.2 Astra retiré du catalogue le 2026-11-19 : migré vers `PREMIUM` par `LEGACY_MODEL_ID_MAP`.
  */
 export const MODEL_NAMES = {
   GPT_6_2_SOL: 'gpt-6.2-sol',
@@ -19,24 +19,6 @@ export const MODEL_NAMES = {
   STANDARD: 'gpt-6.1-terra',
   PREMIUM: 'gpt-6.2-sol',
   ECONOMY: 'gpt-6-luna',
-  MISTRAL_LARGE_4: 'mistral-large-4',
-  /** Famille précédente, migrée par `LEGACY_MODEL_ID_MAP` */
-  GPT_5_6_SOL: 'gpt-5.6-sol',
-  GPT_5_6_TERRA: 'gpt-5.6-terra',
-  GPT_5_6_LUNA: 'gpt-5.6-luna',
-  GPT_5_6: 'gpt-5.6',
-  /** @deprecated Alias → rôle courant */
-  GPT_5_4: 'gpt-6.2-sol',
-  /** @deprecated Alias → rôle courant */
-  GPT_5_2: 'gpt-6.1-terra',
-  /** @deprecated Alias → rôle courant */
-  GPT_5_2_PRO: 'gpt-6.2-sol',
-  /** @deprecated Alias → rôle courant */
-  GPT_5_2_THINKING: 'gpt-6.1-terra',
-  /** @deprecated Alias → rôle courant */
-  GPT_5_MINI: 'gpt-6-luna',
-  /** @deprecated Alias → rôle courant */
-  GPT_5_NANO: 'gpt-6-luna',
 } as const
 
 /**
@@ -127,8 +109,6 @@ export const TOUCH_TARGET_MIN_PX = 44
  * Timeouts pour les requêtes HTTP (en millisecondes).
  */
 export const API_TIMEOUTS = {
-  /** Timeout par défaut pour les requêtes API rapides (30 secondes) */
-  DEFAULT: 30000,
   /**
    * Lecture/écriture des documents dialogue (JSON volumineux, I/O disque, validation).
    * Évite les faux échecs d’autosave sur graphes lents ou machines chargées.
@@ -151,8 +131,6 @@ export const API_TIMEOUTS = {
   CONTEXT_ESTIMATION: 120000,
   /** Recherche des fiches utiles à une scène : 60 s au plus côté serveur. */
   CONTEXT_SEARCH: 90000,
-  /** Lookup tokens précompilés par fiche (cache disque). */
-  PRECOMPUTED_ENTITY_TOKENS: 15000,
 } as const
 
 /** Cible tactile sous 1024 px (README § 11). */

@@ -7,10 +7,6 @@ export interface BudgetResponse {
   remaining: number
 }
 
-export interface UpdateBudgetRequest {
-  quota: number
-}
-
 export interface DailyCost {
   date: string
   cost: number

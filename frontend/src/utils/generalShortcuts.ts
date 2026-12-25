@@ -133,12 +133,6 @@ export function isTableShortcut(key: string): boolean {
   return SHORTCUT_KEYS.has(key)
 }
 
-/** Touches sans CTRL / ALT / MAJ : celles qui ne doivent jamais partir d'un champ de saisie. */
-const NAMED_FIELD_KEYS = new Set(['tab', 'enter', 'space', 'escape', 'delete', 'backspace'])
-export function isSingleCharacterShortcut(key: string): boolean {
-  return !key.includes('+') && !NAMED_FIELD_KEYS.has(key) && key !== 'ctrl+clic'
-}
-
 /**
  * Table complétée par les raccourcis des composants montés qu'elle ne connaît pas (groupe
  * « Cet écran »). Dédoublonnée par touche et contexte : la table l'emporte.

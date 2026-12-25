@@ -41,7 +41,6 @@ const makeStoreMock = (rules: ContextRule[]) => ({
   error: null,
   loadRulesByDialogueType: vi.fn(),
   createRule: vi.fn(),
-  updateRule: vi.fn(),
   toggleRule: vi.fn(),
   reorderRules: vi.fn(),
   deleteRule: vi.fn(),
@@ -75,7 +74,7 @@ describe('ContextRulesEditor', () => {
       await user.click(button)
     }
     expect(screen.queryByTestId('rule-form')).not.toBeInTheDocument()
-    for (const write of [store.createRule, store.updateRule, store.toggleRule, store.reorderRules, store.deleteRule]) {
+    for (const write of [store.createRule, store.toggleRule, store.reorderRules, store.deleteRule]) {
       expect(write).not.toHaveBeenCalled()
     }
 

@@ -71,8 +71,6 @@ export interface PaletteSources {
 export interface PaletteModel {
   groups: PaletteGroup[]
   rows: PaletteRow[]
-  commandOnly: boolean
-  foldedQuery: string
   contentCount: number
   commandCount: number
   /** Requête sans aucune scène, réplique ni fiche (le message du board s'affiche). */
@@ -210,8 +208,6 @@ export function buildPaletteModel(sources: PaletteSources): PaletteModel {
   return {
     groups,
     rows,
-    commandOnly,
-    foldedQuery: q,
     contentCount,
     commandCount: commands.length,
     empty: !commandOnly && q.length > 0 && contentCount === 0,

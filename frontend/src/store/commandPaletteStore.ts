@@ -20,7 +20,6 @@ interface CommandPaletteState {
   isOpen: boolean
   open: () => void
   close: () => void
-  toggle: () => void
   commandSources: Readonly<Record<string, readonly PaletteCommand[]>>
   publishCommands: (source: string, commands: readonly PaletteCommand[]) => void
   withdrawCommands: (source: string) => void
@@ -30,7 +29,6 @@ export const useCommandPaletteStore = create<CommandPaletteState>((set) => ({
   isOpen: false,
   open: () => set({ isOpen: true }),
   close: () => set({ isOpen: false }),
-  toggle: () => set((state) => ({ isOpen: !state.isOpen })),
   commandSources: {},
   publishCommands: (source, commands) =>
     set((state) => ({ commandSources: { ...state.commandSources, [source]: commands } })),

@@ -164,8 +164,6 @@ export type {
   ReplySource,
   SlotIdentity,
   WriteSlotGeneration,
-  WriteSlotJobKind,
-  WriteSlotStatus,
   WriteSlotTarget,
 } from './writeSlot/model'
 export {

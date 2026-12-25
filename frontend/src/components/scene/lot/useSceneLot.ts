@@ -72,7 +72,6 @@ export interface LotResponseMark {
   label: string
   /** Seulement des répliques À VALIDER : la teinte « en attente ». */
   pendingOnly: boolean
-  now: boolean
 }
 
 /**
@@ -118,7 +117,7 @@ export function useLotResponseMarks(nodeId: string): Map<number, LotResponseMark
       else if (entry.inLot) parts.push(LOT_LABELS.markInLot)
       if (entry.pending > 0) parts.push(LOT_LABELS.markPending(entry.pending))
       if (parts.length === 0) continue
-      marks.set(choiceIndex, { label: parts.join(' · '), pendingOnly: !entry.inLot && entry.pending > 0, now: entry.now })
+      marks.set(choiceIndex, { label: parts.join(' · '), pendingOnly: !entry.inLot && entry.pending > 0 })
     }
     return marks
   }, [job, marksVisible, pendingIds, nodeId, choiceKeys])
