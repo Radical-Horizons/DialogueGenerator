@@ -1,33 +1,7 @@
-/**
- * Helpers pour le mode standalone de l'éditeur de graphe.
- */
-import { triggerBlobDownloadAsync } from '../../utils/downloadBlob'
-import type { DownloadFilenameStrategy } from '../../utils/downloadExportOptions'
-import { resolveDownloadExportFilename } from '../../utils/downloadExportOptions'
-
-export interface GraphRouteTarget {
-  decodedDialogueId: string
-  normalizedDialogueId: string
-}
-
-/**
- * Normalise un identifiant d'URL pour charger un dialogue ou document.
- */
-export function resolveGraphRouteTarget(
-  rawDialogueId?: string | null
-): GraphRouteTarget | null {
-  const trimmedDialogueId = rawDialogueId?.trim()
-  if (!trimmedDialogueId) return null
-
-  const decodedDialogueId = decodeURIComponent(trimmedDialogueId)
-  const normalizedDialogueId = decodedDialogueId.replace(/\.json$/i, '')
-  if (!normalizedDialogueId) return null
-
-  return {
-    decodedDialogueId,
-    normalizedDialogueId,
-  }
-}
+/** Nom et téléchargement du fichier d'un export Unity. */
+import { triggerBlobDownloadAsync } from './downloadBlob'
+import type { DownloadFilenameStrategy } from './downloadExportOptions'
+import { resolveDownloadExportFilename } from './downloadExportOptions'
 
 /**
  * Construit le nom de fichier pour un export Unity.

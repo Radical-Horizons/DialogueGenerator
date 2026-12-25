@@ -1,9 +1,7 @@
 /**
- * Menus de la toolbar : les outils du menu Qualités ouvrent leur panneau flottant, et un nouveau
- * nœud apparaît dans la zone visible.
- *
- * Story 20.15 : dans une scène, « Actions ▾ » ouvre les trois fenêtres ponctuelles (Simulation
- * flow, Systèmes de jeu, Règles de contexte).
+ * Menus de la toolbar : les outils du menu Qualités ouvrent leur panneau flottant, un nouveau
+ * nœud apparaît dans la zone visible, et « Actions ▾ » ouvre les trois fenêtres ponctuelles
+ * (Simulation flow, Systèmes de jeu, Règles de contexte — story 20.15).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
@@ -11,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactFlowInstance } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
+import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { makeMockToolbar, renderGraphEditorHeader } from './graphEditorHeaderTestUtils'
 
 vi.mock('../api/graph', () => ({
@@ -23,10 +22,12 @@ vi.mock('../api/graph', () => ({
 describe('GraphEditorHeader — menus', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
+    useUiLayoutStore.setState({ textCards: true })
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+    useUiLayoutStore.setState({ textCards: false })
     useGraphViewStore.getState().registerCanvasElement(null)
     useGraphViewStore.getState().registerReactFlowInstance(null)
   })
@@ -39,7 +40,6 @@ describe('GraphEditorHeader — menus', () => {
     const user = userEvent.setup()
     const setOpen = vi.fn()
     renderGraphEditorHeader({
-      narrow: false,
       toolbar: makeMockToolbar({ showValidationToolsDropdown: true, [setter]: setOpen }),
     })
 
@@ -64,7 +64,6 @@ describe('GraphEditorHeader — menus', () => {
       screenToFlowPosition: ({ x, y }: { x: number; y: number }) => ({ x: x + 4000, y: y + 2000 }),
     } as unknown as ReactFlowInstance)
     renderGraphEditorHeader({
-      narrow: false,
       toolbar: makeMockToolbar({
         showActionsDropdown: true,
         reactFlowInstance: useGraphViewStore.getState().reactFlowInstance,
@@ -80,11 +79,9 @@ describe('GraphEditorHeader — menus', () => {
   })
 
   it.each([false, true])(
-    'scène (canvas masqué : %s) : Actions ▾ ouvre Simulation flow, Systèmes de jeu et Règles de contexte',
+    'canvas masqué : %s, Actions ▾ ouvre Simulation flow, Systèmes de jeu et Règles de contexte',
     async (canvasHidden) => {
       const user = userEvent.setup()
-      const slot = document.createElement('div')
-      document.body.appendChild(slot)
       const setShowFlowSimulationPanel = vi.fn()
       const setShowGameSystemsIntegrationPanel = vi.fn()
       const setShowContextRulesModal = vi.fn()
@@ -93,11 +90,9 @@ describe('GraphEditorHeader — menus', () => {
         cb(0)
         return 0
       })
-      renderGraphEditorHeader({
-        narrow: false,
-        canOpenGraphActions: true,
-        activeDialogueFilename: 'forgeron.json',
-        scene: { viewBarSlot: slot, canvasHidden, revealCanvas },
+      const { slot } = renderGraphEditorHeader({
+        canvasHidden,
+        revealCanvas,
         toolbar: makeMockToolbar({
           showActionsDropdown: true,
           setShowFlowSimulationPanel,
@@ -119,16 +114,13 @@ describe('GraphEditorHeader — menus', () => {
       expect(setShowContextRulesModal).toHaveBeenCalledWith(true)
       // Une fenêtre au-dessus de la scène : le graphe n'a pas à se montrer.
       expect(revealCanvas).not.toHaveBeenCalled()
-      slot.remove()
     },
   )
 
   it('invité : « Règles de contexte » reste grisé (l’éditeur écrit les règles)', () => {
     const setShowContextRulesModal = vi.fn()
     renderGraphEditorHeader({
-      narrow: false,
       canEditGraph: false,
-      canOpenGraphActions: true,
       toolbar: makeMockToolbar({ showActionsDropdown: true, setShowContextRulesModal }),
     })
     expect(screen.getByTestId('btn-context-rules')).toBeDisabled()

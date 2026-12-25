@@ -78,7 +78,7 @@ describe('GraphEditor — panneau validation + résumé lore seul', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={queryClient}>
-        <GraphEditor />
+        <GraphEditor onShowGraphView={() => {}} />
       </QueryClientProvider>
     )
 

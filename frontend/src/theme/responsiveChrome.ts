@@ -31,18 +31,8 @@ export const segmentedTabTypography = {
   },
 } as const
 
-/**
- * Barre d’outils de l’éditeur de graphe : densité adaptative.
- * Se base sur une mesure de largeur du conteneur (pas le viewport).
- */
-export const GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX = 640
-
-/**
- * Rangée unique 46px de l'écran 2e : titre + compteurs + undo/redo + entrées texte
- * + santé + save calés à droite. Largeur intrinsèque mesurée ≈ 980px (août 2026) —
- * en dessous, la toolbar bascule sur le layout narrow empilé (aucune action perdue).
- */
-export const GRAPH_TOOLBAR_SINGLE_ROW_MIN_WIDTH_PX = 980
+/** Sous cette largeur de canvas, ni carte ni boutons de zoom : le pincement fait le travail. */
+export const GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX = 640
 
 /**
  * Vue « côte à côte » des options (écran 2b) : colonne des libellés de rangée, puis une
@@ -100,32 +90,13 @@ export const modalTypography = {
   },
 } as const
 
+/** Barre et menus du graphe. */
 export const graphToolbarChrome = {
-  comfortable: {
-    containerPadding: '0.55rem 0.7rem',
-    containerGapRem: 0.32,
-    groupGapRem: 0.32,
-    /** Conformité accessibilité (WCAG 2.5.5 / FR119) : 44 px en confortable. */
-    touchMinPx: 44,
-    buttonFontSizeRem: 0.84,
-    buttonPadding: '0.35rem 0.65rem',
-    chipFontSizeRem: 0.68,
-    dropdownItemFontSizeRem: 0.84,
-    dropdownItemPadding: '0.45rem 0.85rem',
-  },
-  narrow: {
-    containerPadding: '0.28rem 0.38rem',
-    containerGapRem: 0.18,
-    groupGapRem: 0.18,
-    touchMinPx: 44,
-    /** Plancher lisibilité ≈ 12px si root 16px */
-    buttonFontSizeRem: 0.75,
-    /** Padding horizontal réduit, min 44px garanti par GRAPH_CHROME_TOUCH */
-    buttonPadding: '0.08rem 0.22rem',
-    chipFontSizeRem: 0.65,
-    dropdownItemFontSizeRem: 0.78,
-    dropdownItemPadding: '0.38rem 0.68rem',
-  },
+  /** Minimum tactile (WCAG 2.5.5 / FR119). */
+  touchMinPx: 44,
+  chipFontSizeRem: 0.68,
+  dropdownItemFontSizeRem: 0.84,
+  dropdownItemPadding: '0.45rem 0.85rem',
 } as const
 
 /**

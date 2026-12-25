@@ -76,7 +76,7 @@ function renderGraphEditor(props?: Partial<React.ComponentProps<typeof GraphEdit
     React.createElement(
       QueryClientProvider,
       { client: queryClient },
-      React.createElement(MemoryRouter, null, React.createElement(GraphEditor, props ?? {}))
+      React.createElement(MemoryRouter, null, React.createElement(GraphEditor, { onShowGraphView: () => {}, ...props }))
     )
   )
 }

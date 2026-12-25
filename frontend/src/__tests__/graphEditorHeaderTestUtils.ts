@@ -3,66 +3,50 @@
  */
 import { createElement, type ComponentProps } from 'react'
 import { render } from '@testing-library/react'
-import { vi } from 'vitest'
+import { onTestFinished } from 'vitest'
 import type { UseGraphToolbarReturn } from '../hooks/useGraphToolbar'
 import { useGraphStore } from '../store/graphStore'
 import { GraphEditorHeader } from '../components/graph/GraphEditorHeader'
-import * as narrowHook from '../hooks/useNarrowInlineSize'
 import { makeMockGraphToolbar } from '../testFixtures/graphToolbar'
 
-type NarrowHookReturn = ReturnType<typeof narrowHook.useNarrowInlineSize>
-
-/**
- * Baseline complète UseGraphToolbarReturn : déléguée à la fixture partagée
- * (`src/testFixtures/graphToolbar.ts`), seul endroit où les ~75 champs sont énumérés.
- * Surcouche locale : undo/redo câblés sur le vrai store, ce que les tests header exercent.
- */
-export const defaultMockToolbarState: UseGraphToolbarReturn = makeMockGraphToolbar({
-  undo: () => useGraphStore.getState().undo(),
-  redo: () => useGraphStore.getState().redo(),
-})
-
+/** Undo/redo câblés sur le vrai store, ce que les tests de l'en-tête exercent. */
 export function makeMockToolbar(
   overrides: Partial<UseGraphToolbarReturn> = {},
 ): UseGraphToolbarReturn {
-  return { ...defaultMockToolbarState, ...overrides }
+  return makeMockGraphToolbar({
+    undo: () => useGraphStore.getState().undo(),
+    redo: () => useGraphStore.getState().redo(),
+    ...overrides,
+  })
 }
 
-/** Mocks `useNarrowInlineSize` for the toolbar narrow threshold (640px). */
-export function mockNarrowToolbar(narrowToolbar: boolean): void {
-  vi.spyOn(narrowHook, 'useNarrowInlineSize').mockImplementation(
-    () => ({ ref: () => {}, isNarrow: narrowToolbar }) as NarrowHookReturn,
-  )
-}
-
-export const defaultGraphEditorHeaderProps = {
-  hasActiveDialogue: true,
-  activeDialogueFilename: 'test.json',
-  onBatchTagApply: () => {},
-  handleBatchValidateSelection: () => {},
-  handleBatchDeleteSelection: () => {},
-  canEditGraph: true,
-} satisfies Omit<ComponentProps<typeof GraphEditorHeader>, 'toolbar'>
-
-type RenderGraphEditorHeaderOptions = Partial<
-  ComponentProps<typeof GraphEditorHeader>
-> & {
-  narrow?: boolean
-}
-
-/** Render minimal GraphEditorHeader pour tests mount / density. */
+/**
+ * Rend l'en-tête et l'emplacement de la barre de vue où il pose ↶ ↷ et Actions ▾ (`slot`, retiré
+ * à la fin du test).
+ */
 export function renderGraphEditorHeader(
-  options: RenderGraphEditorHeaderOptions = {},
+  options: Partial<ComponentProps<typeof GraphEditorHeader>> = {},
 ) {
-  const { narrow, toolbar, ...headerProps } = options
-  if (narrow !== undefined) {
-    mockNarrowToolbar(narrow)
-  }
-  return render(
+  const slot = document.createElement('div')
+  document.body.appendChild(slot)
+  onTestFinished(() => slot.remove())
+  const utils = render(
     createElement(GraphEditorHeader, {
-      toolbar: toolbar ?? makeMockToolbar(),
-      ...defaultGraphEditorHeaderProps,
-      ...headerProps,
+      toolbar: makeMockToolbar(),
+      hasActiveDialogue: true,
+      onBatchTagApply: () => {},
+      handleBatchValidateSelection: () => {},
+      handleBatchGenerateSelection: () => {},
+      isBatchGenerating: false,
+      handleBatchDeleteSelection: () => {},
+      canEditGraph: true,
+      canOpenGraphActions: true,
+      onOpenPlayView: () => {},
+      viewBarSlot: slot,
+      canvasHidden: false,
+      revealCanvas: () => {},
+      ...options,
     }),
   )
+  return { ...utils, slot }
 }

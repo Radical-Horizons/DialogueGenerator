@@ -1,10 +1,9 @@
 /**
  * Entrer dans une carte de la scène (story 18.9) : ENTRÉE ou ESPACE sur la carte focalisée, et
- * toute création manuelle (barre d'outils, menu du fond, glisser depuis un port de réponse,
- * « Nœud vide » du panneau). La carte est seule sélectionnée et sa réplique s'ouvre, curseur en fin,
- * par la demande d'édition que sert le champ de la carte (jamais le panneau en scène). Sous 75 %,
- * la vue passe à 100 %, centrée sur la carte ; au-dessus, une carte qui n'est pas entière dans la
- * vue y est centrée.
+ * toute création manuelle (barre d'outils, menu du fond, glisser depuis un port de réponse). La
+ * carte est seule sélectionnée et sa réplique s'ouvre, curseur en fin, par la demande d'édition que
+ * sert le champ de la carte. Sous 75 %, la vue passe à 100 %, centrée sur la carte ; au-dessus, une
+ * carte qui n'est pas entière dans la vue y est centrée.
  */
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'

@@ -120,7 +120,7 @@ import {
   REACT_FLOW_MINIMAP_DEFAULT_WIDTH,
   sceneMinimapTitle,
 } from './graphMinimapLayout'
-import { GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
+import { GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
 import { getValidationHighlightKind } from '../../utils/graphStructuralValidation'
 import { reuseUnchanged, sameSetOr, type ReuseCache } from '../../utils/reuseUnchanged'
 import {
@@ -613,7 +613,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
     if (!el) return
     useGraphViewStore.getState().registerCanvasElement(el)
     const measure = () => {
-      setIsNarrowCanvas(el.clientWidth < GRAPH_TOOLBAR_COMFORT_MIN_WIDTH_PX)
+      setIsNarrowCanvas(el.clientWidth < GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX)
       const next = computeGraphMinimapSizePx(el.clientWidth, el.clientHeight)
       if (next) setMinimapSize(next)
     }

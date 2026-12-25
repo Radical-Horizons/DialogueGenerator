@@ -7,15 +7,15 @@ import { theme } from '../../theme'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { manualNodePositionInView } from '../../utils/manualNodePlacement'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
+import { graphToolbarChrome } from '../../theme/responsiveChrome'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
 import { SCENE_VERSIONS_LABELS } from '../scene/versions/sceneVersionsLabels'
 import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
 import { enterCreatedTextCard } from './enterTextCard'
-import type { GraphToolbarChromeTokens } from './graphToolbarTypes'
 
 /**
- * Une commande d'« Actions ▾ » : une seule description rend le menu et, dans une scène,
- * se publie dans la palette CTRL+K (story 20.25, lot C).
+ * Une commande d'« Actions ▾ » : une seule description rend le menu et se publie dans la palette
+ * CTRL+K (story 20.25, lot C).
  */
 export interface GraphActionDescriptor {
   id: string
@@ -35,7 +35,6 @@ export interface GraphActionDescriptor {
 }
 
 export const GRAPH_ACTIONS_PALETTE_SOURCE = 'graph-actions'
-const NO_COMMANDS: readonly PaletteCommand[] = []
 
 /** Commandes disponibles d'« Actions ▾ », telles que la palette les liste. */
 export function graphActionsToPaletteCommands(actions: readonly GraphActionDescriptor[]): PaletteCommand[] {
@@ -50,24 +49,20 @@ export function graphActionsToPaletteCommands(actions: readonly GraphActionDescr
 }
 
 export interface GraphToolbarMenuItemsParams {
-  chrome: GraphToolbarChromeTokens
   hasActiveDialogue: boolean
   /** Écriture possible (pas invité, dialogue chargé) : sinon « Nouveau nœud » et « Générer nœud » sont grisés. */
-  canEditGraph?: boolean
-  /** Vue Graphe d'une scène : les commandes disponibles se publient dans la palette CTRL+K. */
-  publishToPalette?: boolean
+  canEditGraph: boolean
   /**
-   * Canvas masqué (vue Script d'une scène) : pas d'export PNG/SVG, qui photographie le canvas ;
+   * Canvas masqué (vue Script ou Jouer) : pas d'export PNG/SVG, qui photographie le canvas ;
    * les autres commandes s'ouvrent dans le graphe, qu'on montre d'abord (`revealCanvas`).
    */
-  canvasHidden?: boolean
-  revealCanvas?: () => void
-  onToggleDialoguePreview?: () => void
+  canvasHidden: boolean
+  revealCanvas: () => void
+  onOpenPlayView: () => void
   nodes: Node[]
   selectedNodeId: string | null
   createEmptyNode: (position: { x: number; y: number }) => Node
   addNode: (node: Node) => void
-  setSelectedNode: (id: string | null) => void
   reactFlowInstance: ReactFlowInstance | null
   setShowActionsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
   setShowJumpToNodeModal: (next: boolean | ((v: boolean) => boolean)) => void
@@ -79,15 +74,14 @@ export interface GraphToolbarMenuItemsParams {
   showFlowSimulationPanel: boolean
   setShowGameSystemsIntegrationPanel: (next: boolean | ((v: boolean) => boolean)) => void
   showGameSystemsIntegrationPanel: boolean
-  /** Fenêtre « Règles de contexte » (story 20.15) ; absente, l'entrée n'est pas proposée. */
-  setShowContextRulesModal?: (next: boolean | ((v: boolean) => boolean)) => void
-  showContextRulesModal?: boolean
+  setShowContextRulesModal: (next: boolean | ((v: boolean) => boolean)) => void
+  showContextRulesModal: boolean
   /**
-   * Fenêtre « Renommer une mécanique… » (story 20.19 lot B) ; absente (hors scène, invité, lecture
-   * seule, téléphone), l'entrée n'est pas proposée.
+   * Fenêtre « Renommer une mécanique… » (story 20.19 lot B) ; absente (invité, lecture seule,
+   * téléphone), l'entrée n'est pas proposée.
    */
   onRenameMechanic?: () => void
-  /** Tiroir « Versions de la scène » (story 10.5) ; absent hors scène et au téléphone. */
+  /** Tiroir « Versions de la scène » (story 10.5) ; absent au téléphone. */
   onSceneVersions?: () => void
   setShowValidationToolsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
   setShowQualityLlmPanel: (next: boolean | ((v: boolean) => boolean)) => void
@@ -102,20 +96,16 @@ export interface GraphToolbarMenuItemsParams {
   showCostBreakdown: boolean
 }
 
-function dropdownItemStyle(
-  chrome: GraphToolbarChromeTokens,
-  active: boolean,
-  disabled: boolean
-): CSSProperties {
+function dropdownItemStyle(active: boolean, disabled: boolean): CSSProperties {
   return {
     display: 'block',
     width: '100%',
-    padding: chrome.dropdownItemPadding,
+    padding: graphToolbarChrome.dropdownItemPadding,
     border: 'none',
     background: active ? theme.button.default.background : 'transparent',
     color: disabled ? theme.text.secondary : theme.text.primary,
     textAlign: 'left',
-    fontSize: `${chrome.dropdownItemFontSizeRem}rem`,
+    fontSize: `${graphToolbarChrome.dropdownItemFontSizeRem}rem`,
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.6 : 1,
   }
@@ -124,20 +114,17 @@ function dropdownItemStyle(
 /** Callbacks menu Actions + Qualités pour GraphActionsDropdown. */
 export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
   const {
-    chrome,
     hasActiveDialogue,
-    canEditGraph = true,
-    publishToPalette = false,
-    canvasHidden = false,
+    canEditGraph,
+    canvasHidden,
     revealCanvas,
     onRenameMechanic,
     onSceneVersions,
-    onToggleDialoguePreview,
+    onOpenPlayView,
     nodes,
     selectedNodeId,
     createEmptyNode,
     addNode,
-    setSelectedNode,
     reactFlowInstance,
     setShowActionsDropdown,
     setShowJumpToNodeModal,
@@ -150,7 +137,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     setShowGameSystemsIntegrationPanel,
     showGameSystemsIntegrationPanel,
     setShowContextRulesModal,
-    showContextRulesModal = false,
+    showContextRulesModal,
     setShowValidationToolsDropdown,
     setShowQualityLlmPanel,
     showQualityLlmPanel,
@@ -188,11 +175,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           )
           const node = createEmptyNode(position)
           addNode(node)
-          // En scène : la carte seule sélectionnée, curseur dans sa réplique (story 18.9).
-          if (enterCreatedTextCard(node.id)) return
-          // Avant la sélection : l'inspecteur lit la demande au changement de nœud.
-          useGraphViewStore.getState().requestNodeEdit(node.id)
-          setSelectedNode(node.id)
+          enterCreatedTextCard(node.id)
         },
       },
       {
@@ -259,20 +242,16 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         active: showGameSystemsIntegrationPanel,
         run: () => setShowGameSystemsIntegrationPanel((v) => !v),
       },
-      ...(setShowContextRulesModal
-        ? [
-            {
-              id: 'context-rules',
-              label: 'Règles de contexte',
-              testId: 'btn-context-rules',
-              title: 'Règles de sélection du contexte GDD (fenêtre)',
-              // L'éditeur écrit les règles : jamais pour l'invité (lecture seule).
-              enabled: canEditGraph,
-              active: showContextRulesModal,
-              run: () => setShowContextRulesModal(true),
-            },
-          ]
-        : []),
+      {
+        id: 'context-rules',
+        label: 'Règles de contexte',
+        testId: 'btn-context-rules',
+        title: 'Règles de sélection du contexte GDD (fenêtre)',
+        // L'éditeur écrit les règles : jamais pour l'invité (lecture seule).
+        enabled: canEditGraph,
+        active: showContextRulesModal,
+        run: () => setShowContextRulesModal(true),
+      },
       ...(onRenameMechanic
         ? [
             {
@@ -311,7 +290,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       nodes,
       reactFlowInstance,
       selectedNodeId,
-      setSelectedNode,
       setShowFiltersPanel,
       setShowFlowSimulationPanel,
       setShowContextRulesModal,
@@ -332,8 +310,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         action.id === 'export-unity' ||
         action.id === 'context-rules' ||
         action.id === 'rename-mechanic' ||
-        action.id === 'scene-versions' ||
-        !revealCanvas
+        action.id === 'scene-versions'
           ? action
           : {
               ...action,
@@ -346,10 +323,9 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       )
   }, [allActionDescriptors, canvasHidden, revealCanvas])
 
-  // Story 20.5 : dans une scène, les commandes d'« Actions ▾ » sont aussi dans la palette.
   usePublishPaletteCommands(
     GRAPH_ACTIONS_PALETTE_SOURCE,
-    publishToPalette ? graphActionsToPaletteCommands(actionDescriptors) : NO_COMMANDS
+    graphActionsToPaletteCommands(actionDescriptors)
   )
 
   const renderActionsMenuItems = useCallback(() => {
@@ -366,7 +342,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
               action.run()
             }}
             disabled={!action.enabled}
-            style={dropdownItemStyle(chrome, action.active ?? false, !action.enabled)}
+            style={dropdownItemStyle(action.active ?? false, !action.enabled)}
             onMouseEnter={(e) => {
               if (action.enabled) e.currentTarget.style.backgroundColor = theme.state.hover.background
             }}
@@ -383,7 +359,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         ))}
       </>
     )
-  }, [actionDescriptors, chrome, setShowActionsDropdown])
+  }, [actionDescriptors, setShowActionsDropdown])
 
   const renderQualityMenuItems = useCallback(() => {
     return (
@@ -394,7 +370,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           data-testid="btn-quality-llm"
           onClick={() => toggleToolPanel(setShowQualityLlmPanel)}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, showQualityLlmPanel, !hasActiveDialogue)}
+          style={dropdownItemStyle(showQualityLlmPanel, !hasActiveDialogue)}
           onMouseEnter={(e) => {
             if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
           }}
@@ -412,7 +388,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           data-testid="btn-ai-slop"
           onClick={() => toggleToolPanel(setShowAiSlopPanel)}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, showAiSlopPanel, !hasActiveDialogue)}
+          style={dropdownItemStyle(showAiSlopPanel, !hasActiveDialogue)}
           onMouseEnter={(e) => {
             if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
           }}
@@ -432,7 +408,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
             setShowContextDroppingPanel((v) => !v)
           }}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, showContextDroppingPanel, !hasActiveDialogue)}
+          style={dropdownItemStyle(showContextDroppingPanel, !hasActiveDialogue)}
           onMouseEnter={(e) => {
             if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
           }}
@@ -452,7 +428,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
             handleToggleSchemaValidation()
           }}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, showSchemaValidationPanel, !hasActiveDialogue)}
+          style={dropdownItemStyle(showSchemaValidationPanel, !hasActiveDialogue)}
           onMouseEnter={(e) => {
             if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
           }}
@@ -470,15 +446,13 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           data-testid="btn-dialogue-preview"
           onClick={() => {
             setShowValidationToolsDropdown(false)
-            onToggleDialoguePreview?.()
+            onOpenPlayView()
           }}
-          disabled={!hasActiveDialogue || !onToggleDialoguePreview}
-          style={dropdownItemStyle(chrome, false, !hasActiveDialogue || !onToggleDialoguePreview)}
+          disabled={!hasActiveDialogue}
+          style={dropdownItemStyle(false, !hasActiveDialogue)}
           title="Preview scénario — ouvre la vue Jouer de la scène (P)"
           onMouseEnter={(e) => {
-            if (hasActiveDialogue && onToggleDialoguePreview) {
-              e.currentTarget.style.backgroundColor = theme.state.hover.background
-            }
+            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.backgroundColor = 'transparent'
@@ -492,7 +466,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           data-testid="btn-cost-breakdown"
           onClick={() => toggleToolPanel(setShowCostBreakdown)}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, showCostBreakdown, !hasActiveDialogue)}
+          style={dropdownItemStyle(showCostBreakdown, !hasActiveDialogue)}
           title="Afficher le breakdown des coûts LLM pour ce dialogue"
           onMouseEnter={(e) => {
             if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
@@ -508,11 +482,10 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       </>
     )
   }, [
-    chrome,
     showCostBreakdown,
     handleToggleSchemaValidation,
     hasActiveDialogue,
-    onToggleDialoguePreview,
+    onOpenPlayView,
     toggleToolPanel,
     showQualityLlmPanel,
     setShowAiSlopPanel,

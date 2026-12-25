@@ -16,24 +16,12 @@ describe('BatchOperationsMenu generate CTA', () => {
         onBatchTagApply={vi.fn()}
         onBatchValidateClick={vi.fn()}
         onBatchGenerateClick={onGenerate}
+        isBatchGenerating={false}
       />
     )
     const btn = screen.getByTestId('batch-generate-from-selection')
     fireEvent.click(btn)
     expect(onGenerate).toHaveBeenCalled()
-  })
-
-  it('hides generate button when callback absent', () => {
-    render(
-      <BatchOperationsMenu
-        selectedNodeIds={['a', 'b']}
-        canEditGraph
-        onBatchDeleteClick={vi.fn()}
-        onBatchTagApply={vi.fn()}
-        onBatchValidateClick={vi.fn()}
-      />
-    )
-    expect(screen.queryByTestId('batch-generate-from-selection')).toBeNull()
   })
 
   it('disables the button and skips the handler while a batch job is running (anti double-clic)', () => {

@@ -10,12 +10,7 @@ import { GraphActionsDropdown } from './GraphActionsDropdown'
 function renderMenu(setShowActionsDropdown = vi.fn()) {
   render(
     <GraphActionsDropdown
-      canEditGraph
-      isNarrow={false}
-      graphChromeTouch={{}}
-      buttonPadding="0"
-      buttonFontSizeRem={1}
-      groupGapRem={1}
+      enabled
       actionsDropdownRef={createRef<HTMLDivElement>()}
       showActionsDropdown
       setShowActionsDropdown={setShowActionsDropdown}
