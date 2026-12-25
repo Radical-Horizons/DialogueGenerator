@@ -3,7 +3,7 @@ title: "Lire l'application avec un contraste suffisant, ou élevé"
 type: feature
 ticket: '3'
 created: '2026-12-25'
-status: built
+status: done
 baseline_revision: '936d719f557596a9dd2399eac05a680af55f1b06'
 route: full
 route_source: auto
