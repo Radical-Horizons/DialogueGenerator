@@ -140,15 +140,11 @@ def client(
         "role": "writer",
         "is_active": True,
     }
-    targets = (
-        "api.routers.graph_generation.create_llm_client_for_router",
-        "api.routers.graph_node_history.create_llm_client_for_router",
-    )
     _estimate_cost_cache.clear()
     try:
-        with patch(targets[0], return_value=llm_client), patch(
-            targets[1], return_value=llm_client
-        ), patch("api.routers.graph_node_history._validate_dialogue_exists"):
+        with patch(
+            "api.routers.graph_generation.create_llm_client_for_router", return_value=llm_client
+        ):
             yield TestClient(app)
     finally:
         app.dependency_overrides.clear()
@@ -208,27 +204,6 @@ def test_generate_node_prompt_carries_scene_tone_and_profile(
     assert prompts
     for prompt in prompts:
         (_assert_scene_in if scene else _assert_scene_absent)(prompt)
-
-
-@pytest.mark.parametrize("scene", [SCENE, {}], ids=["avec", "sans"])
-def test_regenerate_prompt_carries_scene_tone_and_profile(
-    scene: Dict[str, Any], client: TestClient, llm_client: MagicMock
-) -> None:
-    response = client.post(
-        f"{BASE}/nodes/node-1/regenerate",
-        json={
-            "dialogue_id": "current",
-            "new_instructions": "Plus court",
-            "parent_node_id": "P",
-            "parent_node_content": PARENT,
-            "context_selections": SELECTIONS,
-            "player_character_id": PLAYER,
-            **scene,
-        },
-    )
-
-    assert response.status_code == 200, response.text
-    (_assert_scene_in if scene else _assert_scene_absent)(_sent(llm_client)[0])
 
 
 @pytest.mark.parametrize("scene", [SCENE, {}], ids=["avec", "sans"])

@@ -1,7 +1,7 @@
 """Les routes qui facturent vérifient droits et budget avant tout appel au modèle.
 
-Régression (décembre 2026) : l'expansion d'arbre, la régénération, l'évaluation de qualité et
-l'essai A/B créaient leur client sans regarder le budget mensuel, et l'expansion n'avait aucun
+Régression (décembre 2026) : l'expansion d'arbre, l'évaluation de qualité et l'essai A/B
+créaient leur client sans regarder le budget mensuel, et l'expansion n'avait aucun
 plafond (profondeur 6, 8 choix : près de 300 000 appels).
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_cost_governance_service
 from api.main import app
-from api.routers import graph_expansion, graph_node_history, graph_quality, templates
+from api.routers import graph_expansion, graph_quality, templates
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
 
@@ -33,13 +33,6 @@ EXPANSION: dict[str, Any] = {
 EVALUATION: dict[str, Any] = {
     "nodes": [{"id": "A", "type": "dialogueNode", "data": {"id": "A", "line": "Bonjour."}}],
     "edges": [],
-}
-REGENERATION: dict[str, Any] = {
-    "dialogue_id": "jamais-enregistre",
-    "new_instructions": "Plus sec.",
-    "parent_node_id": "START",
-    "parent_node_content": {"id": "START", "speaker": "PNJ", "line": "Bonjour.", "choices": []},
-    "context_selections": CONTEXTE,
 }
 
 
@@ -61,7 +54,7 @@ def budget_epuise() -> Iterator[MagicMock]:
 def aucun_client_llm(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """Espion : la fabrique de client ne doit pas être appelée par une requête refusée."""
     fabrique = MagicMock(side_effect=AssertionError("client LLM créé malgré le refus"))
-    for module in (graph_expansion, graph_node_history, graph_quality, templates):
+    for module in (graph_expansion, graph_quality, templates):
         monkeypatch.setattr(module, "create_llm_client_for_router", fabrique)
     return fabrique
 
@@ -72,19 +65,16 @@ def aucun_client_llm(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     [
         (f"{GRAPH}/expand-tree", EXPANSION),
         (f"{GRAPH}/evaluate-dialogue-quality", EVALUATION),
-        (f"{GRAPH}/nodes/NODE_A/regenerate", REGENERATION),
     ],
 )
 def test_budget_epuise_refuse_avant_tout_appel(
     client: TestClient,
     budget_epuise: MagicMock,
     aucun_client_llm: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
     path: str,
     body: dict[str, Any],
 ) -> None:
     """429 et aucun client créé ; le budget a été interrogé avec un coût réel."""
-    monkeypatch.setattr(graph_node_history, "_validate_dialogue_exists", lambda *_a, **_k: None)
     response = client.post(path, json=body)
 
     assert response.status_code == 429, response.text

@@ -25,7 +25,7 @@ Implémentation réussie d'un éditeur de graphe narratif inspiré d'Articy:Draf
 
 #### API REST (`api/routers/graph.py`)
 - ✅ `POST /api/v1/unity-dialogues/graph/load` - Charger un graphe
-- ✅ `POST /api/v1/unity-dialogues/graph/save` - Sauvegarder un graphe
+- ✅ `POST /api/v1/unity-dialogues/graph/save-and-write` - Sauvegarder un graphe
 - ✅ `POST /api/v1/unity-dialogues/graph/validate` - Valider un graphe
 - ✅ `POST /api/v1/unity-dialogues/graph/generate-node` - Générer un nœud (API prête)
 - ✅ `POST /api/v1/unity-dialogues/graph/calculate-layout` - Calculer un layout

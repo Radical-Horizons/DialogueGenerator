@@ -146,11 +146,10 @@ PUT /api/v1/config
 
 **Frontend → Backend:**
 ```
-POST /api/v1/graph/validate
-POST /api/v1/graph/layout
-POST /api/v1/graph/export
-POST /api/v1/graph/import
-POST /api/v1/graph/save
+POST /api/v1/unity-dialogues/graph/validate
+POST /api/v1/unity-dialogues/graph/calculate-layout
+POST /api/v1/unity-dialogues/graph/preview-export
+POST /api/v1/unity-dialogues/graph/save-and-write
 ```
 
 **Graph Operations:**

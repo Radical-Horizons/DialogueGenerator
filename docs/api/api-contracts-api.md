@@ -9,7 +9,7 @@ All endpoints (except `/auth/login` and `/auth/guest`) require JWT authenticatio
 
 **Session invité** : toute requête non `GET` répond `403`, sauf la liste `GUEST_ALLOWED_WRITES` de `api/authz.py` (connexion, journaux du front, validations et aperçus sans écriture ni coût) ; les lectures de `GUEST_DENIED_READS` (journaux, prompts, configuration Notion et LLM) aussi. `PUT /config/llm` est réservé à l'administrateur.
 
-**Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality`, `regenerate` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
+**Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
 
 ---
 
@@ -480,7 +480,6 @@ Tous les routes ci-dessous exigent un **JWT** (`Authorization: Bearer …`), com
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/load` | Charger un graphe depuis le stockage |
-| `POST` | `/unity-dialogues/graph/save` | Sauvegarder le graphe |
 | `POST` | `/unity-dialogues/graph/save-and-write` | Sauvegarde + écriture disque (flux principal client) |
 | `POST` | `/unity-dialogues/graph/preview-export` | Preview export graphe sans écriture (FR53) |
 
@@ -522,7 +521,6 @@ sans intention. Même champ sur le job diffusé
 | `GET` | `/unity-dialogues/graph/prompt` | Récupération prompt associé au nœud (paramètres query selon schéma) |
 | `POST` | `/unity-dialogues/graph/nodes/{node_id}/accept` | Accepter proposition générée |
 | `POST` | `/unity-dialogues/graph/nodes/{node_id}/reject` | Rejeter |
-| `POST` | `/unity-dialogues/graph/nodes/{node_id}/regenerate` | Régénérer |
 
 **Schémas** : corps et réponses typés dans `api/schemas/graph.py` (ex. `DetectContextDroppingRequest` / `DetectContextDroppingResponse` avec `kind` : `context_dropping` \| `too_subtle` \| `mandatory_missing`).
 
@@ -626,7 +624,7 @@ caractères, non blanc). La paire question/réponse n'est persistée que si le m
 | `503` | `ALL_LLM_PROVIDERS_UNAVAILABLE` | Chaîne de repli épuisée |
 
 **Traçabilité nœud → appel LLM** : chaque appel LLM a un `call_id` unique dans
-`data/llm_usage/` ; generate-node, regenerate, jobs batch (parent par parent, au fil du lot)
+`data/llm_usage/` ; generate-node, jobs batch (parent par parent, au fil du lot)
 et expand-tree annotent chaque nœud renvoyé sur **son** appel
 (`GET /llm-usage/dialogue/{dialogue_id}/generation-logs`). L'annotation n'a lieu que si
 l'utilisateur peut **éditer** le dialogue visé (`require_edit`) : sinon la génération est
@@ -1475,7 +1473,6 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/load` | Load graph into editor session |
-| POST | `/save` | Save graph |
 | POST | `/save-and-write` | Save and write Unity file |
 | POST | `/preview-export` | Preview graph export without disk write (FR53) |
 
@@ -1516,7 +1513,6 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | GET | `/prompt` | Prompt payload for node generation context |
 | POST | `/nodes/{node_id}/accept` | Accept pending generated node |
 | POST | `/nodes/{node_id}/reject` | Reject / remove |
-| POST | `/nodes/{node_id}/regenerate` | Regenerate node |
 
 **OpenAPI:** `/api/docs` and `/api/redoc` list full request/response models (`api/schemas/graph.py`, `api/schemas/dialogue_quality.py`).
 

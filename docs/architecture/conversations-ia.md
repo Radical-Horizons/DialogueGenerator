@@ -67,7 +67,7 @@ Autres constats :
 La provenance passe par deux `ContextVar` (`services/llm_call_provenance.py`) : le router ouvre
 un dict partagé `node_id → call_id`, et chaque site qui crée des nœuds capture, **dans sa propre
 tâche asyncio**, l'appel qui les a produits. Les routers annotent ensuite chaque nœud sur son
-record (generate-node, regenerate, job batch au fil des parents, expand-tree), en une écriture
+record (generate-node, job batch au fil des parents, expand-tree), en une écriture
 groupée hors boucle d'événements, et **seulement si l'utilisateur peut modifier le dialogue
 visé** : sinon un autre rédacteur pourrait planter la génération que rejouerait votre
 conversation.
@@ -221,8 +221,8 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   (`generation.intention`, tirée de `output_text`) : bloc « INTENTION DÉCLARÉE À LA GÉNÉRATION » en
   tête, absent sans intention. Ni le tiroir Versions, ni l'emplacement, ni les cartes ne la montrent.
 - **Non couverts** (restent sans intention même interrupteur ouvert) : lot FR88 de la sélection
-  multiple (`/batch-generate`), `expand-tree` (`api/routers/graph_expansion.py`), régénération d'un
-  nœud (`api/routers/graph_node_history.py`) et ouverture d'une scène vide (`/dialogues/generate/jobs`).
+  multiple (`/batch-generate`), `expand-tree` (`api/routers/graph_expansion.py`) et ouverture d'une
+  scène vide (`/dialogues/generate/jobs`).
 - **Expérience** : `scripts/llm_probes/intent_notes_experiment.py`. 20 réponses déjà reliées de
   vraies scènes (4 par scène au plus, graine fixe, scènes à fiche d'abord ; fixtures `e2e-*`,
   `voknir_latelier_du_cartographe` et `Dialogue_Unity` écartées d'office), chacune seul lien vers

@@ -49,7 +49,6 @@ from services.unity_persisted_document_io import resolve_unity_dir
 from services.unity_graph_export_serialization import (
     export_filename_from_title,
     graph_to_unity_json_content,
-    sanitize_dialogue_title_for_filename,
 )
 
 logger = logging.getLogger(__name__)
@@ -112,72 +111,6 @@ def load_graph(
         logger.exception("Erreur lors du chargement du graphe (request_id: %s)", request_id)
         raise InternalServerException(
             message="Erreur lors du chargement du graphe",
-            details={"error": str(e)},
-            request_id=request_id,
-        )
-
-
-@router.post(
-    "/save",
-    response_model=SaveGraphResponse,
-    status_code=status.HTTP_200_OK,
-)
-def save_graph(
-    request_data: SaveGraphRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
-) -> SaveGraphResponse:
-    """Sauvegarde un graphe modifié (reconvertit en Unity JSON).
-
-    Args:
-        request_data: Nœuds et edges ReactFlow avec métadonnées.
-        request_id: ID de la requête.
-
-    Returns:
-        Nom de fichier et contenu JSON Unity généré.
-        Si seq/document_id fournis (ADR-006), ack_seq et last_seq dans la réponse.
-
-    Raises:
-        ValidationException: Si la conversion échoue.
-        InternalServerException: Si la sauvegarde échoue.
-    """
-    try:
-        json_content = GraphConversionService.graph_to_unity_json(
-            request_data.nodes,
-            request_data.edges,
-        )
-
-        sanitized_title = sanitize_dialogue_title_for_filename(request_data.metadata.title)
-        filename = f"{sanitized_title}.json"
-
-        extra: dict = {}
-        if request_data.seq is not None:
-            extra["ack_seq"] = request_data.seq
-            extra["last_seq"] = request_data.seq
-
-        logger.info(
-            "Graphe sauvegardé: %s, %s nœuds (request_id: %s)",
-            filename,
-            request_data.metadata.node_count,
-            request_id,
-        )
-
-        return SaveGraphResponse(
-            success=True,
-            filename=filename,
-            json_content=json_content,
-            **extra,
-        )
-
-    except ValueError as e:
-        logger.warning("Validation error lors de la sauvegarde (request_id: %s): %s", request_id, e)
-        raise ValidationException(
-            message=str(e),
-            request_id=request_id,
-        )
-    except Exception as e:
-        logger.exception("Erreur lors de la sauvegarde du graphe (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors de la sauvegarde du graphe",
             details={"error": str(e)},
             request_id=request_id,
         )
