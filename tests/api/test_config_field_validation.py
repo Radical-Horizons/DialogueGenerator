@@ -43,42 +43,6 @@ def mock_context_builder(monkeypatch):
 class TestFieldValidationEndpoint:
     """Tests pour l'endpoint de validation des champs."""
     
-    def test_validate_context_fields_endpoint(self, client, mock_context_builder, monkeypatch):
-        """Test de l'endpoint /context-fields/validate."""
-        from services.configuration_service import ConfigurationService
-        
-        def mock_get_context_builder():
-            return mock_context_builder
-        
-        def mock_get_config_service():
-            service = ConfigurationService()
-            # Mock de la config avec des champs valides et invalides
-            service.context_config = {
-                "character": {
-                    "1": [
-                        {"path": "Nom", "label": "Nom"},
-                        {"path": "InvalidField", "label": "Invalid"}
-                    ]
-                }
-            }
-            return service
-        
-        monkeypatch.setattr("api.dependencies.get_context_builder", mock_get_context_builder)
-        monkeypatch.setattr("api.dependencies.get_config_service", mock_get_config_service)
-        
-        response = client.get("/api/v1/config/context-fields/validate")
-        
-        assert response.status_code == 200
-        data = response.json()
-        
-        assert "summary" in data
-        assert "results" in data
-        assert "text_report" in data
-        
-        assert "total_element_types" in data["summary"]
-        assert "total_errors" in data["summary"]
-        assert "total_warnings" in data["summary"]
-    
     def test_context_fields_with_validation_flags(self, client, mock_context_builder, monkeypatch):
         """Test que les flags is_in_config et is_valid sont présents."""
         from services.configuration_service import ConfigurationService

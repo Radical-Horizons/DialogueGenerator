@@ -88,39 +88,6 @@ Retourne tous les champs détectés avec des flags de validation :
 }
 ```
 
-### Endpoint : `/api/v1/config/context-fields/validate`
-
-Retourne un rapport de validation complet pour tous les types d'éléments.
-
-**Exemple de réponse** :
-```json
-{
-  "summary": {
-    "total_element_types": 5,
-    "total_errors": 3,
-    "total_warnings": 2
-  },
-  "results": {
-    "character": {
-      "total_fields_in_config": 15,
-      "total_fields_detected": 108,
-      "valid_fields_count": 12,
-      "invalid_fields_count": 3,
-      "invalid_fields": [
-        {
-          "path": "Dialogue Type.Registre de langage du personnage",
-          "issue_type": "similar_found",
-          "severity": "warning",
-          "message": "Champ 'Dialogue Type.Registre de langage du personnage' non trouvé dans les données GDD. Suggestion: 'Registre de langage du personnage'",
-          "suggested_path": "Registre de langage du personnage"
-        }
-      ]
-    }
-  },
-  "text_report": "=== RAPPORT DE VALIDATION...\n"
-}
-```
-
 ## Script CLI de validation
 
 ### Utilisation
@@ -177,7 +144,7 @@ Total: 3 erreur(s), 0 avertissement(s)
 
 1. La validation au démarrage vérifie immédiatement
 2. Les champs invalides sont automatiquement filtrés à l'exécution
-3. Utiliser l'API `/context-fields/validate` pour un rapport détaillé
+3. Utiliser `scripts/validate_fields.py --report` pour un rapport détaillé
 
 ### Correction manuelle
 

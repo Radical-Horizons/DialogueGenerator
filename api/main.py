@@ -867,30 +867,6 @@ from api.routers import help as help_guides
 
 app.include_router(help_guides.router)
 
-# Debug endpoint (dev only): inspect PromptEngine code loaded by server
-@app.get("/debug/prompt-engine", tags=["Debug"])
-async def debug_prompt_engine() -> JSONResponse:
-    """Expose basic PromptEngine debug info (development only)."""
-    if is_production_environment():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-
-    import inspect
-    import core.prompt.prompt_engine as pe_module
-    from core.prompt.prompt_engine import PromptEngine
-
-    try:
-        src = inspect.getsource(PromptEngine.build_prompt)
-    except Exception:
-        src = ""
-
-    return JSONResponse(
-        content={
-            "prompt_engine_module_file": getattr(pe_module, "__file__", None),
-            "has_prompt_input_parameter": "PromptInput" in src,
-            "has_xml_format": "<prompt>" in src or 'create_xml_document' in src,
-        }
-    )
-
 # Servir le frontend statique si le dossier dist existe (APRÈS les routes API)
 # Fonctionne en production ET en development si le frontend est buildé
 try:

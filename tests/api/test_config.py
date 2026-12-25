@@ -136,35 +136,6 @@ class TestLLMConfig:
             assert "max_tokens" in model
 
 
-class TestContextConfig:
-    """Tests pour les endpoints de configuration de contexte."""
-    
-    def test_get_context_config(self, client, mock_config_service):
-        """Test de récupération de la configuration de contexte."""
-        response = client.get("/api/v1/config/context")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "config" in data
-        assert "character" in data["config"]
-    
-    def test_update_context_config(self, client, mock_config_service):
-        """Test de mise à jour de la configuration de contexte."""
-        # Vérifier d'abord si l'endpoint existe
-        new_config = {
-            "character": {
-                "1": [{"path": "Nom", "label": "Nom"}]
-            }
-        }
-        response = client.put("/api/v1/config/context", json=new_config)
-        
-        # L'endpoint peut ne pas exister (405) ou exister (200)
-        assert response.status_code in [200, 405]
-        if response.status_code == 200:
-            data = response.json()
-            assert "config" in data
-
-
 class TestContextFields:
     """Tests pour les endpoints de champs de contexte."""
     

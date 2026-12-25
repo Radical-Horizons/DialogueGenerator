@@ -145,7 +145,6 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
 
 - `GET /api/v1/config/llm` - Configuration LLM
 - `GET /api/v1/config/llm/models` - Modèles disponibles
-- `GET /api/v1/config/context` - Configuration contexte
 
 ### Documents canoniques (Story 16.2 + extensions)
 
