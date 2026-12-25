@@ -7,7 +7,7 @@ const allow = (...kinds: DrawerKind[]) => kinds.forEach((kind) => store().setAll
 
 describe('drawerStore', () => {
   beforeEach(() => {
-    for (const kind of ['context', 'lot', 'discussion', 'ask', 'versions'] as const) store().setAllowed(kind, false)
+    for (const kind of ['context', 'lot', 'discussion', 'ask', 'versions', 'binder'] as const) store().setAllowed(kind, false)
   })
 
   it('remplacer un tiroir : un seul changement d’état, jamais « aucun » entre les deux', () => {

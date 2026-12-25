@@ -1,6 +1,6 @@
 /**
- * Tiroir de droite ouvert (Contexte, Lot, Discussion, Demander, Versions) : un seul état, donc un
- * seul tiroir. En ouvrir un remplace l'autre dans un seul `set` : celui qui part rend la page active
+ * Tiroir modal ouvert (Contexte, Lot, Discussion, Demander, Versions ; le classeur sous 1024 px) : un
+ * seul état, donc un seul tiroir. En ouvrir un remplace l'autre dans un seul `set` : celui qui part rend la page active
  * et celui qui arrive la rend `inert` dans le même rendu. En deux temps, le premier retirerait
  * l'`inert` posé par le second (`useModalDrawer`).
  *
@@ -18,6 +18,8 @@ export type DrawerTarget =
   | { kind: 'ask' }
   /** Les versions d'une réplique, ou de la scène entière (`null`). */
   | { kind: 'versions'; nodeId: string | null }
+  /** Classeur des scènes, à gauche : un tiroir sous 1024 px seulement (`useSceneBinderLayout`). */
+  | { kind: 'binder' }
 
 export type DrawerKind = DrawerTarget['kind']
 
@@ -38,7 +40,7 @@ const targetNodeId = (target: DrawerTarget): string | null => ('nodeId' in targe
 
 export const useDrawerStore = create<DrawerState>((set, get) => ({
   open: null,
-  allowed: { context: false, lot: false, discussion: false, ask: false, versions: false },
+  allowed: { context: false, lot: false, discussion: false, ask: false, versions: false, binder: false },
 
   openDrawer: (target) => {
     if (!get().allowed[target.kind]) return false

@@ -111,6 +111,8 @@ const NAMES = Object.keys(DRAWERS) as DrawerName[]
 
 /** Tiroirs et fenêtres affichés, par `data-testid`. */
 const dialogs = () => Array.from(document.querySelectorAll('[role="dialog"]')).map((el) => el.getAttribute('data-testid'))
+/** Sous 1024 px, le classeur est un tiroir de plus. */
+const BINDER = 'scene-binder-drawer'
 const envelope = () => screen.getByTestId('scene-envelope')
 
 function expectOnly(name: DrawerName, gesture: string) {
@@ -193,6 +195,72 @@ describe('un seul tiroir à la fois', () => {
     }
     fireEvent.keyDown(document, { key: 'Escape' })
     expectNone('après ÉCHAP')
+  })
+})
+
+describe('classeur en tiroir, sous 1024 px', () => {
+  const openBinder = () => fireEvent.click(screen.getByTestId('scene-header-binder'))
+
+  function expectBinderOnly(gesture: string) {
+    expect(dialogs(), gesture).toEqual([BINDER])
+    expect(envelope().hasAttribute('inert'), `page inerte, ${gesture}`).toBe(true)
+  }
+
+  beforeEach(() => viewport.setWidth(900))
+
+  it.each(NAMES)('%s remplace le classeur, et le classeur le remplace', async (name) => {
+    await renderScene()
+    await generationKnown()
+    openBinder()
+    expectBinderOnly('classeur ouvert')
+    DRAWERS[name].open()
+    expectOnly(name, `classeur puis ${name}`)
+    act(() => void useDrawerStore.getState().openDrawer({ kind: 'binder' }))
+    expectBinderOnly(`${name} puis classeur`)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expectNone('après ÉCHAP')
+  })
+
+  it('CTRL+MAJ+↵ deux fois : le lot s’ouvre puis se ferme, le classeur ne revient pas', async () => {
+    await renderScene()
+    openBinder()
+    DRAWERS.Lot.open()
+    expectOnly('Lot', 'première fois')
+    DRAWERS.Lot.open()
+    expectNone('seconde fois')
+  })
+
+  it('« ? » le ferme et montre les raccourcis', async () => {
+    await renderScene()
+    openBinder()
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    fireEvent.keyDown(window, { key: '?', shiftKey: true })
+    expect(screen.queryByTestId(BINDER)).toBeNull()
+    expect(useSceneStatusPopoverStore.getState().open).toBe('shortcuts')
+    expect(envelope().hasAttribute('inert')).toBe(false)
+  })
+
+  it.each([
+    ['en rail', 1100],
+    ['ouvert', 1440],
+  ])('fenêtre élargie, classeur %s : le tiroir se ferme pour de bon', async (_mode, width) => {
+    await renderScene()
+    openBinder()
+    act(() => viewport.setWidth(width))
+    expectNone('fenêtre élargie')
+    expect(useDrawerStore.getState().open).toBeNull()
+    expect(useDrawerStore.getState().openDrawer({ kind: 'binder' })).toBe(false)
+    act(() => viewport.setWidth(900))
+    expectNone('fenêtre rétrécie')
+  })
+
+  it('au téléphone, où aucun autre tiroir ne s’ouvre, il reste', async () => {
+    viewport.setWidth(390)
+    await renderScene()
+    openBinder()
+    expectBinderOnly('au téléphone')
+    DRAWERS.Lot.open()
+    expectBinderOnly('CTRL+MAJ+↵ refusé')
   })
 })
 
