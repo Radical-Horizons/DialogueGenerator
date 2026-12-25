@@ -13,6 +13,7 @@ from fastapi import status
 
 from api.exceptions import APIException
 from api.middleware.billable_user_context import get_billable_user_id
+from core.context.context_builder import ContextBuilder
 from factories.llm_factory import create_llm_client_with_configured_fallback
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
@@ -61,6 +62,33 @@ async def require_generation_rights(
             status_code=status.HTTP_403_FORBIDDEN,
             code="dialogue_access_denied",
             message="Génération refusée : ce dialogue ne vous est pas ouvert en écriture.",
+            request_id=request_id,
+        ) from exc
+
+
+async def require_dialogue_edit(
+    persistence_service: DocumentPersistenceService,
+    current_user: Mapping[str, object],
+    dialogue_id: str,
+    request_id: Optional[str],
+    *,
+    message: str,
+) -> None:
+    """Refuse un appel facturé sur un dialogue que l'auteur ne peut pas écrire.
+
+    Contrairement à :func:`require_generation_rights`, le dialogue doit être enregistré.
+
+    Raises:
+        APIException: 403 ``dialogue_access_denied``, avec ``message``.
+    """
+    try:
+        document_id = validate_document_id(dialogue_id)
+        await asyncio.to_thread(persistence_service.require_edit, document_id, current_user)
+    except (ValueError, DialogueAccessDeniedError) as exc:
+        raise APIException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="dialogue_access_denied",
+            message=message,
             request_id=request_id,
         ) from exc
 
@@ -142,6 +170,26 @@ def resolve_and_enrich_graph_context(
     )
     enriched_dict = enriched.model_dump() if hasattr(enriched, "model_dump") else dict(enriched)
     return dramatis, enriched_dict
+
+
+def fingerprint_for_selections_safe(
+    context_builder: ContextBuilder,
+    selections: dict,
+) -> Optional[str]:
+    """Empreinte des fiches GDD sélectionnées ; None si vide ou erreur.
+
+    Prend la sélection brute du front : c'est elle que le nœud garde en snapshot et que le
+    contrôle de péremption reprend, pas le contexte enrichi pour la génération.
+    """
+    if not selections:
+        return None
+    try:
+        from services.gdd_context_fingerprint import compute_gdd_content_fingerprint
+
+        return compute_gdd_content_fingerprint(context_builder, selections)
+    except Exception as exc:
+        logger.warning("Empreinte contexte GDD omise: %s", exc)
+        return None
 
 
 def create_llm_client_for_router(

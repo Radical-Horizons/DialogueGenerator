@@ -6,7 +6,6 @@ from services.context_relevance_scoring import (
     LOW_SCORE_THRESHOLD_PERCENT,
     compute_context_relevance_result,
 )
-from services.context_relevance_service import ContextRelevanceService
 from services.llm_usage_service import LLMUsageService
 from services.llm_pricing_service import LLMPricingService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
@@ -69,12 +68,6 @@ def test_compute_fallback_other_bucket_without_headers() -> None:
     result = compute_context_relevance_result(prompt, response)
     assert "other" in result["breakdown_by_type"]
     assert result["breakdown_by_type"]["other"] > 25.0
-
-
-def test_context_relevance_service_delegates() -> None:
-    svc = ContextRelevanceService()
-    r = svc.compute_result("x", "{}", request_id="r1")
-    assert r["method"] == "keyword_overlap_v2"
 
 
 def test_llm_usage_compute_and_persist(tmp_path) -> None:

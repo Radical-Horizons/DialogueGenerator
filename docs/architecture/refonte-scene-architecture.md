@@ -82,7 +82,7 @@ PNJ et le PJ à partir du graphe.
   des nœuds, par ses trois chemins (front `exportToUnity`, invité `useUnityExport.ts`, Python `save-and-write` et
   lot). Coût nul, export identique (fixtures 20.1).
 - **Sur disque : `scene` vit dans un fichier compagnon, pas dans le document.** Vérifié le 2026-11-20 :
-  `PUT /api/v1/documents/{id}` (`api/routers/documents.py`, `_resolve_document_base`) écrit par
+  `PUT /api/v1/documents/{id}` (`api/routers/documents.py`, `resolve_document_base`) écrit par
   `DocumentPersistenceService.write_document` dans `get_unity_dialogues_path()`, qui vaut toujours
   `<racine>/Assets/Dialogue/` (`services/configuration_service.py`, `DEFAULT_UNITY_DIALOGUES_PATH`) ; ce dossier est
   un dossier réel (plus un lien), et `docs/deployment/DATA_MAINTENANCE.md` dit que ses fichiers « doivent être copiés

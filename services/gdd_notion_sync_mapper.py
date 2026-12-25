@@ -198,25 +198,6 @@ def markdown_body_to_sync_sections(body_text: str) -> Tuple[Dict[str, str], Dict
     return sections, titles
 
 
-def properties_to_general_text(
-    properties: Mapping[str, Any],
-    *,
-    skip_title_property: bool = True,
-) -> str:
-    """Agrège les propriétés Notion en texte (outil / debug ; plus injecté dans ``sections`` en sync)."""
-    lines: List[str] = []
-    for key in sorted(properties.keys()):
-        prop = properties.get(key)
-        if not isinstance(prop, dict):
-            continue
-        if skip_title_property and prop.get("type") == "title":
-            continue
-        val = _format_property_value(prop)
-        if val:
-            lines.append(f"**{key}** : {val}")
-    return "\n".join(lines)
-
-
 def notion_properties_to_values_flat(properties: Mapping[str, Any]) -> Dict[str, str]:
     """Colonnes Notion (hors titre) → texte plat, une entrée par nom de propriété."""
     values: Dict[str, str] = {}
@@ -259,28 +240,6 @@ def notion_page_to_compact_row_record(page: Mapping[str, Any]) -> Dict[str, Any]
         "values": values,
         "sections": {},
     }
-
-
-def notion_page_to_gdd_record(page: Mapping[str, Any], body_text: str) -> Dict[str, Any]:
-    """Construit un objet compatible charge GDD (liste d'entités).
-
-    Le corps est découpé en ``sections[slug]`` (titres markdown # / ## / ###), sans
-    monolithe ``_general``. Pour la sync base Notion avec colonnes, utiliser
-    :func:`notion_page_to_gdd_record_merge_body_and_properties`.
-
-    Args:
-        page: Payload JSON page Notion.
-        body_text: Contenu texte/markdown agrégé des blocs.
-
-    Returns:
-        Dict avec clés Nom, sections et optionnellement section_titles.
-    """
-    title = extract_page_title(page) or "SansTitre"
-    sections, titles = markdown_body_to_sync_sections(body_text)
-    out: Dict[str, Any] = {"Nom": title, "sections": sections}
-    if titles:
-        out["section_titles"] = titles
-    return out
 
 
 def notion_page_to_gdd_record_merge_body_and_properties(
@@ -342,11 +301,6 @@ def is_record_empty_for_sync(record: Mapping[str, Any]) -> bool:
 def database_id_is_compact_table_export(database_id_normalized: str) -> bool:
     """True si cette base est exportée uniquement via lignes compactes (sans blocs)."""
     return database_id_normalized in NOTION_DATABASE_COMPACT_TABLE_IDS
-
-
-def database_id_should_skip_page_blocks(database_id_normalized: str) -> bool:
-    """Alias : mêmes bases que :func:`database_id_is_compact_table_export`."""
-    return database_id_is_compact_table_export(database_id_normalized)
 
 
 def merge_records_by_nom(

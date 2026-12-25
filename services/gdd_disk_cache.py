@@ -38,14 +38,6 @@ def _snapshot_dir(loader: GDDLoader) -> Path:
     return (Path(loader._project_root_dir) / "data" / SNAPSHOT_SUBDIR).resolve()
 
 
-def _manifest_path(loader: GDDLoader) -> Path:
-    return _snapshot_dir(loader) / MANIFEST_NAME
-
-
-def _pickle_path(loader: GDDLoader) -> Path:
-    return _snapshot_dir(loader) / PICKLE_NAME
-
-
 def compute_gdd_fingerprint(loader: GDDLoader) -> str:
     """Empreinte des chemins GDD + mtimes + tailles (ordre stable).
 

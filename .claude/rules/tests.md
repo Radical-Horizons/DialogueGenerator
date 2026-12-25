@@ -115,8 +115,8 @@ seul** — sur 2 h 13 de suite T2 complète, les 2 054 autres tests tenant en ~4
 Après élagage : **0,43 s**, suite complète en 3 min 14. La suite finissait donc, mais
 `npm run test:backend:fast` était inutilisable comme gate de pré-merge.
 
-Corollaire : **exclure par chemin, pas par nom de fichier**. L'exclusion des wrappers
-racine (`context_builder.py`…) matchait le basename et masquait donc aussi
+Corollaire : **exclure par chemin, pas par nom de fichier**. L'exclusion des anciens wrappers
+racine (`context_builder.py`…, supprimés depuis) matchait le basename et masquait donc aussi
 `core/context/context_builder.py` — le vrai module. Un scan rapide ne doit pas être un
 scan vide : accompagner tout filtre d'un test qui vérifie que le vrai code est
 toujours couvert.

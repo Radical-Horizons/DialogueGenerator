@@ -97,13 +97,3 @@ async def rate_limit_exception_handler(request: Request, exc: RateLimitExceeded)
             "Retry-After": str(window_seconds)
         }
     )
-
-
-def create_rate_limit_exception_handler():
-    """Retourne le handler pour les exceptions de rate limiting.
-    
-    Returns:
-        Handler pour RateLimitExceeded.
-    """
-    return rate_limit_exception_handler
-

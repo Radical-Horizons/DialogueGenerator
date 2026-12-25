@@ -4,7 +4,6 @@ import pytest
 from services.gdd_notion_sync_utils import (
     category_file_matches_included,
     category_stem_to_list_category_key,
-    mask_secret,
     normalize_notion_id,
     redact_notion_token_from_text,
 )
@@ -23,12 +22,6 @@ def test_normalize_notion_id_no_dashes() -> None:
 def test_normalize_notion_id_invalid() -> None:
     with pytest.raises(ValueError):
         normalize_notion_id("not-a-uuid")
-
-
-def test_mask_secret() -> None:
-    assert mask_secret("secret_abc123xyz") == "****3xyz"
-    assert mask_secret("") == ""
-    assert mask_secret("ab") == "****"
 
 
 def test_category_file_matches_included_empty_means_all() -> None:

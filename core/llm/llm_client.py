@@ -56,7 +56,7 @@ class ILLMClient(ABC):
         Args:
             instructions: Consigne système, identique à chaque tour de la conversation.
             input_items: Conversation complète : messages, items rendus par les tours
-                précédents, résultats d'outils (``tool_output_item``).
+                précédents, résultats d'outils (``function_call_output``).
             tools: Définitions de fonctions, identiques à chaque tour.
             tool_choice: ``auto`` ou ``required`` (au moins un appel d'outil par tour).
             max_output_tokens: Plafond de la réponse, raisonnement compris ; ``None`` = client.

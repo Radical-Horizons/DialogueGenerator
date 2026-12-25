@@ -12,9 +12,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import FileResponse
 
-from api.dependencies import get_scene_backup_service, require_non_guest
+from api.authz import require_non_guest_user
+from api.dependencies import get_scene_backup_service
 from api.exceptions import APIException, NotFoundException, ValidationException
-from api.routers.auth import get_current_user
 from api.schemas.scene_backups import (
     ArchivedSceneItem,
     ArchivedScenesResponse,
@@ -33,17 +33,11 @@ from services.scene_backup_service import (
 )
 
 
-def _non_guest(
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-) -> dict[str, object]:
-    """Refuse l'invité (403) : une archive porte les scènes de tout le monde."""
-    return require_non_guest(current_user)
-
-
+# Pas d'invité, même en lecture : une archive porte les scènes de tout le monde.
 router = APIRouter(
     prefix="/api/v1/scene-backups",
     tags=["Scene backups"],
-    dependencies=[Depends(_non_guest)],
+    dependencies=[Depends(require_non_guest_user)],
 )
 
 Service = Annotated[SceneBackupService, Depends(get_scene_backup_service)]
@@ -148,7 +142,7 @@ async def recover_archived_scene(
     archive_id: str,
     document_id: str,
     service: Service,
-    current_user: Annotated[dict[str, object], Depends(_non_guest)],
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
 ) -> SceneRecoveryResponse:
     """Remet une scène absente, ou ajoute son état archivé à ses versions."""
     try:

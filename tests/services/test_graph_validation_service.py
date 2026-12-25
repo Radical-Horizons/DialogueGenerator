@@ -255,8 +255,8 @@ class TestFr37ContentCompleteness:
         assert not any(e.type == "missing_dialogue_text" for e in result.errors)
 
 
-class TestFindOrphanNodesNodeId:
-    """Régression : find_orphan_nodes aligné sur _node_id (id racine ou data.id)."""
+class TestOrphanNodesNodeId:
+    """Régression : orphelins alignés sur _node_id (id racine ou data.id)."""
 
     def test_orphan_when_id_only_in_data(self):
         """Le premier nœud dialogue est l'entrée ; un second sans arête entrante est orphelin."""
@@ -265,7 +265,9 @@ class TestFindOrphanNodesNodeId:
             {"data": {"id": "second", "type": "dialogueNode"}},
         ]
         edges: list[dict] = []
-        orphans = GraphValidationService.find_orphan_nodes(nodes, edges)
+        result = ValidationResult()
+        GraphValidationService._validate_orphan_nodes(nodes, edges, result)
+        orphans = [w.node_id for w in result.warnings if w.type == "orphan_node"]
         assert "second" in orphans
         assert "onlyInData" not in orphans
 
@@ -329,13 +331,6 @@ class TestOrphanNodesFr40:
         orphan_ids = {w.node_id for w in result.warnings if w.type == "orphan_node"}
         assert "B" in orphan_ids
         assert "A" not in orphan_ids
-
-    def test_find_orphan_nodes_excludes_implicit_entry_without_start(self):
-        nodes = [
-            {"id": "A", "type": "dialogueNode", "data": {"id": "A", "displayName": "A", "line": "x"}},
-            {"id": "B", "type": "dialogueNode", "data": {"id": "B", "displayName": "B", "line": "y"}},
-        ]
-        assert GraphValidationService.find_orphan_nodes(nodes, []) == ["B"]
 
 
 class TestSimulateFlow:

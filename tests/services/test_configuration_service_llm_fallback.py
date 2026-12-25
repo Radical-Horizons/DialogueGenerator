@@ -15,9 +15,8 @@ class TestGetLlmFallbackChain:
             "available_models": [],
         }
         with patch.object(ConfigurationService, "_load_json_file", return_value=base_config):
-            with patch.object(ConfigurationService, "_load_app_config", return_value={}):
-                svc = ConfigurationService()
-                assert svc.get_llm_fallback_chain() == []
+            svc = ConfigurationService()
+            assert svc.get_llm_fallback_chain() == []
 
     def test_fallback_chain_empty_list_returns_empty(self) -> None:
         """fallback_chain = [] → retourne liste vide."""
@@ -27,9 +26,8 @@ class TestGetLlmFallbackChain:
             "available_models": [],
         }
         with patch.object(ConfigurationService, "_load_json_file", return_value=base_config):
-            with patch.object(ConfigurationService, "_load_app_config", return_value={}):
-                svc = ConfigurationService()
-                assert svc.get_llm_fallback_chain() == []
+            svc = ConfigurationService()
+            assert svc.get_llm_fallback_chain() == []
 
     def test_fallback_chain_two_models_returns_ordered_list(self) -> None:
         """fallback_chain avec 2 api_identifier → ordre respecté."""
@@ -39,10 +37,9 @@ class TestGetLlmFallbackChain:
             "available_models": [],
         }
         with patch.object(ConfigurationService, "_load_json_file", return_value=base_config):
-            with patch.object(ConfigurationService, "_load_app_config", return_value={}):
-                svc = ConfigurationService()
-                result = svc.get_llm_fallback_chain()
-                assert result == ["gpt-5.6-terra", "labs-mistral-small-creative"]
+            svc = ConfigurationService()
+            result = svc.get_llm_fallback_chain()
+            assert result == ["gpt-5.6-terra", "labs-mistral-small-creative"]
 
     def test_fallback_chain_exposed_via_get_llm_config(self) -> None:
         """get_llm_config() contient fallback_chain quand présent dans le fichier."""
@@ -52,7 +49,6 @@ class TestGetLlmFallbackChain:
             "available_models": [],
         }
         with patch.object(ConfigurationService, "_load_json_file", return_value=base_config):
-            with patch.object(ConfigurationService, "_load_app_config", return_value={}):
-                svc = ConfigurationService()
-                llm_config = svc.get_llm_config()
-                assert llm_config.get("fallback_chain") == ["gpt-5.6-terra", "labs-mistral-small-creative"]
+            svc = ConfigurationService()
+            llm_config = svc.get_llm_config()
+            assert llm_config.get("fallback_chain") == ["gpt-5.6-terra", "labs-mistral-small-creative"]

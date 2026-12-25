@@ -69,13 +69,3 @@ def test_get_elements_to_select_location():
 
     result = service.get_elements_to_select(None, None, "Forest", None)
     assert {"Forest", "Herb", "Wood"}.issubset(result)
-
-
-def test_compute_items_to_keep_checked():
-    ctx = DummyContextBuilder()
-    service = LinkedSelectorService(ctx)
-
-    currently = {"Alice", "Ring", "Herb", "Foo"}
-    keep = service.compute_items_to_keep_checked(currently, "Alice", None, "Forest", None)
-
-    assert set(keep) == {"Alice", "Ring", "Herb"} 

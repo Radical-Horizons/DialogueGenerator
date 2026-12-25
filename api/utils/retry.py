@@ -3,7 +3,6 @@ import os
 import logging
 import asyncio
 from typing import Callable, TypeVar, Optional, Any
-from functools import wraps
 
 from core.llm.errors import provider_error_from
 
@@ -109,36 +108,3 @@ async def retry_with_backoff(
     # Ne devrait jamais arriver ici, mais au cas où
     if last_exception:
         raise last_exception
-
-
-def with_retry(
-    max_attempts: Optional[int] = None,
-    base_delay: Optional[float] = None
-):
-    """Décorateur pour ajouter retry avec exponential backoff à une fonction async.
-    
-    Args:
-        max_attempts: Nombre maximum de tentatives (si None, utilise la config).
-        base_delay: Délai de base en secondes (si None, utilise la config).
-        
-    Returns:
-        Décorateur.
-    """
-    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-        @wraps(func)
-        async def wrapper(*args: Any, **kwargs: Any) -> Any:
-            return await retry_with_backoff(
-                func,
-                *args,
-                max_attempts=max_attempts,
-                base_delay=base_delay,
-                **kwargs
-            )
-        return wrapper
-    return decorator
-
-
-
-
-
-

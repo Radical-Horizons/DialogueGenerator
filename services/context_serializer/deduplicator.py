@@ -3,7 +3,7 @@
 Détecte et supprime les doublons de contenu dans les données GDD pour éviter
 les duplications dans le prompt généré.
 """
-from typing import Dict, List, Any, Set, Tuple
+from typing import Dict, List, Any, Set
 import logging
 
 logger = logging.getLogger(__name__)
@@ -326,25 +326,3 @@ class FieldDeduplicator:
             )
         
         return deduplicated
-    
-    def get_duplicate_groups(
-        self, 
-        element_data: Dict[str, Any]
-    ) -> List[Tuple[str, List[str]]]:
-        """Retourne les groupes de champs dupliqués de manière lisible.
-        
-        Args:
-            element_data: Données de l'élément
-            
-        Returns:
-            Liste de tuples (valeur_preview, liste_chemins_dupliqués)
-        """
-        duplicates = self.detect_duplicates(element_data)
-        
-        result = []
-        for normalized_val, paths in duplicates.items():
-            # Créer un aperçu de la valeur (limité à 100 caractères)
-            preview = normalized_val[:100] + "..." if len(normalized_val) > 100 else normalized_val
-            result.append((preview, paths))
-        
-        return result

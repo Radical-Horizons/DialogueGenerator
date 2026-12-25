@@ -75,24 +75,6 @@ def notion_id_short(page_id: Any) -> str:
     return (s[:12] + "…") if len(s) > 12 else (s or "?")
 
 
-def mask_secret(value: Optional[str], visible_tail: int = 4) -> str:
-    """Masque un secret pour les réponses API et journaux.
-
-    Args:
-        value: Secret brut ou None.
-        visible_tail: Nombre de caractères visibles en fin de chaîne.
-
-    Returns:
-        Chaîne masquée ou chaîne vide si absent.
-    """
-    if not value or not value.strip():
-        return ""
-    v = value.strip()
-    if len(v) <= visible_tail:
-        return "****"
-    return f"****{v[-visible_tail:]}"
-
-
 def category_file_matches_included(
     category_file: str,
     included_categories: Iterable[str],

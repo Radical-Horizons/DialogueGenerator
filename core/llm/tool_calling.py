@@ -62,8 +62,3 @@ class ToolTurn:
     tool_calls: List[ToolCall] = field(default_factory=list)
     text: str = ""
     usage: ToolTurnUsage = field(default_factory=ToolTurnUsage)
-
-
-def tool_output_item(call_id: str, output: str) -> Dict[str, Any]:
-    """Item d'entrée qui rend au modèle le résultat de l'appel ``call_id``."""
-    return {"type": "function_call_output", "call_id": call_id, "output": output}

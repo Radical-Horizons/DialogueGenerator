@@ -6,7 +6,7 @@ import hashlib
 import unicodedata
 from dataclasses import dataclass
 import re
-from typing import Iterable, Sequence
+from typing import Sequence
 
 REASON_KW = "Correspond aux mots-clés du brief"
 REASON_GDD = "Même personnages ou lieux que votre contexte"
@@ -221,15 +221,3 @@ def score_candidate(
     if context > 0:
         reasons.append(REASON_CONTEXT)
     return SuggestionScore(score=score, reasons=tuple(reasons))
-
-
-def rank_scored(
-    scored: Iterable[tuple[SuggestionScore, str]],
-) -> list[tuple[SuggestionScore, str]]:
-    """Garde score > 0, trie score desc puis nom, coupe à ``MAX_SUGGESTIONS``.
-
-    ``scored`` : paires (score, nom) pour un tie-break stable.
-    """
-    kept = [(item, name) for item, name in scored if item.score > 0]
-    kept.sort(key=lambda pair: (-pair[0].score, pair[1].casefold()))
-    return kept[:MAX_SUGGESTIONS]

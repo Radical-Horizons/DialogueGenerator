@@ -37,6 +37,7 @@ from services.dialogue_index_service import DialogueIndexService
 from services.dialogue_metadata_service import DialogueMetadataService
 from services.dialogue_sharing_service import DialogueSharingService
 from services.repositories.sqlite import UserRepository
+from services.unity_persisted_document_io import resolve_unity_dir
 from api.utils.pagination import PaginationParams, paginate_list
 from api.utils.unity_schema_validator import load_unity_schema, schema_exists
 from api.dependencies import (
@@ -424,14 +425,7 @@ def search_unity_dialogues(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> dict[str, object]:
     """Recherche FTS5 des dialogues visibles (Story 8.6 / FR85)."""
-    unity_path = config_service.get_unity_dialogues_path()
-    if not unity_path:
-        raise ValidationException(
-            message="Le chemin Unity dialogues n'est pas configuré.",
-            details={"field": "unity_dialogues_path"},
-            request_id=request_id,
-        )
-    unity_dir = Path(unity_path)
+    unity_dir = resolve_unity_dir(config_service, request_id)
     try:
         result = index_service.search(q)
     except ValueError as exc:

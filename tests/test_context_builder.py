@@ -156,7 +156,6 @@ class TestContextBuilderInitialization:
         assert cb.context_config == {} # Should default to empty dict
         assert f"Erreur de décodage JSON pour le fichier de configuration {malformed_config_file}" in caplog.text
 
-    @patch('core.context.context_builder.tiktoken', None)
     @patch('services.context_truncator.tiktoken', None)
     @patch('services.context_truncator.TIKTOKEN_AVAILABLE', False)
     def test_init_without_tiktoken(self, dummy_context_config_file: Path, mock_project_root_for_context_builder, caplog):
@@ -639,14 +638,6 @@ class TestContextBuilderContextBuilding:
         assert cb_for_context._context_formatter._extract_from_dict(data, "non.existent.path") == "N/A" # Default default
         assert cb_for_context._context_formatter._extract_from_dict({}, "any.path", default="Empty") == "Empty"
 
-    def test_format_list(self, cb_for_context: ContextBuilder):
-        assert cb_for_context._context_formatter._format_list(["a", "b", "c"]) == "a, b, c"
-        assert cb_for_context._context_formatter._format_list(["a", "b", "c", "d", "e", "f"], max_items=3) == "a, b, c, et 3 autre(s)"
-        assert cb_for_context._context_formatter._format_list([], max_items=3) == "N/A"
-        assert cb_for_context._context_formatter._format_list("item1, item2, item3") == "item1, item2, item3"
-        assert cb_for_context._context_formatter._format_list(None) == "None"
-        assert cb_for_context._context_formatter._format_list(123) == "123"
-
     def test_get_prioritized_info_character(self, cb_for_context: ContextBuilder):
         elara_data = cb_for_context.get_character_details_by_name("Elara")
         # Test avec level=1
@@ -872,18 +863,6 @@ class TestContextBuilderLinkedElements:
         cb.load_gdd_files()
         return cb
 
-    def test_potential_related_names_from_text(self, cb_for_linking: ContextBuilder):
-        char_names = cb_for_linking.get_characters_names()
-        text1 = "Alice a vu Bob, mais Charles n'était pas là."
-        assert ContextBuilder.potential_related_names_from_text(text1, char_names) == {"Alice", "Bob", "Charles"}
-
-        text2 = "David est un ami."
-        assert ContextBuilder.potential_related_names_from_text(text2, char_names) == set()
-        
-        text3 = ""
-        assert ContextBuilder.potential_related_names_from_text(text3, char_names) == set()
-        assert ContextBuilder.potential_related_names_from_text("Quelqu'un", []) == set()
-
     def test_extract_linked_names(self, cb_for_linking: ContextBuilder):
         from services.element_linker import ElementLinker
         linker = ElementLinker()
@@ -935,7 +914,6 @@ class TestContextBuilderTokenization:
         assert cb._count_tokens("some text") == 5
         mock_truncator.count_tokens.assert_called_once_with("some text")
 
-    @patch('core.context.context_builder.tiktoken', None)
     @patch('services.context_truncator.tiktoken', None)
     @patch('services.context_truncator.TIKTOKEN_AVAILABLE', False)
     def test_count_tokens_without_tiktoken(self, dummy_context_config_file):
@@ -1120,12 +1098,3 @@ class TestContextBuilderCustomFieldsWithModes:
         assert isinstance(result, list)
         # Devrait contenir les champs avec "(extrait)" dans le label
         assert "Background.Origine" in result
-    
-    def test_apply_excerpt_truncation(self, cb_for_modes: ContextBuilder):
-        """Test _apply_excerpt_truncation."""
-        long_text = "A" * 200  # Texte de 200 caractères
-        result = cb_for_modes._context_formatter._apply_excerpt_truncation(long_text, "character")
-        
-        # Si la troncature est appliquée, le texte devrait être plus court
-        # ou contenir "... (extrait)"
-        assert len(result) <= len(long_text) or "... (extrait)" in result

@@ -52,13 +52,6 @@ def _resolve_dramatis(request_data: EstimateTokensRequest) -> SceneDramatis:
     )
 
 
-def _resolve_npc_speaker_id(
-    request_data: EstimateTokensRequest,
-) -> str:
-    """Détermine le speaker PNJ avec la même convention que le flux prompt."""
-    return _resolve_dramatis(request_data).npc_speaker_id
-
-
 def _build_prompt_input_without_structured_context(
     request_data: EstimateTokensRequest,
     *,

@@ -1226,4 +1226,3 @@ async def debug_prompt_engine_loaded_code() -> JSONResponse:
             "has_xml_format": "<prompt>" in src or 'create_xml_document' in src,
         }
     )
-

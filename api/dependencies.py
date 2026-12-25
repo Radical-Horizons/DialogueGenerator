@@ -16,21 +16,18 @@ from api.config.security_config import get_security_config
 from api.services.auth_service import AuthService
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import PromptEngine
-from core.llm.llm_client import ILLMClient
 from services.configuration_service import ConfigurationService
 # InteractionService supprimé - système obsolète
 from services.dialogue_generation_service import DialogueGenerationService
 from services.batch_validation_service import BatchValidationService
 from services.linked_selector import LinkedSelectorService
 # FileInteractionRepository supprimé - système obsolète
-from services.repositories.llm_usage_repository import FileLLMUsageRepository
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
 from services.llm_usage_service import LLMUsageService
 from services.export_log_service import ExportLogService
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
 from services.cost_governance_service import CostGovernanceService
-from factories.llm_factory import LLMClientFactory
 from services.vocabulary_service import VocabularyService
 from services.narrative_guides_service import NarrativeGuidesService
 from services.notion_import_service import NotionImportService
@@ -67,7 +64,7 @@ from services.dialogue_metadata_service import DialogueMetadataService
 from services.audit_log_service import AuditLogService
 from services.gdd_system_pages import GddSystemPagesReader
 from services.gdd_passage_selector import GddPassageSelector, create_selection_client
-from constants import FilePaths, resolve_llm_usage_dir
+from constants import FilePaths
 
 if TYPE_CHECKING:
     from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
@@ -349,33 +346,6 @@ def get_dialogue_generation_service(
     return container.get_dialogue_generation_service()
 
 
-def get_llm_client(
-    model_identifier: str,
-    request: Request
-) -> ILLMClient:
-    """Crée un client LLM basé sur l'identifiant du modèle.
-    
-    Args:
-        model_identifier: Identifiant du modèle LLM à utiliser.
-        request: La requête HTTP (pour accéder au container).
-        
-    Returns:
-        Instance de ILLMClient (OpenAI ou Dummy).
-        
-    Raises:
-        RuntimeError: Si le ServiceContainer n'est pas initialisé dans app.state.
-    """
-    config_service = get_config_service(request)
-    llm_config = config_service.get_llm_config()
-    available_models = config_service.get_available_llm_models()
-    
-    return LLMClientFactory.create_client(
-        model_id=model_identifier,
-        config=llm_config,
-        available_models=available_models
-    )
-
-
 def get_linked_selector_service(request: Request) -> LinkedSelectorService:
     """Retourne le service de sélection d'éléments liés.
     
@@ -389,15 +359,6 @@ def get_linked_selector_service(request: Request) -> LinkedSelectorService:
     """
     container = get_service_container(request)
     return container.get_linked_selector_service()
-
-
-def get_llm_usage_repository() -> FileLLMUsageRepository:
-    """Crée un repository d'utilisation LLM basé sur fichiers.
-    
-    Returns:
-        Instance de FileLLMUsageRepository.
-    """
-    return FileLLMUsageRepository(storage_dir=str(resolve_llm_usage_dir()))
 
 
 def get_cost_budget_repository() -> FileCostBudgetRepository:
@@ -832,4 +793,3 @@ def get_dialogue_preview_service(request: Request):
     container = get_service_container(request)
     svc: DialoguePreviewService = container.get_dialogue_preview_service()
     return svc
-

@@ -51,6 +51,11 @@ from api.schemas.documents import (
     ValidateFlagReferencesResponse,
 )
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
+from api.utils.document_paths import (
+    resolve_document_base,
+    resolve_journal_dir,
+    resolve_layout_base,
+)
 from services.configuration_service import ConfigurationService
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_export_validation_service import validate_unity_export_document
@@ -69,7 +74,6 @@ from services.document_persistence_service import (
     DocumentPersistenceService,
     SCENE_KEY,
 )
-from services.document_id_validation import validate_document_id
 from services.scene_version_service import (
     SceneVersion,
     SceneVersionNotFoundError,
@@ -106,11 +110,6 @@ def _raise_access_denied(document_id: str) -> None:
             "document_id": document_id,
         },
     )
-
-
-def _safe_document_id(document_id: str) -> str:
-    """Valide l'id document (pas de path traversal). Retourne l'id normalisé."""
-    return validate_document_id(document_id)
 
 
 def _read_document_blob(base_dir: Path, document_id: str) -> tuple[dict, bool]:
@@ -205,66 +204,6 @@ def check_migration(
         )
 
 
-def _resolve_document_base(
-    document_id: str,
-    config_service: ConfigurationService,
-    request_id: str,
-) -> tuple[Path, str]:
-    """Valide document_id et retourne (base_dir, doc_id). Lève ValidationException si invalide."""
-    try:
-        doc_id = _safe_document_id(document_id)
-    except ValueError:
-        raise ValidationException(
-            message="Identifiant de document invalide",
-            details={"document_id": document_id},
-            request_id=request_id,
-        )
-    if not doc_id:
-        raise ValidationException(
-            message="document_id requis",
-            details={"document_id": document_id},
-            request_id=request_id,
-        )
-    unity_path = config_service.get_unity_dialogues_path()
-    if not unity_path:
-        raise ValidationException(
-            message="Le chemin Unity dialogues n'est pas configuré.",
-            details={"field": "unity_dialogues_path"},
-            request_id=request_id,
-        )
-    return Path(unity_path), doc_id
-
-
-def _resolve_layout_base(
-    document_id: str,
-    config_service: ConfigurationService,
-    request_id: str,
-) -> tuple[Path, str]:
-    """Valide document_id et retourne (layouts_dir, doc_id). Layouts dans Assets/Layouts."""
-    try:
-        doc_id = _safe_document_id(document_id)
-    except ValueError:
-        raise ValidationException(
-            message="Identifiant de document invalide",
-            details={"document_id": document_id},
-            request_id=request_id,
-        )
-    if not doc_id:
-        raise ValidationException(
-            message="document_id requis",
-            details={"document_id": document_id},
-            request_id=request_id,
-        )
-    layouts_path = config_service.get_unity_layouts_path()
-    if not layouts_path:
-        raise ValidationException(
-            message="Le chemin Unity dialogues n'est pas configuré.",
-            details={"field": "unity_dialogues_path"},
-            request_id=request_id,
-        )
-    return Path(layouts_path), doc_id
-
-
 @router.get(
     "/{document_id}",
     response_model=DocumentGetResponse,
@@ -282,7 +221,7 @@ def get_document(
 ) -> DocumentGetResponse:
     """Retourne le document persisté avec schemaVersion et revision (pas de reconstruction)."""
     try:
-        base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+        base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         base_dir.mkdir(parents=True, exist_ok=True)
 
         persisted = persistence_service.read_document(base_dir, doc_id, current_user)
@@ -350,7 +289,7 @@ def post_document_preview(
     409 si ``revision`` dans le corps ne correspond pas à la révision persistée.
     """
     try:
-        base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+        base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         persisted = persistence_service.read_document(base_dir, doc_id, current_user)
         document = persisted.document
         revision = persisted.revision
@@ -411,7 +350,7 @@ def post_validate_flag_references(
     Corps optionnel : si ``document`` est absent, lecture du fichier persisté.
     """
     try:
-        base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+        base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         if body.document is not None:
             payload = body.document
         else:
@@ -472,14 +411,14 @@ def get_layout(
     Les layouts sont lus depuis Assets/Layouts (séparé de Assets/Dialogue).
     """
     try:
-        doc_base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+        doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         if not _document_exists(doc_base_dir, doc_id):
             raise NotFoundException(
                 resource_type="Document",
                 resource_id=document_id,
                 request_id=request_id,
             )
-        layout_base_dir, _ = _resolve_layout_base(document_id, config_service, request_id)
+        layout_base_dir, _ = resolve_layout_base(document_id, config_service, request_id)
         persisted = persistence_service.read_layout(
             doc_base_dir,
             layout_base_dir,
@@ -539,14 +478,14 @@ def put_layout(
     middleware) pour éviter un DoS par envoi d'un très gros JSON (layout non borné).
     """
     try:
-        doc_base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+        doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         if not _document_exists(doc_base_dir, doc_id):
             raise NotFoundException(
                 resource_type="Document",
                 resource_id=document_id,
                 request_id=request_id,
             )
-        layout_base_dir, _ = _resolve_layout_base(document_id, config_service, request_id)
+        layout_base_dir, _ = resolve_layout_base(document_id, config_service, request_id)
         new_revision = persistence_service.write_layout(
             doc_base_dir,
             layout_base_dir,
@@ -615,7 +554,7 @@ def list_scene_versions(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneVersionListResponse:
     """Liste les versions de la scène, de la plus récente à la plus ancienne (lecteurs compris)."""
-    base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+    base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
     try:
         current, versions = persistence_service.list_scene_versions(base_dir, doc_id, current_user)
     except DialogueAccessDeniedError:
@@ -648,7 +587,7 @@ def get_scene_version(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneVersionResponse:
     """Lit une version entière : document, fiche de scène et positions."""
-    base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+    base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
     try:
         version, state = persistence_service.read_scene_version(
             base_dir, doc_id, version_id, current_user
@@ -697,7 +636,7 @@ def name_scene_version(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneVersionItem:
     """Nomme une version (écrivain seulement) ; une version nommée n'est jamais élaguée."""
-    base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+    base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
     try:
         version = persistence_service.name_scene_version(
             base_dir, doc_id, version_id, body.name, current_user
@@ -713,21 +652,6 @@ def name_scene_version(
             resource_type="Version", resource_id=version_id, request_id=request_id
         )
     return _version_item(version)
-
-
-def _resolve_journal_base(
-    config_service: ConfigurationService,
-    request_id: str,
-) -> Path:
-    """Retourne le dossier des journaux d'édition (``Journal``, frère de ``Dialogue``)."""
-    journal_path = config_service.get_unity_journal_path()
-    if not journal_path:
-        raise ValidationException(
-            message="Le chemin Unity dialogues n'est pas configuré.",
-            details={"field": "unity_dialogues_path"},
-            request_id=request_id,
-        )
-    return Path(journal_path)
 
 
 @router.get(
@@ -750,8 +674,8 @@ def get_edit_journal(
     404 seulement si le document n'existe pas. Jamais lu par l'export Unity.
     """
     try:
-        doc_base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
-        journal_base_dir = _resolve_journal_base(config_service, request_id)
+        doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
+        journal_base_dir = resolve_journal_dir(config_service, request_id)
         persisted = persistence_service.read_edit_journal(
             doc_base_dir,
             journal_base_dir,
@@ -819,8 +743,8 @@ def put_edit_journal(
             },
         )
     try:
-        doc_base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
-        journal_base_dir = _resolve_journal_base(config_service, request_id)
+        doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
+        journal_base_dir = resolve_journal_dir(config_service, request_id)
         new_revision = persistence_service.write_edit_journal(
             doc_base_dir,
             journal_base_dir,
@@ -894,7 +818,7 @@ def put_document(
 ) -> PutDocumentResponse | JSONResponse:
     """Valide et persiste le document ; revision optimiste ; 409 si conflit ; draft vs export (AC4)."""
     try:
-        base_dir, doc_id = _resolve_document_base(document_id, config_service, request_id)
+        base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         base_dir.mkdir(parents=True, exist_ok=True)
 
         doc = deepcopy(body.document) if isinstance(body.document, dict) else body.document
@@ -1087,7 +1011,7 @@ def delete_document(
 ) -> None:
     """Supprime le document, ses sidecars et son index après autorisation."""
     try:
-        base_dir, resolved_id = _resolve_document_base(document_id, config_service, request_id)
+        base_dir, resolved_id = resolve_document_base(document_id, config_service, request_id)
         configured_layout_path = config_service.get_unity_layouts_path()
         layout_base_dir = (
             Path(configured_layout_path)

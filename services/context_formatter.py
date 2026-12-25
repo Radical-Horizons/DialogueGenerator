@@ -72,61 +72,6 @@ class ContextFormatter:
             return v
         return default
     
-    @staticmethod
-    def _format_list(data_list: Any, max_items: int = 5) -> str:
-        """Formate une liste en chaîne de caractères.
-        
-        Args:
-            data_list: Liste à formater (ou chaîne séparée par virgules).
-            max_items: Nombre maximum d'items à afficher (non utilisé actuellement).
-            
-        Returns:
-            Chaîne formatée.
-        """
-        if not isinstance(data_list, list):
-            if isinstance(data_list, str):
-                data_list = [item.strip() for item in data_list.split(',') if item.strip()]
-            else:
-                return str(data_list)
-        if not data_list:
-            return "N/A"
-        # Note: max_items n'est plus utilisé selon les commentaires dans le code original
-        # mais conservé pour compatibilité
-        if len(data_list) > max_items:
-            return ", ".join(data_list[:max_items]) + f", et {len(data_list) - max_items} autre(s)"
-        return ", ".join(data_list)
-    
-    def _apply_excerpt_truncation(self, text: str, element_type: str) -> str:
-        """Applique la troncature selon les paramètres de config pour le mode excerpt.
-        
-        Args:
-            text: Texte à tronquer.
-            element_type: Type d'élément.
-            
-        Returns:
-            Texte tronqué si nécessaire.
-        """
-        config_for_type = self.config.get(element_type.lower(), {})
-        
-        # Parcourir les champs pour trouver les paramètres de troncature
-        for priority_level, fields in config_for_type.items():
-            for field_config in fields:
-                label = field_config.get("label", "")
-                truncate = field_config.get("truncate", -1)
-                
-                # Si c'est un champ "extrait" avec troncature
-                if "(extrait)" in label and truncate > 0:
-                    # Tronquer le texte si nécessaire
-                    if len(text) > truncate:
-                        # Essayer de tronquer à un mot complet
-                        truncated = text[:truncate]
-                        last_space = truncated.rfind(' ')
-                        if last_space > truncate * 0.8:  # Si on trouve un espace proche
-                            truncated = truncated[:last_space]
-                        return truncated + "... (extrait)"
-        
-        return text
-    
     def format_element(
         self,
         element_data: Dict[str, Any],

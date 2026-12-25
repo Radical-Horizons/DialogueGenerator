@@ -4,26 +4,6 @@ from pathlib import Path
 # `constants.py` est à la racine du dépôt.
 _REPO_ROOT = Path(__file__).resolve().parent
 
-class UIText:
-    NONE = "(Aucun)"
-    NONE_FEM = "(Aucune)"
-    ALL = "(Tous / Non spécifié)"
-    NO_SELECTION = "(Sélectionner une région d'abord)"
-    NONE_SUBLOCATION = "(Aucun sous-lieu)"
-    LOADING = "Chargement..."
-    ERROR_PREFIX = "Erreur: "
-    NO_INTERACTION_FOUND = "Aucune interaction trouvée."
-    NO_PATH_FOUND = "Aucun chemin trouvé pour l'interaction {interaction_id}."
-    NO_VARIANT = "Aucune variante n'a été générée par le LLM ou une erreur s'est produite."
-    NO_MODEL_CONFIGURED = "Aucun modèle configuré"
-    CONTEXT_BUILDER_NOT_AVAILABLE = "(ContextBuilder non disponible)"
-    UNKNOWN_ITEM_ERROR = "(Erreur - Nom d'item inconnu)"
-    UNITY_DIALOGUES_PATH_NOT_CONFIGURED = "Chemin des dialogues Unity non configuré."
-    NO_JSON_FILES_FOUND = "(Aucun fichier JSON trouvé)"
-    NO_ITEMS_CATEGORY_OR_FILTER = "(Aucun item pour cette catégorie ou filtre)"
-    NO_MATCHING_JSON_FILES = "(Aucun fichier JSON correspondant)"
-    NO_ITEMS = "(Aucun item)"
-
 class FilePaths:
     CONFIG_DIR = Path("config")
     DATA_DIR = Path("data")
@@ -182,11 +162,6 @@ class ModelNames:
         normalized = cls.normalize_model_id(model_name).lower()
         return normalized.startswith(("gpt-5.6", "gpt-6"))
 
-    @classmethod
-    def is_gpt_5_6_family(cls, model_name: str) -> bool:
-        """Ancien nom de :meth:`is_reasoning_family`, gardé pour les appels existants."""
-        return cls.is_reasoning_family(model_name)
-
 class PlayableCharacters:
     """PJ jouables Alteir — source de vérité partagée backend/frontend."""
 
@@ -223,6 +198,3 @@ class Defaults:
     DEFAULT_MONTHLY_LLM_QUOTA_USD = 10.0
     # Plafond batch export / download / preview Unity (FR50–FR53)
     UNITY_EXPORT_BATCH_MAX_ITEMS = 64
-
-class ConfigFiles:
-    pass  # Placeholder for future config file constants if needed 

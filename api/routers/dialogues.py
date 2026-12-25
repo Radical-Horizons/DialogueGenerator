@@ -64,7 +64,6 @@ from api.exceptions import (
     APIException,
     InternalServerException,
     NotFoundException,
-    OpenAIException,
     ValidationException,
     public_error_message,
 )
@@ -119,7 +118,7 @@ from services.unity_export_preview_service import (
 )
 from api.utils.validate_schema_api import validate_schema_response_from_result
 from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
-from services.llm_cost_estimation import USD_TO_EUR_RATE
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 from constants import Defaults, is_production_environment
@@ -214,51 +213,6 @@ async def get_dialogue_metadata(
             resource_id=document_id,
             request_id=request_id,
         ) from exc
-
-
-def _transform_openai_error(error: Exception, request_id: str) -> OpenAIException:
-    """Transforme une erreur OpenAI en exception API standardisée.
-    
-    Args:
-        error: L'exception OpenAI.
-        request_id: ID de la requête.
-        
-    Returns:
-        OpenAIException avec code et message appropriés.
-    """
-    error_str = str(error).lower()
-    error_type = type(error).__name__
-    
-    # Détecter le type d'erreur OpenAI
-    if "rate limit" in error_str or "429" in error_str:
-        return OpenAIException(
-            code="OPENAI_RATE_LIMIT",
-            message="Limite de taux OpenAI atteinte. Veuillez réessayer plus tard.",
-            details={"error_type": error_type, "error_message": str(error)},
-            request_id=request_id
-        )
-    elif "timeout" in error_str or "timed out" in error_str:
-        return OpenAIException(
-            code="OPENAI_TIMEOUT",
-            message="Délai d'attente OpenAI dépassé. Veuillez réessayer.",
-            details={"error_type": error_type, "error_message": str(error)},
-            request_id=request_id
-        )
-    elif "invalid" in error_str or "400" in error_str:
-        return OpenAIException(
-            code="OPENAI_INVALID_REQUEST",
-            message="Requête invalide vers OpenAI. Vérifiez les paramètres.",
-            details={"error_type": error_type, "error_message": str(error)},
-            request_id=request_id
-        )
-    else:
-        # Erreur générique OpenAI
-        return OpenAIException(
-            code="OPENAI_ERROR",
-            message="Erreur lors de l'appel à OpenAI",
-            details={"error_type": error_type, "error_message": str(error)},
-            request_id=request_id
-        )
 
 
 # NOTE: L'endpoint /generate/interactions a été supprimé. Utiliser /generate/unity-dialogue à la place.
@@ -555,7 +509,7 @@ async def estimate_tokens(
             built.token_count,
             completion_tokens,
         )
-        estimated_cost_eur = round(cost_usd * USD_TO_EUR_RATE, 6)
+        estimated_cost_eur = usd_to_eur(cost_usd)
 
         return EstimateTokensResponse(
             context_tokens=context_tokens,
@@ -1545,4 +1499,3 @@ async def get_raw_json_context(
             details={"error": str(e)},
             request_id=request_id
         )
-

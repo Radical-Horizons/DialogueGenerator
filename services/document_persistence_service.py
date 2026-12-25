@@ -454,18 +454,6 @@ class DocumentPersistenceService:
         created_at = payload.get("created_at") if isinstance(payload, dict) else None
         return created_at if isinstance(created_at, str) and created_at else None
 
-    def get_created_at(self, document_id: str) -> str | None:
-        """Retourne la date de création indexée d'un document, si disponible.
-
-        Args:
-            document_id: Identifiant du document (stem du fichier).
-
-        Returns:
-            La date de création ISO issue de ``dialogues_index`` si le document
-            est indexé, sinon ``None`` (fichier historique non indexé).
-        """
-        return self.get_listing_index_fields(document_id).created_at
-
     @staticmethod
     def _read_revision(path: Path) -> int:
         """Lit une révision sidecar, avec repli historique à 1."""
