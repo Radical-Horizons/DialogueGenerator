@@ -2,10 +2,10 @@
  * Création d'une scène (story 20.5, lot C) : id neutre, PUT `createOnly`, une seule relance sur 409.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as documentsAPI from '../../../api/documents'
+import * as documentsAPI from '../api/documents'
 import { NEW_SCENE_TITLE, SCENE_ID_COLLISION_MESSAGE, createScene, newSceneId } from './createScene'
 
-vi.mock('../../../api/documents', () => ({ putDocument: vi.fn() }))
+vi.mock('../api/documents', () => ({ putDocument: vi.fn() }))
 
 const conflict = () => Object.assign(new Error('conflit'), { response: { status: 409, data: {} } })
 

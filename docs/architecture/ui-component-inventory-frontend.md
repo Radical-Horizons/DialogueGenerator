@@ -23,7 +23,7 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **SettingsNotionSection.tsx**: Notion sync (with resume banner), Contexte, Métadonnées, Vocabulaire & Guides, Réinitialiser
 - **SettingsShortcutsSection.tsx**: `GENERAL_SHORTCUTS` table (CTRL, ÉCHAP, MAJ+TAB…); readable by guests
 - **SettingsAccountSection.tsx**: username, change password, Administration (active admin only), Déconnexion
-- **settingsModel.ts**: sections, `settingsHref`, `resolveSettingsSection`, `settingsSaveLabel`, `validateQuota` — single source of the links; `hooks/useOpenSettings.ts` saves the open graph before navigating there
+- **utils/settingsModel.ts**: sections, `settingsHref`, `resolveSettingsSection`, `settingsSaveLabel`, `validateQuota` — single source of the links; `hooks/useOpenSettings.ts` saves the open graph before navigating there
 - **BudgetSettings.tsx**: monthly LLM quota, saved on its own (800 ms after the last valid keystroke, on blur, and on unmount — the outcome still reaches the status bar); only the latest request's answer counts
 
 ### Generation settings, templates and Notion sync (`generation/`)

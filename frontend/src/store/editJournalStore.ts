@@ -36,7 +36,7 @@ import {
 import { useGraphStore } from './graphStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { openDialogueId } from './utils/dialogueOrigin'
-import { commitNodeText } from '../components/scene/nodeTextField'
+import { commitNodeText } from './utils/nodeTextField'
 import type { GeneratedProvenance, ReplyOption, ReplyOptions } from './writeSlotStore'
 
 /** Délai d'enregistrement après la dernière modification. */

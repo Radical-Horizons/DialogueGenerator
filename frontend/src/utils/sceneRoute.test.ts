@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { UnityDialogueMetadata } from '../../../types/api'
+import type { UnityDialogueMetadata } from '../types/api'
 import { buildSceneHref, isSameScene, readSceneLocation, sortScenesForBinder } from './sceneRoute'
 
 const meta = (filename: string, modified_time: string, title?: string): UnityDialogueMetadata => ({

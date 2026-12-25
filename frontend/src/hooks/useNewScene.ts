@@ -10,10 +10,10 @@ import { create } from 'zustand'
 import { useAuthStore } from '../store/authStore'
 import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
 import { getErrorMessage } from '../types/errors'
-import { createScene, type NewSceneSource } from '../components/scene/shell/createScene'
-import { SCENE_PATH, buildSceneHref } from '../components/scene/shell/sceneRoute'
-import { useToast } from '../components/shared/Toast'
-import { SCENE_BINDER_QUERY_KEY } from '../components/scene/shell/sceneBinderQuery'
+import { createScene, type NewSceneSource } from '../utils/createScene'
+import { SCENE_PATH, buildSceneHref } from '../utils/sceneRoute'
+import { useToast } from './useToast'
+import { SCENE_BINDER_QUERY_KEY } from '../utils/sceneBinderQuery'
 
 interface NewSceneState {
   creating: boolean

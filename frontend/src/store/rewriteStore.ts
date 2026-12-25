@@ -18,7 +18,7 @@ import { useLLMStore } from './llmStore'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import { openSceneGeneration } from './slices/sceneSlice'
 import { openDialogueId } from './utils/dialogueOrigin'
-import { commitChoiceText, commitNodeText, hasChoice, readChoiceText, readNodeText } from '../components/scene/nodeTextField'
+import { commitChoiceText, commitNodeText, hasChoice, readChoiceText, readNodeText } from './utils/nodeTextField'
 
 export type RewriteStatus = 'compose' | 'loading' | 'proposal' | 'accepted' | 'refused'
 

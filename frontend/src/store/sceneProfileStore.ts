@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand'
 import * as authorProfilesAPI from '../api/authorProfiles'
+import { toastManager } from './toastStore'
 
 export interface SceneVoice {
   id: string
@@ -107,7 +108,6 @@ export async function resolveSceneAuthorProfile(
   const content = voice?.content.trim()
   if (content) return content
   const problem = sceneProfileProblem(voice, status) ?? 'indisponible'
-  const { toastManager } = await import('../components/shared/Toast')
   toastManager.show(
     `${PROBLEM_WARNINGS[problem]} : la génération part sans profil.`,
     'warning',

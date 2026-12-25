@@ -82,7 +82,7 @@ Hooks DOM : voir `frontend_testing.md` (callback ref 17.8, `style.width` en RTL)
 
 - `frontend/src/theme/responsiveChrome.ts` — seuils + tokens chrome
 - `frontend/src/hooks/useNarrowInlineSize.ts`, `useViewportMode.ts`
-- `frontend/src/components/scene/shell/` (`SceneShell.tsx`, `useSceneBinderLayout.ts`), `frontend/src/components/layout/NarrowOverlayDrawer.tsx`
+- `frontend/src/components/scene/shell/` (`SceneShell.tsx`), `frontend/src/hooks/useSceneBinderLayout.ts`, `frontend/src/components/layout/NarrowOverlayDrawer.tsx`
 - `frontend/src/components/graph/GraphEditorHeader.tsx`, `graphViewportInteraction.ts`
 - Spec produit : `_bmad-output/initiative-dialoguegenerator/ux-design-specification/responsive-design-accessibility.md`
 - Epic : `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md`

@@ -8,7 +8,7 @@ import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { formatBytes } from '../../utils/formatBytes'
 import { LARGE_DOWNLOAD_THRESHOLD_BYTES } from '../../utils/downloadBlob'
-import type { ExportPreviewResponse } from '../../types/graph'
+import type { ExportPreviewModalMode, ExportPreviewResponse } from '../../types/graph'
 import type { BatchExportPreviewResponse } from '../../types/api'
 import * as dialoguesAPI from '../../api/dialogues'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
@@ -38,7 +38,7 @@ const panelStyle: React.CSSProperties = {
   border: `1px solid ${theme.border.primary}`,
 }
 
-export type ExportPreviewModalMode = 'single' | 'batch'
+export type { ExportPreviewModalMode }
 
 export interface ExportPreviewModalProps {
   isOpen: boolean

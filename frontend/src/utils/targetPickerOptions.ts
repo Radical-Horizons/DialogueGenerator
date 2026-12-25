@@ -2,7 +2,7 @@
  * Options pour sélecteurs de cibles de connexion (nœuds + END).
  */
 import type { Node } from 'reactflow'
-import type { ComboboxOption } from '../components/shared/Combobox'
+import type { ComboboxOption } from '../types/combobox'
 import { formatTargetOptionLabel } from './nodeTargetLabel'
 import { textCardLabel } from './textCardLayout'
 
