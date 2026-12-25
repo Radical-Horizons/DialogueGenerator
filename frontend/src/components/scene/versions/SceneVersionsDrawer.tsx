@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useGraphStore } from '../../../store/graphStore'
-import { comparableScene, comparableVersion } from '../../../store/slices/persistenceSlice'
+import { comparableScene, comparableVersion } from '../../../utils/comparableScene'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { restoreSceneVersionInScene } from '../../../store/utils/restoreSceneVersion'
 import {

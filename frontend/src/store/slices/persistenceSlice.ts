@@ -3,35 +3,19 @@
  * Gère le chargement (loadDialogueByDocumentId) et la sauvegarde (saveDialogue).
  */
 import type { StateCreator } from 'zustand'
-import type { Node, Edge } from 'reactflow'
 import type { GraphState } from '../types/graphState'
 import type { SaveGraphResponse } from '../../types/graph'
 import * as documentsAPI from '../../api/documents'
-import { documentToGraph, graphToDocument, buildLayoutFromNodes } from '../../utils/documentToGraph'
+import { documentToGraph } from '../../utils/documentToGraph'
 import { createQuietTask, QUIET_WORK_DELAY_MS } from '../../utils/quietWork'
 import {
   mergeLayoutWithNodePositions,
   toPersistedLayout,
   toTextCardsWorkingLayout,
 } from '../../utils/syncDocLayout'
-import { projectTextCardGraph, sortByPortOrder } from '../../utils/textCardGraph'
-import {
-  calculateTextCardLayout,
-  textCardChildPosition,
-  textCardNodeSize,
-  textCardsDirection,
-  type TextCardLayoutDirection,
-} from '../../utils/textCardLayout'
-import { GRAPH_PARENT_TO_CHILD_CLEARANCE_Y, GRAPH_SIBLING_GAP_X } from '../../utils/graphNodeLayout'
-import {
-  normalizeTestBars,
-  normalizeTestBarsAfterLayout,
-  documentRequiresChoiceIdMigration,
-} from '../../utils/graphNormalizers'
-import {
-  mergeIntentionalCycleIdsIntoLayout,
-  readIntentionalCycleIdsFromLayout,
-} from '../../utils/layoutIntentionalCycles'
+import { textCardsDirection } from '../../utils/textCardLayout'
+import { documentRequiresChoiceIdMigration } from '../../utils/graphNormalizers'
+import { readIntentionalCycleIdsFromLayout } from '../../utils/layoutIntentionalCycles'
 import {
   applyBindingsToDocument,
   parseBindingsFromDocument,
@@ -51,114 +35,31 @@ import {
   writeJournalEntry,
   type JournalEntry,
 } from '../../utils/graphJournal'
-import type { DialogueFlagBinding } from '../../types/dialogueFlags'
 import { useAuthStore } from '../authStore'
-import { parseSceneSheet, type SceneSheet } from '../../utils/sceneSheet'
+import { parseSceneSheet } from '../../utils/sceneSheet'
 import { cloneJson } from '../../utils/cloneJson'
 import { sameJson } from '../../utils/sameJson'
-import type { ComparableScene } from '../../utils/sceneVersionDiff'
-import type { SceneVersionContent } from '../../types/sceneVersions'
 import { openDialogueId } from '../utils/dialogueOrigin'
 import { isNetworkSaveError } from '../../utils/graphSaveStatus'
-
-function unityNodesFromGraph(state: GraphState): Array<{ id?: string }> {
-  const doc = graphToDocument(state.nodes, state.edges) as {
-    nodes?: Array<{ id?: string }>
-  }
-  return doc.nodes ?? []
-}
-
-function hasLayoutPositions(
-  layout: { nodes?: Record<string, { x: number; y: number }> } | undefined,
-): boolean {
-  const nodes = layout?.nodes
-  if (!nodes) return false
-  return Object.values(nodes).some(
-    (position) => typeof position?.x === 'number' && typeof position?.y === 'number',
-  )
-}
-
-function normalizeGraphForLoad(
-  nodes: Node[],
-  edges: Edge[],
-  spacingMode: GraphState['layoutSpacingMode'],
-  layoutPositions: { nodes?: Record<string, { x: number; y: number }> } | undefined,
-  cardsDirection: TextCardLayoutDirection,
-): { nodes: Node[]; edges: Edge[] } {
-  const shouldAutoLayout = !hasLayoutPositions(layoutPositions)
-  let normalized = normalizeTestBars(nodes, edges, shouldAutoLayout ? null : layoutPositions)
-  if (shouldAutoLayout && normalized.nodes.length > 1) {
-    normalized = normalizeTestBarsAfterLayout(
-      calculateTextCardLayout(normalized.nodes, normalized.edges, { spacingMode }),
-      normalized.edges,
-    )
-  } else if (!shouldAutoLayout) {
-    normalized = {
-      ...normalized,
-      nodes: placeNodesBesideParents(normalized.nodes, normalized.edges, layoutPositions?.nodes, {
-        direction: cardsDirection,
-        spacingMode,
-      }),
-    }
-  }
-  return normalized
-}
-
-/**
- * Une carte sans position enregistrée (créée hors du canvas) se pose à côté de son parent déjà
- * placé, comme une génération l'y mettrait (`textCardChildPosition`, direction enregistrée). Le
- * canvas n'a pas de barre de test : une suite d'issue se pose à côté de sa carte. Une carte sans
- * parent placé se range à droite de l'ensemble, jamais à l'abscisse 0.
- */
-function placeNodesBesideParents(
-  nodes: Node[],
-  edges: Edge[],
-  stored: Record<string, { x: number; y: number }> | undefined,
-  options: { direction: TextCardLayoutDirection; spacingMode: GraphState['layoutSpacingMode'] },
-): Node[] {
-  const { nodes: cards, edges: cardEdges } = projectTextCardGraph(nodes, edges)
-  const isStored = (id: string) =>
-    typeof stored?.[id]?.x === 'number' && typeof stored?.[id]?.y === 'number'
-  const placed = new Set(cards.filter((card) => isStored(card.id)).map((card) => card.id))
-  if (placed.size === cards.length) return nodes
-  const byId = new Map(cards.map((card) => [card.id, card]))
-  const outgoingOf = (source: Node): Edge[] =>
-    sortByPortOrder(
-      [source],
-      cardEdges.filter((edge) => edge.source === source.id && byId.has(edge.target)),
-    )
-  let progressed = true
-  while (progressed) {
-    progressed = false
-    for (const card of cards) {
-      if (placed.has(card.id)) continue
-      const parentEdge = cardEdges.find((edge) => edge.target === card.id && placed.has(edge.source))
-      const parent = parentEdge && byId.get(parentEdge.source)
-      if (!parent) continue
-      const siblings = outgoingOf(parent)
-      const position = textCardChildPosition({
-        parent,
-        siblingIndex: Math.max(0, siblings.findIndex((edge) => edge.target === card.id)),
-        siblingHeights: siblings.map((edge) => textCardNodeSize(byId.get(edge.target)!).height),
-        spacingMode: options.spacingMode,
-        direction: options.direction,
-      })
-      byId.set(card.id, { ...card, position })
-      placed.add(card.id)
-      progressed = true
-    }
-  }
-  const placedCards = cards.filter((card) => placed.has(card.id)).map((card) => byId.get(card.id)!)
-  const right = Math.max(0, ...placedCards.map((card) => card.position.x + textCardNodeSize(card).width))
-  let nextY = Math.min(0, ...placedCards.map((card) => card.position.y))
-  for (const card of cards) {
-    if (placed.has(card.id)) continue
-    byId.set(card.id, { ...card, position: { x: right + GRAPH_SIBLING_GAP_X, y: nextY } })
-    // Hauteur au palier « écrire » (A9, A10), jamais la mesure du DOM, qui suit le palier.
-    nextY += textCardNodeSize(card).height + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y
-  }
-  return nodes.map((node) => byId.get(node.id) ?? node)
-}
+import {
+  buildSavePayload,
+  layoutToSave,
+  unityNodesFromGraph,
+  type SavePayload,
+} from '../../utils/graphSavePayload'
+import {
+  hasLayoutPositions,
+  normalizeGraphForLoad,
+  projectStoredDialogue,
+  splitScene,
+  storedLayoutAsPersisted,
+} from '../../utils/storedDialogueProjection'
+import {
+  conflictDocumentOf,
+  DELETED_DIALOGUE_MESSAGE,
+  isDeletedDocumentError,
+  revisionConflictOf,
+} from '../../utils/documentSaveErrors'
 
 /**
  * Première ouverture en scène : la disposition des cartes qui vient d'être calculée se range
@@ -185,97 +86,6 @@ function persistFirstTextCardsLayout(
       }
     })
     .catch((error: unknown) => console.warn('Disposition des cartes non enregistrée :', error))
-}
-
-/** Document et layout serveur projetés comme le graphe les tient (positions des cartes). */
-function projectStoredDialogue(
-  doc: Record<string, unknown>,
-  serverLayout: Record<string, unknown>,
-  spacingMode: GraphState['layoutSpacingMode'],
-): {
-  nodes: Node[]
-  edges: Edge[]
-  layout: Record<string, unknown>
-  layoutPositions: { nodes: Record<string, { x: number; y: number }> } | undefined
-} {
-  const layoutBlob = toTextCardsWorkingLayout(serverLayout)
-  const layoutPositions = layoutBlob?.nodes
-    ? { nodes: layoutBlob.nodes as Record<string, { x: number; y: number }> }
-    : undefined
-  const { nodes: projectedNodes, edges: projectedEdges } = documentToGraph(doc, layoutPositions)
-  const normalized = normalizeGraphForLoad(
-    projectedNodes,
-    projectedEdges,
-    spacingMode,
-    layoutPositions,
-    textCardsDirection(layoutBlob),
-  )
-  return {
-    ...normalized,
-    layout: mergeLayoutWithNodePositions(layoutBlob, normalized.nodes),
-    layoutPositions,
-  }
-}
-
-/** Contenu qu'un enregistrement envoie : le PUT et le journal local partent de cette seule fonction. */
-export interface SavePayload {
-  /** Document du PUT, sans la fiche (portée à part, seulement si elle a changé ici). */
-  document: Record<string, unknown>
-  scene: SceneSheet | null
-  /** Layout de travail ; le PUT en envoie `toPersistedLayout`. */
-  layout: Record<string, unknown>
-  flagBindings: DialogueFlagBinding[]
-}
-
-/** Layout de travail tel qu'un enregistrement l'envoie : positions du graphe et cycles voulus. */
-function layoutToSave(state: GraphState): Record<string, unknown> {
-  return mergeIntentionalCycleIdsIntoLayout(
-    mergeLayoutWithNodePositions(state.layout ?? buildLayoutFromNodes(state.nodes), state.nodes),
-    state.intentionalCycles,
-  )
-}
-
-export function buildSavePayload(state: GraphState): SavePayload {
-  const document = graphToDocument(state.nodes, state.edges) as unknown as Record<string, unknown>
-  // Le graphe ne porte pas le titre (Éditer, fiche de scène) mais ne doit pas l'effacer.
-  const documentTitle = (state.document as Record<string, unknown> | null)?.title
-  if (typeof documentTitle === 'string' && documentTitle.trim()) document.title = documentTitle
-  const flagBindings = state.dialogueFlagBindings ?? []
-  applyBindingsToDocument(document, flagBindings)
-  return { document, scene: state.scene, layout: layoutToSave(state), flagBindings }
-}
-
-const layoutPositionsOf = (layout: Record<string, unknown>) =>
-  (layout.nodes ?? {}) as Record<string, { x: number; y: number }>
-
-/** Scène ouverte, telle qu'elle s'enregistrerait. */
-export function comparableScene(state: GraphState): ComparableScene {
-  const payload = buildSavePayload(state)
-  return {
-    document: payload.document,
-    scene: payload.scene as Record<string, unknown> | null,
-    positions: layoutPositionsOf(payload.layout),
-    intentionalCycles: state.intentionalCycles,
-  }
-}
-
-/** Version (10.5) passée par la même conversion que la scène ouverte, sans toucher au store. */
-export function comparableVersion(version: SceneVersionContent, state: GraphState): ComparableScene {
-  const document = cloneJson(version.document)
-  const projected = projectStoredDialogue(document, cloneJson(version.layout ?? {}), state.layoutSpacingMode)
-  const intentionalCycles = readIntentionalCycleIdsFromLayout(projected.layout)
-  const comparable = comparableScene({
-    ...state,
-    nodes: projected.nodes,
-    edges: projected.edges,
-    document,
-    layout: projected.layout,
-    scene: parseSceneSheet(cloneJson(version.scene)),
-    dialogueFlagBindings: parseBindingsFromDocument(document),
-    intentionalCycles,
-  })
-  // Une position calculée au chargement n'est pas une position que l'auteur a bougée.
-  return { ...comparable, positions: projected.layoutPositions?.nodes ?? {} }
 }
 
 function journalEntryOf(
@@ -379,36 +189,7 @@ function applySaveFieldValidationErrors(
   return { fieldErrors, unmappedMessages }
 }
 
-function revisionConflictOf(error: unknown): number | null {
-  const response = (error as { response?: { status?: number; data?: { revision?: unknown } } })
-    ?.response
-  const revision = response?.data?.revision
-  return response?.status === 409 && typeof revision === 'number' ? revision : null
-}
-
-function conflictDocumentOf(error: unknown): Record<string, unknown> | undefined {
-  const document = (error as { response?: { data?: { document?: unknown } } })?.response?.data
-    ?.document
-  return document && typeof document === 'object' ? (document as Record<string, unknown>) : undefined
-}
-
-/** La fiche de scène ne reste pas dans `document` : les exports en partent. */
-function splitScene(source: Record<string, unknown>): {
-  document: Record<string, unknown>
-  scene: SceneSheet | null
-} {
-  const { scene, ...document } = source
-  return { document, scene: parseSceneSheet(scene) }
-}
-
 /** Auteur unique : le graphe ouvert l'emporte sur une révision serveur plus récente. */
-export const DELETED_DIALOGUE_MESSAGE =
-  "Ce dialogue a été supprimé : les modifications du graphe ne sont plus enregistrées. Ouvrez un autre dialogue."
-
-export function isDeletedDocumentError(error: unknown): boolean {
-  return (error as { response?: { status?: number } })?.response?.status === 404
-}
-
 async function putOverwritingRevisionConflict<T>(
   put: (revision: number, serverDocument?: Record<string, unknown>) => Promise<T>,
   revision: number,
@@ -493,16 +274,6 @@ async function trackAcknowledgedLayout<T>(
   } finally {
     layoutPuts.inFlight -= 1
   }
-}
-
-/** Layout lu au serveur, sous la forme que lui donnerait un enregistrement sans modification. */
-function storedLayoutAsPersisted(serverLayout: Record<string, unknown>): Record<string, unknown> {
-  return toPersistedLayout(
-    mergeIntentionalCycleIdsIntoLayout(
-      toTextCardsWorkingLayout(serverLayout),
-      readIntentionalCycleIdsFromLayout(serverLayout),
-    ),
-  )
 }
 
 export const createPersistenceSlice: StateCreator<GraphState, [], [], PersistenceSlice> = (

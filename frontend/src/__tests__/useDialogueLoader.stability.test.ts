@@ -8,7 +8,7 @@ import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
-import { DELETED_DIALOGUE_MESSAGE } from '../store/slices/persistenceSlice'
+import { DELETED_DIALOGUE_MESSAGE } from '../utils/documentSaveErrors'
 
 vi.mock('../api/unityDialogues', () => ({
   getUnityDialogue: vi.fn(),

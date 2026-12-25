@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as documentsAPI from '../api/documents'
 import { useGraphStore } from '../store/graphStore'
-import { comparableScene, comparableVersion } from '../store/slices/persistenceSlice'
+import { comparableScene, comparableVersion } from '../utils/comparableScene'
 import { restoreSceneVersionInScene } from '../store/utils/restoreSceneVersion'
 import { savePendingEdits } from '../store/utils/versionOrigin'
 import type { SceneVersionContent } from '../types/sceneVersions'
