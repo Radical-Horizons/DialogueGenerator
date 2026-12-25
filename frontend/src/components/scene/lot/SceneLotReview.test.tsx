@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { SceneLotReview } from './SceneLotReview'
-import { LOT_LABELS } from './sceneLotModel'
+import { LOT_LABELS } from '../../../utils/sceneLotModel'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'

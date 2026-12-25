@@ -27,7 +27,7 @@ import {
   type AppearanceMotion,
   type AppearanceTheme,
 } from '../../utils/appearance'
-import type { SettingsSaveState } from './settingsModel'
+import type { SettingsSaveState } from '../../utils/settingsModel'
 import { settingsHairline } from './settingsStyles'
 
 const mono = (size: number, spacing = '0.05em'): CSSProperties => ({

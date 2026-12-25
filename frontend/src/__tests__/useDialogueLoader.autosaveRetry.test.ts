@@ -9,7 +9,7 @@ import {
   SCENE_NEWER_VERSION_ADOPTED,
   useDialogueLoader,
 } from '../hooks/useDialogueLoader'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from '../store/toastStore'
 import { useGraphStore } from '../store/graphStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 

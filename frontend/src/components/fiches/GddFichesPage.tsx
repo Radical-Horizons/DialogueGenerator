@@ -26,9 +26,9 @@ import {
   redesignText,
 } from '../../theme/redesignTokens'
 import { AccountMenu } from '../layout/AccountMenu'
-import { SCENE_PATH } from '../scene/shell/sceneRoute'
+import { SCENE_PATH } from '../../utils/sceneRoute'
 import { SceneSearchButton } from '../scene/shell/SceneHeader'
-import { settingsHref } from '../settings/settingsModel'
+import { settingsHref } from '../../utils/settingsModel'
 import { profilesHref } from '../profiles/profilesModel'
 import { ScenePalette } from '../scene/palette/ScenePalette'
 import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'

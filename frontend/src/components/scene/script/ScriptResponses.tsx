@@ -55,7 +55,7 @@ import {
   touchMechanicChipStyle,
 } from '../mechanics/mechanicChipsModel'
 import { monoText, nextSpeakerLabel, scriptAddChoiceButtonStyle } from './scriptModel'
-import { useScenePhone } from '../shell/useSceneBinderLayout'
+import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 
 /** Description du champ d'une réponse vide (l'état visible, lui, est un bouton « Suivre… »). */
 export const SCRIPT_EMPTY_RESPONSE_DESCRIPTION = '▲ RÉPONSE VIDE'

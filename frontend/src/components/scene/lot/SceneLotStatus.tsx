@@ -12,7 +12,7 @@ import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { redesignAccent, redesignHairline, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
 import { scriptCounters } from '../../../utils/scriptPath'
 import { statusBarButtonStyle } from '../shell/statusBarStyles'
-import { LOT_DRAWER_ID, LOT_LABELS, lotPhase, okCount, remainingCount } from './sceneLotModel'
+import { LOT_DRAWER_ID, LOT_LABELS, lotPhase, okCount, remainingCount } from '../../../utils/sceneLotModel'
 import { useLotPendingCount, useOpenSceneLot } from './useSceneLot'
 
 export interface SceneLotStatusProps {

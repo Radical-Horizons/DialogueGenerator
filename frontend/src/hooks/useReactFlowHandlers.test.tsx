@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NodeChange } from 'reactflow'
 
 import { useGraphStore } from '../store/graphStore'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from '../store/toastStore'
 import { resolveReactFlowNodeIdUnderPointer } from '../utils/resolveReactFlowNodeIdUnderPointer'
 import { documentToGraph } from '../utils/documentToGraph'
 import { useReactFlowHandlers } from './useReactFlowHandlers'

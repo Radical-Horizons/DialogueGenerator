@@ -41,7 +41,7 @@ import {
   spentTokens,
   type LotAnchor,
   type LotParentRow,
-} from './sceneLotModel'
+} from '../../../utils/sceneLotModel'
 import { theme } from '../../../theme'
 
 const LOT_DRAWER_WIDTH = 380

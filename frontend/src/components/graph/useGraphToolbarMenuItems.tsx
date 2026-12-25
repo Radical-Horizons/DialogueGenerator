@@ -13,7 +13,7 @@ import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { graphToolbarChrome } from '../../theme/responsiveChrome'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
 import { SCENE_VERSIONS_LABELS } from '../scene/versions/sceneVersionsLabels'
-import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
+import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
 import { enterTextCard } from './enterTextCard'
 
 /**

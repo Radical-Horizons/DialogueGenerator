@@ -22,7 +22,7 @@ import {
   type SceneLotJob,
   type SceneLotPreviewResponse,
 } from '../api/sceneLots'
-import { commitNodeText } from '../components/scene/nodeTextField'
+import { commitNodeText } from './utils/nodeTextField'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import { noteGraphEditorMounted, noteGraphEditorUnmounted } from './utils/dialogueOrigin'
 

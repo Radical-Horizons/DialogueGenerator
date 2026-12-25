@@ -13,7 +13,7 @@ import {
   textMatches,
   type HighlightSegment,
 } from '../../../utils/paletteSearch'
-import { isSameScene, sceneIdFromFilename, sceneReplyLabel, sortScenesForBinder } from '../shell/sceneRoute'
+import { isSameScene, sceneIdFromFilename, sceneReplyLabel, sortScenesForBinder } from '../../../utils/sceneRoute'
 import { ASK_LABELS } from '../discussion/askLabels'
 import { paletteShortcutLabel } from './paletteCommands'
 

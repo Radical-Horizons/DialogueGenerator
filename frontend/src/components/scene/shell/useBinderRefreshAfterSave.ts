@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react'
 
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { isSameScene } from './sceneRoute'
+import { isSameScene } from '../../../utils/sceneRoute'
 
 export const BINDER_REFRESH_MS = 30_000
 

@@ -27,7 +27,7 @@ import {
   MAX_CHOICES_CAP,
   type SceneGenerationSettings as Settings,
 } from '../../utils/sceneGenerationSettings'
-import type { SettingsSaveState } from './settingsModel'
+import type { SettingsSaveState } from '../../utils/settingsModel'
 import { settingsMonoLabel, settingsOutlineButton } from './settingsStyles'
 
 export const SCENE_SETTINGS_SAVE_DELAY_MS = 800

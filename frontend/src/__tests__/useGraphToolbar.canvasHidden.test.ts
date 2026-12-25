@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { useGraphToolbar } from '../hooks/useGraphToolbar'
 import { useGraphStore } from '../store/graphStore'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from '../store/toastStore'
 
 vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),

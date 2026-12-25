@@ -11,8 +11,8 @@ import * as authAPI from '../../api/auth'
 import { useAuthStore } from '../../store/authStore'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import { useLLMStore } from '../../store/llmStore'
-import { GENERAL_SHORTCUTS } from '../shared/generalShortcuts'
-import { toastManager } from '../shared/Toast'
+import { GENERAL_SHORTCUTS } from '../../utils/generalShortcuts'
+import { toastManager } from '../../store/toastStore'
 
 vi.mock('../../api/costs', () => ({ getBudget: vi.fn(), updateBudget: vi.fn() }))
 vi.mock('../../api/gddFiches', async (importOriginal) => {

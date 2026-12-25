@@ -9,7 +9,7 @@ import { useGraphStore } from '../../../store/graphStore'
 import { useScriptPath } from '../../../store/scriptPathStore'
 import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { sceneResumePosition, writeSceneResume } from '../../../utils/sceneResume'
-import { sceneIdFromFilename, type SceneView } from './sceneRoute'
+import { sceneIdFromFilename, type SceneView } from '../../../utils/sceneRoute'
 
 export interface SceneResumeRecorderProps {
   sceneId: string

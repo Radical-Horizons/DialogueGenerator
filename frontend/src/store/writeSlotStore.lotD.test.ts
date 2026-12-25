@@ -19,7 +19,7 @@ import {
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { getBudget } from '../api/costs'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from './toastStore'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),

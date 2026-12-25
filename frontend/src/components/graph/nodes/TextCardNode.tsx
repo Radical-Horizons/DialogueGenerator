@@ -600,7 +600,7 @@ function PendingRedoField({
 /**
  * Pied d'une carte à valider (board `Carte`, zone 8 ; board `Gestes` 03 avec des options) : Garder,
  * Régénérer (ou Réessayer et Variante), Rejeter, coût réel. Régénérer fait du texte courant
- * l'option 1 et écrit une variante (story 20.11 lot C) : plus de `nodes/{id}/regenerate` ici.
+ * l'option 1 et écrit une variante (story 20.11 lot C).
  * « Consigne » ouvre le champ que Régénérer envoie ; fermé, le pied garde sa hauteur.
  */
 function PendingFooter({

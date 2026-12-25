@@ -8,7 +8,7 @@ import { useAuthStore } from '../../store/authStore'
 import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { GENERAL_SHORTCUTS } from '../shared/generalShortcuts'
+import { GENERAL_SHORTCUTS } from '../../utils/generalShortcuts'
 import {
   GRAPH_ACTIONS_PALETTE_SOURCE,
   useGraphToolbarMenuItems,

@@ -24,10 +24,10 @@ import {
 import {
   CATEGORIES_WITH_MODE,
   setLinkedEntryMode,
-  speakerKey,
   type SceneLinkedEntry,
   type SceneSheet,
 } from '../../../utils/sceneSheet'
+import { speakerKey } from '../../../utils/sceneDramatis'
 
 export interface FicheMode {
   label: SearchModeLabel

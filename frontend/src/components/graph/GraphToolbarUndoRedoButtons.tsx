@@ -1,6 +1,6 @@
 /** ↶ ↷ de la barre de vue d'une scène : boutons cadrés de 28 px (board `Graphe`), 44 au téléphone. */
 import { redesignControl, redesignRadius, redesignText } from '../../theme/redesignTokens'
-import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
+import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
 
 interface GraphToolbarUndoRedoButtonsProps {

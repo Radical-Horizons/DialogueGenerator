@@ -17,10 +17,8 @@ import {
   speakerKey,
   type DramatisGraphNode,
 } from './sceneDramatis'
-import { joinedFiches, sentSceneFiches, setFullFiche } from './sceneFicheChoices'
+import { joinedFiches, listFiches, sentSceneFiches, setFullFiche } from './sceneFicheChoices'
 import { findSearchElement } from './sceneSearch'
-
-export { speakerKey }
 
 export interface SceneRef {
   /** `notion_page_id` de la fiche GDD ; `null` pour un nom libre. */
@@ -457,6 +455,16 @@ export function sheetEntryNames(sheet: SceneSheet): string[] {
     sheet.place?.name,
     ...sheet.linkedEntries.map((entry) => entry.name),
   ].filter((name): name is string => typeof name === 'string' && name.trim() !== '')
+}
+
+/** Noms de toutes les fiches jointes à la scène : distribution, lieu, fiches liées, recherche, gardées. */
+export function sceneFicheNames(sheet: SceneSheet): string[] {
+  const byKey = new Map<string, string>()
+  for (const name of [...sheetEntryNames(sheet), ...listFiches(joinedFiches(sheet)).map((fiche) => fiche.name)]) {
+    const key = speakerKey(name)
+    if (key && !byKey.has(key)) byKey.set(key, name)
+  }
+  return [...byKey.values()]
 }
 
 export interface SceneGeneration {

@@ -11,8 +11,8 @@ import type { SceneLotJob } from '../../../api/sceneLots'
 import { listOpenSlots, resolveScriptPath } from '../../../utils/scriptPath'
 import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { choiceKeyOf } from '../../../utils/stableChoiceId'
-import type { SceneView } from '../shell/sceneRoute'
-import { LOT_LABELS, lotOpenSlotKeys, lotPhase, lotSlotChoiceKey, type LotAnchor } from './sceneLotModel'
+import type { SceneView } from '../../../utils/sceneRoute'
+import { LOT_LABELS, lotOpenSlotKeys, lotPhase, lotSlotChoiceKey, type LotAnchor } from '../../../utils/sceneLotModel'
 
 /**
  * Script (et Jouer) : la suite qui termine la lecture. Graphe : la carte sélectionnée et sa

@@ -21,7 +21,7 @@ import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogS
 import { useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useSceneAmbiance } from '../../hooks/useSceneAmbiance'
-import { useScenePhone } from './shell/useSceneBinderLayout'
+import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { gddImageKey } from '../../api/gddImages'
 import { useGddImage, useGddImageIndex } from '../../store/gddImageStore'
 import { GddPortrait } from '../shared/GddPortrait'
@@ -41,11 +41,11 @@ import {
   findSpeakerIssues,
   removeLinkedEntry,
   sceneRefFor,
-  speakerKey,
   type MentionCategory,
   type SceneLinkedEntry,
   type SceneSheet,
 } from '../../utils/sceneSheet'
+import { speakerKey } from '../../utils/sceneDramatis'
 import { PLAYABLE_CHARACTERS, isDialogueGraphNode, isForbiddenNpc } from '../../utils/sceneDramatis'
 import { entityInitials } from '../../utils/entityInitials'
 import { formatDialogueTitle } from '../../utils/formatDialogueTitle'

@@ -8,7 +8,7 @@ import { useGraphStore } from '@/store/graphStore'
 import { useTemplateSessionStore } from '@/store/templateSessionStore'
 import * as graphAPI from '@/api/graph'
 import { markNodeDeleted } from '@/api/llmUsage'
-import { toastManager } from '@/components/shared/Toast'
+import { toastManager } from '../store/toastStore'
 
 vi.mock('@/api/graph', () => ({
   acceptNode: vi.fn(),
@@ -35,7 +35,7 @@ vi.mock('@/api/llmUsage', () => ({
   markNodeDeleted: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock('@/components/shared/Toast', () => ({
+vi.mock('@/store/toastStore', () => ({
   toastManager: { show: vi.fn() },
 }))
 

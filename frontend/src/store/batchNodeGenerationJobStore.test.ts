@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useBatchNodeGenerationJobStore } from './batchNodeGenerationJobStore'
 import * as batchApi from '../api/batchNodeGeneration'
 import type { BatchGenerateJobStatus } from '../api/batchNodeGeneration'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from './toastStore'
 
 vi.mock('../api/batchNodeGeneration', () => ({
   getBatchGenerateFromNodesJob: vi.fn(),

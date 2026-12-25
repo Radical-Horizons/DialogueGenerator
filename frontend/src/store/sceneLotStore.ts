@@ -54,7 +54,7 @@ import {
   scopeAvailable,
   type LotAnchor,
   type LotSettings,
-} from '../components/scene/lot/sceneLotModel'
+} from '../utils/sceneLotModel'
 
 const POLL_INTERVAL_MS = 800
 

@@ -14,7 +14,7 @@ import {
   type AiSlopDetectionOptionsState,
 } from '../../utils/slopDetectionSettings'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
-import { subscribeUserSettingsHydration } from '../../hooks/useUserSettingsSync'
+import { subscribeUserSettingsHydration } from '../../utils/userSettingsSync'
 import { toGraphNodePayloads, toGraphEdgePayloads } from '../../utils/graphPayload'
 
 interface GraphAiSlopPanelProps {

@@ -20,7 +20,7 @@ import {
 } from '../../../store/writeSlotStore'
 import { redesignText } from '../../../theme/redesignTokens'
 import { enterTextCard } from '../../graph/enterTextCard'
-import { writeContinuation } from '../script/scriptModel'
+import { writeContinuation } from '../../../store/writeSlot/documentWrites'
 import { WriteSlot } from './WriteSlot'
 import { TEXT_CARD_WIDTH, textCardWidth } from '../../../utils/textCardLayout'
 import { cardSlotLabel, cardSlotOffset } from './slotModel'

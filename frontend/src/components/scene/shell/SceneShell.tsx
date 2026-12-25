@@ -29,7 +29,7 @@ import { useLotAnchor } from '../lot/useSceneLot'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneBinderRail } from './SceneBinderRail'
-import { useSceneBinderLayout } from './useSceneBinderLayout'
+import { useSceneBinderLayout } from '../../../hooks/useSceneBinderLayout'
 import { useSceneFocus, useSceneFocusKeys } from './useSceneFocus'
 import { useScenePaletteCommands } from './useScenePaletteCommands'
 import { useSceneShortcuts } from './useSceneShortcuts'
@@ -59,19 +59,14 @@ import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAva
 import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
 import { sceneAskScreen } from '../../../utils/askScreens'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
-import { SCENE_BINDER_QUERY_KEY } from './sceneBinderQuery'
+import { SCENE_BINDER_QUERY_KEY } from '../../../utils/sceneBinderQuery'
 import { useBinderRefreshAfterSave } from './useBinderRefreshAfterSave'
 import { useNewScene, useNewSceneStore } from '../../../hooks/useNewScene'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
 import type { SceneResume } from '../../../utils/sceneResume'
 import { setPendingValidationFocus } from '../../../utils/pendingValidationFocus'
-import {
-  buildSceneHref,
-  isSameScene,
-  readSceneLocation,
-  sceneIdFromFilename,
-} from './sceneRoute'
+import { buildSceneHref, isSameScene, readSceneLocation, sceneIdFromFilename } from '../../../utils/sceneRoute'
 import { whenIdle } from '../../../utils/whenIdle'
 
 export { SCENE_BINDER_QUERY_KEY }

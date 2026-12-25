@@ -8,6 +8,7 @@ import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { GenerationOptionsColumns } from '../../generation/GenerationOptionsColumns'
 import { ModalFocusTrap } from '../../shared/ModalFocusTrap'
+import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useWriteSlotStore, type ReplyOptions } from '../../../store/writeSlotStore'
@@ -32,6 +33,7 @@ export function OptionsCompareDialog({
   onClose: () => void
 }) {
   const node = useGraphStore((state) => state.nodes.find((n) => n.id === nodeId))
+  const { sheet } = useSceneSheet()
   const variantJob = useVariantGeneration(nodeId)
   const budgetReached = useWriteSlotStore((state) => state.reachedBudget !== null)
   const speaker = typeof node?.data?.speaker === 'string' ? node.data.speaker : reply.source.speaker
@@ -47,9 +49,10 @@ export function OptionsCompareDialog({
             }
           : option,
         speaker,
+        sheet,
       ),
     )
-  }, [reply, node, speaker])
+  }, [reply, node, speaker, sheet])
 
   const store = useWriteSlotStore.getState()
   return createPortal(

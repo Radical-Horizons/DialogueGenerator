@@ -5,7 +5,7 @@ import { useGraphViewStore } from '../../../store/graphViewStore'
 import { useSceneStatusPopoverStore } from '../../../store/sceneStatusPopoverStore'
 import { focusIsInTextEntry } from '../../../utils/keyboardTargets'
 import { openScenePaletteUnlessSelection } from '../palette/paletteCommands'
-import { AVAILABLE_SCENE_VIEWS, type SceneView } from './sceneRoute'
+import { AVAILABLE_SCENE_VIEWS, type SceneView } from '../../../utils/sceneRoute'
 
 /** Une touche de vue ne tire que vers une vue qui existe, et jamais depuis un champ. */
 function viewShortcutEnabled(view: SceneView): boolean {

@@ -49,7 +49,7 @@ import {
   remainingCount,
   slotPath,
   type LotReviewRow,
-} from './sceneLotModel'
+} from '../../../utils/sceneLotModel'
 import { useOpenSceneLot } from './useSceneLot'
 import { registerRewriteFallback, rewriteFieldWithin } from '../rewrite/rewriteRegistry'
 import { REWRITE_LABELS } from '../rewrite/rewriteLabels'

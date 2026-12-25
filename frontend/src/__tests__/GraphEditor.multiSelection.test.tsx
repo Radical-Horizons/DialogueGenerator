@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import type { GraphState } from '../store/graphStore'
 import { useGraphStore } from '../store/graphStore'
 import { GraphEditor } from '../components/graph/GraphEditor'
-import { toastManager, UNDO_TOAST_MS } from '../components/shared/Toast'
+import { toastManager, UNDO_TOAST_MS } from '../store/toastStore'
 
 const toastMock = vi.fn()
 

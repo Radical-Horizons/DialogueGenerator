@@ -3,7 +3,7 @@
  * boucle, heure d'interruption.
  */
 import { describe, expect, it } from 'vitest'
-import type { SceneLotJob } from '../../../api/sceneLots'
+import type { SceneLotJob } from '../api/sceneLots'
 import {
   clockOf,
   interruptionReason,

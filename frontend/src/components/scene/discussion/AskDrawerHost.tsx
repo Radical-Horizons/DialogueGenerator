@@ -7,7 +7,7 @@ import { useCallback, type RefObject } from 'react'
 import { useDrawerHost } from '../../../hooks/useDrawerHost'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { useDrawerStore } from '../../../store/drawerStore'
-import { SCENE_TABLET_QUERY } from '../shell/useSceneBinderLayout'
+import { SCENE_TABLET_QUERY } from '../../../hooks/useSceneBinderLayout'
 import { DrawerErrorBoundary } from '../../shared/AppErrorBoundary'
 import { AskDrawer } from '../shell/sceneParts'
 

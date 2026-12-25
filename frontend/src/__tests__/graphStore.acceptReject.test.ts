@@ -34,7 +34,7 @@ vi.mock('@/api/llmUsage', () => ({
   markNodeDeleted: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock('@/components/shared/Toast', () => ({
+vi.mock('@/store/toastStore', () => ({
   toastManager: { show: vi.fn() },
 }))
 
@@ -117,7 +117,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
 
       const node = useGraphStore.getState().nodes.find((n) => n.id === 'node-1')
       expect(node?.data.status).toBe('pending')
-      const { toastManager } = await import('@/components/shared/Toast')
+      const { toastManager } = await import('@/store/toastStore')
       expect(toastManager.show).toHaveBeenCalledWith(
         'Impossible de sauvegarder l\u2019acceptation. Réessayez.',
         'error',

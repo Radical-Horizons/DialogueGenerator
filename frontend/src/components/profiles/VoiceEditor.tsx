@@ -15,7 +15,7 @@ import {
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import { getErrorMessage } from '../../types/errors'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
-import type { SettingsSaveState } from '../settings/settingsModel'
+import type { SettingsSaveState } from '../../utils/settingsModel'
 import { settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
 import {
   redesignAccent,

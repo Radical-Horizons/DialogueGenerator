@@ -36,7 +36,7 @@ import {
 } from '../review/reviewNotes'
 import { shortestScriptPaths } from '../../../utils/scriptPath'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'
-import type { SceneView } from './sceneRoute'
+import type { SceneView } from '../../../utils/sceneRoute'
 import { SCENE_HEALTH_EMPTY_TEXT, exportCheckLine, sceneHealthSummary } from './sceneHealth'
 import { ShrinkableLabel, StatusBarPopover, StatusPopoverHeader } from './StatusBarPopover'
 import { popoverLinkStyle, statusColors } from './statusBarStyles'

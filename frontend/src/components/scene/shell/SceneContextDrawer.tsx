@@ -38,11 +38,11 @@ import {
   CONTEXT_DRAWER_ID,
   drawerLinkStyle,
   drawerSelectStyle,
-  formatEuros,
   formatTokens,
   formatTotalTokens,
   monoCaps,
 } from './contextDrawerStyles'
+import { formatEuros } from '../../../utils/formatCurrency'
 
 export interface SceneContextDrawerProps {
   onClose: () => void

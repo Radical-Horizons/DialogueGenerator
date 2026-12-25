@@ -17,10 +17,10 @@ import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { profilesHref } from '../../profiles/profilesModel'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
 import { DISCUSSION_LABELS } from '../discussion/discussionLabels'
-import { LOT_LABELS } from '../lot/sceneLotModel'
+import { LOT_LABELS } from '../../../utils/sceneLotModel'
 import { useLotPendingCount, useOpenSceneLot } from '../lot/useSceneLot'
 import { VERSIONS_LABELS } from '../versions/versionsLabels'
-import type { SceneView } from './sceneRoute'
+import type { SceneView } from '../../../utils/sceneRoute'
 
 /**
  * Réplique de « Pourquoi cette réplique ? » dans la palette : la carte sélectionnée, sinon la

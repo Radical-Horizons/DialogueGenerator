@@ -14,7 +14,7 @@ import { readScriptPath, useScriptPathStore } from '../../../store/scriptPathSto
 import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { resolveScriptPath, shortestScriptPaths } from '../../../utils/scriptPath'
 import { parseTestNodeId } from '../../../utils/testNodeSync'
-import { AVAILABLE_SCENE_VIEWS, readSceneLocation, type SceneView } from './sceneRoute'
+import { AVAILABLE_SCENE_VIEWS, readSceneLocation, type SceneView } from '../../../utils/sceneRoute'
 
 /**
  * Script → Graphe : la dernière réplique du chemin lu est sélectionnée et centrée. Graphe →

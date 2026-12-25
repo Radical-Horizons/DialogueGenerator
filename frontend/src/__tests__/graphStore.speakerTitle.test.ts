@@ -3,7 +3,7 @@
  * nœud sans reprojeter le document ; le résultat doit être celui d'une reprojection.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { commitNodeText } from '../components/scene/nodeTextField'
+import { commitNodeText } from '../store/utils/nodeTextField'
 import { useGraphStore } from '../store/graphStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { normalizeTestBars } from '../utils/graphNormalizers'

@@ -18,7 +18,7 @@ import {
 } from '../../theme/redesignTokens'
 import type { GddFicheDetail, GddFicheSummary } from '../../types/gddFiches'
 import { GddEntityHistoryViewer } from '../context/GddEntityHistoryViewer'
-import { buildSceneHref } from '../scene/shell/sceneRoute'
+import { buildSceneHref } from '../../utils/sceneRoute'
 import {
   formatNotionDate,
   formatSyncedAt,

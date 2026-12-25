@@ -97,10 +97,10 @@ describe('GraphCanvas virtualization (Story 2.1)', () => {
     expect(capturedReactFlowProps.onlyRenderVisibleElements).toBe(true)
   })
 
-  it('registers one component per drawn node type : dialogueNode, endNode (AC #2)', () => {
+  it('registers one component per drawn node type : dialogueNode, endNode, unreachedFrame (AC #2)', () => {
     renderGraphCanvas()
     const { nodeTypes } = capturedReactFlowProps
-    expect(Object.keys(nodeTypes ?? {}).sort()).toEqual(['dialogueNode', 'endNode'])
+    expect(Object.keys(nodeTypes ?? {}).sort()).toEqual(['dialogueNode', 'endNode', 'unreachedFrame'])
   })
 
   it(

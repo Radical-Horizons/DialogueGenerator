@@ -131,3 +131,8 @@ export function formatDurationMs(ms: number | null | undefined, fractionDigits =
     maximumFractionDigits: fractionDigits,
   }).format(ms / 1000)
 }
+
+/** Montant à deux décimales, sans symbole : « 0,18 ». */
+export function formatEuros(value: number): string {
+  return value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}

@@ -45,6 +45,7 @@ import {
   withAntiDropClause,
 } from '../../utils/contextDroppingOverlay'
 import type { ContextDroppingRules } from '../../types/graph'
+import { toastManager } from '../toastStore'
 
 function schedulePostGenerateContextDropDetect(
   nodes: GraphState['nodes'],
@@ -167,8 +168,7 @@ function staleResultMessage(action: string, origin: DialogueOrigin): string {
   return `Vous avez changé de dialogue : ${action} demandée dans « ${origin.label} » n’a pas été appliquée.`
 }
 
-async function showToast(message: string, type: 'warning' | 'error'): Promise<void> {
-  const { toastManager } = await import('../../components/shared/Toast')
+function showToast(message: string, type: 'warning' | 'error'): void {
   toastManager.show(message, type, 8000)
 }
 
@@ -734,7 +734,6 @@ export const createGenerationSlice: StateCreator<
       }
 
       if (response.warnings?.length) {
-        const { toastManager } = await import('../../components/shared/Toast')
         toastManager.show(response.warnings.join('\n'), 'warning', 8000)
       }
 
@@ -777,7 +776,7 @@ export const createGenerationSlice: StateCreator<
       const dialogueId = get().dialogueMetadata.filename || 'current'
       await graphAPI.acceptNode(dialogueId, nodeId)
       if (!isOriginStillOpen(origin, get())) {
-        await showToast(
+        showToast(
           `Vous avez changé de dialogue pendant l’acceptation : vérifiez le nœud ${nodeId} dans « ${origin.label} ».`,
           'warning',
         )
@@ -787,7 +786,7 @@ export const createGenerationSlice: StateCreator<
       if (isOriginStillOpen(origin, get())) get().markDirty()
     } catch (err) {
       if (!isOriginStillOpen(origin, get())) {
-        await showToast(
+        showToast(
           `L’acceptation du nœud ${nodeId} dans « ${origin.label} » n’a pas pu être enregistrée.`,
           'error',
         )
@@ -812,7 +811,6 @@ export const createGenerationSlice: StateCreator<
           ...(synced && { document: synced.document, layout: synced.layout }),
         }
       })
-      const { toastManager } = await import('../../components/shared/Toast')
       toastManager.show(
         'Impossible de sauvegarder l\u2019acceptation. Réessayez.',
         'error',
@@ -832,7 +830,7 @@ export const createGenerationSlice: StateCreator<
     try {
       await graphAPI.rejectNode(dialogueId, nodeId)
       if (!isOriginStillOpen(origin, get())) {
-        await showToast(
+        showToast(
           `Vous avez changé de dialogue : le rejet n’a pas été appliqué, le nœud ${nodeId} est toujours dans « ${origin.label} ».`,
           'warning',
         )
@@ -844,7 +842,6 @@ export const createGenerationSlice: StateCreator<
       })
     } catch (err) {
       console.error('Erreur lors du rejet du nœud:', err)
-      const { toastManager } = await import('../../components/shared/Toast')
       toastManager.show(
         isOriginStillOpen(origin, get())
           ? 'Impossible de rejeter le nœud. Réessayez.'
@@ -860,12 +857,10 @@ export const createGenerationSlice: StateCreator<
       get().deleteNode(nodeId)
       await get().saveDialogue()
 
-      const { toastManager } = await import('../../components/shared/Toast')
       toastManager.show('Nœud rejeté', 'info', 3000)
       if (isOriginStillOpen(origin, get())) get().markDirty()
     } catch (err) {
       console.error('Erreur après rejet (sauvegarde):', err)
-      const { toastManager } = await import('../../components/shared/Toast')
       toastManager.show(
         'Nœud retiré du graphe mais la sauvegarde a échoué. Réessayez de sauvegarder.',
         'error',

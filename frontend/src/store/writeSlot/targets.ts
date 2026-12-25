@@ -9,7 +9,7 @@ import { choiceHasNonemptyTest, isIntendedEnd, isOpenTarget } from '../../utils/
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import { choiceKeyOf, stableChoiceId } from '../../utils/stableChoiceId'
 import { estimateTextCardHeight, textCardChildPosition, textCardsDirection } from '../../utils/textCardLayout'
-import type { WriteTarget } from '../../components/scene/script/scriptModel'
+import type { WriteTarget } from './documentWrites'
 import { OPENING_NODE_ID, type ScriptOutcome } from '../../utils/scriptPath'
 import type { ReplyContent, ReplySource, WriteSlotTarget } from './model'
 

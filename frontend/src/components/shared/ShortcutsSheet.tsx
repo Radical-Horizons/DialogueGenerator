@@ -6,7 +6,7 @@
 import { useId, useMemo, useState } from 'react'
 import { getAllShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { redesignAccent, redesignControl, redesignFont, redesignRadius, redesignText } from '../../theme/redesignTokens'
-import { collectHelpShortcuts, formatShortcutLabel, groupHelpShortcuts } from './generalShortcuts'
+import { collectHelpShortcuts, formatShortcutLabel, groupHelpShortcuts } from '../../utils/generalShortcuts'
 
 interface Props {
   autoFocus?: boolean

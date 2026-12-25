@@ -10,9 +10,9 @@ import type {
   SceneLotScopeCounts,
   SceneLotSlotResult,
   SceneSlotPayload,
-} from '../../../api/sceneLots'
-import { formatEuros } from '../shell/contextDrawerStyles'
-import { groupThousands, pad2, SCRIPT_OUTCOME_LABELS, type ScriptOutcome } from '../../../utils/scriptPath'
+} from '../api/sceneLots'
+import { formatEuros } from './formatCurrency'
+import { groupThousands, pad2, SCRIPT_OUTCOME_LABELS, type ScriptOutcome } from './scriptPath'
 
 /** Cible des `aria-controls` de la barre d'état et du Fil. */
 export const LOT_DRAWER_ID = 'lot'

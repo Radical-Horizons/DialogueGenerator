@@ -19,7 +19,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
-import { validateQuota, type SettingsSaveState } from './settingsModel'
+import { validateQuota, type SettingsSaveState } from '../../utils/settingsModel'
 
 export const BUDGET_SAVE_DELAY_MS = 800
 

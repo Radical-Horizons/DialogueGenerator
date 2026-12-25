@@ -6,6 +6,7 @@
  * Les jugements qualitatifs de la maquette (« ton demandé : tenu », « mensonge
  * possible : oui ») demanderaient un second appel LLM : ils ne sont pas inventés ici.
  */
+import { speakerKey } from './sceneDramatis'
 
 /** Fourchette de longueur visée pour un premier nœud, en mots (repère de la maquette). */
 export const OPTION_LENGTH_TARGET = { min: 40, max: 90 } as const
@@ -98,11 +99,16 @@ function choiceTag(choice: UnityChoiceLike): { tag: string | null; emphasised: b
   return { tag: null, emphasised: false }
 }
 
+/** Mots du texte, encadrés d'espaces : « Mer » n'est pas dans « Merci ». */
+function wordsOf(text: string): string {
+  return ` ${speakerKey(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')} `
+}
+
 /**
  * Calcule le diagnostic d'une option.
  *
  * @param jsonContent JSON Unity renvoyé par la génération.
- * @param sentEntityNames Noms des fiches GDD envoyées au modèle (toutes catégories).
+ * @param sentEntityNames Noms des fiches jointes à la scène (toutes catégories).
  */
 export function computeOptionDiagnostics(
   jsonContent: string | null | undefined,
@@ -144,11 +150,9 @@ export function computeOptionDiagnostics(
     )
   )
 
-  // Fiche « citée » = son nom apparaît dans le texte généré (réplique + choix).
-  const haystack = [rawLine, ...choices.map((c) => c.text)].join(' ').toLowerCase()
-  const citedEntities = sentEntityNames.filter(
-    (name) => name.trim().length > 2 && haystack.includes(name.toLowerCase())
-  )
+  // Fiche « citée » = son nom entier apparaît dans le texte généré (réplique + choix).
+  const words = wordsOf([rawLine, ...choices.map((c) => c.text)].join(' '))
+  const citedEntities = sentEntityNames.filter((name) => wordsOf(name) !== '  ' && words.includes(wordsOf(name)))
 
   const wordCount = countWords(spoken)
 

@@ -14,6 +14,8 @@ import {
   type WriteSlotGeneration,
 } from '../../../store/writeSlotStore'
 import { computeOptionDiagnostics, type OptionDiagnostics } from '../../../utils/generationOptionDiagnostics'
+import { speakerKey } from '../../../utils/sceneDramatis'
+import { sceneFicheNames, type SceneSheet } from '../../../utils/sceneSheet'
 
 export const OPTIONS_LEGEND = 'TEXTE GÉNÉRÉ — S’ÉCLAIRCIT DÈS LA PREMIÈRE RETOUCHE'
 export const MAX_OPTIONS_REASON = `${MAX_REPLY_OPTIONS} OPTIONS AU PLUS — RÉESSAYER REMPLACE L’OPTION AFFICHÉE`
@@ -38,7 +40,15 @@ export function variantBlockedReason(
   return null
 }
 
-export function optionDiagnosticsOf(content: Omit<ReplyContent, 'title'>, speaker: string): OptionDiagnostics {
-  return computeOptionDiagnostics(JSON.stringify([{ speaker, line: content.line, choices: content.choices }]))
+/** Diagnostic d'une option ; le locuteur n'est pas une fiche à citer : c'est lui qui parle. */
+export function optionDiagnosticsOf(
+  content: Pick<ReplyContent, 'line' | 'choices'>,
+  speaker: string,
+  sheet: SceneSheet,
+): OptionDiagnostics {
+  return computeOptionDiagnostics(
+    JSON.stringify([{ speaker, line: content.line, choices: content.choices }]),
+    sceneFicheNames(sheet).filter((name) => speakerKey(name) !== speakerKey(speaker)),
+  )
 }
 

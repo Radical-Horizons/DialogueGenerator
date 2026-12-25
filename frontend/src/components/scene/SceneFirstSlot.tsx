@@ -11,9 +11,9 @@ import { useGraphViewStore } from '../../store/graphViewStore'
 import { useWriteSlotStore } from '../../store/writeSlotStore'
 import { isDialogueGraphNode } from '../../utils/sceneDramatis'
 import { redesignSpacing, redesignSurface, redesignText } from '../../theme/redesignTokens'
-import { writeOpening } from './script/scriptModel'
+import { writeOpening } from '../../store/writeSlot/documentWrites'
 import { WriteSlot } from './slot/WriteSlot'
-import { useScenePhone } from './shell/useSceneBinderLayout'
+import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 
 /** « d’Uresaïr », « de Vethraak », « du PJ » quand il n'est pas précisé. */
 function ofPlayer(name: string | undefined): string {

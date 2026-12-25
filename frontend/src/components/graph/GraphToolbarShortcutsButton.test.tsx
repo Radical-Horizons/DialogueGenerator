@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, renderHook, screen } from '@testing-library/react'
 import { GraphToolbarShortcutsButton } from './GraphToolbarShortcutsButton'
-import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
+import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
 import { useGraphToolbar } from '../../hooks/useGraphToolbar'
 import { formatShortcut, getAllShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useGraphStore } from '../../store/graphStore'

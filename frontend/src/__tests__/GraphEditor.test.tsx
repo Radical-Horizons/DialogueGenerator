@@ -17,7 +17,7 @@ import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from '../store/toastStore'
 import { mockViewportWidth } from '../test/mockViewportWidth'
 
 vi.mock('../components/context/ContextRulesEditor', () => ({

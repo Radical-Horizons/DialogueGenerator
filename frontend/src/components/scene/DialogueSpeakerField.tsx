@@ -8,7 +8,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice'
 import { matchingSpeakers, sceneCastNames } from '../../utils/speakerSuggestions'
 import { InSituLineField } from './InSituLineField'
-import { commitNodeText, readNodeText } from './nodeTextField'
+import { commitNodeText, readNodeText } from '../../store/utils/nodeTextField'
 
 const openSceneCast = () => {
   const cast = sceneCastNames(effectiveSceneSheet(useGraphStore.getState()))

@@ -19,9 +19,9 @@ import { cancelGenerateNodeJob, createGenerateNodeJob } from '../../../api/graph
 import { estimateCost } from '../../../api/graph'
 import { postOptionKept } from '../../../api/llmUsage'
 import { ScriptView, type ScriptViewProps } from './ScriptView'
-import { toastManager } from '../../shared/Toast'
+import { toastManager } from '../../../store/toastStore'
 import { SceneToastRegion } from '../shell/SceneToastRegion'
-import type { SceneTier } from '../shell/useSceneBinderLayout'
+import type { SceneTier } from '../../../hooks/useSceneBinderLayout'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
@@ -1535,6 +1535,27 @@ describe('ScriptView — options sur place (story 20.11 lot C)', () => {
     fireEvent.click(within(article).getByRole('button', { name: 'Option précédente' }))
     expect(within(generated()).getByTestId('reply-options-counter')).toHaveTextContent('OPTION 1 SUR 2')
     expect(lineOf()).toBe('Je reste ici.')
+  })
+
+  it('côte à côte : dit quelles fiches de la scène chaque option cite, sans compter le locuteur', async () => {
+    await twoOptions()
+    const { speaker } = useGraphStore.getState().nodes.find((node) => node.id === 'node-gen')?.data ?? {}
+    act(() =>
+      useGraphStore.setState({
+        scene: {
+          npcs: [{ name: speaker as string, entryId: null }],
+          pc: null,
+          place: { name: 'La Forge', entryId: null },
+          linkedEntries: [],
+          brief: '',
+        },
+      }),
+    )
+    act(() => useGraphStore.getState().updateNode('node-gen', { data: { line: 'Je pars de la forge.' } }))
+    fireEvent.click(within(generated()).getByTestId('reply-options-compare'))
+    const dialog = screen.getByTestId('reply-options-compare-dialog')
+    expect(within(dialog).getAllByText('La Forge')).toHaveLength(1)
+    expect(within(dialog).getAllByText('1 ENVOYÉE SANS USAGE')).toHaveLength(1)
   })
 
   it('ÉCHAP hors champ replie sans rejeter ; ↵ rouvre ; ↵ garde l’option affichée', async () => {

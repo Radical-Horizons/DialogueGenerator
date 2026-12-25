@@ -1,7 +1,8 @@
 /**
  * Composants partagés réutilisables.
  */
-export { ToastContainer, useToast, type UseToastFn } from './Toast'
+export { useToast } from '../../hooks/useToast'
+export { ToastContainer } from './Toast'
 export { Badge } from './Badge'
 export { ConfirmDialog } from './ConfirmDialog'
 

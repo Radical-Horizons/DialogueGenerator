@@ -10,7 +10,7 @@ import * as documentsAPI from '../../../api/documents'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { NEW_SCENE_FORBIDDEN, NEW_SCENE_SAVE_FAILED, useNewSceneStore } from '../../../hooks/useNewScene'
-import { toastManager } from '../../shared/Toast'
+import { toastManager } from '../../../store/toastStore'
 import { NewSceneShortcut } from './NewSceneShortcut'
 
 vi.mock('../../../api/documents', () => ({ putDocument: vi.fn() }))

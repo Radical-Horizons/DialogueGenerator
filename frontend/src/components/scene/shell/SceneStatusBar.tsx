@@ -40,7 +40,7 @@ import { formatContextFiches, formatTokensPerReply, statusBarButtonStyle, status
 import { CONTEXT_DRAWER_ID } from './contextDrawerStyles'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 import { redesignSurface } from '../../../theme/redesignTokens'
-import type { SceneView } from './sceneRoute'
+import type { SceneView } from '../../../utils/sceneRoute'
 import { SceneLotStatus } from '../lot/SceneLotStatus'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useSceneStatusPopoverStore, type SceneStatusPopover } from '../../../store/sceneStatusPopoverStore'

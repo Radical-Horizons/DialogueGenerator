@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { AuthorProfile } from '../../api/authorProfiles'
-import type { SettingsSaveState } from '../settings/settingsModel'
+import type { SettingsSaveState } from '../../utils/settingsModel'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
 
 vi.mock('../../api/authorProfiles', () => ({
