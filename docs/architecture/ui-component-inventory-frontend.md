@@ -86,8 +86,8 @@ Components are organized by feature domain in `frontend/src/components/`.
 
 ### Usage Tracking (`usage/`)
 - **UsageDashboard.tsx**: Usage statistics dashboard
-- **UsageStatsCard.tsx**: Usage statistics card
-- **UsageStatsModal.tsx**: Detailed usage modal
+- **UsageSummary.tsx**: Budget row, period figures and month chart
+- **UsageDurationTables.tsx**: Durations by action type and by model
 - **UsageHistoryTable.tsx**: Usage history table
 
 ## Component Patterns

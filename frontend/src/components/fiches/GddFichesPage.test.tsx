@@ -306,11 +306,11 @@ describe('GddFichesPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/reglages?section=modeles')
   })
 
-  it('invité : pas de Réglages dans la colonne, CTRL+, ne fait rien', async () => {
+  it('invité : ni Usage et coûts ni Réglages dans la colonne, CTRL+, ne fait rien', async () => {
     setRole('guest')
     renderPage()
     const nav = await screen.findByRole('navigation', { name: 'Autour des scènes' })
-    expect(within(nav).queryByRole('link', { name: /Réglages/ })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: /Réglages|Usage/ })).toBeNull()
     fireEvent.keyDown(window, { key: ',', ctrlKey: true })
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/fiches/)
   })
@@ -431,14 +431,14 @@ describe('GddFichesPage', () => {
     useGraphStore.getState().resetGraph()
   })
 
-  it('invité : la palette ne propose pas « Nouvelle scène »', async () => {
+  it('invité : la palette ne propose ni « Nouvelle scène » ni « Usage et coûts »', async () => {
     setRole('guest')
     renderPage()
     await screen.findByText('FICHES DU GDD — 4')
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
 
     const commands = within(screen.getByRole('group', { name: 'COMMANDES' }))
-    expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual(["Profils d'auteur", 'Usage et coûts'])
+    expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual(["Profils d'auteur"])
   })
 })
 

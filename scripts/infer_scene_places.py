@@ -88,10 +88,10 @@ def build_guesser(model: str) -> tuple[PlaceGuesser, Any]:
 
 def generation_prompts(document_id: str) -> list[Optional[str]]:
     """Prompts des appels LLM annotés de ce dialogue (vide si le registre est absent)."""
-    from constants import FilePaths
+    from constants import resolve_llm_usage_dir
     from services.repositories.llm_usage_repository import FileLLMUsageRepository
 
-    storage = REPO_ROOT / FilePaths.LLM_USAGE_DIR
+    storage = resolve_llm_usage_dir()
     if not storage.is_dir():
         return []
     return [record.prompt for record in FileLLMUsageRepository(str(storage)).get_by_dialogue_id(document_id)]

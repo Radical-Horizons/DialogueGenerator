@@ -495,17 +495,22 @@ export function GraphEditor({
         </div>
       ),
     },
-    {
-      id: 'cost',
-      label: 'Coût',
-      content: activeDialogueFilename ? (
-        <DialogueCostModal filename={activeDialogueFilename} variant="inspector" />
-      ) : (
-        <GraphInspectorEmpty>
-          Ouvre un dialogue pour voir son coût de génération.
-        </GraphInspectorEmpty>
-      ),
-    },
+    // Les coûts ne se lisent pas en invité (403).
+    ...(isGuest
+      ? []
+      : [
+          {
+            id: 'cost' as const,
+            label: 'Coût',
+            content: activeDialogueFilename ? (
+              <DialogueCostModal filename={activeDialogueFilename} variant="inspector" />
+            ) : (
+              <GraphInspectorEmpty>
+                Ouvre un dialogue pour voir son coût de génération.
+              </GraphInspectorEmpty>
+            ),
+          },
+        ]),
   ]
 
   const inspectorFooter = selectedGraphNode ? (
@@ -760,7 +765,7 @@ export function GraphEditor({
               isOpen={!inspectorShown && showSchemaValidationPanel}
               {...schemaValidationPanelProps}
             />
-            {!inspectorShown && showCostBreakdown && activeDialogueFilename && (
+            {!inspectorShown && showCostBreakdown && !isGuest && activeDialogueFilename && (
               <DialogueCostModal
                 filename={activeDialogueFilename}
                 onClose={() => setShowCostBreakdown(false)}

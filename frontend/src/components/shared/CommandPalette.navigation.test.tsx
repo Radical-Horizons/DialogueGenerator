@@ -5,6 +5,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { useAuthStore } from '../../store/authStore'
 import { CommandPalette } from './CommandPalette'
 
 vi.mock('../../api/context', () => ({
@@ -68,6 +69,19 @@ describe('CommandPalette — scènes (20.26 lot C)', () => {
     renderPalette()
     fireEvent.click(await screen.findByText('Rencontre avec Korga'))
     expect(screen.getByTestId('location')).toHaveTextContent('/scene?scene=korga&vue=graphe')
+  })
+
+  // Story 13.1 : l'usage et les coûts sont réservés aux comptes.
+  it('invité : pas d’entrée vers l’usage et les coûts', async () => {
+    const account = useAuthStore.getState().user
+    try {
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+      renderPalette()
+      await screen.findByText('Aller aux scènes')
+      expect(screen.queryByText('Aller aux Statistiques')).toBeNull()
+    } finally {
+      useAuthStore.setState({ user: account })
+    }
   })
 
   // Story 20.11 lot D : `/` mène à la scène, on n'y génère plus.

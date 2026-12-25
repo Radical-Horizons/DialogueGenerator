@@ -60,7 +60,7 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
     }
 )
 
-#: Lectures fermées à un invité : prompts et réponses complets, journaux, chemins du serveur,
+#: Lectures fermées à un invité : usage, coûts et budget, prompts et réponses complets, journaux, chemins du serveur,
 #: configuration de la synchro Notion, archives des scènes.
 GUEST_DENIED_READS: Final[frozenset[str]] = frozenset(
     {
@@ -69,10 +69,14 @@ GUEST_DENIED_READS: Final[frozenset[str]] = frozenset(
         "/api/v1/logs/files",
         f"{_USAGE}/history",
         f"{_USAGE}/statistics",
+        f"{_USAGE}/dialogue/{{dialogue_id}}/costs",
+        f"{_USAGE}/dialogues/costs",
         f"{_USAGE}/dialogue/{{dialogue_id}}/generation-logs",
         f"{_USAGE}/dialogue/{{dialogue_id}}/nodes/{{node_id}}/context-relevance",
         f"{_USAGE}/dialogue/{{dialogue_id}}/nodes/{{node_id}}/context-usage",
         f"{_USAGE}/dialogue/{{dialogue_id}}/context-relevance-history",
+        "/api/v1/costs/budget",
+        "/api/v1/costs/usage",
         "/api/v1/exports/logs",
         f"{_GRAPH}/prompt",
         f"{_NOTION}/config",

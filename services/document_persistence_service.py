@@ -566,24 +566,50 @@ class DocumentPersistenceService:
                 current_user,
                 path,
             )
-            if not path.exists():
-                raise DialogueNotFoundError(document_id)
-            raw = json.loads(path.read_text(encoding="utf-8"))
-            was_legacy_list = isinstance(raw, list)
-            document = (
-                {"schemaVersion": "1.1.0", "nodes": raw}
-                if was_legacy_list
-                else raw
+            return self._read_document_unlocked(base_dir, document_id, capabilities)
+
+    def read_document_for_titles(
+        self,
+        base_dir: Path,
+        document_id: str,
+        current_user: Mapping[str, object],
+    ) -> PersistedDocument:
+        """Lit le document même sans droit de lecture, ``capabilities`` disant s'il existe.
+
+        L'appelant ne montre que des titres quand ``capabilities.can_read`` est faux.
+        """
+        with self._lock:
+            path = base_dir / f"{document_id}.json"
+            return self._read_document_unlocked(
+                base_dir, document_id, self.capabilities(document_id, current_user, path)
             )
-            if not isinstance(document, dict):
-                raise ValueError("Le document persisté doit être un objet ou une liste")
-            return PersistedDocument(
-                document=without_scene(document),
-                revision=self._read_revision(base_dir / f"{document_id}.meta"),
-                was_legacy_list=was_legacy_list,
-                capabilities=capabilities,
-                scene=self._read_scene(scene_sheet_path(base_dir, document_id)),
-            )
+
+    def _read_document_unlocked(
+        self,
+        base_dir: Path,
+        document_id: str,
+        capabilities: DialogueCapabilities,
+    ) -> PersistedDocument:
+        """Lit le document et ses compagnons, sans verrou ni contrôle d'accès."""
+        path = base_dir / f"{document_id}.json"
+        if not path.exists():
+            raise DialogueNotFoundError(document_id)
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        was_legacy_list = isinstance(raw, list)
+        document = (
+            {"schemaVersion": "1.1.0", "nodes": raw}
+            if was_legacy_list
+            else raw
+        )
+        if not isinstance(document, dict):
+            raise ValueError("Le document persisté doit être un objet ou une liste")
+        return PersistedDocument(
+            document=without_scene(document),
+            revision=self._read_revision(base_dir / f"{document_id}.meta"),
+            was_legacy_list=was_legacy_list,
+            capabilities=capabilities,
+            scene=self._read_scene(scene_sheet_path(base_dir, document_id)),
+        )
 
     def write_document(
         self,
@@ -1027,6 +1053,24 @@ class DocumentPersistenceService:
                 raise DialogueNotFoundError(document_id)
             self.require_access(document_id, current_user, document_path)
             return self._read_edit_journal_unlocked(journal_base_dir, document_id)
+
+    def read_option_calls(
+        self,
+        journal_base_dir: Path,
+        document_id: str,
+    ) -> dict[str, str]:
+        """``call_id → réplique`` des options du journal, sans contrôle d'accès : aucun texte n'en sort."""
+        with self._lock:
+            entries = self._read_edit_journal_unlocked(journal_base_dir, document_id).journal.get("entries")
+        calls: dict[str, str] = {}
+        for node_id, entry in entries.items() if isinstance(entries, Mapping) else ():
+            variants = entry.get("variants") if isinstance(entry, Mapping) else None
+            options = variants.get("options") if isinstance(variants, Mapping) else None
+            for option in options if isinstance(options, list) else ():
+                call_id = option.get("callId") if isinstance(option, Mapping) else None
+                if isinstance(call_id, str):
+                    calls[call_id] = str(node_id)
+        return calls
 
     def _read_edit_journal_unlocked(
         self,

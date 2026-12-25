@@ -31,6 +31,10 @@ _PYTEST_PART = os.environ.get("PYTEST_PART", "")
 os.environ["LOG_DIR"] = str(
     Path(tempfile.gettempdir()) / "dialoguegenerator-pytest" / f"logs{_PYTEST_PART and '-' + _PYTEST_PART}"
 )
+# Même raison pour le suivi d'usage : un test qui ne surcharge pas le service n'écrit pas dans `data/llm_usage`.
+os.environ["LLM_USAGE_DIR"] = str(
+    Path(tempfile.gettempdir()) / "dialoguegenerator-pytest" / f"llm-usage{_PYTEST_PART and '-' + _PYTEST_PART}"
+)
 
 # Clés des services facturés ou distants. Sur un poste de dev elles vivent souvent dans
 # l'environnement utilisateur Windows : pytest en hérite, et le garde `load_dotenv` de

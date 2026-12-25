@@ -12,6 +12,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactFlowInstance } from 'reactflow'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useUiLayoutStore } from '../store/uiLayoutStore'
@@ -28,6 +29,7 @@ vi.mock('../api/graph', () => ({
 
 describe('GraphEditorHeader — menus sur bureau', () => {
   beforeEach(() => {
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'camille', role: 'writer', is_active: true } })
     useGraphStore.getState().resetGraph()
     useUiLayoutStore.setState({ inspectorTab: 'node' })
   })

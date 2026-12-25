@@ -19,7 +19,7 @@ from core.llm.tracking_format import (
     TRACKED_PROMPT_INPUT_MARKER,
     format_tracked_prompt,
 )
-from core.llm.usage_recording import record_off_loop
+from core.llm.usage_recording import CALL_CANCELLED_MESSAGE, record_off_loop
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
 from core.llm.openai.prompt_cache import build_user_message
 from core.llm.openai.response_parser import OpenAIResponseParser
@@ -220,6 +220,9 @@ class OpenAIClient(ILLMClient):
                         error_msg = f"Erreur: Réponse vide ou inattendue pour la variante {i+1}"
                     generated_results.append(error_msg)
                     
+            except asyncio.CancelledError:
+                error_message = CALL_CANCELLED_MESSAGE
+                raise
             except LLMProviderError as e:
                 error_message = e.provider_detail
                 if e.timed_out:
@@ -469,6 +472,9 @@ class OpenAIClient(ILLMClient):
                     logger.error(f"Yielding erreur: {error_str}")
                     yield error_str
                     
+            except asyncio.CancelledError:
+                error_message = CALL_CANCELLED_MESSAGE
+                raise
             except LLMProviderError as e:
                 error_message = e.provider_detail
                 # Sans réponse finale, personne d'autre ne compte ce que le modèle a déjà facturé :

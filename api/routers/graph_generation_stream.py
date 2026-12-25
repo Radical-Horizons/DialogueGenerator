@@ -44,7 +44,7 @@ from api.middleware.billable_user_context import (
     push_billable_user_id,
     reset_billable_user_id,
 )
-from api.routers.graph_generation import execute_generate_node
+from api.routers.graph_generation import execute_generate_node, generation_action
 from api.routers.graph_router_helpers import require_generation_rights
 from api.schemas.generation_jobs import GenerationJobResponse
 from api.schemas.graph import (
@@ -90,6 +90,7 @@ from services.graph_node_orchestrator import GraphNodeOrchestrator, targets_test
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.llm_cost_estimation import as_float
 from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
 
@@ -108,6 +109,7 @@ MULTI_CALL_TESTED_CHOICE = (
     "(target_outcome) ou passez par generate-node."
 )
 INTERRUPTED_MESSAGE = "Génération interrompue par l'auteur"
+SERVER_STOPPED_MESSAGE = "Génération interrompue par l'arrêt du serveur"
 
 
 def _targets_tested_choice(request_data: GenerateNodeRequest) -> bool:
@@ -283,17 +285,19 @@ async def run_graph_generation_job(
         )
         manager.update_status(job_id, "completed", result=result)
     except asyncio.CancelledError:
+        by_author = manager.is_cancelled(job_id)
         record_interrupted_usage(
             sink,
             usage_service,
             request_id=job_id,
             endpoint=USAGE_ENDPOINT,
-            error_message=INTERRUPTED_MESSAGE,
+            error_message=INTERRUPTED_MESSAGE if by_author else SERVER_STOPPED_MESSAGE,
+            interrupted=by_author,
         )
-        if not manager.is_cancelled(job_id):
-            # Arrêt du serveur : le journal se clôt comme une interruption.
+        if not by_author:
+            # Le journal se clôt comme une interruption.
             manager.append_event(job_id, _cancelled_payload(sink))
-            manager.update_status(job_id, "cancelled", error=INTERRUPTED_MESSAGE)
+            manager.update_status(job_id, "cancelled", error=SERVER_STOPPED_MESSAGE)
         raise
     except Exception as exc:  # noqa: BLE001 - toute erreur devient un événement du flux
         message, code = describe_generation_error(exc)
@@ -382,20 +386,22 @@ async def create_generate_node_job(
     job_id = manager.create_job(request_data.model_dump(mode="json"), owner_username=owner)
     # Lancé tout de suite : le budget vient d'être contrôlé, pas à l'ouverture du flux.
     await manager.try_claim_stream_job(job_id)
-    task = asyncio.create_task(
-        run_graph_generation_job(
-            job_id,
-            request_data=request_data,
-            current_user=current_user,
-            billable_user_id=get_billable_user_id(),
-            config_service=config_service,
-            orchestrator=orchestrator,
-            usage_service=usage_service,
-            context_builder=context_builder,
-            persistence_service=persistence_service,
-            pricing_service=pricing_service,
+    # La tâche copie le contexte à sa création : le type couvre aussi la ligne d'un arrêt.
+    with usage_action(generation_action(request_data)):
+        task = asyncio.create_task(
+            run_graph_generation_job(
+                job_id,
+                request_data=request_data,
+                current_user=current_user,
+                billable_user_id=get_billable_user_id(),
+                config_service=config_service,
+                orchestrator=orchestrator,
+                usage_service=usage_service,
+                context_builder=context_builder,
+                persistence_service=persistence_service,
+                pricing_service=pricing_service,
+            )
         )
-    )
     manager.register_task(job_id, task)
 
     sse_token = create_sse_job_token(job_id=job_id, username=owner, auth_service=auth_service)

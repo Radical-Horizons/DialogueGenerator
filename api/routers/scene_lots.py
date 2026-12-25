@@ -88,6 +88,7 @@ from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory, MemoizedPromptContextFactory
 from services.llm_cost_estimation import as_float, usd_to_eur
 from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
 from services.scene_slots import (
     SCENE_LOT_HARD_MAX,
@@ -468,18 +469,19 @@ async def _run_scene_lot(
             provenance: Dict[str, str] = {}
             result: Dict[str, Any] = {"key": slot.key}
             try:
-                response = await execute_generate_node(
-                    requests[slot.key],
-                    current_user=current_user,
-                    config_service=config_service,
-                    orchestrator=orchestrator,
-                    usage_service=usage_service,
-                    context_builder=context_builder,
-                    persistence_service=persistence_service,
-                    request_id=f"{job_id}:{slot.key}",
-                    configure_client=clients.append,
-                    provenance_out=provenance,
-                )
+                with usage_action("lot"):
+                    response = await execute_generate_node(
+                        requests[slot.key],
+                        current_user=current_user,
+                        config_service=config_service,
+                        orchestrator=orchestrator,
+                        usage_service=usage_service,
+                        context_builder=context_builder,
+                        persistence_service=persistence_service,
+                        request_id=f"{job_id}:{slot.key}",
+                        configure_client=clients.append,
+                        provenance_out=provenance,
+                    )
                 node = response.node or {}
                 node_id = node.get("id") if isinstance(node, dict) else None
                 result.update(

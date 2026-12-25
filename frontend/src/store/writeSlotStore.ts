@@ -1488,7 +1488,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   ): Promise<{ job_id: string; stream_url: string } | null> => {
     if (generation.opening) {
       const request = await buildOpeningRequest(generation.instructions)
-      return createGenerationJob(request)
+      return createGenerationJob(generation.kind === 'variant' ? { ...request, variant: true } : request)
     }
     const { target } = generation
     const choiceIndex =

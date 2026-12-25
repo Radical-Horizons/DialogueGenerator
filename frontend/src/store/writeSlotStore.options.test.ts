@@ -755,6 +755,8 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
       await useWriteSlotStore.getState().variant('START')
     })
     expect(createGenerationJob).toHaveBeenCalledTimes(2)
+    // Le suivi d'usage les sépare : « Première réplique », puis « Variante ».
+    expect(vi.mocked(createGenerationJob).mock.calls.map(([request]) => request.variant)).toEqual([undefined, true])
     expect(createGenerateNodeJob).not.toHaveBeenCalled()
     await act(async () => {
       source().emit({

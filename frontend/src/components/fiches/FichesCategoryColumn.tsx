@@ -19,7 +19,7 @@ export interface FichesCategoryColumnProps {
   currentKey: string
   stacked: boolean
   /** Faux pour l'invité : les réglages sont en écriture. */
-  showSettings?: boolean
+  showAccountLinks?: boolean
 }
 
 const navLinkStyle: CSSProperties = {
@@ -36,7 +36,7 @@ export function FichesCategoryColumn({
   categories,
   currentKey,
   stacked,
-  showSettings = false,
+  showAccountLinks = false,
 }: FichesCategoryColumnProps) {
   return (
     <aside
@@ -120,10 +120,12 @@ export function FichesCategoryColumn({
         <Link to={profilesHref()} data-testid="fiches-profiles-link" style={navLinkStyle}>
           Profils d'auteur
         </Link>
-        <Link to="/usage" style={navLinkStyle}>
-          Usage et coûts
-        </Link>
-        {showSettings && (
+        {showAccountLinks && (
+          <Link to="/usage" style={navLinkStyle}>
+            Usage et coûts
+          </Link>
+        )}
+        {showAccountLinks && (
           <Link to={settingsHref()} aria-keyshortcuts="Control+," data-testid="fiches-settings-link" style={navLinkStyle}>
             Réglages
             <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>

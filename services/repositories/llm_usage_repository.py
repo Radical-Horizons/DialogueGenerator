@@ -17,17 +17,24 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class LLMUsageCostLine:
-    """Ce que les agrégats de coûts lisent d'un appel, sans le prompt ni la réponse (90 % du volume).
+    """Ce que les agrégats et l'écran d'usage lisent d'un appel, sans le prompt ni la réponse (90 % du volume).
 
     Figée, et distincte de :class:`LLMUsageRecord` : gardée en mémoire, elle ne doit jamais
     servir à réécrire un relevé, dont elle effacerait le prompt et la réponse.
     """
 
+    request_id: str
+    call_id: Optional[str]
     dialogue_id: Optional[str]
     node_id: Optional[str]
     timestamp: datetime
     model_name: str
     endpoint: str
+    action: Optional[str]
+    interrupted: bool
+    k_variants: int
+    error_message: Optional[str]
+    option_rank: Optional[int]
     prompt_tokens: int
     completion_tokens: int
     total_tokens: int
@@ -100,24 +107,6 @@ class ILLMUsageRepository(Protocol):
 
         Returns:
             Une ligne par appel, la plus récente en premier.
-        """
-        ...
-
-    def get_statistics(
-        self,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        model_name: Optional[str] = None
-    ) -> Dict:
-        """Calcule des statistiques agrégées.
-        
-        Args:
-            start_date: Date de début (optionnel).
-            end_date: Date de fin (optionnel).
-            model_name: Filtrer par modèle (optionnel).
-            
-        Returns:
-            Dictionnaire avec les statistiques (total_tokens, total_cost, etc.).
         """
         ...
 
@@ -736,70 +725,3 @@ class FileLLMUsageRepository:
         ]
         lines.sort(key=lambda line: line.timestamp, reverse=True)
         return lines
-
-    def get_statistics(
-        self,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        model_name: Optional[str] = None
-    ) -> Dict:
-        """Calcule des statistiques agrégées.
-        
-        Args:
-            start_date: Date de début (optionnel).
-            end_date: Date de fin (optionnel).
-            model_name: Filtrer par modèle (optionnel).
-            
-        Returns:
-            Dictionnaire avec les statistiques:
-            - total_tokens: int
-            - total_prompt_tokens: int
-            - total_completion_tokens: int
-            - total_cost: float
-            - calls_count: int
-            - success_count: int
-            - error_count: int
-            - success_rate: float
-            - avg_duration_ms: float
-        """
-        records = self.get_cost_lines(start_date, end_date, model_name)
-        
-        if not records:
-            return {
-                "total_tokens": 0,
-                "total_prompt_tokens": 0,
-                "total_completion_tokens": 0,
-                "total_cost": 0.0,
-                "calls_count": 0,
-                "success_count": 0,
-                "error_count": 0,
-                "success_rate": 0.0,
-                "avg_duration_ms": 0.0
-            }
-        
-        # Calculer les statistiques
-        total_tokens = sum(r.total_tokens for r in records)
-        total_prompt_tokens = sum(r.prompt_tokens for r in records)
-        total_completion_tokens = sum(r.completion_tokens for r in records)
-        total_cost = sum(r.estimated_cost for r in records)
-        calls_count = len(records)
-        success_count = sum(1 for r in records if r.success)
-        error_count = calls_count - success_count
-        success_rate = (success_count / calls_count * 100) if calls_count > 0 else 0.0
-        avg_duration_ms = sum(r.duration_ms for r in records) / calls_count if calls_count > 0 else 0.0
-        
-        return {
-            "total_tokens": total_tokens,
-            "total_prompt_tokens": total_prompt_tokens,
-            "total_completion_tokens": total_completion_tokens,
-            "total_cost": total_cost,
-            "calls_count": calls_count,
-            "success_count": success_count,
-            "error_count": error_count,
-            "success_rate": success_rate,
-            "avg_duration_ms": avg_duration_ms
-        }
-
-
-
-
