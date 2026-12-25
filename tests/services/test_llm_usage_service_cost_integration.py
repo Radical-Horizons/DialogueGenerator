@@ -198,7 +198,8 @@ def _spend(tmp_path, *, with_new_fields):
         else:
             usage.track_usage(**call)
     today = datetime.now(UTC).date()
-    billed = usage.get_billed_calls("default_user", today - timedelta(days=1), today)
+    billed = usage.repository.get_cost_lines(today - timedelta(days=1), today)
+    assert {line.billable_user_id for line in billed} == {"default_user"}
     return budget, billed
 
 

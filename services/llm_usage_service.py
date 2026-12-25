@@ -223,28 +223,6 @@ class LLMUsageService:
         
         return records
 
-    def get_billed_calls(
-        self,
-        billable_user_id: str,
-        start_date: date,
-        end_date: date,
-    ) -> List[LLMUsageCostLine]:
-        """Appels facturés à un utilisateur sur une période, sans prompt ni réponse.
-
-        Args:
-            billable_user_id: Utilisateur facturé.
-            start_date: Date de début (incluse).
-            end_date: Date de fin (incluse).
-
-        Returns:
-            Lignes de coût, la plus récente en premier.
-        """
-        return [
-            line
-            for line in self.repository.get_cost_lines(start_date, end_date)
-            if line.billable_user_id == billable_user_id
-        ]
-    
     def annotate_call(
         self,
         call_id: str,

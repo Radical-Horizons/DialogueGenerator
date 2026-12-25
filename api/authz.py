@@ -76,7 +76,6 @@ GUEST_DENIED_READS: Final[frozenset[str]] = frozenset(
         f"{_USAGE}/dialogue/{{dialogue_id}}/nodes/{{node_id}}/context-usage",
         f"{_USAGE}/dialogue/{{dialogue_id}}/context-relevance-history",
         "/api/v1/costs/budget",
-        "/api/v1/costs/usage",
         "/api/v1/exports/logs",
         f"{_GRAPH}/prompt",
         f"{_NOTION}/config",
