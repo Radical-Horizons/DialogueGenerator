@@ -26,6 +26,7 @@ import { useOpenSettings } from '../../../hooks/useOpenSettings'
 import { SceneBinderDrawer } from './SceneBinderDrawer'
 import { useLotAnchor } from '../lot/useSceneLot'
 import { useDrawerStore } from '../../../store/drawerStore'
+import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { SceneBinderRail } from './SceneBinderRail'
 import { useSceneBinderLayout } from '../../../hooks/useSceneBinderLayout'
@@ -57,6 +58,7 @@ import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
 import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
+import { ReplyComparisonHost } from '../compare/ReplyComparisonHost'
 import { sceneAskScreen } from '../../../utils/askScreens'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
 import { SCENE_BINDER_QUERY_KEY } from '../../../utils/sceneBinderQuery'
@@ -139,7 +141,8 @@ export function SceneShell() {
     setSearchParams(next, { replace: true })
   }, [routeDialogueRevert, searchParams, setSearchParams])
 
-  const { selectView, switchView, showGraphView, openInGraph, openPlayedInGraph, openInScript } = useSceneViews()
+  const { selectView, switchView, showGraphView, openInGraph, openPlayedInGraph, openInScript, goToReply } =
+    useSceneViews()
 
   // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
   const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
@@ -197,6 +200,7 @@ export function SceneShell() {
   }, [lotDrawerAllowed])
   useEffect(() => {
     useSceneLotStore.getState().closeReview()
+    useReplyComparisonStore.getState().close()
   }, [sceneId])
   // Déjà refermée par une vue choisie entre-temps : cette vue reste.
   const closeReview = useCallback(() => {
@@ -438,6 +442,7 @@ export function SceneShell() {
         lotButtonRef={lotButtonRef}
       />
       <RenameMechanicHost allowed={lotDrawerAllowed} />
+      <ReplyComparisonHost allowed={readingDrawersAllowed} onGoTo={goToReply} />
       {layout.drawerOpen && (
         <SceneBinderDrawer
           onClose={layout.closeDrawer}

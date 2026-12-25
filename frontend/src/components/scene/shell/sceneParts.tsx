@@ -66,6 +66,12 @@ export const RenameMechanicWindow = lazyWithReload(
   null,
 )
 
+export const ReplyComparisonWindow = lazyWithReload(
+  'comparer-repliques',
+  () => import('../compare/ReplyComparisonWindow').then((m) => m.ReplyComparisonWindow),
+  null,
+)
+
 /** Ce qu'une scène montre dès son ouverture. */
 export async function preloadScene(): Promise<void> {
   await Promise.all([GraphEditor.preload(), SceneSheetBar.preload(), ScriptView.preload()])
@@ -87,6 +93,7 @@ export async function preloadSceneExtras(): Promise<void> {
       SceneVersionsDrawer,
       AskDrawer,
       RenameMechanicWindow,
+      ReplyComparisonWindow,
     ].map((part) => part.preload()),
   )
 }

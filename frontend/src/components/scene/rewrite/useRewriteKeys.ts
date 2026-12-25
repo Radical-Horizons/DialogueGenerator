@@ -4,6 +4,7 @@
  * suivant, ÉCHAP refuse ; juste après une acceptation ou un refus, CTRL+Z les défait.
  */
 import { useEffect } from 'react'
+import { isComparingReplies } from '../../../store/replyComparisonStore'
 import { useRewriteStore } from '../../../store/rewriteStore'
 
 function consume(event: KeyboardEvent): void {
@@ -14,7 +15,7 @@ function consume(event: KeyboardEvent): void {
 export function handleRewriteKey(event: KeyboardEvent): void {
   const store = useRewriteStore.getState()
   const active = store.active
-  if (!active || event.defaultPrevented) return
+  if (!active || event.defaultPrevented || isComparingReplies()) return
   const ctrl = event.ctrlKey || event.metaKey
   const { status } = active
   if (event.key === 'Escape' && !ctrl && !event.altKey) {

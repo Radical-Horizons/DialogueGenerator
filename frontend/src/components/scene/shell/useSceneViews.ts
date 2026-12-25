@@ -61,17 +61,24 @@ function syncScriptPath(sceneId: string, from: SceneView, to: SceneView): void {
     const selected = graph.selectedNodeId
     if (!selected) return
     const nodeId = parseTestNodeId(selected, graph.nodes)?.dialogueNodeId ?? selected
-    const paths = useScriptPathStore.getState()
-    const reading = resolveScriptPath(documentNodes, readScriptPath(sceneId))
-    if (reading.blocks.some((block) => block.node.id === nodeId)) {
-      paths.requestScrollTo(sceneId, nodeId)
-      return
-    }
-    const steps = shortestScriptPaths(documentNodes).get(nodeId)
-    if (!steps) return
-    paths.setPath(sceneId, steps)
-    paths.requestScrollTo(sceneId, nodeId)
+    readInScript(sceneId, documentNodes, nodeId)
   }
+}
+
+/**
+ * Le Script lit jusqu'à la réplique : par le chemin gardé s'il y passe, sinon par le plus court.
+ * Faux si elle n'est jamais atteinte : rien ne change.
+ */
+function readInScript(sceneId: string, documentNodes: unknown, nodeId: string): boolean {
+  const paths = useScriptPathStore.getState()
+  const reading = resolveScriptPath(documentNodes, readScriptPath(sceneId))
+  if (!reading.blocks.some((block) => block.node.id === nodeId)) {
+    const steps = shortestScriptPaths(documentNodes).get(nodeId)
+    if (!steps) return false
+    paths.setPath(sceneId, steps)
+  }
+  paths.requestScrollTo(sceneId, nodeId)
+  return true
 }
 
 export function useSceneViews() {
@@ -152,5 +159,16 @@ export function useSceneViews() {
     [selectView, sceneId],
   )
 
-  return { selectView, switchView, showGraphView, openInGraph, openPlayedInGraph, openInScript }
+  // « aller à » de la comparaison : la réplique dans le Graphe s'il est ouvert, sinon dans le Script ;
+  // jamais atteinte depuis l'ouverture, seul le Graphe la montre.
+  const goToReply = useCallback(
+    (nodeId: string) => {
+      const documentNodes = (useGraphStore.getState().document as { nodes?: unknown } | null)?.nodes
+      if (view !== 'graphe' && sceneId && readInScript(sceneId, documentNodes, nodeId)) selectView('script')
+      else openInGraph(nodeId)
+    },
+    [view, sceneId, selectView, openInGraph],
+  )
+
+  return { selectView, switchView, showGraphView, openInGraph, openPlayedInGraph, openInScript, goToReply }
 }

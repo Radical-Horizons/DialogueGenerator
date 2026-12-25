@@ -14,9 +14,12 @@
  *
  * `highlights` (story 20.14 lot B, board `Problemes`) souligne en pointillé les passages relevés par
  * la relecture, positions brutes UTF-16 ; un soulignement ne change aucune hauteur de ligne.
+ *
+ * `comparison` (story 12.2, board `Comparer`) marque les passages sans équivalent dans l'autre
+ * réplique : fond et trait plein, la même marque des deux côtés.
  */
 import { Fragment, memo, useContext, type CSSProperties, type ReactNode } from 'react'
-import { redesignAccent, redesignGenerated, redesignState, redesignText } from '../../theme/redesignTokens'
+import { redesignAccent, redesignGenerated, redesignPalette, redesignState, redesignText } from '../../theme/redesignTokens'
 import { GeneratedTintContext } from './generatedTint'
 import { parseDialogueLine, visibleDialogueBlocks, type DialogueLineBlock } from '../../utils/dialogueLineBlocks'
 import type { WordChange } from '../../utils/wordDiff'
@@ -33,10 +36,14 @@ export interface DialogueLineRewrite {
   accepted?: number
 }
 
-/** Passage souligné par la relecture : positions brutes dans `text`, `end` exclu. */
-export interface DialogueLineHighlight {
+/** Passage à marquer : positions brutes dans `text`, `end` exclu. */
+export interface DialogueLineSpan {
   start: number
   end: number
+}
+
+/** Passage souligné par la relecture. */
+export interface DialogueLineHighlight extends DialogueLineSpan {
   /** Note qui le relève (`data-review-note`). */
   noteId: string
 }
@@ -53,10 +60,40 @@ const highlightStyle: CSSProperties = {
   borderRadius: 2,
 }
 
+/** Passage sans équivalent dans l'autre réplique (« Comparer ») ; hors de ce composant, titre et locuteur. */
+export function ComparisonMarkText({ start, children }: { start?: number; children: ReactNode }) {
+  return (
+    <mark data-comparison-mark="" data-text-start={start} style={comparisonStyle}>
+      {children}
+    </mark>
+  )
+}
+
+const comparisonStyle: CSSProperties = {
+  background: redesignPalette.highlight,
+  boxShadow: `inset 0 -1.5px 0 ${redesignAccent.text}`,
+  color: redesignText.strong,
+  padding: '1px 0',
+  WebkitBoxDecorationBreak: 'clone',
+  boxDecorationBreak: 'clone',
+}
+
+const reviewPiece = (highlight: DialogueLineHighlight, start: number, piece: string) => (
+  <span key={start} data-text-start={start} data-review-note={highlight.noteId} style={highlightStyle}>
+    {piece}
+  </span>
+)
+const comparisonPiece = (_mark: DialogueLineSpan, start: number, piece: string) => (
+  <ComparisonMarkText key={start} start={start}>
+    {piece}
+  </ComparisonMarkText>
+)
+
 /** Texte d'un passage découpé aux bornes des soulignements ; chaque morceau garde sa position brute. */
-function highlightPieces(
+function highlightPieces<T extends DialogueLineSpan>(
   block: DialogueLineBlock,
-  highlights: readonly DialogueLineHighlight[],
+  highlights: readonly T[],
+  renderMark: (mark: T, start: number, piece: string) => ReactNode,
 ): ReactNode {
   const from = block.textStart
   const to = block.textEnd
@@ -77,9 +114,7 @@ function highlightPieces(
     const mark = inside.find((h) => h.start <= a && b <= h.end)
     pieces.push(
       mark ? (
-        <span key={a} data-text-start={a} data-review-note={mark.noteId} style={highlightStyle}>
-          {piece}
-        </span>
+        renderMark(mark, a, piece)
       ) : (
         <span key={a} data-text-start={a}>
           {piece}
@@ -232,6 +267,7 @@ export const DialogueLineText = memo(function DialogueLineText({
   plain = false,
   rewrite,
   highlights,
+  comparison,
 }: {
   text: string
   /** Gris de la narration ; à ajuster sur un fond clair ou accentué. */
@@ -244,8 +280,16 @@ export const DialogueLineText = memo(function DialogueLineText({
   rewrite?: DialogueLineRewrite
   /** Passages relevés par la relecture (story 20.14 lot B) ; ignorés pendant une réécriture. */
   highlights?: readonly DialogueLineHighlight[]
+  /** Passages sans équivalent dans l'autre réplique (« Comparer ») ; l'emporte sur `highlights`. */
+  comparison?: readonly DialogueLineSpan[]
 }) {
   const blocks = visibleDialogueBlocks(parseDialogueLine(text))
+  const marked = (block: DialogueLineBlock) =>
+    comparison?.length
+      ? highlightPieces(block, comparison, comparisonPiece)
+      : highlights?.length
+        ? highlightPieces(block, highlights, reviewPiece)
+        : block.text
   const tinted = useContext(GeneratedTintContext)
   if (rewrite) {
     return (
@@ -283,7 +327,7 @@ export const DialogueLineText = memo(function DialogueLineText({
           <Fragment key={block.start}>
             {index > 0 && ' '}
             <span data-segment={block.kind} data-text-start={block.textStart}>
-              <Tinted on={tinted}>{highlights?.length ? highlightPieces(block, highlights) : block.text}</Tinted>
+              <Tinted on={tinted}>{marked(block)}</Tinted>
             </span>
           </Fragment>
         ))}
@@ -309,7 +353,7 @@ export const DialogueLineText = memo(function DialogueLineText({
             on={tinted}
             color={block.kind === 'narration' ? redesignGenerated.secondary : redesignGenerated.text}
           >
-            {highlights?.length ? highlightPieces(block, highlights) : block.text}
+            {marked(block)}
           </Tinted>
         </span>
       ))}

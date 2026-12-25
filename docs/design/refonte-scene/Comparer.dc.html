@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Comparer deux répliques côte à côte</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>body{margin:0}.dc-q::placeholder{color:#8a8a95}.dc-q:focus{outline:none}.dc-f:focus-visible{outline:2px solid #8fb0ff;outline-offset:2px}</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: #17171b; color: {{t.body}}; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <sc-if value="{{onGraph}}" hint-placeholder-val="{{true}}"><div style="position: absolute; inset: 0; isolation: isolate"><dc-import name="Graphe" hint-size="1440px,900px"></dc-import></div></sc-if>
+  <sc-if value="{{onScript}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0; isolation: isolate"><dc-import name="Main" theme="nuit" note="{{no}}" hint-size="1440px,900px"></dc-import></div></sc-if>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(8, 8, 11, 0.64)"></div>
+
+  <!-- Comparaison : une rangée par critère, les deux répliques au même rang visuel -->
+  <sc-if value="{{comparing}}" hint-placeholder-val="{{true}}">
+    <div role="dialog" aria-modal="true" aria-label="Comparer deux répliques" style="position: absolute; left: 170px; top: 40px; width: 1100px; max-height: 790px; box-sizing: border-box; display: flex; flex-direction: column; background: {{t.panel}}; border: 1px solid {{t.chip}}; border-radius: 8px; box-shadow: 0 28px 72px rgba(0, 0, 0, 0.6); overflow: hidden">
+      <div style="flex: none; min-height: 54px; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 20px; border-bottom: 1px solid {{t.hair2}}">
+        <span style="font-size: 15px; font-weight: 600; color: {{t.strong}}">Comparer deux répliques</span>
+        <span role="status" style="font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; letter-spacing: 0.08em; color: {{t.sec}}">{{summary}}</span>
+        <span style="flex: 1"></span>
+        <sc-if value="{{hasDiff}}" hint-placeholder-val="{{true}}">
+          <span style="font-size: 12px; color: {{t.sec}}"><span style="background: {{t.mark}}; box-shadow: inset 0 -1.5px 0 {{t.accText}}; color: {{t.strong}}; padding: 1px 2px">souligné</span> : absent de l'autre réplique à cet endroit</span>
+        </sc-if>
+        <button class="dc-f" type="button" style="height: 30px; display: flex; align-items: center; gap: 9px; padding: 0 9px 0 14px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: transparent; font-family: inherit; font-size: 13px; color: {{t.body}}; cursor: pointer">Fermer <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.sec}}">ÉCHAP</span></button>
+      </div>
+      <sc-if value="{{same}}" hint-placeholder-val="{{false}}">
+        <p style="flex: none; margin: 0; padding: 14px 20px; border-bottom: 1px solid {{t.hair2}}; font-size: 14px; line-height: 1.5; color: {{t.strong}}"><span aria-hidden="true" style="font-family: 'IBM Plex Mono', monospace; color: {{t.sec}}">=</span>&nbsp; Même contenu : locuteur, titre, texte, réponses et mécaniques sont identiques.</p>
+      </sc-if>
+      <div style="overflow-y: auto; display: grid; grid-template-columns: 128px minmax(0, 1fr) minmax(0, 1fr)">
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+          <div style="padding: {{r.pad}} 9px {{r.pad}} 20px; border-top: 1px solid {{r.line}}; display: flex; flex-direction: column; gap: 5px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em">
+            <span style="color: {{t.sec}}">{{r.label}}</span>
+            <span style="color: {{r.stateColor}}">{{r.state}}</span>
+          </div>
+          <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="2">
+            <div style="min-width: 0; padding: {{r.pad}} 20px; border-top: 1px solid {{r.line}}; border-left: 1px solid {{t.hair2}}; overflow-wrap: anywhere">
+              <sc-if value="{{c.isTitle}}" hint-placeholder-val="{{false}}">
+                <div style="display: flex; align-items: center; gap: 14px">
+                  <span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: {{t.strong}}"><sc-for list="{{c.segs}}" as="s" hint-placeholder-count="1"><span style="{{s.css}}">{{s.t}}</span></sc-for></span>
+                  <button class="dc-f" type="button" aria-label="{{c.goAria}}" style="flex: none; height: 24px; padding: 0 5px; border: none; background: transparent; font-family: inherit; font-size: 12px; color: {{t.accText}}; cursor: pointer">aller à ›</button>
+                </div>
+              </sc-if>
+              <sc-if value="{{c.isMono}}" hint-placeholder-val="{{false}}">
+                <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; line-height: 1.6; color: {{t.body}}"><sc-for list="{{c.segs}}" as="s" hint-placeholder-count="1"><span style="{{s.css}}">{{s.t}}</span></sc-for></span>
+              </sc-if>
+              <sc-if value="{{c.isLine}}" hint-placeholder-val="{{true}}">
+                <div style="display: flex; flex-direction: column; gap: 9px; font-family: 'Instrument Serif', Georgia, serif; font-size: 18px; line-height: 1.5">
+                  <sc-for list="{{c.blocks}}" as="b" hint-placeholder-count="2">
+                    <span style="{{b.css}}"><sc-for list="{{b.segs}}" as="s" hint-placeholder-count="3"><span style="{{s.css}}">{{s.t}}</span></sc-for></span>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{c.isChoice}}" hint-placeholder-val="{{false}}">
+                <div style="display: flex; flex-direction: column; gap: 9px">
+                  <span style="font-size: 14px; line-height: 1.5; color: {{t.body}}"><sc-for list="{{c.segs}}" as="s" hint-placeholder-count="2"><span style="{{s.css}}">{{s.t}}</span></sc-for></span>
+                  <sc-if value="{{c.hasFoot}}" hint-placeholder-val="{{true}}">
+                    <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em">
+                      <sc-if value="{{c.only}}" hint-placeholder-val="{{false}}"><span style="color: {{t.accText}}">SEULEMENT ICI</span></sc-if>
+                      <sc-for list="{{c.chips}}" as="k" hint-placeholder-count="2"><span style="height: 20px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 99px; border: 1px solid {{k.border}}; background: {{k.bg}}; color: {{k.color}}"><span style="{{k.css}}">{{k.label}}</span></span></sc-for>
+                    </span>
+                  </sc-if>
+                </div>
+              </sc-if>
+              <sc-if value="{{c.isVoid}}" hint-placeholder-val="{{false}}">
+                <span style="font-size: 13px; color: {{t.muted}}">{{c.text}}</span>
+              </sc-if>
+            </div>
+          </sc-for>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- Comparer avec… : la même fenêtre, avant le choix de la seconde réplique -->
+  <sc-if value="{{picking}}" hint-placeholder-val="{{false}}">
+    <div role="dialog" aria-modal="true" aria-label="Comparer avec une autre réplique" style="position: absolute; left: 380px; top: 56px; width: 680px; box-sizing: border-box; display: flex; flex-direction: column; background: {{t.panel}}; border: 1px solid {{t.chip}}; border-radius: 8px; box-shadow: 0 28px 72px rgba(0, 0, 0, 0.6); overflow: hidden">
+      <div style="padding: 14px 20px 9px; font-size: 13px; color: {{t.sec}}">Comparer <span style="font-weight: 600; color: {{t.strong}}">« Réussite »</span> avec…</div>
+      <div style="height: 48px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 20px; border-bottom: 1px solid {{t.hair2}}">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="#9a9aa4" stroke-width="1.4"><circle cx="6.5" cy="6.5" r="5"></circle><path d="M10.2 10.2 L14 14"></path></svg>
+        <input class="dc-q" role="combobox" aria-expanded="true" aria-controls="dc-list" aria-label="Chercher une réplique par titre, locuteur ou texte" spellCheck="false" autoComplete="off" value="{{query}}" onChange="{{onQuery}}" placeholder="Titre, locuteur ou texte" style="flex: 1; min-width: 0; height: 100%; border: none; background: transparent; color: {{t.strong}}; font-family: inherit; font-size: 16px; caret-color: {{t.accent}}">
+        <span style="flex: none; height: 22px; display: flex; align-items: center; padding: 0 7px; border-radius: 6px; border: 1px solid {{t.ctrl}}; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.sec}}">ÉCHAP</span>
+      </div>
+      <div id="dc-list" role="listbox" aria-label="Répliques de la scène" style="max-height: 560px; overflow-y: auto; padding: 5px 0 9px">
+        <sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p style="margin: 0; padding: 20px; font-size: 13.5px; color: {{t.sec}}">Aucune autre réplique ne contient « {{query}} ».</p></sc-if>
+        <sc-for list="{{found}}" as="f" hint-placeholder-count="4">
+          <div role="option" aria-selected="{{f.on}}" style="display: flex; flex-direction: column; gap: 5px; padding: 9px 20px; background: {{f.bg}}; box-shadow: {{f.rail}}; cursor: pointer">
+            <span style="display: flex; align-items: baseline; gap: 14px">
+              <span style="flex: 1; min-width: 0; font-size: 13.5px; font-weight: 500; color: {{t.strong}}"><sc-for list="{{f.title}}" as="s" hint-placeholder-count="1"><span style="{{s.css}}">{{s.t}}</span></sc-for></span>
+              <span style="flex: none; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.sec}}">GRISH T'VOK · {{f.id}}</span>
+              <sc-if value="{{f.on}}" hint-placeholder-val="{{false}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: {{t.accText}}">↵</span></sc-if>
+            </span>
+            <span style="font-family: 'Instrument Serif', Georgia, serif; font-size: 16px; color: {{t.dia}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><sc-for list="{{f.segs}}" as="s" hint-placeholder-count="3"><span style="{{s.css}}">{{s.t}}</span></sc-for></span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="height: 36px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 20px; border-top: 1px solid {{t.hair2}}; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: {{t.muted}}">
+        <span><span style="color: {{t.body}}">↑↓</span> CHOISIR · <span style="color: {{t.body}}">↵</span> COMPARER · <span style="color: {{t.body}}">ÉCHAP</span> FERMER</span>
+        <span style="flex: 1"></span>
+        <span>{{count}}</span>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- Les entrées, à leur place dans l'app -->
+  <sc-if value="{{entries}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; left: 220px; top: 130px; width: 1000px; box-sizing: border-box; display: flex; flex-direction: column; gap: 34px; padding: 34px; background: {{t.panel}}; border: 1px solid {{t.chip}}; border-radius: 8px">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <span style="font-size: 13px; color: {{t.sec}}">Graphe, exactement deux cartes sélectionnées : barre de sélection</span>
+        <div style="display: flex; align-items: center; gap: 9px; font-size: 13px; color: {{t.body}}">
+          <span style="padding: 5px 9px; border-radius: 6px; background: {{t.raised}}">2 nœuds sélectionnés</span>
+          <span style="padding: 5px 9px; border-radius: 6px; border: 1px solid {{t.accText}}; color: {{t.strong}}">Comparer</span>
+          <span style="padding: 5px 9px; border-radius: 6px; border: 1px solid {{t.ctrl}}">Tagger sélection</span>
+          <span style="padding: 5px 9px; border-radius: 6px; border: 1px solid {{t.ctrl}}">Valider sélection</span>
+          <span style="padding: 5px 9px; border-radius: 6px; border: 1px solid {{t.ctrl}}">Générer batch depuis sélection</span>
+          <span style="padding: 5px 9px; border-radius: 6px; border: 1px solid {{t.ctrl}}">Supprimer sélection</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <span style="font-size: 13px; color: {{t.sec}}">Script, en-tête d'un bloc (et menu du clic droit d'une carte, après « Versions »)</span>
+        <div style="display: flex; align-items: center; gap: 14px">
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: {{t.body}}">GRISH T'VOK</span>
+          <span style="font-size: 13px; color: {{t.sec}}">Réussite</span>
+          <span style="height: 22px; display: flex; align-items: center; padding: 0 9px; border-radius: 99px; border: 1px solid {{t.chip}}; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.sec}}">VERSIONS · 3</span>
+          <span style="font-size: 12px; color: {{t.sec}}">Pourquoi ?</span>
+          <span style="font-size: 12px; color: {{t.strong}}; box-shadow: 0 0 0 1px {{t.accText}}; border-radius: 6px; padding: 5px 9px">Comparer avec…</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <span style="font-size: 13px; color: {{t.sec}}">Palette CTRL+K, une réplique sélectionnée ou lue</span>
+        <div style="width: 680px; height: 31px; box-sizing: border-box; display: flex; align-items: center; padding: 0 20px; background: {{t.selBg}}; box-shadow: inset 2px 0 0 {{t.accent}}; font-size: 13.5px; color: {{t.strong}}"><span style="flex: 1">Comparer avec… — Réussite</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: {{t.accText}}">↵</span></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(to bottom, rgba(10, 10, 13, 0), rgba(10, 10, 13, 0.96) 45%); pointer-events: none"></div>
+  <div style="position: absolute; left: 170px; right: 170px; bottom: 14px; display: flex; align-items: center; gap: 20px">
+    <p style="flex: 1; margin: 0; font-size: 12px; line-height: 1.5; color: {{t.sec}}">{{note}}</p>
+    <span style="flex: none; display: flex; gap: 5px">
+      <sc-for list="{{tabs}}" as="b" hint-placeholder-count="4"><button class="dc-f" type="button" onClick="{{b.go}}" style="height: 26px; padding: 0 9px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: {{b.bg}}; color: {{b.color}}; font-family: inherit; font-size: 12px; cursor: pointer">{{b.label}}</button></sc-for>
+    </span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"etat":{"editor":"enum","options":["differences","liste","identique","entrees"],"default":"differences","tsType":"string"}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const p0 = props || this.props || {};
+    this.t = {
+      panel: '#1c1c22', raised: '#2a2a33', hair2: 'rgba(255,255,255,0.09)', hair: 'rgba(255,255,255,0.06)', chip: 'rgba(255,255,255,0.12)', ctrl: '#2e2e36',
+      strong: '#f2f2f5', body: '#dcdce4', dia: '#f0efe9', sec: '#9a9aa4', muted: '#8a8a95',
+      accent: '#4f7fff', accText: '#8fb0ff', selBg: 'rgba(79,127,255,0.10)', mark: 'rgba(143,176,255,0.26)'
+    };
+    const asked = new URLSearchParams(window.location.search).get('etat');
+    this.state = { etat: asked || p0.etat || 'differences', query: 'cicat' };
+    // Gauche : réplique réelle de la démonstration, raccourcie. Droite : texte écrit pour la maquette.
+    this.LEFT = {
+      title: 'Réussite', who: "GRISH T'VOK", entry: 'TOUJOURS ATTEIGNABLE', pose: 'AUCUN FLAG',
+      line: "Très bien, Maîtresse. Votre volonté se fait sentir jusque dans mes rouages. *Un claquement doux parcourt sa carcasse, et une goutte d'huile scintille comme une larme.* Approchez, ne craignez rien : je n'arrache rien qui ne puisse être recousu. Donnez-moi un objet — votre anneau, votre lame ébréchée.",
+      ch: [
+        { t: "Je vous tends l'anneau de lumière. Faites ce que vous savez faire.", chips: ['TEST ARTISANAT · DD 10', 'INFLUENCE +1', 'RESPECT +1'] },
+        { t: "J'entends ta générosité, mais quel est ton prix au-delà du premier ajustement ?", chips: ['TEST DIPLOMATIE · DD 12'] },
+        { t: "Approche, alors. Tu peux toucher aussi l'armure — ses griffes me gênent.", chips: ['TEST COMMANDEMENT · DD 13'] },
+        { t: "Non. Je préfère me débrouiller seul pour l'instant.", chips: ['RESPECT −1'] }
+      ]
+    };
+    this.RIGHT = {
+      title: 'Réussite critique', who: "GRISH T'VOK", entry: 'TOUJOURS ATTEIGNABLE', pose: 'GRISH_CONFIANCE = VRAI',
+      line: "Très bien, Maîtresse. Votre volonté se fait sentir jusque dans mes rouages. *Un claquement sec parcourt sa carcasse, et une goutte d'huile scintille comme une larme.* Approchez, ne craignez rien : je n'arrache rien qui ne puisse être recousu. Donnez-moi un objet — votre lame, votre anneau ébréché.",
+      ch: [
+        { t: "Je vous tends l'anneau de lumière. Faites ce que vous savez faire.", chips: ['TEST ARTISANAT · DD 14', 'INFLUENCE +1', 'RESPECT +1'] },
+        { t: "J'entends ta générosité, mais quel est ton vrai prix ?", chips: ['TEST DIPLOMATIE · DD 12'] }
+      ]
+    };
+    this.LINES = [
+      { id: 'START', title: 'Ouverture', line: "Ah. Une présence qui marche sur le monde sans y laisser d'empreinte." },
+      { id: '9DB0', title: 'Échec critique', line: "Ha. Vous parlerez de respect, et c'est justement lorsque l'on quémande des soins qu'on découvre les véritables prix. Vous aviez le choix de laisser la cicatrice exister — je l'aurais honorée." },
+      { id: '36C5', title: 'Échec', line: "Hmpf. Vous avez une façon de parler qui caresse les tissus sans toucher la corde qui les tient — beau, mais dangereux. Vous demandez que la cicatrice reste là, comme une écriture intacte — je ne puis promettre ce silence." },
+      { id: '3836', title: 'Réussite', line: "Ha. Vos mots ont la précision d'une lime fine. Vous ne cédez pas la toile, Maîtresse, vous la confiez à quelqu'un qui respecte la trame des cicatrices." },
+      { id: 'F884', title: 'Réussite critique', line: "Ah — vous avez passé la grille des silences avec un pas sûr. Je ne retire pas les cicatrices pour les effacer : je les couds en courbe, je recouds la trame autour d'elles." },
+      { id: 'F738', title: 'Échec', line: "Hmph. Soit. Votre fermeté est notée, Maîtresse. Refuser, c'est garder la cicatrice en place." },
+      { id: 'D281', title: 'Échec critique', line: "Vos mots ont tenté de me repousser, Maîtresse — et la main qui voulait me contraindre tremble si mal." },
+      { id: '0347', title: 'Réussite critique', line: "Ha. Ah—voilà qui a de la poigne. Vos doigts ne commandent pas, Maîtresse, ils imposent la confiance." }
+    ];
+  }
+
+  tokens(line) {
+    const out = [];
+    line.split('*').forEach((part, i) => {
+      (part.match(/[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]/gu) || []).forEach((w) => out.push({ w: w, n: i % 2 === 1, b: i, sp: /^\s+$/.test(w) }));
+    });
+    return out;
+  }
+
+  pair(a, b) {
+    const x = this.tokens(a); const y = this.tokens(b);
+    const X = x.filter((k) => !k.sp); const Y = y.filter((k) => !k.sp);
+    const eq = (p, q) => p.w === q.w && p.n === q.n;
+    const L = Array.from({ length: X.length + 1 }, () => new Array(Y.length + 1).fill(0));
+    for (let i = X.length - 1; i >= 0; i--) for (let j = Y.length - 1; j >= 0; j--) L[i][j] = eq(X[i], Y[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    let i = 0; let j = 0;
+    X.forEach((k) => { k.d = true; }); Y.forEach((k) => { k.d = true; });
+    while (i < X.length && j < Y.length) {
+      if (eq(X[i], Y[j])) { X[i].d = false; Y[j].d = false; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+    }
+    const fill = (list) => list.forEach((k, n) => { if (k.sp) k.d = Boolean(list[n - 1] && list[n - 1].d && list[n + 1] && list[n + 1].d && list[n - 1].b === list[n + 1].b); });
+    fill(x); fill(y);
+    return [x, y];
+  }
+
+  segs(list) {
+    const out = [];
+    list.forEach((k) => {
+      const last = out[out.length - 1];
+      if (last && last.d === k.d) last.t += k.w; else out.push({ t: k.w, d: k.d });
+    });
+    return out.map((s) => ({ t: s.t, css: this.css(s.d) }));
+  }
+
+  css(on) {
+    return on ? 'background: ' + this.t.mark + '; box-shadow: inset 0 -1.5px 0 ' + this.t.accText + '; color: ' + this.t.strong + '; padding: 1px 0' : '';
+  }
+
+  plain(a, b) { return this.pair(a, b).map((l) => this.segs(l)); }
+
+  blocks(list) {
+    const by = [];
+    list.forEach((k) => { const last = by[by.length - 1]; if (last && last.b === k.b) last.list.push(k); else by.push({ b: k.b, n: k.n, list: [k] }); });
+    return by.map((g) => {
+      const l = g.list.slice();
+      while (l.length && l[0].sp) l.shift();
+      while (l.length && l[l.length - 1].sp) l.pop();
+      return { css: g.n ? 'font-style: italic; color: ' + this.t.sec : 'color: ' + this.t.dia, segs: this.segs(l) };
+    }).filter((g) => g.segs.length);
+  }
+
+  compare(A, B) {
+    const t = this.t;
+    const cell = (kind, more) => Object.assign({ isTitle: kind === 'title', isMono: kind === 'mono', isLine: kind === 'line', isChoice: kind === 'choice', isVoid: kind === 'void' }, more);
+    const rows = [];
+    const add = (label, same, cells, pad) => rows.push({ label: label, state: same ? 'IDENTIQUE' : 'DIFFÉRENT', stateColor: same ? t.muted : t.accText, cells: cells, pad: pad || '14px', line: rows.length ? t.hair2 : 'transparent', same: same });
+    const title = this.plain(A.title, B.title);
+    add('TITRE', A.title === B.title, [cell('title', { segs: title[0], goAria: 'Aller à « ' + A.title + ' »' }), cell('title', { segs: title[1], goAria: 'Aller à « ' + B.title + ' »' })], '9px');
+    const who = this.plain(A.who, B.who);
+    add('LOCUTEUR', A.who === B.who, who.map((s) => cell('mono', { segs: s })), '9px');
+    add('RÉPLIQUE', A.line === B.line, this.pair(A.line, B.line).map((l) => cell('line', { blocks: this.blocks(l) })));
+    const entry = this.plain('ENTRÉE ' + A.entry, 'ENTRÉE ' + B.entry); const pose = this.plain('POSE ' + A.pose, 'POSE ' + B.pose);
+    add('MÉCANIQUES', A.entry === B.entry && A.pose === B.pose, [0, 1].map((i) => cell('mono', { segs: entry[i].concat([{ t: ' · ', css: '' }], pose[i]) })), '9px');
+    for (let i = 0; i < Math.max(A.ch.length, B.ch.length); i++) {
+      const a = A.ch[i]; const b = B.ch[i];
+      const both = a && b ? this.plain(a.t, b.t) : null;
+      const make = (me, other, n) => {
+        if (!me) return cell('void', { text: 'Pas de réponse 0' + (i + 1) });
+        const chips = me.chips.map((label) => { const only = Boolean(other) && !other.chips.includes(label); return { label: label, border: only ? t.accText : t.chip, bg: only ? t.mark : 'transparent', color: only ? t.strong : t.sec, css: only ? 'text-decoration: underline; text-underline-offset: 3px' : '' }; });
+        return cell('choice', { segs: both ? both[n] : [{ t: me.t, css: '' }], chips: chips, only: !other, hasFoot: chips.length > 0 || !other });
+      };
+      add('RÉPONSE 0' + (i + 1), Boolean(a && b) && a.t === b.t && a.chips.join() === b.chips.join(), [make(a, b, 0), make(b, a, 1)]);
+    }
+    return rows;
+  }
+
+  find(query) {
+    const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const q = fold(query.trim());
+    const hl = (text, cut) => {
+      const i = q ? fold(text).indexOf(q) : -1;
+      if (i < 0) return [{ t: text, css: '' }];
+      const from = cut && i > 34 ? text.indexOf(' ', i - 34) + 1 : 0;
+      return [{ t: (from ? '…' : '') + text.slice(from, i), css: '' }, { t: text.slice(i, i + q.length), css: 'background: ' + this.t.mark + '; color: ' + this.t.strong }, { t: text.slice(i + q.length), css: '' }];
+    };
+    return this.LINES.filter((l) => fold(l.title + ' ' + "Grish T'vok " + l.line).includes(q)).map((l, i) => ({
+      id: l.id, on: i === 0, bg: i === 0 ? this.t.selBg : 'transparent', rail: i === 0 ? 'inset 2px 0 0 ' + this.t.accent : 'none', title: hl(l.title, false), segs: hl(l.line, true)
+    }));
+  }
+
+  renderVals() {
+    const e = this.state.etat;
+    const same = e === 'identique';
+    const comparing = e === 'differences' || same;
+    const rows = comparing ? this.compare(this.LEFT, same ? this.LEFT : this.RIGHT) : [];
+    const different = rows.filter((r) => !r.same).length;
+    const found = e === 'liste' ? this.find(this.state.query) : [];
+    const names = [['differences', 'Différences'], ['liste', 'Comparer avec…'], ['identique', 'Même contenu'], ['entrees', 'Les entrées']];
+    return {
+      t: this.t, no: false,
+      onGraph: comparing, onScript: !comparing,
+      comparing: comparing, picking: e === 'liste', entries: e === 'entrees',
+      same: same, hasDiff: comparing && !same,
+      summary: same ? 'MÊME CONTENU' : different + ' LIGNES DIFFÉRENTES SUR ' + rows.length,
+      rows: rows, found: found, none: e === 'liste' && found.length === 0,
+      count: this.state.query.trim() ? found.length + ' SUR 18 RÉPLIQUES' : '18 RÉPLIQUES',
+      query: this.state.query, onQuery: (ev) => this.setState({ query: ev.target.value }),
+      tabs: names.map((n) => ({ label: n[1], go: () => this.setState({ etat: n[0] }), bg: n[0] === e ? this.t.raised : 'transparent', color: n[0] === e ? this.t.strong : this.t.sec })),
+      note: e === 'liste' ? "Exemple : extraits réels de la démonstration (19 répliques, celle de départ exclue) ; la recherche est choisie pour la maquette."
+        : e === 'entrees' ? 'Le cadre clair désigne la nouveauté ; il n’existe pas dans l’app.'
+        : same ? 'Exemple : la même réplique des deux côtés, comme une copie collée ailleurs dans l’arbre.'
+        : 'Exemple : à gauche une réplique réelle raccourcie ; à droite un texte, un flag et des mécaniques écrits pour la maquette (deux mots permutés, une didascalie retouchée, deux réponses contre quatre).'
+    };
+  }
+}
+</script>
+</body>
+</html>

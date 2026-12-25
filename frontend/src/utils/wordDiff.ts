@@ -29,23 +29,32 @@ export function tokenizeWords(text: string): string[] {
 
 const isSpace = (token: string) => /^\s+$/.test(token)
 
-type Op = { kind: 'equal' | 'del' | 'ins'; token: string }
+/** Un jeton commun, ou propre à l'un des deux textes. */
+export type DiffOp<T> = { kind: 'equal' | 'del' | 'ins'; token: T }
 
-function diffTokens(a: string[], b: string[]): Op[] {
+/**
+ * Alignement de deux suites de jetons par plus longue sous-suite commune. `equals` : égalité de deux
+ * jetons ; par défaut leur texte.
+ */
+export function diffTokens<T>(
+  a: readonly T[],
+  b: readonly T[],
+  equals: (left: T, right: T) => boolean = Object.is,
+): DiffOp<T>[] {
   const n = a.length
   const m = b.length
   // Table LCS des suffixes : quelques centaines de jetons au plus (une réplique).
   const lcs: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
+      lcs[i][j] = equals(a[i], b[j]) ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
     }
   }
-  const ops: Op[] = []
+  const ops: DiffOp<T>[] = []
   let i = 0
   let j = 0
   while (i < n && j < m) {
-    if (a[i] === b[j]) {
+    if (equals(a[i], b[j])) {
       ops.push({ kind: 'equal', token: a[i] })
       i++
       j++

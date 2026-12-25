@@ -209,6 +209,36 @@ describe('NodeContextMenu — Régénérer en scène (story 20.11 lot C)', () =>
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('« Comparer avec… » d’une réplique, invité compris, appelle `onCompareWith(id)` puis ferme le menu (12.2)', () => {
+    useAuthStore.setState({ isAuthenticated: false, user: null })
+    const onCompareWith = vi.fn()
+    const onClose = vi.fn()
+    render(
+      React.createElement(
+        ReactFlowProvider,
+        null,
+        React.createElement(NodeContextMenu, { id: 'node-v', top: 0, left: 0, onClose, onCompareWith }),
+      ),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Comparer avec…' }))
+    expect(onCompareWith).toHaveBeenCalledWith('node-v')
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('« Comparer avec… » absent d’une barre de test et au téléphone (12.2)', () => {
+    renderMenu()
+    expect(screen.queryByTestId('node-context-compare')).toBeNull()
+    mockGetNode.mockReturnValue({ type: 'testNode' })
+    render(
+      React.createElement(
+        ReactFlowProvider,
+        null,
+        React.createElement(NodeContextMenu, { id: 't', top: 0, left: 0, onClose: vi.fn(), onCompareWith: vi.fn() }),
+      ),
+    )
+    expect(screen.queryByTestId('node-context-compare')).toBeNull()
+  })
+
   it('sans `onOpenVersions` (téléphone) : pas de « Versions »', () => {
     renderMenu()
     expect(screen.queryByTestId('node-context-versions')).toBeNull()

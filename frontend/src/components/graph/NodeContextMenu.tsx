@@ -10,6 +10,7 @@ import { NO_PROMPT_REASON, useNodePromptAvailability } from '../../hooks/useNode
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { VERSIONS_LABELS } from '../scene/versions/versionsLabels'
+import { COMPARISON_LABELS } from '../scene/compare/comparisonLabels'
 
 interface NodeContextMenuProps {
   id: string
@@ -23,6 +24,8 @@ interface NodeContextMenuProps {
   onRegenerate?: (nodeId: string) => void
   /** « Versions » ouvre le tiroir Versions de la réplique (story 20.17). */
   onOpenVersions?: (nodeId: string) => void
+  /** Scène : « Comparer avec… » demande la seconde réplique (story 12.2) ; invité et lecteur compris. */
+  onCompareWith?: (nodeId: string) => void
 }
 
 export function NodeContextMenu({
@@ -32,6 +35,7 @@ export function NodeContextMenu({
   onClose,
   onRegenerate,
   onOpenVersions,
+  onCompareWith,
 }: NodeContextMenuProps) {
   const { getNode } = useReactFlow()
 
@@ -220,6 +224,39 @@ export function NodeContextMenu({
               }}
             >
               <span>{VERSIONS_LABELS.contextMenu}</span>
+            </button>
+          )}
+          {onCompareWith && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="node-context-compare"
+              onClick={(e) => {
+                e.stopPropagation()
+                onCompareWith(id)
+                onClose()
+              }}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                textAlign: 'left',
+                backgroundColor: 'transparent',
+                border: 'none',
+                color: theme.text.primary,
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = theme.state.hover.background
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent'
+              }}
+            >
+              <span>{COMPARISON_LABELS.compareWith}</span>
             </button>
           )}
           {promptAvailability !== 'absent' && (

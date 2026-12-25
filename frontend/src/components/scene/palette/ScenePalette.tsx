@@ -26,7 +26,6 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
-import type { HighlightSegment } from '../../../utils/paletteSearch'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { fichesHref } from '../../fiches/gddFichesModel'
 import { ASK_LABELS } from '../discussion/askLabels'
@@ -34,6 +33,7 @@ import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { SCENE_BINDER_QUERY_KEY } from '../../../utils/sceneBinderQuery'
 import { buildSceneHref } from '../../../utils/sceneRoute'
 import { SCENE_MEDIUM_QUERY } from '../../../hooks/useSceneBinderLayout'
+import { HighlightSegments } from './HighlightSegments'
 import { GRAPH_JUMP_PALETTE_ID } from './paletteCommands'
 import { buildPaletteModel, parsePaletteQuery, type PaletteLine, type PaletteRow, type PaletteTarget } from './scenePaletteModel'
 import { useGddFicheSearch } from './useGddFicheSearch'
@@ -67,22 +67,6 @@ function graphLines(nodes: readonly Node[]): PaletteLine[] {
     lines.push({ id: node.id, line: data.line, title })
   }
   return lines
-}
-
-function Segments({ segments }: { segments: HighlightSegment[] }) {
-  return (
-    <>
-      {segments.map((segment, i) =>
-        segment.highlight ? (
-          <mark key={i} style={{ background: redesignPalette.highlight, color: redesignText.strong, padding: '0 1px' }}>
-            {segment.text}
-          </mark>
-        ) : (
-          <span key={i}>{segment.text}</span>
-        ),
-      )}
-    </>
-  )
 }
 
 const monoMeta: CSSProperties = {
@@ -468,7 +452,7 @@ function PaletteOption({ id, index, row, on, touch, onHover, onPick }: PaletteOp
     >
       {row.kind === 'scene' && (
         <span style={{ flex: 1, minWidth: 0, fontSize: '13.5px', color: textColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          <Segments segments={row.segments} />
+          <HighlightSegments segments={row.segments} />
         </span>
       )}
       {isLine && (
@@ -484,14 +468,14 @@ function PaletteOption({ id, index, row, on, touch, onHover, onPick }: PaletteOp
             textOverflow: 'ellipsis',
           }}
         >
-          <Segments segments={row.segments} />
+          <HighlightSegments segments={row.segments} />
         </span>
       )}
       {row.kind === 'fiche' && (
         <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 9, whiteSpace: 'nowrap', overflow: 'hidden' }}>
           <span style={{ flex: 'none', fontSize: '13.5px', color: textColor }}>{row.name}</span>
           <span style={{ minWidth: 0, fontSize: '12.5px', color: redesignText.secondary, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            <Segments segments={row.segments} />
+            <HighlightSegments segments={row.segments} />
           </span>
         </span>
       )}

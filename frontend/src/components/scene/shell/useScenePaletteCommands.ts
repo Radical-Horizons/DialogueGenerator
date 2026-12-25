@@ -10,6 +10,7 @@ import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
+import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { useScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
 import { readNodes, resolveScriptPath, scriptNodeTitle } from '../../../utils/scriptPath'
@@ -17,6 +18,7 @@ import { parseTestNodeId } from '../../../utils/testNodeSync'
 import { FICHES_PATH } from '../../fiches/gddFichesModel'
 import { profilesHref } from '../../profiles/profilesModel'
 import { useDiscussionAccess } from '../discussion/discussionAccess'
+import { COMPARISON_LABELS } from '../compare/comparisonLabels'
 import { DISCUSSION_LABELS } from '../discussion/discussionLabels'
 import { LOT_LABELS } from '../../../utils/sceneLotModel'
 import { useLotPendingCount, useOpenSceneLot } from '../lot/useSceneLot'
@@ -24,10 +26,10 @@ import { VERSIONS_LABELS } from '../versions/versionsLabels'
 import type { SceneView } from '../../../utils/sceneRoute'
 
 /**
- * Réplique de « Pourquoi cette réplique ? » dans la palette : la carte sélectionnée, sinon la
- * dernière réplique lue du Script.
+ * Réplique de « Pourquoi cette réplique ? », de « Versions » et de « Comparer avec… » dans la palette :
+ * la carte sélectionnée, sinon la dernière réplique lue du Script.
  */
-function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; label: string } | null {
+function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; title: string; label: string } | null {
   const steps = useScriptPath(sceneId)
   const documentNodes = useGraphStore((s) => (sceneId ? (s.document as { nodes?: unknown } | null)?.nodes : undefined))
   const selected = useGraphStore((s) => {
@@ -42,10 +44,14 @@ function useWhyPaletteTarget(sceneId: string | null): { nodeId: string; label: s
       const node = byId.get(nodeId)
       return node ? scriptNodeTitle(node) : nodeId
     }
-    if (selected && byId.has(selected)) return { nodeId: selected, label: `${titleOf(selected)}, réplique sélectionnée` }
+    const target = (nodeId: string, state: string) => {
+      const title = titleOf(nodeId)
+      return { nodeId, title, label: `${title}, ${state}` }
+    }
+    if (selected && byId.has(selected)) return target(selected, 'réplique sélectionnée')
     const blocks = resolveScriptPath(documentNodes, steps).blocks
     const last = blocks[blocks.length - 1]
-    return last ? { nodeId: last.node.id, label: `${titleOf(last.node.id)}, dernière réplique lue` } : null
+    return last ? target(last.node.id, 'dernière réplique lue') : null
   }, [sceneId, documentNodes, selected, steps])
 }
 
@@ -64,7 +70,7 @@ export interface ScenePaletteCommandsOptions {
   isGuest: boolean
   canCreateScene: boolean
   createNewScene: () => Promise<void>
-  /** Discussion et Versions. */
+  /** Discussion, Versions et comparaison. */
   readingDrawersAllowed: boolean
   contextDrawerAllowed: boolean
   lotDrawerAllowed: boolean
@@ -138,6 +144,15 @@ export function useScenePaletteCommands({
                     id: 'scene.versions',
                     label: `${VERSIONS_LABELS.paletteCommand} — ${whyTarget.label}`,
                     run: () => useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: whyTarget.nodeId }),
+                  },
+                ]
+              : []),
+            ...(readingDrawersAllowed && whyTarget
+              ? [
+                  {
+                    id: 'scene.compare',
+                    label: `${COMPARISON_LABELS.compareWith} — ${whyTarget.title}`,
+                    run: () => useReplyComparisonStore.getState().openPicker(whyTarget.nodeId),
                   },
                 ]
               : []),

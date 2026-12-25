@@ -292,6 +292,15 @@ describe('Papier — paires employées par l’interface', () => {
     }
   })
 
+  it('comparaison de deux répliques (12.2) : mot marqué ≥ 4,5:1, trait ≥ 3:1, dans les deux thèmes', () => {
+    for (const tokens of [nightTokens, paperTokens]) {
+      const panel = tokens.surface.panel
+      expect(contrast(tokens.text.strong, tokens.palette.highlight, panel)).toBeGreaterThanOrEqual(TEXT)
+      expect(contrast(tokens.accent.text, tokens.palette.highlight, panel)).toBeGreaterThanOrEqual(STROKE)
+      expect(contrast(tokens.accent.text, panel, panel)).toBeGreaterThanOrEqual(TEXT)
+    }
+  })
+
   it('rangées du panneau de validation : textes historiques ≥ 4,5:1, survol compris', () => {
     for (const background of [P.hairline.tint, P.hairline.tintStrong, P.hairline.tintHover, P.hairline.badge]) {
       for (const color of [P.ui.textPrimary, P.ui.textSecondary, P.ui.textTertiary]) {
