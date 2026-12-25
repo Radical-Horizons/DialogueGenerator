@@ -1,7 +1,8 @@
 /**
  * « Nouvelle version disponible · Recharger » : après un déploiement, le nouveau service worker
- * prend la main (`autoUpdate`) mais l'onglet ouvert garde l'ancien code. On le dit, sans jamais
- * recharger de nous-mêmes : l'auteur est peut-être en train d'écrire.
+ * prend la main (`autoUpdate`) mais l'onglet ouvert garde l'ancien code. On le dit, sans
+ * recharger de nous-mêmes : l'auteur est peut-être en train d'écrire. Seul un morceau introuvable
+ * recharge la page tout seul, et jamais s'il y a de quoi perdre (`lazyWithReload.ts`).
  *
  * Ne pas passer par `virtual:pwa-register`, qui recharge la page seul en mode `autoUpdate`.
  */

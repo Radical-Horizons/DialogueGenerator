@@ -5,6 +5,10 @@
  */
 import { createElement, lazy, Suspense, useState, type ComponentType, type ReactNode } from 'react'
 import { useGraphStore } from '../store/graphStore'
+import { useRewriteStore } from '../store/rewriteStore'
+import { useSceneReviewStore } from '../store/sceneReviewStore'
+import { useSceneSearchStore } from '../store/sceneSearchStore'
+import { areInstructionsKept } from '../store/writeSlot/persistence'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { ChunkLoadError } from './chunkLoadError'
 import { useJournalAvailability } from './graphJournal'
@@ -49,10 +53,25 @@ export async function isServerReachable(): Promise<boolean> {
   }
 }
 
-/** Saisie que ni le serveur ni la copie locale ne gardent, ou consigne pas encore envoyée. */
-function wouldLoseText(): boolean {
+/** Résultat payé, en route ou reçu, qui ne vit que dans la page : fiches, réécriture, relecture. */
+function holdsPaidResult(): boolean {
+  const { runs, received } = useSceneSearchStore.getState()
+  const rewrite = useRewriteStore.getState().active?.status
+  const review = useSceneReviewStore.getState()
+  return (
+    Object.keys(runs).length > 0 ||
+    Object.keys(received).length > 0 ||
+    rewrite === 'loading' ||
+    rewrite === 'proposal' ||
+    review.status === 'loading' ||
+    review.notes.length > 0
+  )
+}
+
+/** Vrai si recharger la page perdrait une saisie que rien ne garde, ou un résultat déjà payé. */
+export function wouldLoseText(): boolean {
   const unsaved = useGraphStore.getState().hasUnsavedChanges && !useJournalAvailability.getState().available
-  return unsaved || Object.values(useWriteSlotStore.getState().instructions).some((text) => text.trim() !== '')
+  return unsaved || !areInstructionsKept(useWriteSlotStore.getState().instructions) || holdsPaidResult()
 }
 
 async function reloadOnce(chunk: string): Promise<boolean> {

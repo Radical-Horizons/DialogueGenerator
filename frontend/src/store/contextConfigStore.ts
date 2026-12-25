@@ -538,16 +538,6 @@ function persistedContextConfig(state: ContextConfigState): Record<string, unkno
 }
 
 registerContextSettingsAdapter({
-  readLocal: () => {
-    const raw = safeStorage.getItem(USER_SETTING_STORAGE_KEYS.context)
-    if (raw === null) return undefined
-    try {
-      const persisted = JSON.parse(raw) as { state?: unknown }
-      return persisted.state
-    } catch {
-      return undefined
-    }
-  },
   waitForLocalRehydrate: () => {
     const api = useContextConfigStore.persist
     if (api.hasHydrated()) return Promise.resolve()

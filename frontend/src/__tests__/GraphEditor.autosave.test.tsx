@@ -46,7 +46,7 @@ vi.mock('../api/unityDialogues', () => ({
 
 // Un journal illisible se relit sans fin : sous minuteries simulées, `runAllTimersAsync` n'en sort pas.
 vi.mock('../api/editJournal', () => ({
-  getEditJournal: vi.fn().mockResolvedValue({ journal: {}, revision: 1 }),
+  getEditJournal: vi.fn().mockResolvedValue({ journal: { entries: {} }, revision: 1 }),
   putEditJournal: vi.fn().mockResolvedValue({ revision: 2 }),
 }))
 

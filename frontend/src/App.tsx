@@ -1,5 +1,5 @@
-import { Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MainLayout } from './components/layout/MainLayout'
 import { LoginForm } from './components/auth/LoginForm'
@@ -210,6 +210,11 @@ function PageLoading() {
 
 const queryClient = new QueryClient()
 
+/** « Précédent » sort d'un écran qui n'a pas pu être téléchargé. */
+function RoutedErrorBoundary({ children }: { children: ReactNode }) {
+  return <AppErrorBoundary resetKey={useLocation().key}>{children}</AppErrorBoundary>
+}
+
 function App() {
   useEffect(() => {
     // Boot auth même sur /login (hors ProtectedRoute) — sinon isLoading reste true.
@@ -224,11 +229,11 @@ function App() {
       <ToastContainer />
       <NewVersionBanner />
       <BrowserRouter>
-        <AppErrorBoundary>
+        <RoutedErrorBoundary>
           <Suspense fallback={<PageLoading />}>
             <AppRoutes />
           </Suspense>
-        </AppErrorBoundary>
+        </RoutedErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   )

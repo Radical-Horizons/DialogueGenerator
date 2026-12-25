@@ -130,14 +130,16 @@ import {
   toWriteTarget,
 } from './writeSlot/targets'
 import {
+  type PersistedJob,
   persistedJobOf,
+  type PersistedResult,
   persistedResultOf,
+  readPersistedInstructions,
   readPersistedJobs,
   readPersistedResults,
+  writePersistedInstructions,
   writePersistedJobs,
   writePersistedResults,
-  type PersistedJob,
-  type PersistedResult,
 } from './writeSlot/persistence'
 import { buildOpeningRequest } from './writeSlot/openingRequest'
 
@@ -1307,7 +1309,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   let budgetRequest: Promise<void> | null = null
 
   return {
-    instructions: {},
+    instructions: readPersistedInstructions(),
     generations: {},
     blocked: {},
     reachedBudget: null,
@@ -1820,6 +1822,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 // Jobs en cours gardés pour la session : écrits quand un job suit son flux, retirés dès qu'il
 // s'arrête. Seules les clés qui changent sont touchées : un état vide au chargement n'efface rien.
 useWriteSlotStore.subscribe((state, previous) => {
+  if (state.instructions !== previous.instructions) writePersistedInstructions(state.instructions)
   if (state.generations === previous.generations) return
   const keys = new Set([...Object.keys(state.generations), ...Object.keys(previous.generations)])
   let jobs: Record<string, PersistedJob> | null = null

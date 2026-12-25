@@ -1,6 +1,6 @@
 /**
- * Copies de reprise d'un emplacement : jobs en cours (`sessionStorage`, pour rouvrir leur flux) et
- * textes payés pas encore posés (`localStorage`, story 20.29).
+ * Copies de reprise d'un emplacement : consignes tapées et jobs en cours (`sessionStorage`, le temps
+ * de l'onglet), textes payés pas encore posés (`localStorage`, story 20.29).
  */
 import type { GenerationDraft } from '../../api/graphGenerationJobs'
 import { ACTIVE_STATUSES, holdsText, lostStream, type WriteSlotGeneration } from './model'
@@ -115,4 +115,34 @@ export function persistedResultOf(generation: WriteSlotGeneration): PersistedRes
     error: generation.error,
     costEngagedUsd: generation.costEngagedUsd,
   }
+}
+
+const INSTRUCTIONS_STORAGE_KEY = 'dialogueGenerator.writeSlotInstructions.v1'
+
+/** Consignes tapées et pas encore envoyées, par emplacement. */
+export function readPersistedInstructions(): Record<string, string> {
+  try {
+    const raw = sessionStorage.getItem(INSTRUCTIONS_STORAGE_KEY)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null
+    if (!parsed || typeof parsed !== 'object') return {}
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+  } catch {
+    return {}
+  }
+}
+
+export function writePersistedInstructions(instructions: Record<string, string>): void {
+  const written = Object.entries(instructions).filter(([, text]) => text.trim() !== '')
+  try {
+    if (written.length === 0) sessionStorage.removeItem(INSTRUCTIONS_STORAGE_KEY)
+    else sessionStorage.setItem(INSTRUCTIONS_STORAGE_KEY, JSON.stringify(Object.fromEntries(written)))
+  } catch {
+    // Stockage refusé : la consigne ne vit que dans la page.
+  }
+}
+
+/** Vrai si chaque consigne tapée survivrait à un rechargement. */
+export function areInstructionsKept(instructions: Record<string, string>): boolean {
+  const kept = readPersistedInstructions()
+  return Object.entries(instructions).every(([key, text]) => text.trim() === '' || kept[key] === text)
 }

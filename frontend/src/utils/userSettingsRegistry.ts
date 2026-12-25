@@ -28,7 +28,6 @@ export interface UserSettingEntry {
 
 /** Accès au store du contexte, qui range lui-même sa copie locale (`persist` de Zustand). */
 export interface ContextSettingsAdapter {
-  readLocal: () => unknown | undefined
   hydrate: (value: unknown) => void
   waitForLocalRehydrate?: () => Promise<void>
 }
@@ -57,6 +56,16 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function readJson(storageKey: string): unknown | undefined {
+  const raw = safeStorage.getItem(storageKey)
+  if (raw === null) return undefined
+  try {
+    return JSON.parse(raw) as unknown
+  } catch {
+    return undefined
+  }
+}
+
 function jsonSetting<N extends UserSettingsNamespace, K extends string>(
   namespace: N,
   key: K,
@@ -66,15 +75,7 @@ function jsonSetting<N extends UserSettingsNamespace, K extends string>(
     namespace,
     key,
     storageKey,
-    read: (): unknown | undefined => {
-      const raw = safeStorage.getItem(storageKey)
-      if (raw === null) return undefined
-      try {
-        return JSON.parse(raw) as unknown
-      } catch {
-        return undefined
-      }
-    },
+    read: (): unknown | undefined => readJson(storageKey),
     write: (value: unknown): void => {
       if (isPlainObject(value)) safeStorage.setItem(storageKey, JSON.stringify(value))
     },
@@ -86,7 +87,11 @@ export const USER_SETTINGS_REGISTRY = [
     namespace: 'context',
     key: 'config',
     storageKey: USER_SETTING_STORAGE_KEYS.context,
-    read: () => contextAdapter?.readLocal(),
+    // Dans le stockage, pas dans le store : il ne se charge qu'avec Réglages ou le tiroir Contexte.
+    read: () => {
+      const persisted = readJson(USER_SETTING_STORAGE_KEYS.context)
+      return isPlainObject(persisted) ? persisted.state : undefined
+    },
     write: (value: unknown) => {
       if (contextAdapter) contextAdapter.hydrate(value)
       else pendingContextHydration = value

@@ -1,10 +1,13 @@
 /** Import différé raté : une seule page neuve, texte gardé d'abord, jamais hors ligne. */
-import { Suspense } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DrawerErrorBoundary, ViewErrorBoundary, AppErrorBoundary } from '../components/shared/AppErrorBoundary'
 import { toastManager } from '../components/shared/Toast'
 import { useGraphStore } from '../store/graphStore'
+import { useRewriteStore } from '../store/rewriteStore'
+import { useSceneReviewStore } from '../store/sceneReviewStore'
+import { useSceneSearchStore } from '../store/sceneSearchStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { saveGraphBeforeLeaving } from '../store/utils/saveGraphBeforeLeaving'
 import { useJournalAvailability } from './graphJournal'
@@ -45,6 +48,9 @@ beforeEach(() => {
   vi.mocked(saveGraphBeforeLeaving).mockReset().mockResolvedValue(undefined)
   useGraphStore.setState({ hasUnsavedChanges: false })
   useWriteSlotStore.setState({ instructions: {} })
+  useSceneSearchStore.setState({ runs: {}, received: {} })
+  useRewriteStore.setState({ active: null })
+  useSceneReviewStore.setState({ status: 'idle', notes: [] })
   useJournalAvailability.setState({ available: true })
 })
 afterEach(() => {
@@ -88,9 +94,37 @@ describe('morceau introuvable, en ligne', () => {
         useJournalAvailability.setState({ available: false })
       },
     ],
-    ['consigne pas encore envoyée', () => useWriteSlotStore.setState({ instructions: { 'plis|a|0|': 'plus sec' } })],
+    ['recherche de fiches en cours', () => useSceneSearchStore.setState({ runs: { plis: { searchId: 's', startedAt: 0 } } })],
+    ['fiches reçues, pas encore posées', () => useSceneSearchStore.setState({ received: { plis: {} as never } })],
+    ['réécriture en cours', () => useRewriteStore.setState({ active: { status: 'loading' } as never })],
+    ['réécriture proposée', () => useRewriteStore.setState({ active: { status: 'proposal' } as never })],
+    ['relecture en cours', () => useSceneReviewStore.setState({ status: 'loading' })],
+    ['notes de relecture', () => useSceneReviewStore.setState({ status: 'done', notes: [{ id: 'n' } as never] })],
   ])('ne recharge pas seul : %s', async (_case, arrange) => {
     arrange()
+    view(missing)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(saveGraphBeforeLeaving).toHaveBeenCalledTimes(3))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('consigne tapée : gardée pour la page neuve, elle ne retient pas le rechargement', async () => {
+    act(() => useWriteSlotStore.getState().setInstructions('plis|a|0|', 'plus sec'))
+    view(missing)
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    vi.resetModules()
+    const { useWriteSlotStore: afterReload } = await import('../store/writeSlotStore')
+    expect(afterReload.getState().instructions).toEqual({ 'plis|a|0|': 'plus sec' })
+  })
+
+  it('consigne que ce navigateur refuse de garder : pas de rechargement', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key.includes('writeSlotInstructions')) throw new DOMException('plein', 'QuotaExceededError')
+      Object.defineProperty(this, key, { value, configurable: true, enumerable: true, writable: true })
+    })
+    act(() => useWriteSlotStore.getState().setInstructions('plis|a|0|', 'plus sec'))
     view(missing)
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(reload).not.toHaveBeenCalled()
@@ -159,6 +193,22 @@ describe('morceau introuvable, sans serveur', () => {
     )
     expect(await screen.findByRole('alert')).toHaveTextContent("Cet écran n'a pas pu être chargé")
     expect(screen.getByRole('link', { name: 'Toutes les scènes' })).toHaveAttribute('href', '/scene')
+  })
+
+  it('« Précédent » sort d’un écran introuvable et rend la page quittée', async () => {
+    online = false
+    const Page = lazyPage('panneau', missing as () => Promise<typeof Panel>)
+    const at = (address: string, page: ReactNode) => (
+      <AppErrorBoundary resetKey={address}>
+        <Suspense fallback={<p>attente</p>}>{page}</Suspense>
+      </AppErrorBoundary>
+    )
+    const { rerender } = render(at('scene', <p>scène</p>))
+    rerender(at('reglages', <Page />))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    rerender(at('scene', <p>scène</p>))
+    expect(screen.getByText('scène')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
 
