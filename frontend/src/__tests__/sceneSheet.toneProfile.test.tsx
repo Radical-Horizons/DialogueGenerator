@@ -20,6 +20,7 @@ import type { SceneSheet } from '../utils/sceneSheet'
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
+  estimateCost: vi.fn(),
 }))
 vi.mock('../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn(),
@@ -28,13 +29,7 @@ vi.mock('../api/authorProfiles', () => ({
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),
 }))
-const estimates: Array<EstimateCostRequest | null> = []
-vi.mock('../hooks/useEstimation', () => ({
-  useEstimation: ({ request }: { request: EstimateCostRequest | null }) => {
-    estimates.push(request)
-    return { result: null, budgetExceeded: false }
-  },
-}))
+const estimates: EstimateCostRequest[] = []
 
 const INITIAL_AUTH = useAuthStore.getState()
 const PROFILE_TEXT = 'Répliques mesurées, d’une à trois phrases.'
@@ -93,6 +88,10 @@ beforeEach(() => {
   vi.mocked(authorProfilesAPI.listPrebuiltAuthorProfilesApi).mockResolvedValue([
     { id: 'sobre', name: 'Sobre', description: 'Mesuré.', content: PROFILE_TEXT },
   ])
+  vi.mocked(graphAPI.estimateCost).mockImplementation((request) => {
+    estimates.push(request)
+    return new Promise(() => {})
+  })
   vi.mocked(graphAPI.generateNode).mockResolvedValue({
     node: { id: 'node-gen', speaker: 'Korga', line: '« Bien. »' },
     suggested_connections: [],
