@@ -57,8 +57,8 @@ Document preview models:
 
 ### `visibility_conditions.py` / `choice_effects.py`
 Structured conditions and effects (Story 9.2/9.3 + FR94):
-- Legacy: `reputation`, `reputation_delta`
-- FR94: `reputation_fr94`, `reputation_delta_fr94`, `faction_title`
+- Server models: `flag_bool`, `flag_counter`, `flag_enum`, `reputation` ; `set_bool`, `adjust_counter`, `set_enum`, `reputation_delta`
+- FR94 kinds (`reputation_fr94`, `reputation_delta_fr94`, `faction_title`) are typed and evaluated in the frontend only; the server keeps them untouched
 
 ### Social diagnostics (validation report entries)
 Produced by `services/game_systems_social_diagnostics.py` on `PUT /documents/{id}`:

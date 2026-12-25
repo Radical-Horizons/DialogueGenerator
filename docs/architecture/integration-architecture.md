@@ -347,15 +347,9 @@ PlayView (vue Jouer)
         │  previewGameSystemsState (graphViewStore)
         ▼
 frontend/src/utils/{skillChecks,effortPreview,visibilityConditions,previewSimulationLimits}.ts
-        │  postDocumentPreview (optional server round-trip)
-        ▼
-POST /api/v1/documents/{id}/preview
-        │  DialoguePreviewRequest.game_systems_state
-        ▼
-services/game_systems_{skill_checks,effort,reputation}.py
-        ▼
-DialoguePreviewResponse (masking + simulation_limits)
 ```
+
+The view never calls the server. `POST /api/v1/documents/{id}/preview` (`services/dialogue_preview_service.py`) counts the lines and answers hidden by a simulated state and echoes `game_systems_state` with `simulation_limits`; no screen uses it today.
 
 **Catalogue UI:** `getGameSystemsIntegrationCatalog()` → `GET /mechanics/systems/integration`.
 
