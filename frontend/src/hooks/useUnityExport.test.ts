@@ -54,7 +54,6 @@ function setGraph(documentId: string | null) {
     document: documentId ? { schemaVersion: '1.1.0', nodes: [] } : null,
     dialogueMetadata: { ...useGraphStore.getState().dialogueMetadata, filename: documentId ?? '' },
     saveDialogue,
-    exportToUnity: () => EXPORTED,
   } as never)
 }
 
@@ -88,7 +87,7 @@ describe('useUnityExport', () => {
     expect(toast).toHaveBeenCalledWith('Dialogue exporté : scene_a', 'success', 3000)
   })
 
-  it('document existant : le fichier servi est le rendu serveur normalisé du document sauvegardé, pas exportToUnity (golden 20.1)', async () => {
+  it('document existant : le fichier servi est le rendu serveur normalisé du document sauvegardé (golden 20.1)', async () => {
     const order: string[] = []
     saveDialogue.mockImplementation(async () => {
       order.push('save')
@@ -105,7 +104,7 @@ describe('useUnityExport', () => {
 
     expect(order).toEqual(['save', 'preview'])
     expect(previewUnityDialogueExport).toHaveBeenCalledWith('scene_a')
-    expect(registerSuccessfulExport).not.toHaveBeenCalledWith(EXPORTED, expect.anything())
+    expect(registerSuccessfulExport).toHaveBeenCalledWith(SERVER_RENDERED, 'scene_a')
   })
 
   it('graphe neuf : save-and-write crée le document', async () => {

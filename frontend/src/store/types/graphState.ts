@@ -19,7 +19,6 @@ export interface JournalRecovery {
   entry: JournalEntry
   /** Le serveur a avancé depuis la révision d'où partait l'enregistrement perdu. */
   conflict: boolean
-  serverRevision: number
 }
 
 /** Story 2.14 FR35: snapshot du graphe pour undo/redo (incl. SoT document + layout). */
@@ -103,8 +102,6 @@ export interface GraphState {
   validationErrors: ValidationErrorDetail[]
   /** Bandeau contradictions explicites (champ API `summary_explicit_only`, FR39 AC #5). */
   loreExplicitValidationSummary: string | null
-  /** True pendant l’appel validate-lore-explicit */
-  loreExplicitValidationLoading: boolean
   highlightedNodeIds: string[]
   highlightedCycleNodes: string[]
   intentionalCycles: string[]
@@ -354,8 +351,6 @@ export interface GraphState {
     options: Record<string, unknown>
   ) => Promise<{
     nodeId: string | null
-    /** Nœuds réellement ajoutés au graphe. */
-    generatedCount?: number
     batchInfo?: {
       generatedChoices: number
       connectedChoices: number
@@ -392,7 +387,6 @@ export interface GraphState {
     options?: Record<string, unknown>
   ) => Promise<{
     nodeId: string | null
-    generatedCount?: number
     batchInfo?: {
       generatedChoices: number
       connectedChoices: number
@@ -410,12 +404,11 @@ export interface GraphState {
   /** Retire les erreurs missing_display_name pour les nœuds corrigés (retour UI immédiat). */
   pruneMissingDisplayNameErrors: (nodeIds: string[]) => void
   /** FR38 — fusionne les erreurs lore avec la validation structurelle courante */
-  validateLoreExplicit: (contextSelections?: Record<string, unknown>) => Promise<void>
+  validateLoreExplicit: () => Promise<void>
 
   // Persistence
   /** `keepalive` : le PUT du document survit au déchargement de la page (F5, fermeture). */
   saveDialogue: (options?: { keepalive?: boolean }) => Promise<SaveGraphResponse>
-  exportToUnity: (opts?: { keepStatusForDraft?: boolean }) => string
 
   // Layout
   /** « Disposer ▾ » : redispose toutes les cartes et garde la direction choisie. */
@@ -482,7 +475,6 @@ export const initialState = {
   activeSaveSeq: 0,
   validationErrors: [] as ValidationErrorDetail[],
   loreExplicitValidationSummary: null as string | null,
-  loreExplicitValidationLoading: false,
   highlightedNodeIds: [] as string[],
   highlightedCycleNodes: [] as string[],
   intentionalCycles: (() => {

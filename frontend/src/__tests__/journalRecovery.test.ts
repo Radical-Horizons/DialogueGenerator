@@ -112,7 +112,6 @@ describe('réouverture après plantage', () => {
     expect(state().journalRecovery).toMatchObject({
       documentId: DOC_ID,
       conflict: false,
-      serverRevision: 3,
     })
     expect(lineOf('START')).toBe(SERVER_LINE)
     expect(state().hasUnsavedChanges).toBe(false)
@@ -168,7 +167,7 @@ describe('réouverture après plantage', () => {
     serve(elsewhere, 5)
     await open()
     await vi.waitFor(() => expect(state().journalRecovery).not.toBeNull())
-    expect(state().journalRecovery).toMatchObject({ conflict: true, serverRevision: 5 })
+    expect(state().journalRecovery).toMatchObject({ conflict: true })
 
     state().resumeJournal()
     await state().saveDialogue()
@@ -321,7 +320,7 @@ describe('reprise : ce qui est gardé', () => {
     serve(savedDocument, 4)
     await open()
     await vi.waitFor(() => expect(state().journalRecovery).not.toBeNull())
-    expect(state().journalRecovery).toMatchObject({ conflict: false, serverRevision: 4 })
+    expect(state().journalRecovery).toMatchObject({ conflict: false })
   })
 
   it.each([

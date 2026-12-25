@@ -105,7 +105,6 @@ describe('lecture et enregistrement de la fiche', () => {
 
     expect(useGraphStore.getState().scene?.place?.name).toBe('Forge')
     expect(useGraphStore.getState().document).not.toHaveProperty('scene')
-    expect(JSON.parse(useGraphStore.getState().exportToUnity())).not.toHaveProperty('scene')
 
     useGraphStore.getState().markDirty()
     await useGraphStore.getState().saveDialogue()

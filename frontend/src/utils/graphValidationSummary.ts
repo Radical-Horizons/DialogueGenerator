@@ -3,13 +3,9 @@ import type { ValidationErrorDetail } from '../types/graph'
 
 export interface GraphValidationWarningSummary {
   visibleWarnings: ValidationErrorDetail[]
-  visibleWarningCount: number
   countsByType: Record<string, number>
   disconnectedBranchCount: number
-  coveredUnreachableCount: number
-  remainingUnreachableCount: number
   cycleCount: number
-  otherWarningCount: number
   actionableWarningCount: number
 }
 
@@ -130,13 +126,9 @@ export function summarizeGraphValidationWarnings(
 
   return {
     visibleWarnings,
-    visibleWarningCount: visibleWarnings.length,
     countsByType,
     disconnectedBranchCount: orphanRoots.size,
-    coveredUnreachableCount: coveredUnreachable.size,
-    remainingUnreachableCount,
     cycleCount,
-    otherWarningCount,
     actionableWarningCount:
       orphanRoots.size + remainingUnreachableCount + cycleCount + otherWarningCount,
   }

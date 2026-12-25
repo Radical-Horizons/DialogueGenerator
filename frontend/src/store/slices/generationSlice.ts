@@ -364,7 +364,7 @@ export const createGenerationSlice: StateCreator<
           : response
       if (placed === null) {
         releaseGenerating(origin, get, set)
-        return { nodeId: null, generatedCount: 0 }
+        return { nodeId: null }
       }
 
       return await get().applyGenerateNodeResponse(parentNodeId, placed, {
@@ -738,7 +738,7 @@ export const createGenerationSlice: StateCreator<
         toastManager.show(response.warnings.join('\n'), 'warning', 8000)
       }
 
-      return { nodeId: firstNodeId ?? null, generatedCount: generatedNodeIds.length, batchInfo }
+      return { nodeId: firstNodeId ?? null, batchInfo }
     } catch (error: unknown) {
       console.error('Erreur lors de l\'application de la génération:', error)
       releaseGenerating(origin, get, set)

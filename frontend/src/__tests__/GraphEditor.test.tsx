@@ -123,7 +123,6 @@ describe('GraphEditor', () => {
       documentId: 'forgeron',
       journalRecovery: {
         documentId: 'forgeron',
-        serverRevision: 3,
         conflict: false,
         entry: {
           documentId: 'forgeron',

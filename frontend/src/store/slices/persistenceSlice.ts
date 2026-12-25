@@ -1,7 +1,6 @@
 /**
  * Slice persistance du store graphe.
- * Gère le chargement (loadDialogueByDocumentId), la sauvegarde (saveDialogue)
- * et l'export Unity (exportToUnity).
+ * Gère le chargement (loadDialogueByDocumentId) et la sauvegarde (saveDialogue).
  */
 import type { StateCreator } from 'zustand'
 import type { Node, Edge } from 'reactflow'
@@ -346,15 +345,13 @@ async function checkJournalRecovery(
     await discardJournal(documentId)
     return
   }
-  const serverRevision = loaded.documentRevision ?? 1
   set({
     journalRecovery: {
       documentId,
       entry,
       // Le serveur a pu avancer par le PUT du document de cet enregistrement même (layout
       // jamais acquitté) : seul un contenu différent dit qu'il a été modifié ailleurs.
-      conflict: serverRevision > entry.baseRevision && !contentMatches,
-      serverRevision,
+      conflict: (loaded.documentRevision ?? 1) > entry.baseRevision && !contentMatches,
     },
   })
 }
@@ -430,7 +427,6 @@ export type PersistenceSlice = Pick<
   | 'loadDialogueByDocumentId'
   | 'loadDialogueFromRawJson'
   | 'saveDialogue'
-  | 'exportToUnity'
   | 'incrementLoadSeq'
   | 'applyLoadResult'
   | 'setDeletingDocument'
@@ -746,7 +742,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       activeSaveSeq: get().activeSaveSeq + 1,
       validationErrors: [],
       loreExplicitValidationSummary: null,
-      loreExplicitValidationLoading: false,
       highlightedNodeIds: [],
       highlightedCycleNodes: [],
       journalRecovery: null,
@@ -1040,22 +1035,5 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       }
     })
     return saveOperation
-  },
-
-  exportToUnity: (opts?: { keepStatusForDraft?: boolean }) => {
-    const state = get()
-    const keepStatus = opts?.keepStatusForDraft === true
-    const doc = graphToDocument(state.nodes, state.edges) as {
-      schemaVersion: string
-      nodes: Array<Record<string, unknown>>
-    }
-    if (!keepStatus) {
-      for (const n of doc.nodes) {
-        if (n && typeof n === 'object' && 'status' in n) {
-          delete n.status
-        }
-      }
-    }
-    return JSON.stringify(doc, null, 2)
   },
 })
