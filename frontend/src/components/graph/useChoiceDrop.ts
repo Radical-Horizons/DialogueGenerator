@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { Node as ReactFlowNode } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
+import { resolveTargetIndex } from '../../store/writeSlot/targets'
 import { outcomePortId, parseChoicePort } from '../../utils/choiceHandleIndex'
 import { choiceHasNonemptyTest, isOpenTarget, type SlotChoice } from '../../utils/graphChoiceLabels'
 import {
@@ -101,9 +102,16 @@ export function useChoiceDrop(nodes: ReactFlowNode[]) {
     openCardWriteSlot(dropped.sourceNodeId, choiceIndex, outcome ?? null)
   }
 
-  /** Un port d'issue n'écrit que cette issue (story 20.8 lot B) ; déjà écrite, rien à générer. */
+  /**
+   * Un port d'issue n'écrit que cette issue (story 20.8 lot B). Issue déjà écrite ou réponse déjà
+   * reliée : rien à générer, le texte payé n'aurait pas de place.
+   */
   const generateLabel = () => {
-    if (!dropped || !port || !outcomeConfig) return undefined
+    if (!dropped || !port) return undefined
+    if (!outcomeConfig) {
+      const key = choiceKeyOf(choiceOfNode(dropped.sourceNodeId, port.choiceIndex), port.choiceIndex)
+      return resolveTargetIndex(dropped.sourceNodeId, key, null) === undefined ? null : undefined
+    }
     const target = shownChoice(dropped.sourceNodeId, port.choiceIndex)?.[outcomeConfig.field]
     return isOpenTarget(target) ? `Générer l’issue ${outcomeConfig.label} (IA)…` : null
   }

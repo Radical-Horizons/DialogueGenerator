@@ -15,6 +15,18 @@ from services.repositories.llm_usage_repository import ILLMUsageRepository, LLMU
 
 logger = logging.getLogger(__name__)
 
+
+def _count_generated_nodes(lines: Iterable[LLMUsageCostLine]) -> int:
+    """Répliques écrites par ces appels : une variante ou une réécriture n'en ajoute pas.
+
+    Un appel réussi jamais rattaché à sa réplique (anciens relevés) compte pour une.
+    """
+    generations = [
+        line for line in lines if line.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
+    ]
+    named = {line.node_id for line in generations if line.node_id}
+    return len(named) + sum(1 for line in generations if not line.node_id and line.success)
+
 # Champs que pose chaque écrivain : d'autres requêtes modifient le même relevé entre-temps.
 _ANNOTATION_FIELDS = ("dialogue_id", "node_id", "template_id", "template_name")
 _OPTION_KEPT_FIELDS = ("dialogue_id", "node_id", "option_rank", "option_count")
@@ -390,7 +402,7 @@ class LLMUsageService:
             total_cost_eur = round(
                 sum(line.estimated_cost for line in lines) * USD_TO_EUR_RATE, 8
             )
-            node_count = len(lines)
+            node_count = _count_generated_nodes(lines)
             avg_cost_per_node_eur = round(total_cost_eur / node_count, 8) if node_count > 0 else 0.0
             summaries.append({
                 "dialogue_id": dialogue_id,
@@ -452,7 +464,7 @@ class LLMUsageService:
         total_cost_eur = round(
             sum(r.estimated_cost for r in records) * USD_TO_EUR_RATE, 8
         )
-        node_count = len(records)
+        node_count = _count_generated_nodes(records)
         avg_cost_per_node_eur = round(total_cost_eur / node_count, 8) if node_count > 0 else 0.0
         
         return {

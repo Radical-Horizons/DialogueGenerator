@@ -12,7 +12,6 @@ from services.template_suggestion_score import (
     SuggestionQuery,
     gdd_score,
     has_first_meeting_flag,
-    has_rencontre_initiale_text,
     is_first_meeting,
     keyword_score,
     normalize_tokens,
@@ -113,8 +112,6 @@ def test_rencontre_initiale_boosts_salutation() -> None:
     assert greeting.score == 20
     assert REASON_RENCONTRE in greeting.reasons
     assert other.score == 0
-    assert not has_rencontre_initiale_text({"npc": "  "})
-    assert has_rencontre_initiale_text({"npc": "Bonjour."})
     assert is_first_meeting("rencontre_initiale", "X", "Y")
 
 

@@ -164,7 +164,7 @@ const WINDOWS: [string, Win][] = [
     (onClose) => (
       <TemplateSuggestionsModal
         onClose={onClose}
-        request={{ instructions: '', sceneType: '', characters: [], locations: [], rencontreInitialeByCharacter: {} }}
+        request={{ instructions: '', sceneType: '', characters: [], locations: [] }}
       />
     ),
   ],

@@ -31,7 +31,7 @@ from api.dependencies import (
     get_request_id,
     get_token_estimation_service,
 )
-from api.exceptions import APIException
+from api.exceptions import APIException, ValidationException
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
@@ -262,6 +262,8 @@ async def rewrite_span(
                 user_system_prompt_override=built.system_prompt,
             )
         variants = variants_of_response(results[0] if results else None, built.span)
+    except ValidationException:
+        raise
     except RewriteSpanUnusableError as exc:
         logger.error("rewrite-span : réponse inutilisable (request_id=%s) : %s", request_id, exc)
         raise APIException(

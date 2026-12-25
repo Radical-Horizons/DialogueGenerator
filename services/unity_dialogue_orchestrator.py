@@ -42,7 +42,7 @@ from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 from services.unity_node_validation_service import infer_choices_mode
 from api.schemas.dialogue import GenerateUnityDialogueRequest, GenerateUnityDialogueResponse
 from api.exceptions import InternalServerException, ValidationException
-from factories.llm_factory import LLMClientFactory
+from factories.llm_factory import LLMClientFactory, require_known_model
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 
 logger = logging.getLogger(__name__)
@@ -285,6 +285,10 @@ class UnityDialogueOrchestrator:
             if not isinstance(fallback_chain, list):
                 fallback_chain = []
             try:
+                require_known_model(
+                    request_data.llm_model_identifier,
+                    self.config_service.get_available_llm_models(),
+                )
                 if len(fallback_chain) >= 2 and fallback_chain[0] == request_data.llm_model_identifier:
                     llm_client = LLMClientFactory.create_client_with_fallback(
                         primary_model_id=request_data.llm_model_identifier,

@@ -24,6 +24,7 @@ from api.dependencies import (
     get_token_estimation_service,
 )
 from api.main import app
+from api.routers import graph_router_helpers
 from api.routers.auth import get_current_user
 from api.schemas.graph_rewrite import utf16_offset_to_index
 from services.configuration_service import ConfigurationService
@@ -285,6 +286,20 @@ def test_provider_error_is_generic_502_without_secret(api: Dict[str, Any]) -> No
     assert response.status_code == 502
     assert SECRET not in response.text
     assert "invalid api key" not in response.text
+
+
+def test_model_out_of_catalog_is_422_and_named(api: Dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un modèle retiré du catalogue est refusé avec son nom, sans texte factice ni 502."""
+    config = app.dependency_overrides[get_config_service]()
+    config.get_available_llm_models.return_value = [{"api_identifier": "gpt-6-luna"}]
+    monkeypatch.setattr(
+        "api.routers.graph_rewrite.create_llm_client_for_router",
+        graph_router_helpers.create_llm_client_for_router,
+    )
+    response = api["client"].post(f"{GRAPH}/rewrite-span", json=_body(llm_model_identifier="modele-retire"))
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "LLM_MODEL_UNKNOWN"
+    assert "modele-retire" in response.json()["error"]["message"]
 
 
 @pytest.mark.parametrize(

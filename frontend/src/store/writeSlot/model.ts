@@ -246,17 +246,29 @@ export function provenanceForOption(option: ReplyOption): GeneratedProvenance | 
 
 /**
  * Contenu d'une option reçue pour la réplique `nodeId` : réponses neuves (`choiceId` stables du
- * nœud), aucune suite écrite, issues vides.
+ * nœud, hors de `taken`), aucune suite écrite, issues vides. Deux options ne partagent aucun
+ * `choiceId` : une suite demandée sous l'une ne peut pas se poser sous une réponse de l'autre.
  */
-export function receivedContent(nodeId: string, raw: Record<string, unknown> | null | undefined): ReplyContent {
+export function receivedContent(
+  nodeId: string,
+  raw: Record<string, unknown> | null | undefined,
+  taken: ReadonlySet<string> = new Set(),
+): ReplyContent {
   const choices = Array.isArray(raw?.choices) ? (raw.choices as unknown[]) : []
+  let rank = 0
+  const freeChoiceId = (): string => {
+    while (taken.has(stableChoiceId(nodeId, rank))) rank += 1
+    const id = stableChoiceId(nodeId, rank)
+    rank += 1
+    return id
+  }
   return {
     title: typeof raw?.title === 'string' ? raw.title : '',
     line: typeof raw?.line === 'string' ? raw.line : '',
     choices: choices
       .filter((choice): choice is Record<string, unknown> => Boolean(choice) && typeof choice === 'object')
-      .map((choice, index) => {
-        const next: Record<string, unknown> = { ...choice, choiceId: stableChoiceId(nodeId, index), targetNode: 'END' }
+      .map((choice) => {
+        const next: Record<string, unknown> = { ...choice, choiceId: freeChoiceId(), targetNode: 'END' }
         for (const { field } of TEST_RESULT_EDGE_CONFIG) delete next[field]
         return next
       }),

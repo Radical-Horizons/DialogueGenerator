@@ -23,7 +23,6 @@ import type { CatalogueItem, TemplateVisibility } from '../../utils/templateCata
 import { TemplateCatalogRow } from './TemplateCatalogRow';
 import { useAuthStore } from '../../store/authStore';
 import { useGraphStore } from '../../store/graphStore';
-import { useSceneCatalogStore } from '../../store/sceneCatalogStore';
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice';
 import { sceneSuggestionRequest } from '../../utils/templateSuggestionRequest';
 import { getErrorMessage } from '../../types/errors'
@@ -280,10 +279,7 @@ export function TemplateCatalog() {
           data-testid="suggestions-open-btn"
           onClick={() => {
             setSuggestionRequest(
-              sceneSuggestionRequest(
-                effectiveSceneSheet(useGraphStore.getState()),
-                useSceneCatalogStore.getState().characters,
-              ),
+              sceneSuggestionRequest(effectiveSceneSheet(useGraphStore.getState())),
             );
           }}
           style={{

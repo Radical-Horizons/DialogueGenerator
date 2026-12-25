@@ -442,7 +442,6 @@ describe('TemplateCatalog', () => {
         sceneType: '',
         characters: ['Voknir', 'Uresaïr'],
         locations: ['La Forge'],
-        rencontreInitialeByCharacter: {},
       });
 
       fireEvent.click(screen.getByTestId('suggestions-close-btn'));

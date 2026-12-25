@@ -98,10 +98,12 @@ class DialogueIndexService:
     def rebuild_from_directory(self, unity_dir: Path) -> int:
         """Reconstruit l'index en scannant le dossier Unity.
 
+        Chaque scène remplace son entrée, puis celles dont le fichier n'existe plus sortent :
+        la recherche répond pendant toute la reconstruction.
+
         Returns:
             Nombre de documents indexés avec succès.
         """
-        self._search.clear_all()
         indexed = 0
         total_bytes = 0
         if not unity_dir.exists():
@@ -131,6 +133,9 @@ class DialogueIndexService:
                     path.name,
                     exc,
                 )
+        for document_id in self._search.list_document_ids():
+            if not (unity_dir / f"{document_id}.json").exists():
+                self._search.delete(document_id)
         now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         self._search.finalize_rebuild(
             indexed_count=indexed,
@@ -138,6 +143,28 @@ class DialogueIndexService:
             rebuilt_at=now,
         )
         return indexed
+
+    def rebuild_if_never_done(self, unity_dir: Path) -> int | None:
+        """Au démarrage : construit l'index s'il ne l'a jamais été (ou si une migration l'exige).
+
+        Un échec est inscrit dans l'état de l'index et ne remonte pas : la recherche garde ce
+        qu'elle avait, et le démarrage suivant recommence.
+
+        Returns:
+            Nombre de documents indexés, ``None`` si rien n'a été fait.
+        """
+        if self.get_stats().last_rebuild_at is not None:
+            return None
+        try:
+            self.begin_rebuild()
+        except DialogueReindexConflictError:
+            return None
+        try:
+            return self.rebuild_from_directory(unity_dir)
+        except Exception as exc:
+            logger.exception("Échec de la construction de l'index de recherche au démarrage")
+            self.fail_rebuild(str(exc))
+            return None
 
     def fail_rebuild(self, message: str) -> None:
         """Marque le rebuild en erreur."""

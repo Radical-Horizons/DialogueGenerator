@@ -128,6 +128,8 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
   // Lus par le minuteur, le blur, « Fermer » et le démontage : toujours la dernière saisie.
   const draftRef = useRef<Draft | null>(null)
   const savedKeyRef = useRef('')
+  /** Dernier avertissement montré depuis l'ouverture. */
+  const shownWarningRef = useRef('')
   const inFlightRef = useRef(false)
   const queuedRef = useRef(false)
   /** Envoi en cours (et ceux mis en file derrière lui) : « Restaurer » l'attend. */
@@ -144,6 +146,7 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
     const draft = draftFromTemplate(source)
     draftRef.current = draft
     savedKeyRef.current = JSON.stringify(buildUpdate(draft))
+    shownWarningRef.current = ''
     setName(draft.name)
     setDescription(draft.description)
     setCategory(draft.category)
@@ -206,7 +209,10 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
       try {
         const { warnings, template: saved } = await callbacksRef.current.updateTemplate(templateId, payload)
         savedKeyRef.current = key
-        if (warnings.length > 0) callbacksRef.current.toast(warnings.join(' · '), 'warning')
+        // Un nom absent du GDD reste dans le template : le même avertissement ne se dit qu'une fois.
+        const warning = warnings.join(' · ')
+        if (warning && warning !== shownWarningRef.current) callbacksRef.current.toast(warning, 'warning')
+        shownWarningRef.current = warning
         callbacksRef.current.onSaved?.()
         setSaveState({ status: 'saved', at: new Date() })
         // Chaque enregistrement fait une version : « Restaurer » doit la proposer aussitôt.

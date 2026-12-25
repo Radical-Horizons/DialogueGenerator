@@ -14,6 +14,7 @@ from services.graph_choice_slots import count_open_slots
 
 logger = logging.getLogger(__name__)
 
+# Borne du texte joint à la liste des scènes ; l'index de recherche, lui, garde tout.
 SEARCH_TEXT_MAX_CHARS = 2000
 
 # Extrait de la bibliothèque (story 20.26) : l'Accueil n'en montre que deux lignes.
@@ -327,8 +328,10 @@ def extract_scene_entry_id(sheet: dict[str, Any] | None) -> str | None:
 
 def extract_speakers_and_text(
     nodes: list[Any],
+    *,
+    max_chars: int | None = SEARCH_TEXT_MAX_CHARS,
 ) -> tuple[list[str], str | None]:
-    """Extrait speakers uniques et corps cherchable borné."""
+    """Extrait speakers uniques et corps cherchable (``max_chars=None`` : en entier)."""
     speakers: list[str] = []
     seen: set[str] = set()
     lines: list[str] = []
@@ -344,16 +347,14 @@ def extract_speakers_and_text(
         line = node.get("line")
         if isinstance(line, str) and line.strip():
             lines.append(line.strip())
-    search_text = (
-        " ".join(lines).lower()[:SEARCH_TEXT_MAX_CHARS] if lines else None
-    )
+    search_text = " ".join(lines).lower()[:max_chars] if lines else None
     return speakers, search_text
 
 
 def extract_search_fields(document: Any) -> UnitySearchFields:
     """Construit les champs indexables depuis un document Unity parsé."""
     nodes = _as_nodes(document)
-    speakers, search_text = extract_speakers_and_text(nodes)
+    speakers, search_text = extract_speakers_and_text(nodes, max_chars=None)
     return UnitySearchFields(
         title=extract_document_title(document),
         speakers=speakers,

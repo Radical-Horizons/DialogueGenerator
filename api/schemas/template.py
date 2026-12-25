@@ -288,10 +288,6 @@ class TemplateSuggestionRequest(BaseModel):
     sceneType: str = Field(default="", description="Type de scène du formulaire")
     characters: List[str] = Field(default_factory=list)
     locations: List[str] = Field(default_factory=list)
-    rencontreInitialeByCharacter: dict[str, str] = Field(
-        default_factory=dict,
-        description="Section rencontre_initiale des fiches déjà chargées",
-    )
 
 
 class TemplateSuggestionItem(BaseModel):

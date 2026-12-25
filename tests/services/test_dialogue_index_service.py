@@ -68,3 +68,73 @@ def test_rebuild_from_directory(tmp_path: Path) -> None:
     stats = service.get_stats()
     assert stats.rebuild_status == "done"
     assert stats.indexed_count == 1
+
+
+def _long_scene(tail: str) -> dict[str, object]:
+    """Scène dont la dernière réplique arrive bien après 2 000 caractères."""
+    nodes = [{"id": f"n{i}", "speaker": "A", "line": "remplissage " * 10} for i in range(40)]
+    return {"schemaVersion": "1.2.0", "nodes": [*nodes, {"id": "fin", "speaker": "A", "line": tail}]}
+
+
+def test_last_line_of_a_long_scene_is_found(tmp_path: Path) -> None:
+    """La recherche lit toute la scène, pas ses 2 000 premiers caractères."""
+    database = initialize_database(tmp_path / "search.db")
+    assert database is not None
+    service = DialogueIndexService(DialoguesSearchRepository(database))
+    service.index_document("longue", _long_scene("mandragore"))
+    assert [hit.document_id for hit in service.search("mandragore").hits] == ["longue"]
+
+
+def test_rebuild_keeps_scenes_searchable_and_drops_missing_files(tmp_path: Path) -> None:
+    """Pendant la reconstruction, l'index déjà en place répond toujours."""
+    database = initialize_database(tmp_path / "search.db")
+    assert database is not None
+    unity = tmp_path / "Dialogues"
+    unity.mkdir()
+    for name in ("a", "b"):
+        (unity / f"{name}.json").write_text(
+            json.dumps({"nodes": [{"id": "START", "speaker": "A", "line": f"pomme {name}"}]}),
+            encoding="utf-8",
+        )
+    service = DialogueIndexService(DialoguesSearchRepository(database))
+    for name in ("a", "b", "supprimee"):
+        service.index_document(name, {"nodes": [{"id": "START", "line": "pomme"}]})
+
+    seen: list[int] = []
+    index_document = service.index_document
+
+    def spy(document_id: str, document: object) -> None:
+        seen.append(len(service.search("pomme").hits))
+        index_document(document_id, document)
+
+    service.index_document = spy  # type: ignore[method-assign]
+    service.rebuild_from_directory(unity)
+
+    assert seen == [3, 3]
+    assert {hit.document_id for hit in service.search("pomme").hits} == {"a", "b"}
+
+
+def test_index_is_built_once_when_never_done(tmp_path: Path) -> None:
+    """Au démarrage : reconstruit si ce n'a jamais été fait, sinon rien."""
+    database = initialize_database(tmp_path / "search.db")
+    assert database is not None
+    unity = tmp_path / "Dialogues"
+    unity.mkdir()
+    (unity / "ancienne.json").write_text(json.dumps(_long_scene("mandragore")), encoding="utf-8")
+    service = DialogueIndexService(DialoguesSearchRepository(database))
+
+    assert service.rebuild_if_never_done(unity) == 1
+    assert [hit.document_id for hit in service.search("mandragore").hits] == ["ancienne"]
+    assert service.rebuild_if_never_done(unity) is None
+
+
+def test_failed_first_build_is_reported_and_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un échec se voit dans l'état de l'index et n'empêche pas la reprise suivante."""
+    database = initialize_database(tmp_path / "search.db")
+    assert database is not None
+    service = DialogueIndexService(DialoguesSearchRepository(database))
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "rebuild_from_directory", lambda _dir: (_ for _ in ()).throw(OSError("disque")))
+        assert service.rebuild_if_never_done(tmp_path) is None
+    assert service.get_stats().rebuild_status == "error"
+    assert service.rebuild_if_never_done(tmp_path) == 0
