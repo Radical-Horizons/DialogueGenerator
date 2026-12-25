@@ -10,7 +10,7 @@
  * générées suivent (`renameMechanicInOptions`), annulation comprise.
  */
 import type { GraphState } from '../types/graphState'
-import { buildSavePayload } from '../slices/persistenceSlice'
+import { buildSavePayload } from '../../utils/graphSavePayload'
 import { renameMechanicInOptions } from '../writeSlotStore'
 import {
   findMechanicOccurrences,

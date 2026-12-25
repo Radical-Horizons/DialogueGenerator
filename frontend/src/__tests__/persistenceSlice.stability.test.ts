@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import * as documentsAPI from '../api/documents'
-import { DELETED_DIALOGUE_MESSAGE } from '../store/slices/persistenceSlice'
+import { DELETED_DIALOGUE_MESSAGE } from '../utils/documentSaveErrors'
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),

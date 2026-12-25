@@ -45,7 +45,7 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **GraphEditor.tsx**: Main graph editor component
 - **GraphCanvas.tsx**: Graph canvas with ReactFlow
 - **GraphEditorHeader.tsx**: graph tools above the canvas; undo, redo and « Actions ▾ » in the scene view bar
-- **nodes/TextCardNode.tsx**: card of a line, where everything is written
+- **nodes/TextCardNode.tsx**: card of a line, where everything is written; its parts (header, line, responses, test outcomes, review footer, reduced zoom tiers) live in **nodes/textCard/**
 - **conditions/ConditionEditor.tsx**, **effects/EffectEditor.tsx**, **AttributeSkillTestEditor.tsx**: editors opened from the mechanics chips
 - **nodes/EndNode.tsx**: End node component
 

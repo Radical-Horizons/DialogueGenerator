@@ -22,7 +22,7 @@ import { choiceHasNonemptyTest } from '../../utils/graphChoiceLabels'
 import { testBarIdOf } from '../../utils/textCardGraph'
 import { choiceKeyOf } from '../../utils/stableChoiceId'
 import type { DiagnosticLinkField } from '../../utils/sceneDiagnostics'
-import { editChoiceList } from './nodeSlice'
+import { editChoiceList } from '../../utils/graphChoiceList'
 
 function withoutIntendedEnd<T extends object>(choice: T): T {
   if (!('intendedEnd' in choice)) return choice

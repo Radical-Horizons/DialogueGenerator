@@ -10,7 +10,7 @@ import * as documentsAPI from '../api/documents'
 import * as graphAPI from '../api/graph'
 import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
-import { buildSavePayload } from '../store/slices/persistenceSlice'
+import { buildSavePayload } from '../utils/graphSavePayload'
 import { toPersistedLayout } from '../utils/syncDocLayout'
 import * as journal from '../utils/graphJournal'
 

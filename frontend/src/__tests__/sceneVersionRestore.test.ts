@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as documentsAPI from '../api/documents'
 import { useGraphStore } from '../store/graphStore'
-import { comparableScene, comparableVersion } from '../store/slices/persistenceSlice'
+import { comparableScene, comparableVersion } from '../utils/comparableScene'
 import { restoreSceneVersionInScene } from '../store/utils/restoreSceneVersion'
 import { savePendingEdits } from '../store/utils/versionOrigin'
 import type { SceneVersionContent } from '../types/sceneVersions'
@@ -90,7 +90,7 @@ describe('restauration d’une version de la scène', () => {
     expect(state().scene?.brief).toBe('Brief d’avant')
     expect(state().dialogueFlagBindings).toEqual([])
     expect(content().positions).toMatchObject(VERSION.layout!.nodesLR as object)
-    expect(diffSceneVersion(comparableVersion(VERSION, useGraphStore.getState), comparableScene(state()))).toMatchObject({
+    expect(diffSceneVersion(comparableVersion(VERSION, state()), comparableScene(state()))).toMatchObject({
       identical: true,
     })
 
