@@ -30,16 +30,13 @@ const writer: UserResponse = {
 
 describe('user settings synchronization', () => {
   let hydratedContext: unknown
-  let localContext: unknown
 
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
     resetUserSettingsSync()
     hydratedContext = undefined
-    localContext = undefined
     registerContextSettingsAdapter({
-      readLocal: () => localContext,
       hydrate: (value) => {
         hydratedContext = value
       },
@@ -72,7 +69,10 @@ describe('user settings synchronization', () => {
   })
 
   it('migre seulement les clés absentes du serveur', async () => {
-    localContext = { organization: 'narrative' }
+    localStorage.setItem(
+      USER_SETTING_STORAGE_KEYS.context,
+      JSON.stringify({ state: { organization: 'narrative' }, version: 0 }),
+    )
     localStorage.setItem(USER_SETTING_STORAGE_KEYS.authorProfile, 'Profil local')
     localStorage.setItem(
       USER_SETTING_STORAGE_KEYS.slopDetection,
@@ -112,7 +112,10 @@ describe('user settings synchronization', () => {
 
   it('ne migre pas le localStorage d’un autre compte', async () => {
     localStorage.setItem(SETTINGS_OWNER_STORAGE_KEY, 'other-user')
-    localContext = { organization: 'narrative' }
+    localStorage.setItem(
+      USER_SETTING_STORAGE_KEYS.context,
+      JSON.stringify({ state: { organization: 'narrative' }, version: 0 }),
+    )
     localStorage.setItem(USER_SETTING_STORAGE_KEYS.authorProfile, 'Profil local')
     vi.mocked(getAllUserSettings).mockResolvedValue({})
 

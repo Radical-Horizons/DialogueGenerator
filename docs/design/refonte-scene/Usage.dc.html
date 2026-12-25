@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
 <style>body{margin:0} .us-mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums} .us-lab{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;font-weight:400} .us-focus:focus-visible{outline:2px solid #4f7fff;outline-offset:2px}</style>
 </helmet>
-<div style="width: 1440px; min-height: 1420px; box-sizing: border-box; background: {{t.app}}; color: {{t.body}}; font-family: 'Instrument Sans', system-ui, sans-serif">
+<div style="width: {{w}}px; min-height: {{h}}px; box-sizing: border-box; background: {{t.app}}; color: {{t.body}}; font-family: 'Instrument Sans', system-ui, sans-serif">
 
   <header style="height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 20px; padding: 0 20px; border-bottom: 1px solid {{t.hair}}">
     <span style="font-family: 'Instrument Serif', Georgia, serif; font-size: 19px; color: {{t.strong}}">Dialogue<span style="font-style: italic; color: {{t.accent}}">Generator</span></span>
@@ -21,23 +21,24 @@
     <span aria-label="Compte" class="us-mono" style="width: 27px; height: 27px; border-radius: 99px; background: {{t.raised}}; display: flex; align-items: center; justify-content: center; font-size: 11px">C</span>
   </header>
 
-  <main aria-label="Usage et coûts" style="padding: 30px 34px 20px">
-    <div data-zone="filtres" style="display: flex; align-items: flex-end; gap: 14px; padding-bottom: 20px">
-      <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+  <main aria-label="Usage et coûts" style="padding: {{pad}}">
+    <div data-zone="filtres" style="display: flex; flex-wrap: {{wrap}}; align-items: flex-end; gap: 14px; padding-bottom: 20px">
+      <div style="flex: {{headFlex}}; display: flex; flex-direction: column; gap: 6px">
         <h1 style="margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; color: {{t.strong}}">Usage et coûts</h1>
         <span style="font-size: 13px; color: {{t.sec}}">Les appels au modèle de toute l'équipe.</span>
       </div>
       <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
         <label style="display: flex; flex-direction: column; gap: 5px">
           <span class="us-lab" style="color: {{t.label}}">{{f.label}}</span>
-          <span style="height: 32px; width: {{f.w}}px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border: 1px solid {{t.ctrl}}; border-radius: 6px; background: {{t.input}}; font-size: 13px; color: {{t.body}}"><span>{{f.value}}</span><span aria-hidden="true" style="font-size: 10px; color: {{t.label}}">{{f.mark}}</span></span>
+          <span style="height: {{ctlH}}px; width: {{f.w}}px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border: 1px solid {{t.ctrl}}; border-radius: 6px; background: {{t.input}}; font-size: 13px; color: {{t.body}}"><span>{{f.value}}</span><span aria-hidden="true" style="font-size: 10px; color: {{t.label}}">{{f.mark}}</span></span>
         </label>
       </sc-for>
       <sc-if value="{{evolution}}" hint-placeholder-val="{{false}}">
-        <button type="button" class="us-focus" style="height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: transparent; color: {{t.body}}; font: inherit; font-size: 13px; cursor: pointer">Exporter en CSV</button>
+        <button type="button" class="us-focus" style="height: {{ctlH}}px; flex: {{btnFlex}}; padding: 0 14px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: transparent; color: {{t.body}}; font: inherit; font-size: 13px; cursor: pointer">Exporter en CSV</button>
       </sc-if>
     </div>
 
+    <sc-if value="{{bureau}}" hint-placeholder-val="{{true}}">
     <section data-zone="budget" aria-label="Budget du mois" style="display: flex; align-items: center; gap: 20px; padding: 14px 0; border-top: 1px solid {{t.hair2}}">
       <span class="us-lab" style="color: {{t.label}}">BUDGET DU MOIS · VOTRE COMPTE</span>
       <span style="font-size: 13px"><span class="us-mono" style="color: {{t.strong}}">18,40 $</span>&nbsp;dépensés sur&nbsp;<span class="us-mono">50,00 $</span></span>
@@ -46,21 +47,23 @@
       <span style="font-size: 13px; color: {{t.sec}}"><span class="us-mono" style="color: {{t.body}}">31,60 $</span>&nbsp;restants</span>
       <span class="us-lab" style="display: flex; align-items: center; gap: 6px; color: {{t.sec}}"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 99px; background: {{t.ok}}"></span>DANS LES LIMITES</span>
     </section>
+    </sc-if>
 
     <sc-if value="{{vide}}" hint-placeholder-val="{{false}}">
       <section style="padding: 34px 0; border-top: 1px solid {{t.hair2}}; font-size: 14px; color: {{t.sec}}">Aucun appel pour cette période, ce modèle et ce compte.</section>
     </sc-if>
 
     <sc-if value="{{rempli}}" hint-placeholder-val="{{true}}">
-    <section data-zone="chiffres" aria-label="Appels de la période" style="display: grid; grid-template-columns: repeat(6, 1fr); padding: 20px 0; border-top: 1px solid {{t.hair2}}">
+    <section data-zone="chiffres" aria-label="Appels de la période" style="display: grid; grid-template-columns: repeat({{figCols}}, 1fr); row-gap: 20px; padding: 20px 0; border-top: 1px solid {{t.hair2}}">
       <sc-for list="{{figures}}" as="k" hint-placeholder-count="6">
         <div style="display: flex; flex-direction: column; gap: 7px; padding: 0 20px 0 {{k.pad}}px; border-left: {{k.sep}}">
           <span class="us-lab" style="color: {{t.label}}">{{k.label}}</span>
           <span class="us-mono" style="font-size: 24px; line-height: 1.1; color: {{t.strong}}">{{k.value}}</span>
           <span style="font-size: 12.5px; color: {{t.sec}}">{{k.sub}}</span>
-          <sc-if value="{{evolution}}" hint-placeholder-val="{{false}}"><span class="us-mono" style="font-size: 11px; color: {{t.sec}}">{{k.delta}}</span></sc-if>
+          <sc-if value="{{ecarts}}" hint-placeholder-val="{{false}}"><span class="us-mono" style="font-size: 11px; color: {{t.sec}}">{{k.delta}}</span></sc-if>
         </div>
       </sc-for>
+      <sc-if value="{{sansAvant}}" hint-placeholder-val="{{false}}"><p data-zone="sans-avant" style="grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: {{t.sec}}">Aucun appel sur la période d’avant (26 octobre → 24 novembre) : pas d’écart à montrer.</p></sc-if>
     </section>
 
     <sc-if value="{{durees}}" hint-placeholder-val="{{true}}">
@@ -74,36 +77,69 @@
     </sc-if>
 
     <sc-if value="{{evolution}}" hint-placeholder-val="{{false}}">
-    <section data-zone="courbes" aria-label="Évolution par jour" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 34px; padding: 20px 0; border-top: 1px solid {{t.hair2}}">
+    <section data-zone="courbes" aria-label="Évolution par jour" style="display: grid; grid-template-columns: repeat({{chartCols}}, minmax(0, 1fr)); gap: 28px 34px; padding: 20px 0; border-top: 1px solid {{t.hair2}}">
       <figure style="margin: 0; position: relative">
-        <figcaption style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px"><span class="us-lab" style="color: {{t.label}}">DURÉE MÉDIANE PAR JOUR</span><button type="button" class="us-focus" style="min-height: 24px; border: none; background: transparent; padding: 0; font: inherit; font-size: 12px; color: {{t.accText}}; cursor: pointer">Voir en tableau</button></figcaption>
+        <figcaption style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px"><span class="us-lab" style="color: {{t.label}}">DURÉE MÉDIANE PAR JOUR</span><button type="button" class="us-focus" style="min-height: 24px; border: none; background: transparent; padding: 0; font: inherit; font-size: 12px; color: {{t.accText}}; cursor: pointer">{{voir}}</button></figcaption>
+        <sc-if value="{{tableaux}}" hint-placeholder-val="{{false}}">
+        <div tabindex="0" role="region" aria-label="{{tabDuree.label}}" class="us-focus" style="height: 172px; overflow-y: auto; border-bottom: 1px solid {{t.chip}}">
+          <table style="width: 100%; border-collapse: collapse">
+            <thead><tr><sc-for list="{{tabDuree.head}}" as="c" hint-placeholder-count="3"><th class="us-lab" style="position: sticky; top: 0; padding: 0 0 6px {{c.p}}px; background: {{t.app}}; color: {{t.muted}}; text-align: {{c.a}}; white-space: nowrap">{{c.v}}</th></sc-for></tr></thead>
+            <tbody><sc-for list="{{tabDuree.rows}}" as="l" hint-placeholder-count="6"><tr><sc-for list="{{l.cells}}" as="c" hint-placeholder-count="3"><td class="us-mono" style="height: 24px; padding: 0 0 0 {{c.p}}px; border-top: 1px solid {{t.hair}}; font-size: 12px; text-align: {{c.a}}; white-space: nowrap">{{c.v}}</td></sc-for></tr></sc-for></tbody>
+          </table>
+        </div>
+        </sc-if>
+        <sc-if value="{{graphiques}}" hint-placeholder-val="{{true}}">
         <div style="position: relative; height: 140px; border-bottom: 1px solid {{t.chip}}">
           <span style="position: absolute; left: 0; right: 0; top: 0; border-top: 1px solid {{t.hair}}"></span><span class="us-mono" style="position: absolute; left: 0; top: 3px; font-size: 10px; color: {{t.muted}}">20 s</span>
           <span style="position: absolute; left: 0; right: 0; top: 70px; border-top: 1px solid {{t.hair}}"></span><span class="us-mono" style="position: absolute; left: 0; top: 73px; font-size: 10px; color: {{t.muted}}">10 s</span>
           <svg viewBox="0 0 430 140" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible"><path d="{{linePath}}" fill="none" stroke="{{t.accent}}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path></svg>
           <sc-for list="{{dots}}" as="p" hint-placeholder-count="26"><span style="position: absolute; left: {{p.x}}%; top: {{p.y}}px; width: {{p.s}}px; height: {{p.s}}px; margin: {{p.m}}px 0 0 {{p.m}}px; border-radius: 99px; background: {{t.accent}}; box-shadow: 0 0 0 2px {{t.app}}"></span></sc-for>
           <span style="position: absolute; left: {{hoverX}}%; top: 0; bottom: 0; border-left: 1px solid {{t.chip2}}"></span>
-          <span role="tooltip" style="position: absolute; right: {{hoverR}}%; top: 84px; margin-right: 9px; padding: 7px 10px; border-radius: 6px; border: 1px solid {{t.hair2}}; background: {{t.raised}}; font-size: 12px; white-space: nowrap; color: {{t.body}}">ven. 11 décembre · <span class="us-mono" style="color: {{t.strong}}">17,9 s</span> · 24 réussis</span>
+          <span role="tooltip" style="position: absolute; right: {{tipR}}; top: 84px; margin-right: 9px; padding: 7px 10px; border-radius: 6px; border: 1px solid {{t.hair2}}; background: {{t.raised}}; font-size: 12px; white-space: nowrap; color: {{t.body}}">ven. 11 décembre · <span class="us-mono" style="color: {{t.strong}}">17,9 s</span> · 24 réussis</span>
         </div>
         <div class="us-mono" style="display: flex; justify-content: space-between; padding-top: 6px; font-size: 10px; color: {{t.muted}}"><span>25 NOV.</span><span>9 DÉC.</span><span>24 DÉC.</span></div>
+        </sc-if>
       </figure>
       <figure style="margin: 0">
-        <figcaption style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px"><span class="us-lab" style="color: {{t.label}}">APPELS ET ÉCHECS PAR JOUR</span><button type="button" class="us-focus" style="min-height: 24px; border: none; background: transparent; padding: 0; font: inherit; font-size: 12px; color: {{t.accText}}; cursor: pointer">Voir en tableau</button></figcaption>
-        <div style="height: 140px; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid {{t.chip}}">
+        <figcaption style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px"><span class="us-lab" style="color: {{t.label}}">APPELS ET ÉCHECS PAR JOUR</span><button type="button" class="us-focus" style="min-height: 24px; border: none; background: transparent; padding: 0; font: inherit; font-size: 12px; color: {{t.accText}}; cursor: pointer">{{voir}}</button></figcaption>
+        <sc-if value="{{tableaux}}" hint-placeholder-val="{{false}}">
+        <div tabindex="0" role="region" aria-label="{{tabAppels.label}}" class="us-focus" style="height: 172px; overflow-y: auto; border-bottom: 1px solid {{t.chip}}">
+          <table style="width: 100%; border-collapse: collapse">
+            <thead><tr><sc-for list="{{tabAppels.head}}" as="c" hint-placeholder-count="3"><th class="us-lab" style="position: sticky; top: 0; padding: 0 0 6px {{c.p}}px; background: {{t.app}}; color: {{t.muted}}; text-align: {{c.a}}; white-space: nowrap">{{c.v}}</th></sc-for></tr></thead>
+            <tbody><sc-for list="{{tabAppels.rows}}" as="l" hint-placeholder-count="6"><tr><sc-for list="{{l.cells}}" as="c" hint-placeholder-count="3"><td class="us-mono" style="height: 24px; padding: 0 0 0 {{c.p}}px; border-top: 1px solid {{t.hair}}; font-size: 12px; text-align: {{c.a}}; white-space: nowrap">{{c.v}}</td></sc-for></tr></sc-for></tbody>
+          </table>
+        </div>
+        </sc-if>
+        <sc-if value="{{graphiques}}" hint-placeholder-val="{{true}}">
+        <div style="position: relative; height: 140px; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid {{t.chip}}">
           <sc-for list="{{days}}" as="d" hint-placeholder-count="30"><span style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%"><span style="height: {{d.fail}}px; border-radius: 2px 2px 0 0; background: {{t.err}}"></span><span style="height: {{d.ok}}px; border-radius: {{d.okR}}; background: {{t.neutral}}"></span></span></sc-for>
+          <sc-if value="{{modeles}}" hint-placeholder-val="{{false}}"><span style="position: absolute; left: {{hoverX}}%; top: 0; bottom: 0; border-left: 1px solid {{t.chip2}}"></span><span role="tooltip" style="position: absolute; right: {{tipR}}; top: 8px; margin-right: 9px; padding: 7px 10px; border-radius: 6px; border: 1px solid {{t.hair2}}; background: {{t.raised}}; font-size: 12px; line-height: 1.6; white-space: nowrap; color: {{t.body}}">ven. 11 décembre · <span class="us-mono" style="color: {{t.strong}}">26 appels</span> · 1 échec (3,8 %)</span></sc-if>
         </div>
         <div style="display: flex; gap: 14px; padding-top: 6px; font-size: 12px; color: {{t.sec}}"><span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: {{t.neutral}}"></span>Autres appels</span><span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: {{t.err}}"></span>▲ Échecs</span></div>
+        </sc-if>
       </figure>
       <figure style="margin: 0">
-        <figcaption style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px"><span class="us-lab" style="color: {{t.label}}">COÛT PAR JOUR ET PAR MODÈLE</span><button type="button" class="us-focus" style="min-height: 24px; border: none; background: transparent; padding: 0; font: inherit; font-size: 12px; color: {{t.accText}}; cursor: pointer">Voir en tableau</button></figcaption>
-        <div style="height: 140px; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid {{t.chip}}">
-          <sc-for list="{{days}}" as="d" hint-placeholder-count="30"><span style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%"><span style="height: {{d.c3}}px; border-radius: 2px 2px 0 0; background: {{t.m3}}"></span><span style="height: {{d.c2}}px; background: {{t.m2}}"></span><span style="height: {{d.c1}}px; background: {{t.accent}}"></span></span></sc-for>
+        <figcaption style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px"><span class="us-lab" style="color: {{t.label}}">COÛT PAR JOUR ET PAR MODÈLE</span><button type="button" class="us-focus" style="min-height: 24px; border: none; background: transparent; padding: 0; font: inherit; font-size: 12px; color: {{t.accText}}; cursor: pointer">{{voir}}</button></figcaption>
+        <sc-if value="{{tableaux}}" hint-placeholder-val="{{false}}">
+        <div tabindex="0" role="region" aria-label="{{tabCout.label}}" class="us-focus" style="height: 172px; overflow-y: auto; border-bottom: 1px solid {{t.chip}}">
+          <table style="width: 100%; border-collapse: collapse">
+            <thead><tr><sc-for list="{{tabCout.head}}" as="c" hint-placeholder-count="3"><th class="us-lab" style="position: sticky; top: 0; padding: 0 0 6px {{c.p}}px; background: {{t.app}}; color: {{t.muted}}; text-align: {{c.a}}; white-space: nowrap">{{c.v}}</th></sc-for></tr></thead>
+            <tbody><sc-for list="{{tabCout.rows}}" as="l" hint-placeholder-count="6"><tr><sc-for list="{{l.cells}}" as="c" hint-placeholder-count="3"><td class="us-mono" style="height: 24px; padding: 0 0 0 {{c.p}}px; border-top: 1px solid {{t.hair}}; font-size: 12px; text-align: {{c.a}}; white-space: nowrap">{{c.v}}</td></sc-for></tr></sc-for></tbody>
+          </table>
         </div>
-        <div style="display: flex; gap: 14px; padding-top: 6px; font-size: 12px; color: {{t.sec}}"><sc-for list="{{legend}}" as="l" hint-placeholder-count="3"><span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: {{l.c}}"></span>{{l.n}}</span></sc-for></div>
+        </sc-if>
+        <sc-if value="{{graphiques}}" hint-placeholder-val="{{true}}">
+        <div style="position: relative; height: 140px; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid {{t.chip}}">
+          <sc-for list="{{days}}" as="d" hint-placeholder-count="30"><span style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%"><sc-if value="{{modeles}}" hint-placeholder-val="{{false}}"><span style="height: {{d.c4}}px; border-radius: 2px 2px 0 0; background: {{autres}}"></span></sc-if><span style="height: {{d.c3}}px; border-radius: {{r3}}; background: {{t.m3}}"></span><span style="height: {{d.c2}}px; background: {{t.m2}}"></span><span style="height: {{d.c1}}px; background: {{t.accent}}"></span></span></sc-for>
+          <sc-if value="{{modeles}}" hint-placeholder-val="{{false}}"><span style="position: absolute; left: {{hoverX}}%; top: 0; bottom: 0; border-left: 1px solid {{t.chip2}}"></span><span role="tooltip" style="position: absolute; right: {{tipR}}; top: 0px; margin-right: 9px; padding: 7px 10px; border-radius: 6px; border: 1px solid {{t.hair2}}; background: {{t.raised}}; font-size: 12px; line-height: 1.6; white-space: nowrap; color: {{t.body}}">ven. 11 décembre · <span class="us-mono" style="color: {{t.strong}}">1,21 $</span><sc-for list="{{tipModels}}" as="m" hint-placeholder-count="4"><br><span class="us-mono" style="color: {{t.strong}}">{{m.v}}</span> {{m.n}}</sc-for></span></sc-if>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 6px; font-size: 12px; color: {{t.sec}}"><sc-for list="{{legend}}" as="l" hint-placeholder-count="3"><span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: {{l.c}}"></span>{{l.n}}</span></sc-for></div>
+        </sc-if>
       </figure>
     </section>
     </sc-if>
 
+    <sc-if value="{{bureau}}" hint-placeholder-val="{{true}}">
     <div data-zone="durees" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; border-top: 1px solid {{t.hair2}}; padding: 20px 0">
       <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
         <section>
@@ -143,11 +179,12 @@
       <div style="display: flex; justify-content: center; align-items: center; gap: 14px; padding-top: 14px; border-top: 1px solid {{t.hair}}"><span style="font-size: 13px; color: {{t.muted}}">Précédent</span><span class="us-mono" style="font-size: 12px; color: {{t.sec}}">1 / 10</span><button type="button" class="us-focus" style="height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid {{t.ctrl}}; background: transparent; color: {{t.body}}; font: inherit; font-size: 13px; cursor: pointer">Suivant</button></div>
     </section>
     </sc-if>
+    </sc-if>
   </main>
   <p style="margin: 0; padding: 14px 34px 20px; border-top: 1px solid {{t.hair}}; font-size: 12px; color: {{t.sec}}">Exemple : comptes, scènes, répliques, durées, coûts et nombres d'appels sont inventés. {{lotNote}}</p>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["durees","evolution","vide"],"default":"durees"},"theme":{"editor":"enum","options":["nuit","papier"],"default":"nuit"},"$preview":{"width":1440,"height":1500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"etat":{"editor":"enum","options":["durees","evolution","evolution-sans-avant","evolution-modeles","evolution-tableaux","evolution-telephone","vide"],"default":"durees"},"theme":{"editor":"enum","options":["nuit","papier"],"default":"nuit"},"$preview":{"width":1440,"height":1500}}'>
 class Component extends DCLogic {
   renderVals() {
     const T = {
@@ -176,17 +213,39 @@ class Component extends DCLogic {
     const y = (v) => 140 - v * 7;
     let path = '';
     med.forEach((v, i) => { if (v) path += (i && med[i - 1] ? 'L' : 'M') + (x(i) * 4.3).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; });
+    const evo = etat.indexOf('evolution') === 0;
+    const tel = etat === 'evolution-telephone';
+    const modeles = etat === 'evolution-modeles';
+    const tableaux = etat === 'evolution-tableaux';
+    const hatch = 'repeating-linear-gradient(45deg, ' + t.sec + ' 0 1.5px, transparent 1.5px 4px)';
+    const money = (v) => (v ? v.toFixed(2).replace('.', ',') + ' $' : '0,00 $');
+    const line = (cells) => ({ cells: cells.map((v, i) => ({ v: v, a: i ? 'right' : 'left', p: i ? 10 : 0 })) });
+    const names = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+    // Du plus récent au plus ancien ; le 25 novembre 2026 est un mercredi.
+    const table = (label, head, cellsOf) => ({ label: label, head: line(['JOUR'].concat(head)).cells, rows: calls.map((n, i) => {
+      const day = names[(i + 2) % 7] + ' ' + (i < 6 ? (25 + i) + ' nov.' : (i - 5) + ' déc.');
+      return line([day].concat(cellsOf(n, i)));
+    }).reverse() });
+    const tabDuree = table('Durée médiane par jour', ['MÉDIANE', 'RÉUSSIS'], (n, i) => [sec(med[i] || null), n - (fails[i] || 0)]);
+    const tabAppels = table('Appels et échecs par jour', ['APPELS', 'ÉCHECS', 'PART', 'INTERROMPUS'], (n, i) => [n, fails[i] || 0, n ? ((fails[i] || 0) / n * 100).toFixed(1).replace('.', ',') + ' %' : '—', 0]);
+    const tabCout = table('Coût par jour et par modèle', ['GPT-6.2-SOL', 'GPT-6.1-TERRA', 'GPT-6-LUNA', 'TOTAL'], (n) => [0.54, 0.43, 0.03, 1].map((p) => money(n * 0.0464 * p)));
     const call = (date, action, model, who, link, gone, tokens, cost, time, state, plain) => ({
       date: date, action: action, model: model, who: who, link: link, gone: gone, plain: plain || '', tokens: tokens, cost: cost, time: time, state: state,
       mark: { 'RÉUSSI': '●', 'ÉCHEC': '▲', 'INTERROMPU': '■' }[state], sc: { 'RÉUSSI': t.ok, 'ÉCHEC': t.err, 'INTERROMPU': t.pend }[state]
     });
     return {
-      t: t, durees: etat === 'durees', evolution: etat === 'evolution', vide: etat === 'vide', rempli: etat !== 'vide',
-      lotNote: etat === 'evolution' ? 'Écran après la story 13.2 : écarts, courbes par jour et export CSV.' : 'Écran après la story 13.1.',
+      t: t, durees: etat === 'durees', evolution: evo, bureau: !tel, ecarts: evo && etat !== 'evolution-sans-avant',
+      sansAvant: etat === 'evolution-sans-avant', modeles: modeles, tableaux: tableaux, graphiques: !tableaux,
+      voir: tableaux ? 'Voir en graphique' : 'Voir en tableau', autres: hatch, r3: modeles ? '0' : '2px 2px 0 0',
+      w: tel ? 375 : 1440, h: tel ? 1100 : 1420, pad: tel ? '20px 16px' : '30px 34px 20px', wrap: tel ? 'wrap' : 'nowrap',
+      headFlex: tel ? '1 1 100%' : '1', btnFlex: tel ? '1 1 100%' : 'none', ctlH: tel ? 44 : 32, figCols: tel ? 2 : 6, chartCols: tel ? 1 : 3,
+      tipR: tel ? '0px' : (100 - x(16)) + '%', tabDuree: tabDuree, tabAppels: tabAppels, tabCout: tabCout,
+      tipModels: [['0,55 $', 'gpt-6.2-sol'], ['0,44 $', 'gpt-6.1-terra'], ['0,13 $', 'gpt-6-luna'], ['0,09 $', 'autres modèles']].map((m) => ({ v: m[0], n: m[1] })), vide: etat === 'vide', rempli: etat !== 'vide',
+      lotNote: evo ? 'Écran après la story 13.2 : écarts, courbes par jour et export CSV.' : 'Écran après la story 13.1.',
       cols: '104px 132px 118px 78px minmax(0, 1fr) 70px 70px 74px 112px',
       filters: [
-        { label: 'DU', value: '25/11/2026', w: 128, mark: '▾' }, { label: 'AU', value: '24/12/2026', w: 128, mark: '▾' },
-        { label: 'MODÈLE', value: 'Tous les modèles', w: 172, mark: '▾' }, { label: 'COMPTE', value: 'Tous les comptes', w: 172, mark: '▾' }
+        { label: 'DU', value: '25/11/2026', w: tel ? 164 : 128, mark: '▾' }, { label: 'AU', value: '24/12/2026', w: tel ? 164 : 128, mark: '▾' },
+        { label: 'MODÈLE', value: 'Tous les modèles', w: tel ? 164 : 172, mark: '▾' }, { label: 'COMPTE', value: 'Tous les comptes', w: tel ? 164 : 172, mark: '▾' }
       ],
       figures: [
         ['DURÉE MÉDIANE', '13,8 s', 'appels réussis', '+1,2 s sur la période d’avant'],
@@ -195,18 +254,18 @@ class Component extends DCLogic {
         ['ÉCHECS', '9', '1,9 % des appels', '−4'],
         ['INTERROMPUS', '9', 'par l’auteur', '+2'],
         ['COÛT', '21,82 $', '6 412 380 tokens', '+3,05 $']
-      ].map((k, i) => ({ label: k[0], value: k[1], sub: k[2], delta: k[3], pad: i ? 20 : 0, sep: i ? '1px solid ' + t.hair2 : 'none' })),
+      ].map((k, i) => ({ label: k[0], value: k[1], sub: k[2], delta: k[3], pad: (tel ? i % 2 : i) ? 20 : 0, sep: (tel ? i % 2 : i) ? '1px solid ' + t.hair2 : 'none' })),
       month: [62, 34, 71, 0, 0, 48, 55, 80, 42, 60, 88, 0, 0, 0, 51, 66, 58, 37, 45, 12, 0, 74, 85, 50].map((h, i) => ({ h: h, n: i + 1, title: (i + 1) + ' décembre' })),
       linePath: path,
       dots: med.map((v, i) => ({ v: v, i: i })).filter((p) => p.v).map((p) => ({ x: x(p.i), y: y(p.v), s: p.i === 16 ? 9 : 5, m: p.i === 16 ? -4.5 : -2.5 })),
-      hoverX: x(16), hoverR: 100 - x(16),
+      hoverX: x(16), 
       days: calls.map((n, i) => {
         const f = fails[i] || 0;
         const c = n * 3.6;
         const part = (r) => (n ? Math.max(2, c * r) : 0);
-        return { ok: (n - f) * 3.7, fail: f * 3.7, okR: f ? '0' : '2px 2px 0 0', c1: part(0.54), c2: part(0.43), c3: part(0.03) };
+        return { ok: (n - f) * 3.7, fail: f * 3.7, okR: f ? '0' : '2px 2px 0 0', c1: part(modeles ? 0.45 : 0.54), c2: part(modeles ? 0.36 : 0.43), c3: part(modeles ? 0.11 : 0.03), c4: part(0.08) };
       }),
-      legend: [{ c: t.accent, n: 'gpt-6.2-sol' }, { c: t.m2, n: 'gpt-6.1-terra' }, { c: t.m3, n: 'gpt-6-luna' }],
+      legend: [{ c: t.accent, n: 'gpt-6.2-sol' }, { c: t.m2, n: 'gpt-6.1-terra' }, { c: t.m3, n: 'gpt-6-luna' }].concat(modeles ? [{ c: hatch, n: 'Autres modèles (2)' }] : []),
       groups: [
         { title: 'DURÉE PAR TYPE D’ACTION', first: 'ACTION', note: '« — » : moins de 20 appels réussis, trop peu pour cette mesure. « Autre » : appels sans type enregistré.', rows: [
           row('Suite', 164, 14.2, 31.8), row('Lot', 96, 15.1, 36.4), row('Variante', 58, 13.6, 28.9), row('Réécriture', 47, 4.8, 9.1),

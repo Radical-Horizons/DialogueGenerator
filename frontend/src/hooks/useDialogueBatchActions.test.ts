@@ -6,6 +6,8 @@ import { act, renderHook } from '@testing-library/react'
 import * as collectionsAPI from '../api/collections'
 import * as dialoguesAPI from '../api/dialogues'
 import { useGraphStore } from '../store/graphStore'
+import type { UnityDialogueMetadata } from '../types/api'
+import { triggerBlobDownloadAsync } from '../utils/downloadBlob'
 import { BATCH_UNSAVED_WARNING, useDialogueBatchActions, type UseDialogueBatchActionsOptions } from './useDialogueBatchActions'
 
 vi.mock('../api/collections', () => ({
@@ -17,6 +19,12 @@ vi.mock('../api/collections', () => ({
 
 vi.mock('../api/dialogues', () => ({
   batchExportUnityDialogues: vi.fn(),
+  batchDownloadUnityDialogues: vi.fn(),
+  downloadUnityDialogue: vi.fn(),
+}))
+vi.mock('../utils/downloadBlob', () => ({
+  triggerBlobDownloadAsync: vi.fn().mockResolvedValue(undefined),
+  downloadWithProgress: vi.fn(async (fetchBlob: () => Promise<Blob>) => void (await fetchBlob())),
 }))
 
 const toast = vi.fn()
@@ -103,6 +111,58 @@ describe('useDialogueBatchActions — export', () => {
     expect(result.current.showValidationReport).toBe(true)
     act(() => result.current.closeValidationReport())
     expect(result.current.showValidationReport).toBe(false)
+  })
+})
+
+describe('useDialogueBatchActions — téléchargement', () => {
+  async function exported() {
+    vi.mocked(dialoguesAPI.batchExportUnityDialogues).mockImplementation(async ({ document_ids }) => ({
+      exported: document_ids.map((id) => `${id}.json`),
+      failed: [],
+    }) as never)
+    vi.mocked(dialoguesAPI.batchDownloadUnityDialogues).mockResolvedValue(new Blob(['zip']))
+    vi.mocked(dialoguesAPI.downloadUnityDialogue).mockResolvedValue(new Blob(['{}']))
+    const hook = setup()
+    act(() => hook.result.current.toggleSelectAll())
+    await act(async () => hook.result.current.startExport())
+    await vi.waitFor(() => expect(hook.result.current.batch.batchSummary?.exportedCount).toBe(3))
+    return hook
+  }
+
+  it('« Télécharger tous » : un ZIP des fichiers exportés, aux options par défaut', async () => {
+    const { result } = await exported()
+    await act(() => result.current.downloadAllExported())
+    expect(dialoguesAPI.batchDownloadUnityDialogues).toHaveBeenCalledExactlyOnceWith({
+      filenames: ['a.json', 'b.json', 'c.json'],
+      compression: 'deflate',
+      filename_strategy: 'preserve',
+    })
+    expect(dialoguesAPI.downloadUnityDialogue).not.toHaveBeenCalled()
+  })
+
+  it('option « JSON individuel » : un téléchargement par fichier, sans ZIP', async () => {
+    const { result } = await exported()
+    act(() => result.current.setDownloadOptions({ ...result.current.downloadOptions, batchFormat: 'individual' }))
+    await act(() => result.current.downloadAllExported())
+    expect(vi.mocked(dialoguesAPI.downloadUnityDialogue).mock.calls).toEqual([['a'], ['b'], ['c']])
+    expect(triggerBlobDownloadAsync).toHaveBeenCalledTimes(3)
+    expect(dialoguesAPI.batchDownloadUnityDialogues).not.toHaveBeenCalled()
+  })
+
+  it('une scène au nom accentué : son identifiant, sans extension', async () => {
+    vi.mocked(dialoguesAPI.downloadUnityDialogue).mockResolvedValue(new Blob(['{}']))
+    const { result } = setup()
+    await act(() => result.current.downloadDialogue({ filename: 'La_carte_refusée.json' } as UnityDialogueMetadata))
+    expect(dialoguesAPI.downloadUnityDialogue).toHaveBeenCalledExactlyOnceWith('La_carte_refusée')
+    expect(triggerBlobDownloadAsync).toHaveBeenCalledWith(expect.objectContaining({ filename: 'La_carte_refusée.json' }))
+  })
+
+  it('échec : dit en clair, et le téléchargement n’est plus en cours', async () => {
+    vi.mocked(dialoguesAPI.downloadUnityDialogue).mockRejectedValue(new Error('coupé'))
+    const { result } = setup()
+    await act(() => result.current.downloadDialogue({ filename: 'a.json' } as UnityDialogueMetadata))
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Erreur téléchargement : /), 'error')
+    expect(result.current.isBatchDownloading).toBe(false)
   })
 })
 

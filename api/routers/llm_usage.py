@@ -2,11 +2,12 @@
 import asyncio
 import logging
 from dataclasses import asdict
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, tzinfo
 from pathlib import Path
 from typing import Annotated, Optional
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from api.routers.auth import get_current_user
 
@@ -17,7 +18,12 @@ from api.dependencies import (
     get_request_id,
     require_non_guest,
 )
-from api.exceptions import AuthorizationException, InternalServerException, NotFoundException
+from api.exceptions import (
+    AuthorizationException,
+    InternalServerException,
+    NotFoundException,
+    ValidationException,
+)
 from api.middleware.billable_user_context import get_billable_user_id
 from api.schemas.llm_usage import (
     AllDialoguesCostResponse,
@@ -39,7 +45,10 @@ from api.schemas.llm_usage import (
     OptionKeptRequest,
     OptionKeptResponse,
     UsageAccountOption,
+    UsageDayResponse,
     UsageDurationGroupResponse,
+    UsageModelCost,
+    UsagePreviousPeriod,
     UsageReplyResponse,
 )
 from services.context_relevance_scoring import extract_generated_plain_text
@@ -50,21 +59,27 @@ from services.document_persistence_service import (
     DocumentPersistenceService,
 )
 from services.llm_usage_action import action_label
+from services.llm_usage_export import usage_csv
 from services.llm_usage_reply import UsageReply, UsageReplyResolver
 from services.llm_usage_service import LLMUsageService
 from services.llm_usage_stats import (
     UNKNOWN_ACCOUNT_KEY,
     DurationGroup,
+    PeriodFigures,
     UsageCall,
+    UsageDay,
     UsageSort,
     account_label,
     accounts_present,
-    duration_figures,
+    calls_in_period,
     filter_calls,
     groups_by_action,
     groups_by_model,
     models_present,
+    period_figures,
+    previous_period,
     sort_calls,
+    usage_days,
 )
 
 logger = logging.getLogger(__name__)
@@ -108,10 +123,56 @@ def _context_section_usage_to_response(
     )
 
 
-def _period_bounds(start_date: Optional[date], end_date: Optional[date]) -> tuple[date, date]:
-    """Bornes UTC de la période, incluses : par défaut 30 jours, aujourd'hui compris."""
-    end = end_date or datetime.now(UTC).date()
-    return start_date or end - timedelta(days=29), end
+def usage_zone(
+    request_id: Annotated[str, Depends(get_request_id)],
+    timezone: Annotated[
+        str,
+        Query(
+            max_length=64,
+            description="Fuseau IANA de l'auteur (ex. Europe/Paris) : chaque jour y va de minuit à minuit",
+        ),
+    ] = "UTC",
+) -> tzinfo:
+    """Fuseau où se comptent les jours de l'écran et de l'export.
+
+    Raises:
+        ValidationException: Si le fuseau est inconnu.
+    """
+    try:
+        return ZoneInfo(timezone)
+    except (KeyError, ValueError, OSError) as error:
+        # Un nom de dossier (« Europe ») lève OSError, un chemin ValueError.
+        raise ValidationException(
+            message="Fuseau horaire inconnu",
+            details={"timezone": timezone},
+            request_id=request_id,
+        ) from error
+
+
+def _period_bounds(
+    start_date: Optional[date], end_date: Optional[date], zone: tzinfo
+) -> tuple[date, date]:
+    """Bornes de la période, incluses : par défaut 30 jours, aujourd'hui compris."""
+    end = end_date or datetime.now(zone).date()
+    return start_date or date.fromordinal(max(end.toordinal() - 29, 1)), end
+
+
+def _reply_resolver(
+    persistence_service: DocumentPersistenceService,
+    config_service: ConfigurationService,
+    usage_service: LLMUsageService,
+    current_user: dict[str, object],
+) -> UsageReplyResolver:
+    """Recherche des répliques écrites, dans les dossiers configurés (bloquant)."""
+    base_dir = config_service.get_unity_dialogues_path()
+    journal_dir = config_service.get_unity_journal_path()
+    return UsageReplyResolver(
+        persistence_service,
+        Path(base_dir) if base_dir else None,
+        Path(journal_dir) if isinstance(journal_dir, (str, Path)) else None,
+        current_user,
+        usage_service.get_kept_options(),
+    )
 
 
 def _reply_response(reply: Optional[UsageReply]) -> Optional[UsageReplyResponse]:
@@ -154,6 +215,27 @@ def _group_response(group: DurationGroup) -> UsageDurationGroupResponse:
     )
 
 
+def _day_response(day: UsageDay) -> UsageDayResponse:
+    """Chiffres d'un jour, au format HTTP."""
+    return UsageDayResponse(
+        date=day.day.isoformat(),
+        cost_by_model=[UsageModelCost(model=m, cost=c) for m, c in day.cost_by_model.items()],
+        **_figures_fields(day.figures),
+    )
+
+
+def _figures_fields(figures: PeriodFigures) -> dict[str, float | int | None]:
+    """Champs communs à un jour et à une période."""
+    return {
+        "calls_count": figures.durations.calls_count,
+        "success_count": figures.durations.success_count,
+        "error_count": figures.error_count,
+        "interrupted_count": figures.interrupted_count,
+        "median_duration_ms": figures.durations.median_ms,
+        "total_cost": figures.cost_usd,
+    }
+
+
 @router.get(
     "/history",
     response_model=LLMUsageHistoryResponse,
@@ -167,13 +249,14 @@ def get_usage_history(
     ],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)],
+    zone: Annotated[tzinfo, Depends(usage_zone)],
     start_date: Optional[date] = Query(
         default=None,
-        description="Premier jour UTC (inclus). Par défaut: 29 jours avant end_date, soit 30 jours en tout."
+        description="Premier jour (inclus), dans le fuseau demandé. Par défaut: 29 jours avant end_date, soit 30 jours en tout."
     ),
     end_date: Optional[date] = Query(
         default=None,
-        description="Dernier jour UTC (inclus). Par défaut: aujourd'hui."
+        description="Dernier jour (inclus), dans le fuseau demandé. Par défaut: aujourd'hui."
     ),
     model: Optional[str] = Query(
         default=None,
@@ -197,6 +280,7 @@ def get_usage_history(
         persistence_service: Lecture des scènes, droits compris.
         config_service: Dossier des scènes.
         request_id: ID de la requête.
+        zone: Fuseau des jours.
         start_date: Date de début (optionnel).
         end_date: Date de fin (optionnel).
         model: Filtrer par modèle (optionnel).
@@ -208,22 +292,14 @@ def get_usage_history(
     Raises:
         InternalServerException: Si la récupération échoue.
     """
-    start, end = _period_bounds(start_date, end_date)
+    start, end = _period_bounds(start_date, end_date, zone)
 
     def read() -> LLMUsageHistoryResponse:
         """Lit les fichiers d'usage, puis les scènes de la seule page servie."""
-        period_calls = usage_service.get_period_calls(start, end)
+        period_calls = usage_service.get_period_calls(start, end, zone)
         calls = sort_calls(filter_calls(period_calls, model, account), sort)
         served = calls[(page - 1) * page_size : page * page_size]
-        base_dir = config_service.get_unity_dialogues_path()
-        journal_dir = config_service.get_unity_journal_path()
-        replies = UsageReplyResolver(
-            persistence_service,
-            Path(base_dir) if base_dir else None,
-            Path(journal_dir) if isinstance(journal_dir, (str, Path)) else None,
-            current_user,
-            usage_service.get_kept_options(),
-        )
+        replies = _reply_resolver(persistence_service, config_service, usage_service, current_user)
         return LLMUsageHistoryResponse(
             records=[_call_response(call, replies.resolve(call.record)) for call in served],
             total=len(calls),
@@ -657,13 +733,14 @@ async def record_option_kept(
 def get_usage_statistics(
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
+    zone: Annotated[tzinfo, Depends(usage_zone)],
     start_date: Optional[date] = Query(
         default=None,
-        description="Premier jour UTC (inclus). Par défaut: 29 jours avant end_date, soit 30 jours en tout."
+        description="Premier jour (inclus), dans le fuseau demandé. Par défaut: 29 jours avant end_date, soit 30 jours en tout."
     ),
     end_date: Optional[date] = Query(
         default=None,
-        description="Dernier jour UTC (inclus). Par défaut: aujourd'hui."
+        description="Dernier jour (inclus), dans le fuseau demandé. Par défaut: aujourd'hui."
     ),
     model: Optional[str] = Query(
         default=None,
@@ -679,6 +756,7 @@ def get_usage_statistics(
     Args:
         usage_service: Suivi d'usage.
         request_id: ID de la requête.
+        zone: Fuseau des jours.
         start_date: Date de début (optionnel).
         end_date: Date de fin (optionnel).
         model: Filtrer par modèle (optionnel).
@@ -687,23 +765,34 @@ def get_usage_statistics(
     Raises:
         InternalServerException: Si le calcul échoue.
     """
-    start, end = _period_bounds(start_date, end_date)
+    start, end = _period_bounds(start_date, end_date, zone)
 
     def read() -> LLMUsageStatisticsResponse:
-        """Lit les fichiers d'usage et calcule les chiffres."""
-        period_calls = usage_service.get_period_calls(start, end)
+        """Lit les fichiers d'usage une seule fois, période d'avant comprise, et calcule les chiffres."""
+        before = previous_period(start, end)
+        read_calls = usage_service.get_period_calls(before[0] if before else start, end, zone)
+        period_calls = calls_in_period(read_calls, start, end, zone)
         calls = filter_calls(period_calls, model, account)
-        overall = duration_figures(calls)
-        interrupted = sum(1 for c in calls if c.outcome == "interrupted")
+        figures = period_figures(calls)
+        overall = figures.durations
+        previous: Optional[UsagePreviousPeriod] = None
+        if before:
+            past = period_figures(filter_calls(calls_in_period(read_calls, *before, zone), model, account))
+            previous = UsagePreviousPeriod(
+                start_date=before[0].isoformat(),
+                end_date=before[1].isoformat(),
+                p95_duration_ms=past.durations.p95_ms,
+                **_figures_fields(past),
+            )
         return LLMUsageStatisticsResponse(
-            total_tokens=sum(c.total_tokens for c in calls),
+            total_tokens=figures.total_tokens,
             total_prompt_tokens=sum(c.prompt_tokens for c in calls),
             total_completion_tokens=sum(c.completion_tokens for c in calls),
-            total_cost=sum(c.cost_usd for c in calls),
+            total_cost=figures.cost_usd,
             calls_count=overall.calls_count,
             success_count=overall.success_count,
-            error_count=overall.calls_count - overall.success_count - interrupted,
-            interrupted_count=interrupted,
+            error_count=figures.error_count,
+            interrupted_count=figures.interrupted_count,
             success_rate=overall.success_count / overall.calls_count * 100 if calls else 0.0,
             median_duration_ms=overall.median_ms,
             p95_duration_ms=overall.p95_ms,
@@ -714,6 +803,8 @@ def get_usage_statistics(
                 UsageAccountOption(value=a or UNKNOWN_ACCOUNT_KEY, label=account_label(a))
                 for a in accounts_present(period_calls)
             ],
+            days=[_day_response(day) for day in usage_days(calls, zone)],
+            previous=previous,
             start_date=start,
             end_date=end,
             model_name=model,
@@ -729,3 +820,64 @@ def get_usage_statistics(
             details={"error": str(e)},
             request_id=request_id
         )
+
+
+@router.get("/export", response_class=Response, status_code=status.HTTP_200_OK)
+def export_usage(
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
+    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
+    zone: Annotated[tzinfo, Depends(usage_zone)],
+    start_date: Optional[date] = Query(
+        default=None,
+        description="Premier jour (inclus), dans le fuseau demandé. Par défaut: 29 jours avant end_date."
+    ),
+    end_date: Optional[date] = Query(
+        default=None,
+        description="Dernier jour (inclus), dans le fuseau demandé. Par défaut: aujourd'hui."
+    ),
+    model: Optional[str] = Query(default=None, description="Filtrer par nom de modèle"),
+    account: Optional[str] = Query(
+        default=None, description="Compte, tel que `accounts[].value` des statistiques le donne"
+    ),
+) -> Response:
+    """Fichier CSV des appels que comptent les statistiques avec les mêmes filtres.
+
+    Une ligne par appel, du plus récent au plus ancien ; le fichier est le même pour tous les comptes.
+
+    Args:
+        current_user: Compte qui exporte ; sans effet sur le contenu.
+        usage_service: Suivi d'usage.
+        persistence_service: Lecture des titres des scènes.
+        config_service: Dossier des scènes.
+        request_id: ID de la requête.
+        zone: Fuseau des jours et des dates écrites.
+        start_date: Date de début (optionnel).
+        end_date: Date de fin (optionnel).
+        model: Filtrer par modèle (optionnel).
+        account: Filtrer par compte (optionnel).
+
+    Raises:
+        InternalServerException: Si l'export échoue.
+    """
+    start, end = _period_bounds(start_date, end_date, zone)
+    try:
+        calls = filter_calls(usage_service.get_period_calls(start, end, zone), model, account)
+        replies = _reply_resolver(persistence_service, config_service, usage_service, current_user)
+        content = usage_csv(sort_calls(calls, "date_desc"), lambda call: replies.titles(call.record), zone)
+    except Exception as e:
+        logger.exception(f"Erreur lors de l'export de l'usage LLM (request_id: {request_id})")
+        raise InternalServerException(
+            message="Erreur lors de l'export de l'usage LLM",
+            details={"error": str(e)},
+            request_id=request_id
+        )
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="usage-ia_{start}_{end}.csv"'},
+    )

@@ -1585,6 +1585,7 @@ describe('ScriptView — options sur place (story 20.11 lot C)', () => {
     expect(within(generated()).queryByTestId('reply-options-counter')).toBeNull()
     expect(within(generated()).queryByTestId('reply-option-keep')).toBeNull()
     expect(within(generated()).queryByText('PROPOSITION')).toBeNull()
+    expect(within(generated()).queryByTestId('script-generated-cost')).toBeNull()
   })
 
   it('CTRL+Z après les options : la réplique et ses options disparaissent', async () => {

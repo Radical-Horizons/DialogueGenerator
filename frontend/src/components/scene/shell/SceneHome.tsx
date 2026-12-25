@@ -649,7 +649,7 @@ export function SceneHome({
           onDeleteError={(message) => toast(`Suppression impossible : ${message}`, 'error')}
         />
       )}
-      <DialogueBatchDialogs actions={batchActions} visibleCount={visible.length} />
+      <DialogueBatchDialogs actions={batchActions} />
     </section>
   )
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAllUserSettings, putUserSettingsNamespace } from '../api/userSettings'
 import type { UserResponse } from '../types/api'
-import { USER_SETTINGS_REGISTRY } from './userSettingsRegistry'
+import { USER_SETTING_STORAGE_KEYS, USER_SETTINGS_REGISTRY } from './userSettingsRegistry'
 import {
   registerContextSettingsAdapter,
   resetUserSettingsSync,
@@ -19,19 +19,15 @@ const entries = USER_SETTINGS_REGISTRY.map((entry) => [`${entry.namespace}.${ent
 const sampleFor = (key: string): unknown => (key === 'author_profile' ? 'Voix du compte' : { valeur: key })
 
 describe('table des réglages du compte', () => {
-  let context: unknown
-
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(putUserSettingsNamespace).mockResolvedValue({})
     localStorage.clear()
     resetUserSettingsSync()
-    context = undefined
     registerContextSettingsAdapter({
-      readLocal: () => context,
-      hydrate: (value) => {
-        context = value
-      },
+      // Même enveloppe que `persist` de Zustand.
+      hydrate: (value) =>
+        localStorage.setItem(USER_SETTING_STORAGE_KEYS.context, JSON.stringify({ state: value, version: 0 })),
     })
   })
 
@@ -81,4 +77,19 @@ describe('table des réglages du compte', () => {
       expect(entry.read()).toEqual(sample)
     },
   )
+})
+
+it('store du contexte pas encore chargé : la copie de ce poste part quand même au compte', async () => {
+  vi.resetModules()
+  localStorage.clear()
+  const api = await import('../api/userSettings')
+  const sync = await import('./userSettingsSync')
+  vi.mocked(api.getAllUserSettings).mockReset().mockResolvedValue({})
+  vi.mocked(api.putUserSettingsNamespace).mockReset().mockResolvedValue({})
+  const config = { organization: 'narrative' }
+  localStorage.setItem(USER_SETTING_STORAGE_KEYS.context, JSON.stringify({ state: config, version: 0 }))
+
+  await sync.synchronizeUserSettings(writer)
+
+  expect(api.putUserSettingsNamespace).toHaveBeenCalledExactlyOnceWith('context', { config })
 })

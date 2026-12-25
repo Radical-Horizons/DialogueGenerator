@@ -5,21 +5,16 @@
  */
 import { type CSSProperties, type ReactNode } from 'react'
 import { theme } from '../../theme'
+import { remSize } from '../../theme/uiTypography'
 import type { DialogueBatchActions } from '../../hooks/useDialogueBatchActions'
 import { SchemaValidationPanel } from '../graph/SchemaValidationPanel'
-import { BatchExportToolbar } from './BatchExportToolbar'
+import { BatchExportProgressBar } from './BatchExportProgressBar'
 import { BatchValidationModal } from './BatchValidationModal'
 import { DownloadExportOptionsPanel } from './DownloadExportOptionsPanel'
 import { ExportLogsPanel } from './ExportLogsPanel'
 import { ExportPreviewModal } from './ExportPreviewModal'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
-
-export interface DialogueBatchDialogsProps {
-  actions: DialogueBatchActions
-  /** Dialogues affichés : la case « tout sélectionner » de la barre d'options en dépend. */
-  visibleCount: number
-}
 
 const panelStyle: CSSProperties = {
   width: 'min(420px, 96vw)',
@@ -79,23 +74,8 @@ function Overlay({
   )
 }
 
-export function DialogueBatchDialogs({ actions, visibleCount }: DialogueBatchDialogsProps) {
+export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchActions }) {
   const { batch, batchValidation, batchPreview, docSchemaValidation } = actions
-  const toolbarProps = {
-    controlsHidden: true,
-    checkedCount: actions.checkedCount,
-    filteredCount: visibleCount,
-    isBatchExporting: batch.isBatchExporting,
-    batchProgress: batch.batchProgress,
-    batchOptions: batch.batchOptions,
-    onToggleSelectAll: actions.toggleSelectAll,
-    onStartExport: actions.startExport,
-    onStartValidate: actions.startValidate,
-    onStartPreview: () => void actions.startPreview(),
-    onCancelExport: batch.cancelBatchExport,
-    onOptionsChange: batch.setBatchOptions,
-    isBatchValidating: batchValidation.isValidating,
-  }
 
   return (
     <>
@@ -126,11 +106,15 @@ export function DialogueBatchDialogs({ actions, visibleCount }: DialogueBatchDia
           backdrop={redesignBackdrop.a45}
           contentStyle={panelStyle}
         >
-          <BatchExportToolbar
-            {...toolbarProps}
-            showOptionsPanel
-            onToggleOptions={() => batch.setShowOptionsPanel(false)}
-          />
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: remSize('small') }}>
+            <input
+              type="checkbox"
+              data-testid="batch-option-validate"
+              checked={batch.batchOptions.validateBeforeExport}
+              onChange={(e) => batch.setBatchOptions({ ...batch.batchOptions, validateBeforeExport: e.target.checked })}
+            />
+            Valider avant export
+          </label>
         </Overlay>
       )}
       {actions.showDownloadOptionsPanel && (
@@ -145,12 +129,8 @@ export function DialogueBatchDialogs({ actions, visibleCount }: DialogueBatchDia
           <DownloadExportOptionsPanel options={actions.downloadOptions} onChange={actions.setDownloadOptions} />
         </Overlay>
       )}
-      {batch.isBatchExporting && (
-        <BatchExportToolbar
-          {...toolbarProps}
-          showOptionsPanel={false}
-          onToggleOptions={() => batch.setShowOptionsPanel(true)}
-        />
+      {batch.isBatchExporting && batch.batchProgress && (
+        <BatchExportProgressBar progress={batch.batchProgress} onStop={batch.cancelBatchExport} />
       )}
       {(batchValidation.isValidating || batchValidation.report) && (
         <BatchValidationModal

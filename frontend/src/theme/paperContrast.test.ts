@@ -107,6 +107,17 @@ describe('Papier — paires du README § 10', () => {
   })
 })
 
+describe('Graphiques de l’usage (story 13.2)', () => {
+  it.each([
+    ['Nuit', nightTokens],
+    ['Papier', paperTokens],
+  ])('%s : chaque couleur ≥ 3:1 sur le fond', (_theme, tokens) => {
+    for (const color of [...Object.values(tokens.chart), tokens.text.secondary]) {
+      expect(contrast(color, tokens.surface.base, tokens.surface.base), color).toBeGreaterThanOrEqual(STROKE)
+    }
+  })
+})
+
 describe('Papier — teintes de lieu (story 20.20)', () => {
   const TINTS = ['braise', 'cuivre', 'ocre', 'mousse', 'ardoise', 'violet', 'prune', 'cendre'] as const
   const accent = (tint: (typeof TINTS)[number]) => P.ambiance[`${tint}Accent`]

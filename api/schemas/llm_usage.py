@@ -167,6 +167,42 @@ class UsageAccountOption(BaseModel):
     label: str = Field(..., description="Nom affiché")
 
 
+class UsagePeriodFigures(BaseModel):
+    """Chiffres des appels d'un jour ou d'une période."""
+
+    calls_count: int = Field(..., ge=0, description="Nombre d'appels, échecs et arrêts compris")
+    success_count: int = Field(..., ge=0, description="Nombre d'appels réussis")
+    error_count: int = Field(..., ge=0, description="Appels en échec, hors arrêts de l'auteur")
+    interrupted_count: int = Field(..., ge=0, description="Appels arrêtés par l'auteur")
+    median_duration_ms: Optional[float] = Field(default=None, description="Durée médiane des appels réussis")
+    total_cost: float = Field(..., ge=0.0, description="Coût en USD")
+
+
+class UsageModelCost(BaseModel):
+    """Coût d'un modèle sur un jour."""
+
+    model: str = Field(..., description="Modèle")
+    cost: float = Field(..., ge=0.0, description="Coût en USD")
+
+
+class UsageDayResponse(UsagePeriodFigures):
+    """Appels partis un même jour de l'auteur."""
+
+    date: str = Field(..., description="Jour (AAAA-MM-JJ) dans le fuseau demandé")
+    cost_by_model: List[UsageModelCost] = Field(..., description="Coût de chaque modèle appelé ce jour-là")
+
+
+class UsagePreviousPeriod(UsagePeriodFigures):
+    """Même nombre de jours, juste avant, avec les mêmes filtres."""
+
+    start_date: str = Field(..., description="Premier jour (AAAA-MM-JJ), inclus")
+    end_date: str = Field(..., description="Dernier jour (AAAA-MM-JJ), inclus")
+    p95_duration_ms: Optional[int] = Field(
+        default=None,
+        description="Durée que 95 % des appels réussis ne dépassent pas ; null sous 20 appels réussis",
+    )
+
+
 class LLMUsageStatisticsResponse(BaseModel):
     """Statistiques agrégées d'utilisation LLM."""
     total_tokens: int = Field(..., ge=0, description="Nombre total de tokens")
@@ -187,6 +223,12 @@ class LLMUsageStatisticsResponse(BaseModel):
     by_model: List[UsageDurationGroupResponse] = Field(..., description="Durées par modèle")
     models: List[str] = Field(..., description="Modèles appelés sur la période, tous comptes confondus")
     accounts: List[UsageAccountOption] = Field(..., description="Comptes de la période, tous modèles confondus")
+    days: List[UsageDayResponse] = Field(
+        ..., description="Jours qui ont un appel, du plus ancien au plus récent ; leur somme est le total"
+    )
+    previous: Optional[UsagePreviousPeriod] = Field(
+        default=None, description="Période d'avant ; null si elle n'existe pas (période vide, calendrier dépassé)"
+    )
     start_date: Optional[date] = Field(default=None, description="Date de début de la période")
     end_date: Optional[date] = Field(default=None, description="Date de fin de la période")
     model_name: Optional[str] = Field(default=None, description="Modèle filtré (si applicable)")

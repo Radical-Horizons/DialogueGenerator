@@ -6,14 +6,3 @@ export interface BudgetResponse {
   percentage: number
   remaining: number
 }
-
-export interface DailyCost {
-  date: string
-  cost: number
-}
-
-export interface UsageResponse {
-  daily_costs: DailyCost[]
-  total: number
-  percentage: number
-}

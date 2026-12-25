@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
-from typing import Callable, Dict, Final, List, Literal, Optional, Sequence
+from datetime import UTC, date, datetime, timedelta, tzinfo
+from typing import Callable, Dict, Final, List, Literal, Optional, Sequence, Tuple
 
 from models.llm_usage import SELECT_CONTEXT_ENDPOINT
 from services.llm_usage_action import UNKNOWN_LABEL, action_label, action_of
@@ -51,6 +51,27 @@ class DurationFigures:
     success_count: int
     median_ms: Optional[float]
     p95_ms: Optional[int]
+
+
+@dataclass(frozen=True)
+class PeriodFigures:
+    """Chiffres d'un ensemble d'appels : la période, celle d'avant ou un seul jour."""
+
+    durations: DurationFigures
+    error_count: int
+    """Hors arrêts de l'auteur."""
+    interrupted_count: int
+    total_tokens: int
+    cost_usd: float
+
+
+@dataclass(frozen=True)
+class UsageDay:
+    """Appels partis un même jour de l'auteur."""
+
+    day: date
+    figures: PeriodFigures
+    cost_by_model: Dict[str, float]
 
 
 @dataclass(frozen=True)
@@ -118,9 +139,27 @@ def group_calls(records: Sequence[LLMUsageCostLine]) -> List[UsageCall]:
     return sort_calls(calls, "date_desc")
 
 
-def calls_in_period(calls: Sequence[UsageCall], start_date: date, end_date: date) -> List[UsageCall]:
-    """Appels partis entre deux jours UTC, bornes incluses."""
-    return [c for c in calls if start_date <= c.timestamp.astimezone(UTC).date() <= end_date]
+def local_day(call: UsageCall, zone: tzinfo) -> date:
+    """Jour de départ d'un appel, de minuit à minuit dans le fuseau de l'auteur."""
+    return call.timestamp.astimezone(zone).date()
+
+
+def calls_in_period(
+    calls: Sequence[UsageCall], start_date: date, end_date: date, zone: tzinfo = UTC
+) -> List[UsageCall]:
+    """Appels partis entre deux jours de l'auteur, bornes incluses."""
+    return [c for c in calls if start_date <= local_day(c, zone) <= end_date]
+
+
+def previous_period(start_date: date, end_date: date) -> Optional[Tuple[date, date]]:
+    """Même nombre de jours, juste avant ; ``None`` si la période est vide ou remonte trop loin."""
+    if start_date > end_date:
+        return None
+    try:
+        return start_date - (end_date - start_date) - timedelta(days=1), start_date - timedelta(days=1)
+    except OverflowError:
+        # Année à demi tapée (« 0002 ») : il n'y a pas de calendrier avant.
+        return None
 
 
 def filter_calls(
@@ -178,6 +217,31 @@ def duration_figures(calls: Sequence[UsageCall]) -> DurationFigures:
         median_ms=median(durations),
         p95_ms=p95(durations),
     )
+
+
+def period_figures(calls: Sequence[UsageCall]) -> PeriodFigures:
+    """Chiffres d'un ensemble d'appels ; une interruption n'est jamais un échec."""
+    return PeriodFigures(
+        durations=duration_figures(calls),
+        error_count=sum(1 for c in calls if c.outcome == "failure"),
+        interrupted_count=sum(1 for c in calls if c.outcome == "interrupted"),
+        total_tokens=sum(c.total_tokens for c in calls),
+        cost_usd=sum(c.cost_usd for c in calls),
+    )
+
+
+def usage_days(calls: Sequence[UsageCall], zone: tzinfo) -> List[UsageDay]:
+    """Chiffres de chaque jour qui a un appel, du plus ancien au plus récent."""
+    by_day: Dict[date, List[UsageCall]] = defaultdict(list)
+    for call in calls:
+        by_day[local_day(call, zone)].append(call)
+    days: List[UsageDay] = []
+    for day, members in sorted(by_day.items()):
+        costs: Dict[str, float] = defaultdict(float)
+        for call in members:
+            costs[call.record.model_name] += call.cost_usd
+        days.append(UsageDay(day, period_figures(members), dict(sorted(costs.items()))))
+    return days
 
 
 def _groups(

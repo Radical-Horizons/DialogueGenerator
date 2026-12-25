@@ -7,7 +7,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { toastManager } from './Toast'
 import { ChunkLoadError } from '../../utils/chunkLoadError'
 import { useJournalAvailability } from '../../utils/graphJournal'
-import { isServerReachable } from '../../utils/lazyWithReload'
+import { isServerReachable, wouldLoseText } from '../../utils/lazyWithReload'
 import { reloadAfterSave } from '../../utils/newVersionNotice'
 import {
   redesignFont,
@@ -106,14 +106,15 @@ function releaseChunk(error: Error | null): void {
 
 /**
  * « Réessayer » d'un morceau introuvable : un navigateur garde l'échec d'un import, seule une page
- * neuve le retente à coup sûr. Serveur injoignable : on retente sur place, sans quitter la page.
+ * neuve le retente à coup sûr. Serveur injoignable, ou de quoi perdre : on retente sur place, sans
+ * quitter la page.
  */
 function RetryDownloadButton({ retry }: { retry: () => void }) {
   const [busy, setBusy] = useState(false)
   const run = async () => {
     setBusy(true)
-    if (await isServerReachable()) await reloadAfterSave()
-    else retry()
+    if (!(await isServerReachable())) return retry()
+    await reloadAfterSave(() => (wouldLoseText() ? retry() : window.location.reload()))
   }
   return (
     <button type="button" style={buttonStyle} disabled={busy} onClick={() => void run()}>
@@ -122,10 +123,11 @@ function RetryDownloadButton({ retry }: { retry: () => void }) {
   )
 }
 
-/** Racine : sans elle, une erreur d'affichage laisserait une page blanche. */
-export function AppErrorBoundary({ children }: { children: ReactNode }) {
+/** Racine : sans elle, une erreur d'affichage laisserait une page blanche. `resetKey` : l'adresse. */
+export function AppErrorBoundary({ resetKey, children }: { resetKey?: string; children: ReactNode }) {
   return (
     <ErrorBoundary
+      resetKey={resetKey}
       onError={releaseChunk}
       fallback={(retry, error) =>
         error instanceof ChunkLoadError ? (

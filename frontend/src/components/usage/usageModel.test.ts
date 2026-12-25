@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { budgetStatusOf, defaultPeriod, durationScale, monthDays, nextSort, sortState } from './usageModel'
+import { budgetStatusOf, defaultPeriod, durationScale, nextSort, sortState } from './usageModel'
 
 describe('usageModel', () => {
-  it('période par défaut : trente jours, aujourd’hui compris', () => {
-    expect(defaultPeriod(new Date('2026-12-24T10:00:00Z'))).toEqual({ start: '2026-11-25', end: '2026-12-24' })
+  it('période par défaut : trente jours à l’horloge du poste, aujourd’hui compris', () => {
+    for (const hour of [0, 12, 23]) {
+      expect(defaultPeriod(new Date(2026, 11, 24, hour, 30))).toEqual({ start: '2026-11-25', end: '2026-12-24' })
+    }
+    // Trente jours à cheval sur un passage à l'heure d'hiver.
+    expect(defaultPeriod(new Date(2026, 9, 26, 0, 30))).toEqual({ start: '2026-09-27', end: '2026-10-26' })
   })
 
   it('tri : la colonne active s’inverse, l’autre part du plus récent ou du plus long', () => {
@@ -12,16 +16,6 @@ describe('usageModel', () => {
     expect(nextSort('date_asc', 'duration')).toBe('duration_desc')
     expect(sortState('duration_asc', 'duration')).toBe('ascending')
     expect(sortState('duration_asc', 'date')).toBe('none')
-  })
-
-  it('mois : un jour par barre, les jours sans coût compris', () => {
-    const days = monthDays([{ date: '2026-12-02', cost: 1.5 }], new Date(2026, 11, 4))
-    expect(days).toEqual([
-      { day: 1, cost: 0 },
-      { day: 2, cost: 1.5 },
-      { day: 3, cost: 0 },
-      { day: 4, cost: 0 },
-    ])
   })
 
   it('échelle commune : la plus longue durée à 95 %, sinon la médiane', () => {

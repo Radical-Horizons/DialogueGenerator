@@ -205,6 +205,27 @@ def test_guest_reads_but_cannot_write(journal_client: Storage) -> None:
     assert not (journal_dir / "scene.journal.json").exists()
 
 
+def test_guest_never_reads_generation_costs(journal_client: Storage) -> None:
+    """Un invité lit le journal sans aucun coût ; l'auteur les garde, le fichier aussi."""
+    client, _, _ = journal_client
+    entry = {
+        "provenance": {"line": "Oui.", "costUsd": 0.03, "durationMs": 1200},
+        "variants": {"shown": 0, "options": [{"line": "Oui.", "costUsd": 0.03}, {"line": "Non."}]},
+    }
+    journal = {"entries": {"START": entry, "vide": {"versions": []}}}
+    url = "/api/v1/documents/scene/journal"
+    assert client.put(url, json={"journal": journal, "revision": 1}).status_code == 200
+
+    app.dependency_overrides[get_current_user] = lambda: _user("guest-1", "guest")
+    public = client.get(url)
+    app.dependency_overrides[get_current_user] = lambda: _user("writer-a")
+
+    assert public.status_code == 200
+    assert "costUsd" not in public.text
+    assert public.json()["journal"]["entries"]["START"]["provenance"]["durationMs"] == 1200
+    assert client.get(url).json()["journal"] == journal
+
+
 def test_other_writer_neither_reads_nor_writes(journal_client: Storage) -> None:
     """Un writer sans partage n'a accès ni en lecture ni en écriture."""
     client, _, journal_dir = journal_client

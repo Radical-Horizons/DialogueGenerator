@@ -30,6 +30,8 @@ import { OptionsCompareDialog } from '../slot/OptionsCompareDialog'
 import { DialogueSpeakerField } from '../DialogueSpeakerField'
 import { DialogueTitleField } from '../DialogueTitleField'
 import { useGraphStore } from '../../../store/graphStore'
+import { useAuthStore } from '../../../store/authStore'
+import { selectIsGuest } from '../../../store/authSelectors'
 import { useEditingFields } from '../useEditingFields'
 import { useChoiceGestures } from '../useChoiceGestures'
 import { rowTargetSize, useFocusAddAfterRemoval, useTouchDensity } from '../choiceRowGestures'
@@ -220,6 +222,7 @@ export function ScriptBlock({
   // Invité ou sans droit : aucune action d'option.
   const reply = useReplyOptions(node.id)
   const options = readOnly ? null : reply
+  const isGuest = useAuthStore(selectIsGuest)
   const unfolded = options !== null && !options.folded
   const [comparing, setComparing] = useState(false)
   // Options parties (gardées, rejetées, undo) : la comparaison ne se rouvre pas à leur retour.
@@ -374,7 +377,7 @@ export function ScriptBlock({
       {comparing && unfolded && (
         <OptionsCompareDialog nodeId={node.id} reply={options} onClose={() => setComparing(false)} />
       )}
-      {!options && generated && node.status === 'pending' && (
+      {!isGuest && !options && generated && node.status === 'pending' && (
         <p data-testid="script-generated-cost" style={{ ...monoText(10, '0.05em'), margin: '-20px 0 34px', color: redesignText.muted }}>
           {generatedCostLabel(generated)}
         </p>

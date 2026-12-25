@@ -1576,14 +1576,20 @@ Toutes ces routes, comme `/api/v1/costs/*`, répondent `403` à un invité.
 Chiffres et durées des appels, tous comptes confondus.
 
 **Query Parameters:**
-- `start_date`, `end_date` (optional): jours UTC inclus ; par défaut 30 jours, aujourd'hui compris
+- `start_date`, `end_date` (optional): jours inclus, dans le fuseau demandé ; par défaut 30 jours, aujourd'hui compris
+- `timezone` (optional, défaut `UTC`): fuseau IANA de l'auteur ; chaque jour y va de minuit à minuit, heure d'été comprise. Inconnu : `422`
 - `model` (optional): modèle
 - `account` (optional): compte, une valeur de `accounts[].value`
 
 **Response:** totaux, `error_count` (échecs, hors arrêts de l'auteur), `interrupted_count`,
 `median_duration_ms` et `p95_duration_ms` des appels réussis (`p95` : `null` sous 20 réussis),
 `by_action` et `by_model` (mêmes durées par groupe), `models` et `accounts` de la période.
-Les tours d'une même recherche de fiches comptent pour un appel.
+Les tours d'une même recherche de fiches comptent pour un appel, le jour de leur départ.
+- `days` : jours qui ont un appel seulement, du plus ancien au plus récent (`date`, `calls_count`, `success_count`,
+  `error_count`, `interrupted_count`, `median_duration_ms`, `total_cost`, `cost_by_model[]` : `model`, `cost`). Leur
+  somme est le total.
+- `previous` : les mêmes chiffres, plus `p95_duration_ms`, `start_date` et `end_date`, pour le même nombre de jours
+  juste avant et les mêmes filtres ; `null` si la période est vide ou si aucun calendrier ne la précède.
 
 ### GET `/llm-usage/history`
 Les mêmes appels, un par ligne.
@@ -1599,6 +1605,16 @@ réplique, sans identifiant ni extrait du texte).
 Une option pas encore gardée mène à sa réplique, d'après le journal d'édition de la scène ; dès qu'une option plus
 récente de la même réplique est gardée, l'appel est `missing`, quels que soient la période et les filtres.
 Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`.
+
+### GET `/llm-usage/export`
+Les mêmes appels en fichier CSV, du plus récent au plus ancien, sans pagination.
+
+**Query Parameters:** ceux de `/statistics`.
+
+**Response:** `text/csv`, UTF-8 avec BOM, séparateur `;`, virgule décimale. Colonnes : Date, Action, Modèle, Compte,
+Scène, Réplique, Tokens envoyés, Tokens reçus, Tokens, Coût ($), Durée (s), Statut. Le fichier est le même pour tous
+les comptes : titres de la scène et de la réplique (cellule vide sans titre), jamais un identifiant, un extrait de
+texte, un prompt ni un message d'erreur. Un texte qui commence par `=`, `+`, `-` ou `@` est précédé d'une apostrophe.
 
 ---
 
