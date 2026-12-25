@@ -24,7 +24,7 @@ const DEFAULT_APPEARANCE = {
   motion: 'reduire',
   ambiance: 'pleine',
 }
-const NORMAL: ContrastThresholds = { text: 4.5, field: 3 }
+const NORMAL: ContrastThresholds = { text: 4.5, field: 3, placeholder: 4.5 }
 const HIGH: ContrastThresholds = { text: 7, field: 4.5, placeholder: 7, button: 4.5 }
 const CAPTURES = path.join(process.cwd(), 'tmp', 'e2e-contrast')
 
@@ -167,18 +167,18 @@ test.describe('Contraste', () => {
     for (const contrast of ['normal', 'eleve'] as const) {
       test(`écrans mesurés : ${theme}, ${contrast}`, async ({ page, request }) => {
         await page.setViewportSize({ width: 1440, height: 900 })
-        // Papier normal garde l'invite d'origine (`text.placeholder`), hors des quatre corrections décidées.
-        const thresholds = contrast === 'eleve' ? HIGH : theme === 'nuit' ? { ...NORMAL, placeholder: 4.5 } : NORMAL
+        const thresholds = contrast === 'eleve' ? HIGH : NORMAL
         for (const ambiance of ['pleine', 'aucune'] as const) {
           await request.put(SETTINGS_URL, { data: { appearance: { ...DEFAULT_APPEARANCE, theme, contrast, ambiance } } })
           const check = async (screen: string) => {
             await expect(html(page)).toHaveAttribute('data-contrast', contrast)
             await expect(html(page)).toHaveAttribute('data-theme', theme)
             await expect(html(page)).toHaveAttribute('data-ambiance', ambiance)
-            const { measured, below } = await contrastFindings(page, thresholds)
+            const { measured, below, frames } = await contrastFindings(page, thresholds)
             expect(measured, `${screen} : rien de mesuré`).toBeGreaterThan(5)
             expect.soft(below, `${screen}, ambiance ${ambiance}`).toEqual([])
             await page.screenshot({ path: path.join(CAPTURES, `${theme}-${contrast}-${ambiance}-${screen}.png`) })
+            return frames
           }
 
           await page.goto(sceneUrl('script'))
@@ -201,7 +201,10 @@ test.describe('Contraste', () => {
 
           await page.goto('/scene')
           await expect(page.getByTestId('scene-home-row').first()).toBeVisible({ timeout: E2E_MS.documentLoad })
-          await check('accueil')
+          // Case et listes y sont des champs transparents : sans leur cadre jugé, la mesure ne prouverait rien.
+          expect(await check('accueil')).toEqual(
+            expect.arrayContaining(['scene-home-item-checkbox', 'scene-home-collection', 'scene-home-character']),
+          )
 
           await page.goto('/reglages?section=apparence')
           await expect(page.getByTestId('settings-appearance')).toBeVisible({ timeout: E2E_MS.ui })

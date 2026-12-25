@@ -79,7 +79,6 @@ export interface ScriptViewProps {
   focusActive?: boolean
 }
 
-
 const scrollerStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,

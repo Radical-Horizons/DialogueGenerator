@@ -200,7 +200,7 @@ export function ContextOptimizeModal({ open, onClose, onApplied, source }: Conte
                 width: '100%',
                 padding: '0.25rem',
                 borderRadius: 4,
-                border: `1px solid ${theme.input.filetBorder}`,
+                border: `1px solid ${theme.input.border}`,
                 backgroundColor: theme.background.secondary,
                 color: theme.text.primary,
               }}
@@ -223,7 +223,7 @@ export function ContextOptimizeModal({ open, onClose, onApplied, source }: Conte
                 width: '5rem',
                 padding: '0.25rem',
                 borderRadius: 4,
-                border: `1px solid ${theme.input.filetBorder}`,
+                border: `1px solid ${theme.input.border}`,
                 backgroundColor: theme.background.secondary,
                 color: theme.text.primary,
               }}
@@ -253,7 +253,7 @@ export function ContextOptimizeModal({ open, onClose, onApplied, source }: Conte
                   flex: 1,
                   padding: '0.25rem',
                   borderRadius: 4,
-                  border: `1px solid ${theme.input.filetBorder}`,
+                  border: `1px solid ${theme.input.border}`,
                   backgroundColor: theme.background.secondary,
                   color: theme.text.primary,
                 }}

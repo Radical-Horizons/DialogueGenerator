@@ -266,9 +266,6 @@ jet, et un clic ou une sélection rend la pleine opacité. Au contraste élevé,
 - Texte ≥ 4,5:1 et bords de champ ≥ 3:1 dans les deux thèmes, sauf l'atténuation du Focus décrite au § 10 ; au contraste
   élevé, texte ≥ 7:1 et bords ≥ 4,5:1, sans exception. Contrôles inactifs exemptés (WCAG 1.4.3). Tenu par
   `nightContrast`, `paperContrast` et `highContrast.test.ts`, et mesuré à l'écran par `e2e/scene-contrast.spec.ts`.
-  Papier au contraste normal garde trois écarts connus, tenus par leurs propres tokens : le texte d'invite d'un champ vide
-  (`text.placeholder`, 4,1:1), le bord des champs des panneaux historiques et des listes de tiroirs (`ui.inputFiletBorder`,
-  `control.selectBorder`, sous 3:1) et trois atténuations (`dim.row`, `dim.rejected`, `dim.idleFilter`).
 - **Plancher typographique** : aucun texte sous 10 px ; les puces cliquables en 10,5 px.
 - **Cibles** : ≥ 24 px partout (WCAG 2.5.8), ≥ 44 px sous 1024 px et dans les barres d'outils ; les puces cliquables du graphe font 24 px.
 - Tout au clavier ; une carte du graphe est un widget composite (Epic 18 D5) ; palette et tiroirs piègent le focus puis le rendent.

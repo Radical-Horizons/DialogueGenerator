@@ -108,11 +108,6 @@ export const nightTokens = {
      * tenir 3:1 contre le fond (WCAG 1.4.11), ce que `border` (1,3:1) ne faisait pas.
      */
     inputBorder: '#6a6a78',
-    /**
-     * Listes des tiroirs, cernées comme un bouton avant la story 14.3. Nuit : le contour de champ.
-     * Papier : l'ancien trait, sous 3:1, gardé tel quel (voir `ui.inputFiletBorder`).
-     */
-    selectBorder: '#6a6a78',
     /** Glyphe d'un bouton désactivé (↶ ↷ de la barre du graphe). */
     disabledGlyph: '#3f3f47',
   },
@@ -260,11 +255,6 @@ export const nightTokens = {
     labelOnSelected: '#9a9aa4',
     mutedOnSelected: '#9a9aa4',
     pastAnswer: '#b4b4bc',
-    /**
-     * Texte d'invite d'un champ vide. Papier garde le gris par défaut du navigateur (4,1 à 4,4:1) : hors
-     * des quatre corrections décidées le 2026-12-25.
-     */
-    placeholder: '#9696a1',
   },
 
   /**
@@ -280,11 +270,11 @@ export const nightTokens = {
     /** Rangée non choisie d'une liste (`listItemSelectionStyle`). */
     row: '0.9',
     /** Réplique rejetée de la revue en série. */
-    rejected: '0.88',
+    rejected: '0.9',
     /** Filtre du tiroir Lot qui ne retire rien. */
     idleFilter: '0.88',
     /** Chiffres d'avant pendant la lecture des nouveaux (`/usage`). */
-    stale: '0.55',
+    stale: '0.84',
   },
 
   /**
@@ -438,12 +428,6 @@ export const nightTokens = {
     buttonSelectedColor: '#ffffff',
     inputBackground: '#1c1c22',
     inputBorder: '#6a6a78',
-    /**
-     * Champs des panneaux historiques, cernés d'un simple filet avant la story 14.3. Nuit : le contour
-     * de champ. Papier : l'ancien filet, sous 3:1, gardé tel quel (décision du 2026-12-25 : quatre
-     * corrections en Papier, dont le cadre des filtres de Templates, mais pas ces champs).
-     */
-    inputFiletBorder: '#6a6a78',
     inputColor: 'rgba(255, 255, 255, 0.87)',
     inputFocusBorder: '#4f7fff',
     inputFocusOutline: 'rgba(79, 127, 255, 0.25)',
@@ -563,7 +547,6 @@ export const paperTokens = {
   control: {
     border: '#d6d0c3',
     inputBorder: '#8a8477',
-    selectBorder: '#d6d0c3',
     disabledGlyph: '#c2bbad',
   },
   palette: {
@@ -647,16 +630,15 @@ export const paperTokens = {
     labelOnSelected: '#6b665b',
     mutedOnSelected: '#625d53',
     pastAnswer: '#54514c',
-    placeholder: '#757575',
   },
   dim: {
     focusBlock: '0.5',
     focusHeader: '0.4',
     onFill: '0.85',
-    row: '0.82',
-    rejected: '0.45',
-    idleFilter: '0.55',
-    stale: '0.55',
+    row: '0.85',
+    rejected: '0.92',
+    idleFilter: '0.9',
+    stale: '0.9',
   },
   graphEdge: {
     neutral: 'rgba(28, 25, 20, 0.5)',
@@ -724,7 +706,6 @@ export const paperTokens = {
     buttonSelectedColor: '#1b1916',
     inputBackground: '#fbfaf6',
     inputBorder: '#8a8477',
-    inputFiletBorder: 'rgba(28, 25, 20, 0.08)',
     inputColor: '#1b1916',
     inputFocusBorder: '#2f5bd3',
     inputFocusOutline: 'rgba(47, 91, 211, 0.25)',
@@ -793,7 +774,6 @@ export const nightHighTokens = {
   control: {
     border: '#9a9aa8',
     inputBorder: '#9a9aa8',
-    selectBorder: '#9a9aa8',
   },
   palette: { border: '#9a9aa8' },
   speaker: { first: '#7fd6ca', second: '#e0b6e1' },
@@ -822,7 +802,6 @@ export const nightHighTokens = {
     labelOnSelected: '#cacad4',
     mutedOnSelected: '#cacad4',
     pastAnswer: '#dcdce2',
-    placeholder: '#c4c4cf',
   },
   dim: NO_DIM,
   graphEdge: {
@@ -860,7 +839,6 @@ export const nightHighTokens = {
     buttonSecondaryBorder: '#9a9aa8',
     buttonSelectedBackground: '#142a45',
     inputBorder: '#9a9aa8',
-    inputFiletBorder: '#9a9aa8',
     inputColor: '#ffffff',
     inputFocusBorder: '#d3e0ff',
     inputFocusOutline: 'rgba(211, 224, 255, 0.5)',
@@ -900,7 +878,6 @@ export const paperHighTokens = {
   control: {
     border: '#69645a',
     inputBorder: '#69645a',
-    selectBorder: '#69645a',
   },
   palette: { border: '#69645a' },
   speaker: { first: '#12534d', second: '#5f2f60' },
@@ -939,7 +916,6 @@ export const paperHighTokens = {
     labelOnSelected: '#3a362f',
     mutedOnSelected: '#3a362f',
     pastAnswer: '#2a2621',
-    placeholder: '#403c34',
   },
   dim: NO_DIM,
   graphEdge: {
@@ -974,7 +950,6 @@ export const paperHighTokens = {
     buttonSecondaryColor: '#1b1916',
     buttonSecondaryBorder: '#69645a',
     inputBorder: '#69645a',
-    inputFiletBorder: '#69645a',
     inputColor: '#000000',
     inputFocusBorder: '#1f3f9a',
     inputFocusOutline: 'rgba(31, 63, 154, 0.5)',

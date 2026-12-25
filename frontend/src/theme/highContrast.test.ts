@@ -134,9 +134,7 @@ describe.each(LEVELS)('$name élevé', ({ normal, high, T }) => {
     for (const [name, stroke] of Object.entries({
       control: T.control.border,
       input: T.control.inputBorder,
-      select: T.control.selectBorder,
       uiInput: T.ui.inputBorder,
-      uiFilet: T.ui.inputFiletBorder,
       inputFocus: T.ui.inputFocusBorder,
       focus: T.focus.ring,
       node: T.nodeBorder.default,

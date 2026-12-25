@@ -3,13 +3,17 @@
  * liens et focus ≥ 3:1, niveaux de gris distincts.
  */
 import { describe, expect, it } from 'vitest'
-import { STROKE_MIN, TEXT_MIN, contrast as contrastOn } from './contrast'
+import { STROKE_MIN, TEXT_MIN, contrast as contrastOn, dimmedBlocks, faded } from './contrast'
 import { nightTokens as N } from './tokenValues'
 
 const contrast = (foreground: string, background: string, base: string = N.surface.base) =>
   contrastOn(foreground, background, base)
 
 const TINTS = ['braise', 'cuivre', 'ocre', 'mousse', 'ardoise', 'violet', 'prune', 'cendre'] as const
+/** Pic du lavis de la zone de lecture (`ambianceWashes`). */
+const MAIN_WASHES = Object.entries(N.ambiance)
+  .filter(([key]) => key.endsWith('Wash'))
+  .map(([, rgb]) => `rgba(${rgb}, 0.09)`)
 
 describe('Nuit — textes', () => {
   const texts = {
@@ -20,7 +24,6 @@ describe('Nuit — textes', () => {
     secondary: N.text.secondary,
     muted: N.text.muted,
     label: N.text.label,
-    placeholder: N.text.placeholder,
     accentText: N.accent.text,
     accentLight: N.accent.light,
     generatedText: N.generated.text,
@@ -120,14 +123,15 @@ describe('Nuit — textes', () => {
     }
   })
 
-  it('atténuations hors mode Focus : le texte le plus discret du bloc garde 4,5:1', () => {
-    const faded = (color: string, opacity: string) =>
-      `${color}${Math.round(Number(opacity) * 255).toString(16).padStart(2, '0')}`
-    for (const color of [N.text.label, N.text.muted, N.text.secondary]) {
-      expect(contrast(faded(color, N.dim.rejected), N.surface.base), color).toBeGreaterThanOrEqual(TEXT_MIN)
-      expect(contrast(faded(color, N.dim.idleFilter), N.surface.base), color).toBeGreaterThanOrEqual(TEXT_MIN)
+  it('atténuations hors mode Focus : visibles, chaque texte couvert ≥ 4,5:1', () => {
+    for (const { name, opacity, texts, backgrounds } of dimmedBlocks(N, MAIN_WASHES)) {
+      expect(Number(opacity), name).toBeLessThan(0.95)
+      for (const color of texts) {
+        for (const background of backgrounds) {
+          expect(contrast(faded(color, opacity), background), `${name} : ${color} / ${background}`).toBeGreaterThanOrEqual(TEXT_MIN)
+        }
+      }
     }
-    expect(contrast(faded(N.text.secondary, N.dim.row), N.ui.backgroundElevated)).toBeGreaterThanOrEqual(TEXT_MIN)
   })
 })
 
@@ -135,9 +139,7 @@ describe('Nuit — traits', () => {
   it('bord de champ, liste, liens, ports et focus ≥ 3:1', () => {
     for (const stroke of [
       N.control.inputBorder,
-      N.control.selectBorder,
       N.ui.inputBorder,
-      N.ui.inputFiletBorder,
       N.graphEdge.neutral,
       N.graphEdge.port,
       N.graphEdge.portOpen,

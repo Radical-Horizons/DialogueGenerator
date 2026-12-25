@@ -274,7 +274,7 @@ a:focus-visible,
 }
 
 ::placeholder {
-  color: var(--dg-text-placeholder);
+  color: var(--dg-text-muted);
   opacity: 1;
 }
 

@@ -36,7 +36,7 @@ export interface AttributeSkillTestEditorProps {
 }
 
 const dcInputStyle = (hasError: boolean): CSSProperties => ({
-  border: `1px solid ${fieldErrorBorder(hasError, theme.input.filetBorder)}`,
+  border: `1px solid ${fieldErrorBorder(hasError, theme.input.border)}`,
   backgroundColor: theme.background.tertiary,
   color: theme.text.primary,
 })

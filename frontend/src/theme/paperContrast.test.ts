@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { STROKE_MIN, TEXT_MIN, contrast as contrastOn, parseColor } from './contrast'
+import { STROKE_MIN, TEXT_MIN, contrast as contrastOn, dimmedBlocks, faded, parseColor } from './contrast'
 import { DENSITY_RULES, tokenVarName } from './publishTokens'
 import { THEMED_FAMILIES, nightTokens, paperTokens } from './tokenValues'
 
@@ -14,6 +14,10 @@ const TEXT = TEXT_MIN
 const STROKE = STROKE_MIN
 const contrast = (foreground: string, background: string, base: string = P.surface.base) =>
   contrastOn(foreground, background, base)
+/** Pic du lavis de la zone de lecture (`ambianceWashes`, 0,09 × 0,75). */
+const MAIN_WASHES = Object.entries(P.ambiance)
+  .filter(([key]) => key.endsWith('Wash'))
+  .map(([, rgb]) => `rgba(${rgb}, 0.0675)`)
 
 describe('Papier — paires du README § 10', () => {
   it.each([
@@ -283,6 +287,17 @@ describe('Papier — paires employées par l’interface', () => {
       }
       for (const background of [P.surface.canvas, P.surface.nodeHeader]) {
         expect(contrast(color, background), `${color} / ${background}`).toBeGreaterThanOrEqual(STROKE)
+      }
+    }
+  })
+
+  it('atténuations hors mode Focus : visibles, chaque texte couvert ≥ 4,5:1', () => {
+    for (const { name, opacity, texts, backgrounds } of dimmedBlocks(P, MAIN_WASHES)) {
+      expect(Number(opacity), name).toBeLessThan(0.95)
+      for (const color of texts) {
+        for (const background of backgrounds) {
+          expect(contrast(faded(color, opacity), background), `${name} : ${color} / ${background}`).toBeGreaterThanOrEqual(TEXT)
+        }
       }
     }
   })

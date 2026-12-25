@@ -772,7 +772,7 @@ function ReviewItem({
           </p>
         )}
         <div style={{ marginTop: 14 }}>
-          <span style={{ display: 'block', marginBottom: 7, ...monoText(10, '0.12em'), color: redesignText.label }}>
+          <span style={{ display: 'block', marginBottom: 7, ...monoText(10, '0.12em'), color: row.status === 'rejected' ? redesignText.secondary : redesignText.label }}>
             {choices.length > 0 ? LOT_LABELS.responsesProposed(playerName, choices.length) : LOT_LABELS.noResponses}
           </span>
           {choices.length > 0 && (

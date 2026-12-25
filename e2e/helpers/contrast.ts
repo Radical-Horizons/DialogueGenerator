@@ -1,6 +1,7 @@
 /**
  * Contraste réellement affiché : chaque texte visible contre la pile de fonds et d'opacités composée
- * sous lui, chaque bord de champ et de bouton contre le fond autour. Les contrôles inactifs sont exclus
+ * sous lui, chaque bord de champ et de bouton contre le fond autour. Un champ transparent posé sur un
+ * habillage (case ou liste de l'Accueil) se juge au cadre de cet habillage. Les contrôles inactifs sont exclus
  * (WCAG 1.4.3), les images de fond aussi : elles se jugent à l'œil.
  */
 import type { Page } from '@playwright/test'
@@ -17,8 +18,8 @@ export interface ContrastFinding {
 export interface ContrastThresholds {
   text: number
   field: number
-  /** Texte d'invite des champs vides ; absent : non jugé. */
-  placeholder?: number
+  /** Texte d'invite des champs vides. */
+  placeholder: number
   /** Absent : les bords de bouton ne sont pas jugés (contraste normal). */
   button?: number
 }
@@ -26,7 +27,7 @@ export interface ContrastThresholds {
 export async function contrastFindings(
   page: Page,
   thresholds: ContrastThresholds,
-): Promise<{ measured: number; below: ContrastFinding[] }> {
+): Promise<{ measured: number; below: ContrastFinding[]; frames: string[] }> {
   return page.evaluate((limits) => {
     type Rgba = [number, number, number, number]
     type Rgb = [number, number, number]
@@ -113,20 +114,40 @@ export async function contrastFindings(
     const fields = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select'
     for (const el of document.querySelectorAll<HTMLInputElement>('input[placeholder], textarea[placeholder]')) {
       const box = el.getBoundingClientRect()
-      if (!limits.placeholder || el.value || inactive(el) || box.width < 2 || box.top < 0 || box.top > innerHeight) continue
+      if (el.value || inactive(el) || box.width < 2 || box.top < 0 || box.top > innerHeight) continue
       const { background } = backgroundUnder(el, box.left + box.width / 2, box.top + box.height / 2)
       judge('invite', el, parse(getComputedStyle(el, '::placeholder').color), background, limits.placeholder, el.placeholder)
+    }
+    // Un seul côté tracé est un séparateur de rangée, pas un contour.
+    const outlined = (style: CSSStyleDeclaration) =>
+      (['Top', 'Right', 'Bottom', 'Left'] as const).every(
+        (side) => parseFloat(style[`border${side}Width`]) >= 0.5 && style[`border${side}Style`] !== 'none',
+      )
+    /** Champs transparents dont le cadre a été jugé, par `data-testid`. */
+    const frames: string[] = []
+    for (const control of document.querySelectorAll('input, select')) {
+      if (Number(getComputedStyle(control).opacity) >= 0.05 || inactive(control)) continue
+      for (const frame of control.parentElement?.children ?? []) {
+        const box = frame.getBoundingClientRect()
+        const style = getComputedStyle(frame)
+        if (frame === control || frame.getAttribute('aria-hidden') !== 'true' || !outlined(style)) continue
+        if (box.width < 2 || box.top < 2 || box.top > innerHeight || box.left > innerWidth || opacityOf(frame) < 0.05) continue
+        const x = box.left + box.width / 2
+        // Le champ transparent couvre son habillage : tout autre élément au-dessus le cache.
+        const top = document.elementFromPoint(x, box.top + 2)
+        if (top && top !== control && !frame.contains(top)) continue
+        const { background } = backgroundUnder(frame.parentElement ?? frame, x, box.top - 2)
+        const sample = control.getAttribute('aria-label') ?? ''
+        judge('champ', frame, parse(style.borderTopColor), background, limits.field, sample)
+        frames.push(place(control))
+      }
     }
     for (const el of document.querySelectorAll(limits.button ? `${fields}, button` : fields)) {
       const box = el.getBoundingClientRect()
       const style = getComputedStyle(el)
       const border = parse(style.borderTopColor)
       if (box.width < 2 || box.top < 2 || box.top > innerHeight || box.left > innerWidth || inactive(el)) continue
-      // Un seul côté tracé est un séparateur de rangée, pas un contour.
-      const outlined = (['Top', 'Right', 'Bottom', 'Left'] as const).every(
-        (side) => parseFloat(style[`border${side}Width`]) >= 0.5 && style[`border${side}Style`] !== 'none',
-      )
-      if (!outlined || !border[3] || opacityOf(el) < 0.05) continue
+      if (!outlined(style) || !border[3] || opacityOf(el) < 0.05) continue
       const [x, y] = [box.left + box.width / 2, box.top + 2]
       const top = document.elementFromPoint(x, y)
       if (top && top !== el && !el.contains(top)) continue
@@ -135,6 +156,6 @@ export async function contrastFindings(
       const sample = el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? el.textContent?.slice(0, 40) ?? ''
       judge(isButton ? 'bouton' : 'champ', el, border, background, isButton ? (limits.button as number) : limits.field, sample)
     }
-    return { measured, below: [...below.values()] }
+    return { measured, below: [...below.values()], frames }
   }, thresholds)
 }

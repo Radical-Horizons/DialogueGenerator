@@ -124,7 +124,7 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
             fontSize: '0.75rem',
             padding: '0.25rem 0.35rem',
             borderRadius: 4,
-            border: `1px solid ${theme.input.filetBorder}`,
+            border: `1px solid ${theme.input.border}`,
             backgroundColor: theme.background.tertiary,
             color: theme.text.primary,
           }}

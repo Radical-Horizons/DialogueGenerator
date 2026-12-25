@@ -155,7 +155,7 @@ export function GraphAiSlopPanel({ onClose }: GraphAiSlopPanelProps) {
             marginBottom: 4,
             fontSize: '0.8rem',
             borderRadius: 4,
-            border: `1px solid ${theme.input.filetBorder}`,
+            border: `1px solid ${theme.input.border}`,
             background: theme.background.tertiary,
             color: theme.text.primary,
           }}

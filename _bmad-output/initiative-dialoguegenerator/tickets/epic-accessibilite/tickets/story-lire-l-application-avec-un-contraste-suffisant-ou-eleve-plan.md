@@ -3,7 +3,7 @@ title: "Lire l'application avec un contraste suffisant, ou élevé"
 type: feature
 ticket: '3'
 created: '2026-12-25'
-status: in-review
+status: built
 baseline_revision: '936d719f557596a9dd2399eac05a680af55f1b06'
 route: full
 route_source: auto
@@ -86,9 +86,11 @@ context:
 
 - Ordre des sélecteurs dans `THEMES` : l'élevé de Nuit vient avant Papier, qui le recouvre à spécificité égale parce qu'il porte toutes les clés à thème.
 - Atténuations de texte : famille de tokens `dim`, toutes à 1 en élevé. Jouer pâlit par ses couleurs (`text.past`, `text.pastAnswer`), plus par une opacité.
-- Défaut trouvé en plus des mesures du plan : le texte d'invite des champs vides (gris du navigateur, 3,6 à 3,9:1 en Nuit), corrigé par `text.placeholder`.
+- Défaut trouvé en plus des mesures du plan : le texte d'invite des champs vides (gris du navigateur, 3,6 à 3,9:1 en Nuit), corrigé dans `index.css` : il lit `text.muted`.
 - Après la revue, Papier est corrigé partout (décision de Marc) : les jetons propres aux exceptions disparaissent, les champs reprennent le bord de champ ordinaire.
-- Papier comparé mesure à mesure avant et après (deux ambiances) : seuls bougent les quatre éléments, le passé de Jouer et la nouvelle rangée.
+- Papier comparé mesure à mesure avant la revue (deux ambiances) : seuls bougeaient les quatre éléments, le passé de Jouer et la nouvelle rangée. La revue y ajoute les éléments nommés dans le cadre.
+- Atténuations sur texte discret : l'étiquette des réponses d'une réplique rejetée, et les étiquettes et marques d'issue d'Usage pendant la relecture, prennent `text.secondary`. Sinon il fallait 0,94 à 0,99, une atténuation invisible.
+- Non parcourus par la mesure à l'écran, tenus par les tests de couleurs : réplique rejetée, filtre du lot sans effet, rangées de la palette, Usage en relecture, tiroirs et fenêtres.
 - Les filets entre deux rangées restent sous 4,5:1 en élevé (comme au board) : ils ne bordent aucun contrôle.
 
 ## Plan Change Log

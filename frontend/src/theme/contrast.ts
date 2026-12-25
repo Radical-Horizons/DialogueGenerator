@@ -2,6 +2,8 @@
  * Contraste WCAG entre deux couleurs du thème, transparences composées. Sert aux tests des tokens
  * (`paperContrast`, `nightContrast`, `highContrast`, `focusToken`).
  */
+import type { ThemeTokens } from './tokenValues'
+
 type Rgba = [number, number, number, number]
 type Rgb = [number, number, number]
 
@@ -48,4 +50,33 @@ export function contrast(foreground: string, background: string, base: string): 
   const fg = over(foreground, bg)
   const [l1, l2] = [luminance(fg), luminance(bg)].sort((a, b) => b - a)
   return (l1 + 0.05) / (l2 + 0.05)
+}
+
+/** Couleur `#rrggbb` telle qu'une opacité de bloc la rend, à composer sur son fond. */
+export function faded(color: string, opacity: string): string {
+  return `${color}${Math.round(Number(opacity) * 255).toString(16).padStart(2, '0')}`
+}
+
+/**
+ * Blocs atténués hors mode Focus dont le texte se lit encore : leurs textes les plus discrets et les
+ * fonds où ils s'écrivent. `mainWashes` : pic des lavis de lieu sous la revue en série.
+ */
+export function dimmedBlocks(tokens: ThemeTokens, mainWashes: readonly string[]) {
+  const { dim, text, surface, accent, ui } = tokens
+  return [
+    { name: 'row', opacity: dim.row, texts: [text.row, text.secondary], backgrounds: [ui.backgroundElevated] },
+    {
+      name: 'rejected',
+      opacity: dim.rejected,
+      texts: [text.dialogue, text.body, text.secondary, text.muted],
+      backgrounds: [surface.base, ...mainWashes],
+    },
+    { name: 'idleFilter', opacity: dim.idleFilter, texts: [text.body, text.secondary, text.muted], backgrounds: [surface.node] },
+    {
+      name: 'stale',
+      opacity: dim.stale,
+      texts: [text.strong, text.row, text.body, text.secondary, text.muted, accent.text],
+      backgrounds: [surface.base],
+    },
+  ]
 }

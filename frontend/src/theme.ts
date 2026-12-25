@@ -106,8 +106,6 @@ export const theme = {
     background: ui.inputBackground,
     // 3:1 contre le fond (WCAG 1.4.11) : un champ n'a que son cadre pour se signaler.
     border: ui.inputBorder,
-    /** Champs des panneaux historiques (voir `ui.inputFiletBorder`). */
-    filetBorder: ui.inputFiletBorder,
     color: ui.inputColor,
     focus: {
       border: ui.inputFocusBorder,
