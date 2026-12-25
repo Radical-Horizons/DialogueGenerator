@@ -36,3 +36,4 @@ paths:
 - **Abandon sans relancer** : `DELETE .../full-sync-checkpoint` (efface aussi tout ``.staging/`` — un seul run incomplet à la fois).
 - **État UI** : `GET .../full-sync-checkpoint` (`checkpoint_status`, `orphan_staging_runs`, message explicite).
 - **Pause / reprise / annulation coopératives** : `POST .../full-sync/pause`, `.../unpause`, `.../cancel` (la sync en cours tient le verrou asyncio : le planificateur auto-sync attend la fin). Un `progress.cooperative_point()` précède chaque fiche lue, l'écriture d'une base et la promotion.
+- **Jeton refusé (401)** : `stop_if_token_refused` arrête le run à la première réponse, message « jeton Notion refusé », rien d'écrit, checkpoint gardé. Une fiche interdite (403) ou absente (404) reste un avertissement. Tout nouveau `except SYNC_RECOVERABLE_ERRORS` autour d'une lecture Notion l'appelle en premier.

@@ -1562,3 +1562,66 @@ def test_refresh_gdd_context_hook_failure_does_not_propagate(tmp_path: Path) -> 
         raise RuntimeError("reload simulated failure")
 
     _workspace(tmp_path, bad_hook).refresh_gdd_context()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("rows", "body_reads"),
+    [(0, 0), (2, 1), (4, 1)],
+    ids=["liste refusée", "fiche refusée", "sonde refusée"],
+)
+async def test_a_refused_token_stops_the_run_at_the_first_answer(
+    tmp_path: Path, rows: int, body_reads: int
+) -> None:
+    """Jeton révoqué : aucune autre base ni fiche n'est demandée, et le message le dit."""
+    calls: list[str] = []
+
+    class RefusingClient:
+        async def query_database(self, database_id: str, **_kw: object) -> list[dict]:
+            calls.append(f"query {database_id}")
+            if not rows:
+                raise _http_status_error(401)
+            return [await self.get_page(f"{database_id}-{row}") for row in range(rows)]
+
+        async def get_page(self, page_id: str) -> dict:
+            return {
+                "id": page_id,
+                "last_edited_time": "2026-01-01T00:00:00.000Z",
+                "properties": {"Name": {"type": "title", "title": [{"plain_text": page_id}]}},
+            }
+
+        async def get_page_content(self, page_id: str) -> str:
+            calls.append(f"content {page_id}")
+            raise _http_status_error(401)
+
+    store = GddNotionSyncConfigStore(tmp_path / "settings.json", tmp_path / "token.secret")
+    store.write_token("jeton-revoque")
+    store.save_settings(
+        {
+            "schema_version": 1,
+            "sync_interval_minutes": 60,
+            "auto_sync_enabled": False,
+            "sources": [
+                {"kind": "database", "notion_id": "db-1", "category_file": "Personnages.json"},
+                {"kind": "database", "notion_id": "db-2", "category_file": "Lieux.json"},
+            ],
+            "included_categories": [],
+        }
+    )
+    gdd_dir = tmp_path / "gdd"
+    gdd_dir.mkdir()
+    svc = GddNotionSyncService(
+        config_store=store,
+        manifest_path=tmp_path / "manifest.json",
+        gdd_categories_path=gdd_dir,
+        status_path=tmp_path / "status.json",
+        client_factory=lambda _k: RefusingClient(),
+    )
+
+    result = await svc.run_sync(request_id="unit-401")
+
+    assert not result.success
+    assert "jeton Notion refusé" in result.message
+    assert [call for call in calls if call.startswith("query")] == ["query db-1"]
+    assert len([call for call in calls if call.startswith("content")]) == body_reads
+    assert not list(gdd_dir.rglob("*.json"))

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from services.gdd_image_service import first_notion_image_url
-from services.gdd_notion_sync_errors import SYNC_RECOVERABLE_ERRORS
+from services.gdd_notion_sync_errors import SYNC_RECOVERABLE_ERRORS, stop_if_token_refused
 from services.gdd_notion_sync_log import log_sync_event
 from services.gdd_notion_sync_mapper import (
     database_id_is_compact_table_export,
@@ -125,7 +125,8 @@ async def probe_database_body_sample(
             return cache, False
         try:
             body = await client.get_page_content(pid_key)
-        except SYNC_RECOVERABLE_ERRORS:
+        except SYNC_RECOVERABLE_ERRORS as exc:
+            stop_if_token_refused(exc)
             return cache, False
         text = body if isinstance(body, str) else ""
         cache[pid_key] = text
