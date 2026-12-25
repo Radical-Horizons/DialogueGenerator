@@ -8,8 +8,11 @@
  * Lot B : « Relire la scène · ≈ x € » lance une passe de relecture (un appel LLM, estimation du
  * serveur en euros) ; ses notes forment le groupe RELECTURE, daté, jamais compté dans le résumé ni
  * dans la barre d'état. Invité, lecture seule, téléphone : ni bouton ni correctif.
+ *
+ * Fermé, seuls le libellé et le ton du bouton suivent la scène : le contenu n'existe qu'ouvert.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import * as graphAPI from '../../../api/graph'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore, type SceneCheckKind } from '../../../store/graphViewStore'
@@ -149,15 +152,20 @@ function ProblemRow({
   )
 }
 
-export function SceneHealthPopover({ open, onToggle, onClose, compact = false, view }: Props) {
+/** Avertissement où « suivante » s'est arrêtée, par sorte. */
+type WarningCursor = { emptyChoices: number; unreached: number }
+
+interface ContentProps extends Pick<Props, 'onClose' | 'view'> {
+  compact: boolean
+  cursor: WarningCursor
+  setCursor: Dispatch<SetStateAction<WarningCursor>>
+  onOpenFlags: () => void
+}
+
+function SceneHealthContent({ onClose, compact, view, cursor, setCursor, onOpenFlags }: ContentProps) {
   const diagnostics = useSceneDiagnosticsStore((s) => s.diagnostics)
   const exportCheck = useSceneDiagnosticsStore((s) => s.exportCheck)
-  const health = sceneHealthStatus(diagnostics)
   const summary = sceneHealthSummary(diagnostics)
-  const color = statusColors[health.tone]
-  const [cursor, setCursor] = useState<{ emptyChoices: number; unreached: number }>({ emptyChoices: 0, unreached: 0 })
-  const [flagsOpen, setFlagsOpen] = useState(false)
-  const flagsTrigger = useRef<HTMLElement | null>(null)
   const readOnly = useSceneReadOnly()
   const canReview = !readOnly && !compact
   const reviewNotes = useVisibleReviewNotes()
@@ -177,7 +185,7 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
   // Estimation de la passe : à l'ouverture, puis 300 ms après chaque modification du document.
   const estimateOpened = useRef(false)
   useEffect(() => {
-    if (!open || !canReview) {
+    if (!canReview) {
       estimateOpened.current = false
       return
     }
@@ -187,7 +195,7 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
       return
     }
     useSceneReviewStore.getState().scheduleEstimate()
-  }, [open, canReview, documentNodes])
+  }, [canReview, documentNodes])
 
   const sceneId = () => {
     const state = useGraphStore.getState()
@@ -256,8 +264,7 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
   const openCheck = (kind: SceneCheckKind | 'flags') => {
     onClose()
     if (kind === 'flags') {
-      flagsTrigger.current = document.querySelector<HTMLElement>('[data-testid="scene-health-button"]')
-      setFlagsOpen(true)
+      onOpenFlags()
       return
     }
     useGraphViewStore.getState().requestSceneCheck(kind)
@@ -365,6 +372,191 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
 
   return (
     <>
+      <div style={{ padding: '14px 14px 9px 20px', display: 'flex', flexDirection: 'column', gap: 9 }}>
+        <StatusPopoverHeader title="SANTÉ DE LA SCÈNE" onClose={onClose} />
+        <span data-testid="scene-health-summary" style={{ fontSize: '13px', lineHeight: 1.45, color: redesignText.body }}>
+          {summary ? `${summary.errors}${summary.warnings ? ` ${summary.warnings}` : ''}` : SCENE_HEALTH_EMPTY_TEXT}
+        </span>
+      </div>
+      <div style={{ maxHeight: 'min(50vh, 420px)', overflowY: 'auto' }}>
+        {diagnostics.errors.length > 0 && (
+          <div style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
+            <span style={groupLabelStyle(statusColors.error)}>
+              {`ERREURS · ${diagnostics.errors.length.toLocaleString('fr-FR')}`}
+            </span>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {diagnostics.errors.map((d) => (
+                <ProblemRow
+                  key={d.id}
+                  color={statusColors.error}
+                  title={d.label}
+                  where={d.where}
+                  path={d.path ?? 'JAMAIS ATTEINTE'}
+                  actions={errorActions(d)}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+        {warnings > 0 && (
+          <div style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
+            <span style={groupLabelStyle(statusColors.pending)}>
+              {`AVERTISSEMENTS · ${warnings.toLocaleString('fr-FR')} — CALCULÉS EN CONTINU`}
+            </span>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {warningRow('emptyChoices')}
+              {warningRow('unreached')}
+            </ul>
+          </div>
+        )}
+        {reviewDone && (
+          <div data-testid="scene-health-review" style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
+            <span style={groupLabelStyle(redesignText.label)}>{REVIEW_LABELS.group(reviewNotes.length, reviewTime(reviewedAt))}</span>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {reviewNotes.length === 0 && (
+                <li style={{ ...rowStyle, gridTemplateColumns: 'minmax(0, 1fr)', fontSize: '12px', color: redesignText.secondary }}>
+                  Rien à relever dans cette passe.
+                </li>
+              )}
+              {reviewNotes.map((note) => (
+                <ProblemRow
+                  key={note.id}
+                  color={redesignText.label}
+                  title={note.title}
+                  where={reviewPlace(documentNodes, note, reviewPaths).where}
+                  path={reviewNotePath(documentNodes, note, reviewPaths)}
+                  actions={reviewActions(note)}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      <div
+        style={{
+          borderTop: `1px solid ${redesignHairline.standard}`,
+          padding: '14px 14px 14px 20px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 9,
+        }}
+      >
+        <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
+          {canReview && (
+            <button
+              type="button"
+              data-testid="scene-health-review-run"
+              style={footButtonStyle}
+              disabled={reviewStatus === 'loading'}
+              aria-busy={reviewStatus === 'loading'}
+              onClick={() => void useSceneReviewStore.getState().review()}
+            >
+              {reviewStatus === 'loading' ? (
+                <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.05em' }}>
+                  {REVIEW_LABELS.running}
+                </span>
+              ) : (
+                <>
+                  {REVIEW_LABELS.run}
+                  {reviewEstimate && reviewDialogue === openDialogue && (
+                    <span
+                      data-testid="scene-health-review-cost"
+                      style={{ fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.05em', color: redesignText.secondary }}
+                    >
+                      {reviewCostLabel(reviewEstimate.costEur)}
+                    </span>
+                  )}
+                </>
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="scene-health-export-check"
+            style={footButtonStyle}
+            disabled={exportCheck.status === 'running'}
+            onClick={() => void checkExport()}
+          >
+            Vérifier l'export Unity
+          </button>
+        </div>
+        {canReview && reviewError && reviewDialogue === openDialogue && (
+          <span data-testid="scene-health-review-error" role="alert" style={{ fontSize: '12px', color: redesignText.secondary }}>
+            {reviewError}
+          </span>
+        )}
+        <span
+          data-testid="scene-health-export-state"
+          role="status"
+          style={{
+            fontFamily: redesignFont.mono,
+            fontSize: '10px',
+            letterSpacing: '0.05em',
+            lineHeight: 1.5,
+            color: exportCheck.status === 'invalid' ? statusColors.error : redesignText.muted,
+          }}
+        >
+          {exportCheckLine(exportCheck)}
+        </span>
+        {exportCheck.status === 'invalid' && exportCheck.errors.length > 0 && (
+          <ul
+            data-testid="scene-health-export-errors"
+            style={{ margin: 0, paddingLeft: 14, fontSize: '12px', lineHeight: 1.45, color: redesignText.body }}
+          >
+            {exportCheck.errors.slice(0, 5).map((message, i) => (
+              <li key={i}>{message}</li>
+            ))}
+            {exportCheck.errors.length > 5 && <li>{`… et ${exportCheck.errors.length - 5} autres`}</li>}
+          </ul>
+        )}
+        {exportCheck.status === 'failed' && (
+          <span data-testid="scene-health-export-failed" style={{ fontSize: '12px', color: redesignText.secondary }}>
+            {exportCheck.message}
+          </span>
+        )}
+        <span
+          style={{
+            fontFamily: redesignFont.mono,
+            fontSize: '10px',
+            letterSpacing: '0.05em',
+            lineHeight: 1.7,
+            color: redesignText.muted,
+          }}
+        >
+          AUTRES VÉRIFICATIONS :{' '}
+          {OTHER_CHECKS.map((check, i) => (
+            <span key={check.kind}>
+              {i > 0 && ' · '}
+              <button
+                type="button"
+                data-testid={`scene-health-check-${check.kind}`}
+                style={{ ...popoverLinkStyle, fontSize: '12px' }}
+                onClick={() => openCheck(check.kind)}
+              >
+                {check.label}
+              </button>
+            </span>
+          ))}
+        </span>
+      </div>
+    </>
+  )
+}
+
+export function SceneHealthPopover({ open, onToggle, onClose, compact = false, view }: Props) {
+  const health = useSceneDiagnosticsStore(useShallow((s) => sceneHealthStatus(s.diagnostics)))
+  const [cursor, setCursor] = useState<WarningCursor>({ emptyChoices: 0, unreached: 0 })
+  const [flagsOpen, setFlagsOpen] = useState(false)
+  const flagsTrigger = useRef<HTMLElement | null>(null)
+  const readOnly = useSceneReadOnly()
+
+  const openFlags = () => {
+    flagsTrigger.current = document.querySelector<HTMLElement>('[data-testid="scene-health-button"]')
+    setFlagsOpen(true)
+  }
+
+  return (
+    <>
       <StatusBarPopover
         compact={compact}
         id={SCENE_HEALTH_POPOVER_ID}
@@ -378,7 +570,10 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
         buttonColor={health.tone === 'error' ? statusColors.error : undefined}
         buttonContent={
           <>
-            <span aria-hidden="true" style={{ flex: 'none', width: 6, height: 6, borderRadius: 99, background: color }} />
+            <span
+              aria-hidden="true"
+              style={{ flex: 'none', width: 6, height: 6, borderRadius: 99, background: statusColors[health.tone] }}
+            />
             <ShrinkableLabel>{health.label}</ShrinkableLabel>
             <span aria-hidden="true" style={{ color: redesignText.muted }}>
               {open ? '▾' : '▴'}
@@ -386,173 +581,14 @@ export function SceneHealthPopover({ open, onToggle, onClose, compact = false, v
           </>
         }
       >
-        <div style={{ padding: '14px 14px 9px 20px', display: 'flex', flexDirection: 'column', gap: 9 }}>
-          <StatusPopoverHeader title="SANTÉ DE LA SCÈNE" onClose={onClose} />
-          <span data-testid="scene-health-summary" style={{ fontSize: '13px', lineHeight: 1.45, color: redesignText.body }}>
-            {summary ? `${summary.errors}${summary.warnings ? ` ${summary.warnings}` : ''}` : SCENE_HEALTH_EMPTY_TEXT}
-          </span>
-        </div>
-        <div style={{ maxHeight: 'min(50vh, 420px)', overflowY: 'auto' }}>
-          {diagnostics.errors.length > 0 && (
-            <div style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
-              <span style={groupLabelStyle(statusColors.error)}>
-                {`ERREURS · ${diagnostics.errors.length.toLocaleString('fr-FR')}`}
-              </span>
-              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                {diagnostics.errors.map((d) => (
-                  <ProblemRow
-                    key={d.id}
-                    color={statusColors.error}
-                    title={d.label}
-                    where={d.where}
-                    path={d.path ?? 'JAMAIS ATTEINTE'}
-                    actions={errorActions(d)}
-                  />
-                ))}
-              </ul>
-            </div>
-          )}
-          {warnings > 0 && (
-            <div style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
-              <span style={groupLabelStyle(statusColors.pending)}>
-                {`AVERTISSEMENTS · ${warnings.toLocaleString('fr-FR')} — CALCULÉS EN CONTINU`}
-              </span>
-              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                {warningRow('emptyChoices')}
-                {warningRow('unreached')}
-              </ul>
-            </div>
-          )}
-          {reviewDone && (
-            <div data-testid="scene-health-review" style={{ borderTop: `1px solid ${redesignHairline.standard}`, padding: '9px 0 5px' }}>
-              <span style={groupLabelStyle(redesignText.label)}>{REVIEW_LABELS.group(reviewNotes.length, reviewTime(reviewedAt))}</span>
-              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                {reviewNotes.length === 0 && (
-                  <li style={{ ...rowStyle, gridTemplateColumns: 'minmax(0, 1fr)', fontSize: '12px', color: redesignText.secondary }}>
-                    Rien à relever dans cette passe.
-                  </li>
-                )}
-                {reviewNotes.map((note) => (
-                  <ProblemRow
-                    key={note.id}
-                    color={redesignText.label}
-                    title={note.title}
-                    where={reviewPlace(documentNodes, note, reviewPaths).where}
-                    path={reviewNotePath(documentNodes, note, reviewPaths)}
-                    actions={reviewActions(note)}
-                  />
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-        <div
-          style={{
-            borderTop: `1px solid ${redesignHairline.standard}`,
-            padding: '14px 14px 14px 20px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 9,
-          }}
-        >
-          <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
-            {canReview && (
-              <button
-                type="button"
-                data-testid="scene-health-review-run"
-                style={footButtonStyle}
-                disabled={reviewStatus === 'loading'}
-                aria-busy={reviewStatus === 'loading'}
-                onClick={() => void useSceneReviewStore.getState().review()}
-              >
-                {reviewStatus === 'loading' ? (
-                  <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.05em' }}>
-                    {REVIEW_LABELS.running}
-                  </span>
-                ) : (
-                  <>
-                    {REVIEW_LABELS.run}
-                    {reviewEstimate && reviewDialogue === openDialogue && (
-                      <span
-                        data-testid="scene-health-review-cost"
-                        style={{ fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.05em', color: redesignText.secondary }}
-                      >
-                        {reviewCostLabel(reviewEstimate.costEur)}
-                      </span>
-                    )}
-                  </>
-                )}
-              </button>
-            )}
-            <button
-              type="button"
-              data-testid="scene-health-export-check"
-              style={footButtonStyle}
-              disabled={exportCheck.status === 'running'}
-              onClick={() => void checkExport()}
-            >
-              Vérifier l'export Unity
-            </button>
-          </div>
-          {canReview && reviewError && reviewDialogue === openDialogue && (
-            <span data-testid="scene-health-review-error" role="alert" style={{ fontSize: '12px', color: redesignText.secondary }}>
-              {reviewError}
-            </span>
-          )}
-          <span
-            data-testid="scene-health-export-state"
-            role="status"
-            style={{
-              fontFamily: redesignFont.mono,
-              fontSize: '10px',
-              letterSpacing: '0.05em',
-              lineHeight: 1.5,
-              color: exportCheck.status === 'invalid' ? statusColors.error : redesignText.muted,
-            }}
-          >
-            {exportCheckLine(exportCheck)}
-          </span>
-          {exportCheck.status === 'invalid' && exportCheck.errors.length > 0 && (
-            <ul
-              data-testid="scene-health-export-errors"
-              style={{ margin: 0, paddingLeft: 14, fontSize: '12px', lineHeight: 1.45, color: redesignText.body }}
-            >
-              {exportCheck.errors.slice(0, 5).map((message, i) => (
-                <li key={i}>{message}</li>
-              ))}
-              {exportCheck.errors.length > 5 && <li>{`… et ${exportCheck.errors.length - 5} autres`}</li>}
-            </ul>
-          )}
-          {exportCheck.status === 'failed' && (
-            <span data-testid="scene-health-export-failed" style={{ fontSize: '12px', color: redesignText.secondary }}>
-              {exportCheck.message}
-            </span>
-          )}
-          <span
-            style={{
-              fontFamily: redesignFont.mono,
-              fontSize: '10px',
-              letterSpacing: '0.05em',
-              lineHeight: 1.7,
-              color: redesignText.muted,
-            }}
-          >
-            AUTRES VÉRIFICATIONS :{' '}
-            {OTHER_CHECKS.map((check, i) => (
-              <span key={check.kind}>
-                {i > 0 && ' · '}
-                <button
-                  type="button"
-                  data-testid={`scene-health-check-${check.kind}`}
-                  style={{ ...popoverLinkStyle, fontSize: '12px' }}
-                  onClick={() => openCheck(check.kind)}
-                >
-                  {check.label}
-                </button>
-              </span>
-            ))}
-          </span>
-        </div>
+        <SceneHealthContent
+          onClose={onClose}
+          compact={compact}
+          view={view}
+          cursor={cursor}
+          setCursor={setCursor}
+          onOpenFlags={openFlags}
+        />
       </StatusBarPopover>
       {flagsOpen && <SceneFlagsWindow readOnly={readOnly} trigger={flagsTrigger} onClose={() => setFlagsOpen(false)} />}
     </>

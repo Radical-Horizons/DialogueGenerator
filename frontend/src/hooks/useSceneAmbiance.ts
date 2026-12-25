@@ -6,7 +6,7 @@ import { useMemo } from 'react'
 import { effectiveTheme, useAppearanceStore } from '../store/appearanceStore'
 import type { AppearanceAmbiance } from '../utils/appearance'
 import { ambianceShown, ambianceWashes, placeTint, type AmbianceWashes, type TintKey } from '../utils/sceneAmbiance'
-import { useSceneSheet } from './useSceneSheet'
+import { useGraphStore } from '../store/graphStore'
 
 export interface SceneAmbiance {
   level: AppearanceAmbiance
@@ -25,8 +25,8 @@ export function useAmbianceLevel(): { level: AppearanceAmbiance; shown: boolean 
 export function useSceneAmbiance(): SceneAmbiance {
   const { level, shown } = useAmbianceLevel()
   const theme = useAppearanceStore((s) => effectiveTheme(s))
-  const { sheet } = useSceneSheet()
-  const tint = shown ? placeTint(sheet.place) : null
+  // Une fiche déduite du dialogue n'a pas de lieu : seule la fiche enregistrée compte.
+  const tint = useGraphStore((s) => (shown ? placeTint(s.scene?.place ?? null) : null))
   const washes = useMemo(() => (tint ? ambianceWashes(tint, theme) : null), [tint, theme])
   return { level, shown, tint, washes }
 }

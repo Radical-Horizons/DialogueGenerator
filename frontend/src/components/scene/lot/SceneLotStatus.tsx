@@ -5,15 +5,14 @@
  * l'avancement d'un lot existant, en texte. Lot terminé avec des répliques À VALIDER : REVOIR
  * ouvre la revue en série (lot C).
  */
-import { useMemo, type RefObject } from 'react'
+import type { RefObject } from 'react'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { redesignAccent, redesignHairline, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
-import { scriptCounters } from '../../../utils/scriptPath'
 import { statusBarButtonStyle } from '../shell/statusBarStyles'
 import { LOT_DRAWER_ID, LOT_LABELS, lotPhase, okCount, remainingCount } from '../../../utils/sceneLotModel'
-import { useLotPendingCount, useOpenSceneLot } from './useSceneLot'
+import { selectOpenSlotCount, useLotPendingCount, useOpenSceneLot } from './useSceneLot'
 
 export interface SceneLotStatusProps {
   /** Le tiroir peut s'ouvrir (écrivain, ni téléphone ni lecture seule). */
@@ -49,8 +48,7 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
   const job = useOpenSceneLot()
   const open = useDrawerStore((s) => s.open?.kind === 'lot')
   const pending = useLotPendingCount(job)
-  const documentNodes = useGraphStore((s) => (s.document as { nodes?: unknown } | null)?.nodes)
-  const openSlots = useMemo(() => scriptCounters(documentNodes).openSlots, [documentNodes])
+  const openSlots = useGraphStore(selectOpenSlotCount)
   const phase = lotPhase(job)
 
   const toggle = () => {

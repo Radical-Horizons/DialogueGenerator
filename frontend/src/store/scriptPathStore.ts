@@ -100,6 +100,13 @@ export function readScriptPath(sceneId: string): ScriptStep[] {
   return useScriptPathStore.getState().paths[normalizeDialogueFilenameKey(sceneId)] ?? readStored(sceneId)
 }
 
+/** {@link readScriptPath} pour un abonné hors rendu, rappelé à chaque écriture : le stockage n'est lu qu'une fois. */
+export function scriptPathReader(sceneId: string): () => ScriptStep[] {
+  const key = normalizeDialogueFilenameKey(sceneId)
+  let stored: ScriptStep[] | null = null
+  return () => useScriptPathStore.getState().paths[key] ?? (stored ??= readStored(sceneId))
+}
+
 /** Chemin gardé de la scène, réactif : celui de la session, sinon celui du stockage. */
 export function useScriptPath(sceneId: string | null): ScriptStep[] {
   const key = sceneId ? normalizeDialogueFilenameKey(sceneId) : ''

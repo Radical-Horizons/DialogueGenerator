@@ -19,7 +19,7 @@
  * Ambiance (story 20.20, board `Ambiance`) : « AMBIANCE PLEINE · BRAISE » avant l'espace, la teinte
  * seulement dans une scène teintée ; ni au téléphone, ni en mode Focus, ni en Ambiance Aucune.
  */
-import { useCallback, useEffect, useMemo, type RefObject } from 'react'
+import { useCallback, useEffect, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
@@ -29,6 +29,7 @@ import { countPlayedChoices, playCountLabel } from '../../../utils/playthroughRe
 import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { staleSearchTitle } from '../../../utils/sceneSearchFreshness'
 import { countSceneWords, formatSceneReading } from '../../../utils/sceneWordCount'
+import { derivedSelector } from '../../../utils/reuseUnchanged'
 import { useSceneReplyEstimate } from '../../../hooks/useSceneReplyEstimate'
 import { useSearchStaleReasons } from '../../../hooks/useSceneFicheStatus'
 import { selectContentNodes } from '../../../hooks/useSceneSheet'
@@ -71,6 +72,13 @@ export const FOCUS_STATUS_LABEL = 'FOCUS · ÉCHAP POUR SORTIR'
 /** Vue Graphe au téléphone : le graphe s'y lit, il ne s'y écrit pas (README § 12). */
 export const GRAPH_PHONE_STATUS_LABEL = 'GRAPHE · LECTURE AU TÉLÉPHONE'
 
+const selectReading = derivedSelector(selectContentNodes, (nodes) => formatSceneReading(countSceneWords(nodes)))
+
+/** « N MOTS · ≈ N MIN » : seul à suivre la frappe. */
+function SceneReading() {
+  return <span data-testid="scene-word-count">{useGraphStore(selectReading)}</span>
+}
+
 export function SceneStatusBar({
   hasScene,
   compact = false,
@@ -82,17 +90,10 @@ export function SceneStatusBar({
   lotButtonRef,
   focusActive = false,
 }: SceneStatusBarProps) {
-  const contentNodes = useGraphStore(selectContentNodes)
-  const isSaving = useGraphStore((s) => s.isSaving)
-  const hasUnsavedChanges = useGraphStore((s) => s.hasUnsavedChanges)
-  const lastSaveError = useGraphStore((s) => s.lastSaveError)
-  const lastSavedAt = useGraphStore((s) => s.lastSavedAt)
-  const syncStatus = useGraphStore((s) => s.syncStatus)
   const filename = useGraphStore((s) => s.dialogueMetadata?.filename || s.documentId || null)
   // Même règle que `SceneShell` : sans session écrivain, lecture seule.
   const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
-  const words = useMemo(() => countSceneWords(contentNodes), [contentNodes])
   const game = usePlayGame(view === 'jouer' ? filename : null)
   const shown = hasScene && Boolean(filename)
   const writer = shown && !isGuest
@@ -157,16 +158,7 @@ export function SceneStatusBar({
       ) : shown && compact && view === 'graphe' ? (
         <>
           {/* ↶ ↷ écrivent encore depuis cette vue : l'état d'enregistrement et le lot restent. */}
-          {writer && (
-            <GraphSaveStatusIndicator
-              activeDialogueFilename={filename}
-              lastSaveError={lastSaveError}
-              isGraphSaving={isSaving}
-              hasUnsavedChanges={hasUnsavedChanges}
-              lastSavedAt={lastSavedAt}
-              syncStatus={syncStatus}
-            />
-          )}
+          {writer && <GraphSaveStatusIndicator activeDialogueFilename={filename} />}
           {full && <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />}
           <span data-testid="scene-graph-phone-notice" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {GRAPH_PHONE_STATUS_LABEL}
@@ -199,16 +191,7 @@ export function SceneStatusBar({
               LECTURE SEULE
             </span>
           )}
-          {writer && (
-            <GraphSaveStatusIndicator
-              activeDialogueFilename={filename}
-              lastSaveError={lastSaveError}
-              isGraphSaving={isSaving}
-              hasUnsavedChanges={hasUnsavedChanges}
-              lastSavedAt={lastSavedAt}
-              syncStatus={syncStatus}
-            />
-          )}
+          {writer && <GraphSaveStatusIndicator activeDialogueFilename={filename} />}
           {focusActive && shown && <span data-testid="scene-focus-status">{FOCUS_STATUS_LABEL}</span>}
           {writer && full && (
             <SceneHealthPopover
@@ -280,7 +263,7 @@ export function SceneStatusBar({
           {shown && full && !compact && view === 'jouer' && (
             <span data-testid="scene-play-count">{`PARTIE · ${playCountLabel(countPlayedChoices(game.steps))}`}</span>
           )}
-          {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
+          {shown && !compact && <SceneReading />}
           {!shown && homeShown && <span data-testid="scene-home-shown">{homeShown}</span>}
           {/* L'aide se lit aussi en invité ou en lecture seule (story 20.14). */}
           {shown && (
