@@ -53,6 +53,17 @@
   color: var(--dg-text-secondary);
 }
 
+.usage__unshared {
+  display: flex;
+  gap: 6px;
+}
+
+.usage__unshared-titles {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .usage__right {
   text-align: right;
 }

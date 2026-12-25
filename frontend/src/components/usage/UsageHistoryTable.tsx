@@ -118,7 +118,15 @@ function CallRow({ record }: { record: LLMUsageRecord }) {
 
 function Reply({ reply }: { reply: UsageReply | null }) {
   if (!reply) return <span className="usage__secondary">{EMPTY_NUMBER}</span>
-  if (reply.state === 'forbidden') return <span className="usage__secondary">Scène non partagée avec vous</span>
+  if (reply.state === 'forbidden') {
+    const titles = [reply.scene_title, reply.node_title].filter(Boolean).join(' · ')
+    return (
+      <span className="usage__unshared" title={`${titles} (scène non partagée avec vous)`}>
+        <span className="usage__unshared-titles">{titles}</span>{' '}
+        <span className="usage__secondary">(non partagée)</span>
+      </span>
+    )
+  }
   if (reply.state === 'missing' || !reply.dialogue_id || !reply.node_id) {
     return <span className="usage__secondary">Réplique absente de la scène</span>
   }

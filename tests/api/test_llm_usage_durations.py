@@ -19,7 +19,7 @@ from api.main import app
 from api.routers.auth import get_current_user
 from models.llm_usage import REWRITE_SPAN_ENDPOINT, SELECT_CONTEXT_ENDPOINT, LLMUsageRecord
 from services.configuration_service import ConfigurationService
-from services.document_persistence_service import DocumentPersistenceService
+from services.document_persistence_service import DialogueAccessDeniedError, DocumentPersistenceService
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository, LLMUsageCostLine
@@ -322,8 +322,8 @@ def test_variante_pas_encore_validee(usage: Usage, monkeypatch: pytest.MonkeyPat
     ]
     usage.call(minutes=4, action="variant", dialogue_id="lac", node_id="node-ecartee")
     usage.journal("lac", "n1", *(_option(call, f"Texte {i}") for i, call in enumerate([first, *pending])), shown=2)
-    read = MagicMock(wraps=usage.persistence.read_edit_journal)
-    monkeypatch.setattr(usage.persistence, "read_edit_journal", read)
+    read = MagicMock(wraps=usage.persistence.read_option_calls)
+    monkeypatch.setattr(usage.persistence, "read_option_calls", read)
 
     replies = usage.replies()
     assert [r["state"] for r in replies] == ["present", "present", "present", "missing"]
@@ -357,23 +357,29 @@ def test_periode_par_defaut(usage: Usage, monkeypatch: pytest.MonkeyPatch) -> No
 
 
 @pytest.mark.p0
-def test_scene_non_partagee_sans_titre_ni_identifiant(usage: Usage) -> None:
-    """Mêmes lignes et mêmes chiffres pour tous ; la scène d'un autre ne se nomme pas."""
-    usage.scene("secret-lac", "Titre réservé", _node("n1", title="Réplique réservée"))
-    usage.call(dialogue_id="secret-lac", node_id="n1")
+def test_scene_non_partagee_nommee_sans_lien(usage: Usage) -> None:
+    """Une seule équipe : la scène d'un autre se nomme, mais rien n'y mène et aucun texte n'en sort."""
+    usage.scene("id-du-lac", "Le lac", _node("n1", title="Le prix"), _node("n2", line="Texte de la réplique"))
+    usage.call(dialogue_id="id-du-lac", node_id="n1")
+    usage.call(minutes=1, dialogue_id="id-du-lac", node_id="n2")
+    usage.call(minutes=2, dialogue_id="id-du-lac", node_id="partie")
+    variant = usage.call(minutes=3, dialogue_id="id-du-lac", node_id="node-neuf")
+    usage.journal("id-du-lac", "n1", _option(variant, "Une autre option"))
     figures = usage.statistics()
 
     usage.reader = _user("auteur-b")
-    history = usage.history()
-    assert history["records"][0]["reply"] == {
-        "state": "forbidden",
-        "dialogue_id": None,
-        "node_id": None,
-        "scene_title": None,
-        "node_title": None,
-    }
-    assert "secret-lac" not in json.dumps(history) and "réservé" not in json.dumps(history, ensure_ascii=False)
+    named = {"state": "forbidden", "dialogue_id": None, "node_id": None, "scene_title": "Le lac"}
+    assert usage.replies() == [
+        {**named, "node_title": "Le prix"},
+        {**named, "node_title": None},
+        {"state": "missing", "dialogue_id": None, "node_id": None, "scene_title": None, "node_title": None},
+        {**named, "node_title": "Le prix"},
+    ]
+    served = json.dumps(usage.history(), ensure_ascii=False)
+    assert "id-du-lac" not in served and "Texte de la réplique" not in served and "Une autre option" not in served
     assert usage.statistics() == figures
+    with pytest.raises(DialogueAccessDeniedError):
+        usage.persistence.read_document(usage.scenes, "id-du-lac", usage.reader)
 
 
 @pytest.mark.p1
@@ -393,13 +399,26 @@ def test_anciens_fichiers_lus_sans_reecriture(usage: Usage) -> None:
         "success": True,
         "endpoint": "unknown",
     }
-    path.write_text(json.dumps({"date": "2026-12-10", "records": [legacy]}), encoding="utf-8")
+    stopped = {
+        **legacy,
+        "request_id": "ancien-arret",
+        "timestamp": "2026-12-10T07:00:00+00:00",
+        "success": False,
+        "error_message": "Génération interrompue",
+        "billable_user_id": "auteur-a",
+    }
+    path.write_text(json.dumps({"date": "2026-12-10", "records": [stopped, legacy]}), encoding="utf-8")
     before = path.read_bytes()
 
     stats = usage.statistics()
-    assert (stats["calls_count"], stats["total_cost"], stats["median_duration_ms"]) == (1, 0.5, 800)
+    assert (stats["calls_count"], stats["total_cost"], stats["median_duration_ms"]) == (2, 1.0, 800)
+    assert (stats["error_count"], stats["interrupted_count"]) == (1, 0)
     record = usage.history()["records"][0]
     assert (record["action_label"], record["account_label"], record["outcome"]) == ("Autre", "Autre", "success")
+    assert [r.action for r in usage.repository.get_all()] == [None, None]
+    billed = usage.service.get_billed_calls("auteur-a", date(2026, 12, 1), date(2026, 12, 31))
+    assert [line.estimated_cost for line in billed] == [0.5]
+    usage.call(minutes=24 * 60)
     assert path.read_bytes() == before
 
 

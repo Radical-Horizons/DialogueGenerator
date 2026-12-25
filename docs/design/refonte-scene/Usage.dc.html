@@ -134,7 +134,7 @@
         <sc-for list="{{calls}}" as="c" hint-placeholder-count="8">
           <div role="row" style="display: grid; grid-template-columns: {{cols}}; column-gap: 14px; align-items: center; height: 36px; border-top: 1px solid {{t.hair}}">
             <span class="us-mono" style="font-size: 12px">{{c.date}}</span><span style="font-size: 13px; color: {{t.row}}">{{c.action}}</span><span class="us-mono" style="font-size: 12px">{{c.model}}</span><span style="font-size: 13px">{{c.who}}</span>
-            <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px"><sc-if value="{{c.link}}" hint-placeholder-val="{{true}}"><a href="#" class="us-focus" style="color: {{t.accText}}; text-decoration: none">{{c.link}} ›</a></sc-if><sc-if value="{{c.gone}}" hint-placeholder-val="{{false}}"><span style="color: {{t.sec}}">{{c.gone}}</span></sc-if></span>
+            <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px"><sc-if value="{{c.link}}" hint-placeholder-val="{{true}}"><a href="#" class="us-focus" style="color: {{t.accText}}; text-decoration: none">{{c.link}} ›</a></sc-if><sc-if value="{{c.gone}}" hint-placeholder-val="{{false}}"><span style="color: {{t.sec}}">{{c.gone}}</span></sc-if><sc-if value="{{c.plain}}" hint-placeholder-val="{{false}}"><span title="{{c.plain}} (scène non partagée avec vous)">{{c.plain}} <span style="color: {{t.sec}}">(non partagée)</span></span></sc-if></span>
             <span class="us-mono" style="font-size: 12px; text-align: right">{{c.tokens}}</span><span class="us-mono" style="font-size: 12px; text-align: right">{{c.cost}}</span><span class="us-mono" style="font-size: 12px; text-align: right; color: {{t.strong}}">{{c.time}}</span>
             <span class="us-lab" style="display: flex; align-items: center; gap: 6px; color: {{t.sec}}"><span aria-hidden="true" style="color: {{c.sc}}">{{c.mark}}</span>{{c.state}}</span>
           </div>
@@ -176,8 +176,8 @@ class Component extends DCLogic {
     const y = (v) => 140 - v * 7;
     let path = '';
     med.forEach((v, i) => { if (v) path += (i && med[i - 1] ? 'L' : 'M') + (x(i) * 4.3).toFixed(1) + ' ' + y(v).toFixed(1) + ' '; });
-    const call = (date, action, model, who, link, gone, tokens, cost, time, state) => ({
-      date: date, action: action, model: model, who: who, link: link, gone: gone, tokens: tokens, cost: cost, time: time, state: state,
+    const call = (date, action, model, who, link, gone, tokens, cost, time, state, plain) => ({
+      date: date, action: action, model: model, who: who, link: link, gone: gone, plain: plain || '', tokens: tokens, cost: cost, time: time, state: state,
       mark: { 'RÉUSSI': '●', 'ÉCHEC': '▲', 'INTERROMPU': '■' }[state], sc: { 'RÉUSSI': t.ok, 'ÉCHEC': t.err, 'INTERROMPU': t.pend }[state]
     });
     return {
@@ -219,7 +219,7 @@ class Component extends DCLogic {
         call('18/12 10:07', 'Lot', 'gpt-6.2-sol', 'sacha', 'Veillée au moulin · La porte du grenier', '', '15 204', '0,13 $', '47,9 s', 'RÉUSSI'),
         call('23/12 11:31', 'Variante', 'gpt-6.2-sol', 'camille', '', 'Réplique absente de la scène', '14 377', '0,12 $', '44,1 s', 'RÉUSSI'),
         call('09/12 14:18', 'Première réplique', 'gpt-6.2-sol', 'sacha', 'La halle aux cordes · Ouverture', '', '13 960', '0,11 $', '41,6 s', 'RÉUSSI'),
-        call('16/12 09:55', 'Suite', 'gpt-6.1-terra', 'admin', '', 'Scène non partagée avec vous', '15 031', '0,05 $', '39,0 s', 'RÉUSSI'),
+        call('16/12 09:55', 'Suite', 'gpt-6.1-terra', 'admin', '', '', '15 031', '0,05 $', '39,0 s', 'RÉUSSI', 'Le puits scellé · Le mot de passe'),
         call('22/12 16:40', 'Suite', 'gpt-6.2-sol', 'camille', '', '—', '13 102', '0,09 $', '36,2 s', 'INTERROMPU'),
         call('11/12 17:23', 'Relecture de la scène', 'gpt-6.1-terra', 'sacha', '', '—', '18 440', '0,06 $', '33,5 s', 'RÉUSSI'),
         call('26/11 15:02', 'Autre', 'gpt-6.2-sol', 'Autre', '', '—', '12 870', '0,06 $', '30,0 s', 'ÉCHEC')

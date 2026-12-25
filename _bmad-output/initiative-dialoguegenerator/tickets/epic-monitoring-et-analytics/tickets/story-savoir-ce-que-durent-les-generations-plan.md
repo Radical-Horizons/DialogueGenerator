@@ -55,7 +55,7 @@ context:
 | R1 | Interruption | Un échec, un arrêt par l'auteur | Comptés à part, coût des deux gardé | Arrêt du serveur ou délai dépassé : échec |
 | R1 | Réplique existante | Appel lié | Lien « scène · réplique », ouvre la vue Graphe sur elle | — |
 | R1 | Réplique disparue | Réplique ou scène supprimée, option non gardée | « Réplique absente de la scène », sans lien | — |
-| R1 | Scène d'un autre | Réplique dans une scène non partagée | « Scène non partagée avec vous », sans lien ni titre | — |
+| R1 | Scène d'un autre | Réplique dans une scène non partagée | Titre de la scène et de la réplique en texte simple, suivi de « (non partagée) », sans lien | — |
 | R1 | Anciens appels | Sans compte, sans type | « Autre » ; type déduit d'`endpoint` quand il le dit | — |
 | R1 | Invité | Toute route `llm-usage` ou `costs` | 403 | — |
 
@@ -105,13 +105,15 @@ Déjà livré par la PR 250 (v1.14.7), à ne pas refaire : écritures refusées 
 - **Arrêts d'avant ce champ** : `interrupted` absent, donc comptés en échecs.
 - **Option non gardée** : un appel est remplacé dès qu'une option plus récente de la même réplique est gardée, quelle que soit la période affichée. Une variante pas encore gardée mène à sa réplique, trouvée par `callId` dans le journal d'édition (`variants`).
 - **Lignes de coût** : chiffres et historique lisent `get_cost_lines()` (arrivé de `main` pendant la story), jamais les prompts ni les réponses.
-- **Scène supprimée** : l'absence du fichier est lue avant le droit, sinon elle passerait pour « non partagée ».
+- **Scène non partagée** : `read_document_for_titles` lit la scène et rend le droit à part ; ni identifiant ni extrait du texte ne sortent. Une réplique sans titre n'y montre que la scène. Une réplique ou une scène supprimée y est dite absente, comme ailleurs.
 - **Tri à l'ouverture** : du plus récent au plus ancien ; le board montre l'état trié par durée.
 - **Invité** : le listing des scènes et le détail d'un dialogue lui rendent un coût nul (`null`), en plus des quatre lectures fermées.
 - **`LLM_USAGE_DIR`** (nouveau) : dossier du suivi d'usage, temporaire sous pytest et sous le serveur e2e ; absent, `data/llm_usage` comme avant.
 - **Retirés** : `UsageStatsCard`, `UsageStatsModal`, `components/usage/index.ts`, sans autre utilisateur.
 
 ## Plan Change Log
+
+- **2026-12-25, bloc gelé, approuvé par l'utilisateur** (réponse relayée par la session cheffe) : ligne « Scène d'un autre ». Avant : « Scène non partagée avec vous », sans lien ni titre. Après : titres montrés en texte simple, sans lien, parce que les comptes forment une seule équipe. Aucun droit d'ouverture ne change ; l'invité reste refusé. Trois preuves de test ajoutées : budget et refus de dépense identiques avec et sans les nouveaux champs, types gardés par deux générations simultanées, ancien fichier lu sans réécriture.
 
 ## Review Triage Log
 

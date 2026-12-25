@@ -21,10 +21,12 @@ from api.dependencies import (
     get_config_service,
     get_context_builder,
     get_cost_governance_service,
+    get_document_persistence_service,
     get_graph_node_orchestrator,
     get_graph_prompt_context_factory,
     get_llm_pricing_service,
     get_llm_usage_service,
+    get_scene_lot_job_manager,
     get_token_estimation_service,
 )
 from api.exceptions import AllLLMProvidersUnavailableError
@@ -33,6 +35,7 @@ from api.routers.auth import get_current_user
 from api.routers.graph_generation_stream import stream_graph_generation
 from api.routers.streaming import SSEStreamAuth, authenticate_sse_stream
 from api.services.generation_job_manager import get_graph_job_manager
+from api.services.scene_lot_job_manager import SceneLotJobManager
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import DummyLLMClient
 from core.llm.openai.stream_parser import StreamChunk
@@ -575,6 +578,55 @@ async def test_usage_record_carries_its_action(
     assert [(r.action, r.interrupted, r.endpoint) for r in usage.repository.get_all()] == [
         (action, False, "graph/generate-node")
     ]
+
+
+async def test_simultaneous_continuation_and_lot_keep_their_own_action(
+    api: Dict[str, Any], usage: LLMUsageService, tmp_path: Path
+) -> None:
+    """Une suite et un lot dont les appels se croisent : chacun s'inscrit sous son type."""
+    in_flight: List[str] = []
+    crossed = asyncio.Event()
+
+    class CrossingClient(StreamingNodeClient):
+        """N'avance qu'une fois l'appel de l'autre voie parti lui aussi."""
+
+        async def generate_variants_streaming(self, prompt: str, k: int = 1, *args: Any, **kwargs: Any) -> AsyncIterator[Any]:
+            in_flight.append(self.request_id)
+            if len(in_flight) == 2:
+                crossed.set()
+            await asyncio.wait_for(crossed.wait(), timeout=10)
+            async for item in super().generate_variants_streaming(prompt, k, *args, **kwargs):
+                yield item
+
+        async def generate_variants(self, prompt: str, *_: Any, **__: Any) -> List[Any]:
+            """Voie du lot : un seul bloc."""
+            return [[item async for item in self.generate_variants_streaming(prompt)][-1]]
+
+    lots = SceneLotJobManager(storage_path=tmp_path / "lots.json")
+    app.dependency_overrides[get_scene_lot_job_manager] = lambda: lots
+    app.dependency_overrides[get_document_persistence_service] = lambda: MagicMock()
+    api["state"]["make"] = lambda request_id: CrossingClient(usage, request_id)
+
+    lot = await api["http"].post(
+        f"{GRAPH}/scene-lots",
+        json={
+            "dialogue_id": "scene-du-lot",
+            "dialogue_nodes": [_parent([{"text": "Bonjour"}, {"text": "Adieu"}])],
+            "parent_defaults": {"context_selections": {}, "user_instructions": "", "llm_model_identifier": MODEL},
+            "slot_keys": ["P|0|-", "P|1|-"],
+        },
+    )
+    assert lot.status_code == 202, lot.text
+    lot_id = lot.json()["job_id"]
+    lot_task = lots._tasks[lot_id]
+    job_id = await _start(api["http"], _continuation_body())
+    events, _ = await asyncio.wait_for(asyncio.gather(_drain(job_id), lot_task), timeout=20)
+
+    assert events[-1]["type"] == "complete"
+    assert len(in_flight) == 3 and len({request_id.split(":")[0] for request_id in in_flight[:2]}) == 2
+    records = usage.repository.get_all()
+    by_route = sorted((r.request_id.startswith(lot_id), str(r.action)) for r in records)
+    assert by_route == [(False, "continuation"), (True, "lot"), (True, "lot")]
 
 
 async def test_server_stop_is_a_failure_not_an_author_stop(

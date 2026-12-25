@@ -5,19 +5,19 @@ from pydantic import BaseModel, Field, ConfigDict, field_serializer, model_valid
 
 
 class UsageReplyResponse(BaseModel):
-    """Réplique qu'un appel a écrite ; titres et identifiants seulement si le lecteur peut l'ouvrir."""
+    """Réplique qu'un appel a écrite ; identifiants seulement si le lecteur peut l'ouvrir."""
 
     state: Literal["present", "missing", "forbidden"] = Field(
         ...,
         description=(
             "present : dans sa scène ; missing : réplique ou scène supprimée, option non gardée ; "
-            "forbidden : scène non partagée avec le lecteur"
+            "forbidden : scène non partagée avec le lecteur, titres seuls"
         ),
     )
     dialogue_id: Optional[str] = Field(default=None, description="Scène, si elle est lisible")
     node_id: Optional[str] = Field(default=None, description="Réplique, si elle est lisible")
     scene_title: Optional[str] = Field(default=None, description="Titre de la scène")
-    node_title: Optional[str] = Field(default=None, description="Titre ou début de la réplique")
+    node_title: Optional[str] = Field(default=None, description="Titre de la réplique ; si elle n'en a pas, début de son texte (present) ou rien (forbidden)")
 
 
 class LLMUsageRecordResponse(BaseModel):

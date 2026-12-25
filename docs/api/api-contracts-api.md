@@ -1594,7 +1594,8 @@ Les mêmes appels, un par ligne.
 
 **Response:** `records`, `total`, `total_pages`. Chaque ligne porte `action`, `action_label`, `account_label`,
 `outcome` (`success`, `failure`, `interrupted`) et `reply` : `null` si l'appel n'a écrit aucune réplique, sinon
-`state` `present` (avec identifiants et titres), `missing` ou `forbidden` (scène non partagée, sans titre).
+`state` `present` (avec identifiants et titres), `missing` ou `forbidden` (scène non partagée : titre de la scène et de la
+réplique, sans identifiant ni extrait du texte).
 Une option pas encore gardée mène à sa réplique, d'après le journal d'édition de la scène ; dès qu'une option plus
 récente de la même réplique est gardée, l'appel est `missing`, quels que soient la période et les filtres.
 Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`.

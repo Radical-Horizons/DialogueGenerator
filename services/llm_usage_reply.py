@@ -1,4 +1,4 @@
-"""Réplique qu'un appel a écrite : encore dans sa scène, absente, ou dans une scène non partagée."""
+"""Réplique qu'un appel a écrite : encore dans sa scène, absente, ou nommée sans pouvoir s'ouvrir."""
 from __future__ import annotations
 
 import logging
@@ -11,7 +11,6 @@ from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Tuple,
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS
 from services.document_id_validation import validate_document_id
 from services.document_persistence_service import (
-    DialogueAccessDeniedError,
     DialogueNotFoundError,
     DocumentPersistenceService,
 )
@@ -26,7 +25,7 @@ _EXCERPT_LENGTH = 50
 
 @dataclass(frozen=True)
 class UsageReply:
-    """Réplique d'un appel ; titres et identifiants seulement si le lecteur peut l'ouvrir."""
+    """Réplique d'un appel ; identifiants seulement si le lecteur peut l'ouvrir, titres dans tous les cas."""
 
     state: Literal["present", "missing", "forbidden"]
     dialogue_id: Optional[str] = None
@@ -37,13 +36,14 @@ class UsageReply:
 
 @dataclass(frozen=True)
 class _Scene:
-    """Scène lisible : son titre et ses répliques."""
+    """Scène présente : son titre, ses répliques, et si le lecteur peut l'ouvrir."""
 
     title: str
     nodes: Mapping[str, Mapping[str, Any]]
+    readable: bool
 
 
-_SceneState = Union[_Scene, Literal["missing", "forbidden"]]
+_SceneState = Union[_Scene, Literal["missing"]]
 
 
 class UsageReplyResolver:
@@ -95,12 +95,14 @@ class UsageReplyResolver:
         node = scene.nodes.get(node_id) if node_id else None
         if node_id is None or node is None:
             return UsageReply(state="missing")
+        if not scene.readable:
+            return UsageReply(state="forbidden", scene_title=scene.title, node_title=_node_title(node))
         return UsageReply(
             state="present",
             dialogue_id=dialogue_id,
             node_id=node_id,
             scene_title=scene.title,
-            node_title=_node_title(node, node_id),
+            node_title=_node_title(node) or _node_excerpt(node) or node_id,
         )
 
     @staticmethod
@@ -122,25 +124,13 @@ class UsageReplyResolver:
 
     def _read_pending(self, dialogue_id: str) -> Mapping[str, str]:
         """``call_id → réplique`` des options gardées au journal d'une scène."""
-        if self._base_dir is None or self._journal_base_dir is None:
+        if self._journal_base_dir is None:
             return {}
         try:
-            journal = self._persistence.read_edit_journal(
-                self._base_dir, self._journal_base_dir, dialogue_id, self._user
-            ).journal
-        except (DialogueAccessDeniedError, DialogueNotFoundError, ValueError, OSError):
+            return self._persistence.read_option_calls(self._journal_base_dir, dialogue_id)
+        except (ValueError, OSError):
             logger.warning("Journal de %s illisible pour le suivi d'usage", dialogue_id, exc_info=True)
             return {}
-        entries = journal.get("entries")
-        pending: Dict[str, str] = {}
-        for node_id, entry in entries.items() if isinstance(entries, Mapping) else ():
-            variants = entry.get("variants") if isinstance(entry, Mapping) else None
-            options = variants.get("options") if isinstance(variants, Mapping) else None
-            for option in options if isinstance(options, list) else ():
-                call_id = option.get("callId") if isinstance(option, Mapping) else None
-                if isinstance(call_id, str):
-                    pending[call_id] = str(node_id)
-        return pending
 
     def _replaced(self, record: LLMUsageCostLine) -> bool:
         """Vrai si l'auteur a gardé une option plus récente à la place de ce texte.
@@ -153,34 +143,38 @@ class UsageReplyResolver:
         return any(moment > aware(record.timestamp) for moment in kept)
 
     def _read_scene(self, dialogue_id: str) -> _SceneState:
-        """Lit une scène avec les droits du lecteur."""
+        """Lit une scène et le droit du lecteur de l'ouvrir."""
         if self._base_dir is None:
             return "missing"
         try:
             safe_id = validate_document_id(dialogue_id)
-            # Avant les droits : une scène supprimée n'a plus de propriétaire et serait dite non partagée.
-            if not (self._base_dir / f"{safe_id}.json").exists():
-                return "missing"
-            document = self._persistence.read_document(self._base_dir, safe_id, self._user).document
-        except DialogueAccessDeniedError:
-            return "forbidden"
+            persisted = self._persistence.read_document_for_titles(self._base_dir, safe_id, self._user)
         except DialogueNotFoundError:
             return "missing"
         except (ValueError, OSError):
             logger.warning("Scène %s illisible pour le suivi d'usage", dialogue_id, exc_info=True)
             return "missing"
+        document = persisted.document
         raw_nodes = document.get("nodes")
         nodes = raw_nodes if isinstance(raw_nodes, list) else []
         return _Scene(
             title=extract_document_title(document) or safe_id,
             nodes={str(n["id"]): n for n in nodes if isinstance(n, Mapping) and n.get("id")},
+            readable=persisted.capabilities.can_read,
         )
 
 
-def _node_title(node: Mapping[str, Any], node_id: str) -> str:
-    """Titre d'une réplique, sinon le début de son texte, sinon son identifiant."""
-    for field in ("title", "line"):
-        value = node.get(field)
-        if isinstance(value, str) and value.strip():
-            return value.strip()[:_EXCERPT_LENGTH]
-    return node_id
+def _node_title(node: Mapping[str, Any]) -> Optional[str]:
+    """Titre d'une réplique, ``None`` si elle n'en a pas."""
+    return _short_text(node, "title")
+
+
+def _node_excerpt(node: Mapping[str, Any]) -> Optional[str]:
+    """Début du texte d'une réplique, réservé à qui peut ouvrir la scène."""
+    return _short_text(node, "line")
+
+
+def _short_text(node: Mapping[str, Any], field: str) -> Optional[str]:
+    """Texte d'un champ, coupé ; ``None`` s'il est vide."""
+    value = node.get(field)
+    return value.strip()[:_EXCERPT_LENGTH] if isinstance(value, str) and value.strip() else None
