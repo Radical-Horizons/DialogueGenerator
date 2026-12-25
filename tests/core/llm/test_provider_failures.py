@@ -26,6 +26,7 @@ from core.llm.mistral_client import MistralClient, SDKError
 from core.llm.openai.client import OpenAIClient
 from core.llm.openai.stream_parser import StreamChunk
 from core.llm.openrouter_client import OpenRouterClient
+from core.llm.usage_recording import CALL_CANCELLED_MESSAGE
 from services.generation_stream import (
     GenerationStreamSink,
     record_interrupted_usage,
@@ -578,6 +579,25 @@ async def test_timed_out_chain_is_counted_once_per_model(
 
     assert [row["success"] for row in _rows(usage)] == [False, False]
     assert all(row["prompt_tokens"] > 0 for row in _rows(usage))
+
+
+@pytest.mark.parametrize(
+    "client",
+    [lambda usage: _Provider(terra=_silent).client(usage_service=usage), _silent_openrouter, _silent_mistral],
+    ids=["openai", "openrouter", "mistral"],
+)
+async def test_call_cancelled_in_flight_says_why(client: Callable[[Any], Any]) -> None:
+    """Arrêt du serveur pendant l'appel : échec inscrit avec sa raison, aux mêmes tokens (aucun)."""
+    usage = _usage()
+    task = asyncio.create_task(_collect(client(usage), streaming=False))
+    await asyncio.wait({task}, timeout=0.05)
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    (row,) = _rows(usage)
+    assert (row["success"], row["error_message"], row["total_tokens"]) == (False, CALL_CANCELLED_MESSAGE, 0)
 
 
 def _threads(usage: MagicMock) -> List[int]:

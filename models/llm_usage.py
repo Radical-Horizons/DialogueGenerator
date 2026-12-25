@@ -11,6 +11,11 @@ REWRITE_SPAN_ENDPOINT = "graph/rewrite-span"
 SCENE_REVIEW_ENDPOINT = "graph/scene-review"
 # Sélection automatique du contexte (story 15.1) : exploration du GDD, un record par tour.
 SELECT_CONTEXT_ENDPOINT = "context/select-context"
+# Autres endpoints qui disent à eux seuls le type d'action (`services/llm_usage_action.py`).
+OPENING_ENDPOINT = "generate/unity-dialogue"
+AI_CONVERSATION_ENDPOINT = "ai_conversation"
+QUALITY_ENDPOINT = "/api/v1/unity-dialogues/graph/evaluate-dialogue-quality"
+TEMPLATE_TEST_ENDPOINT = "templates_ab_test"
 NOT_NODE_GENERATION_ENDPOINTS = frozenset(
     {REWRITE_SPAN_ENDPOINT, SCENE_REVIEW_ENDPOINT, SELECT_CONTEXT_ENDPOINT}
 )
@@ -44,6 +49,14 @@ class LLMUsageRecord(BaseModel):
     duration_ms: int = Field(..., ge=0, description="Durée de l'appel en millisecondes")
     success: bool = Field(..., description="Indique si l'appel a réussi")
     endpoint: str = Field(..., description="Endpoint appelé (ex: generate/variants, generate/interactions)")
+    action: Optional[str] = Field(
+        default=None,
+        description="Type d'action (clé de USAGE_ACTION_LABELS) ; absent des appels antérieurs",
+    )
+    interrupted: bool = Field(
+        default=False,
+        description="Arrêt demandé par l'auteur ; un arrêt du serveur ou un délai dépassé est un échec",
+    )
     k_variants: int = Field(default=1, ge=1, description="Nombre de variantes générées")
     error_message: Optional[str] = Field(default=None, description="Message d'erreur si success=False")
     fallback_from: Optional[str] = Field(default=None, description="model_id du provider initial en échec (fallback utilisé)")

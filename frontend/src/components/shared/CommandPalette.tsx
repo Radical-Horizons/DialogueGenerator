@@ -20,6 +20,8 @@ import { filterCommandPaletteItems, type CommandPaletteItem } from '../../hooks/
 import * as contextAPI from '../../api/context'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
 import { fichesHref } from '../fiches/gddFichesModel'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
 import { buildSceneHref } from '../scene/shell/sceneRoute'
 import { scrollBehavior } from '../../utils/appearance'
@@ -48,6 +50,7 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
   const [isLoading, setIsLoading] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const isGuest = useAuthStore(selectIsGuest)
 
   // Charger les données au montage ou quand la palette s'ouvre
   useEffect(() => {
@@ -78,7 +81,9 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
             },
             keywords: ['scènes', 'unity', 'dialogues', 'accueil'],
           },
-          {
+        )
+        if (!isGuest) {
+          newItems.push({
             id: 'nav:usage',
             label: 'Aller aux Statistiques',
             description: 'Naviguer vers les statistiques d\'usage',
@@ -88,8 +93,8 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
               onClose()
             },
             keywords: ['usage', 'stats', 'statistiques'],
-          }
-        )
+          })
+        }
 
         // Personnages, lieux, objets : chacun ouvre sa fiche
         const addFiches = (
@@ -141,7 +146,7 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
     }
 
     loadData()
-  }, [isOpen, navigate, onClose])
+  }, [isGuest, isOpen, navigate, onClose])
 
   // Filtrer les items
   const filteredItems = useMemo(() => {

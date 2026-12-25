@@ -70,7 +70,7 @@ export function ProfilesPage() {
       list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
     }
     list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
-    list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     if (!isGuest) list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
     return list
   }, [canCreate, createNewScene, navigate, isGuest])
@@ -170,7 +170,7 @@ export function ProfilesPage() {
       </header>
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: stacked ? 'column' : 'row' }}>
-        <ProfilesSectionsColumn currentId={section.id} subtitles={subtitles} stacked={stacked} showSettings={!isGuest} />
+        <ProfilesSectionsColumn currentId={section.id} subtitles={subtitles} stacked={stacked} showAccountLinks={!isGuest} />
         <main
           aria-label={section.label}
           style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: stacked ? 'visible' : 'auto', padding: stacked ? '20px 16px 0' : '26px 40px 0' }}

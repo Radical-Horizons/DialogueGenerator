@@ -84,24 +84,18 @@ test.describe('Cost Governance — UI (Story 0.7)', () => {
     // L'ancien bouton « Usage » de la barre a disparu avec la refonte : le test se sautait.
     // Le tableau de bord reste servi par la route `/usage`.
     await page.goto('/usage')
-    await expect(page.getByRole('heading', { name: /Suivi d'utilisation/i })).toBeVisible({
-      timeout: E2E_MS.short,
-    })
+    await expect(page.getByRole('heading', { name: 'Usage et coûts' })).toBeVisible({ timeout: E2E_MS.short })
 
-    await expect(page.getByRole('heading', { name: /Budget LLM/i })).toBeVisible()
-    await expect(page.getByText(/Quota mensuel/i).first()).toBeVisible()
-    await expect(page.getByText(/Montant dépensé/i).first()).toBeVisible()
-    await expect(page.getByText(/Montant restant/i).first()).toBeVisible()
-    await expect(page.getByText(/Pourcentage utilisé/i).first()).toBeVisible()
-    // Le graphique n'existe que si le mois compte au moins un jour de dépense : sur un poste neuf
-    // (usage vide), seul le budget se lit.
-    const usage = (await (await page.request.get(`${API_BASE}/api/v1/costs/usage`)).json()) as {
-      daily_costs?: unknown[]
+    const budget = page.getByRole('region', { name: 'Budget du mois' })
+    await expect(budget).toContainText('dépensés sur', { timeout: E2E_MS.short })
+    await expect(budget).toContainText('restants')
+    await expect(budget.getByRole('img', { name: /du budget utilisé/ })).toBeVisible()
+    // Sans aucun appel sur la période (poste neuf), seul le budget se lit.
+    const statistics = (await (await page.request.get(`${API_BASE}/api/v1/llm-usage/statistics`)).json()) as {
+      calls_count: number
     }
-    if ((usage.daily_costs?.length ?? 0) > 0) {
-      await expect(page.getByRole('heading', { name: /Évolution des coûts/i })).toBeVisible({
-        timeout: E2E_MS.short,
-      })
+    if (statistics.calls_count > 0) {
+      await expect(page.getByRole('heading', { name: /COÛT PAR JOUR/ })).toBeVisible({ timeout: E2E_MS.short })
     }
   })
 

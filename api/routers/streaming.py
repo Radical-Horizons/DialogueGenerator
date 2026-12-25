@@ -41,6 +41,7 @@ from api.dependencies import (
     require_non_guest,
 )
 from services.document_persistence_service import DocumentPersistenceService
+from models.llm_usage import OPENING_ENDPOINT
 from services.llm_usage_service import LLMUsageService
 from api.exceptions import public_error_message
 from api.utils.sse_job_token import create_sse_job_token
@@ -64,6 +65,7 @@ from services.generation_stream import (
     stream_generation_to,
 )
 from services.llm_call_provenance import collect_node_provenance
+from services.llm_usage_action import usage_action
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +133,7 @@ def _calculate_duration(job: Dict[str, Any]) -> float:
         return 0.0
 
 
-GENERATE_USAGE_ENDPOINT = "generate/unity-dialogue"
+GENERATE_USAGE_ENDPOINT = OPENING_ENDPOINT
 
 
 def _generation_sink(job_id: str, orchestrator: UnityDialogueOrchestrator, model_name: str) -> GenerationStreamSink:
@@ -155,7 +157,8 @@ def _sink_state(job: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 
 def _record_interrupted(job_id: str, orchestrator: UnityDialogueOrchestrator, message: str) -> None:
     """Inscrit l'usage estimé d'un appel interrompu ou en erreur (aucun pour le client factice)."""
-    job = get_job_manager().get_job(job_id)
+    job_manager = get_job_manager()
+    job = job_manager.get_job(job_id)
     sink = (job or {}).get("stream_sink")
     usage_service = getattr(orchestrator, "usage_service", None)
     if isinstance(sink, GenerationStreamSink) and usage_service is not None:
@@ -165,6 +168,7 @@ def _record_interrupted(job_id: str, orchestrator: UnityDialogueOrchestrator, me
             request_id=job_id,
             endpoint=GENERATE_USAGE_ENDPOINT,
             error_message=message,
+            interrupted=job_manager.is_cancelled(job_id),
         )
 
 
@@ -388,7 +392,10 @@ async def stream_generation(
     if job.get("status") == "queued":
         claimed = await job_manager.try_claim_stream_job(job_id)
         if claimed:
-            task = asyncio.create_task(run_generation(job_id, orchestrator))
+            is_variant = (job.get("params") or {}).get("variant") is True
+            # La tâche copie le contexte à sa création : le type vaut pour l'appel et pour sa ligne d'arrêt.
+            with usage_action("variant" if is_variant else "opening"):
+                task = asyncio.create_task(run_generation(job_id, orchestrator))
             job_manager.register_task(job_id, task)
         elif job.get("status") == "queued":
             logger.warning(

@@ -35,6 +35,10 @@ _MAX_HEADER_TOKEN_ESTIMATE = 2_000_000
 _MAX_BATCH_PARENT_COUNT = 100
 _DEFAULT_BATCH_PARENT_COUNT = 10  # seuil job FR88
 
+BUDGET_CHECK_ERROR_MESSAGE = (
+    "Erreur lors de la vérification du budget. La génération a été bloquée pour protéger votre budget."
+)
+
 _HEADER_PROMPT = "x-estimated-prompt-tokens"
 _HEADER_COMPLETION = "x-estimated-completion-tokens"
 _HEADER_LLM_MODEL = "x-llm-model"
@@ -91,6 +95,21 @@ def _batch_parent_count_for_estimate(request: Request) -> int:
     return _DEFAULT_BATCH_PARENT_COUNT
 
 
+def budget_check_error_response(error: Exception, request_id: Optional[str] = None) -> JSONResponse:
+    """Budget non vérifiable : l'appel est refusé plutôt que lancé sans plafond."""
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "error": {
+                "code": "BUDGET_CHECK_ERROR",
+                "message": BUDGET_CHECK_ERROR_MESSAGE,
+                "details": {} if is_production_environment() else {"error": str(error)},
+                "request_id": request_id,
+            }
+        },
+    )
+
+
 class CostGovernanceMiddleware(BaseHTTPMiddleware):
     """Middleware pour vérifier le budget avant génération LLM.
     
@@ -119,90 +138,50 @@ class CostGovernanceMiddleware(BaseHTTPMiddleware):
         Returns:
             La réponse HTTP (429 si budget dépassé, sinon réponse normale).
         """
-        # Vérifier si c'est une requête POST vers un endpoint de génération
-        if request.method != "POST":
-            return await call_next(request)
-        
+        if request.method == "POST" and _is_cost_governed_generation_path(request.url.path):
+            refusal = await self._refusal(request)
+            if refusal is not None:
+                return refusal
+        # Hors de tout ``try`` : une panne de la route n'est pas une erreur de budget.
+        return await call_next(request)
+
+    async def _refusal(self, request: Request) -> Optional[JSONResponse]:
+        """429 si le budget est dépassé, 500 s'il ne se vérifie pas, ``None`` si la génération passe."""
         path = request.url.path
-        if not _is_cost_governed_generation_path(path):
-            return await call_next(request)
-        
         try:
-            # Créer le service de cost governance
-            repository = get_cost_budget_repository()
-            cost_service = CostGovernanceService(repository=repository)
-            
-            # Estimer le coût
+            cost_service = CostGovernanceService(repository=get_cost_budget_repository())
             estimated_cost = await self._estimate_cost(request)
-            
-            # Vérifier le budget
             budget_check = cost_service.check_budget(
                 user_id=get_billable_user_id(),
-                estimated_cost=estimated_cost
+                estimated_cost=estimated_cost,
             )
-            
-            # Si bloqué, retourner HTTP 429
-            if not budget_check["allowed"]:
-                logger.warning(
-                    f"Génération bloquée pour {path}: budget dépassé ({budget_check['percentage']:.1f}%)"
-                )
-                return JSONResponse(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    content={
-                        "error": {
-                            "code": "QUOTA_EXCEEDED",
-                            "message": budget_check.get("warning", "Monthly quota reached"),
-                            "details": {
-                                "percentage": budget_check["percentage"],
-                                "estimated_cost": estimated_cost
-                            }
-                        }
-                    }
-                )
-            
-            # Si warning (90%), logger mais continuer
-            if budget_check.get("warning"):
-                logger.warning(
-                    f"Budget warning pour {path}: {budget_check['warning']} "
-                    f"({budget_check['percentage']:.1f}%)"
-                )
-            
-            # Continuer avec la requête
-            return await call_next(request)
-            
-        except FileNotFoundError as e:
-            # Fichier de budget n'existe pas encore (première utilisation)
-            # Autoriser la génération et laisser le système créer le budget
-            logger.debug(f"Fichier de budget non trouvé (première utilisation): {e}")
-            return await call_next(request)
-        except (ValueError, KeyError, TypeError) as e:
-            # Erreurs de données (JSON invalide, clés manquantes, etc.)
-            # Fail-safe: bloquer la génération pour protéger le budget
-            logger.error(f"Erreur de données dans CostGovernanceMiddleware: {e}", exc_info=True)
+        except Exception as error:
+            logger.error("Budget non vérifié pour %s, génération bloquée: %s", path, error, exc_info=True)
+            return budget_check_error_response(error)
+
+        if not budget_check["allowed"]:
+            logger.warning(
+                "Génération bloquée pour %s: budget dépassé (%.1f%%)", path, budget_check["percentage"]
+            )
             return JSONResponse(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 content={
                     "error": {
-                        "code": "BUDGET_CHECK_ERROR",
-                        "message": "Erreur lors de la vérification du budget. La génération a été bloquée pour protéger votre budget.",
-                        "details": {} if is_production_environment() else {"error": str(e)},
+                        "code": "QUOTA_EXCEEDED",
+                        "message": budget_check.get("warning", "Monthly quota reached"),
+                        "details": {
+                            "percentage": budget_check["percentage"],
+                            "estimated_cost": estimated_cost,
+                        },
                     }
-                }
+                },
             )
-        except Exception as e:
-            # Erreur inattendue: fail-safe en bloquant la génération
-            logger.error(f"Erreur inattendue dans CostGovernanceMiddleware: {e}", exc_info=True)
-            return JSONResponse(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                content={
-                    "error": {
-                        "code": "BUDGET_CHECK_ERROR",
-                        "message": "Erreur lors de la vérification du budget. La génération a été bloquée pour protéger votre budget.",
-                        "details": {} if is_production_environment() else {"error": str(e)},
-                    }
-                }
+        if budget_check.get("warning"):
+            logger.warning(
+                "Budget warning pour %s: %s (%.1f%%)", path, budget_check["warning"], budget_check["percentage"]
             )
-    
+        return None
+
     def _resolve_model_for_cost_estimate(self, request: Request) -> str:
         """Détermine l'identifiant modèle pour le tarif (body illisible ici).
 

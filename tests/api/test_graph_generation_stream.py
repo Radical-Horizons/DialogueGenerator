@@ -21,10 +21,12 @@ from api.dependencies import (
     get_config_service,
     get_context_builder,
     get_cost_governance_service,
+    get_document_persistence_service,
     get_graph_node_orchestrator,
     get_graph_prompt_context_factory,
     get_llm_pricing_service,
     get_llm_usage_service,
+    get_scene_lot_job_manager,
     get_token_estimation_service,
 )
 from api.exceptions import AllLLMProvidersUnavailableError
@@ -33,6 +35,7 @@ from api.routers.auth import get_current_user
 from api.routers.graph_generation_stream import stream_graph_generation
 from api.utils.sse_stream import SSEStreamAuth, authenticate_sse_stream
 from api.services.generation_job_manager import get_graph_job_manager
+from api.services.scene_lot_job_manager import SceneLotJobManager
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import DummyLLMClient
 from core.llm.openai.stream_parser import StreamChunk
@@ -352,6 +355,7 @@ async def test_cancel_keeps_draft_and_records_engaged_cost(
     records = usage.repository.get_all()
     assert len(records) == 1
     assert records[0].success is False
+    assert (records[0].action, records[0].interrupted) == ("continuation", True)
     assert records[0].prompt_tokens > 0 and records[0].completion_tokens > 0
 
     again = await api["http"].post(f"{JOBS}/{job_id}/cancel")
@@ -562,6 +566,87 @@ async def test_dialogue_id_annotates_the_usage_record(
     node_id = events[-1]["result"]["node"]["id"]
     annotated = usage.repository.get_by_dialogue_id("D")
     assert [record.node_id for record in annotated] == [node_id]
+
+
+@pytest.mark.parametrize(("extra", "action"), [({}, "continuation"), ({"variant": True}, "variant")])
+async def test_usage_record_carries_its_action(
+    api: Dict[str, Any], usage: LLMUsageService, extra: Dict[str, Any], action: str
+) -> None:
+    """Le type vient de la requête ; sans le champ `variant`, c'est une suite."""
+    api["state"]["make"] = lambda request_id: StreamingNodeClient(usage, request_id)
+    await _drain(await _start(api["http"], _continuation_body(**extra)))
+    assert [(r.action, r.interrupted, r.endpoint) for r in usage.repository.get_all()] == [
+        (action, False, "graph/generate-node")
+    ]
+
+
+async def test_simultaneous_continuation_and_lot_keep_their_own_action(
+    api: Dict[str, Any], usage: LLMUsageService, tmp_path: Path
+) -> None:
+    """Une suite et un lot dont les appels se croisent : chacun s'inscrit sous son type."""
+    in_flight: List[str] = []
+    crossed = asyncio.Event()
+
+    class CrossingClient(StreamingNodeClient):
+        """N'avance qu'une fois l'appel de l'autre voie parti lui aussi."""
+
+        async def generate_variants_streaming(self, prompt: str, k: int = 1, *args: Any, **kwargs: Any) -> AsyncIterator[Any]:
+            in_flight.append(self.request_id)
+            if len(in_flight) == 2:
+                crossed.set()
+            await asyncio.wait_for(crossed.wait(), timeout=10)
+            async for item in super().generate_variants_streaming(prompt, k, *args, **kwargs):
+                yield item
+
+        async def generate_variants(self, prompt: str, *_: Any, **__: Any) -> List[Any]:
+            """Voie du lot : un seul bloc."""
+            return [[item async for item in self.generate_variants_streaming(prompt)][-1]]
+
+    lots = SceneLotJobManager(storage_path=tmp_path / "lots.json")
+    app.dependency_overrides[get_scene_lot_job_manager] = lambda: lots
+    app.dependency_overrides[get_document_persistence_service] = lambda: MagicMock()
+    api["state"]["make"] = lambda request_id: CrossingClient(usage, request_id)
+
+    lot = await api["http"].post(
+        f"{GRAPH}/scene-lots",
+        json={
+            "dialogue_id": "scene-du-lot",
+            "dialogue_nodes": [_parent([{"text": "Bonjour"}, {"text": "Adieu"}])],
+            "parent_defaults": {"context_selections": {}, "user_instructions": "", "llm_model_identifier": MODEL},
+            "slot_keys": ["P|0|-", "P|1|-"],
+        },
+    )
+    assert lot.status_code == 202, lot.text
+    lot_id = lot.json()["job_id"]
+    lot_task = lots._tasks[lot_id]
+    job_id = await _start(api["http"], _continuation_body())
+    events, _ = await asyncio.wait_for(asyncio.gather(_drain(job_id), lot_task), timeout=20)
+
+    assert events[-1]["type"] == "complete"
+    assert len(in_flight) == 3 and len({request_id.split(":")[0] for request_id in in_flight[:2]}) == 2
+    records = usage.repository.get_all()
+    by_route = sorted((r.request_id.startswith(lot_id), str(r.action)) for r in records)
+    assert by_route == [(False, "continuation"), (True, "lot"), (True, "lot")]
+
+
+async def test_server_stop_is_a_failure_not_an_author_stop(
+    api: Dict[str, Any], usage: LLMUsageService
+) -> None:
+    """Tâche coupée sans demande de l'auteur : échec, coût gardé."""
+    api["state"]["make"] = lambda request_id: StreamingNodeClient(usage, request_id, pause=0.02)
+    job_id = await _start(api["http"], _continuation_body())
+    job = get_graph_job_manager().get_job(job_id)
+    for _ in range(200):
+        if any(event.get("type") == "draft" for event in job["events"]):
+            break
+        await asyncio.sleep(0.01)
+    task = get_graph_job_manager().get_task(job_id)
+    assert task is not None
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    records = usage.repository.get_all()
+    assert [(r.success, r.interrupted) for r in records] == [(False, False)]
+    assert records[0].estimated_cost > 0
 
 
 async def test_cancel_after_the_call_finished_keeps_the_paid_node(

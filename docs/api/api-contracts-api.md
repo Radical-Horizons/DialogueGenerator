@@ -418,6 +418,9 @@ Preview the full prompt that would be sent to LLM.
 ### POST `/dialogues/generate/unity-dialogue`
 Generate Unity dialogue nodes using LLM.
 
+Le job d'ouverture d'une scène (`POST /dialogues/generate/jobs`) prend le même corps ; `variant: true` y inscrit
+l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique ».
+
 **Request Body:** `GenerateUnityDialogueRequest`
 ```json
 {
@@ -1567,22 +1570,35 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 
 ## LLM Usage Endpoints (`/api/v1/llm-usage`)
 
-### GET `/llm-usage`
-Get LLM usage statistics.
+Toutes ces routes, comme `/api/v1/costs/*`, répondent `403` à un invité.
+
+### GET `/llm-usage/statistics`
+Chiffres et durées des appels, tous comptes confondus.
 
 **Query Parameters:**
-- `start_date` (optional): Start date filter
-- `end_date` (optional): End date filter
+- `start_date`, `end_date` (optional): jours UTC inclus ; par défaut 30 jours, aujourd'hui compris
+- `model` (optional): modèle
+- `account` (optional): compte, une valeur de `accounts[].value`
 
-**Response:** Usage statistics
+**Response:** totaux, `error_count` (échecs, hors arrêts de l'auteur), `interrupted_count`,
+`median_duration_ms` et `p95_duration_ms` des appels réussis (`p95` : `null` sous 20 réussis),
+`by_action` et `by_model` (mêmes durées par groupe), `models` et `accounts` de la période.
+Les tours d'une même recherche de fiches comptent pour un appel.
 
 ### GET `/llm-usage/history`
-Get detailed usage history.
+Les mêmes appels, un par ligne.
 
-**Query Parameters:**
-- Pagination parameters
+**Query Parameters:** ceux de `/statistics`, plus
+- `sort` (optional): `date_desc` (défaut), `date_asc`, `duration_desc`, `duration_asc` ; porte sur toute la période
+- `page`, `page_size` (200 au plus)
 
-**Response:** Usage history with pagination
+**Response:** `records`, `total`, `total_pages`. Chaque ligne porte `action`, `action_label`, `account_label`,
+`outcome` (`success`, `failure`, `interrupted`) et `reply` : `null` si l'appel n'a écrit aucune réplique, sinon
+`state` `present` (avec identifiants et titres), `missing` ou `forbidden` (scène non partagée : titre de la scène et de la
+réplique, sans identifiant ni extrait du texte).
+Une option pas encore gardée mène à sa réplique, d'après le journal d'édition de la scène ; dès qu'une option plus
+récente de la même réplique est gardée, l'appel est `missing`, quels que soient la période et les filtres.
+Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`.
 
 ---
 

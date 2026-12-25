@@ -77,9 +77,9 @@ export function SettingsPage() {
     }
     list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
     list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
-    list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     return list
-  }, [canCreate, createNewScene, navigate])
+  }, [canCreate, createNewScene, navigate, isGuest])
 
   // Les champs de contexte et la prévisualisation lisent la configuration par défaut.
   const loadDefaultConfig = useContextConfigStore((s) => s.loadDefaultConfig)

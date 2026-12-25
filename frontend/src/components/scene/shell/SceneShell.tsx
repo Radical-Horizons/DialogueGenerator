@@ -716,7 +716,7 @@ export function SceneShell() {
     }
     list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
     list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
-    list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     return list
   }, [newScene.canCreate, createNewScene, isGuest, openSettings, contextDrawerAllowed, toggleContext, lotDrawerAllowed, openLot, reviewPending, openReview, navigate])
 
@@ -726,7 +726,7 @@ export function SceneShell() {
     loadError: scenesQuery.isError,
     currentSceneId: canOpenScene ? sceneId : null,
     onOpenScene: openScene,
-    showSettings: !isGuest,
+    showAccountLinks: !isGuest,
     onCreateScene: createScene,
     creating: newScene.creating,
     createError: canOpenScene ? newScene.error : null,

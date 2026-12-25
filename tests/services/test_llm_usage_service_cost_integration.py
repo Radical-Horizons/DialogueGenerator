@@ -1,5 +1,9 @@
 """Tests d'intégration pour vérifier que LLMUsageService met à jour le budget."""
+from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock
+
 import pytest
+from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
 from services.cost_governance_service import CostGovernanceService
@@ -153,3 +157,65 @@ def test_track_usage_with_prompt_response_then_get_by_dialogue_node(temp_usage_d
     assert found is not None
     assert found.prompt == "System: You are a writer.\n\nUser: Continue the dialogue."
     assert found.response == '{"node": {"id": "NODE_CHOICE_0", "line": "Hello."}}'
+
+
+# Jeu mêlé : (type d'action, tokens d'entrée, tokens de sortie, réussi, arrêté par l'auteur).
+_MIXED_CALLS = [
+    ("continuation", 12_000, 700, True, False),
+    ("lot", 11_000, 650, True, False),
+    ("lot", 11_500, 0, False, False),
+    ("lot", 11_200, 640, True, False),
+    ("continuation", 12_300, 210, False, True),
+    ("variant", 0, 0, False, True),
+    ("variant", 12_100, 900, False, False),
+]
+
+
+def _spend(tmp_path, *, with_new_fields):
+    """Inscrit le jeu mêlé, avec ou sans type d'action ni cause d'arrêt ; rend budget et relevé."""
+    root = tmp_path / ("apres" if with_new_fields else "avant")
+    pricing = MagicMock()
+    pricing.calculate_cost.side_effect = lambda **call: (call["prompt_tokens"] + 6 * call["completion_tokens"]) / 1e6
+    budget = CostGovernanceService(FileCostBudgetRepository(storage_file=str(root / "cost_budgets.json")))
+    usage = LLMUsageService(
+        FileLLMUsageRepository(storage_dir=str(root / "usage")), pricing, cost_governance_service=budget
+    )
+    budget.update_quota("default_user", 0.1)
+    for action, prompt, completion, success, interrupted in _MIXED_CALLS:
+        call = {
+            "request_id": "r",
+            "model_name": "modele",
+            "prompt_tokens": prompt,
+            "completion_tokens": completion,
+            "total_tokens": prompt + completion,
+            "duration_ms": 1000,
+            "success": success,
+            "endpoint": "unknown",
+        }
+        if with_new_fields:
+            with usage_action(action):
+                usage.track_usage(**call, interrupted=interrupted)
+        else:
+            usage.track_usage(**call)
+    today = datetime.now(UTC).date()
+    billed = usage.get_billed_calls("default_user", today - timedelta(days=1), today)
+    return budget, billed
+
+
+def test_budget_ignores_action_and_interruption(tmp_path):
+    """Budget, total du mois et refus de dépense : mêmes valeurs avec et sans les champs de la story 13.1."""
+    before, billed_before = _spend(tmp_path, with_new_fields=False)
+    after, billed_after = _spend(tmp_path, with_new_fields=True)
+
+    assert {line.action for line in billed_before} == {None}
+    assert {line.action for line in billed_after} == {"continuation", "lot", "variant"}
+    assert sum(line.interrupted for line in billed_after) == 2
+
+    # 70 100 tokens d'entrée et 3 100 de sortie, à 1 $ et 6 $ le million.
+    for budget, billed in ((before, billed_before), (after, billed_after)):
+        assert budget.get_budget_status("default_user")["amount"] == pytest.approx(0.0887)
+        assert sum(line.estimated_cost for line in billed) == pytest.approx(0.0887)
+    for estimate, allowed in ((0.001, True), (0.0112, True), (0.0114, False), (1.0, False)):
+        checks = [budget.check_budget("default_user", estimate) for budget in (before, after)]
+        assert checks[0] == checks[1]
+        assert checks[1]["allowed"] is allowed

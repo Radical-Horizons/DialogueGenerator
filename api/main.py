@@ -20,7 +20,7 @@ from api.middleware import (
     RequestIDMiddleware,
 )
 from api.middleware.billable_user_context import BillableUserContextMiddleware
-from api.middleware.cost_governance import CostGovernanceMiddleware
+from api.middleware.cost_governance import CostGovernanceMiddleware, budget_check_error_response
 from api.authz import deny_guest_by_default, require_admin_user
 from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE
 from api.config.security_config import get_security_config
@@ -31,6 +31,7 @@ from api.middleware.rate_limiter import get_limiter, rate_limit_exception_handle
 from api.app_version import APP_VERSION
 from api.utils.timestamps import utc_now_iso
 from constants import current_environment, is_production_environment
+from services.repositories.cost_budget_repository import CostBudgetUnreadableError
 from services.repositories.sqlite.bootstrap import initialize_database
 from services.repositories.sqlite.state import mark_database_error, reset_database_status
 
@@ -599,6 +600,12 @@ async def api_exception_handler(request: Request, exc: APIException) -> JSONResp
             }
         }
     )
+
+
+@app.exception_handler(CostBudgetUnreadableError)
+async def unreadable_budget_handler(request: Request, exc: CostBudgetUnreadableError) -> JSONResponse:
+    """Budget illisible sur une route payante hors du pré-filtre : même refus que le middleware."""
+    return budget_check_error_response(exc, getattr(request.state, "request_id", "unknown"))
 
 
 @app.exception_handler(Exception)

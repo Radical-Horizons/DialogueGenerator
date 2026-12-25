@@ -263,7 +263,7 @@ describe('ProfilesPage — invité et petits écrans', () => {
     expect(screen.queryByTestId('prebuilt-voice-duplicate')).toBeNull()
     expect(screen.getByTestId('profiles-guest-state')).toHaveTextContent('LECTURE SEULE · INVITÉ')
     expect(screen.queryByTestId('profiles-save-state')).toBeNull()
-    expect(screen.queryByRole('link', { name: /Réglages/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Réglages|Usage/ })).toBeNull()
   })
 
   it('sous 1024 px : colonnes empilées, rangées de 44 px', async () => {

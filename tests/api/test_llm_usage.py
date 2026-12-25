@@ -437,39 +437,6 @@ def test_get_all_dialogues_costs_endpoint(client, dialogue_records):
         app.dependency_overrides.pop(get_llm_usage_service, None)
 
 
-def test_usage_history_exposes_dialogue_fields(client, tmp_path):
-    """Vérifie que l'endpoint history renvoie dialogue_id et node_id (fix M2)."""
-    from datetime import UTC
-    repository = FileLLMUsageRepository(storage_dir=str(tmp_path))
-    record = LLMUsageRecord(
-        request_id="req_m2",
-        timestamp=datetime.now(UTC),
-        model_name="gpt-5.6-terra",
-        prompt_tokens=100,
-        completion_tokens=20,
-        total_tokens=120,
-        estimated_cost=0.001,
-        duration_ms=300,
-        success=True,
-        endpoint="generate-node",
-        dialogue_id="diag_m2",
-        node_id="node_m2",
-    )
-    repository.save(record)
-    test_service = LLMUsageService(repository=repository, pricing_service=LLMPricingService())
-    app.dependency_overrides[get_llm_usage_service] = lambda: test_service
-
-    try:
-        response = client.get("/api/v1/llm-usage/history?page=1&page_size=10")
-        assert response.status_code == 200
-        records = response.json()["records"]
-        assert len(records) == 1
-        assert records[0]["dialogue_id"] == "diag_m2"
-        assert records[0]["node_id"] == "node_m2"
-    finally:
-        app.dependency_overrides.pop(get_llm_usage_service, None)
-
-
 def test_get_context_relevance_missing_200(client, tmp_path):
     """GET pertinence : 200 + record_present=false si aucun enregistrement (évite 404 bruyants)."""
     repository = FileLLMUsageRepository(storage_dir=str(tmp_path))
@@ -631,4 +598,3 @@ def test_get_context_section_usage_200(client, tmp_path):
         assert body["weak_section_count"] >= 0
     finally:
         app.dependency_overrides.pop(get_llm_usage_service, None)
-

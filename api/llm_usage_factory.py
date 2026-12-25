@@ -6,10 +6,9 @@ appelle cette factory au lieu d'importer ``dependencies``).
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 
-from constants import FilePaths
+from constants import FilePaths, resolve_llm_usage_dir
 from services.cost_governance_service import CostGovernanceService
 from services.llm_usage_service import LLMUsageService
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
@@ -26,9 +25,7 @@ def create_llm_usage_service() -> LLMUsageService:
     Returns:
         Instance configurée pour persistance sous ``data/`` et mise à jour du budget.
     """
-    storage_dir = str(_PROJECT_ROOT / FilePaths.LLM_USAGE_DIR)
-    os.makedirs(storage_dir, exist_ok=True)
-    repository = FileLLMUsageRepository(storage_dir=storage_dir)
+    repository = FileLLMUsageRepository(storage_dir=str(resolve_llm_usage_dir()))
 
     cost_storage_file = str(_PROJECT_ROOT / FilePaths.COST_BUDGETS_FILE)
     cost_repository = FileCostBudgetRepository(storage_file=cost_storage_file)

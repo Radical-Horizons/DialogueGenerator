@@ -11,6 +11,7 @@ from services.gdd_notion_manifest import filter_stale_page_ids, save_manifest
 from services.gdd_notion_sync_errors import (
     SYNC_RECOVERABLE_ERRORS,
     format_partial_error_detail,
+    stop_if_token_refused,
 )
 from services.gdd_notion_sync_log import log_sync_event
 from services.gdd_notion_sync_mapper import is_record_empty_for_sync, merge_records_by_nom
@@ -94,6 +95,7 @@ async def sync_one_source(
             _load_pages, retry_policy=retry_policy
         )
     except SYNC_RECOVERABLE_ERRORS as exc:
+        stop_if_token_refused(exc)
         scope.partial.append(f"{cat_file}: fetch — {format_partial_error_detail(exc)}")
         progress.update(sources_completed=index)
         return
@@ -202,6 +204,7 @@ async def sync_one_source(
                     manifest_touched = True
                 state.updated += 1
         except SYNC_RECOVERABLE_ERRORS as exc:
+            stop_if_token_refused(exc)
             state.manifest.forget(pid)
             scope.partial.append(
                 f"{cat_file} page {pid}: {format_partial_error_detail(exc)}"

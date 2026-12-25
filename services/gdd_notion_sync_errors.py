@@ -25,6 +25,22 @@ class GddNotionSyncUserCancelled(Exception):
     """Annulation utilisateur pendant une synchronisation (coopérative)."""
 
 
+class NotionTokenRefusedError(Exception):
+    """Notion refuse le jeton (401) : toute autre demande du run échouerait de même."""
+
+
+def stop_if_token_refused(exc: BaseException) -> None:
+    """Interrompt le run quand l'erreur dit que le jeton n'est plus valable.
+
+    Raises:
+        NotionTokenRefusedError: ``exc`` est une réponse 401 de Notion.
+    """
+    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == httpx.codes.UNAUTHORIZED:
+        raise NotionTokenRefusedError(
+            "jeton Notion refusé (401) : remplacez-le dans Réglages › Notion et GDD"
+        ) from exc
+
+
 def _notion_api_error_message(response: httpx.Response) -> str:
     """Extrait ``message`` (et éventuellement ``code``) du corps JSON d'erreur Notion.
 

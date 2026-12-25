@@ -331,6 +331,7 @@ describe('GraphEditor', () => {
   })
 
   it('« Qualités ▾ › Coûts » ouvre le panneau Coûts flottant', () => {
+    useAuthStore.setState({ user: { id: 'w', username: 'camille', role: 'writer' } as never, isAuthenticated: true })
     mountGraphEditor(
       {},
       { realToolbar: true, realToolbarOverrides: { showValidationToolsDropdown: true } },

@@ -5,6 +5,8 @@ import { useCallback, useMemo, type CSSProperties } from 'react'
 import type { Node, ReactFlowInstance } from 'reactflow'
 import { theme } from '../../theme'
 import { useGraphViewStore } from '../../store/graphViewStore'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { manualNodePositionInView } from '../../utils/manualNodePlacement'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
@@ -164,6 +166,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     showCostBreakdown,
   } = params
 
+  const isGuest = useAuthStore(selectIsGuest)
   const toggleToolPanel = useCallback(
     (setFloatingOpen: (next: (v: boolean) => boolean) => void) => {
       setShowValidationToolsDropdown(false)
@@ -486,25 +489,27 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         >
           Preview scénario
         </button>
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="btn-cost-breakdown"
-          onClick={() => toggleToolPanel(setShowCostBreakdown)}
-          disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(chrome, showCostBreakdown, !hasActiveDialogue)}
-          title="Afficher le breakdown des coûts LLM pour ce dialogue"
-          onMouseEnter={(e) => {
-            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = showCostBreakdown
-              ? theme.button.default.background
-              : 'transparent'
-          }}
-        >
-          Coûts
-        </button>
+        {!isGuest && (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="btn-cost-breakdown"
+            onClick={() => toggleToolPanel(setShowCostBreakdown)}
+            disabled={!hasActiveDialogue}
+            style={dropdownItemStyle(chrome, showCostBreakdown, !hasActiveDialogue)}
+            title="Afficher le breakdown des coûts LLM pour ce dialogue"
+            onMouseEnter={(e) => {
+              if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = showCostBreakdown
+                ? theme.button.default.background
+                : 'transparent'
+            }}
+          >
+            Coûts
+          </button>
+        )}
       </>
     )
   }, [
@@ -512,6 +517,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     showCostBreakdown,
     handleToggleSchemaValidation,
     hasActiveDialogue,
+    isGuest,
     onToggleDialoguePreview,
     toggleToolPanel,
     showQualityLlmPanel,

@@ -159,10 +159,10 @@ async def test_sync_says_the_context_was_not_reloaded(
         httpx.HTTPStatusError(
             "refus",
             request=httpx.Request("GET", "https://notion.test"),
-            response=httpx.Response(401),
+            response=httpx.Response(403),
         ),
     ],
-    ids=["donnees", "disque", "authentification"],
+    ids=["donnees", "disque", "fiche-interdite"],
 )
 async def test_unreadable_row_is_only_a_warning_wherever_it_is(
     service: GddNotionSyncService,

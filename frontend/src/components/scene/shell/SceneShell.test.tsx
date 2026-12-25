@@ -691,7 +691,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
 
     expect(screen.getByTestId('header-login-button')).toHaveTextContent('Connexion')
     expect(screen.queryByRole('button', { name: /Menu utilisateur/ })).toBeNull()
-    expect(screen.queryByRole('link', { name: /Réglages/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Réglages|Usage/ })).toBeNull()
 
     fireEvent.keyDown(window, { key: ',', ctrlKey: true })
     expect(location()).toBe('/scene?scene=forgeron&vue=graphe')
@@ -1256,7 +1256,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
     for (const key of shortcuts) expect(table).toContain(key)
   })
 
-  it('invité : ni Réglages, ni Nouvelle scène, ni Contexte', async () => {
+  it('invité : ni Réglages, ni Usage et coûts, ni Nouvelle scène, ni Contexte', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
@@ -1270,7 +1270,6 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       'Mode focus',
       'Fiches du GDD',
       "Profils d'auteur",
-      'Usage et coûts',
     ])
   })
 

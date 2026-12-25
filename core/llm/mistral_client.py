@@ -21,7 +21,7 @@ from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
 from core.llm.provider_call import call_deadline, call_provider, read_provider_stream
 from core.llm.tracking_format import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
-from core.llm.usage_recording import record_off_loop
+from core.llm.usage_recording import CALL_CANCELLED_MESSAGE, record_off_loop
 from models.dialogue_structure.unity_dialogue_node import is_unity_generation_model
 
 logger = logging.getLogger(__name__)
@@ -328,6 +328,9 @@ class MistralClient(ILLMClient):
                         error_message = error_msg
                         success = False
 
+            except asyncio.CancelledError:
+                error_message = CALL_CANCELLED_MESSAGE
+                raise
             except LLMProviderError as e:
                 error_message = e.provider_detail
                 if e.timed_out:

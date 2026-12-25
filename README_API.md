@@ -54,6 +54,7 @@ pip install -r requirements-dev.lock
    - `LOG_FILE_ENABLED`: Activer l'archivage des logs dans des fichiers (par défaut: `true`)
    - `LOG_RETENTION_DAYS`: Durée de rétention des logs en jours (par défaut: `30`)
    - `LOG_DIR`: Dossier de stockage des logs (par défaut: `data/logs` à la racine du dépôt), lu aussi par `/api/v1/logs` et le nettoyage au démarrage
+   - `LLM_USAGE_DIR`: Dossier du suivi d'usage des appels au modèle, un fichier par jour (par défaut: `data/llm_usage` à la racine du dépôt)
    - `LOG_MAX_FILE_SIZE_MB`: Taille maximale d'un fichier de log en MB avant rotation (par défaut: `100`)
    - `LOG_FORMAT`: Format des logs (`json` ou `text`, par défaut: `text` en dev, `json` en prod)
    - `LOG_LEVEL`: Niveau de log (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`, par défaut: `INFO`)

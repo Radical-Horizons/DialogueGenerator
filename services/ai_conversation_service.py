@@ -41,6 +41,7 @@ from uuid import uuid4
 from api.exceptions import AllLLMProvidersUnavailableError
 from constants import ModelNames
 from core.llm.llm_client import ILLMClient
+from models.llm_usage import AI_CONVERSATION_ENDPOINT
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_id_validation import validate_document_id
@@ -69,7 +70,6 @@ from services.repositories.sqlite.ai_conversations_repository import (
 logger = logging.getLogger(__name__)
 
 MAX_CONVERSATION_MESSAGES = 40
-AI_CONVERSATION_ENDPOINT = "ai_conversation"
 DIALOGUE_NODE_SUBJECT_KIND = "dialogue_node"
 _TITLE_MAX_LENGTH = 120
 # Estimation pour le contrôle budget avant appel (le coût réel est relevé après).

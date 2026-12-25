@@ -32,7 +32,7 @@ export interface SceneBinderProps {
   currentSceneId: string | null
   onOpenScene: (scene: UnityDialogueMetadata) => void
   /** Faux pour l'invité : les réglages sont en écriture. */
-  showSettings?: boolean
+  showAccountLinks?: boolean
   /** Absent pour l'invité : pas de « + ». */
   onCreateScene?: () => void
   creating?: boolean
@@ -100,7 +100,7 @@ export function SceneBinder({
   loadError,
   currentSceneId,
   onOpenScene,
-  showSettings = false,
+  showAccountLinks = false,
   onCreateScene,
   creating = false,
   createError = null,
@@ -295,10 +295,12 @@ export function SceneBinder({
         <Link to={profilesHref()} data-testid="scene-binder-profiles" style={{ ...footerLinkStyle, ...touchRow }}>
           Profils d'auteur
         </Link>
-        <Link to="/usage" style={{ ...footerLinkStyle, ...touchRow }}>
-          Usage et coûts
-        </Link>
-        {showSettings && (
+        {showAccountLinks && (
+          <Link to="/usage" style={{ ...footerLinkStyle, ...touchRow }}>
+            Usage et coûts
+          </Link>
+        )}
+        {showAccountLinks && (
           <Link
             to={settingsHref()}
             data-testid="scene-binder-settings"

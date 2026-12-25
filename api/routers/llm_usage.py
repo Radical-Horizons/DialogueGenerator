@@ -1,7 +1,9 @@
 """Router pour les endpoints de suivi d'utilisation LLM."""
 import asyncio
 import logging
-from datetime import date, timedelta
+from dataclasses import asdict
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -9,6 +11,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from api.routers.auth import get_current_user
 
 from api.dependencies import (
+    get_config_service,
     get_document_persistence_service,
     get_llm_usage_service,
     get_request_id,
@@ -35,15 +38,34 @@ from api.schemas.llm_usage import (
     NodeCostEntry,
     OptionKeptRequest,
     OptionKeptResponse,
+    UsageAccountOption,
+    UsageDurationGroupResponse,
+    UsageReplyResponse,
 )
 from services.context_relevance_scoring import extract_generated_plain_text
-from api.utils.pagination import paginate_list, PaginationParams
+from services.configuration_service import ConfigurationService
 from services.document_id_validation import validate_document_id
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
     DocumentPersistenceService,
 )
+from services.llm_usage_action import action_label
+from services.llm_usage_reply import UsageReply, UsageReplyResolver
 from services.llm_usage_service import LLMUsageService
+from services.llm_usage_stats import (
+    UNKNOWN_ACCOUNT_KEY,
+    DurationGroup,
+    UsageCall,
+    UsageSort,
+    account_label,
+    accounts_present,
+    duration_figures,
+    filter_calls,
+    groups_by_action,
+    groups_by_model,
+    models_present,
+    sort_calls,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -86,98 +108,132 @@ def _context_section_usage_to_response(
     )
 
 
+def _period_bounds(start_date: Optional[date], end_date: Optional[date]) -> tuple[date, date]:
+    """Bornes UTC de la période, incluses : par défaut 30 jours, aujourd'hui compris."""
+    end = end_date or datetime.now(UTC).date()
+    return start_date or end - timedelta(days=29), end
+
+
+def _reply_response(reply: Optional[UsageReply]) -> Optional[UsageReplyResponse]:
+    """Réplique d'un appel, au format HTTP."""
+    return None if reply is None else UsageReplyResponse(**asdict(reply))
+
+
+def _call_response(call: UsageCall, reply: Optional[UsageReply]) -> LLMUsageRecordResponse:
+    """Ligne d'historique d'un appel."""
+    record = call.record
+    return LLMUsageRecordResponse(
+        request_id=record.request_id,
+        timestamp=call.timestamp,
+        model_name=record.model_name,
+        prompt_tokens=call.prompt_tokens,
+        completion_tokens=call.completion_tokens,
+        total_tokens=call.total_tokens,
+        estimated_cost=call.cost_usd,
+        duration_ms=call.duration_ms,
+        success=record.success,
+        endpoint=record.endpoint,
+        k_variants=record.k_variants,
+        error_message=record.error_message,
+        action=call.action,
+        action_label=action_label(call.action),
+        account_label=account_label(call.account),
+        outcome=call.outcome,
+        reply=_reply_response(reply),
+    )
+
+
+def _group_response(group: DurationGroup) -> UsageDurationGroupResponse:
+    """Durées d'un groupe, au format HTTP."""
+    return UsageDurationGroupResponse(
+        key=group.key,
+        label=group.label,
+        calls_count=group.figures.calls_count,
+        median_duration_ms=group.figures.median_ms,
+        p95_duration_ms=group.figures.p95_ms,
+    )
+
+
 @router.get(
     "/history",
     response_model=LLMUsageHistoryResponse,
     status_code=status.HTTP_200_OK
 )
 def get_usage_history(
-    request: Request,
+    current_user: Annotated[dict[str, object], Depends(get_current_user)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)],
     start_date: Optional[date] = Query(
         default=None,
-        description="Date de début (incluse). Par défaut: 30 jours avant aujourd'hui."
+        description="Premier jour UTC (inclus). Par défaut: 29 jours avant end_date, soit 30 jours en tout."
     ),
     end_date: Optional[date] = Query(
         default=None,
-        description="Date de fin (incluse). Par défaut: aujourd'hui."
+        description="Dernier jour UTC (inclus). Par défaut: aujourd'hui."
     ),
     model: Optional[str] = Query(
         default=None,
         alias="model",
         description="Filtrer par nom de modèle (ex: gpt-4o)"
     ),
+    account: Optional[str] = Query(
+        default=None, description="Compte, tel que `accounts[].value` des statistiques le donne"
+    ),
+    sort: UsageSort = Query(default="date_desc", description="Tri de toute la période, avant la pagination"),
     page: int = Query(default=1, ge=1, description="Numéro de page"),
     page_size: int = Query(default=50, ge=1, le=200, description="Taille de la page")
 ) -> LLMUsageHistoryResponse:
-    """Récupère l'historique d'utilisation LLM avec pagination.
-    
+    """Appels d'une période, tous comptes confondus, triés puis paginés.
+
+    Chaque compte voit les mêmes lignes ; seule la réplique dépend du droit de lire sa scène.
+
     Args:
-        request: La requête HTTP.
-        usage_service: Service de tracking injecté.
+        current_user: Lecteur (droit d'ouvrir la scène d'une réplique).
+        usage_service: Suivi d'usage.
+        persistence_service: Lecture des scènes, droits compris.
+        config_service: Dossier des scènes.
         request_id: ID de la requête.
         start_date: Date de début (optionnel).
         end_date: Date de fin (optionnel).
         model: Filtrer par modèle (optionnel).
+        account: Filtrer par compte (optionnel).
+        sort: Date ou durée, dans un sens ou l'autre.
         page: Numéro de page.
         page_size: Taille de la page.
-        
-    Returns:
-        Historique paginé des enregistrements d'utilisation.
-        
+
     Raises:
         InternalServerException: Si la récupération échoue.
     """
-    try:
-        # Définir les dates par défaut si non fournies
-        if end_date is None:
-            end_date = date.today()
-        if start_date is None:
-            start_date = end_date - timedelta(days=30)
-        
-        # Récupérer l'historique
-        records = usage_service.get_usage_history(
-            start_date=start_date,
-            end_date=end_date,
-            model_name=model
+    start, end = _period_bounds(start_date, end_date)
+
+    def read() -> LLMUsageHistoryResponse:
+        """Lit les fichiers d'usage, puis les scènes de la seule page servie."""
+        period_calls = usage_service.get_period_calls(start, end)
+        calls = sort_calls(filter_calls(period_calls, model, account), sort)
+        served = calls[(page - 1) * page_size : page * page_size]
+        base_dir = config_service.get_unity_dialogues_path()
+        journal_dir = config_service.get_unity_journal_path()
+        replies = UsageReplyResolver(
+            persistence_service,
+            Path(base_dir) if base_dir else None,
+            Path(journal_dir) if isinstance(journal_dir, (str, Path)) else None,
+            current_user,
+            usage_service.get_kept_options(),
         )
-        
-        # Paginer
-        total = len(records)
-        pagination_params = PaginationParams(page=page, page_size=page_size)
-        paginated_records = paginate_list(records, pagination_params)
-        total_pages = (total + page_size - 1) // page_size
-        
-        # Convertir en schémas de réponse
-        record_responses = [
-            LLMUsageRecordResponse(
-                request_id=r.request_id,
-                timestamp=r.timestamp,
-                model_name=r.model_name,
-                prompt_tokens=r.prompt_tokens,
-                completion_tokens=r.completion_tokens,
-                total_tokens=r.total_tokens,
-                estimated_cost=r.estimated_cost,
-                duration_ms=r.duration_ms,
-                success=r.success,
-                endpoint=r.endpoint,
-                k_variants=r.k_variants,
-                error_message=r.error_message,
-                dialogue_id=r.dialogue_id,
-                node_id=r.node_id,
-            )
-            for r in paginated_records
-        ]
-        
         return LLMUsageHistoryResponse(
-            records=record_responses,
-            total=total,
+            records=[_call_response(call, replies.resolve(call.record)) for call in served],
+            total=len(calls),
             page=page,
             page_size=page_size,
-            total_pages=total_pages
+            total_pages=(len(calls) + page_size - 1) // page_size,
         )
-        
+
+    try:
+        return read()
     except Exception as e:
         logger.exception(f"Erreur lors de la récupération de l'historique LLM (request_id: {request_id})")
         raise InternalServerException(
@@ -599,68 +655,73 @@ async def record_option_kept(
     status_code=status.HTTP_200_OK
 )
 def get_usage_statistics(
-    request: Request,
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     request_id: Annotated[str, Depends(get_request_id)],
     start_date: Optional[date] = Query(
         default=None,
-        description="Date de début (incluse). Par défaut: 30 jours avant aujourd'hui."
+        description="Premier jour UTC (inclus). Par défaut: 29 jours avant end_date, soit 30 jours en tout."
     ),
     end_date: Optional[date] = Query(
         default=None,
-        description="Date de fin (incluse). Par défaut: aujourd'hui."
+        description="Dernier jour UTC (inclus). Par défaut: aujourd'hui."
     ),
     model: Optional[str] = Query(
         default=None,
         alias="model",
         description="Filtrer par nom de modèle (ex: gpt-4o)"
-    )
+    ),
+    account: Optional[str] = Query(
+        default=None, description="Compte, tel que `accounts[].value` le donne"
+    ),
 ) -> LLMUsageStatisticsResponse:
-    """Récupère les statistiques agrégées d'utilisation LLM.
-    
+    """Chiffres et durées des appels que liste l'historique avec les mêmes filtres.
+
     Args:
-        request: La requête HTTP.
-        usage_service: Service de tracking injecté.
+        usage_service: Suivi d'usage.
         request_id: ID de la requête.
         start_date: Date de début (optionnel).
         end_date: Date de fin (optionnel).
         model: Filtrer par modèle (optionnel).
-        
-    Returns:
-        Statistiques agrégées d'utilisation.
-        
+        account: Filtrer par compte (optionnel).
+
     Raises:
         InternalServerException: Si le calcul échoue.
     """
-    try:
-        # Définir les dates par défaut si non fournies
-        if end_date is None:
-            end_date = date.today()
-        if start_date is None:
-            start_date = end_date - timedelta(days=30)
-        
-        # Récupérer les statistiques
-        stats = usage_service.get_statistics(
-            start_date=start_date,
-            end_date=end_date,
-            model_name=model
-        )
-        
+    start, end = _period_bounds(start_date, end_date)
+
+    def read() -> LLMUsageStatisticsResponse:
+        """Lit les fichiers d'usage et calcule les chiffres."""
+        period_calls = usage_service.get_period_calls(start, end)
+        calls = filter_calls(period_calls, model, account)
+        overall = duration_figures(calls)
+        interrupted = sum(1 for c in calls if c.outcome == "interrupted")
         return LLMUsageStatisticsResponse(
-            total_tokens=stats["total_tokens"],
-            total_prompt_tokens=stats["total_prompt_tokens"],
-            total_completion_tokens=stats["total_completion_tokens"],
-            total_cost=stats["total_cost"],
-            calls_count=stats["calls_count"],
-            success_count=stats["success_count"],
-            error_count=stats["error_count"],
-            success_rate=stats["success_rate"],
-            avg_duration_ms=stats["avg_duration_ms"],
-            start_date=start_date,
-            end_date=end_date,
-            model_name=model
+            total_tokens=sum(c.total_tokens for c in calls),
+            total_prompt_tokens=sum(c.prompt_tokens for c in calls),
+            total_completion_tokens=sum(c.completion_tokens for c in calls),
+            total_cost=sum(c.cost_usd for c in calls),
+            calls_count=overall.calls_count,
+            success_count=overall.success_count,
+            error_count=overall.calls_count - overall.success_count - interrupted,
+            interrupted_count=interrupted,
+            success_rate=overall.success_count / overall.calls_count * 100 if calls else 0.0,
+            median_duration_ms=overall.median_ms,
+            p95_duration_ms=overall.p95_ms,
+            by_action=[_group_response(g) for g in groups_by_action(calls)],
+            by_model=[_group_response(g) for g in groups_by_model(calls)],
+            models=models_present(period_calls),
+            accounts=[
+                UsageAccountOption(value=a or UNKNOWN_ACCOUNT_KEY, label=account_label(a))
+                for a in accounts_present(period_calls)
+            ],
+            start_date=start,
+            end_date=end,
+            model_name=model,
+            account=account,
         )
-        
+
+    try:
+        return read()
     except Exception as e:
         logger.exception(f"Erreur lors du calcul des statistiques LLM (request_id: {request_id})")
         raise InternalServerException(
@@ -668,4 +729,3 @@ def get_usage_statistics(
             details={"error": str(e)},
             request_id=request_id
         )
-

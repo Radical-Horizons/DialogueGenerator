@@ -41,6 +41,7 @@ from services.unity_persisted_document_io import resolve_unity_dir
 from api.utils.pagination import PaginationParams, paginate_list
 from api.utils.unity_schema_validator import load_unity_schema, schema_exists
 from api.dependencies import (
+    is_guest,
     get_config_service,
     get_dialogue_index_service,
     get_dialogue_metadata_service,
@@ -352,7 +353,7 @@ def list_unity_dialogues(
             enriched_list.append(
                 item.model_copy(
                     update={
-                        "total_cost_eur": extra.total_cost_eur,
+                        "total_cost_eur": None if is_guest(current_user) else extra.total_cost_eur,
                         "last_modified_by": extra.last_modified_by,
                         "last_modified_by_username": extra.last_modified_by_username,
                     }

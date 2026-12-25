@@ -80,7 +80,7 @@ export function GddFichesPage() {
       list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
     }
     list.push({ id: 'nav.profiles', label: "Profils d'auteur", run: () => navigate(profilesHref()) })
-    list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
+    if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
     if (!isGuest) list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
     return list
   }, [canCreate, createNewScene, navigate, isGuest])
@@ -242,7 +242,7 @@ export function GddFichesPage() {
           categories={categories}
           currentKey={category?.key ?? categoryKey}
           stacked={stacked}
-          showSettings={!isGuest}
+          showAccountLinks={!isGuest}
         />
         {listQuery.isLoading && (
           <p style={{ margin: 0, padding: 20, fontSize: '13px', color: redesignText.secondary }}>Lecture des fiches…</p>

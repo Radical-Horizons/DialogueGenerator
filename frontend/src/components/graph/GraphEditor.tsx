@@ -450,7 +450,7 @@ export function GraphEditor({
               isOpen={showSchemaValidationPanel}
               {...schemaValidationPanelProps}
             />
-            {showCostBreakdown && activeDialogueFilename && (
+            {showCostBreakdown && !isGuest && activeDialogueFilename && (
               <DialogueCostModal
                 filename={activeDialogueFilename}
                 onClose={() => setShowCostBreakdown(false)}

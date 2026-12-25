@@ -18,6 +18,7 @@ from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
 from services.gdd_notion_sync_errors import (
     SYNC_RECOVERABLE_ERRORS,
     GddNotionSyncUserCancelled,
+    NotionTokenRefusedError,
 )
 from services.gdd_notion_sync_log import log_sync_event
 from services.gdd_notion_sync_mirror import (
@@ -432,7 +433,7 @@ class GddNotionSyncService:
                 success=False,
                 message="Synchronisation annulée.",
             )
-        except SYNC_RECOVERABLE_ERRORS as exc:
+        except (NotionTokenRefusedError, *SYNC_RECOVERABLE_ERRORS) as exc:
             msg = redact_notion_token_from_text(str(exc))
             result = GddNotionSyncResult(
                 success=False,

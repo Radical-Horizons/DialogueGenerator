@@ -109,9 +109,11 @@ export function SettingsSectionsColumn({ currentId, subtitles, stacked, isGuest 
         <Link to={profilesHref()} data-testid="settings-profiles-link" style={navLinkStyle}>
           Profils d'auteur
         </Link>
-        <Link to="/usage" style={navLinkStyle}>
-          Usage et coûts
-        </Link>
+        {!isGuest && (
+          <Link to="/usage" style={navLinkStyle}>
+            Usage et coûts
+          </Link>
+        )}
         <Link
           to={settingsHref()}
           aria-keyshortcuts="Control+,"
