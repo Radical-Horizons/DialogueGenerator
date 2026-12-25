@@ -117,42 +117,6 @@ async function tryLoadCanonicalDocuments(
   return { loaded: false, missingChoiceId }
 }
 
-const FLUSH_WAIT_MS = 5000
-
-/** Demande au formulaire monté de se vider dans le store et attend sa confirmation (5 s au plus). */
-async function waitForEditorFlush(): Promise<void> {
-  useGraphViewStore.getState().requestFlush()
-  // Laisser un tick au navigateur pour que NodeEditorPanel (useEffect flush) s’exécute avant l’abonnement Zustand.
-  await new Promise<void>((r) => {
-    window.setTimeout(r, 0)
-  })
-  try {
-    await new Promise<void>((resolve, reject) => {
-      let settled = false
-      const timeout = window.setTimeout(() => {
-        if (settled) return
-        settled = true
-        unsub()
-        reject(new Error('Flush timeout: éditeur non synchronisé'))
-      }, FLUSH_WAIT_MS)
-      const settleIfFlushed = (flushCompleted: boolean) => {
-        if (!flushCompleted || settled) return
-        settled = true
-        window.clearTimeout(timeout)
-        unsub()
-        resolve()
-      }
-      const unsub = useGraphViewStore.subscribe((state) => settleIfFlushed(state.flushCompleted))
-      // Le formulaire a pu confirmer pendant le tick ci-dessus, avant l'abonnement.
-      settleIfFlushed(useGraphViewStore.getState().flushCompleted)
-    })
-  } catch (flushErr) {
-    // ConnectionTargetSelect / edgeSlice mettent déjà à jour le store ; sans ce repli,
-    // l'enregistrement demandé peut ne rien persister si le panneau nœud ne confirme pas le flush.
-    console.warn('Flush éditeur incomplet, sauvegarde du graphe courant:', flushErr)
-  }
-}
-
 export interface UseDialogueLoaderReturn {
   isLoadingDialogue: boolean
   activeDialogueFilename: string | null
@@ -315,22 +279,14 @@ export function useDialogueLoader(
         })
       }
     }
-    // La page se décharge : un minuteur risquerait de ne jamais s'exécuter.
-    const handlePageHide = () => {
-      useGraphViewStore.getState().requestFlush()
-      persistWithKeepalive()
-    }
-    // Onglet masqué mais vivant : on laisse au panneau nœud un tick pour vider son formulaire.
     const handleVisibilityChange = () => {
-      if (document.visibilityState !== 'hidden') return
-      useGraphViewStore.getState().requestFlush()
-      window.setTimeout(persistWithKeepalive, 0)
+      if (document.visibilityState === 'hidden') persistWithKeepalive()
     }
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    window.addEventListener('pagehide', handlePageHide)
+    window.addEventListener('pagehide', persistWithKeepalive)
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
-      window.removeEventListener('pagehide', handlePageHide)
+      window.removeEventListener('pagehide', persistWithKeepalive)
     }
   }, [saveDialogue])
 
@@ -552,11 +508,6 @@ export function useDialogueLoader(
 
     try {
       setIsLoadingDialogue(true)
-      // Sans formulaire monté (scène sans inspecteur), personne ne confirmerait : on enregistre aussitôt.
-      if (useGraphViewStore.getState().flushListeners > 0) {
-        await waitForEditorFlush()
-      }
-      useGraphViewStore.getState().resetFlush()
       const saveResponse = await saveDialogue()
       notifySaveOutcome(saveResponse)
       const state = useGraphStore.getState()
@@ -579,7 +530,6 @@ export function useDialogueLoader(
       }
       eventsRef.current.onDialogueListChanged?.()
     } catch (err) {
-      useGraphViewStore.getState().resetFlush()
       const fieldErrorCount = useGraphStore.getState().documentFieldErrors.length
       if (fieldErrorCount === 0) {
         toast(`Erreur lors de la sauvegarde: ${getErrorMessage(err)}`, 'error')

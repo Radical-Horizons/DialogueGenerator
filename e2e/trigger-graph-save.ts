@@ -7,7 +7,7 @@ declare global {
 }
 
 /**
- * Déclenche la même action que la toolbar / Ctrl+S : `graphViewStore.requestSave()`.
+ * Enregistre le dialogue ouvert sans attendre l'autosave : `graphViewStore.requestSave()`.
  * Nécessite le front en mode dev (`window.__graphViewStoreE2E` défini dans graphViewStore).
  */
 export async function triggerGraphSave(page: Page): Promise<void> {

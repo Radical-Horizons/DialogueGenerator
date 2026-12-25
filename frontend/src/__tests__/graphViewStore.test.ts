@@ -1,7 +1,7 @@
 /**
  * Tests unitaires pour graphViewStore — contrôleur de vue du graphe.
  * Vérifie chaque commande : focus, fitView, edge-label-edit, context menu,
- * prompt viewer, AI generation, flush protocol, dialogue deleted.
+ * prompt viewer, AI generation, enregistrement demandé, dialogue deleted.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { readStoredSceneLens, SCENE_LENS_STORAGE_KEY, useGraphViewStore } from '../store/graphViewStore'
@@ -16,8 +16,6 @@ function reset() {
     contextMenuRequest: null,
     promptViewerNodeId: null,
     writeSlotRequest: null,
-    flushRequested: false,
-    flushCompleted: false,
     saveRequested: false,
     dialogueDeleted: null,
     visibilityEvalState: { flags: {}, reputation: {} },
@@ -115,51 +113,13 @@ describe('graphViewStore', () => {
     })
   })
 
-  describe('flush protocol', () => {
-    it('follows the sequence: requestFlush → confirmFlush → requestSave → clearSaveRequest', () => {
-      const s = () => useGraphViewStore.getState()
-
-      expect(s().flushRequested).toBe(false)
-      expect(s().flushCompleted).toBe(false)
-      expect(s().saveRequested).toBe(false)
-
-      s().requestFlush()
-      expect(s().flushRequested).toBe(true)
-      expect(s().flushCompleted).toBe(false)
-
-      s().confirmFlush()
-      expect(s().flushRequested).toBe(false)
-      expect(s().flushCompleted).toBe(true)
-
-      s().requestSave()
-      expect(s().saveRequested).toBe(true)
-
-      s().clearSaveRequest()
-      expect(s().saveRequested).toBe(false)
-    })
-
-    it('resetFlush clears all flush flags', () => {
-      const s = () => useGraphViewStore.getState()
-      s().requestFlush()
-      s().requestSave()
-      s().resetFlush()
-      expect(s().flushRequested).toBe(false)
-      expect(s().flushCompleted).toBe(false)
-      expect(s().saveRequested).toBe(false)
-    })
-
-    it('registerFlushListener compte les formulaires montés ; la désinscription est idempotente (20.9 lot C)', () => {
-      const s = () => useGraphViewStore.getState()
-      const before = s().flushListeners
-      const offA = s().registerFlushListener()
-      const offB = s().registerFlushListener()
-      expect(s().flushListeners).toBe(before + 2)
-      offA()
-      offA()
-      expect(s().flushListeners).toBe(before + 1)
-      offB()
-      expect(s().flushListeners).toBe(before)
-    })
+  it('requestSave / clearSaveRequest', () => {
+    const s = () => useGraphViewStore.getState()
+    expect(s().saveRequested).toBe(false)
+    s().requestSave()
+    expect(s().saveRequested).toBe(true)
+    s().clearSaveRequest()
+    expect(s().saveRequested).toBe(false)
   })
 
   describe('notifyDialogueDeleted / clearDialogueDeleted', () => {
