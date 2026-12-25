@@ -10,7 +10,7 @@
 <helmet>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
-<style>body{margin:0}.dc-q::placeholder{color:#8a8a95}.dc-q:focus{outline:none}.dc-f:focus-visible{outline:2px solid #8fb0ff;outline-offset:2px}</style>
+<style>body{margin:0}.dc-q::placeholder{color:#9696a1}.dc-q:focus{outline:none}.dc-f:focus-visible{outline:2px solid #8fb0ff;outline-offset:2px}</style>
 </helmet>
 <div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: #17171b; color: {{t.body}}; font-family: 'Instrument Sans', system-ui, sans-serif">
   <sc-if value="{{onGraph}}" hint-placeholder-val="{{true}}"><div style="position: absolute; inset: 0; isolation: isolate"><dc-import name="Graphe" hint-size="1440px,900px"></dc-import></div></sc-if>
@@ -154,7 +154,7 @@ class Component extends DCLogic {
     const p0 = props || this.props || {};
     this.t = {
       panel: '#1c1c22', raised: '#2a2a33', hair2: 'rgba(255,255,255,0.09)', hair: 'rgba(255,255,255,0.06)', chip: 'rgba(255,255,255,0.12)', ctrl: '#2e2e36',
-      strong: '#f2f2f5', body: '#dcdce4', dia: '#f0efe9', sec: '#9a9aa4', muted: '#8a8a95',
+      strong: '#f2f2f5', body: '#dcdce4', dia: '#f0efe9', sec: '#9a9aa4', muted: '#9696a1',
       accent: '#4f7fff', accText: '#8fb0ff', selBg: 'rgba(79,127,255,0.10)', mark: 'rgba(143,176,255,0.26)'
     };
     const asked = new URLSearchParams(window.location.search).get('etat');

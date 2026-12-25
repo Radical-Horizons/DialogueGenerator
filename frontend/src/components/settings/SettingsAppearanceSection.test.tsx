@@ -26,13 +26,14 @@ beforeEach(() => {
   useAppearanceStore.setState({
     appearance: { ...DEFAULT_APPEARANCE },
     systemDark: true,
+    systemHighContrast: false,
     systemReducedMotion: false,
     saveState: { status: 'idle' },
   })
 })
 
 afterEach(() => {
-  for (const name of ['data-theme', 'data-motion', 'data-density', 'data-ambiance']) root.removeAttribute(name)
+  for (const name of ['data-theme', 'data-contrast', 'data-motion', 'data-density', 'data-ambiance']) root.removeAttribute(name)
   root.removeAttribute('style')
 })
 
@@ -86,6 +87,28 @@ describe('SettingsAppearanceSection', () => {
     expect(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? '{}').ambiance).toBe('aucune')
     await vi.waitFor(() => expect(states.at(-1)?.status).toBe('saved'))
     expect(putUserSettingsNamespace).toHaveBeenCalledWith('interface', { appearance: { ...DEFAULT_APPEARANCE, ambiance: 'aucune' } })
+  })
+
+  it('Contraste (story 14.3, board `Reglages`) : rangée entre Thème et Ambiance, appliquée aussitôt, mention du système', async () => {
+    render(<SettingsAppearanceSection />)
+    const groups = screen.getAllByRole('radiogroup').map((g) => document.getElementById(g.getAttribute('aria-labelledby') ?? '')?.textContent)
+    expect(groups.slice(0, 3)).toEqual(['Thème', 'Contraste', 'Ambiance'])
+    const group = within(screen.getByRole('radiogroup', { name: 'Contraste' }))
+    expect(group.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Normal', 'Élevé', 'Suivre le système'])
+    expect(screen.getByText('Élevé : textes et bords plus marqués.')).toBeInTheDocument()
+    expect(group.getByRole('radio', { name: 'Suivre le système' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('appearance-contrast-hint')).toHaveTextContent('NORMAL EN CE MOMENT')
+    act(() => useAppearanceStore.setState({ systemHighContrast: true }))
+    expect(screen.getByTestId('appearance-contrast-hint')).toHaveTextContent('ÉLEVÉ EN CE MOMENT')
+
+    fireEvent.click(group.getByRole('radio', { name: 'Élevé' }))
+
+    expect(root.getAttribute('data-contrast')).toBe('eleve')
+    expect(screen.queryByTestId('appearance-contrast-hint')).toBeNull()
+    expect(JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? '{}').contrast).toBe('eleve')
+    await vi.waitFor(() =>
+      expect(putUserSettingsNamespace).toHaveBeenCalledWith('interface', { appearance: { ...DEFAULT_APPEARANCE, contrast: 'eleve' } }),
+    )
   })
 
   it('PUT en échec : le réglage reste, « NON ENREGISTRÉ »', async () => {

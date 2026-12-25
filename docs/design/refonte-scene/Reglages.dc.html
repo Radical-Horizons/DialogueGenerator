@@ -91,6 +91,21 @@
         </div>
       </section>
 
+      <section aria-labelledby="lbl-contrast" style="flex: none; display: grid; grid-template-columns: 240px minmax(0, 1fr); column-gap: 20px; align-items: center; padding: 14px 0; border-top: 1px solid {{t.hair}}">
+        <div style="display: flex; flex-direction: column; gap: 5px">
+          <span id="lbl-contrast" style="font-size: 14px; font-weight: 500; color: {{t.strong}}">Contraste</span>
+          <span style="font-size: 12.5px; line-height: 1.5; color: {{t.sec}}">Élevé : textes et bords plus marqués.</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 14px">
+          <div role="radiogroup" aria-labelledby="lbl-contrast" style="display: flex; border: 1px solid {{t.ctrl}}; border-radius: 6px; overflow: hidden">
+            <sc-for list="{{contrasts}}" as="c" hint-placeholder-count="3">
+              <button type="button" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}" style="height: 30px; padding: 0 14px; border: none; border-left: {{c.sep}}; background: {{c.bg}}; color: {{c.color}}; font-family: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer">{{c.label}}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{contrastSystem}}" hint-placeholder-val="{{true}}"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: {{t.label}}">{{contrastHint}}</span></sc-if>
+        </div>
+      </section>
+
       <section aria-labelledby="lbl-amb" style="flex: none; display: grid; grid-template-columns: 240px minmax(0, 1fr); column-gap: 20px; padding: 14px 0; border-top: 1px solid {{t.hair}}">
         <div style="display: flex; flex-direction: column; gap: 5px">
           <span id="lbl-amb" style="font-size: 14px; font-weight: 500; color: {{t.strong}}">Ambiance</span>
@@ -289,16 +304,16 @@
   </footer>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"section":{"editor":"enum","options":["apparence","sauvegardes"],"default":"apparence"},"etat":{"editor":"enum","options":["repos","cours","recuperer","recuperee","echec","nonreglee","retard","vide","illisible"],"default":"repos"},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"section":{"editor":"enum","options":["apparence","sauvegardes"],"default":"apparence"},"etat":{"editor":"enum","options":["repos","cours","recuperer","recuperee","echec","nonreglee","retard","vide","illisible"],"default":"repos"},"contraste":{"editor":"enum","options":["normal","eleve","systeme"],"default":"systeme"},"theme":{"editor":"enum","options":["nuit","papier","systeme"],"default":"nuit"},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { theme: 'nuit', fs: 19, measure: 72, density: 'confort', motion: 'systeme', niveau: 'pleine', open: null, done: {}, saving: false, saved: '11:24', avg: 0.4 };
+    this.state = { theme: props.theme || 'nuit', contrast: props.contraste || 'systeme', fs: 19, measure: 72, density: 'confort', motion: 'systeme', niveau: 'pleine', open: null, done: {}, saving: false, saved: '11:24', avg: 0.4 };
     this.T = {
       nuit: {
         app: '#17171b', input: '#1c1c22', raised: '#2a2a33', hair: 'rgba(255,255,255,0.06)', hair2: 'rgba(255,255,255,0.09)',
         chip: 'rgba(255,255,255,0.12)', chip2: 'rgba(255,255,255,0.22)', strong: '#f2f2f5', body: '#dcdce4', row: '#d5d5dd',
-        dia: '#f0efe9', sec: '#9a9aa4', muted: '#8a8a95', label: '#84848f', accent: '#4f7fff', accText: '#8fb0ff',
+        dia: '#f0efe9', sec: '#9a9aa4', muted: '#9696a1', label: '#92929d', accent: '#4f7fff', accText: '#8fb0ff',
         selBg: 'rgba(79,127,255,0.08)', fill: '#3d6ae8', ok: '#27ae60', pend: '#f5a623', err: '#ff6b6b', pendBg: 'rgba(245,166,35,0.07)', ctrl: '#2e2e36', spk: '#5fb8ac'
       },
       papier: {
@@ -307,6 +322,19 @@ class Component extends DCLogic {
         dia: '#1f1c18', sec: '#5c574d', muted: '#625d53', label: '#6b665b', accent: '#2f5bd3', accText: '#2a52c0',
         selBg: 'rgba(47,91,211,0.08)', fill: '#2f5bd3', ok: '#1d7a44', pend: '#9a5b06', err: '#b83232', pendBg: 'rgba(154,91,6,0.08)', ctrl: '#d6d0c3', spk: '#1f7a72'
       }
+    };
+    /** Contraste élevé (story 14.3) : textes à 7:1 au moins, bords à 4,5:1 au moins. */
+    this.H = {
+      nuit: Object.assign({}, this.T.nuit, {
+        hair: 'rgba(255,255,255,0.20)', hair2: '#9a9aa8', chip: '#9a9aa8', chip2: '#9a9aa8', strong: '#ffffff', body: '#ececf2', row: '#ececf2',
+        dia: '#fbfaf5', sec: '#cacad4', muted: '#c4c4cf', label: '#bebeca', accent: '#8fb0ff', accText: '#b9cfff',
+        ok: '#6fdc9a', pend: '#ffc45c', err: '#ffb0b0', ctrl: '#9a9aa8', spk: '#7fd6ca'
+      }),
+      papier: Object.assign({}, this.T.papier, {
+        hair: 'rgba(28,25,20,0.30)', hair2: '#69645a', chip: '#69645a', chip2: '#69645a', strong: '#000000', body: '#1b1916', row: '#1b1916',
+        dia: '#0f0d0b', sec: '#3a362f', muted: '#403c34', label: '#46423a', accent: '#1f3f9a', accText: '#1b3a8f',
+        ok: '#0f4f2a', pend: '#643a02', err: '#861c1c', ctrl: '#69645a', spk: '#12534d'
+      })
     };
   }
 
@@ -323,6 +351,7 @@ class Component extends DCLogic {
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
     this.mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     this.dq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    this.cq = window.matchMedia ? window.matchMedia('(prefers-contrast: more)') : null;
   }
 
   componentWillUnmount() {
@@ -386,7 +415,9 @@ class Component extends DCLogic {
     const sysDark = this.dq ? this.dq.matches : true;
     const sysReduce = this.mq ? this.mq.matches : false;
     const eff = this.state.theme === 'systeme' ? (sysDark ? 'nuit' : 'papier') : this.state.theme;
-    const t = this.T[eff];
+    const sysContrast = this.cq ? this.cq.matches : false;
+    const high = this.state.contrast === 'eleve' || (this.state.contrast === 'systeme' && sysContrast);
+    const t = (high ? this.H : this.T)[eff];
     const N = this.T.nuit;
     const P = this.T.papier;
     const seg = (on, i) => ({
@@ -427,6 +458,10 @@ class Component extends DCLogic {
     const densities = [['confort', 'Confortable'], ['compact', 'Compacte']].map((d, i) => {
       const on = this.state.density === d[0];
       return Object.assign({ label: d[1], on: on, pick: () => this.change({ density: d[0] }) }, seg(on, i));
+    });
+    const contrasts = [['normal', 'Normal'], ['eleve', 'Élevé'], ['systeme', 'Suivre le système']].map((d, i) => {
+      const on = this.state.contrast === d[0];
+      return Object.assign({ label: d[1], on: on, pick: () => this.change({ contrast: d[0] }) }, seg(on, i));
     });
     const motions = [['systeme', 'Suivre le système'], ['toujours', 'Toujours réduire']].map((d, i) => {
       const on = this.state.motion === d[0];
@@ -477,6 +512,9 @@ class Component extends DCLogic {
       measures: measures,
       densities: densities,
       motions: motions,
+      contrasts: contrasts,
+      contrastSystem: this.state.contrast === 'systeme',
+      contrastHint: (sysContrast ? 'ÉLEVÉ' : 'NORMAL') + ' EN CE MOMENT',
       levels: levels,
       fs: fs,
       fsText: fs + ' PX',

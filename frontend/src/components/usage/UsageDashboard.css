@@ -147,9 +147,16 @@ select.usage__control {
   transition: opacity var(--dg-motion-fast, 100ms) ease-out;
 }
 
-/* Les chiffres d'avant restent lisibles pendant la lecture des nouveaux, sans passer pour eux. */
+/*
+ * Les chiffres d'avant restent lisibles pendant la lecture des nouveaux, sans passer pour eux.
+ * Étiquettes et marques d'issue y prennent le gris secondaire : atténuées, elles passeraient sous 4,5:1.
+ */
 .usage__results[aria-busy="true"] {
-  opacity: 0.55;
+  opacity: var(--dg-dim-stale);
+  --dg-text-label: var(--dg-text-secondary);
+  --dg-state-ok: var(--dg-text-secondary);
+  --dg-state-pending: var(--dg-text-secondary);
+  --dg-state-error: var(--dg-text-secondary);
 }
 
 .usage__empty {

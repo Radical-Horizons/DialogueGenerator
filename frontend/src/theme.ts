@@ -86,6 +86,10 @@ export const theme = {
         background: ui.buttonPrimaryHoverBackground,
       },
     },
+    danger: {
+      background: ui.buttonDangerBackground,
+      color: ui.buttonDangerColor,
+    },
     secondary: {
       background: 'transparent',
       color: ui.buttonSecondaryColor,

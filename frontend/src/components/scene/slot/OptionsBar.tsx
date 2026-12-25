@@ -24,6 +24,7 @@ import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import {
   redesignAccent,
   redesignControl,
+  redesignDim,
   redesignGenerated,
   redesignHairline,
   redesignRadius,
@@ -287,7 +288,7 @@ export function OptionsActions({
           }
         >
           Garder
-          {!card && !tall && <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: 0.85 }}>↵</span>}
+          {!card && !tall && <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: redesignDim.onFill }}>↵</span>}
         </button>
         <button
           type="button"

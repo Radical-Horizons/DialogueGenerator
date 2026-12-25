@@ -1,6 +1,6 @@
 /**
  * Réglages › Apparence (story 20.16, board `Reglages` ; bloc Ambiance de la story 20.20, board
- * `Ambiance`, `reglage`) : thème, ambiance, taille des répliques, mesure de lecture, densité, mouvement réduit, et un
+ * `Ambiance`, `reglage`) : thème, contraste, ambiance, taille des répliques, mesure de lecture, densité, mouvement réduit, et un
  * aperçu réel (il lit les mêmes variables que le Script). Chaque choix s'applique aussitôt et
  * s'enregistre seul (`appearanceStore`) ; ouvert à l'invité, pour qui il reste sur ce poste.
  */
@@ -21,8 +21,10 @@ import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   MEASURES,
+  systemContrastHint,
   systemThemeHint,
   type AppearanceAmbiance,
+  type AppearanceContrast,
   type AppearanceDensity,
   type AppearanceMotion,
   type AppearanceTheme,
@@ -236,6 +238,12 @@ const THEMES: readonly { value: AppearanceTheme; label: string; a: Palette; b: P
   { value: 'nuit', label: 'Nuit', a: NUIT, b: NUIT },
   { value: 'papier', label: 'Papier', a: PAPIER, b: PAPIER },
   { value: 'systeme', label: 'Suivre le système', a: NUIT, b: PAPIER },
+]
+
+const CONTRASTS: readonly { value: AppearanceContrast; label: string }[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'eleve', label: 'Élevé' },
+  { value: 'systeme', label: 'Suivre le système' },
 ]
 
 /** Textes du board `Ambiance` (`reglage`), tels quels. */
@@ -496,6 +504,7 @@ export function SettingsAppearanceSection({
 }) {
   const appearance = useAppearanceStore((s) => s.appearance)
   const systemDark = useAppearanceStore((s) => s.systemDark)
+  const systemHighContrast = useAppearanceStore((s) => s.systemHighContrast)
   const systemReducedMotion = useAppearanceStore((s) => s.systemReducedMotion)
   const saveState = useAppearanceStore((s) => s.saveState)
   const update = useAppearanceStore((s) => s.update)
@@ -578,6 +587,29 @@ export function SettingsAppearanceSection({
               </button>
             )
           })}
+        </div>
+      </Row>
+
+      <Row
+        labelId="appearance-contrast"
+        label="Contraste"
+        compact={compact}
+        hint={<span style={hintStyle}>Élevé : textes et bords plus marqués.</span>}
+        style={{ padding: '14px 0', borderTop: settingsHairline, gridTemplateColumns: compact ? 'minmax(0, 1fr)' : '240px minmax(0, 1fr)' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <Segmented
+            labelledBy="appearance-contrast"
+            testId="appearance-contrast"
+            value={appearance.contrast}
+            options={CONTRASTS}
+            onPick={(contrast) => update({ contrast })}
+          />
+          {appearance.contrast === 'systeme' && (
+            <span data-testid="appearance-contrast-hint" style={{ ...mono(10, '0.06em'), color: redesignText.label }}>
+              {systemContrastHint(systemHighContrast)}
+            </span>
+          )}
         </div>
       </Row>
 

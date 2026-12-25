@@ -12,17 +12,19 @@ import {
   loadLocalAppearance,
   measurePx,
   parseAppearance,
+  resolveContrast,
   resolveTheme,
   saveLocalAppearance,
   scrollBehavior,
   stepFontSize,
+  systemContrastHint,
   systemThemeHint,
 } from './appearance'
 
 afterEach(() => {
   localStorage.clear()
   const root = document.documentElement
-  for (const name of ['data-theme', 'data-motion', 'data-density', 'data-ambiance']) root.removeAttribute(name)
+  for (const name of ['data-theme', 'data-contrast', 'data-motion', 'data-density', 'data-ambiance']) root.removeAttribute(name)
   root.removeAttribute('style')
   vi.restoreAllMocks()
 })
@@ -30,10 +32,11 @@ afterEach(() => {
 describe('parseAppearance', () => {
   it('valeur invalide : défaut champ par champ (Nuit, 19 px, 72 car., Confortable, Suivre le système)', () => {
     expect(
-      parseAppearance({ theme: 'rose', fontSize: 99, measure: 70, density: 'serré', motion: 'jamais', ambiance: 'forte' }),
+      parseAppearance({ theme: 'rose', fontSize: 99, measure: 70, density: 'serré', motion: 'jamais', ambiance: 'forte', contrast: 'max' }),
     ).toEqual(DEFAULT_APPEARANCE)
     expect(DEFAULT_APPEARANCE).toEqual({
       theme: 'nuit',
+      contrast: 'systeme',
       fontSize: 19,
       measure: 72,
       density: 'confort',
@@ -46,6 +49,18 @@ describe('parseAppearance', () => {
     expect(parseAppearance({ theme: 'papier' }).ambiance).toBe('pleine')
     expect(parseAppearance({ ambiance: 'reduite' }).ambiance).toBe('reduite')
     expect(parseAppearance({ ambiance: 'aucune' }).ambiance).toBe('aucune')
+  })
+
+  it('contraste (story 14.3) : absent ou inconnu, « Suivre le système », autres réglages intacts', () => {
+    expect(parseAppearance({ theme: 'papier', measure: 80 })).toEqual({
+      ...DEFAULT_APPEARANCE,
+      theme: 'papier',
+      measure: 80,
+      contrast: 'systeme',
+    })
+    expect(parseAppearance({ contrast: 'fort', density: 'compact' })).toEqual({ ...DEFAULT_APPEARANCE, density: 'compact' })
+    expect(parseAppearance({ contrast: 'eleve' }).contrast).toBe('eleve')
+    expect(parseAppearance({ contrast: 'normal' }).contrast).toBe('normal')
   })
 
   it('garde les champs valides à côté des invalides', () => {
@@ -95,7 +110,16 @@ describe('taille, mesure, thème', () => {
     expect(resolveTheme('papier', true)).toBe('papier')
   })
 
+  it('contraste : seul « Suivre le système » suit la préférence', () => {
+    expect(resolveContrast('systeme', true)).toBe('eleve')
+    expect(resolveContrast('systeme', false)).toBe('normal')
+    expect(resolveContrast('normal', true)).toBe('normal')
+    expect(resolveContrast('eleve', false)).toBe('eleve')
+  })
+
   it('résumés mono', () => {
+    expect(systemContrastHint(true)).toBe('ÉLEVÉ EN CE MOMENT')
+    expect(systemContrastHint(false)).toBe('NORMAL EN CE MOMENT')
     expect(appearanceSummary(DEFAULT_APPEARANCE, 'nuit')).toBe('NUIT · AMBIANCE PLEINE')
     expect(appearanceSummary({ ...DEFAULT_APPEARANCE, ambiance: 'reduite' }, 'papier')).toBe('PAPIER · AMBIANCE RÉDUITE')
     expect(systemThemeHint(false)).toBe('PAPIER EN CE MOMENT')
@@ -109,12 +133,13 @@ describe('application sur <html>', () => {
     applyAppearanceAttributes(
       root,
       appearanceAttributes(
-        { theme: 'papier', fontSize: 21, measure: 80, density: 'compact', motion: 'reduire', ambiance: 'aucune' },
-        true,
+        { theme: 'papier', contrast: 'systeme', fontSize: 21, measure: 80, density: 'compact', motion: 'reduire', ambiance: 'aucune' },
+        { dark: true, highContrast: true },
       ),
     )
     expect(root.getAttribute('data-ambiance')).toBe('aucune')
     expect(root.getAttribute('data-theme')).toBe('papier')
+    expect(root.getAttribute('data-contrast')).toBe('eleve')
     expect(root.getAttribute('data-motion')).toBe('reduce')
     expect(root.getAttribute('data-density')).toBe('compact')
     expect(root.style.getPropertyValue('--dg-reading-size')).toBe('21px')

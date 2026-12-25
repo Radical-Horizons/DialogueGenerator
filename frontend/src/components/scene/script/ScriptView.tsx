@@ -21,7 +21,7 @@ import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { useVisibleReviewNotes } from '../../../store/sceneReviewStore'
 import { REVIEW_MARGIN_GAP, REVIEW_MARGIN_WIDTH } from './ScriptReviewNote'
 import { normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
-import { redesignAccent, redesignText } from '../../../theme/redesignTokens'
+import { redesignAccent, redesignDim, redesignText } from '../../../theme/redesignTokens'
 import { ThreadLotEntry } from '../lot/ThreadLotEntry'
 import { useLotSlotMark, useOpenSceneLot } from '../lot/useSceneLot'
 import { LOT_LABELS, lotReviewQueue, nodeStatusMap } from '../../../utils/sceneLotModel'
@@ -78,9 +78,6 @@ export interface ScriptViewProps {
   /** Mode Focus (story 20.16) : fil masqué, blocs hors focus à 0,5. */
   focusActive?: boolean
 }
-
-/** Opacité d'un bloc hors focus (board `Main`). */
-export const FOCUS_DIMMED_OPACITY = 0.5
 
 const scrollerStyle: CSSProperties = {
   flex: 1,
@@ -502,7 +499,7 @@ function ScriptReadingView({
                   scrollMarginTop: 34,
                   ...(withMargin && marginInset),
                   ...(focusActive && {
-                    opacity: focusBlock === FOCUS_SLOT_BLOCK ? 1 : FOCUS_DIMMED_OPACITY,
+                    opacity: focusBlock === FOCUS_SLOT_BLOCK ? 1 : redesignDim.focusBlock,
                     transition: 'opacity var(--dg-motion-base, 160ms) ease-out',
                   }),
                 }}

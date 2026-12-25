@@ -37,6 +37,7 @@ import { SCENE_BINDER_COLLAPSED_STORAGE_KEY } from '../../../hooks/useSceneBinde
 import { useSceneFocusStore } from './useSceneFocus'
 import { SCENE_RESUME_STORAGE_KEY, readSceneResume } from '../../../utils/sceneResume'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
+import { redesignDim } from '../../../theme/redesignTokens'
 
 vi.mock('../../../api/unityDialogues', () => ({ listUnityDialogues: vi.fn(), deleteUnityDialogue: vi.fn() }))
 vi.mock('../../../api/batchValidation', () => ({
@@ -1040,7 +1041,7 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     expect(screen.queryByRole('link', { name: 'Toutes les scènes' })).toBeNull()
   })
 
-  it('CTRL+\\ à 1440 (story 20.16) : classeur et fiche masqués, en-tête à 0,4, barre réduite ; de nouveau → tout revient ; aussi depuis un champ', async () => {
+  it('CTRL+\\ à 1440 (story 20.16) : classeur et fiche masqués, en-tête atténué, barre réduite ; de nouveau → tout revient ; aussi depuis un champ', async () => {
     viewport = mockViewportWidth(1440)
     useGraphStore.setState({ lastSavedAt: Date.now() })
     renderShell('/scene?scene=forgeron&vue=graphe')
@@ -1051,7 +1052,7 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     expect(screen.queryByTestId('scene-binder')).toBeNull()
     expect(screen.queryByTestId('scene-binder-rail')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Fiche de scène' })).toBeNull()
-    expect(screen.getByTestId('scene-header')).toHaveStyle({ opacity: '0.4' })
+    expect(screen.getByTestId('scene-header').style.opacity).toBe(redesignDim.focusHeader)
     expect(screen.getByTestId('scene-focus-status')).toHaveTextContent('FOCUS · ÉCHAP POUR SORTIR')
     expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
     expect(screen.getByTestId('scene-word-count')).toBeInTheDocument()

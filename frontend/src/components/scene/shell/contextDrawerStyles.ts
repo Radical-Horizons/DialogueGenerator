@@ -72,7 +72,7 @@ export function drawerSelectStyle(height: number, mono: boolean): CSSProperties 
     boxSizing: 'border-box',
     padding: '0 9px',
     borderRadius: redesignRadius.control,
-    border: `1px solid ${redesignControl.border}`,
+    border: `1px solid ${redesignControl.inputBorder}`,
     background: redesignSurface.panel,
     color: redesignText.strong,
     fontFamily: mono ? redesignFont.mono : redesignFont.sans,

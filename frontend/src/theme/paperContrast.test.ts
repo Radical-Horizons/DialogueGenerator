@@ -5,51 +5,19 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { STROKE_MIN, TEXT_MIN, contrast as contrastOn, dimmedBlocks, faded, parseColor } from './contrast'
 import { DENSITY_RULES, tokenVarName } from './publishTokens'
 import { THEMED_FAMILIES, nightTokens, paperTokens } from './tokenValues'
 
-type Rgba = [number, number, number, number]
-
-function parseColor(value: string): Rgba {
-  const hex = value.match(/^#([0-9a-f]{6})([0-9a-f]{2})?$/i)
-  if (hex) {
-    const n = parseInt(hex[1], 16)
-    const a = hex[2] ? parseInt(hex[2], 16) / 255 : 1
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, a]
-  }
-  const rgba = value.match(/^rgba?\(([^)]+)\)$/)
-  if (rgba) {
-    const [r, g, b, a = '1'] = rgba[1].split(',').map((part) => part.trim())
-    return [Number(r), Number(g), Number(b), Number(a)]
-  }
-  throw new Error(`couleur illisible : ${value}`)
-}
-
-/** Couleur translucide posée sur un fond opaque. */
-function over(top: string, under: string): [number, number, number] {
-  const [r, g, b, a] = parseColor(top)
-  const [br, bg, bb] = parseColor(under)
-  return [r * a + br * (1 - a), g * a + bg * (1 - a), b * a + bb * (1 - a)]
-}
-
-function luminance([r, g, b]: [number, number, number]): number {
-  const channel = (c: number) => {
-    const s = c / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-  }
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-}
-
-export function contrast(foreground: string, background: string, base: string = paperTokens.surface.base): number {
-  const bg = over(background, base)
-  const fg = over(foreground, `rgb(${bg.join(',')})`)
-  const [l1, l2] = [luminance(fg), luminance(bg)].sort((a, b) => b - a)
-  return (l1 + 0.05) / (l2 + 0.05)
-}
-
 const P = paperTokens
-const TEXT = 4.5
-const STROKE = 3
+const TEXT = TEXT_MIN
+const STROKE = STROKE_MIN
+const contrast = (foreground: string, background: string, base: string = P.surface.base) =>
+  contrastOn(foreground, background, base)
+/** Pic du lavis de la zone de lecture (`ambianceWashes`, 0,09 × 0,75). */
+const MAIN_WASHES = Object.entries(P.ambiance)
+  .filter(([key]) => key.endsWith('Wash'))
+  .map(([, rgb]) => `rgba(${rgb}, 0.0675)`)
 
 describe('Papier — paires du README § 10', () => {
   it.each([
@@ -159,8 +127,7 @@ describe('Lavis du bandeau : libellés en `text.secondary` (story 20.20)', () =>
     { name: 'Papier', tokens: paperTokens, peak: 0.12 },
   ] as const
 
-  // `text.label` et `text.muted` y tombent sous 4,5:1 (Nuit ≈ 3,8 et 4,1 à 0,16 ; Papier 4,32 à
-  // 0,12) : tant que le lavis est posé, la fiche les rend en `text.secondary`.
+  // `text.label` et `text.muted` peuvent y tomber sous 4,5:1 (Papier 4,32 à 0,12) : tant que le lavis est posé, la fiche les rend en `text.secondary`.
   it.each(themes)('$name : text.secondary ≥ 4,5:1 sur le pic du lavis, pour les 8 teintes', ({ tokens, peak }) => {
     for (const tint of TINTS) {
       const wash = `rgba(${tokens.ambiance[`${tint}Wash`]}, ${peak})`
@@ -211,7 +178,7 @@ describe('Papier — paires employées par l’interface', () => {
   })
 
   // Comme au README : sur le relief et la sélection, validé et à valider tombent sous 4,5:1 ;
-  // ils n'y portent jamais seuls un état (libellé mono en texte fort ou corps à côté).
+  // l'issue « RÉUSSITE » d'un en-tête de carte y prend `state.okOnHeader`.
   it('états validé / à valider / erreur ≥ 4,5:1 sur fond et carte', () => {
     for (const color of [P.state.ok, P.state.pending, P.state.error]) {
       for (const background of [P.surface.base, P.surface.panel]) {
@@ -320,6 +287,17 @@ describe('Papier — paires employées par l’interface', () => {
       }
       for (const background of [P.surface.canvas, P.surface.nodeHeader]) {
         expect(contrast(color, background), `${color} / ${background}`).toBeGreaterThanOrEqual(STROKE)
+      }
+    }
+  })
+
+  it('atténuations hors mode Focus : visibles, chaque texte couvert ≥ 4,5:1', () => {
+    for (const { name, opacity, texts, backgrounds } of dimmedBlocks(P, MAIN_WASHES)) {
+      expect(Number(opacity), name).toBeLessThan(0.95)
+      for (const color of texts) {
+        for (const background of backgrounds) {
+          expect(contrast(faded(color, opacity), background), `${name} : ${color} / ${background}`).toBeGreaterThanOrEqual(TEXT)
+        }
       }
     }
   })

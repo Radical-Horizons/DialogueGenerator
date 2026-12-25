@@ -8,3 +8,9 @@ export const OUTCOME_TEXT_COLORS: Record<TestOutcomeHandle, string> = {
   success: redesignState.ok,
   'critical-success': redesignState.criticalSuccess,
 }
+
+/** Les mêmes, sur l'en-tête relevé d'une carte. */
+export const HEADER_OUTCOME_COLORS: Record<TestOutcomeHandle, string> = {
+  ...OUTCOME_TEXT_COLORS,
+  success: redesignState.okOnHeader,
+}

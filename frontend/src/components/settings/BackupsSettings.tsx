@@ -375,7 +375,7 @@ function ArchivedScenes({ archiveId, panelId, stacked }: { archiveId: string; pa
             boxSizing: 'border-box',
             padding: '0 12px',
             borderRadius: redesignRadius.control,
-            border: `1px solid ${redesignControl.border}`,
+            border: `1px solid ${redesignControl.inputBorder}`,
             background: redesignSurface.base,
             color: redesignText.body,
             fontFamily: 'inherit',

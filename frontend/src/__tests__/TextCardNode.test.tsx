@@ -22,7 +22,7 @@ import { TextCardAmbianceProvider } from '../components/graph/nodes/textCardAmbi
 import { useAppearanceStore } from '../store/appearanceStore'
 import { useGddImageStore } from '../store/gddImageStore'
 import { DEFAULT_APPEARANCE, type AppearanceAmbiance } from '../utils/appearance'
-import { redesignSpeaker } from '../theme/redesignTokens'
+import { redesignSpeaker, redesignState } from '../theme/redesignTokens'
 
 vi.mock('../api/costs', () => ({
   getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
@@ -397,6 +397,8 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       expect(labels().map((el) => el.textContent)).toEqual(['ÉCHEC', 'RÉUSSITE'])
       const resting = labels().map((el) => el.style.color)
       expect(new Set(resting).size).toBe(2)
+      // L'en-tête est relevé : la teinte ordinaire de « RÉUSSITE » y tomberait à 4,3:1 en Papier.
+      expect(resting[1]).toBe(redesignState.okOnHeader)
       view.unmount()
       renderCard(true, data)
       expect(new Set(labels().map((el) => el.style.color)).size).toBe(1)

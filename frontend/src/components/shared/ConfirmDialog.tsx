@@ -53,7 +53,7 @@ export function ConfirmDialog({
   // La confirmation est l'unique bouton plein du dialogue ; seule une action destructive
   // change sa teinte.
   const isDanger = variant === 'danger'
-  const confirmBg = isDanger ? theme.state.error.border : theme.button.primary.background
+  const confirmBg = isDanger ? theme.button.danger.background : theme.button.primary.background
 
   const buttonBase: React.CSSProperties = {
     height: 32,
@@ -174,7 +174,7 @@ export function ConfirmDialog({
                 ...buttonBase,
                 border: `1px solid ${confirmBg}`,
                 backgroundColor: confirmBg,
-                color: theme.button.primary.color,
+                color: isDanger ? theme.button.danger.color : theme.button.primary.color,
                 fontWeight: 600,
               }}
             >
