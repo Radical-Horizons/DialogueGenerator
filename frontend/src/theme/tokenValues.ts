@@ -258,21 +258,6 @@ export const nightTokens = {
   },
 
   /**
-   * Palette catégorielle du graphe historique : pastille du locuteur, anneau d'un choix à effets.
-   * Volontairement hors des états — un locuteur en rouge ne se lit pas comme une erreur.
-   */
-  category: {
-    violet: '#9013FE',
-    amber: '#F5A623',
-    red: '#E74C3C',
-    green: '#27AE60',
-    teal: '#16A085',
-    purple: '#8E44AD',
-    orange: '#D35400',
-    effects: '#9B59B6',
-  },
-
-  /**
    * Couleur des ombres portées (menus, popovers, modales, tiroirs) : la clé dit l'opacité Nuit,
    * Papier suit la même échelle en encre chaude, plus légère.
    */
@@ -439,7 +424,6 @@ export const THEMED_FAMILIES = [
   'text',
   'graphEdge',
   'outcome',
-  'category',
   'shadow',
   'backdrop',
   'ui',
@@ -597,16 +581,6 @@ export const paperTokens = {
     failure: '#b83232',
     success: '#1d7a44',
     criticalSuccess: '#1f5fbf',
-  },
-  category: {
-    violet: '#6a1fb8',
-    amber: '#9a5b06',
-    red: '#b83232',
-    green: '#1d7a44',
-    teal: '#0f6e5f',
-    purple: '#6e3485',
-    orange: '#a6420a',
-    effects: '#7a3f96',
   },
   shadow: {
     a10: 'rgba(28, 25, 20, 0.04)',

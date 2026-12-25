@@ -307,14 +307,6 @@ describe('Papier — paires employées par l’interface', () => {
     }
   })
 
-  it('pastilles de locuteur et anneau d’effets du graphe historique ≥ 3:1', () => {
-    for (const color of Object.values(P.category)) {
-      for (const background of [P.surface.node, P.surface.nodeHeader]) {
-        expect(contrast(color, background), `${color} / ${background}`).toBeGreaterThanOrEqual(STROKE)
-      }
-    }
-  })
-
   it('ports de carte et anneau de sélection ≥ 3:1 sur le canvas', () => {
     for (const stroke of [P.graphEdge.port, P.graphEdge.portOpen, P.nodeBorder.selectedRing]) {
       expect(contrast(stroke, P.surface.canvas), stroke).toBeGreaterThanOrEqual(STROKE)

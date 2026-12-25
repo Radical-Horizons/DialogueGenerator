@@ -10,7 +10,7 @@ import type { DocumentFieldError } from '../../utils/documentValidationFieldErro
 import type { SceneSheet } from '../../utils/sceneSheet'
 import type { JournalEntry } from '../../utils/graphJournal'
 import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
-import type { TextCardLayoutDirection } from '../../utils/textCardLayout'
+import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../../utils/textCardLayout'
 import type { SceneVersionContent } from '../../types/sceneVersions'
 
 /** Story 20.28 : journal local différent du serveur, proposé à la reprise. */
@@ -78,7 +78,6 @@ export interface GraphFilters {
   allowedSpeakers?: string[]
 }
 
-export type GraphLayoutSpacingMode = 'compact' | 'normal' | 'large'
 
 export interface GraphMetadata {
   title: string
@@ -341,15 +340,8 @@ export interface GraphState {
     skipMarkDirty?: boolean,
     pushUndoSnapshot?: boolean
   ) => void
-  /**
-   * Pose plusieurs positions en une écriture, sans reprojeter le document ni marquer modifié :
-   * réservé au prototype de cartes sans nœuds de test (Story 20.2).
-   */
+  /** Pose plusieurs positions en une écriture, sans reprojeter le document ni marquer modifié. */
   moveNodes: (positions: Record<string, { x: number; y: number }>) => void
-  updateNodeDimensions: (
-    nodeId: string,
-    dimensions: { width: number; height: number }
-  ) => void
   /** Batch dimension updates in one set() to avoid cascade re-renders (StoreUpdater loop). */
   updateNodeDimensionsBatch: (
     updates: Record<string, { width: number; height: number }>

@@ -20,11 +20,11 @@ import {
 import {
   childNodeTopLeftX,
   childNodeTopLeftY,
+  dialogueNodeHeight,
   GRAPH_DIALOGUE_NODE_WIDTH,
   GRAPH_TEST_NODE_COLUMN_STEP,
   GRAPH_TEST_NODE_WIDTH,
 } from './graphNodeLayout'
-import { getLayoutNodeHeight } from './dagreLayout'
 import { pickTestConnectionField } from './graphConnectionFields'
 
 /**
@@ -175,7 +175,7 @@ export function repositionTestNodesUnderDialogue(
   }
 
   const siblingCount = testedIndices.length
-  const parentHeight = getLayoutNodeHeight(dialogueNode)
+  const parentHeight = dialogueNodeHeight(dialogueNode)
 
   testedIndices.forEach((choiceIndex, rank) => {
     const testBarId = `test-node-${dialogueNode.id}-choice-${choiceIndex}`
@@ -262,7 +262,7 @@ export function syncTestNodeFromChoice(
     }),
     y: childNodeTopLeftY({
       parentY: dialogueNodePosition.y,
-      parentHeight: getLayoutNodeHeight(dialogueNode),
+      parentHeight: dialogueNodeHeight(dialogueNode),
     }),
   }
   const testNodePosition = existingTestNode?.position ?? defaultNewPosition

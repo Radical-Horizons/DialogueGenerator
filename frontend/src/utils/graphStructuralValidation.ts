@@ -3,7 +3,6 @@
  * FR37 : complétude de contenu (`missing_dialogue_text`, `missing_test`) → orange si aucune erreur structure sur le nœud.
  * `broken_reference` : rouge canvas via `getValidationHighlightKind` uniquement (pas dans `isStructuralValidationErrorType`, hors périmètre FR36).
  */
-import { theme } from '../theme'
 
 export const STRUCTURAL_VALIDATION_ERROR_TYPES = new Set<string>([
   'missing_display_name',
@@ -51,28 +50,3 @@ export function getValidationHighlightKind(errorTypes: readonly string[]): Valid
 export function isStructuralValidationErrorType(type: string): boolean {
   return STRUCTURAL_VALIDATION_ERROR_TYPES.has(type)
 }
-
-/** FR40 : distinction visuelle orphelin (orange) vs îlot inatteignable (indigo). */
-export type GraphTopologyWarningKind = 'orphan' | 'unreachable'
-
-export function getGraphTopologyWarningKind(
-  warningTypes: readonly string[]
-): GraphTopologyWarningKind | null {
-  const s = new Set(warningTypes)
-  if (s.has('orphan_node')) {
-    return 'orphan'
-  }
-  if (s.has('unreachable_node')) {
-    return 'unreachable'
-  }
-  return null
-}
-
-export const GRAPH_TOPOLOGY_WARNING_STYLES: Record<
-  GraphTopologyWarningKind,
-  { border: string; background: string }
-> = {
-  orphan: { border: theme.state.warning.border, background: theme.state.warning.background },
-  unreachable: { border: theme.state.info.color, background: theme.state.info.background },
-}
-

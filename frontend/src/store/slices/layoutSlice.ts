@@ -1,5 +1,5 @@
 /**
- * Slice layout du store graphe : applyAutoLayout, updateNodePosition, updateNodeDimensions, updateNodeDimensionsBatch.
+ * Disposition, positions et tailles mesurées des cartes.
  */
 import type { StateCreator } from 'zustand'
 import type { Node } from 'reactflow'
@@ -13,7 +13,6 @@ export type LayoutSlice = Pick<
   | 'applyAutoLayout'
   | 'updateNodePosition'
   | 'moveNodes'
-  | 'updateNodeDimensions'
   | 'updateNodeDimensionsBatch'
 >
 
@@ -68,34 +67,6 @@ export const createLayoutSlice: StateCreator<GraphState, [], [], LayoutSlice> = 
         ...state.layout,
         nodes: { ...(state.layout?.nodes as Record<string, unknown>), ...positions },
       },
-    })
-  },
-
-  updateNodeDimensions: (nodeId: string, dimensions: { width: number; height: number }) => {
-    set((state) => {
-      const currentNode = state.nodes.find((n) => n.id === nodeId)
-      if (!currentNode) return state
-      const currentMeasured = (
-        currentNode as Node & { measured?: { width?: number; height?: number } }
-      ).measured as { width?: number; height?: number } | undefined
-      const currentWidth = currentMeasured?.width ?? currentNode.width
-      const currentHeight = currentMeasured?.height ?? currentNode.height
-      const widthChanged = Math.abs((currentWidth ?? 0) - dimensions.width) > 0.1
-      const heightChanged = Math.abs((currentHeight ?? 0) - dimensions.height) > 0.1
-      if (!widthChanged && !heightChanged) return state
-
-      return {
-        nodes: state.nodes.map((node) =>
-          node.id === nodeId
-            ? {
-                ...node,
-                measured: { width: dimensions.width, height: dimensions.height },
-                width: dimensions.width,
-                height: dimensions.height,
-              }
-            : node
-        ),
-      }
     })
   },
 

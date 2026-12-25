@@ -29,7 +29,6 @@ export const redesignAmbiance = tokenRefs('ambiance', nightTokens.ambiance)
 export const redesignState = tokenRefs('state', nightTokens.state)
 export const redesignGenerated = tokenRefs('generated', nightTokens.generated)
 export const redesignOutcome = tokenRefs('outcome', nightTokens.outcome)
-export const redesignCategory = tokenRefs('category', nightTokens.category)
 export const redesignShadow = tokenRefs('shadow', nightTokens.shadow)
 export const redesignBackdrop = tokenRefs('backdrop', nightTokens.backdrop)
 

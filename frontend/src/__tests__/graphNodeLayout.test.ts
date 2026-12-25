@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import type { Node } from 'reactflow'
 import {
   childNodeTopLeftX,
+  dialogueNodeHeight,
   GRAPH_DIALOGUE_NODE_WIDTH,
   GRAPH_SIBLING_COLUMN_STEP,
   GRAPH_TEST_NODE_COLUMN_STEP,
   GRAPH_TEST_NODE_WIDTH,
-  siblingBranchOffset,
 } from '../utils/graphNodeLayout'
 
 describe('graphNodeLayout', () => {
@@ -67,79 +68,50 @@ describe('graphNodeLayout', () => {
     expect((centers[0] + centers[4]) / 2).toBeCloseTo(parentCenter, 5)
     expect(xs[1] - xs[0]).toBe(GRAPH_TEST_NODE_COLUMN_STEP)
   })
+})
 
-  it('applique un éventail léger pour 3 frères en TB', () => {
-    const first = siblingBranchOffset({
-      siblingIndex: 0,
-      siblingCount: 3,
-      spacingMode: 'normal',
-      direction: 'TB',
-    })
-    const middle = siblingBranchOffset({
-      siblingIndex: 1,
-      siblingCount: 3,
-      spacingMode: 'normal',
-      direction: 'TB',
-    })
-    const last = siblingBranchOffset({
-      siblingIndex: 2,
-      siblingCount: 3,
-      spacingMode: 'normal',
-      direction: 'TB',
-    })
-
-    expect(first.dy).toBeLessThan(0)
-    expect(middle).toEqual({ dx: 0, dy: 0 })
-    expect(last.dy).toBeGreaterThan(0)
-    expect(first.dx).toBe(-last.dx)
-    expect(first.dy).toBe(-44)
-    expect(last.dy).toBe(44)
-    expect(first.dx).toBe(-18)
-    expect(last.dx).toBe(18)
+describe('dialogueNodeHeight — hauteur estimée avant mesure', () => {
+  const card = (id: string, line: string): Node => ({
+    id,
+    type: 'dialogueNode',
+    position: { x: 0, y: 0 },
+    data: { id, line, choices: [{}, {}] },
   })
 
-  it('répartit 5 frères sur deux sous-rangs en TB', () => {
-    const offsets = Array.from({ length: 5 }, (_, siblingIndex) =>
-      siblingBranchOffset({
-        siblingIndex,
-        siblingCount: 5,
-        spacingMode: 'normal',
-        direction: 'TB',
-      })
+  it("estime la carte sur l'aperçu affiché, pas sur la réplique entière", () => {
+    const longLine = 'Le Dédale respire et ses murs se souviennent. '.repeat(20)
+    expect(dialogueNodeHeight(card('long', longLine))).toBe(
+      dialogueNodeHeight(card('preview', longLine.slice(0, 100)))
     )
+    expect(dialogueNodeHeight(card('long', longLine))).toBeLessThanOrEqual(200)
+  })
+})
 
-    expect(new Set(offsets.map((offset) => offset.dy)).size).toBe(2)
-    expect(Math.min(...offsets.map((offset) => offset.dy))).toBeLessThan(0)
-    expect(Math.max(...offsets.map((offset) => offset.dy))).toBeGreaterThan(0)
-    expect(new Set(offsets.map((offset) => offset.dx)).size).toBeGreaterThan(1)
-    expect(Math.max(...offsets.map((offset) => Math.abs(offset.dy)))).toBeGreaterThan(44)
+describe('dialogueNodeHeight — sauts de ligne de la réplique', () => {
+  // À valider : son pied fait dépasser la hauteur minimale dès la première ligne.
+  const node = (line: string): Node => ({
+    id: 'n',
+    type: 'dialogueNode',
+    position: { x: 0, y: 0 },
+    data: { id: 'n', line, status: 'pending' },
   })
 
-  it('renforce aussi le quinconce à partir de 4 frères en TB', () => {
-    const offsets = Array.from({ length: 4 }, (_, siblingIndex) =>
-      siblingBranchOffset({
-        siblingIndex,
-        siblingCount: 4,
-        spacingMode: 'normal',
-        direction: 'TB',
-      })
+  it('une didascalie suivie de la réplique compte ses lignes séparément', () => {
+    const reply = '« Les cartes… ce sont les cartes ! Elles échappent à la perception. »'
+    // La carte met toujours la parole à la ligne après la narration (`DialogueLineText`),
+    // que l'auteur ait écrit le saut de ligne ou non.
+    const withBreak = dialogueNodeHeight(node(`*Il se lève.*\n\n${reply}`))
+    expect(dialogueNodeHeight(node(`*Il se lève.* ${reply}`))).toBe(withBreak)
+    expect(withBreak).toBeGreaterThan(dialogueNodeHeight(node(reply)))
+    // L'espace entre deux didascalies est un bloc sans texte : il n'ouvre pas de ligne.
+    expect(dialogueNodeHeight(node('*Il se lève.* *Il sort.*'))).toBe(
+      dialogueNodeHeight(node('*Il se lève.* « Il sort. »'))
     )
-
-    expect(new Set(offsets.map((offset) => offset.dy)).size).toBe(2)
-    expect(Math.max(...offsets.map((offset) => Math.abs(offset.dy)))).toBeGreaterThan(44)
   })
 
-  it('transpose le quinconce sur l’axe horizontal en LR', () => {
-    const offsets = Array.from({ length: 6 }, (_, siblingIndex) =>
-      siblingBranchOffset({
-        siblingIndex,
-        siblingCount: 6,
-        spacingMode: 'normal',
-        direction: 'LR',
-      })
-    )
-
-    expect(new Set(offsets.map((offset) => offset.dx)).size).toBe(2)
-    expect(new Set(offsets.map((offset) => offset.dy)).size).toBeGreaterThan(1)
+  it("un `*` non fermé n'ouvre pas de passage : la réplique tient sur la même ligne", () => {
+    const oneLine = dialogueNodeHeight(node('« Oui. »'))
+    expect(dialogueNodeHeight(node('« Oui. » *Il pose'))).toBe(oneLine)
+    expect(dialogueNodeHeight(node('« Oui. » *Il pose*'))).toBeGreaterThan(oneLine)
   })
 })

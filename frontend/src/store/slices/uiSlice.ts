@@ -2,10 +2,8 @@
  * Slice UI du store graphe : état d'interface, cycles, métadonnées, dirty flag.
  */
 import type { StateCreator } from 'zustand'
-import type {
-  GraphState,
-  GraphLayoutSpacingMode,
-} from '../types/graphState'
+import type { GraphState } from '../types/graphState'
+import type { GraphLayoutSpacingMode } from '../../utils/textCardLayout'
 import { initialState } from '../types/graphState'
 import * as graphAPI from '../../api/graph'
 import { useGraphViewStore } from '../graphViewStore'

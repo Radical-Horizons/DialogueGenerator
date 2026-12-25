@@ -15,11 +15,11 @@ import { choiceHasNonemptyTest } from './graphChoiceLabels'
 import {
   childNodeTopLeftX,
   childNodeTopLeftY,
+  dialogueNodeHeight,
   GRAPH_DIALOGUE_NODE_WIDTH,
   GRAPH_TEST_NODE_COLUMN_STEP,
   GRAPH_TEST_NODE_WIDTH,
 } from './graphNodeLayout'
-import { getLayoutNodeHeight } from './dagreLayout'
 import { stableChoiceId } from './stableChoiceId'
 
 /** Résout l’identité stable d’un choix (choiceId ou fallback index). */
@@ -160,7 +160,7 @@ export function documentToGraph(
                 }),
                 y: childNodeTopLeftY({
                   parentY: position.y,
-                  parentHeight: getLayoutNodeHeight(dialogueNode),
+                  parentHeight: dialogueNodeHeight(dialogueNode),
                 }),
               }
         nodes.push({

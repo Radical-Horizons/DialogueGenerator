@@ -13,8 +13,7 @@ import { useKeyboardShortcuts, type KeyboardShortcut } from './useKeyboardShortc
 import { GRAPH_SHORTCUT_KEYS } from '../components/graph/graphToolbarConstants'
 import { getErrorMessage } from '../types/errors'
 import type { UseToastFn } from '../store/toastStore'
-import type { GraphLayoutSpacingMode } from '../store/types/graphState'
-import type { TextCardLayoutDirection } from '../utils/textCardLayout'
+import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../utils/textCardLayout'
 import * as graphAPI from '../api/graph'
 import { buildGraphSchemaApiPayload } from '../utils/buildGraphApiPayload'
 import {
