@@ -49,7 +49,6 @@ export interface UseGraphToolbarReturn {
   setShowContextDroppingPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   showFlowSimulationPanel: boolean
   setShowFlowSimulationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
-  /** Story 9.4 — panneau preview scénario (variables / historique). */
   showGameSystemsIntegrationPanel: boolean
   setShowGameSystemsIntegrationPanel: (v: boolean | ((prev: boolean) => boolean)) => void
   /** Fenêtre « Règles de contexte » d'Actions ▾ (story 20.15), même éditeur que le tiroir Contexte. */

@@ -7,7 +7,7 @@
  *   - édition de label d'edge
  *   - menu contextuel nœud
  *   - prompt viewer
- *   - panneau de génération IA
+ *   - emplacement à écrire
  *   - instance React Flow
  *   - demande d'enregistrement explicite et signal « document enregistré »
  *   - notification suppression dialogue
@@ -26,7 +26,7 @@ import type { TestOutcomeHandle } from '../utils/graphEdgeBuilders'
 /** Autres vérifications du popover « Santé de la scène » servies par le graphe (fenêtres existantes). */
 export type SceneCheckKind = 'cycles' | 'lore' | 'context' | 'quality'
 
-/** Catalogue flags pour clamp preview (Story 9.4) — réglé par DialoguePreviewPanel. */
+/** Catalogue flags pour clamp preview (Story 9.4) — posé par la vue Jouer. */
 export type PreviewCatalogMap = Record<string, FlagDefinition>
 
 export interface PreviewGameSystemsState {
