@@ -47,9 +47,7 @@ Components are organized by feature domain in `frontend/src/components/`.
 - **GraphEditorHeader.tsx**: graph tools above the canvas; undo, redo and « Actions ▾ » in the scene view bar
 - **nodes/TextCardNode.tsx**: card of a line, where everything is written
 - **conditions/ConditionEditor.tsx**, **effects/EffectEditor.tsx**, **AttributeSkillTestEditor.tsx**: editors opened from the mechanics chips
-- **nodes/DialogueNode.tsx**: Dialogue node component
 - **nodes/EndNode.tsx**: End node component
-- **nodes/TestNode.tsx**: Test node component
 
 ### Layout (`layout/`)
 - **MainLayout.tsx**: Main application layout

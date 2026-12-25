@@ -30,9 +30,9 @@ La vue Graphe occupe la zone de vue de la scène, entre la fiche et la barre d'�
 
 ### Canvas
 
-- **Zoom** : Molette ou controls (coin bas-gauche)
-- **Pan** : Clic + drag sur le fond
-- **Minimap** : Vue d'ensemble (coin bas-droite)
+- **Zoom** : molette, ou barrette « − 100 % · ÉCRIRE + │ AJUSTER » (à droite)
+- **Pan** : clic + drag sur le fond
+- **Carte** : vue d'ensemble « CARTE · n RÉPLIQUES » (coin bas-droite), absente d'un canvas étroit
 - **Snap to Grid** : Alignement automatique
 
 ### Écrire dans une carte
@@ -49,21 +49,15 @@ La vue Graphe occupe la zone de vue de la scène, entre la fiche et la barre d'�
 
 ## Types de Nœuds
 
-### DialogueNode (Bleu)
+### Carte de texte (`dialogueNode`, `TextCardNode`)
 
-- **Usage** : Réplique de PNJ avec ou sans choix
-- **Ports** :
-  - Entrée (haut) : Reçoit des connexions
-  - Sorties (bas) : nextNode (1 port) ou choices (N ports)
-- **Édition** : Speaker, Line
+- **Usage** : une réplique et ses réponses, écrites sur place
+- **Ports** : entrée à gauche ; à droite, la suite (`nextNode`), un port par réponse, quatre par réponse testée (une issue chacun)
 
-### TestNode (Orange)
+### Barre de test (`testNode`)
 
-- **Usage** : Test d'attribut avec branches success/failure
-- **Ports** :
-  - Entrée (haut) : Reçoit des connexions
-  - Sorties (bas) : success (gauche), failure (droite)
-- **Édition** : Test (format validé), Line (optionnel)
+- **Usage** : nœud du store dérivé d'une réponse testée, jamais dessiné ; ses issues sont des lignes de la réponse
+- **Synchronisation** : [`test-node-sync.md`](./test-node-sync.md)
 
 ### EndNode (Gris)
 
@@ -75,7 +69,8 @@ La vue Graphe occupe la zone de vue de la scène, entre la fiche et la barre d'�
 
 ### Sélection
 
-- **Clic sur nœud** : Sélectionne et affiche dans le panel
+- **Clic sur une carte** : la sélectionne ; dans un texte au palier « écrire », ouvre le champ
+- **Clic sur un fil** : le sélectionne, Suppr ou Retour arrière le délie
 - **Clic sur canvas** : Désélectionne
 
 ### Connexion
@@ -84,24 +79,17 @@ La vue Graphe occupe la zone de vue de la scène, entre la fiche et la barre d'�
 - **Types de connexions** :
   - `nextNode` : Navigation linéaire
   - `choice` : Choix du joueur (index)
-  - `success/failure` : Branches de test
+  - issue de test : échec critique, échec, réussite, réussite critique
+- **Lâcher dans le vide** : créer une carte, générer la suite ou relier une réplique cherchée par son nom
 
 ### Déplacement
 
-- **Drag nœud** : Repositionne manuellement
+- **Drag de l'en-tête d'une carte** : la repositionne avec sa suite, seule avec CTRL
 - **Snap to grid** : Alignement automatique (grid 15x15)
-
-### Édition
-
-1. Sélectionner un nœud
-2. Modifier les propriétés dans le panel
-3. Cliquer "Enregistrer"
 
 ### Suppression
 
-1. Sélectionner un nœud
-2. Cliquer sur 🗑️ dans le panel
-3. Confirmer
+- Suppr, Retour arrière ou le menu de la carte : la réplique part sans question, un toast propose « Annuler » pendant 6 s
 
 ## Vue Jouer de la scène (ancien « Preview scénario »)
 
@@ -154,7 +142,7 @@ Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/s
 
 - Le graphe se charge automatiquement
 - Utiliser zoom/pan pour naviguer
-- La minimap (vue d'ensemble) est masquée par défaut : « CARTE » dans la barrette de zoom l'affiche ou la masque (`uiLayoutStore.showGraphMinimap`, non persisté). Affichée d'office, elle recouvrait le coin bas-droit du canvas — là où atterrissent les nœuds générés — et interceptait les clics sur leurs actions.
+- La carte du coin bas-droit situe la vue dans la scène
 
 ### 3. Éditer un Nœud
 
@@ -194,7 +182,7 @@ Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/s
 
 - ❌ Génération de nœuds avec IA (depuis le graphe)
 - ❌ Édition avancée des choix (conditions, mécaniques RPG)
-- ❌ Auto-layout Dagre (avec animation)
+- ❌ Animation de la disposition automatique
 - ❌ Validation visuelle (badges, outline)
 - ❌ Recherche & filtrage
 - ❌ Export PNG/SVG
@@ -203,7 +191,6 @@ Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/s
 
 - **Génération IA** : Utiliser l'interface principale puis ouvrir dans l'éditeur
 - **Édition choix** : Modifier le JSON exporté manuellement
-- **Auto-layout** : Dagre côté client pour recalcul rapide ; autres algorithmes via `POST /calculate-layout`
 - **Recherche** : Utiliser Ctrl+F du navigateur dans le JSON exporté
 
 ## Architecture Technique
@@ -226,11 +213,10 @@ Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/s
 
 - **Store** : `graphStore.ts` (Zustand + temporal pour undo/redo)
 - **Components** :
-  - `GraphCanvas.tsx` : Canvas ReactFlow
-  - `nodes/DialogueNode.tsx` : Nœud de dialogue
-  - `nodes/TestNode.tsx` : Nœud de test
-  - `nodes/EndNode.tsx` : Nœud de fin
-  - `nodes/TextCardNode.tsx` : Carte d'une réplique, où tout s'écrit
+  - `GraphCanvas.tsx` : canvas ReactFlow, qui assemble `useCanvasCards`, `useCanvasEdges`, `useCanvasMenus`, `useChoiceDrop`, `useCardKeyboard`, `CanvasViewFraming` et `SceneCanvasChrome`
+  - `nodes/TextCardNode.tsx` : carte d'une réplique, où tout s'écrit
+  - `nodes/EndNode.tsx` : nœud de fin
+  - `edges/CardLinkEdge.tsx`, `edges/GutterEdge.tsx` : fil entre deux cartes, bout de fil vers une carte lointaine
 - **Page** : le graphe vit dans `SceneShell` (`GraphEditor`)
 
 ## API REST (graphe et validation)

@@ -248,10 +248,10 @@ Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDI
 | Zone | Fichiers |
 |------|----------|
 | API catalogue | `api/routers/mechanics_systems.py`, `services/game_systems_integration_service.py`, `services/skill_catalog_service.py` |
-| Playthrough VN | `frontend/src/components/graph/playthrough/*`, `frontend/src/utils/scenarioPlaythroughEngine.ts` |
+| Playthrough VN | `frontend/src/components/scene/play/*`, `frontend/src/utils/scenarioPlaythroughEngine.ts` |
 | Éditeur tests | `frontend/src/components/graph/AttributeSkillTestEditor.tsx` |
 | API preview | `api/routers/documents.py`, `api/schemas/dialogue_preview.py`, `api/schemas/game_systems.py` |
-| UI | `GameSystemsIntegrationPanel.tsx`, `scene/play/PlaySimulation.tsx`, `DialogueNode.tsx` |
+| UI | `GameSystemsIntegrationPanel.tsx`, `scene/play/PlaySimulation.tsx`, `scene/mechanics/MechanicChips.tsx` |
 | Tests | `tests/api/test_mechanics_systems_integration.py`, `tests/api/test_documents_preview_game_systems.py`, `tests/services/test_game_systems_*.py` |
 
 Contrats HTTP détaillés : [`docs/api/api-contracts-api.md`](../api/api-contracts-api.md).

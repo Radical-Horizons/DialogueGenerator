@@ -2,7 +2,7 @@
 
 ## Vue d'ensemble
 
-Les TestNodes sont des **artefacts de visualisation** créés automatiquement pour représenter les choix avec tests dans l'éditeur de graphe ReactFlow. Ils ne sont **pas** stockés dans le JSON Unity (Source of Truth métier).
+Les TestNodes sont des nœuds du store du graphe, créés automatiquement pour chaque choix testé : ils portent les liens de ses quatre issues et leur place dans la disposition. **Aucun n'est dessiné** : la carte montre les issues dans sa réponse (`projectTextCardGraph`). Ils ne sont **pas** stockés dans le JSON Unity (Source of Truth métier).
 
 Cette documentation explique comment la synchronisation bidirectionnelle garantit la cohérence entre les TestNodes (vue dérivée) et leurs choix parents (Source of Truth).
 
@@ -16,7 +16,7 @@ Cette documentation explique comment la synchronisation bidirectionnelle garanti
 
 ### TestNode = Vue dérivée
 
-- **Visualisation** : Les TestNodes sont créés automatiquement pour faciliter l'édition dans ReactFlow
+- **Rôle** : ils portent dans le store les liens d'issue et la place de la réponse testée dans la disposition
 - **Non persisté** : Les TestNodes n'existent pas dans le JSON Unity
 - **Synchronisation** : Toute modification d'un TestNode doit être répercutée sur le choix parent
 

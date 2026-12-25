@@ -4,7 +4,7 @@
  * Architecture SOLID :
  * - Single Responsibility : Gère uniquement la synchronisation TestNode ↔ choix
  * - Source of Truth : Le choix parent est la source de vérité (JSON Unity)
- * - TestNode : Vue dérivée (artefact de visualisation ReactFlow)
+ * - TestNode : nœud du store dérivé du choix, jamais dessiné
  * 
  * Principe : Toute modification d'un TestNode doit être répercutée sur le choix parent,
  * et toute modification d'un choix avec test doit être répercutée sur le TestNode.

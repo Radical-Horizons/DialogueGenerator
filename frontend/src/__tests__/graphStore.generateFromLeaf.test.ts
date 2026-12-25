@@ -81,7 +81,7 @@ function expectParentLinkedByNextNode() {
 
   const edge = state.edges.find((e) => e.source === PARENT_ID && e.target === GENERATED_ID)
   expect(edge).toBeDefined()
-  // Une feuille n'expose que la poignée source par défaut (DialogueNode, `!hasChoices`) :
+  // Une feuille n'expose que la poignée source par défaut (« SUITE → » de sa carte) :
   // une arête sur une poignée `choice:*` n'est pas rendue par React Flow.
   expect(edge?.sourceHandle ?? null).toBeNull()
   expect((edge?.data as { edgeType?: string } | undefined)?.edgeType).toBe('nextNode')

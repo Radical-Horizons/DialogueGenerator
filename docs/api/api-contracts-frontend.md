@@ -51,7 +51,6 @@ Dialogue generation API calls:
 ### `graph.ts`
 Graph editor API calls:
 - `validateGraph(data)`: Validate graph structure
-- `calculateLayout(data)`: Calculate graph layout
 - `exportGraph(data)`: Export graph
 - `importGraph(data)`: Import graph
 - `saveGraph(data)`: Save graph
