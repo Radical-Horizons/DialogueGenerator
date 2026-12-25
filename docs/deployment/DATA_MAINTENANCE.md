@@ -14,6 +14,8 @@ Pour des raisons de déploiement en production, les dossiers suivants ne sont **
 
 **Option A — Sync intégrée (Notion → disque)** : l’application peut synchroniser le GDD depuis Notion via l’API **`/api/v1/gdd-notion-sync`** (configuration dans `data/gdd_notion_sync/settings.json`, token fichier ou `NOTION_API_KEY`). Guide : [`docs/guides/GDD_NOTION_SYNC.md`](../guides/GDD_NOTION_SYNC.md).
 
+**Production** : `data/GDD_categories/` est versionné, et chaque déploiement le remet dans l'état du dépôt (`git reset --hard`). Une sync lancée depuis le site ne tient donc que jusqu'au déploiement suivant, et le serveur n'a pas de token Notion. Pour mettre à jour le GDD en ligne : sync complète en local, PR, déploiement, puis copie des nouvelles images (`data/gdd_images/`, hors de git) sur le serveur par `scp`.
+
 **Option B — Chaîne externe** : sans utiliser la sync intégrée, le dossier `data/GDD_categories/` peut être mis à jour **manuellement** (ex. export depuis le projet Notion Scrapper, copie des JSON).
 
 Le dossier `data/UnityData/` contient les catalogues CSV de référence Unity. Ces fichiers doivent être **mis à jour manuellement** si le système Unity change (nouveaux traits, compétences, drapeaux).
