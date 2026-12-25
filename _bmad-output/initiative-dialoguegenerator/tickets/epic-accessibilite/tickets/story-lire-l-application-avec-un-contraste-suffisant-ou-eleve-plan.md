@@ -107,7 +107,7 @@ context:
 | 4 | Case à cocher de l'accueil : cadre à 1,3:1 | medium | patch | `SceneCheckbox.tsx:58`, `control.border` ; seul signe du contrôle, l'input est à opacité 0 |
 | 5 | Listes de la barre de filtres de l'accueil : cadre à 1,3:1 | medium | patch | `SceneHomeFilterBar.tsx:105` : un `<select>`, donc un champ. `SceneHomeSelectionBar.tsx` est un bouton d'action (« Ajouter à… »), libellé : false pour lui |
 | 6 | Boards : anciens gris de Nuit | low | patch | 22 fichiers citent `#84848f`, `#8a8a95` ou `#1a3a5a` ; `Avant` montre l'ancienne app et reste |
-| 7 | `CLAUDE.md` : ligne Apparence périmée | medium | defer | fichier d'instructions : texte proposé dans `deferred-work.md` |
+| 7 | `CLAUDE.md` : ligne Apparence périmée | medium | patch | mise à jour avec l'accord de Marc (2026-12-25) |
 | 8 | Commentaire périmé sur `#84848f` | low | patch | `DialogueMetadataPanel.tsx:33` |
 
 ## Design Notes
