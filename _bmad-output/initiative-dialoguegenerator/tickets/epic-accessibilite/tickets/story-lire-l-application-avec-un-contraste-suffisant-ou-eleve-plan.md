@@ -32,7 +32,7 @@ context:
 
 ## Boundaries & Constraints
 
-**Always:** Au contraste normal, Papier reste identique ; en Nuit, seules changent les couleurs sous le seuil. L'atténuation du mode Focus reste au contraste normal et tombe au contraste élevé. Les contrôles inactifs sont exemptés. Les niveaux de gris restent distincts.
+**Always:** Au contraste normal, seules changent les couleurs sous le seuil. En Papier (décision de Marc, 2026-12-25), ce sont quatre éléments : initiales de Jouer, « RÉUSSITE » sur un en-tête de carte, cadre des filtres de Templates, crédit React Flow ; tout le reste y est identique. Dans Jouer, les répliques passées restent plus pâles que la courante, mais tiennent 4,5:1 (décision de Marc, même jour). L'atténuation du mode Focus reste au contraste normal et tombe au contraste élevé. Les contrôles inactifs sont exemptés. Les niveaux de gris restent distincts.
 
 **Never:** Choix libre des couleurs, nouveau thème, noms et annonces pour lecteur d'écran (14.4). Aucun enregistrement à la main.
 
@@ -49,11 +49,6 @@ context:
 | R3 | Invité | Clic sur « Élevé » | Appliqué et gardé sur son poste, rien envoyé | — |
 
 </frozen-after-approval>
-
-## Open Questions
-
-1. **Papier, défauts trouvés à la mesure.** Au contraste normal, quatre éléments de Papier passent aussi sous le seuil : initiales de Jouer 4,2 ; « RÉUSSITE » sur un en-tête de carte 4,3 ; cadre des filtres de Templates 1,2 ; crédit React Flow 2,6. Les corriger (déroge à « Papier identique »), ou les laisser.
-2. **Jouer, répliques déjà jouées.** Le board les atténue (opacité 0,55 : 2,2 à 3,7:1). Alléger l'atténuation jusqu'à 4,5:1, ou la garder au contraste normal comme celle du Focus.
 
 ## Code Map
 
@@ -78,10 +73,12 @@ context:
 - [ ] `SettingsAppearanceSection.tsx` et son test -- rangée « Contraste » du board, entre Thème et Ambiance.
 - [ ] `CardHeader.tsx` et fichiers à opacité -- gris de l'en-tête sélectionné ; atténuations levées en élevé.
 - [ ] `e2e/scene-contrast.spec.ts` -- chargement, système, couleurs forcées, mesure des écrans dans les quatre combinaisons et les deux ambiances.
+- [ ] `play/PlayStep.tsx`, `play/playModel.ts`, `TemplateCatalog.tsx`, `CardHeader.tsx`, crédit React Flow -- les quatre défauts de Papier et l'atténuation du passé.
+- [ ] `docs/design/refonte-scene/Jouer.dc.html` -- atténuation allégée des répliques passées.
 - [ ] `docs/design/refonte-scene/README.md` § 10 et § 11 -- nouvelles valeurs et niveau élevé.
 
 **Acceptance Criteria:**
-- R3: Tout texte actif de Nuit doit avoir au moins 4,5:1 ; tout bord de champ et anneau de focus, 3:1.
+- R3: Au contraste normal, hors atténuation du mode Focus, tout texte actif de Nuit et de Papier doit avoir au moins 4,5:1 ; tout bord de champ et anneau de focus, 3:1.
 - R3: WHILE le contraste est élevé, tout texte actif doit avoir au moins 7:1, et les bords de champ, de carte et de bouton 4,5:1.
 - R3: WHILE le contraste est élevé, le mode Focus ne doit atténuer aucun texte.
 
