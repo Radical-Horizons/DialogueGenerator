@@ -20,6 +20,10 @@ paths:
 
 - **Document ↔ graphe** : le graphe ne porte que les nœuds. Toute reconstruction du document depuis le graphe (`syncDocAndLayout`) reçoit le document courant et en garde les champs de tête (titre…). Vécu le 2026-11-12 : chaque ajout de nœud effaçait le `title`, et l'autosave enregistrait un dialogue sans titre.
 
+- **Autosave et disposition** :
+  - L'autosave (`useDialogueLoader`) est un abonnement au store, hors du rendu : il se réarme quand un champ d'`autosaveInputs` change et part 50 ms après. Un nouvel état qui doit retenir ou déclencher un envoi s'ajoute à `autosaveInputs` **et** aux gardes d'`arm`.
+  - Le layout ne part que s'il diffère de `acknowledgedLayout`, celui que le serveur tient (lu à l'ouverture ou acquitté) ; `null` = incertain (envoi en vol, échoué ou croisé), il part alors toujours, comme après un conflit sur le document. Le journal s'acquitte dans les deux cas. Tout PUT de layout passe par `trackAcknowledgedLayout`. Un test qui attend `putLayout` déplace d'abord une carte.
+
 - **Enregistrement refusé par le schéma** :
   - Échec PUT/save → `applySaveFieldValidationErrors` (`persistenceSlice`) remplit `documentFieldErrors` (`uiSlice`) depuis `structured_errors` de l'API, sélectionne la première réplique en faute et la centre (`graphViewStore.focusNode`). La barre d'état dit « ÉCHEC D'ENREGISTREMENT » ; le champ en faute n'est nommé nulle part à l'écran.
   - Écrire un texte, ajouter ou retirer une réponse efface l'erreur de ce champ (`clearDocumentFieldError`, dans `nodeTextField.ts` et `useChoiceGestures`) ; un enregistrement réussi les efface toutes. Mapper : `documentValidationFieldErrors.ts`. Règle API : `.claude/rules/api_validation_errors.md`.
@@ -69,6 +73,7 @@ paths:
   - **Disposition** : une seule, dagre côté client (`utils/dagreLayout`), par `relayoutTextCards` (`utils/textCardLayout`), que suivent `layoutSlice.applyAutoLayout`, l'ouverture d'un dialogue sans positions et le placement des nœuds générés. Ne pas en écrire une seconde.
 
 - **Performances et UX (NFR-P1/P4, NFR-SC3, NFR-A1)** :
+  - **Abonnements au store** : jamais `useGraphStore()` sans sélecteur (refusé par ESLint) : une frappe et son enregistrement font plusieurs `set()`, chacun redessinerait. `GraphEditor`, son en-tête et ses hooks restent montés derrière le Script et Jouer : ils prennent des champs par `useShallow`, jamais `nodes` ni `edges`, qui changent à chaque frappe — une valeur dérivée (`s.nodes.length > 0`), `selectGraphStructure` (`utils/graphStructure.ts`) pour ce qui ne dépend que des ids, types et liens (ses nœuds n'ont ni texte ni position), et `useGraphStore.getState()` dans un geste ou une minuterie. `GraphEditor` est en `memo` : ses props venues de `SceneShell` doivent garder leur identité. Garde : `graphRenders.test.tsx`, qui compte les rendus ; tout nouvel abonné de la barre ou de l'éditeur s'y ajoute.
   - Garder `onlyRenderVisibleElements={true}`, `minZoom` / `maxZoom` et `autoPanOnNodeDrag` activés sur `<ReactFlow>` ; ne pas les désactiver sans raison forte + tests.
   - Tout nouveau raccourci clavier passe par `useKeyboardShortcuts`, avec vérification explicite du focus (pas d'actions globales quand le focus est dans un input/textarea/select).
   - Les nouveaux comportements du canvas doivent être couverts par des tests ciblés (`GraphCanvas.*.test.tsx`, `GraphEditor.keyboard.test.tsx`, tests de perf/logique sur le store).
