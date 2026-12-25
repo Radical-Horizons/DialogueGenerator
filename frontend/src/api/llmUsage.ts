@@ -1,6 +1,7 @@
 /**
  * Client API pour les endpoints de suivi d'utilisation LLM.
  */
+import { API_TIMEOUTS } from '../constants'
 import apiClient from './client'
 
 /** Issue d'un appel ; `interrupted` : arrêt demandé par l'auteur, tout autre arrêt est un échec. */
@@ -99,6 +100,30 @@ export interface UsageDurationGroup {
   p95_duration_ms: number | null
 }
 
+/** Chiffres des appels d'un jour ou d'une période. */
+export interface UsagePeriodFigures {
+  calls_count: number
+  success_count: number
+  /** Hors arrêts de l'auteur. */
+  error_count: number
+  interrupted_count: number
+  median_duration_ms: number | null
+  total_cost: number
+}
+
+/** Appels partis un même jour de l'auteur (`date` : AAAA-MM-JJ). */
+export interface UsageDay extends UsagePeriodFigures {
+  date: string
+  cost_by_model: { model: string; cost: number }[]
+}
+
+/** Même nombre de jours, juste avant, avec les mêmes filtres. */
+export interface UsagePreviousPeriod extends UsagePeriodFigures {
+  start_date: string
+  end_date: string
+  p95_duration_ms: number | null
+}
+
 export interface LLMUsageStatistics {
   total_tokens: number
   total_prompt_tokens: number
@@ -117,6 +142,10 @@ export interface LLMUsageStatistics {
   /** Modèles et comptes de la période, quel que soit le filtre. */
   models: string[]
   accounts: { value: string; label: string }[]
+  /** Jours qui ont un appel seulement, du plus ancien au plus récent. */
+  days: UsageDay[]
+  /** `null` : période vide, ou trop ancienne pour qu'un calendrier la précède. */
+  previous: UsagePreviousPeriod | null
   start_date?: string | null
   end_date?: string | null
   model_name?: string | null
@@ -165,8 +194,9 @@ export interface UsageFilters {
   account: string
 }
 
+/** Les trois lectures comptent leurs jours à l'heure du poste, comme les dates affichées. */
 function usageParams(filters: UsageFilters): URLSearchParams {
-  const params = new URLSearchParams()
+  const params = new URLSearchParams({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
   if (filters.startDate) params.append('start_date', filters.startDate)
   if (filters.endDate) params.append('end_date', filters.endDate)
   if (filters.model) params.append('model', filters.model)
@@ -220,6 +250,15 @@ export async function markNodeDeleted(nodeId: string, dialogueId?: string): Prom
 /** Chiffres et durées des appels que liste `getUsageHistory` avec les mêmes filtres. */
 export async function getUsageStatistics(filters: UsageFilters): Promise<LLMUsageStatistics> {
   const response = await apiClient.get(`/api/v1/llm-usage/statistics?${usageParams(filters).toString()}`)
+  return response.data
+}
+
+/** Fichier CSV des appels que comptent `getUsageStatistics` et `getUsageHistory` avec les mêmes filtres. */
+export async function exportUsage(filters: UsageFilters): Promise<Blob> {
+  const response = await apiClient.get<Blob>(`/api/v1/llm-usage/export?${usageParams(filters).toString()}`, {
+    responseType: 'blob',
+    timeout: API_TIMEOUTS.USAGE_EXPORT,
+  })
   return response.data
 }
 

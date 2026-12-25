@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -27,7 +28,10 @@ from services.llm_usage_stats import (
     median,
     models_present,
     p95,
+    period_figures,
+    previous_period,
     sort_calls,
+    usage_days,
 )
 from services.repositories.llm_usage_repository import LLMUsageCostLine
 
@@ -222,3 +226,50 @@ def test_type_pose_par_la_route_sinon_deduit_de_l_endpoint() -> None:
         "unknown": "Autre",
     }
     assert action_of(_record(action="type_disparu")) is None
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        (date(2026, 11, 25), date(2026, 12, 24), (date(2026, 10, 26), date(2026, 11, 24))),
+        (date(2026, 12, 10), date(2026, 12, 10), (date(2026, 12, 9), date(2026, 12, 9))),
+        (date(1, 1, 2), date(1, 1, 2), (date.min, date.min)),
+        (date(1, 1, 2), date(1, 1, 3), None),
+        (date.min, date.max, None),
+        (date(2026, 12, 2), date(2026, 12, 1), None),
+    ],
+)
+def test_periode_d_avant(start: date, end: date, expected: Optional[Tuple[date, date]]) -> None:
+    """Même nombre de jours, juste avant."""
+    assert previous_period(start, end) == expected
+
+
+@pytest.mark.p1
+def test_jours_au_fuseau_de_l_auteur() -> None:
+    """23 h 30 UTC est déjà le lendemain à Paris ; seuls les jours avec un appel sont rendus."""
+    calls = group_calls(
+        [
+            _record(1000, minutes=0),
+            _record(3000, minutes=11.5 * 60, model_name="modele-b", estimated_cost=0.03),
+            _record(9000, minutes=48 * 60, success=False),
+            _record(9000, minutes=48 * 60 + 1, success=False, interrupted=True),
+        ]
+    )
+    days = usage_days(calls, ZoneInfo("Europe/Paris"))
+    assert [(d.day.day, d.figures.durations.median_ms, d.cost_by_model) for d in days] == [
+        (10, 1000, {"modele-a": 0.01}),
+        (11, 3000, {"modele-b": 0.03}),
+        (12, None, {"modele-a": 0.02}),
+    ]
+    assert [d.day.day for d in usage_days(calls, UTC)] == [10, 12]
+    last = days[-1].figures
+    assert (last.durations.calls_count, last.error_count, last.interrupted_count) == (2, 1, 1)
+    assert calls_in_period(calls, date(2026, 12, 11), date(2026, 12, 11), ZoneInfo("Europe/Paris")) == [
+        c for c in calls if c.duration_ms == 3000
+    ]
+
+
+def test_chiffres_sans_appel() -> None:
+    """Aucun appel : des zéros, aucune durée."""
+    figures = period_figures([])
+    assert (figures.durations.median_ms, figures.error_count, figures.total_tokens, figures.cost_usd) == (None, 0, 0, 0)

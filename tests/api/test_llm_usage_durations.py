@@ -2,157 +2,16 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
-from typing import Any, Dict, Iterator, List
+from datetime import date, datetime, timedelta
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-from fastapi.testclient import TestClient
 
-from api.dependencies import (
-    get_config_service,
-    get_document_persistence_service,
-    get_llm_usage_service,
-)
-from api.main import app
-from api.routers.auth import get_current_user
 from models.llm_usage import REWRITE_SPAN_ENDPOINT, SELECT_CONTEXT_ENDPOINT, LLMUsageRecord
-from services.configuration_service import ConfigurationService
-from services.document_persistence_service import DialogueAccessDeniedError, DocumentPersistenceService
-from services.llm_pricing_service import LLMPricingService
-from services.llm_usage_service import LLMUsageService
-from services.repositories.llm_usage_repository import FileLLMUsageRepository, LLMUsageCostLine
-from services.repositories.sqlite.connection import DatabaseConnection
-from services.repositories.sqlite.dialogues_index_repository import DialoguesIndexRepository
-
-USAGE = "/api/v1/llm-usage"
-NOON = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
-PERIOD = {"start_date": "2026-12-01", "end_date": "2026-12-20"}
-
-
-def _user(user_id: str) -> Dict[str, object]:
-    return {"id": user_id, "username": user_id, "role": "writer", "is_active": True}
-
-
-class Usage:
-    """Suivi d'usage et scènes réels, dans un dossier temporaire."""
-
-    def __init__(self, client: TestClient, tmp_path: Path, database: DatabaseConnection) -> None:
-        self.client = client
-        self.storage = tmp_path / "usage"
-        self.repository = FileLLMUsageRepository(storage_dir=str(self.storage))
-        self.service = LLMUsageService(self.repository, LLMPricingService())
-        self.scenes = tmp_path / "Dialogue"
-        self.scenes.mkdir()
-        self.journals = tmp_path / "Journal"
-        self.persistence = DocumentPersistenceService(DialoguesIndexRepository(database))
-        self.reader = _user("auteur-a")
-        self._count = 0
-
-    def call(self, duration_ms: int = 1000, *, minutes: float = 0, **extra: Any) -> LLMUsageRecord:
-        """Inscrit un appel réussi, ``minutes`` après midi."""
-        self._count += 1
-        values: Dict[str, Any] = {
-            "request_id": f"r{self._count}",
-            "call_id": f"c{self._count}",
-            "timestamp": NOON + timedelta(minutes=minutes),
-            "model_name": "modele-a",
-            "prompt_tokens": 90,
-            "completion_tokens": 10,
-            "total_tokens": 100,
-            "estimated_cost": 0.01,
-            "duration_ms": duration_ms,
-            "success": True,
-            "endpoint": "unknown",
-            "action": "continuation",
-            "billable_user_id": "auteur-a",
-        }
-        record = LLMUsageRecord(**{**values, **extra})
-        self.repository.save(record)
-        return record
-
-    def scene(self, scene_id: str, title: str, *nodes: Dict[str, Any], owner: str = "auteur-a") -> None:
-        """Écrit une scène par la vraie autorité de persistance."""
-        self.persistence.write_document(
-            self.scenes,
-            scene_id,
-            {"schemaVersion": "1.2.0", "title": title, "nodes": list(nodes)},
-            1,
-            _user(owner),
-        )
-
-    def journal(self, scene_id: str, node_id: str, *options: Dict[str, Any], shown: int = 0) -> None:
-        """Écrit les options d'une réplique au journal d'édition, comme `setReplyState` du front."""
-        source = {"kind": "continuation", "parentNodeId": "p", "choiceKey": "choice_0", "outcome": None, "speaker": "PNJ"}
-        entry = {"variants": {"source": source, "options": list(options), "shown": shown}}
-        self.persistence.write_edit_journal(
-            self.scenes, self.journals, scene_id, {"entries": {node_id: entry}}, 1, self.reader
-        )
-
-    def history(self, **params: Any) -> Dict[str, Any]:
-        response = self.client.get(f"{USAGE}/history", params={**PERIOD, **params})
-        assert response.status_code == 200, response.text
-        return response.json()
-
-    def statistics(self, **params: Any) -> Dict[str, Any]:
-        response = self.client.get(f"{USAGE}/statistics", params={**PERIOD, **params})
-        assert response.status_code == 200, response.text
-        return response.json()
-
-    def replies(self) -> List[Any]:
-        """Réplique de chaque appel, du plus ancien au plus récent."""
-        return [r["reply"] for r in self.history(sort="date_asc")["records"]]
-
-
-@pytest.fixture
-def usage(client: TestClient, tmp_path: Path, isolated_app_database: DatabaseConnection) -> Iterator[Usage]:
-    """Deux comptes, aucun appel ni scène."""
-    for user_id in ("auteur-a", "auteur-b"):
-        isolated_app_database.execute(
-            """
-            INSERT INTO users(id, username, role, is_active, created_at, updated_at)
-            VALUES (?, ?, 'writer', 1, datetime('now'), datetime('now'))
-            """,
-            (user_id, user_id),
-        )
-    state = Usage(client, tmp_path, isolated_app_database)
-    config = MagicMock(spec=ConfigurationService)
-    config.get_unity_dialogues_path.return_value = state.scenes
-    config.get_unity_journal_path.return_value = state.journals
-    app.dependency_overrides[get_llm_usage_service] = lambda: state.service
-    app.dependency_overrides[get_document_persistence_service] = lambda: state.persistence
-    app.dependency_overrides[get_config_service] = lambda: config
-    app.dependency_overrides[get_current_user] = lambda: state.reader
-    try:
-        yield state
-    finally:
-        for dependency in (
-            get_llm_usage_service,
-            get_document_persistence_service,
-            get_config_service,
-            get_current_user,
-        ):
-            app.dependency_overrides.pop(dependency, None)
-
-
-def _node(node_id: str, **extra: Any) -> Dict[str, Any]:
-    return {"id": node_id, "speaker": "PNJ", "line": "Bonjour.", **extra}
-
-
-def _option(record: LLMUsageRecord, line: str) -> Dict[str, Any]:
-    """Option d'une réplique (`ReplyOption` du front)."""
-    return {
-        "title": "Accueil",
-        "line": line,
-        "choices": [],
-        "instructions": "Suite",
-        "costUsd": 0.01,
-        "durationMs": 1000,
-        "callId": record.call_id,
-        "model": "modele-a",
-        "received": {"line": line, "choices": {}},
-    }
+from services.document_persistence_service import DialogueAccessDeniedError
+from services.repositories.llm_usage_repository import LLMUsageCostLine
+from tests.api.llm_usage_support import NOON, USAGE, Usage, node, option, usage_user
 
 
 @pytest.mark.p1
@@ -243,7 +102,7 @@ def test_filtre_par_compte(usage: Usage) -> None:
 @pytest.mark.p1
 def test_etat_de_chaque_replique(usage: Usage) -> None:
     """Présente, supprimée, scène supprimée, sans réplique, option non gardée."""
-    usage.scene("lac", "Le passeur", _node("n1", title="Le prix"), _node("n2", line="Une très longue phrase " * 9))
+    usage.scene("lac", "Le passeur", node("n1", title="Le prix"), node("n2", line="Une très longue phrase " * 9))
     for minute, link in enumerate(
         (
             {"dialogue_id": "lac", "node_id": "n1"},
@@ -274,7 +133,7 @@ def test_etat_de_chaque_replique(usage: Usage) -> None:
 @pytest.mark.p1
 def test_option_non_gardee(usage: Usage) -> None:
     """La réplique garde son identifiant : seul l'appel de l'option gardée y mène encore."""
-    usage.scene("lac", "Le passeur", _node("n1"))
+    usage.scene("lac", "Le passeur", node("n1"))
     link = {"dialogue_id": "lac", "node_id": "n1"}
     usage.call(minutes=1, **link)
     usage.call(minutes=2, action="variant", dialogue_id="lac", node_id="node-variante-ecartee")
@@ -286,7 +145,7 @@ def test_option_non_gardee(usage: Usage) -> None:
 @pytest.mark.p1
 def test_option_gardee_deux_fois(usage: Usage) -> None:
     """Gardée, puis remplacée par une option plus récente, gardée à son tour : elle n'est plus là."""
-    usage.scene("lac", "Le passeur", _node("n1"))
+    usage.scene("lac", "Le passeur", node("n1"))
     link = {"dialogue_id": "lac", "node_id": "n1"}
     usage.call(minutes=1, option_rank=1, option_count=2, **link)
     usage.call(minutes=2, action="variant", option_rank=2, option_count=2, **link)
@@ -296,7 +155,7 @@ def test_option_gardee_deux_fois(usage: Usage) -> None:
 @pytest.mark.p1
 def test_option_gardee_hors_des_filtres(usage: Usage) -> None:
     """L'état d'une réplique ne dépend ni de la période, ni du modèle, ni du compte affichés."""
-    usage.scene("lac", "Le passeur", _node("n1"))
+    usage.scene("lac", "Le passeur", node("n1"))
     link = {"dialogue_id": "lac", "node_id": "n1"}
     usage.call(**link)
     usage.call(
@@ -314,14 +173,14 @@ def test_option_gardee_hors_des_filtres(usage: Usage) -> None:
 @pytest.mark.p1
 def test_variante_pas_encore_validee(usage: Usage, monkeypatch: pytest.MonkeyPatch) -> None:
     """Rattachée à un identifiant neuf, elle mène à la réplique dont le journal la dit option."""
-    usage.scene("lac", "Le passeur", _node("n1", title="Le prix"))
+    usage.scene("lac", "Le passeur", node("n1", title="Le prix"))
     first = usage.call(minutes=1, dialogue_id="lac", node_id="n1")
     pending = [
         usage.call(minutes=minute, action="variant", dialogue_id="lac", node_id=f"node-neuf-{minute}")
         for minute in (2, 3)
     ]
     usage.call(minutes=4, action="variant", dialogue_id="lac", node_id="node-ecartee")
-    usage.journal("lac", "n1", *(_option(call, f"Texte {i}") for i, call in enumerate([first, *pending])), shown=2)
+    usage.journal("lac", "n1", *(option(call, f"Texte {i}") for i, call in enumerate([first, *pending])), shown=2)
     read = MagicMock(wraps=usage.persistence.read_option_calls)
     monkeypatch.setattr(usage.persistence, "read_option_calls", read)
 
@@ -333,9 +192,9 @@ def test_variante_pas_encore_validee(usage: Usage, monkeypatch: pytest.MonkeyPat
 
 def test_variante_d_une_replique_supprimee(usage: Usage) -> None:
     """Le journal garde l'entrée d'une réplique supprimée : ses options ne sont nulle part."""
-    usage.scene("lac", "Le passeur", _node("n1"))
+    usage.scene("lac", "Le passeur", node("n1"))
     call = usage.call(action="variant", dialogue_id="lac", node_id="node-neuf")
-    usage.journal("lac", "supprimee", _option(call, "Texte"))
+    usage.journal("lac", "supprimee", option(call, "Texte"))
     assert [r["state"] for r in usage.replies()] == ["missing"]
 
 
@@ -359,15 +218,15 @@ def test_periode_par_defaut(usage: Usage, monkeypatch: pytest.MonkeyPatch) -> No
 @pytest.mark.p0
 def test_scene_non_partagee_nommee_sans_lien(usage: Usage) -> None:
     """Une seule équipe : la scène d'un autre se nomme, mais rien n'y mène et aucun texte n'en sort."""
-    usage.scene("id-du-lac", "Le lac", _node("n1", title="Le prix"), _node("n2", line="Texte de la réplique"))
+    usage.scene("id-du-lac", "Le lac", node("n1", title="Le prix"), node("n2", line="Texte de la réplique"))
     usage.call(dialogue_id="id-du-lac", node_id="n1")
     usage.call(minutes=1, dialogue_id="id-du-lac", node_id="n2")
     usage.call(minutes=2, dialogue_id="id-du-lac", node_id="partie")
     variant = usage.call(minutes=3, dialogue_id="id-du-lac", node_id="node-neuf")
-    usage.journal("id-du-lac", "n1", _option(variant, "Une autre option"))
+    usage.journal("id-du-lac", "n1", option(variant, "Une autre option"))
     figures = usage.statistics()
 
-    usage.reader = _user("auteur-b")
+    usage.reader = usage_user("auteur-b")
     named = {"state": "forbidden", "dialogue_id": None, "node_id": None, "scene_title": "Le lac"}
     assert usage.replies() == [
         {**named, "node_title": "Le prix"},

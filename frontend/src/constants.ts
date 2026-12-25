@@ -189,6 +189,8 @@ export const API_TIMEOUTS = {
   GDD_NOTEBOOKLM_EXPORT: 300000,
   /** Sauvegarder ou télécharger toutes les scènes : le serveur lit, compresse et vérifie tout. */
   SCENE_BACKUP: 300000,
+  /** Export CSV de l'usage : une ligne par appel, chaque scène nommée est lue. */
+  USAGE_EXPORT: 120000,
   /** Timeout pour les requêtes LLM longues (5 minutes) - génération de dialogues */
   LLM_GENERATION: 300000,
   /** Timeout pour l'annulation d'un job de génération (10 secondes) - Story 0.8 */

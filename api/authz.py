@@ -69,6 +69,7 @@ GUEST_DENIED_READS: Final[frozenset[str]] = frozenset(
         "/api/v1/logs/files",
         f"{_USAGE}/history",
         f"{_USAGE}/statistics",
+        f"{_USAGE}/export",
         f"{_USAGE}/dialogue/{{dialogue_id}}/costs",
         f"{_USAGE}/dialogues/costs",
         f"{_USAGE}/dialogue/{{dialogue_id}}/generation-logs",

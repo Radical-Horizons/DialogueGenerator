@@ -14,6 +14,7 @@ from api.authz import require_admin_user
 from api.dependencies import get_audit_log_service
 from api.schemas.audit_logs import AuditLogEntryResponse, AuditLogListResponse
 from services.audit_log_service import AuditLogService
+from services.csv_cells import csv_safe
 from services.repositories.sqlite.audit_logs_repository import AuditLogEntry
 
 router = APIRouter()
@@ -45,14 +46,6 @@ def _to_response(entry: AuditLogEntry) -> AuditLogEntryResponse:
 def _date_to_iso(value: Optional[date]) -> Optional[str]:
     """Convertit une date de filtre en chaîne ISO (jour)."""
     return value.isoformat() if value is not None else None
-
-
-def _csv_safe(value: object) -> str:
-    """Neutralise les cellules CSV pouvant déclencher des formules tableur."""
-    text = "" if value is None else str(value)
-    if text[:1] in {"=", "+", "-", "@"}:
-        return f"'{text}"
-    return text
 
 
 @router.get(
@@ -146,14 +139,14 @@ async def export_audit_logs(
         for entry in result.items:
             writer.writerow(
                 {
-                    "id": _csv_safe(entry.id),
-                    "created_at": _csv_safe(entry.created_at),
-                    "actor_user_id": _csv_safe(entry.actor_user_id or ""),
-                    "actor_username": _csv_safe(entry.actor_username),
-                    "action": _csv_safe(entry.action),
-                    "target_type": _csv_safe(entry.target_type),
-                    "target_id": _csv_safe(entry.target_id),
-                    "metadata": _csv_safe(entry.metadata),
+                    "id": csv_safe(entry.id),
+                    "created_at": csv_safe(entry.created_at),
+                    "actor_user_id": csv_safe(entry.actor_user_id or ""),
+                    "actor_username": csv_safe(entry.actor_username),
+                    "action": csv_safe(entry.action),
+                    "target_type": csv_safe(entry.target_type),
+                    "target_id": csv_safe(entry.target_id),
+                    "metadata": csv_safe(entry.metadata),
                 }
             )
         return Response(

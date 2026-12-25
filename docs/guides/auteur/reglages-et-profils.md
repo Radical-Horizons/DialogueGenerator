@@ -57,4 +57,10 @@ Un template s'applique depuis « fiche de scène ▾ › Appliquer un template�
 
 ## Usage et coûts
 
-L'écran Usage et coûts (palette ou classeur) détaille les appels au modèle et leur coût, par jour et par scène.
+L'écran Usage et coûts (palette ou classeur, et aussi dans Réglages › Modèles et budget) montre les appels au modèle de toute l'équipe : durées, échecs et coût. Quatre filtres (du, au, modèle, compte) s'appliquent à tout l'écran, sauf au budget du mois, qui est celui de votre compte. Un jour va de minuit à minuit à l'heure de votre ordinateur.
+
+- **Six chiffres**, chacun avec son écart sur la période d'avant : le même nombre de jours, juste avant, avec les mêmes filtres. Sous 20 appels réussis, la durée « 95 % des appels sous » n'est pas donnée.
+- **Trois graphiques par jour** : durée médiane, appels et échecs, coût par modèle. Passez la souris, touchez un jour, ou utilisez ← → Début Fin pour lire sa valeur. « Voir en tableau » donne la liste de tous les jours. Au-delà de trois modèles, les moins chers sont réunis sous « Autres modèles ».
+- **Durées** par type d'action et par modèle, puis **l'historique** des appels, avec un lien vers la réplique écrite.
+
+« Exporter en CSV » télécharge tous les appels de la période, une ligne par appel, dans un fichier qui s'ouvre dans un tableur français. Il donne les titres des scènes et des répliques, jamais leur texte.

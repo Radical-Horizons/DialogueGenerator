@@ -16,7 +16,7 @@ from services.document_persistence_service import (
 )
 from services.llm_usage_stats import aware
 from services.repositories.llm_usage_repository import LLMUsageCostLine
-from services.unity_dialogue_search_fields import extract_document_title
+from services.unity_dialogue_search_fields import extract_document_title, extract_explicit_title
 
 logger = logging.getLogger(__name__)
 
@@ -35,10 +35,21 @@ class UsageReply:
 
 
 @dataclass(frozen=True)
-class _Scene:
-    """Scène présente : son titre, ses répliques, et si le lecteur peut l'ouvrir."""
+class ReplyTitles:
+    """Titres écrits par l'auteur, les mêmes pour tout lecteur : ni extrait de texte, ni identifiant."""
 
-    title: str
+    scene: Optional[str] = None
+    reply: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class _Scene:
+    """Scène présente : ses titres, ses répliques, et si le lecteur peut l'ouvrir."""
+
+    title: Optional[str]
+    """Titre écrit par l'auteur, ``None`` sans titre."""
+    label: str
+    """Titre, sinon début du texte ou identifiant : le nom montré dans l'historique."""
     nodes: Mapping[str, Mapping[str, Any]]
     readable: bool
 
@@ -82,28 +93,49 @@ class UsageReplyResolver:
         if not record.dialogue_id or not record.node_id:
             return None
         dialogue_id = record.dialogue_id.removesuffix(".json")
-        if dialogue_id not in self._scenes:
-            self._scenes[dialogue_id] = self._read_scene(dialogue_id)
-        scene = self._scenes[dialogue_id]
+        scene = self._scene(dialogue_id)
         if isinstance(scene, str):
             return UsageReply(state=scene)
-        node_id: Optional[str] = record.node_id
-        if node_id not in scene.nodes:
-            node_id = self._pending_reply(dialogue_id, record.call_id)
-        elif self._replaced(record):
-            node_id = None
-        node = scene.nodes.get(node_id) if node_id else None
-        if node_id is None or node is None:
+        node_id = self._written_reply(record, dialogue_id, scene)
+        if node_id is None:
             return UsageReply(state="missing")
+        node = scene.nodes[node_id]
         if not scene.readable:
-            return UsageReply(state="forbidden", scene_title=scene.title, node_title=_node_title(node))
+            return UsageReply(state="forbidden", scene_title=scene.label, node_title=_node_title(node))
         return UsageReply(
             state="present",
             dialogue_id=dialogue_id,
             node_id=node_id,
-            scene_title=scene.title,
+            scene_title=scene.label,
             node_title=_node_title(node) or _node_excerpt(node) or node_id,
         )
+
+    def titles(self, record: LLMUsageCostLine) -> ReplyTitles:
+        """Titres de la scène et de la réplique d'un appel, quel que soit le lecteur (bloquant).
+
+        La scène est nommée même si l'appel n'y a écrit aucune réplique, ou si elle n'y est plus.
+        """
+        if not record.dialogue_id:
+            return ReplyTitles()
+        dialogue_id = record.dialogue_id.removesuffix(".json")
+        scene = self._scene(dialogue_id)
+        if isinstance(scene, str):
+            return ReplyTitles()
+        node_id = self._written_reply(record, dialogue_id, scene) if record.node_id else None
+        return ReplyTitles(scene.title, _full_text(scene.nodes[node_id], "title") if node_id else None)
+
+    def _scene(self, dialogue_id: str) -> _SceneState:
+        """Scène d'un appel, lue une seule fois."""
+        if dialogue_id not in self._scenes:
+            self._scenes[dialogue_id] = self._read_scene(dialogue_id)
+        return self._scenes[dialogue_id]
+
+    def _written_reply(self, record: LLMUsageCostLine, dialogue_id: str, scene: _Scene) -> Optional[str]:
+        """Réplique de la scène qui porte encore le texte de cet appel, ``None`` sinon."""
+        if record.node_id in scene.nodes:
+            return None if self._replaced(record) else record.node_id
+        node_id = self._pending_reply(dialogue_id, record.call_id)
+        return node_id if node_id in scene.nodes else None
 
     @staticmethod
     def _reply_key(dialogue_id: str, node_id: str) -> Tuple[str, str]:
@@ -158,7 +190,8 @@ class UsageReplyResolver:
         raw_nodes = document.get("nodes")
         nodes = raw_nodes if isinstance(raw_nodes, list) else []
         return _Scene(
-            title=extract_document_title(document) or safe_id,
+            title=extract_explicit_title(document),
+            label=extract_document_title(document) or safe_id,
             nodes={str(n["id"]): n for n in nodes if isinstance(n, Mapping) and n.get("id")},
             readable=persisted.capabilities.can_read,
         )
@@ -176,5 +209,11 @@ def _node_excerpt(node: Mapping[str, Any]) -> Optional[str]:
 
 def _short_text(node: Mapping[str, Any], field: str) -> Optional[str]:
     """Texte d'un champ, coupé ; ``None`` s'il est vide."""
+    text = _full_text(node, field)
+    return text[:_EXCERPT_LENGTH] if text else None
+
+
+def _full_text(node: Mapping[str, Any], field: str) -> Optional[str]:
+    """Texte d'un champ ; ``None`` s'il est vide."""
     value = node.get(field)
-    return value.strip()[:_EXCERPT_LENGTH] if isinstance(value, str) and value.strip() else None
+    return value.strip() if isinstance(value, str) and value.strip() else None

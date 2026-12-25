@@ -1,21 +1,30 @@
 /**
- * Usage et coûts (story 13.1, board `Usage`, état `durees`) : durées, échecs et coût des appels au
- * modèle de toute l'équipe, sur un même jeu d'appels filtré. Écran `/usage` et bloc de Réglages.
+ * Usage et coûts (stories 13.1 et 13.2, board `Usage`) : durées, échecs et coût des appels au modèle de
+ * toute l'équipe, leur évolution et leur export, sur un même jeu d'appels filtré. Écran `/usage` et bloc
+ * de Réglages.
  * Invité : le serveur refuse ces lectures (403) ; l'écran le dit, sans envoyer aucune requête.
  */
 import { useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { getUsageHistory, getUsageStatistics, type UsageFilters, type UsageSort } from '../../api/llmUsage'
-import { getBudget, getUsage } from '../../api/costs'
+import {
+  exportUsage,
+  getUsageHistory,
+  getUsageStatistics,
+  type UsageFilters,
+  type UsageSort,
+} from '../../api/llmUsage'
+import { getBudget } from '../../api/costs'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
+import { triggerBlobDownload } from '../../utils/downloadBlob'
 import { settingsOutlineButton } from '../settings/settingsStyles'
 import { StyledSelect } from '../shared/StyledSelect'
 import { UsageDurationTables } from './UsageDurationTables'
+import { UsageEvolution } from './UsageEvolution'
 import { UsageHistoryTable } from './UsageHistoryTable'
-import { UsageBudgetRow, UsageFigures, UsageMonthChart } from './UsageSummary'
+import { UsageBudgetRow, UsageFigures } from './UsageSummary'
 import { defaultPeriod, USAGE_PAGE_SIZE } from './usageModel'
 import './UsageDashboard.css'
 
@@ -75,11 +84,12 @@ function UsageContent({ reader }: { reader: string }) {
   })
   const { filters, sort, page } = view
   // Un filtre ou un tri changé : la page 5 d'avant ne désigne plus les mêmes appels.
-  const setFilter = (change: Partial<UsageFilters>) =>
+  const setFilter = (change: Partial<UsageFilters>) => {
     setView((v) => ({ ...v, filters: { ...v.filters, ...change }, page: 1 }))
+    exporting.reset()
+  }
 
   const budget = useQuery({ queryKey: ['usage', reader, 'budget'], queryFn: getBudget, retry: false })
-  const month = useQuery({ queryKey: ['usage', reader, 'month'], queryFn: getUsage, retry: false })
   const statistics = useQuery({
     queryKey: ['usage', reader, 'statistics', filters],
     queryFn: () => getUsageStatistics(filters),
@@ -93,7 +103,13 @@ function UsageContent({ reader }: { reader: string }) {
     retry: false,
   })
 
-  const error = [budget, month, statistics, history].find((query) => query.isError)?.error
+  const exporting = useMutation({
+    mutationFn: () => exportUsage(filters),
+    onSuccess: (blob) =>
+      triggerBlobDownload({ blob, filename: `usage-ia_${stats?.start_date}_${stats?.end_date}.csv` }),
+  })
+
+  const error = [budget, statistics, history].find((query) => query.isError)?.error
   const stats = statistics.isError ? undefined : statistics.data
   const calls = history.isError ? undefined : history.data
   const refreshing = statistics.isPlaceholderData || history.isPlaceholderData
@@ -108,7 +124,23 @@ function UsageContent({ reader }: { reader: string }) {
           accounts={stats?.accounts ?? []}
           onChange={setFilter}
         />
+        <button
+          type="button"
+          className="usage__button usage__export"
+          disabled={!stats || stats.calls_count === 0 || statistics.isPlaceholderData}
+          aria-busy={exporting.isPending}
+          onClick={() => {
+            if (!exporting.isPending) exporting.mutate()
+          }}
+        >
+          {exporting.isPending ? 'Export en cours…' : 'Exporter en CSV'}
+        </button>
       </div>
+      {exporting.isError && (
+        <div className="usage__section usage__error" role="alert">
+          Export impossible : {getErrorMessage(exporting.error, 'le serveur a refusé')}
+        </div>
+      )}
       {budget.data && <UsageBudgetRow budget={budget.data} />}
       {error && (
         <div className="usage__section usage__error" role="alert">
@@ -124,7 +156,7 @@ function UsageContent({ reader }: { reader: string }) {
         ) : (
           <div aria-busy={refreshing} className="usage__results">
             <UsageFigures statistics={stats} />
-            {month.data && <UsageMonthChart usage={month.data} />}
+            <UsageEvolution statistics={stats} />
             <UsageDurationTables statistics={stats} />
             {calls && (
               <UsageHistoryTable
