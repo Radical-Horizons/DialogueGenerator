@@ -539,7 +539,6 @@ la seconde attend la première et la voit dans son contexte).
 | `POST` | `/ai-conversations/{id}/messages` | Pose une question → `201` + `{user_message, assistant_message}` |
 | `POST` | `/ai-conversations/preview` | Trace de génération et estimation du premier tour, **sans** créer de conversation ni appeler le LLM → `AIConversationPreviewResponse` (story 20.21) |
 | `POST` | `/ai-conversations/{id}/estimate` | Estimation du prochain tour (historique + question en cours), aucun appel → `AIConversationTurnEstimate` (story 20.21) |
-| `DELETE` | `/ai-conversations/{id}` | Supprime → `204` (n'exige pas l'accès au dialogue) |
 
 **Corps `POST /ai-conversations`** :
 
@@ -1410,12 +1409,6 @@ agrégé en une requête batch.
 Façade de lecture compatible, protégée par la même autorité owner/admin.
 
 **Response:** Dialogue file content
-
-### DELETE `/unity-dialogues/{filename}`
-Façade de suppression compatible déléguée au service canonique (document,
-révisions, layout, séquence et index).
-
-**Response:** `204 No Content`
 
 Les anciennes écritures sans révision (`graph/save-and-write`, export et
 expansion persistée) peuvent créer un nouveau document indexé mais répondent

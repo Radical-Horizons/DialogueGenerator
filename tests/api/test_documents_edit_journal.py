@@ -253,21 +253,15 @@ def test_journal_over_two_megabytes_is_413(journal_client: Storage) -> None:
     assert not (journal_dir / "scene.journal.json").exists()
 
 
-@pytest.mark.parametrize(
-    "delete_path",
-    ["/api/v1/documents/scene", "/api/v1/unity-dialogues/scene.json"],
-)
-def test_deleting_the_document_deletes_its_journal(
-    journal_client: Storage, delete_path: str
-) -> None:
-    """Le journal part avec le document, par les deux voies de suppression."""
+def test_deleting_the_document_deletes_its_journal(journal_client: Storage) -> None:
+    """Le journal part avec le document."""
     client, _, journal_dir = journal_client
     client.put(
         "/api/v1/documents/scene/journal", json={"journal": _journal(), "revision": 1}
     )
     assert (journal_dir / "scene.journal.json").exists()
 
-    response = client.delete(delete_path)
+    response = client.delete("/api/v1/documents/scene")
 
     assert response.status_code in (200, 204)
     assert not (journal_dir / "scene.journal.json").exists()

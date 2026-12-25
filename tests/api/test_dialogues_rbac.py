@@ -135,7 +135,7 @@ def test_other_writer_get_put_layout_and_delete_are_403_without_mutation(
             json={"journal": {"entries": {"START": {"versions": []}}}, "revision": 2},
         ),
         client.get("/api/v1/unity-dialogues/private.json"),
-        client.delete("/api/v1/unity-dialogues/private.json"),
+        client.delete("/api/v1/documents/private"),
         client.post(
             "/api/v1/unity-dialogues/graph/save-and-write",
             json={

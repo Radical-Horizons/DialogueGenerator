@@ -1,10 +1,4 @@
-"""Tests API complets pour les opérations CRUD des dialogues Unity (P0/P1).
-
-Suite de tests pour valider tous les endpoints CRUD:
-- GET /api/v1/unity-dialogues - Liste tous les dialogues Unity
-- GET /api/v1/unity-dialogues/{filename} - Lit un dialogue spécifique
-- DELETE /api/v1/unity-dialogues/{filename} - Supprime un dialogue
-"""
+"""Tests API de lecture des dialogues Unity (P0/P1) : liste et fichier."""
 import pytest
 import json
 from pathlib import Path
@@ -300,76 +294,3 @@ class TestUnityDialoguesRead:
         error_data = response.json()
         message = error_data.get("error", {}).get("message", "") if isinstance(error_data.get("error"), dict) else str(error_data)
         assert "json" in message.lower() or "invalide" in message.lower()
-
-
-class TestUnityDialoguesDelete:
-    """Tests pour DELETE /api/v1/unity-dialogues/{filename} - Supprime un dialogue [P1]."""
-    
-    def test_delete_dialogue_success(
-        self, client: TestClient, mock_config_service, sample_unity_file
-    ):
-        """GIVEN un fichier Unity existant
-        WHEN je supprime le dialogue
-        THEN le fichier est supprimé et je reçois 204"""
-        # GIVEN
-        unity_dir = sample_unity_file.parent
-        mock_config_service.get_unity_dialogues_path.return_value = str(unity_dir)
-        assert sample_unity_file.exists()
-        
-        # WHEN
-        response = client.delete("/api/v1/unity-dialogues/test_dialogue.json")
-        
-        # THEN
-        assert response.status_code == 204
-        assert response.content == b""
-        assert not sample_unity_file.exists()
-    
-    def test_delete_dialogue_without_extension(
-        self, client: TestClient, mock_config_service, sample_unity_file
-    ):
-        """GIVEN un fichier et un filename sans extension
-        WHEN je supprime le dialogue
-        THEN l'extension .json est ajoutée et le fichier est supprimé"""
-        # GIVEN
-        unity_dir = sample_unity_file.parent
-        mock_config_service.get_unity_dialogues_path.return_value = str(unity_dir)
-        
-        # WHEN
-        response = client.delete("/api/v1/unity-dialogues/test_dialogue")
-        
-        # THEN
-        assert response.status_code == 204
-        assert not sample_unity_file.exists()
-    
-    def test_delete_dialogue_not_found(
-        self, client: TestClient, mock_config_service, tmp_path: Path
-    ):
-        """GIVEN un fichier inexistant
-        WHEN je supprime le dialogue
-        THEN je reçois une erreur 404"""
-        # GIVEN
-        unity_dir = tmp_path / "unity_dialogues_delete"
-        unity_dir.mkdir(exist_ok=True)
-        mock_config_service.get_unity_dialogues_path.return_value = str(unity_dir)
-        
-        # WHEN
-        response = client.delete("/api/v1/unity-dialogues/nonexistent.json")
-        
-        # THEN
-        assert response.status_code == 404
-    
-    def test_delete_dialogue_path_traversal_protection(
-        self, client: TestClient, mock_config_service
-    ):
-        """GIVEN un filename avec path traversal
-        WHEN je supprime le dialogue
-        THEN je reçois une erreur 404 ou 422 (FastAPI peut normaliser le chemin)"""
-        # GIVEN
-        mock_config_service.get_unity_dialogues_path.return_value = "/tmp/unity"
-        
-        # WHEN
-        response = client.delete("/api/v1/unity-dialogues/../../../etc/passwd")
-        
-        # THEN
-        # FastAPI peut soit normaliser (404/405) soit laisser passer au handler (422)
-        assert response.status_code in [404, 405, 422]

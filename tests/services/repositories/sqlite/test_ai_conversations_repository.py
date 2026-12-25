@@ -70,17 +70,7 @@ def test_append_exchange_refuses_to_exceed_capacity(repository: AIConversationsR
 
 
 def test_append_exchange_on_missing_conversation(repository: AIConversationsRepository) -> None:
-    """Conversation supprimée entre-temps : AIConversationMissingError, aucun message orphelin."""
-    assert repository.delete("conv-1") is True
-
+    """Conversation absente : AIConversationMissingError, aucun message orphelin."""
     with pytest.raises(AIConversationMissingError):
-        repository.append_exchange("conv-1", *_pair(1), updated_at="t1", max_messages=40)
-    assert repository.count_messages("conv-1") == 0
-
-
-def test_delete_cascades_messages(repository: AIConversationsRepository) -> None:
-    """Supprimer une conversation retire ses messages (CASCADE)."""
-    repository.append_exchange("conv-1", *_pair(1), updated_at="t1", max_messages=40)
-    assert repository.delete("conv-1") is True
-    assert repository.list_messages("conv-1") == []
-    assert repository.delete("conv-1") is False
+        repository.append_exchange("conv-9", *_pair(1), updated_at="t1", max_messages=40)
+    assert repository.count_messages("conv-9") == 0

@@ -86,7 +86,6 @@ défaut (l'effort reste au défaut de l'API).
 | `POST /api/v1/ai-conversations/{id}/messages` | Pose une question, renvoie la réponse |
 | `POST /api/v1/ai-conversations/preview` | Trace et estimation du premier tour, sans rien créer ni appeler (20.21) |
 | `POST /api/v1/ai-conversations/{id}/estimate` | Estimation du prochain tour, sans appel (20.21) |
-| `DELETE /api/v1/ai-conversations/{id}` | Supprime |
 
 À la création, la génération est **copiée** dans la conversation (instantané), avec le nœud
 **tel qu'il est aujourd'hui** dans le dialogue quand il est lisible : l'IA voit ce que l'auteur
