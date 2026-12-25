@@ -278,6 +278,44 @@ describe('Usage et coûts', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  /** Export lancé, puis filtre changé avant sa réponse ; l'écran n'a plus ni chiffres ni période. */
+  async function exportThenFilter() {
+    let resolve!: (blob: Blob) => void
+    let reject!: (error: Error) => void
+    vi.mocked(usageAPI.exportUsage).mockReturnValue(
+      new Promise((res, rej) => {
+        resolve = res
+        reject = rej
+      }),
+    )
+    renderUsage()
+    const button = screen.getByRole('button', { name: 'Exporter en CSV' })
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+    vi.mocked(usageAPI.getUsageStatistics).mockRejectedValue(new Error('chiffres illisibles'))
+    await userEvent.selectOptions(screen.getByLabelText('MODÈLE'), 'modele-b')
+    await screen.findByText('Erreur : chiffres illisibles')
+    return { button, resolve, reject }
+  }
+
+  it('filtre changé pendant l’export : bouton toujours pris, échec dit', async () => {
+    const { button, reject } = await exportThenFilter()
+    expect(button).toHaveTextContent('Export en cours…')
+    await act(async () => reject(new Error('panne')))
+    expect(await screen.findByText('Export impossible : panne')).toBeInTheDocument()
+    expect(usageAPI.exportUsage).toHaveBeenCalledOnce()
+  })
+
+  it('filtre changé pendant l’export : le fichier garde la période du clic', async () => {
+    const { resolve } = await exportThenFilter()
+    await act(async () => resolve(new Blob(['Date'])))
+    await waitFor(() =>
+      expect(triggerBlobDownload).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ filename: 'usage-ia_2026-11-25_2026-12-24.csv' }),
+      ),
+    )
+  })
+
   it('aucun appel : export inactif, ni graphique ni écart', async () => {
     vi.mocked(usageAPI.getUsageStatistics).mockResolvedValue({ ...STATISTICS, calls_count: 0, days: [] })
     renderUsage()

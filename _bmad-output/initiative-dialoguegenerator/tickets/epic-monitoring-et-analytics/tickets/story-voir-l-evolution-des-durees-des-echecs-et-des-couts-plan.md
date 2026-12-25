@@ -3,14 +3,14 @@ title: "Voir l'évolution des durées, des échecs et des coûts"
 type: feature
 ticket: '2'
 created: '2026-12-25'
-status: in-review
+status: done
 baseline_revision: 'a2f7e148d840b59c40e2d1bc78d967d8265bde1c'
 route: full
 route_source: auto
 risk: low
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - docs/design/refonte-scene/Usage.dc.html
@@ -90,7 +90,8 @@ context:
 - [x] `frontend/src/theme/tokenValues.ts` -- famille `chart`, deux thèmes, valeurs du board
 - [x] `frontend/src/api/llmUsage.ts`, `components/usage/*` -- écarts, trois graphiques et leurs tableaux, export, jours locaux ; retirer le graphique du mois et `getUsage`
 - [x] tests pytest et Vitest de la matrice ; `e2e/usage-evolution.spec.ts` -- filtres, clavier, tableau, export, téléphone, Réglages
-- [ ] `docs/api/api-contracts-api.md`, `docs/guides/auteur/reglages-et-profils.md`, `CLAUDE.md` -- contrat, mode d'emploi, fait technique
+- [x] `docs/api/api-contracts-api.md`, `docs/guides/auteur/reglages-et-profils.md` -- contrat, mode d'emploi
+- [ ] `CLAUDE.md` -- fait technique (reporté, voir Implementation Notes)
 
 **Acceptance Criteria:**
 - R2: WHEN la période, le modèle ou le compte change, the system shall recalculer écarts, graphiques, historique et export sur les mêmes appels.
@@ -101,18 +102,26 @@ context:
 
 ## Implementation Notes
 
-- **Reste à faire** : l'entrée de `CLAUDE.md`. Non écrite par le sous-agent d'implémentation, qui n'a pas le droit de modifier ce fichier sur la seule demande d'un autre agent ; texte proposé dans son compte rendu. Contrat d'API et guide sont à jour.
+- **Reste à faire** : l'entrée de `CLAUDE.md`. Reportée : ce fichier d'instructions ne se modifie pas sur la seule demande d'un autre agent ; texte proposé dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md`. Contrat d'API et guide sont à jour.
 - Calculs du front dans `components/usage/evolutionModel.ts` (et non `usageEvolution.ts` : même nom que `UsageEvolution.tsx` à la casse près, confondus sous Windows).
 - Titre de la scène écrit dans le CSV dès que la scène existe, même si l'appel n'a écrit aucune réplique ou si elle a disparu ; scène sans titre : cellule vide.
 - Écart nul : « inchangé ». `previous` vaut `null` quand rien ne peut précéder (année à demi tapée, période à l'envers) : l'écran ne dit alors rien de la période d'avant.
 - Coût par modèle : sans colonne TOTAL quand il n'y a qu'une série. Au-delà de 62 jours, les points de la durée ne restent que sur les jours isolés et le jour lu.
-- `test:e2e:scene` (joué par la CI) prend désormais `e2e/usage-`, donc les deux specs d'usage.
+- `test:e2e:scene` joue désormais toutes les specs (PR 262, fusionnée ici) : `usage-evolution.spec.ts` n'est inscrite dans aucune liste.
 
 ## Plan Change Log
 
 - **2026-12-25, à l'approbation** (réponse de l'utilisateur relayée par la session cheffe : « Oui, approuve ») : jours à l'heure de l'auteur, graphique du mois retiré et règle de la part d'échecs confirmés ; cette règle passe dans le bloc gelé, avec trois preuves de test (totaux égaux, changement d'heure, export identique à l'octet).
 
 ## Review Triage Log
+
+| # | Lentille | Constat | Verdict | Suite | Preuve |
+|---|---|---|---|---|---|
+| 1 | quick | Filtre changé pendant l'export : l'échec n'est jamais dit, un second export peut partir | medium | patch | `setFilter` appelle `exporting.reset()` même en cours, ce qui détache l'observateur ; délai de l'export 120 s |
+| 2 | quick | Nom du fichier lu à la fin de l'export : `usage-ia_undefined_undefined.csv` possible | medium | patch | `onSuccess` lit `stats`, indéfini dès que la relecture des chiffres échoue |
+| 3 | quick | Au doigt, la bulle reste collée après un défilement ou un glisser | medium | patch | ni `pointercancel`, ni focus, donc jamais de `blur` |
+| 4 | quick | La souris qui traverse le graphique efface le jour choisi au clavier | medium | patch | `onPointerLeave` vide `chosen` sans regarder le focus ; `position` repart au dernier jour |
+| 5 | quick | Fait technique absent de `CLAUDE.md` | low | defer | fichier d'instructions des agents : inscrit au registre des reports avec le texte proposé |
 
 ## Design Notes
 

@@ -27,20 +27,36 @@ export function UsagePlot({
 }) {
   // Une date, pas un rang : un filtre changé peut décaler les jours sous le curseur.
   const [chosen, setChosen] = useState<string | null>(null)
-  const active = chosen === null ? -1 : days.findIndex((day) => day.date === chosen)
+  // Le survol se montre sans toucher au jour choisi, d'où repartent les flèches et la lecture d'écran.
+  const [hovered, setHovered] = useState<string | null>(null)
+  const rankOf = (date: string | null) => days.findIndex((day) => day.date === date)
   const last = days.length - 1
-  const position = active < 0 ? last : active
-  const choose = (index: number) => setChosen(days[Math.min(last, Math.max(0, index))].date)
-
-  const onPointer = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect()
-    if (box.width > 0) choose(Math.floor(((event.clientX - box.left) / box.width) * days.length))
+  const chosenRank = rankOf(chosen)
+  const position = chosenRank < 0 ? last : chosenRank
+  const active = hovered === null ? chosenRank : rankOf(hovered)
+  const dateAt = (index: number) => days[Math.min(last, Math.max(0, index))].date
+  const choose = (date: string | null) => {
+    setChosen(date)
+    setHovered(null)
   }
+
+  const pointedDate = (event: PointerEvent<HTMLDivElement>): string | null => {
+    const box = event.currentTarget.getBoundingClientRect()
+    return box.width > 0 ? dateAt(Math.floor(((event.clientX - box.left) / box.width) * days.length)) : null
+  }
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    // Un doigt qui glisse ne donne pas le focus de lui-même : sans lui, rien n'effacerait la bulle.
+    // Le focus d'abord : `onFocus` choisit le dernier jour, que le jour touché remplace.
+    event.currentTarget.focus({ preventScroll: true })
+    choose(pointedDate(event))
+  }
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) =>
+    event.pointerType === 'touch' ? choose(pointedDate(event)) : setHovered(pointedDate(event))
   const onKeyDown = (event: KeyboardEvent) => {
     const target = { ArrowLeft: position - 1, ArrowRight: position + 1, Home: 0, End: last }[event.key]
     if (target === undefined || event.ctrlKey || event.altKey || event.metaKey) return
     event.preventDefault()
-    choose(target)
+    choose(dateAt(target))
   }
 
   return (
@@ -54,11 +70,13 @@ export function UsagePlot({
       aria-valuenow={position + 1}
       aria-valuetext={readingText(dayLabel(days[position].date, 'long'), read(days[position]))}
       className={`usage__plot ${className}`}
-      onPointerDown={onPointer}
-      onPointerMove={onPointer}
-      // Au doigt, la lecture reste après le lever ; elle part quand le graphique perd le focus.
-      onPointerLeave={(event) => event.pointerType === 'mouse' && setChosen(null)}
-      onFocus={() => chosen === null && choose(last)}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      // Le jour choisi reste, au doigt compris ; il part quand le graphique perd le focus.
+      onPointerLeave={() => setHovered(null)}
+      // Le doigt faisait défiler la page : il ne lisait pas un jour.
+      onPointerCancel={() => choose(null)}
+      onFocus={() => chosen === null && choose(dateAt(last))}
       onBlur={() => setChosen(null)}
       onKeyDown={onKeyDown}
     >

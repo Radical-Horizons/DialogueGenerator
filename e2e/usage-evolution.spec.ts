@@ -91,6 +91,21 @@ async function expectTipInside(chart: Locator) {
   expect(tip.x + tip.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
 }
 
+/** Le doigt fait défiler la page en partant du graphique : un vrai geste, que `touchscreen.tap` ne sait pas faire. */
+async function swipeUp(page: Page, chart: Locator) {
+  const box = (await chart.boundingBox())!
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dy: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + box.width / 2, y: box.y + 100 - dy }],
+    })
+  await touch('touchStart', 0)
+  for (let dy = 10; dy <= 80; dy += 10) await touch('touchMove', dy)
+  await touch('touchEnd', 80)
+  await cdp.detach()
+}
+
 async function exportRows(page: Page): Promise<{ name: string; bytes: Buffer; rows: string[][] }> {
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exporter en CSV' }).click()
@@ -199,6 +214,8 @@ test.describe('Usage et coûts — évolution au téléphone', () => {
       await expect(calls.getByRole('tooltip')).toContainText(/appel/)
       await expectTipInside(calls)
     }
+    await swipeUp(page, calls)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
     expect(await usage(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     for (const name of [`Voir en tableau : ${COST}`, 'Exporter en CSV']) {
       expect((await page.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44)

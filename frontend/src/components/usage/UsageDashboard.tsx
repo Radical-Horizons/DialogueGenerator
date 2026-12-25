@@ -86,7 +86,8 @@ function UsageContent({ reader }: { reader: string }) {
   // Un filtre ou un tri changé : la page 5 d'avant ne désigne plus les mêmes appels.
   const setFilter = (change: Partial<UsageFilters>) => {
     setView((v) => ({ ...v, filters: { ...v.filters, ...change }, page: 1 }))
-    exporting.reset()
+    // Un export en cours garde son suivi : son échec doit encore se dire, et le bouton rester pris.
+    if (!exporting.isPending) exporting.reset()
   }
 
   const budget = useQuery({ queryKey: ['usage', reader, 'budget'], queryFn: getBudget, retry: false })
@@ -104,9 +105,9 @@ function UsageContent({ reader }: { reader: string }) {
   })
 
   const exporting = useMutation({
-    mutationFn: () => exportUsage(filters),
-    onSuccess: (blob) =>
-      triggerBlobDownload({ blob, filename: `usage-ia_${stats?.start_date}_${stats?.end_date}.csv` }),
+    // Filtres et période du clic : l'écran peut en montrer d'autres quand le fichier arrive.
+    mutationFn: ({ filters: exported }: { filters: UsageFilters; period: string }) => exportUsage(exported),
+    onSuccess: (blob, { period }) => triggerBlobDownload({ blob, filename: `usage-ia_${period}.csv` }),
   })
 
   const error = [budget, statistics, history].find((query) => query.isError)?.error
@@ -130,7 +131,8 @@ function UsageContent({ reader }: { reader: string }) {
           disabled={!stats || stats.calls_count === 0 || statistics.isPlaceholderData}
           aria-busy={exporting.isPending}
           onClick={() => {
-            if (!exporting.isPending) exporting.mutate()
+            if (!stats || exporting.isPending) return
+            exporting.mutate({ filters, period: `${stats.start_date}_${stats.end_date}` })
           }}
         >
           {exporting.isPending ? 'Export en cours…' : 'Exporter en CSV'}

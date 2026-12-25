@@ -1,6 +1,6 @@
 /** Graphiques par jour (story 13.2) : jour atteint à la souris, au doigt et au clavier, tableaux, légendes. */
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { LLMUsageStatistics } from '../../api/llmUsage'
 import { UsageEvolution } from './UsageEvolution'
@@ -95,6 +95,48 @@ describe('UsageEvolution', () => {
     expect(text(screen.getByRole('tooltip'))).toBe('mer. 9 décembre · 2 appels · aucun échec')
     fireEvent.pointerMove(zone, { clientX: 900, pointerType: 'touch' })
     expect(text(screen.getByRole('tooltip'))).toContain('dim. 13 décembre')
+  })
+
+  /** Graphique de 500 px pour cinq jours, posé à 100 px du bord. */
+  const measured = (name: string) => {
+    const zone = plot(name)
+    vi.spyOn(zone, 'getBoundingClientRect').mockReturnValue({ left: 100, width: 500 } as DOMRect)
+    return zone
+  }
+
+  it('au doigt : le graphique prend le focus sur le jour touché ; un défilement efface la bulle', () => {
+    render(<UsageEvolution statistics={BASE} />)
+    const zone = measured(CALLS)
+    const focus = vi.spyOn(zone, 'focus')
+    fireEvent.pointerDown(zone, { clientX: 100, pointerType: 'touch' })
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(zone).toHaveFocus()
+    expect(text(screen.getByRole('tooltip'))).toContain('mer. 9 décembre')
+    fireEvent.pointerCancel(zone, { pointerType: 'touch' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    fireEvent.pointerDown(zone, { clientX: 100, pointerType: 'touch' })
+    fireEvent.blur(zone)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('la souris qui traverse ne change pas le jour choisi au clavier', () => {
+    render(<UsageEvolution statistics={BASE} />)
+    const zone = measured(CALLS)
+    act(() => zone.focus())
+    fireEvent.keyDown(zone, { key: 'Home' })
+    fireEvent.pointerMove(zone, { clientX: 350, pointerType: 'mouse' })
+    expect(text(screen.getByRole('tooltip'))).toContain('ven. 11 décembre')
+    expect(zone).toHaveAttribute('aria-valuenow', '1')
+    expect(zone.getAttribute('aria-valuetext')).toContain('mer. 9 décembre')
+    fireEvent.pointerLeave(zone, { pointerType: 'mouse' })
+    expect(text(screen.getByRole('tooltip'))).toContain('mer. 9 décembre')
+
+    // Souris posée sur le graphique : la flèche part du jour choisi et montre le sien.
+    fireEvent.pointerMove(zone, { clientX: 550, pointerType: 'mouse' })
+    fireEvent.keyDown(zone, { key: 'ArrowRight' })
+    expect(zone).toHaveAttribute('aria-valuenow', '2')
+    expect(text(screen.getByRole('tooltip'))).toContain('jeu. 10 décembre')
   })
 
   it('plus de trois modèles : les autres ensemble, hachurés, en haut de la barre', () => {
