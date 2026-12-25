@@ -1,6 +1,8 @@
 /**
  * Options persistées pour l'export batch Unity (Story 5.2 / AC #4).
  */
+import { safeStorage } from './safeStorage'
+
 export interface BatchExportOptions {
   /** Valider le schéma Unity avant de proposer le téléchargement (défaut: true). */
   validateBeforeExport: boolean
@@ -14,11 +16,8 @@ export const DEFAULT_BATCH_EXPORT_OPTIONS: BatchExportOptions = {
 
 /** Charge les options batch depuis localStorage (valeurs par défaut si absent). */
 export function loadBatchExportOptions(): BatchExportOptions {
-  if (typeof localStorage === 'undefined') {
-    return { ...DEFAULT_BATCH_EXPORT_OPTIONS }
-  }
   try {
-    const raw = localStorage.getItem(BATCH_EXPORT_OPTIONS_STORAGE_KEY)
+    const raw = safeStorage.getItem(BATCH_EXPORT_OPTIONS_STORAGE_KEY)
     if (!raw) {
       return { ...DEFAULT_BATCH_EXPORT_OPTIONS }
     }
@@ -36,10 +35,7 @@ export function loadBatchExportOptions(): BatchExportOptions {
 
 /** Persiste les options batch dans localStorage. */
 export function saveBatchExportOptions(options: BatchExportOptions): void {
-  if (typeof localStorage === 'undefined') {
-    return
-  }
-  localStorage.setItem(BATCH_EXPORT_OPTIONS_STORAGE_KEY, JSON.stringify(options))
+  safeStorage.setItem(BATCH_EXPORT_OPTIONS_STORAGE_KEY, JSON.stringify(options))
 }
 
 /** Libellé résumé export batch terminé (AC #3). */
