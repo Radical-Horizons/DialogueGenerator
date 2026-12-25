@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
 import type { Node } from 'reactflow'
-import type { Choice } from '../schemas/nodeEditorSchema'
+import type { Choice } from '../types/dialogueNode'
 
 // Mock graphAPI
 vi.mock('../api/graph', () => ({

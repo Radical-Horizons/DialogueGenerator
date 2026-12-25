@@ -12,7 +12,7 @@ import {
   type GraphSnapshot,
   type NodeMechanicsField,
 } from '../types/graphState'
-import type { Choice } from '../../schemas/nodeEditorSchema'
+import type { Choice } from '../../types/dialogueNode'
 import type { RegenerationEntry } from '../../types/graph'
 import {
   getParentChoiceForTestNode,
@@ -27,7 +27,7 @@ import { normalizeTestBars } from '../../utils/graphNormalizers'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 import { documentToGraph } from '../../utils/documentToGraph'
 import { isTextCardsWorkingLayout, mergeLayoutWithNodePositions, syncDocAndLayout } from '../../utils/syncDocLayout'
-import { applyLinearNextNodeFromGraphEdges } from '../../utils/mergeNodeEditorForm'
+import { applyLinearNextNodeFromGraphEdges } from '../../utils/graphConnectionFields'
 import { pruneGraphValidationDiagnostics } from '../../utils/pruneGraphValidationDiagnostics'
 import {
   deriveAutoDisplayName,

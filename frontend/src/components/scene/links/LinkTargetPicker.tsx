@@ -26,22 +26,17 @@ export function LinkTargetPicker({
   const nodes = useGraphStore((s) => s.nodes)
   const options = useMemo(
     () =>
-      listTargetPickerOptions(nodes, { includeEnd: false, withDetails: true }).filter((option) =>
-        isConnectionAllowed(sourceId, option.value)
-      ),
+      listTargetPickerOptions(nodes).filter((option) => isConnectionAllowed(sourceId, option.value)),
     [nodes, sourceId]
   )
   return (
     <Combobox
-      defaultOpen
       options={options}
       value={value}
       aria-label={label}
       placeholder="Titre, locuteur, texte ou id"
       data-testid="link-target-picker"
-      onChange={(targetId) => {
-        if (targetId !== null) onPick(targetId)
-      }}
+      onChange={onPick}
       onClose={onClose}
     />
   )

@@ -10,7 +10,7 @@
  * et toute modification d'un choix avec test doit être répercutée sur le TestNode.
  */
 import type { Node, Edge } from 'reactflow'
-import type { Choice } from '../schemas/nodeEditorSchema'
+import type { Choice } from '../types/dialogueNode'
 import type { TestNodeParentInfo, TestNodeSyncResult } from '../types/testNode'
 import {
   buildChoiceEdge,
@@ -25,7 +25,7 @@ import {
   GRAPH_TEST_NODE_WIDTH,
 } from './graphNodeLayout'
 import { getLayoutNodeHeight } from './dagreLayout'
-import { pickTestConnectionField } from './mergeNodeEditorForm'
+import { pickTestConnectionField } from './graphConnectionFields'
 
 /**
  * Mapping handle TestNode → champ choice.

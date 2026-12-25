@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, type ReactNode } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import type { DialogueNodeData } from '../../../schemas/nodeEditorSchema'
+import type { DialogueNodeData } from '../../../types/dialogueNode'
 import { useGraphStore } from '../../../store/graphStore'
 
 type ChoiceRecord = Record<string, unknown>

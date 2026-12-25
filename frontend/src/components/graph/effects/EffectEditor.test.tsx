@@ -2,11 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FormProvider, useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
 
 import * as flagsAPI from '../../../api/flags'
 import * as contextAPI from '../../../api/context'
-import { dialogueNodeDataSchema, type DialogueNodeData } from '../../../schemas/nodeEditorSchema'
+import type { DialogueNodeData } from '../../../types/dialogueNode'
 import { EffectEditor } from './EffectEditor'
 
 vi.mock('../../../api/flags', () => ({
@@ -19,7 +18,6 @@ vi.mock('../../../api/context', () => ({
 
 function Wrap({ choiceEffects }: { choiceEffects?: DialogueNodeData['choices'] }) {
   const form = useForm<DialogueNodeData>({
-    resolver: zodResolver(dialogueNodeDataSchema),
     defaultValues: {
       id: 'node-1',
       line: 'Hello',

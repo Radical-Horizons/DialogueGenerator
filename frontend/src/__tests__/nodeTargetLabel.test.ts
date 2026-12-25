@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Node } from 'reactflow'
 import {
-  formatTargetOptionLabel,
   deriveAutoDisplayName,
   nodeHasStructuralDisplayName,
   nodeTargetDisplayLabel,
@@ -37,25 +36,5 @@ describe('deriveAutoDisplayName', () => {
   it('propose première ligne de line ou id', () => {
     expect(deriveAutoDisplayName(n('n1', { line: 'Bonjour\nsuite' }))).toBe('Bonjour')
     expect(deriveAutoDisplayName(n('fallback-id', {}))).toBe('fallback-id')
-  })
-})
-
-describe('formatTargetOptionLabel', () => {
-  it('whenDistinct: pas de suffixe si le libellé est déjà l’id', () => {
-    expect(formatTargetOptionLabel(n('same', {}), { showId: 'whenDistinct' })).toBe('same')
-  })
-
-  it('whenDistinct: suffixe id si libellé distinct', () => {
-    expect(formatTargetOptionLabel(n('id1', { title: 'Visible' }), { showId: 'whenDistinct' })).toBe(
-      'Visible (id1)'
-    )
-  })
-
-  it('always: conserve id seul si base === id', () => {
-    expect(formatTargetOptionLabel(n('solo', {}), { showId: 'always' })).toBe('solo')
-  })
-
-  it('always: affiche base (id) si distinct', () => {
-    expect(formatTargetOptionLabel(n('nid', { line: 'Hi' }), { showId: 'always' })).toBe('Hi (nid)')
   })
 })

@@ -3,7 +3,7 @@
  * Miroir de `services/dialogue_path_context.py` : les deux doivent rester alignés.
  */
 import type { Node } from 'reactflow'
-import type { Choice } from '../schemas/nodeEditorSchema'
+import type { Choice } from '../types/dialogueNode'
 
 export interface DialoguePathStep {
   speaker: string

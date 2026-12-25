@@ -5,7 +5,7 @@
  * TestNode = vue dérivée (artefact de visualisation ReactFlow)
  */
 import type { Node, Edge } from 'reactflow'
-import type { Choice } from '../schemas/nodeEditorSchema'
+import type { Choice } from '../types/dialogueNode'
 
 /**
  * Informations sur le choix parent d'un TestNode.

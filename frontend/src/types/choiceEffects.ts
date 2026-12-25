@@ -47,3 +47,6 @@ export type ChoiceEffect =
   | SetEnumEffect
   | ReputationDeltaEffect
   | ReputationDeltaEffectFr94
+
+/** Effets que l'éditeur sait écrire ; ceux du FR94 viennent d'ailleurs et ne sont lus qu'à l'exécution. */
+export type ChoiceEffectAtom = Exclude<ChoiceEffect, ReputationDeltaEffectFr94>

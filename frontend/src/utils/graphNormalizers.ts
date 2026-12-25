@@ -3,7 +3,7 @@
  * Extraites de graphStore.ts pour être testables indépendamment.
  */
 import type { Node, Edge } from 'reactflow'
-import type { Choice } from '../schemas/nodeEditorSchema'
+import type { Choice } from '../types/dialogueNode'
 import {
   repositionTestNodesUnderDialogue,
   syncTestNodeFromChoice,
