@@ -32,7 +32,6 @@ from services.document_persistence_service import (
 from services.trait_gender_aliases import gender_aliases
 
 MechanicKind = Literal["trait", "skill", "flag"]
-MECHANIC_KINDS: Tuple[MechanicKind, ...] = ("trait", "skill", "flag")
 
 OccurrenceField = Literal["trait", "test", "condition", "effect", "pose", "declaration"]
 

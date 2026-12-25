@@ -7,7 +7,7 @@ import type { Node } from 'reactflow'
 import { useGraphStore } from './graphStore'
 import { useRewriteStore } from './rewriteStore'
 import { beginLineEdit, endLineEdit, useEditJournalStore } from './editJournalStore'
-import { commitNodeText } from '../components/scene/nodeTextField'
+import { commitNodeText } from './utils/nodeTextField'
 
 const rewriteSpan = vi.fn()
 const estimateRewriteSpan = vi.fn()

@@ -16,9 +16,8 @@ import { useGraphStore } from '../store/graphStore'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from '../store/toastStore'
 import { mockViewportWidth } from '../test/mockViewportWidth'
 
 vi.mock('../components/context/ContextRulesEditor', () => ({
@@ -124,7 +123,6 @@ describe('GraphEditor', () => {
       documentId: 'forgeron',
       journalRecovery: {
         documentId: 'forgeron',
-        serverRevision: 3,
         conflict: false,
         entry: {
           documentId: 'forgeron',
@@ -145,11 +143,12 @@ describe('GraphEditor', () => {
     )
   })
 
-  it('cartes de texte (20.7) : posé au montage, retiré au démontage', () => {
+  it('graphe quitté : son historique d’annulation est vidé, un « Annuler » tardif n’y écrit rien', () => {
     mountGraphEditor()
-    expect(useUiLayoutStore.getState().textCards).toBe(true)
+    act(() => useGraphStore.getState()._pushUndoSnapshot())
+    expect(useGraphStore.getState().canUndo()).toBe(true)
     cleanup()
-    expect(useUiLayoutStore.getState().textCards).toBe(false)
+    expect(useGraphStore.getState().canUndo()).toBe(false)
   })
 
   it.each([

@@ -7,7 +7,7 @@ import type { UnityDialogueMetadata } from '../types/api'
 import { matchesDialogueDatePeriod, type DialogueDatePeriod } from './dialogueListFilters'
 import type { PersistedDialogueListSortType } from './dialogueListSort'
 import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from './formatDialogueTitle'
-import { speakerKey } from './sceneSheet'
+import { speakerKey } from './sceneDramatis'
 import { groupThousands } from './scriptPath'
 
 export interface SceneHomeFilters {

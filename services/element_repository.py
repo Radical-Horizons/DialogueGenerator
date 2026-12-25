@@ -246,55 +246,6 @@ class ElementRepository:
         """
         return self._get_element_list(category)
     
-    # Méthodes de compatibilité avec l'ancienne interface ContextBuilder
-    def get_characters_names(self) -> List[str]:
-        """Récupère la liste des noms de personnages."""
-        return self.get_names(ElementCategory.CHARACTERS)
-    
-    def get_locations_names(self) -> List[str]:
-        """Récupère la liste des noms de lieux."""
-        return self.get_names(ElementCategory.LOCATIONS)
-    
-    def get_items_names(self) -> List[str]:
-        """Récupère la liste des noms d'objets."""
-        return self.get_names(ElementCategory.ITEMS)
-    
-    def get_species_names(self) -> List[str]:
-        """Récupère la liste des noms d'espèces."""
-        return self.get_names(ElementCategory.SPECIES)
-    
-    def get_communities_names(self) -> List[str]:
-        """Récupère la liste des noms de communautés."""
-        return self.get_names(ElementCategory.COMMUNITIES)
-    
-    def get_quests_names(self) -> List[str]:
-        """Récupère la liste des noms de quêtes."""
-        return self.get_names(ElementCategory.QUESTS)
-    
-    def get_character_details_by_name(self, name: str) -> Optional[Dict[str, Any]]:
-        """Récupère les détails d'un personnage par nom."""
-        return self.get_by_name(ElementCategory.CHARACTERS, name)
-    
     def get_location_details_by_name(self, name: str) -> Optional[Dict[str, Any]]:
         """Récupère les détails d'un lieu par nom."""
         return self.get_by_name(ElementCategory.LOCATIONS, name)
-    
-    def get_item_details_by_name(self, name: str) -> Optional[Dict[str, Any]]:
-        """Récupère les détails d'un objet par nom."""
-        return self.get_by_name(ElementCategory.ITEMS, name)
-    
-    def get_species_details_by_name(self, name: str) -> Optional[Dict[str, Any]]:
-        """Récupère les détails d'une espèce par nom."""
-        return self.get_by_name(ElementCategory.SPECIES, name)
-    
-    def get_community_details_by_name(self, name: str) -> Optional[Dict[str, Any]]:
-        """Récupère les détails d'une communauté par nom."""
-        return self.get_by_name(ElementCategory.COMMUNITIES, name)
-    
-    def get_quest_details_by_name(self, name: str) -> Optional[Dict[str, Any]]:
-        """Récupère les détails d'une quête par nom."""
-        return self.get_by_name(ElementCategory.QUESTS, name)
-    
-    def get_dialogue_example_details_by_title(self, title: str) -> Optional[Dict[str, Any]]:
-        """Récupère les détails d'un exemple de dialogue par titre."""
-        return self.get_by_name(ElementCategory.DIALOGUES, title)

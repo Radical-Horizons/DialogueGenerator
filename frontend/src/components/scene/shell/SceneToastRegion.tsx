@@ -4,16 +4,11 @@
  * `placement: 'scene'` tant qu'elle est montée ; sans elle, ils vont au conteneur global.
  */
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
-import {
-  ToastCountdownBar,
-  ToastMessageText,
-  toastDurationMs,
-  toastManager,
-  useToastExpiry,
-  type Toast,
-} from '../../shared/Toast'
+import { useToastExpiry } from '../../../hooks/useToast'
+import { ToastCountdownBar, ToastMessageText } from '../../shared/Toast'
+import { toastDurationMs, toastManager, type Toast } from '../../../store/toastStore'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
-import { useScenePhone } from './useSceneBinderLayout'
+import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import {
   redesignAccent,
   redesignFont,

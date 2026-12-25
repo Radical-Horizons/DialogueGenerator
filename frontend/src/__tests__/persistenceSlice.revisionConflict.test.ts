@@ -35,6 +35,9 @@ function revisionConflict(revision: number) {
   return { response: { status: 409, data: { revision } }, message: 'HTTP 409' }
 }
 
+/** Cartes déjà rangées : l'ouverture n'enregistre aucune première disposition. */
+const CARDS_LAYOUT = { nodesLR: { START: { x: 0, y: 0 }, END: { x: 520, y: 0 } } }
+
 async function loadDirtyDialogue() {
   vi.mocked(documentsAPI.getDocument).mockResolvedValue({
     document: sampleDocument,
@@ -42,11 +45,13 @@ async function loadDirtyDialogue() {
     revision: 3,
   })
   vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-    layout: { nodes: { START: { x: 0, y: 0 }, END: { x: 0, y: 100 } } },
+    layout: CARDS_LAYOUT,
     revision: 2,
   })
   await useGraphStore.getState().loadDialogueByDocumentId('doc')
   useGraphStore.getState().updateNode('START', { data: { line: 'Modifié', speaker: 'NPC' } })
+  // Une carte déplacée : sans elle, la disposition que le serveur tient ne repartirait pas.
+  useGraphStore.getState().updateNodePosition('END', { x: 560, y: 40 })
 }
 
 describe('saveDialogue — conflit de révision', () => {
@@ -87,7 +92,7 @@ describe('saveDialogue — conflit de révision', () => {
       schemaVersion: '1.1.0',
       revision: 3,
     })
-    vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: { nodes: {} }, revision: 2 })
+    vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: CARDS_LAYOUT, revision: 2 })
     await useGraphStore.getState().loadDialogueByDocumentId('doc')
     useGraphStore.getState().updateNode('START', { data: { line: 'Modifié', speaker: 'NPC' } })
     vi.mocked(documentsAPI.putDocument)
@@ -123,7 +128,7 @@ describe('saveDialogue — conflit de révision', () => {
       schemaVersion: '1.1.0',
       revision: 3,
     })
-    vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: { nodes: {} }, revision: 2 })
+    vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: CARDS_LAYOUT, revision: 2 })
     await useGraphStore.getState().loadDialogueByDocumentId('doc')
     useGraphStore.getState().updateNode('START', { data: { line: 'Modifié', speaker: 'NPC' } })
     edit()

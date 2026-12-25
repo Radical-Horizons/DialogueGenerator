@@ -3,14 +3,16 @@
  * du graphe qui peut se trouver loin de la vue courante.
  */
 import type { ReactFlowInstance } from 'reactflow'
-import {
-  MANUAL_NODE_CASCADE_LENGTH,
-  MANUAL_NODE_OFFSET_X,
-  MANUAL_NODE_OFFSET_Y,
-  MANUAL_NODE_STEP,
-  MANUAL_NODE_STEP_Y,
-} from '../components/graph/graphToolbarConstants'
 import { GRAPH_DIALOGUE_NODE_WIDTH } from './graphNodeLayout'
+
+/** Offsets pour positionner les nœuds créés manuellement sans chevauchement (Story 1.6). */
+const MANUAL_NODE_OFFSET_X = 150
+const MANUAL_NODE_OFFSET_Y = 100
+const MANUAL_NODE_STEP = 40
+/** Pas vertical entre nœuds manuels successifs (plus serré que l’axe X). */
+const MANUAL_NODE_STEP_Y = MANUAL_NODE_STEP / 2
+/** Longueur de l'escalier de nœuds manuels : au-delà, il repart du centre de la vue. */
+const MANUAL_NODE_CASCADE_LENGTH = 6
 
 /** Hauteur d'un nœud vide, pour le centrer verticalement. */
 const EMPTY_NODE_HEIGHT_PX = 120

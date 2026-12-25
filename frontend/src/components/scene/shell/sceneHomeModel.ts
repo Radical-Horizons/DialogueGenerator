@@ -6,7 +6,7 @@ import type { SceneCastMember, UnityDialogueMetadata } from '../../../types/api'
 import { parseDialogueLine, visibleDialogueBlocks, type DialogueLineBlockKind } from '../../../utils/dialogueLineBlocks'
 import { PLAYABLE_CHARACTERS, speakerKey } from '../../../utils/sceneDramatis'
 import { groupThousands } from '../../../utils/scriptPath'
-import { formatSceneModified, sceneReplyLabel } from './sceneRoute'
+import { formatSceneModified, sceneReplyLabel } from '../../../utils/sceneRoute'
 
 export type SceneMetaTone = 'body' | 'pending' | 'muted'
 

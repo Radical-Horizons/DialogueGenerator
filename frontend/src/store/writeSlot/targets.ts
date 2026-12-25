@@ -8,9 +8,8 @@ import type { SceneLotSlotRef } from '../../api/sceneLots'
 import { choiceHasNonemptyTest, isIntendedEnd, isOpenTarget } from '../../utils/graphChoiceLabels'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import { choiceKeyOf, stableChoiceId } from '../../utils/stableChoiceId'
-import { isTextCardsWorkingLayout } from '../../utils/syncDocLayout'
 import { estimateTextCardHeight, textCardChildPosition, textCardsDirection } from '../../utils/textCardLayout'
-import type { WriteTarget } from '../../components/scene/script/scriptModel'
+import type { WriteTarget } from './documentWrites'
 import { OPENING_NODE_ID, type ScriptOutcome } from '../../utils/scriptPath'
 import type { ReplyContent, ReplySource, WriteSlotTarget } from './model'
 
@@ -28,12 +27,11 @@ export function toWriteTarget(target: WriteSlotTarget): WriteTarget {
 }
 
 /**
- * Place de la suite d'une réponse sur le canvas des cartes : à droite du parent, dans la rangée de
- * la réponse (mêmes calculs qu'une génération). Hors cartes : `undefined` (place par défaut).
+ * Place de la suite d'une réponse sur le canvas : à droite du parent, dans la rangée de
+ * la réponse (mêmes calculs qu'une génération).
  */
 export function slotChildPosition(target: Pick<WriteSlotTarget, 'parentNodeId' | 'choiceIndex'>): { x: number; y: number } | undefined {
   const state = useGraphStore.getState()
-  if (!isTextCardsWorkingLayout(state.layout)) return undefined
   const parent = state.nodes.find((node) => node.id === target.parentNodeId)
   if (!parent) return undefined
   const choices = (parent.data?.choices ?? []) as Array<{ targetNode?: string }>

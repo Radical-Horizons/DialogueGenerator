@@ -1,5 +1,5 @@
 /**
- * Store Zustand pour la sélection du provider et modèle LLM
+ * Store Zustand du modèle LLM choisi et de son raisonnement
  */
 import { create } from 'zustand'
 import { listLLMModels } from '../api/config'
@@ -10,19 +10,12 @@ interface LLMModel {
   api_identifier: string;
   display_name: string;
   client_type: 'openai' | 'mistral' | 'openrouter';
-  parameters: {
-    default_temperature: number;
-    max_tokens: number;
-  };
 }
 
 interface LLMStore {
-  provider: 'openai' | 'mistral' | 'openrouter';
   model: string;
   availableModels: LLMModel[];
-  setProvider: (provider: 'openai' | 'mistral' | 'openrouter') => void;
   setModel: (model: string) => void;
-  setAvailableModels: (models: LLMModel[]) => void;
   loadModels: () => Promise<void>;
   /**
    * Raisonnement des générations du graphe (story 20.25), niveau de session persisté comme
@@ -60,7 +53,6 @@ const initialModel = readInitialModel()
 
 export const useLLMStore = create<LLMStore>((set) => ({
   // État initial
-  provider: (safeStorage.getItem('llm-provider') as 'openai' | 'mistral' | 'openrouter') || 'openai',
   model: initialModel,
   availableModels: [],
   reasoningEffort: safeStorage.getItem(REASONING_STORAGE_KEY) || DEFAULT_REASONING_EFFORT,
@@ -71,19 +63,10 @@ export const useLLMStore = create<LLMStore>((set) => ({
     set({ reasoningEffort: effort })
   },
 
-  setProvider: (provider) => {
-    safeStorage.setItem('llm-provider', provider);
-    set({ provider });
-  },
-
   setModel: (model) => {
     const normalized = normalizeModelId(model)
     safeStorage.setItem('llm-model', normalized)
     set({ model: normalized })
-  },
-
-  setAvailableModels: (models) => {
-    set({ availableModels: models });
   },
 
   loadModels: async () => {
@@ -93,11 +76,7 @@ export const useLLMStore = create<LLMStore>((set) => ({
       const models = apiModels.map((m) => ({
         api_identifier: m.model_identifier,
         display_name: m.display_name,
-        client_type: m.client_type as 'openai' | 'mistral' | 'openrouter',
-        parameters: {
-          default_temperature: 0.7,
-          max_tokens: m.max_tokens || 4096,
-        },
+        client_type: m.client_type as LLMModel['client_type'],
       }))
       set({ availableModels: models })
     } catch (error) {

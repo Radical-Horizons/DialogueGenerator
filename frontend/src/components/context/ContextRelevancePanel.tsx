@@ -31,14 +31,7 @@ function historyRowKey(row: ContextRelevanceHistoryEntry, index: number): string
   return `${row.request_id}-${row.timestamp}-${row.node_id ?? 'unknown'}-${index}`
 }
 
-export type ContextRelevancePanelProps = {
-  /**
-   * Sans bordure haute : le panneau est regroupé dans un conteneur parent (ex. accordéon).
-   */
-  embedded?: boolean
-}
-
-export function ContextRelevancePanel({ embedded = false }: ContextRelevancePanelProps) {
+export function ContextRelevancePanel() {
   const dialogueId = useGraphStore((s) => s.documentId ?? s.dialogueMetadata.filename ?? null)
   const nodeId = useGraphStore((s) => s.selectedNodeId)
 
@@ -104,8 +97,6 @@ export function ContextRelevancePanel({ embedded = false }: ContextRelevancePane
     }
   }, [dialogueId, nodeId])
 
-  const topRule = embedded ? 'none' : `1px solid ${theme.border.primary}`
-
   if (!dialogueId) {
     return (
       <div
@@ -114,7 +105,6 @@ export function ContextRelevancePanel({ embedded = false }: ContextRelevancePane
           padding: '0.6rem 0.75rem',
           fontSize: remSize('body'),
           color: theme.text.secondary,
-          borderTop: topRule,
         }}
       >
         Chargez ou enregistrez un dialogue pour afficher la pertinence contexte.
@@ -130,7 +120,6 @@ export function ContextRelevancePanel({ embedded = false }: ContextRelevancePane
           padding: '0.6rem 0.75rem',
           fontSize: remSize('body'),
           color: theme.text.secondary,
-          borderTop: topRule,
         }}
       >
         Sélectionnez un nœud du graphe pour voir la pertinence du contexte GDD.
@@ -142,7 +131,6 @@ export function ContextRelevancePanel({ embedded = false }: ContextRelevancePane
     <div
       data-testid="context-relevance-panel"
       style={{
-        borderTop: topRule,
         padding: '0.6rem 0.75rem',
         flexShrink: 0,
         backgroundColor: theme.background.secondary,

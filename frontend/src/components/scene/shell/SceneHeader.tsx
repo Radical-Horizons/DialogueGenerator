@@ -18,7 +18,7 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { AccountMenu } from '../../layout/AccountMenu'
-import { SCENE_PATH } from './sceneRoute'
+import { SCENE_PATH } from '../../../utils/sceneRoute'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 
 export const SCENE_SEARCH_LABEL = 'Rechercher, aller à, demander…'

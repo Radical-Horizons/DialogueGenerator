@@ -291,7 +291,7 @@ describe('WriteSlot (story 20.11 lot B)', () => {
 
   it('estimation : même contenu du parent que la requête facturée (issues vers des cartes absentes retirées)', async () => {
     useGraphStore.setState({
-      layout: { textCards: true, nodes: {} },
+      layout: { nodes: {} },
       nodes: [
         {
           id: 'START',

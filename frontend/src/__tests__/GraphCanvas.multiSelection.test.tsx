@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
 import { act, render } from '@testing-library/react'
+import { ReactFlowProvider } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
 import { useGraphStore } from '../store/graphStore'
 import { CHOICE_EDGE_COLOR } from '../utils/graphEdgeBuilders'
@@ -14,20 +15,15 @@ type ReactFlowProps = Record<string, unknown>
 
 let capturedReactFlowProps: ReactFlowProps | null = null
 
-vi.mock('reactflow', () => ({
+const renderCanvas = () =>
+  render(React.createElement(ReactFlowProvider, null, React.createElement(GraphCanvas)))
+
+vi.mock('reactflow', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('reactflow')>()),
   default: (props: ReactFlowProps) => {
     capturedReactFlowProps = props
     return React.createElement('div', { 'data-testid': 'mock-reactflow' })
   },
-  Background: () => null,
-  Controls: () => null,
-  MiniMap: () => null,
-  ReactFlowProvider: ({ children }: { children: React.ReactNode }) =>
-    React.createElement(React.Fragment, null, children),
-  useReactFlow: () => ({
-    fitView: vi.fn(),
-    getNode: vi.fn(),
-  }),
 }))
 
 vi.mock('../api/graph', () => ({
@@ -35,7 +31,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 describe('GraphCanvas multi-selection (Story 2.10)', () => {
@@ -53,7 +48,7 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
       selectedNodeIds: [],
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     await act(async () => {
       (capturedReactFlowProps?.onNodesChange as (changes: Array<{ type: string; id: string; selected: boolean }>) => void)([
@@ -69,7 +64,7 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
 
   it('pane click clears the multi-selection', async () => {
     useGraphStore.getState().setSelectedNodes(['n1', 'n2'])
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     await act(async () => {
       (capturedReactFlowProps?.onPaneClick as () => void)()
@@ -89,7 +84,7 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
     })
     useGraphStore.getState().setSelectedNodes(['n1', 'n2'])
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     await act(async () => {
       (capturedReactFlowProps?.onNodeClick as (event: { shiftKey?: boolean }, node: { id: string }) => void)(
@@ -113,7 +108,7 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
     })
     useGraphStore.getState().setSelectedNodes(['g1', 'g2', 'g3'])
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     await act(async () => {
       const onNodeDragStart = capturedReactFlowProps?.onNodeDragStart as
@@ -142,7 +137,7 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
       selectedNodeIds: [],
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     await act(async () => {
       const onNodeDragStart = capturedReactFlowProps?.onNodeDragStart as
@@ -170,7 +165,7 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
       selectedNodeIds: [],
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     await act(async () => {
       const onNodeDragStart = capturedReactFlowProps?.onNodeDragStart as
@@ -188,52 +183,6 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
     expect(state.nodes.find((n) => n.id === 'c')?.position).toEqual({ x: 100, y: 0 })
   })
 
-  it('dragging a TestNode (4 handles) moves only that node, not its result children', async () => {
-    const testNodeId = 'test-node-START-choice-0'
-    useGraphStore.setState({
-      nodes: [
-        {
-          id: testNodeId,
-          type: 'testNode',
-          position: { x: 0, y: 0 },
-          data: { id: testNodeId, test: 'Raison+Diplomatie:8' },
-        },
-        { id: 'node-cf', type: 'dialogueNode', position: { x: -150, y: 120 }, data: { id: 'node-cf' } },
-        { id: 'node-f', type: 'dialogueNode', position: { x: -50, y: 120 }, data: { id: 'node-f' } },
-        { id: 'node-s', type: 'dialogueNode', position: { x: 50, y: 120 }, data: { id: 'node-s' } },
-        { id: 'node-cs', type: 'dialogueNode', position: { x: 150, y: 120 }, data: { id: 'node-cs' } },
-      ],
-      edges: [
-        { id: 'e-cf', source: testNodeId, target: 'node-cf', sourceHandle: 'critical-failure', type: 'smoothstep' },
-        { id: 'e-f', source: testNodeId, target: 'node-f', sourceHandle: 'failure', type: 'smoothstep' },
-        { id: 'e-s', source: testNodeId, target: 'node-s', sourceHandle: 'success', type: 'smoothstep' },
-        { id: 'e-cs', source: testNodeId, target: 'node-cs', sourceHandle: 'critical-success', type: 'smoothstep' },
-      ],
-      selectedNodeIds: [testNodeId],
-      selectedNodeId: testNodeId,
-    })
-
-    render(React.createElement(GraphCanvas))
-
-    await act(async () => {
-      const onNodeDragStart = capturedReactFlowProps?.onNodeDragStart as
-        | ((event: { ctrlKey?: boolean }, node: { id: string; type?: string }) => void)
-        | undefined
-      const onNodeDragStop = capturedReactFlowProps?.onNodeDragStop as
-        | ((event: unknown, node: { id: string; position: { x: number; y: number } }) => void)
-        | undefined
-      onNodeDragStart?.({}, { id: testNodeId, type: 'testNode' })
-      onNodeDragStop?.({}, { id: testNodeId, position: { x: 80, y: 60 } })
-    })
-
-    const state = useGraphStore.getState()
-    expect(state.nodes.find((n) => n.id === testNodeId)?.position).toEqual({ x: 80, y: 60 })
-    expect(state.nodes.find((n) => n.id === 'node-cf')?.position).toEqual({ x: -150, y: 120 })
-    expect(state.nodes.find((n) => n.id === 'node-f')?.position).toEqual({ x: -50, y: 120 })
-    expect(state.nodes.find((n) => n.id === 'node-s')?.position).toEqual({ x: 50, y: 120 })
-    expect(state.nodes.find((n) => n.id === 'node-cs')?.position).toEqual({ x: 150, y: 120 })
-  })
-
   it('une multi-sélection de parents emporte leurs barres de test non sélectionnées', async () => {
     const bar = 'test-node-p-choice-0'
     useGraphStore.setState({
@@ -246,7 +195,7 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
       selectedNodeIds: ['p', 'q'],
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     await act(async () => {
       const onNodeDragStart = capturedReactFlowProps?.onNodeDragStart as
@@ -265,26 +214,18 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
   })
 
   it('un nœud glissé seul est marqué à sauvegarder, même si les frames ont déjà posé sa position', async () => {
-    const testNodeId = 'test-node-START-choice-0'
     useGraphStore.setState({
-      nodes: [
-        {
-          id: testNodeId,
-          type: 'testNode',
-          position: { x: 0, y: 0 },
-          data: { id: testNodeId, test: 'Raison+Diplomatie:8' },
-        },
-      ],
+      nodes: [{ id: 'p', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'p' } }],
       edges: [],
       selectedNodeIds: [],
       hasUnsavedChanges: false,
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
 
     await act(async () => {
       const onNodeDragStart = capturedReactFlowProps?.onNodeDragStart as
-        | ((event: { ctrlKey?: boolean }, node: { id: string; type?: string }) => void)
+        | ((event: { ctrlKey?: boolean }, node: { id: string }) => void)
         | undefined
       const onNodesChange = capturedReactFlowProps?.onNodesChange as
         | ((changes: unknown[]) => void)
@@ -292,17 +233,15 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
       const onNodeDragStop = capturedReactFlowProps?.onNodeDragStop as
         | ((event: unknown, node: { id: string; position: { x: number; y: number } }) => void)
         | undefined
-      onNodeDragStart?.({}, { id: testNodeId, type: 'testNode' })
-      onNodesChange?.([
-        { type: 'position', id: testNodeId, position: { x: 80, y: 60 }, dragging: true },
-      ])
+      onNodeDragStart?.({ ctrlKey: true }, { id: 'p' })
+      onNodesChange?.([{ type: 'position', id: 'p', position: { x: 80, y: 60 }, dragging: true }])
       await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
       expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)
-      onNodeDragStop?.({}, { id: testNodeId, position: { x: 80, y: 60 } })
+      onNodeDragStop?.({}, { id: 'p', position: { x: 80, y: 60 } })
     })
 
     const state = useGraphStore.getState()
-    expect(state.nodes.find((n) => n.id === testNodeId)?.position).toEqual({ x: 80, y: 60 })
+    expect(state.nodes.find((n) => n.id === 'p')?.position).toEqual({ x: 80, y: 60 })
     expect(state.hasUnsavedChanges).toBe(true)
   })
 
@@ -330,7 +269,7 @@ describe('GraphCanvas multi-selection (Story 2.10)', () => {
       selectedNodeIds: [],
     })
 
-    render(React.createElement(GraphCanvas))
+    renderCanvas()
     const edges = capturedReactFlowProps?.edges as Array<{ id: string; style?: { stroke?: string } }>
     const legacyEdge = edges.find((e) => e.id === 'e:p:choice:accept')
     expect(legacyEdge?.style?.stroke).toBe(CHOICE_EDGE_COLOR)

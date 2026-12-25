@@ -16,7 +16,6 @@ vi.mock('../api/graph', () => ({
   validateSchema: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 const toastMock = vi.fn()
@@ -74,7 +73,7 @@ describe('useGraphToolbar handlePreviewExport (Story 5.5)', () => {
     })
 
     const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_preview.json', false),
+      useGraphToolbar(toastMock, 'test_preview.json', false, false, 'LR'),
     )
 
     await act(async () => {
@@ -104,7 +103,7 @@ describe('useGraphToolbar handlePreviewExport (Story 5.5)', () => {
     })
 
     const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_preview.json', false),
+      useGraphToolbar(toastMock, 'test_preview.json', false, false, 'LR'),
     )
 
     await act(async () => {
@@ -139,7 +138,7 @@ describe('useGraphToolbar handlePreviewExport (Story 5.5)', () => {
     })
 
     const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test_preview.json', false),
+      useGraphToolbar(toastMock, 'test_preview.json', false, false, 'LR'),
     )
 
     await act(async () => {

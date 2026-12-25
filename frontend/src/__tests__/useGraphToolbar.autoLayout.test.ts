@@ -10,7 +10,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 const toastMock = vi.fn()
@@ -21,35 +20,16 @@ describe('useGraphToolbar - handleAutoLayout (Story 2.13)', () => {
     toastMock.mockClear()
   })
 
-  it('handleAutoLayout(direction) calls store.applyAutoLayout("dagre", direction)', async () => {
-    const store = useGraphStore.getState()
-    const applySpy = vi.spyOn(store, 'applyAutoLayout').mockResolvedValue(undefined)
+  it('handleAutoLayout(direction) calls store.applyAutoLayout(direction)', () => {
+    const applySpy = vi.spyOn(useGraphStore.getState(), 'applyAutoLayout').mockReturnValue(undefined)
 
     const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test.json', false)
+      useGraphToolbar(toastMock, 'test.json', false, false, 'LR')
     )
 
-    await act(async () => {
-      await result.current.handleAutoLayout('LR')
-    })
+    act(() => result.current.handleAutoLayout('TB'))
 
-    expect(applySpy).toHaveBeenCalledWith('dagre', 'LR')
-    applySpy.mockRestore()
-  })
-
-  it('handleAutoLayout() without arg uses default layoutDirection TB', async () => {
-    const store = useGraphStore.getState()
-    const applySpy = vi.spyOn(store, 'applyAutoLayout').mockResolvedValue(undefined)
-
-    const { result } = renderHook(() =>
-      useGraphToolbar(toastMock, 'test.json', false)
-    )
-
-    await act(async () => {
-      await result.current.handleAutoLayout()
-    })
-
-    expect(applySpy).toHaveBeenCalledWith('dagre', 'TB')
+    expect(applySpy).toHaveBeenCalledWith('TB')
     applySpy.mockRestore()
   })
 })

@@ -19,8 +19,8 @@ import {
   type WriteSlotTarget,
 } from '../../../store/writeSlotStore'
 import { redesignText } from '../../../theme/redesignTokens'
-import { enterCreatedTextCard } from '../../graph/enterTextCard'
-import { writeContinuation } from '../script/scriptModel'
+import { enterTextCard } from '../../graph/enterTextCard'
+import { writeContinuation } from '../../../store/writeSlot/documentWrites'
 import { WriteSlot } from './WriteSlot'
 import { TEXT_CARD_WIDTH, textCardWidth } from '../../../utils/textCardLayout'
 import { cardSlotLabel, cardSlotOffset } from './slotModel'
@@ -129,7 +129,7 @@ export function CardWriteSlots({
             const id = writeContinuation(toWriteTarget(target), { position: slotChildPosition(target) })
             if (!id) return
             useWriteSlotStore.getState().closeGraphSlot()
-            enterCreatedTextCard(id)
+            enterTextCard(id, true)
           }}
         />
         )

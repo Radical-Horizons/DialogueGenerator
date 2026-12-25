@@ -64,10 +64,15 @@ beforeEach(() => {
     places: [{ name: 'La Forge', data: { notion_page_id: 'page-forge' } }],
     loadedRevision: useGddRevisionStore.getState().revision,
   })
+  const nodes = [node('START', "Grish T'vok"), node('b', "Grish T'vok"), node('c', 'Grish T’vok')]
   useGraphStore.setState({
     documentId: 'forgeron',
-    document: { schemaVersion: '1.2.0', title: 'Rencontre avec le forgeron' },
-    nodes: [node('START', "Grish T'vok"), node('b', "Grish T'vok"), node('c', 'Grish T’vok')],
+    document: {
+      schemaVersion: '1.2.0',
+      title: 'Rencontre avec le forgeron',
+      nodes: nodes.map(({ data }) => data),
+    },
+    nodes,
   })
 })
 

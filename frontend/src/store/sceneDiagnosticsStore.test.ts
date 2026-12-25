@@ -5,9 +5,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGraphStore } from './graphStore'
 import {
+  choiceDiagnosticKey,
   flushSceneDiagnostics,
   SCENE_DIAGNOSTICS_DELAY_MS,
-  selectChoiceDiagnostic,
   selectNodeDiagnostic,
   useSceneDiagnosticsStore,
 } from './sceneDiagnosticsStore'
@@ -49,7 +49,7 @@ describe('sceneDiagnosticsStore', () => {
     expect(computeCount()).toBe(before + 1)
     expect(fetchSpy).not.toHaveBeenCalled()
 
-    const marked = selectChoiceDiagnostic('START', 'c-1')(useSceneDiagnosticsStore.getState())
+    const marked = useSceneDiagnosticsStore.getState().byChoice.get(choiceDiagnosticKey('START', 'c-1'))
     expect(marked?.kind).toBe('empty-linked-choice')
     expect(useSceneDiagnosticsStore.getState().diagnostics.errors).toHaveLength(1)
   })

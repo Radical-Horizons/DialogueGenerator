@@ -1,151 +1,76 @@
 /**
- * Constantes et helpers de placement des nœuds du graphe (alignés sur les composants React Flow).
- *
- * Les largeurs doivent rester synchronisées avec `DialogueNode.tsx` et `TestNode.tsx`.
+ * Placement des barres de test et des nœuds sans position connue, dans la géométrie du graphe de
+ * haut en bas. Les cartes ont la leur dans `textCardLayout.ts`.
  */
+import type { Node } from 'reactflow'
+import { formatNodeLinePreview } from './nodeLinePreview'
+import { parseDialogueLine, visibleDialogueBlocks } from './dialogueLineBlocks'
 
-/** Largeur du nœud dialogue (carte). */
+/** Largeur d'une réplique dans cette géométrie. */
 export const GRAPH_DIALOGUE_NODE_WIDTH = 280
 
-/** Largeur du nœud test (barre). */
-export const GRAPH_TEST_NODE_WIDTH = 200
+const TEST_BAR_WIDTH = 200
 
 /**
  * Marge horizontale entre boîtes de nœuds frères pour laisser de la place aux sous-graphes.
  */
 export const GRAPH_SIBLING_GAP_X = 64
 
-/** Pas entre colonnes pour des barres de test frères (largeur barre + marge). */
-export const GRAPH_TEST_NODE_COLUMN_STEP = GRAPH_TEST_NODE_WIDTH + GRAPH_SIBLING_GAP_X
-
-/**
- * Pas entre colonnes pour des enfants de type dialogue (largeur carte + marge).
- */
-export const GRAPH_SIBLING_COLUMN_STEP = GRAPH_DIALOGUE_NODE_WIDTH + GRAPH_SIBLING_GAP_X
-
-/** Décalage vertical standard parent → enfant (dialogue ou barre de test). */
-export const GRAPH_OFFSET_PARENT_TO_CHILD_Y = 140
+/** Décalage vertical minimal entre une réplique et ses barres de test. */
+const TEST_BAR_MIN_OFFSET_Y = 140
 /** Marge verticale minimale sous la boîte parent pour éviter les recouvrements. */
 export const GRAPH_PARENT_TO_CHILD_CLEARANCE_Y = 60
 
-export type GraphLayoutSpacingMode = 'compact' | 'normal' | 'large'
-export type GraphLayoutDirection = 'TB' | 'LR' | 'BT' | 'RL'
+const DIALOGUE_NODE_MIN_HEIGHT_PX = 160
+/** En-tête, pied et marges, puis 12,5 px × 1,45 par ligne sur 256 px utiles. */
+const DIALOGUE_NODE_CHROME_PX = 101
+const DIALOGUE_NODE_LINE_PX = 18
+const DIALOGUE_NODE_CHARS_PER_LINE = 40
+const DIALOGUE_NODE_PENDING_PX = 44
 
-/**
- * Retourne la largeur visuelle du parent selon son type React Flow.
- *
- * @param nodeType - Type du nœud parent (`dialogueNode`, `testNode`, etc.).
- * @returns Largeur en pixels.
- */
-export function graphParentNodeWidth(nodeType: string | undefined): number {
-  return nodeType === 'testNode' ? GRAPH_TEST_NODE_WIDTH : GRAPH_DIALOGUE_NODE_WIDTH
+function estimateDialogueNodeHeight(node: Node): number {
+  const data = (node.data ?? {}) as { line?: string; status?: string }
+  // Sur l'aperçu et non sur la réplique entière, qui repousserait la barre de centaines de px.
+  const preview = typeof data.line === 'string' ? formatNodeLinePreview(data.line.trim()) : ''
+  // Chaque passage narration/parole (`DialogueLineText`) et chaque saut de ligne ouvre une ligne.
+  const textLines = visibleDialogueBlocks(parseDialogueLine(preview))
+    .flatMap((block) => block.text.split('\n'))
+    .reduce(
+      (total, segment) =>
+        total + Math.max(1, Math.ceil(segment.length / DIALOGUE_NODE_CHARS_PER_LINE)),
+      0
+    )
+  return Math.max(
+    DIALOGUE_NODE_MIN_HEIGHT_PX,
+    DIALOGUE_NODE_CHROME_PX +
+      textLines * DIALOGUE_NODE_LINE_PX +
+      (data.status === 'pending' ? DIALOGUE_NODE_PENDING_PX : 0)
+  )
+}
+
+/** Hauteur mesurée d'une réplique, sinon estimée sur son texte. */
+export function dialogueNodeHeight(node: Node): number {
+  const measured = (node as Node & { measured?: { height?: number } }).measured?.height
+  if (typeof measured === 'number' && measured > 0) return measured
+  if (typeof node.height === 'number' && node.height > 0) return node.height
+  return estimateDialogueNodeHeight(node)
 }
 
 /**
- * Calcule l'abscisse (top-left) d'un nœud enfant centré sous le parent, avec frères espacés.
- *
- * @param params.parentX - Abscisse du coin supérieur gauche du parent.
- * @param params.parentWidth - Largeur du parent.
- * @param params.childWidth - Largeur de l'enfant à placer.
- * @param params.siblingIndex - Index du frère dans la rangée (0 … siblingCount - 1).
- * @param params.siblingCount - Nombre de frères sur la même rangée.
- * @param params.columnStep - Pas horizontal optionnel (défaut : GRAPH_SIBLING_COLUMN_STEP).
- * @returns Abscisse du coin supérieur gauche de l'enfant.
+ * Place (coin haut gauche) d'une barre de test sous sa réplique : rangée centrée sur la réplique,
+ * sous sa hauteur mesurée ou estimée pour ne jamais la recouvrir.
  */
-export function childNodeTopLeftX(params: {
-  parentX: number
-  parentWidth: number
-  childWidth: number
-  siblingIndex: number
-  siblingCount: number
-  columnStep?: number
-}): number {
-  const step = params.columnStep ?? GRAPH_SIBLING_COLUMN_STEP
-  const parentCenter = params.parentX + params.parentWidth / 2
-  const offset =
-    params.siblingCount <= 1
-      ? 0
-      : (params.siblingIndex - (params.siblingCount - 1) / 2) * step
-  return parentCenter - params.childWidth / 2 + offset
-}
-
-/**
- * Calcule l'ordonnée (top-left) d'un enfant sous le parent en tenant compte
- * de la hauteur réelle/estimée du parent pour éviter les recouvrements verticaux.
- */
-export function childNodeTopLeftY(params: {
-  parentY: number
-  parentHeight: number
-  minimumOffset?: number
-  clearanceY?: number
-}): number {
-  const minimumOffset = params.minimumOffset ?? GRAPH_OFFSET_PARENT_TO_CHILD_Y
-  const clearanceY = params.clearanceY ?? GRAPH_PARENT_TO_CHILD_CLEARANCE_Y
-  return params.parentY + Math.max(minimumOffset, params.parentHeight + clearanceY)
-}
-
-/**
- * Décale légèrement les frères pour éviter les alignements trop rigides.
- * - 3 frères : éventail léger
- * - 4+ frères : quinconce renforcé sur deux sous-rangs
- */
-export function siblingBranchOffset(params: {
-  siblingIndex: number
-  siblingCount: number
-  spacingMode: GraphLayoutSpacingMode
-  direction: GraphLayoutDirection
-}): { dx: number; dy: number } {
-  const { siblingIndex, siblingCount, spacingMode, direction } = params
-  if (siblingCount <= 2) return { dx: 0, dy: 0 }
-
-  const mainAmpByMode: Record<GraphLayoutSpacingMode, number> = {
-    compact: 28,
-    normal: 44,
-    large: 62,
+export function testBarPosition(
+  dialogueNode: Node,
+  siblingIndex: number,
+  siblingCount: number,
+): { x: number; y: number } {
+  const { x, y } = dialogueNode.position
+  const offset = (siblingIndex - (siblingCount - 1) / 2) * (TEST_BAR_WIDTH + GRAPH_SIBLING_GAP_X)
+  return {
+    x: x + (GRAPH_DIALOGUE_NODE_WIDTH - TEST_BAR_WIDTH) / 2 + offset,
+    y:
+      y +
+      Math.max(TEST_BAR_MIN_OFFSET_Y, dialogueNodeHeight(dialogueNode) + GRAPH_PARENT_TO_CHILD_CLEARANCE_Y),
   }
-  const crossAmpByMode: Record<GraphLayoutSpacingMode, number> = {
-    compact: 12,
-    normal: 18,
-    large: 26,
-  }
-  const mainAmplitude = mainAmpByMode[spacingMode]
-  const crossAmplitude = crossAmpByMode[spacingMode]
-  const centeredIndex = siblingIndex - (siblingCount - 1) / 2
-
-  let mainAxisOffset: number
-  let crossAxisOffset: number
-  if (siblingCount <= 3) {
-    mainAxisOffset = centeredIndex * mainAmplitude
-    crossAxisOffset = centeredIndex * crossAmplitude
-  } else {
-    const denseMainMultiplierByMode: Record<GraphLayoutSpacingMode, number> = {
-      compact: 1.5,
-      normal: 1.7,
-      large: 1.85,
-    }
-    const denseCrossMultiplierByMode: Record<GraphLayoutSpacingMode, number> = {
-      compact: 1.5,
-      normal: 1.8,
-      large: 1.95,
-    }
-    const denseMainAmplitude = mainAmplitude * denseMainMultiplierByMode[spacingMode]
-    const denseCrossAmplitude = crossAmplitude * denseCrossMultiplierByMode[spacingMode]
-    const laneIndex = siblingIndex % 2
-    const waveIndex = Math.floor(siblingIndex / 2)
-    const laneCount = Math.ceil(siblingCount / 2)
-    const centeredWaveIndex = waveIndex - (laneCount - 1) / 2
-    mainAxisOffset = laneIndex === 0 ? -denseMainAmplitude : denseMainAmplitude
-    crossAxisOffset = centeredWaveIndex * denseCrossAmplitude
-  }
-
-  if (direction === 'TB') {
-    return { dx: crossAxisOffset, dy: mainAxisOffset }
-  }
-  if (direction === 'BT') {
-    return { dx: crossAxisOffset, dy: -mainAxisOffset }
-  }
-  if (direction === 'LR') {
-    return { dx: mainAxisOffset, dy: crossAxisOffset }
-  }
-  return { dx: -mainAxisOffset, dy: crossAxisOffset }
 }

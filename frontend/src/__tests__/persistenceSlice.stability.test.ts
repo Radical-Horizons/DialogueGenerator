@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import * as documentsAPI from '../api/documents'
-import { DELETED_DIALOGUE_MESSAGE } from '../store/slices/persistenceSlice'
+import { DELETED_DIALOGUE_MESSAGE } from '../utils/documentSaveErrors'
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
@@ -40,11 +40,14 @@ async function loadDirtyDialogue() {
     revision: 3,
   })
   vi.mocked(documentsAPI.getLayout).mockResolvedValue({
-    layout: { nodes: { START: { x: 0, y: 0 }, END: { x: 0, y: 100 } } },
+    // Cartes déjà rangées : l'ouverture n'enregistre aucune première disposition.
+    layout: { nodesLR: { START: { x: 0, y: 0 }, END: { x: 520, y: 0 } } },
     revision: 2,
   })
   await useGraphStore.getState().loadDialogueByDocumentId('doc')
   useGraphStore.getState().updateNode('START', { data: { line: 'Modifié', speaker: 'NPC' } })
+  // Une carte déplacée : sans elle, la disposition que le serveur tient ne repartirait pas.
+  useGraphStore.getState().updateNodePosition('END', { x: 560, y: 40 })
 }
 
 describe('saveDialogue — stabilité', () => {

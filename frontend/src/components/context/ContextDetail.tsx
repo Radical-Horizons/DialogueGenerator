@@ -14,15 +14,12 @@ import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { getGddEntitySummary, extractTextFromGddValue, isSerializedNotionRichTextBlock } from '../../utils/gddSummary'
 import { GDD_INLINE_PROPERTY_KEYS } from './constants'
-import { GddEntityHistoryViewer } from './GddEntityHistoryViewer'
 import { splitSectionsGeneralText, type GeneralSectionChunk } from '../../utils/splitSectionsGeneral'
 
 type ContextItem = CharacterResponse | LocationResponse | ItemResponse | SpeciesResponse | CommunityResponse
 
 interface ContextDetailProps {
   item: ContextItem | null
-  /** Stem catégorie GDD (ex. personnages) pour l’historique local (Story 3.9). */
-  historyCategoryStem?: string | null
 }
 
 const RESERVED_ROOT_KEYS = new Set([
@@ -187,7 +184,7 @@ function buildDetailModel(data: Record<string, unknown> | undefined): {
   }
 }
 
-export function ContextDetail({ item, historyCategoryStem }: ContextDetailProps) {
+export function ContextDetail({ item }: ContextDetailProps) {
   const data = (item?.data as Record<string, unknown> | undefined) ?? undefined
   const summary = getGddEntitySummary(data)
 
@@ -471,13 +468,6 @@ export function ContextDetail({ item, historyCategoryStem }: ContextDetailProps)
             )
           })}
         </div>
-
-        {historyCategoryStem && (
-          <GddEntityHistoryViewer
-            categoryStem={historyCategoryStem}
-            entityName={String((data?.Nom as string) || item?.name || '').trim() || item?.name || ''}
-          />
-        )}
       </div>
     </div>
   )

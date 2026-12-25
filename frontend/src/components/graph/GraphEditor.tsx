@@ -4,6 +4,7 @@
  * classeur, le titre, la fiche et l'état d'enregistrement appartiennent à l'enveloppe (`SceneShell`).
  */
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -12,6 +13,7 @@ import {
 import { createPortal } from 'react-dom'
 import { ReactFlowProvider } from 'reactflow'
 import { useQueryClient } from '@tanstack/react-query'
+import { useShallow } from 'zustand/react/shallow'
 import { useAuthStore } from '../../store/authStore'
 import { GraphCanvas } from './GraphCanvas'
 import { JumpToNodeModal } from './JumpToNodeModal'
@@ -33,7 +35,7 @@ import { GraphContextDroppingPanel } from './GraphContextDroppingPanel'
 import { FlowSimulationPanel } from './FlowSimulationPanel'
 import { useSceneWriteSlots } from './sceneWriteSlots'
 import { Link } from 'react-router-dom'
-import { SCENE_PATH } from '../scene/shell/sceneRoute'
+import { SCENE_PATH } from '../../utils/sceneRoute'
 import { GameSystemsIntegrationPanel } from './systems/GameSystemsIntegrationPanel'
 import { SceneDrawerModal } from '../scene/shell/SceneDrawerModal'
 import { ContextRulesEditor } from '../context/ContextRulesEditor'
@@ -76,7 +78,11 @@ interface GraphEditorProps {
   sceneReplyCount?: number | null
 }
 
-export function GraphEditor({
+/**
+ * Monté dans toutes les vues de la scène : `memo` et des champs dérivés du store (jamais `nodes`),
+ * sinon chaque frappe du Script redessinerait la barre et les panneaux masqués.
+ */
+export const GraphEditor = memo(function GraphEditor({
   routeDialogueId,
   onActiveDialogueDeleted,
   sceneViewBarSlot = null,
@@ -85,12 +91,9 @@ export function GraphEditor({
   onDialogueListChanged,
   sceneReplyCount = null,
 }: GraphEditorProps) {
-  // Effet de mise en page : les cartes de texte et leurs positions passent avant le chargement du
-  // dialogue, que lancent les effets ordinaires.
-  useLayoutEffect(() => {
-    useGraphStore.getState().setTextCardsMode(true)
-    return () => useGraphStore.getState().setTextCardsMode(false)
-  }, [])
+  // Le graphe quitté reste dans le store sans que rien ne l'enregistre plus : un « Annuler » venu
+  // d'ailleurs (toast, autre écran) ne doit pas y écrire.
+  useLayoutEffect(() => () => useGraphStore.getState().clearUndoHistory(), [])
   const toast = useToast()
   const queryClient = useQueryClient()
   const contextDroppingWarning = useTemplateSessionStore((s) => s.contextDroppingWarning)
@@ -116,24 +119,34 @@ export function GraphEditor({
   } = useDialogueLoader(toast, routeTarget, { onActiveDialogueDeleted, onDialogueListChanged })
 
   const {
-    nodes,
+    hasNodes,
     selectedNodeIds,
-    validationErrors: graphValidationErrors,
+    graphValidationErrors,
     loreExplicitValidationSummary,
-    isLoading: isGraphLoading,
-    documentId: graphDocumentId,
-  } = useGraphStore()
+    isGraphLoading,
+    graphDocumentId,
+    layoutDirection,
+  } = useGraphStore(
+    useShallow((s) => ({
+      hasNodes: s.nodes.length > 0,
+      selectedNodeIds: s.selectedNodeIds,
+      graphValidationErrors: s.validationErrors,
+      loreExplicitValidationSummary: s.loreExplicitValidationSummary,
+      isGraphLoading: s.isLoading,
+      graphDocumentId: s.documentId,
+      layoutDirection: textCardsDirection(s.layout),
+    }))
+  )
 
   const loreDialogueScopeKey = activeDialogueFilename ?? graphDocumentId ?? 'untitled'
 
   const canvasHidden = sceneView !== 'graphe'
-  const savedCardsDirection = useGraphStore((s) => textCardsDirection(s.layout))
   const toolbar = useGraphToolbar(
     toast,
     activeDialogueFilename,
     isLoadingDialogue,
     canvasHidden,
-    savedCardsDirection
+    layoutDirection
   )
   const {
     showValidationPanel,
@@ -319,7 +332,7 @@ export function GraphEditor({
         {isLoadingDialogue || isGraphLoading ? (
           /* Même chargement que le Script, en filets (board `Etats` 05, story 20.10). */
           <SceneLoading replyCount={sceneReplyCount} />
-        ) : !hasActiveDialogue && nodes.length === 0 ? (
+        ) : !hasActiveDialogue && !hasNodes ? (
           /* Panneau vide du design system : ni emoji ni icône — une étiquette mono,
              puis la phrase qui dit ce qui s'affichera ici. */
           <div
@@ -503,4 +516,4 @@ export function GraphEditor({
       <NodePromptViewer />
     </div>
   )
-}
+})

@@ -9,7 +9,7 @@ import { useAuthStore } from '../store/authStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 import { useSceneCatalogStore } from '../store/sceneCatalogStore'
 import { useSceneProfileStore } from '../store/sceneProfileStore'
-import { toastManager } from '../components/shared/Toast'
+import { toastManager } from '../store/toastStore'
 import * as graphAPI from '../api/graph'
 import * as authorProfilesAPI from '../api/authorProfiles'
 import { useWriteSlotEstimate } from '../components/scene/slot/useWriteSlotEstimate'
@@ -19,8 +19,8 @@ import type { SceneSheet } from '../utils/sceneSheet'
 
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
-  regenerateNode: vi.fn(),
   detectContextDropping: vi.fn(),
+  estimateCost: vi.fn(),
 }))
 vi.mock('../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn(),
@@ -29,13 +29,7 @@ vi.mock('../api/authorProfiles', () => ({
 vi.mock('../api/config', () => ({
   listLLMModels: vi.fn().mockResolvedValue({ models: [], total: 0 }),
 }))
-const estimates: Array<EstimateCostRequest | null> = []
-vi.mock('../hooks/useEstimation', () => ({
-  useEstimation: ({ request }: { request: EstimateCostRequest | null }) => {
-    estimates.push(request)
-    return { result: null, state: 'idle', error: null, runEstimate: vi.fn(), budgetExceeded: false, budgetWarning90: false }
-  },
-}))
+const estimates: EstimateCostRequest[] = []
 
 const INITIAL_AUTH = useAuthStore.getState()
 const PROFILE_TEXT = 'Répliques mesurées, d’une à trois phrases.'
@@ -74,7 +68,6 @@ function openDialogue(scene: SceneSheet) {
 }
 
 const generated = () => vi.mocked(graphAPI.generateNode).mock.calls[0][0]
-const regenerated = () => vi.mocked(graphAPI.regenerateNode).mock.calls[0][1]
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -95,14 +88,14 @@ beforeEach(() => {
   vi.mocked(authorProfilesAPI.listPrebuiltAuthorProfilesApi).mockResolvedValue([
     { id: 'sobre', name: 'Sobre', description: 'Mesuré.', content: PROFILE_TEXT },
   ])
+  vi.mocked(graphAPI.estimateCost).mockImplementation((request) => {
+    estimates.push(request)
+    return new Promise(() => {})
+  })
   vi.mocked(graphAPI.generateNode).mockResolvedValue({
     node: { id: 'node-gen', speaker: 'Korga', line: '« Bien. »' },
     suggested_connections: [],
     parent_node_id: 'node-1',
-  })
-  vi.mocked(graphAPI.regenerateNode).mockResolvedValue({
-    node: { id: 'node-1', speaker: 'Korga', line: '« Autre. »' },
-    suggested_connections: [],
   })
 })
 
@@ -134,15 +127,6 @@ describe('génération du dialogue ouvert', () => {
     expect(generated().user_instructions).toBe(
       'Brief de la scène : Il montre Anneau de Vœu à @xyz.\n\nSuite',
     )
-  })
-
-  it('régénération : mêmes champs', async () => {
-    openDialogue(sheet({ tones: ['intime'], authorProfileId: 'sobre' }))
-
-    await useGraphStore.getState().regenerateNode('node-1', 'Plus court')
-
-    expect(regenerated().narrative_tags).toEqual(['intime'])
-    expect(regenerated().author_profile).toBe(PROFILE_TEXT)
   })
 
   it('sans ton ni profil : champs absents et aucune lecture des profils', async () => {

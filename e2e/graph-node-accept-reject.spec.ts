@@ -1,15 +1,14 @@
 /**
  * Tests E2E pour accept/reject nodes (Story 1.4, repris en 20.11 lot D).
  *
- * - AC#1: Boutons Accept/Reject visibles au survol pour nœuds pending (carte de la scène :
- *   « Garder » / « Rejeter » au pied, story 20.7 ; `/graph-editor` redirige vers la scène)
+ * - AC#1: Boutons Accept/Reject visibles au survol pour nœuds pending (« Garder » / « Rejeter »
+ *   au pied de la carte, story 20.7)
  * - AC#2: Accept change le statut à "accepted" et sauvegarde
  * - AC#3: Reject supprime le nœud et affiche toast
  * - AC#5: Session recovery pour nœuds pending
  *
  * Le nœud pending vient de l'emplacement à écrire (Actions ▾ › « Générer nœud », CTRL+↵) : le job
- * diffusé est simulé (`helpers/writeSlotJob.ts`), aucun appel LLM ne part. La suite ne dépend plus
- * d'une clé ni d'un budget (elle n'est plus dans `test:e2e:llm`).
+ * diffusé est simulé (`helpers/writeSlotJob.ts`), aucun appel LLM ne part.
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 

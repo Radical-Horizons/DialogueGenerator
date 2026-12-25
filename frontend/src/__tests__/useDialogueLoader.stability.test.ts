@@ -8,7 +8,7 @@ import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
-import { DELETED_DIALOGUE_MESSAGE } from '../store/slices/persistenceSlice'
+import { DELETED_DIALOGUE_MESSAGE } from '../utils/documentSaveErrors'
 
 vi.mock('../api/unityDialogues', () => ({
   getUnityDialogue: vi.fn(),
@@ -59,6 +59,39 @@ describe('useDialogueLoader — stabilité', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it("chaque frappe repousse l'envoi de 50 ms, un résultat de validation non", async () => {
+    vi.useFakeTimers()
+    const saveDialogueMock = vi.fn().mockResolvedValue({ success: true, filename: 'dial' })
+    dirtyDialogueState(saveDialogueMock)
+    renderHook(() => useDialogueLoader(toastMock, null))
+    await advance(40)
+
+    act(() => useGraphStore.getState().updateNode('n1', { data: { line: 'Bonsoir' } }))
+    await advance(40)
+    expect(saveDialogueMock).not.toHaveBeenCalled()
+
+    act(() => useGraphStore.setState({ validationErrors: [] }))
+    await advance(10)
+    expect(saveDialogueMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("rien ne part après le démontage, même si un envoi en vol échoue ensuite", async () => {
+    vi.useFakeTimers()
+    const inFlight: Array<(error: unknown) => void> = []
+    const saveDialogueMock = vi.fn(() => new Promise((_resolve, reject) => inFlight.push(reject)))
+    dirtyDialogueState(saveDialogueMock)
+    const { unmount } = renderHook(() => useDialogueLoader(toastMock, null))
+    await advance(60)
+    expect(saveDialogueMock).toHaveBeenCalledTimes(1)
+
+    unmount()
+    await advance(0)
+    const sentAtUnmount = saveDialogueMock.mock.calls.length
+    inFlight.forEach((fail) => fail(httpError(503)))
+    await advance(10_000)
+    expect(saveDialogueMock).toHaveBeenCalledTimes(sentAtUnmount)
   })
 
   it.each([

@@ -10,7 +10,8 @@ import * as documentsAPI from '../api/documents'
 import * as graphAPI from '../api/graph'
 import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
-import { buildSavePayload } from '../store/slices/persistenceSlice'
+import { buildSavePayload } from '../utils/graphSavePayload'
+import { toPersistedLayout } from '../utils/syncDocLayout'
 import * as journal from '../utils/graphJournal'
 
 vi.mock('../api/documents', () => ({
@@ -42,7 +43,7 @@ const DOCUMENT = {
     { id: 'node-a', speaker: 'Korga', line: '« Assieds-toi. »' },
   ],
 }
-const LAYOUT = { nodes: { START: { x: 0, y: 0 }, 'node-a': { x: 0, y: 200 } } }
+const LAYOUT = { nodes: {}, nodesLR: { START: { x: 0, y: 0 }, 'node-a': { x: 520, y: 0 } } }
 
 const state = () => useGraphStore.getState()
 const lineOf = (id: string) =>
@@ -111,7 +112,6 @@ describe('réouverture après plantage', () => {
     expect(state().journalRecovery).toMatchObject({
       documentId: DOC_ID,
       conflict: false,
-      serverRevision: 3,
     })
     expect(lineOf('START')).toBe(SERVER_LINE)
     expect(state().hasUnsavedChanges).toBe(false)
@@ -167,7 +167,7 @@ describe('réouverture après plantage', () => {
     serve(elsewhere, 5)
     await open()
     await vi.waitFor(() => expect(state().journalRecovery).not.toBeNull())
-    expect(state().journalRecovery).toMatchObject({ conflict: true, serverRevision: 5 })
+    expect(state().journalRecovery).toMatchObject({ conflict: true })
 
     state().resumeJournal()
     await state().saveDialogue()
@@ -191,7 +191,7 @@ describe('réouverture après plantage', () => {
         return {
           document: payload.document,
           scene: payload.scene,
-          layout: payload.layout,
+          layout: toPersistedLayout(payload.layout),
           flagBindings: payload.flagBindings,
         }
       })(),
@@ -320,7 +320,7 @@ describe('reprise : ce qui est gardé', () => {
     serve(savedDocument, 4)
     await open()
     await vi.waitFor(() => expect(state().journalRecovery).not.toBeNull())
-    expect(state().journalRecovery).toMatchObject({ conflict: false, serverRevision: 4 })
+    expect(state().journalRecovery).toMatchObject({ conflict: false })
   })
 
   it.each([
@@ -375,6 +375,7 @@ describe('contenu journalisé', () => {
     serve(DOCUMENT, 3)
     await open()
     editLine('START', LOST_LINE)
+    state().updateNodePosition('node-a', { x: 560, y: 40 })
     state().setDocumentTitle('Atelier du cartographe')
     state().updateScene((sheet) => ({ ...sheet, brief: 'Un atelier encombré de cartes.' }))
     state().setDialogueFlagBindings([{ flagId: 'met_korga', type: 'bool', initialValue: false }])

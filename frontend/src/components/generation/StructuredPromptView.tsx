@@ -1,7 +1,7 @@
 /**
  * Composant pour afficher le prompt structuré avec sections dépliables.
  */
-import { useState, useMemo, useCallback, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { parsePromptSections, parsePromptFromJson, type PromptSection } from '../../utils/promptSections'
 import { renderMarkdown } from '../../utils/markdownRenderer'
 import { prettifyJsonInText } from '../../utils/jsonPrettifier'
@@ -28,39 +28,26 @@ export interface StructuredPromptViewProps {
   prompt: string
   /** Structure JSON du prompt (prioritaire si disponible) */
   structuredPrompt?: PromptStructure | null
-  /** Sections déjà parsées par le parent (évite le double parsing) */
-  sections?: PromptSection[]
-  /** Callback pour exposer l'état allExpanded et la fonction toggleAll (pour le bouton externe) */
-  onToggleStateChange?: (allExpanded: boolean, toggleAll: () => void) => void
 }
 
 /**
  * Composant accordéon pour une section du prompt (récursif pour supporter l'imbrication).
  */
-function AccordionSection({ 
-  section, 
-  defaultExpanded = false,
-  isControlled = false,
-  controlledExpanded = false,
-  onToggle,
-  level = 0,
-  sectionKey = '',
-  expandedKeys = new Set<string>(),
+function AccordionSection({
+  section,
+  level,
+  sectionKey,
+  expandedKeys,
   onToggleKey,
-}: { 
+}: {
   section: PromptSection
-  defaultExpanded?: boolean
-  isControlled?: boolean
-  controlledExpanded?: boolean
-  onToggle?: () => void
-  level?: number
-  sectionKey?: string
-  expandedKeys?: Set<string>
-  onToggleKey?: (key: string) => void
+  level: number
+  sectionKey: string
+  expandedKeys: ReadonlySet<string>
+  onToggleKey: (key: string) => void
 }) {
-  const [internalExpanded, setInternalExpanded] = useState(defaultExpanded)
-  const isExpanded = isControlled ? (sectionKey ? expandedKeys.has(sectionKey) : controlledExpanded) : internalExpanded
-  
+  const isExpanded = expandedKeys.has(sectionKey)
+
   // Détecter si le contenu est principalement du JSON
   const isMainlyJson = useMemo(() => {
     try {
@@ -90,18 +77,6 @@ function AccordionSection({
     return section.content
   }, [section.content, section.hasJson, isMainlyJson])
   
-  const handleToggle = () => {
-    if (isControlled) {
-      if (sectionKey && onToggleKey) {
-        onToggleKey(sectionKey)
-      } else if (onToggle) {
-        onToggle()
-      }
-    } else {
-      setInternalExpanded(!internalExpanded)
-    }
-  }
-  
   const hasChildren = section.children && section.children.length > 0
   const hasContent = section.content.trim().length > 0
   
@@ -116,7 +91,7 @@ function AccordionSection({
     >
       <button
         type="button"
-        onClick={handleToggle}
+        onClick={() => onToggleKey(sectionKey)}
         style={{
           width: '100%',
           padding: '10px 0',
@@ -236,8 +211,6 @@ function AccordionSection({
                 <AccordionSection
                   key={`${child.title}-${index}`}
                   section={child}
-                  defaultExpanded={false}
-                  isControlled={true}
                   level={level + 1}
                   sectionKey={`${sectionKey}-${index}`}
                   expandedKeys={expandedKeys}
@@ -252,83 +225,25 @@ function AccordionSection({
   )
 }
 
-/**
- * Collecte récursivement toutes les clés hiérarchiques d'une section et de ses enfants.
- */
-function collectAllKeys(sections: PromptSection[], prefix: string = ''): string[] {
-  const keys: string[] = []
-  sections.forEach((section, index) => {
-    const key = prefix ? `${prefix}-${index}` : `${index}`
-    keys.push(key)
-    if (section.children && section.children.length > 0) {
-      keys.push(...collectAllKeys(section.children, key))
-    }
-  })
-  return keys
-}
-
-export function StructuredPromptView({ prompt, structuredPrompt, sections: sectionsProp, onToggleStateChange }: StructuredPromptViewProps) {
+export function StructuredPromptView({ prompt, structuredPrompt }: StructuredPromptViewProps) {
   const sections = useMemo(() => {
-    // Réutiliser les sections fournies par le parent (évite le double parsing)
-    if (sectionsProp && sectionsProp.length > 0) {
-      return sectionsProp
-    }
     // Priorité au JSON structuré si disponible
     if (structuredPrompt) {
       return parsePromptFromJson(structuredPrompt)
     }
     // Fallback sur parsing texte
     return parsePromptSections(prompt)
-  }, [sectionsProp, prompt, structuredPrompt])
+  }, [prompt, structuredPrompt])
   
-  const [allExpanded, setAllExpanded] = useState(false)
-  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set())
-  
-  // Collecter toutes les clés disponibles
-  const allKeys = useMemo(() => {
-    return collectAllKeys(sections)
-  }, [sections])
-  
-  const toggleAll = useCallback(() => {
-    setAllExpanded((prev) => {
-      const newExpanded = !prev
-      // Mettre à jour expandedKeys en fonction du nouvel état
-      if (newExpanded) {
-        setExpandedKeys(new Set(allKeys))
-      } else {
-        setExpandedKeys(new Set())
-      }
-      return newExpanded
-    })
-  }, [allKeys])
-  
-  // Exposer l'état et la fonction toggleAll au parent via callback
-  useEffect(() => {
-    if (onToggleStateChange) {
-      onToggleStateChange(allExpanded, toggleAll)
-    }
-  }, [allExpanded, toggleAll, onToggleStateChange])
-  
+  const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(new Set())
+
+  /** Refermer une section referme aussi ses sous-sections (`0-1` sous `0`). */
   const toggleKey = (key: string) => {
-    setExpandedKeys((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) {
-        next.delete(key)
-        // Si on ferme une section, fermer aussi toutes ses sous-sections
-        const keysToRemove = allKeys.filter(k => k.startsWith(key + '-'))
-        keysToRemove.forEach(k => next.delete(k))
-        if (next.size === 0) {
-          setAllExpanded(false)
-        }
-      } else {
-        next.add(key)
-        // Vérifier si toutes les sections sont maintenant ouvertes
-        if (next.size === allKeys.length) {
-          setAllExpanded(true)
-        }
-      }
-      return next
-    })
+    setExpandedKeys((prev) =>
+      prev.has(key)
+        ? new Set([...prev].filter((k) => k !== key && !k.startsWith(`${key}-`)))
+        : new Set(prev).add(key),
+    )
   }
   
   if (sections.length === 0) {
@@ -351,8 +266,6 @@ export function StructuredPromptView({ prompt, structuredPrompt, sections: secti
         <AccordionSection
           key={`${section.title}-${index}`}
           section={section}
-          defaultExpanded={false}
-          isControlled={true}
           level={0}
           sectionKey={`${index}`}
           expandedKeys={expandedKeys}

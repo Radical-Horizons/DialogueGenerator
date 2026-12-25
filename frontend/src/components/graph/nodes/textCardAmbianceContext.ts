@@ -12,7 +12,7 @@ export interface TextCardSpeakerFace {
 }
 
 export interface TextCardAmbiance {
-  /** Faux en Aucune et hors scène : aucun médaillon. */
+  /** Faux en Aucune : aucun médaillon. */
   shown: boolean
   /** Pleine : le portrait remplace la pastille quand la fiche en a un. */
   portraits: boolean

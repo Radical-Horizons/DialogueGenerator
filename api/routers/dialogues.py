@@ -1,10 +1,8 @@
 """Router pour la génération de dialogues."""
 import asyncio
 import logging
-import re
-import json
 from pathlib import Path
-from typing import Annotated, Dict, Any, Optional
+from typing import Annotated, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import Response
 
@@ -18,8 +16,6 @@ from api.schemas.dialogue import (
     PreviewPromptResponse,
     GenerateUnityDialogueRequest,
     GenerateUnityDialogueResponse,
-    ExportUnityDialogueRequest,
-    ExportUnityDialogueResponse,
     BatchExportRequest,
     BatchExportResponse,
     BatchExportFailedItemResponse,
@@ -29,7 +25,6 @@ from api.schemas.dialogue import (
     BatchExportPreviewItemResponse,
     DialogueMetadataResponse,
 )
-from pydantic import BaseModel, Field
 from api.schemas.batch_validation import (
     BatchValidateJobCreateResponse,
     BatchValidateJobRequest,
@@ -81,11 +76,9 @@ from services.prompt_catalog_loader import load_prompt_catalogs
 from services.trait_catalog_service import TraitCatalogService
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
-    DialogueRevisionConflictError,
     DocumentPersistenceService,
 )
 from services.document_id_validation import validate_document_id
-from services.unity_export_validation_service import validate_unity_export_document
 from services.batch_export_service import batch_export_documents
 from services.batch_validation_service import (
     BATCH_VALIDATE_JOB_MIN,
@@ -94,11 +87,6 @@ from services.batch_validation_service import (
     BatchValidationService,
 )
 from api.services.batch_validation_job_manager import BatchValidationJobManager
-from services.export_log_recorder import (
-    extract_validation_errors,
-    record_unity_export_failure,
-    record_unity_export_success,
-)
 from services.export_log_service import ExportLogService
 from services.llm_usage_service import LLMUsageService
 from services.dialogue_metadata_service import (
@@ -121,7 +109,7 @@ from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
-from constants import Defaults, is_production_environment
+from constants import Defaults
 from services.context_token_budget import compute_context_selection_token_metrics
 from services.context_truncator import cap_context_text_to_budget, count_tokens_in_prompt_context_element
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
@@ -591,176 +579,6 @@ async def generate_unity_dialogue(
         logger.exception(f"Erreur lors de la génération Unity JSON (request_id: {request_id})")
         raise InternalServerException(message=str(e), request_id=request_id)
 
-
-
-@router.post(
-    "/unity/export",
-    response_model=ExportUnityDialogueResponse,
-    status_code=status.HTTP_200_OK
-)
-def export_unity_dialogue(
-    request_data: ExportUnityDialogueRequest,
-    request: Request,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    export_log_service: Annotated[ExportLogService, Depends(get_export_log_service)],
-    llm_usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
-    persistence_service: Annotated[
-        DocumentPersistenceService,
-        Depends(get_document_persistence_service),
-    ],
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> ExportUnityDialogueResponse:
-    """Exporte un dialogue Unity JSON vers un fichier.
-    
-    Args:
-        request_data: Données de la requête d'export (JSON, titre, nom de fichier).
-        request: La requête HTTP.
-        config_service: Service de configuration injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Réponse contenant le chemin du fichier créé.
-        
-    Raises:
-        ValidationException: Si le chemin Unity n'est pas configuré ou si le JSON est invalide.
-        InternalServerException: Si l'écriture du fichier échoue.
-    """
-    target_filename = request_data.filename or "dialogue.json"
-    parsed_document: Dict[str, Any] | None = None
-    try:
-        base_name = request_data.filename or re.sub(
-            r"[-\s]+",
-            "_",
-            re.sub(r"[^\w\s-]", "", request_data.title),
-        )
-        try:
-            document_id = validate_document_id(base_name)
-        except ValueError as exc:
-            raise ValidationException(
-                message=str(exc),
-                details={"field": "filename"},
-                request_id=request_id,
-            ) from exc
-        target_filename = f"{document_id}.json"
-        configured_path = config_service.get_unity_dialogues_path()
-        if configured_path and (
-            Path(configured_path) / target_filename
-        ).exists():
-            _require_dialogue_access(
-                document_id,
-                persistence_service,
-                current_user,
-                config_service,
-            )
-        parsed = json.loads(request_data.json_content)
-        if isinstance(parsed, dict):
-            parsed_document = parsed
-        elif isinstance(parsed, list):
-            parsed_document = {"schemaVersion": "1.2.0", "nodes": parsed}
-        if parsed_document is None:
-            raise ValidationException(
-                message="Le JSON Unity doit être un document ou une liste de nœuds.",
-                request_id=request_id,
-            )
-        validation = validate_unity_export_document(parsed_document)
-        if not validation.is_valid:
-            raise ValidationException(
-                message="La validation du schéma Unity a échoué.",
-                details={"validation_errors": validation.errors_structured},
-                request_id=request_id,
-            )
-        unity_path = config_service.get_unity_dialogues_path()
-        if not unity_path:
-            raise ValidationException(
-                message="Le chemin Unity dialogues n'est pas configuré.",
-                request_id=request_id,
-            )
-        unity_dir = Path(unity_path)
-        name_taken = HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "code": "canonical_revision_required",
-                "message": (
-                    "Un dialogue avec ce nom existe déjà. "
-                    "Choisissez un autre nom (ex. suffixe _2)."
-                ),
-            },
-        )
-        if (unity_dir / f"{document_id}.json").exists():
-            try:
-                persistence_service.require_edit(
-                    document_id,
-                    current_user,
-                    unity_dir / f"{document_id}.json",
-                )
-            except DialogueAccessDeniedError as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail={"code": "dialogue_access_denied"},
-                ) from exc
-            raise name_taken
-        try:
-            persistence_service.write_document(
-                unity_dir,
-                document_id,
-                parsed_document,
-                1,
-                current_user,
-                create_only=True,
-            )
-        except (DialogueRevisionConflictError, DialogueAccessDeniedError) as exc:
-            # Créé par une autre requête depuis le contrôle ci-dessus, d'un autre compte si l'accès
-            # est refusé.
-            raise name_taken from exc
-        filename = f"{document_id}.json"
-        record_unity_export_success(
-            export_log_service,
-            llm_usage_service,
-            document=parsed_document or {"schemaVersion": "1.2.0", "nodes": []},
-            filename=filename,
-        )
-        return ExportUnityDialogueResponse(
-            filename=filename,
-            success=True,
-        )
-    except ValidationException as exc:
-        record_unity_export_failure(
-            export_log_service,
-            llm_usage_service,
-            document=parsed_document,
-            filename=target_filename,
-            errors=extract_validation_errors(exc),
-        )
-        raise
-    except HTTPException:
-        raise
-    except OSError as exc:
-        record_unity_export_failure(
-            export_log_service,
-            llm_usage_service,
-            document=parsed_document,
-            filename=target_filename,
-            errors=[f"Erreur d'écriture disque: {exc}"],
-        )
-        logger.exception("Erreur disque export Unity JSON (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors de l'export du dialogue Unity JSON",
-            request_id=request_id,
-        )
-    except Exception as e:
-        record_unity_export_failure(
-            export_log_service,
-            llm_usage_service,
-            document=parsed_document,
-            filename=target_filename,
-            errors=[str(e)],
-        )
-        logger.exception("Erreur lors de l'export Unity JSON (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors de l'export du dialogue Unity JSON",
-            request_id=request_id,
-        )
 
 
 @router.post(
@@ -1378,124 +1196,4 @@ async def validate_document_schema(
             message="Erreur lors de la validation du schéma Unity",
             details={"error": str(e)},
             request_id=request_id,
-        )
-
-
-class RawJsonContextResponse(BaseModel):
-    """Réponse pour l'endpoint debug raw-json.
-    
-    Attributes:
-        structured_context: Structure JSON brute du contexte (PromptStructure).
-        prompt_hash: Hash SHA-256 du prompt pour référence.
-    """
-    structured_context: Dict[str, Any] = Field(..., description="Structure JSON brute du contexte")
-    prompt_hash: str = Field(..., description="Hash SHA-256 du prompt pour référence")
-
-
-def _block_debug_raw_json_in_production() -> None:
-    """Refuse l'endpoint en production avant parsing du corps (évite fuite de schéma 422)."""
-    if is_production_environment():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-
-
-@router.post(
-    "/debug/raw-json",
-    response_model=RawJsonContextResponse,
-    status_code=status.HTTP_200_OK,
-    tags=["Debug"]
-)
-async def get_raw_json_context(
-    _prod_guard: Annotated[None, Depends(_block_debug_raw_json_in_production)],
-    request_data: EstimateTokensRequest,
-    request: Request,
-    dialogue_service: Annotated[DialogueGenerationService, Depends(get_dialogue_generation_service)],
-    prompt_engine: Annotated[PromptEngine, Depends(get_prompt_engine)],
-    skill_service: Annotated[SkillCatalogService, Depends(get_skill_catalog_service)],
-    trait_service: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> RawJsonContextResponse:
-    """Expose le JSON brut du contexte structuré pour debug.
-    
-    Reconstruit le contexte depuis les paramètres de la requête et retourne
-    la structure JSON brute (PromptStructure) avant conversion en XML.
-    
-    Args:
-        request_data: Paramètres de la requête (même format que estimate-tokens).
-        request: La requête HTTP.
-        dialogue_service: DialogueGenerationService injecté.
-        prompt_engine: PromptEngine injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Structure JSON brute du contexte et hash du prompt.
-    """
-    def _run() -> RawJsonContextResponse:
-        """Corps synchrone déporté sur un thread (build contexte + prompt via ContextBuilder, bloquant)."""
-        # Construire le contexte JSON (même logique que estimate-tokens)
-        context_builder = dialogue_service.context_builder
-        structured_context = build_scene_context(
-            context_builder,
-            request_data.context_selections,
-            scene_instruction=request_data.user_instructions,
-            organization_mode=request_data.organization_mode or "narrative",
-            max_tokens=request_data.max_context_tokens,
-            field_configs=request_data.field_configs,
-        )
-
-        # Construire le prompt pour obtenir le hash (services injectés)
-        skills_list, attributes_list, traits_list = load_prompt_catalogs(
-            skill_service, trait_service
-        )
-
-        dramatis = resolve_scene_dramatis(
-            player_character_id=request_data.player_character_id,
-            npc_speaker_id=request_data.npc_speaker_id,
-            context_selections=request_data.context_selections.model_dump(),
-        )
-        npc_speaker_id = dramatis.npc_speaker_id
-
-        context_text_for_prompt = cap_context_text_to_budget(
-            context_builder.serialize_context_to_text(structured_context),
-            request_data.max_context_tokens,
-        )
-        prompt_input = PromptInput(
-            user_instructions=request_data.user_instructions,
-            npc_speaker_id=npc_speaker_id,
-            player_character_id=dramatis.player_character_id,
-            skills_list=skills_list,
-            attributes_list=attributes_list,
-            traits_list=traits_list,
-            context_summary=context_text_for_prompt,
-            structured_context=structured_context,
-            scene_location=request_data.context_selections.scene_location,
-            max_choices=request_data.max_choices,
-            choices_mode=request_data.choices_mode,
-            narrative_tags=request_data.narrative_tags,
-            author_profile=request_data.author_profile,
-            game_rules=request_data.game_rules,
-            vocabulary_config=request_data.vocabulary_config,
-            include_narrative_guides=request_data.include_narrative_guides,
-            max_context_tokens=request_data.max_context_tokens,
-            llm_model_identifier=request_data.llm_model_identifier,
-        )
-
-        built = prompt_engine.build_prompt(prompt_input)
-        prompt_hash = built.prompt_hash
-
-        # Convertir structured_context en dict
-        structured_context_dict = structured_context.model_dump() if hasattr(structured_context, 'model_dump') else structured_context
-
-        return RawJsonContextResponse(
-            structured_context=structured_context_dict,
-            prompt_hash=prompt_hash
-        )
-
-    try:
-        return await asyncio.to_thread(_run)
-    except Exception as e:
-        logger.exception(f"Erreur lors de la récupération du JSON brut (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de la récupération du JSON brut",
-            details={"error": str(e)},
-            request_id=request_id
         )

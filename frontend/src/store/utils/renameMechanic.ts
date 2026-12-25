@@ -10,7 +10,7 @@
  * générées suivent (`renameMechanicInOptions`), annulation comprise.
  */
 import type { GraphState } from '../types/graphState'
-import { buildSavePayload } from '../slices/persistenceSlice'
+import { buildSavePayload } from '../../utils/graphSavePayload'
 import { renameMechanicInOptions } from '../writeSlotStore'
 import {
   findMechanicOccurrences,
@@ -22,16 +22,6 @@ import { parseBindingsFromDocument } from '../../utils/dialogueFlagBindings'
 import { choiceKeyOf } from '../../utils/stableChoiceId'
 
 type Json = Record<string, unknown>
-
-/** Occurrences de `source` dans la scène ouverte (telle que le prochain enregistrement l'écrirait). */
-export function storeMechanicOccurrences(
-  state: GraphState,
-  kind: MechanicKind,
-  source: string,
-  target: string | null,
-): MechanicOccurrence[] {
-  return findMechanicOccurrences(buildSavePayload(state).document, kind, source, target)
-}
 
 function at(document: Json, path: string, depth: number): Json | undefined {
   let holder: unknown = document

@@ -152,7 +152,7 @@ Follow platform-specific guides:
 
 ### Health Checks
 
-1. **API Health**: `GET /api/v1/health` (if available)
+1. **API Health**: `GET /health` (or `/api/v1/healthcheck`)
 2. **Frontend**: Access web interface
 3. **Authentication**: Test login flow
 4. **API Endpoints**: Test key endpoints

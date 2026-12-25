@@ -60,7 +60,7 @@ Deux champs, à ne pas confondre — c'est la confusion qui a coûté le plus ch
 | Valeur | Sens | Quand |
 |---|---|---|
 | `shared` | Visible de l'équipe | **Défaut.** Le cas courant. |
-| `private` | Visible du seul propriétaire | Brouillon. Une copie démarre toujours ainsi. |
+| `private` | Visible du seul propriétaire | Brouillon. |
 
 **Qui voit peut modifier.** Un `private` n'est lisible que par son auteur, donc lui seul
 l'écrit ; un `shared` est lu par toute l'équipe, donc elle l'édite. `can_write` vaut
@@ -100,7 +100,6 @@ admin compris — et s'accumulait dans la liste de tout le monde.
 `services/owned_item_access.py` (`OwnedItemAccessService`) porte `relation()`, `can_read()`,
 `can_write()`, `can_change_visibility()`, `list_visible()`. Il fonctionne sur un `Protocol`
 (`id` / `ownerId` / `visibility`), donc il sert **les deux objets**.
-`TemplateAccessService` n'ajoute que `copy_template`.
 
 **Ne pas écrire un second `can_read`.** Ce dépôt a déjà payé deux fois le prix d'un même concept
 implémenté deux fois.
@@ -130,9 +129,7 @@ Détail, obligations et pièges : `.claude/rules/guest_first_auth.md`.
 | GET | `/api/v1/templates/{id}/validate` | Références GDD obsolètes ; ne mute rien |
 | GET | `/api/v1/templates/{id}/versions` | Historique : une version par séance d'écriture (10 min, `VERSION_COALESCE_SECONDS`), dix gardées ; une restauration s'archive toujours |
 | POST | `/api/v1/templates/{id}/versions/{vid}/restore` | `[compte]` |
-| POST | `/api/v1/templates/{id}/copy` | `[compte]` — sans appelant frontend |
 | POST | `/api/v1/templates/suggestions` | **Lecture** malgré le verbe : renvoie un classement |
-| POST | `/api/v1/templates/suggestions/used` | `[compte]` — incrémente un compteur persisté |
 | GET · POST | `/api/v1/templates/ab-test` | `[compte]` en POST : dépense du budget LLM |
 | GET | `/api/v1/templates/ab-test/{id}` | |
 | PATCH | `/api/v1/templates/ab-test/{id}/feedback` | `[compte]` |
@@ -183,7 +180,7 @@ est relu avant chaque génération (`sceneProfileStore`).
 - **Essai A/B** : chaque arbre se lit dans la fenêtre (« Lire l'arbre » : un chemin, un clic sur une
   réponse le suit) ; « Garder comme scène » en crée une vraie scène, titrée du nom du template, et
   l'ouvre. Rien n'est chargé dans le graphe ouvert.
-- **Éditeur de template** (`TemplateEditorModal`, aussi sur la page Générer) : il s'enregistre
+- **Éditeur de template** (`TemplateEditorModal`) : il s'enregistre
   seul — nom, description, catégorie, icône et instructions à 800 ms et au blur ; configuration,
   règles et Restaurer au changement. Plus de bouton Enregistrer ni Annuler : « Fermer » envoie ce
   qui reste. État mono dans la fenêtre (« ENREGISTRÉ · HH:MM »).

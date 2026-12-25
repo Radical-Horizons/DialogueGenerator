@@ -125,7 +125,7 @@ Avant d'inclure `temperature` ou `top_p` dans Responses API :
 .\.venv\Scripts\python.exe -m pytest tests/core/llm/openai/test_parameter_builder.py tests/api/test_graph_expand_tree.py tests/test_llm_factory.py -q --tb=short
 
 # Frontend ciblé
-cd frontend; npx vitest run src/utils/generationConfigNormalization.test.ts src/__tests__/ModelSelector.test.tsx --reporter=dot
+cd frontend; npx vitest run src/__tests__/useLLMStore.test.ts src/__tests__/ModelSelector.test.tsx --reporter=dot
 ```
 
 Après déploiement local : une génération réelle + lecture `data/logs/logs_YYYY-MM-DD.json` (params envoyés, pas de 400 sampling).

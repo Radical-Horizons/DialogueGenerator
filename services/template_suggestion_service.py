@@ -15,11 +15,7 @@ from api.schemas.template import (
 )
 from api.utils.job_ownership import template_owner_key
 from services.template_service import TemplateService
-from services.template_access_service import TemplateAccessService
-from services.repositories.sqlite.template_suggestion_usage_repository import (
-    VALID_SOURCES,
-    TemplateSuggestionUsageRepository,
-)
+from services.owned_item_access import OwnedItemAccessService
 from services.template_suggestion_score import (
     MAX_SUGGESTIONS,
     SuggestionCandidateFeatures,
@@ -28,7 +24,6 @@ from services.template_suggestion_score import (
     has_first_meeting_flag,
     has_rencontre_initiale_text,
     score_candidate,
-    suggestion_context_key,
 )
 
 logger = logging.getLogger(__name__)
@@ -87,10 +82,6 @@ def _has_suggestion_signals(query: SuggestionQuery) -> bool:
     return query.has_rencontre_initiale
 
 
-class TemplateSuggestionValidationError(ValueError):
-    """Source ou identifiant de compteur invalide."""
-
-
 @dataclass(frozen=True)
 class _RankedItem:
     """Candidat scoré en attente de tri."""
@@ -100,64 +91,17 @@ class _RankedItem:
 
 
 class TemplateSuggestionService:
-    """Assemble les candidats lisibles, score, enregistre l'usage perso."""
+    """Assemble les candidats lisibles et les note."""
 
     def __init__(
         self,
         *,
-        usage_repository: TemplateSuggestionUsageRepository,
-        access_service: TemplateAccessService,
+        access_service: OwnedItemAccessService,
         flag_names_loader: FlagNamesLoader | None = None,
     ) -> None:
-        """Injecte le suivi d'usage SQLite et le service d'accès."""
-        self._usage = usage_repository
+        """Injecte le service d'accès et la lecture du catalogue de flags GDD."""
         self._sharing = access_service
         self._flag_names_loader = flag_names_loader or load_gdd_flag_noms
-
-    @staticmethod
-    def _actor_id(current_user: Mapping[str, object]) -> str:
-        """Identifiant owner (UUID writer, ``guest:{sid}`` pour un invité)."""
-        return template_owner_key(current_user)
-
-    def record_used(
-        self,
-        current_user: Mapping[str, object],
-        source: str,
-        candidate_id: str,
-        *,
-        scene_type: str = "",
-        characters: Sequence[str] | None = None,
-    ) -> int:
-        """Incrémente le compteur perso (et le compteur de scénario).
-
-        Raises:
-            TemplateSuggestionValidationError: Source inconnue ou id vide.
-        """
-        cleaned_source = (source or "").strip()
-        cleaned_id = (candidate_id or "").strip()
-        if cleaned_source not in VALID_SOURCES or not cleaned_id:
-            raise TemplateSuggestionValidationError("source ou id invalide")
-        actor = self._actor_id(current_user)
-        count = self._usage.increment(
-            user_id=actor,
-            source=cleaned_source,
-            candidate_id=cleaned_id,
-        )
-        context_key = suggestion_context_key(scene_type, characters or ())
-        self._usage.increment_context(
-            user_id=actor,
-            source=cleaned_source,
-            candidate_id=cleaned_id,
-            context_key=context_key,
-        )
-        logger.info(
-            "Suggestion usage ++: user=%s source=%s id=%s count=%s",
-            actor,
-            cleaned_source,
-            cleaned_id,
-            count,
-        )
-        return count
 
     def suggest(
         self,
@@ -183,11 +127,6 @@ class TemplateSuggestionService:
         )
         if not _has_suggestion_signals(query):
             return []
-        actor = self._actor_id(current_user)
-        usage_map = self._usage.list_for_user(actor)
-        context_map = self._usage.list_context_for_user(
-            actor, suggestion_context_key(scene_type, characters or ())
-        )
         visible = self._sharing.list_visible(
             template_service.list_templates(),
             current_user,
@@ -195,22 +134,12 @@ class TemplateSuggestionService:
 
         pending: list[_RankedItem] = []
         for template in visible:
-            ranked = self._score_custom(
-                template,
-                query,
-                usage_map.get(("custom", template.id), 0),
-                context_map.get(("custom", template.id), 0),
-            )
+            ranked = self._score_custom(template, query)
             if ranked is not None:
                 pending.append(ranked)
 
         for prebuilt in template_service.list_prebuilt_templates():
-            ranked = self._score_prebuilt(
-                prebuilt,
-                query,
-                usage_map.get(("prebuilt", prebuilt.id), 0),
-                context_map.get(("prebuilt", prebuilt.id), 0),
-            )
+            ranked = self._score_prebuilt(prebuilt, query)
             if ranked is not None:
                 pending.append(ranked)
 
@@ -218,15 +147,17 @@ class TemplateSuggestionService:
             key=lambda entry: (-entry.score.score, entry.item.name.casefold(), entry.item.id)
         )
         result = [entry.item for entry in pending[:MAX_SUGGESTIONS]]
-        logger.info("Suggestions templates: %s résultats (user=%s)", len(result), actor)
+        logger.info(
+            "Suggestions templates: %s résultats (user=%s)",
+            len(result),
+            template_owner_key(current_user),
+        )
         return result
 
     def _score_custom(
         self,
         template: Template,
         query: SuggestionQuery,
-        use_count: int,
-        context_use_count: int = 0,
     ) -> Optional[_RankedItem]:
         """Score un custom visible."""
         features = SuggestionCandidateFeatures(
@@ -238,8 +169,6 @@ class TemplateSuggestionService:
             instructions=template.configuration.instructions,
             characters=tuple(template.configuration.characters),
             locations=tuple(template.configuration.locations),
-            use_count=use_count,
-            context_use_count=context_use_count,
         )
         scored = score_candidate(features, query)
         if scored.score <= 0:
@@ -262,8 +191,6 @@ class TemplateSuggestionService:
         self,
         prebuilt: PrebuiltTemplate,
         query: SuggestionQuery,
-        use_count: int,
-        context_use_count: int = 0,
     ) -> Optional[_RankedItem]:
         """Score une fiche pré-built."""
         features = SuggestionCandidateFeatures(
@@ -275,8 +202,6 @@ class TemplateSuggestionService:
             instructions=prebuilt.configuration.instructions,
             characters=tuple(prebuilt.configuration.characters),
             locations=tuple(prebuilt.configuration.locations),
-            use_count=use_count,
-            context_use_count=context_use_count,
         )
         scored = score_candidate(features, query)
         if scored.score <= 0:

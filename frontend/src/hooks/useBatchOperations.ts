@@ -25,14 +25,6 @@ export interface UseBatchOperationsReturn {
 export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn {
   const [showValidationReportForSelection, setShowValidationReportForSelection] = useState(false)
 
-  const {
-    selectedNodeIds,
-    batchTagNodes,
-    validateGraph,
-    clearSelection,
-    setSelectedNodes,
-  } = useGraphStore()
-
   const notifyBatchOperationApplied = useCallback(
     (count: number, options?: BatchOperationOptions) => {
       const pluralSuffix = count > 1 ? 's' : ''
@@ -44,6 +36,7 @@ export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn 
   )
 
   const handleBatchDeleteSelection = useCallback(() => {
+    const { selectedNodeIds, clearSelection, setSelectedNodes } = useGraphStore.getState()
     if (selectedNodeIds.length <= 1) return
     const { deleted, failed } = removeNodesWithUndoToast(selectedNodeIds)
     if (failed.length > 0) {
@@ -59,19 +52,21 @@ export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn 
     } else {
       clearSelection()
     }
-  }, [selectedNodeIds, clearSelection, setSelectedNodes, toast])
+  }, [toast])
 
   const handleBatchTagSelection = useCallback(
     (tag: string) => {
+      const { selectedNodeIds, batchTagNodes } = useGraphStore.getState()
       const ids = [...selectedNodeIds]
       if (ids.length <= 1) return
       batchTagNodes(ids, tag)
       notifyBatchOperationApplied(ids.length)
     },
-    [selectedNodeIds, batchTagNodes, notifyBatchOperationApplied]
+    [notifyBatchOperationApplied]
   )
 
   const handleBatchValidateSelection = useCallback(async () => {
+    const { selectedNodeIds, validateGraph } = useGraphStore.getState()
     const ids = [...selectedNodeIds]
     if (ids.length <= 1) return
     try {
@@ -91,7 +86,7 @@ export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn 
     } catch (err) {
       toast(`Erreur lors de la validation: ${getErrorMessage(err)}`, 'error')
     }
-  }, [selectedNodeIds, validateGraph, notifyBatchOperationApplied, toast])
+  }, [notifyBatchOperationApplied, toast])
 
   return {
     handleBatchDeleteSelection,

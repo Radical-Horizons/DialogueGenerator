@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as documentsAPI from '../api/documents'
 import { useGraphStore } from '../store/graphStore'
-import { comparableScene, comparableVersion } from '../store/slices/persistenceSlice'
+import { comparableScene, comparableVersion } from '../utils/comparableScene'
 import { restoreSceneVersionInScene } from '../store/utils/restoreSceneVersion'
 import { savePendingEdits } from '../store/utils/versionOrigin'
 import type { SceneVersionContent } from '../types/sceneVersions'
@@ -52,7 +52,7 @@ const VERSION: SceneVersionContent = {
     ],
   },
   scene: { npcs: [], pc: null, place: null, brief: 'Brief d’avant', linkedEntries: [] } as never,
-  layout: { nodes: { START: { x: 40, y: 50 }, N1: { x: 400, y: 50 } } },
+  layout: { nodesLR: { START: { x: 40, y: 50 }, N1: { x: 560, y: 50 } } },
 }
 
 const state = () => useGraphStore.getState()
@@ -70,7 +70,7 @@ describe('restauration d’une version de la scène', () => {
       schemaVersion: '1.1.0',
       revision: 3,
     } as never)
-    vi.mocked(documentsAPI.getLayout).mockReset().mockResolvedValue({ layout: { nodes: { START: { x: 1, y: 2 } } }, revision: 2 })
+    vi.mocked(documentsAPI.getLayout).mockReset().mockResolvedValue({ layout: { nodesLR: { START: { x: 1, y: 2 } } }, revision: 2 })
     let revision = 3
     vi.mocked(documentsAPI.putDocument).mockReset().mockImplementation(async () => ({ revision: ++revision }))
     let layoutRevision = 2
@@ -89,8 +89,8 @@ describe('restauration d’une version de la scène', () => {
     expect(state().document?.title).toBe('La vieille dette')
     expect(state().scene?.brief).toBe('Brief d’avant')
     expect(state().dialogueFlagBindings).toEqual([])
-    expect(content().positions).toMatchObject(VERSION.layout!.nodes as object)
-    expect(diffSceneVersion(comparableVersion(VERSION, useGraphStore.getState), comparableScene(state()))).toMatchObject({
+    expect(content().positions).toMatchObject(VERSION.layout!.nodesLR as object)
+    expect(diffSceneVersion(comparableVersion(VERSION, state()), comparableScene(state()))).toMatchObject({
       identical: true,
     })
 
@@ -114,7 +114,7 @@ describe('restauration d’une version de la scène', () => {
     await state().saveDialogue()
     expect(before.scene).toMatchObject({ brief: 'Brief du jour' })
     expect(puts().at(-1)?.document).toEqual({ ...before.document, scene: before.scene })
-    expect(vi.mocked(documentsAPI.putLayout).mock.calls.at(-1)?.[1].layout).toMatchObject({ nodes: before.positions })
+    expect(vi.mocked(documentsAPI.putLayout).mock.calls.at(-1)?.[1].layout).toMatchObject({ nodesLR: before.positions })
 
     state().redo()
     expect(content()).toEqual(restored)

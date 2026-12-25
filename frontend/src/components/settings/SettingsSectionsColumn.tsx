@@ -7,9 +7,9 @@ import type { CSSProperties } from 'react'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { FICHES_PATH } from '../fiches/gddFichesModel'
-import { SCENE_PATH } from '../scene/shell/sceneRoute'
+import { SCENE_PATH } from '../../utils/sceneRoute'
 import { profilesHref } from '../profiles/profilesModel'
-import { settingsHref, visibleSettingsSections, type SettingsSectionId } from './settingsModel'
+import { settingsHref, visibleSettingsSections, type SettingsSectionId } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel } from './settingsStyles'
 
 export interface SettingsSectionsColumnProps {

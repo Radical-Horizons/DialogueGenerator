@@ -69,18 +69,3 @@ class UserUpdate(BaseModel):
         if self.role is None and self.is_active is None:
             raise ValueError("Le patch utilisateur doit modifier role ou is_active.")
         return self
-
-
-class AppSettingUpdate(BaseModel):
-    """Valeur booléenne d'un réglage applicatif autorisé."""
-
-    value: bool
-
-
-class AppSettingResponse(BaseModel):
-    """Représentation publique d'un réglage applicatif."""
-
-    key: str
-    value: bool
-    updated_by: str | None
-    updated_at: str

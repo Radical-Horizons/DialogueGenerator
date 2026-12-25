@@ -1,5 +1,4 @@
-"""Router contexte GDD — construction du contexte et comptage de tokens.
-"""
+"""Router contexte GDD — comptage de tokens et optimisation de la sélection."""
 import asyncio
 import hashlib
 import logging
@@ -7,7 +6,6 @@ from datetime import datetime
 from typing import Annotated, Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Request, status
 from api.routers.auth import get_current_user
-from api.schemas.context import BuildContextRequest, BuildContextResponse
 from api.schemas.dialogue import (
     EstimateTokensRequest,
     EstimateTokensResponse,
@@ -155,63 +153,6 @@ def _build_lightweight_prompt_structure(
         ),
     )
     return prompt_overhead_tokens, prompt_structure
-
-
-@router.post(
-    "/build",
-    response_model=BuildContextResponse,
-    status_code=status.HTTP_200_OK
-)
-async def build_context(
-    request_data: BuildContextRequest,
-    request: Request,
-    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> BuildContextResponse:
-    """Construit un contexte personnalisé à partir de sélections GDD.
-    
-    Args:
-        request_data: Données de la requête (sélections, instructions).
-        request: La requête HTTP.
-        context_builder: ContextBuilder injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Le contexte construit.
-    """
-    def _run() -> BuildContextResponse:
-        """Corps synchrone déporté sur un thread (ContextBuilder est bloquant)."""
-        # Convertir ContextSelection en dict pour le service (avec préfixes underscore)
-        context_selections_dict = request_data.context_selections.to_service_dict()
-
-        # Construire le contexte JSON (obligatoire, plus de fallback)
-        structured_context = context_builder.build_context_json(
-            selected_elements=context_selections_dict,
-            scene_instruction=request_data.user_instructions,
-            field_configs=request_data.field_configs,
-            organization_mode=request_data.organization_mode or "narrative",
-            max_tokens=request_data.max_tokens,
-            include_dialogue_type=request_data.include_dialogue_type,
-            element_modes=context_selections_dict.get("_element_modes")
-        )
-        context_text = context_builder.serialize_context_to_text(structured_context)
-        capped = cap_context_text_to_budget(context_text, request_data.max_tokens)
-        token_count = context_builder._count_tokens(capped)
-
-        return BuildContextResponse(
-            context=capped,
-            token_count=token_count,
-        )
-
-    try:
-        return await asyncio.to_thread(_run)
-    except Exception as e:
-        logger.exception(f"Erreur lors de la construction du contexte (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de la construction du contexte",
-            details={"error": str(e)},
-            request_id=request_id
-        )
 
 
 @router.post(

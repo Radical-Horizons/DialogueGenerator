@@ -4,10 +4,6 @@
  * Régressions : bug "aucun nœud ne s'affiche au chargement du graphe".
  * Le dialogue s'ouvre dans sa scène, vue Graphe (cartes de texte, story 20.7) : une carte se
  * glisse par son en-tête.
- *
- * Prérequis :
- * - API et frontend démarrés (playwright les lance si besoin).
- * - Au moins un dialogue Unity existant avec des nœuds (ex. Dialogue_Unity.json).
  */
 import { test, expect, type Page } from '@playwright/test'
 import { uniqueE2EDocumentId, seedDocumentWithRetry, gotoSceneGraphAndWaitForDocument } from './helpers'

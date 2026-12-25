@@ -1,6 +1,6 @@
 /**
  * Tests unitaires pour graphViewStore — contrôleur de vue du graphe.
- * Vérifie chaque commande : focus, fitView, edge-label-edit, context menu,
+ * Vérifie chaque commande : focus, fitView, context menu,
  * prompt viewer, AI generation, enregistrement demandé, dialogue deleted.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -12,7 +12,6 @@ function reset() {
     focusQueue: [],
     pendingFitView: false,
     pendingFitViewNodeIds: null,
-    edgeLabelEditRequest: null,
     contextMenuRequest: null,
     promptViewerNodeId: null,
     writeSlotRequest: null,
@@ -56,16 +55,6 @@ describe('graphViewStore', () => {
       expect(useGraphViewStore.getState().pendingFitViewNodeIds).toEqual(['a', 'b'])
       useGraphViewStore.getState().clearFitViewNodeIdsRequest()
       expect(useGraphViewStore.getState().pendingFitViewNodeIds).toBeNull()
-    })
-  })
-
-  describe('requestEdgeLabelEdit / clearEdgeLabelEdit', () => {
-    it('sets and clears edgeLabelEditRequest', () => {
-      expect(useGraphViewStore.getState().edgeLabelEditRequest).toBeNull()
-      useGraphViewStore.getState().requestEdgeLabelEdit('edge-abc')
-      expect(useGraphViewStore.getState().edgeLabelEditRequest).toEqual({ edgeId: 'edge-abc' })
-      useGraphViewStore.getState().clearEdgeLabelEdit()
-      expect(useGraphViewStore.getState().edgeLabelEditRequest).toBeNull()
     })
   })
 

@@ -8,8 +8,6 @@ import {
   CHOICE_EDGE_COLOR,
   NEXT_EDGE_COLOR,
   truncateChoiceLabel,
-  choiceEdgeId,
-  choiceToTestEdgeId,
   buildChoiceEdge,
   buildTestResultEdge,
   edgeStrokeFromSourceHandle,
@@ -49,22 +47,6 @@ describe('truncateChoiceLabel', () => {
   it('should use CHOICE_LABEL_MAX_LENGTH for truncation', () => {
     const exactly31 = 'B'.repeat(31)
     expect(truncateChoiceLabel(exactly31, 0)).toBe('B'.repeat(30) + '...')
-  })
-})
-
-describe('choiceEdgeId', () => {
-  it('should return canonical id for choice → target', () => {
-    expect(choiceEdgeId('node-1', 0, 'node-2')).toBe('node-1-choice0->node-2')
-    expect(choiceEdgeId('dialogue-1', 2, 'manual-xyz')).toBe(
-      'dialogue-1-choice2->manual-xyz'
-    )
-  })
-})
-
-describe('choiceToTestEdgeId', () => {
-  it('should return canonical id for choice → TestNode', () => {
-    expect(choiceToTestEdgeId('node-1', 0)).toBe('node-1-choice-0-to-test')
-    expect(choiceToTestEdgeId('dialogue-1', 2)).toBe('dialogue-1-choice-2-to-test')
   })
 })
 

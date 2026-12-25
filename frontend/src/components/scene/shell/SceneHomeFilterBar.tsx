@@ -23,7 +23,12 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { useSceneHomeStore } from '../../../store/sceneHomeStore'
-import { SCENE_HOME_SORT_LABELS, sceneHomeSortLabel, moreFiltersCount, type SceneHomeOption } from './sceneHomeFilters'
+import {
+  SCENE_HOME_SORT_LABELS,
+  sceneHomeSortLabel,
+  moreFiltersCount,
+  type SceneHomeOption,
+} from '../../../utils/sceneHomeFilters'
 
 export const SCENE_HOME_SEARCH_PLACEHOLDER = 'Titre, personnage, réplique…'
 export const SCENE_HOME_NO_COLLECTION = 'aucune collection'

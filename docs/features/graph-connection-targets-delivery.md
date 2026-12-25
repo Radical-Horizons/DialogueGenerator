@@ -5,7 +5,7 @@
 **Artifact implémentation :** [`../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md`](../../_bmad-output/initiative-dialoguegenerator/tickets/epic-editeur-de-graphe-de-dialogues/graph-connection-targets-ui-dashboard-vs-standalone-2026-03.md).  
 **Détail technique (`docs/`) :** [`../architecture/adr-graph-connection-targets-ui-shell.md`](../architecture/adr-graph-connection-targets-ui-shell.md)
 
-Le formulaire de nœud et ses sélecteurs, décrits ci-dessous, n'existent plus : un lien se pose dans la scène (« Relier à… », port tiré vers une carte).
+Suivi clos. Le formulaire de nœud et ses sélecteurs (`ConnectionTargetSelect`, `mergeNodeEditorForm`, `NodeEditorPanel`), décrits ci-dessous, n'existent plus : un lien se pose dans la scène (« Relier à… », port tiré vers une carte).
 
 ## Livré (2026-03)
 
@@ -19,12 +19,6 @@ Le formulaire de nœud et ses sélecteurs, décrits ci-dessous, n'existent plus 
 | Autosave | Comparaison UI/store des ids de dialogue normalisée (`.json` / casse). |
 | Tests | Vitest (merge, labels, `ConnectionTargetSelect`, jump-to, virtualization orphan testNode, autosave mock documents, etc.). |
 | E2E | `e2e/graph-suite-link.spec.ts` (suite d'une réplique reliée depuis son port, relue par GET). |
-
-## Hors périmètre / plus tard
-
-- Vue mobile dédiée pour le panel.
-- Refactor « connexions 100 % hors formulaire » (réduction surface form/edges).
-- Doc utilisateur grand public (README utilisateur) — à traiter séparément.
 
 ## Vérification rapide
 

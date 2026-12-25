@@ -206,24 +206,6 @@ La structure XML respecte une profondeur maximale de 3-4 niveaux :
 3. Sous-sections (`<characters>`, `<character>`, etc.)
 4. Sections d'items (`<identity>`, `<characterization>`, etc.)
 
-## Accès au JSON brut
-
-Le JSON brut (`PromptStructure`) reste accessible pour le debug via l'endpoint API :
-
-**POST** `/api/v1/dialogues/debug/raw-json`
-
-Cet endpoint accepte les mêmes paramètres que `estimate-tokens` et retourne :
-
-```json
-{
-  "structured_context": {
-    "sections": [...],
-    "metadata": {...}
-  },
-  "prompt_hash": "sha256_hash_du_prompt"
-}
-```
-
 ## Exemple complet
 
 ```xml

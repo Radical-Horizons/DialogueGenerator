@@ -35,7 +35,7 @@ import { BudgetSettings } from './BudgetSettings'
 import { SettingsBlock } from './SettingsBlock'
 import { SceneGenerationSettings } from './SceneGenerationSettings'
 import { settingsOutlineButton } from './settingsStyles'
-import type { SettingsSaveState } from './settingsModel'
+import type { SettingsSaveState } from '../../utils/settingsModel'
 
 const fieldStyle: React.CSSProperties = {
   width: '100%',

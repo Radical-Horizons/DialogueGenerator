@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ToastContainer, toastManager, UNDO_TOAST_MS } from '../components/shared/Toast'
+import { ToastContainer } from '../components/shared/Toast'
+import { toastManager, UNDO_TOAST_MS } from '../store/toastStore'
 import { SceneToastRegion } from '../components/scene/shell/SceneToastRegion'
 import { mockViewportWidth } from '../test/mockViewportWidth'
 

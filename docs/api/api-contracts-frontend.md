@@ -37,38 +37,31 @@ Context/GDD data API calls:
 - `getCommunities()`: List communities
 - `getCommunity(name)`: Get specific community
 - `getRegions()`: List regions
-- `getSubLocations()`: List sub-locations
-- `getLinkedElements(request)`: Get linked elements
-- `buildContext(request)`: Build context summary
+- `getSceneSubLocations(regionName)`: List the sub-locations of a scene region
 
 ### `dialogues.ts`
 Dialogue generation API calls:
-- `generateUnityDialogue(request)`: Generate Unity dialogue nodes (5min timeout)
+- `createGenerationJob(request)`, `cancelGenerationJob(jobId)`: opening line of an empty scene, streamed
 - `estimateTokens(request)`: Estimate token count
 - `previewPrompt(request)`: Preview full prompt
-- `exportUnityDialogue(request)`: Export to YARN format
+- `previewUnityDialogueExport(documentId)`, `downloadUnityDialogue(…)`: Unity file of a scene
+- `batchExportUnityDialogues`, `batchPreviewUnityDialogues`, `batchDownloadUnityDialogues`: same for a selection
 
 ### `graph.ts`
 Graph editor API calls:
-- `validateGraph(data)`: Validate graph structure
-- `calculateLayout(data)`: Calculate graph layout
-- `exportGraph(data)`: Export graph
-- `importGraph(data)`: Import graph
-- `saveGraph(data)`: Save graph
+- `validateGraph`, `validateSchema`, `validateLoreExplicit`: structure, Unity schema and lore checks
+- `saveGraphAndWrite(request)`, `previewGraphExport(request)`: export of a graph never saved
+- `estimateCost`, `previewPrompt`, `generateNode`: generation (streamed jobs in `graphGenerationJobs.ts`, scene batches in `sceneLots.ts`)
+- `acceptNode`, `rejectNode`, `getNodePrompt`: review of a generated line
 
 ### `vocabulary.ts`
 Vocabulary API calls:
-- `getVocabulary()`: List vocabulary entries
-- `getVocabularyTerm(term)`: Get specific term
-- `addVocabularyEntry(data)`: Add vocabulary entry
+- `getVocabularyStats()`, `syncVocabulary()`: vocabulary counts and Notion sync
+- `syncNarrativeGuides()`: Notion sync of the narrative guides
 
 ### `flags.ts`
 Game mechanics flags API calls:
-- `getFlags()`: List available flags
-- `validateFlags(request)`: Validate flag requirements
-- `checkFlags(request)`: Check flag conditions
-- `getFlagCombinations(request)`: Get valid combinations
-- `suggestFlags(request)`: Suggest flags based on context
+- `listFlags()`: List available flags
 
 ### `gameSystemsIntegration.ts`
 Game systems catalogue (FR94):
@@ -80,21 +73,13 @@ Canonical document persistence and preview:
 - `putDocument(documentId, request)`: `PUT /api/v1/documents/{id}` (includes social diagnostics in validation report)
 - `getLayout(documentId)`: `GET /api/v1/documents/{id}/layout`
 - `putLayout(documentId, request)`: `PUT /api/v1/documents/{id}/layout`
-- `postDocumentPreview(documentId, request)`: `POST /api/v1/documents/{id}/preview` — supports `game_systems_state` and returns `simulation_limits`
 
-Preview state is also mirrored locally in `graphViewStore.previewGameSystemsState` for canvas affordances (skill checks, effort graying).
-
-### `narrativeGuides.ts`
-Narrative guides API calls:
-- `getNarrativeGuides()`: List guides
-- `getNarrativeGuide(id)`: Get specific guide
-- `saveNarrativeGuide(data)`: Create/update guide
+The Play view computes the preview in the browser (`graphViewStore.previewGameSystemsState`), without a request.
 
 ### `unityDialogues.ts`
 Unity dialogue file management:
-- `getUnityDialogues()`: List dialogue files
+- `listUnityDialogues(params)`: List dialogue files
 - `getUnityDialogue(filename)`: Get file content
-- `saveUnityDialogue(data)`: Create/update file
 - `deleteUnityDialogue(filename)`: Delete file
 
 ### `documents.ts`
@@ -103,32 +88,21 @@ Canonical document API (optimistic locking, Epic 9 preview):
 - `putDocument(documentId, body)`: Persist document (`validationMode`: `draft` \| `export`)
 - `getLayout(documentId)`: Load layout sidecar + `revision`
 - `putLayout(documentId, body)`: Persist layout sidecar
-- `postDocumentPreview(documentId, body)`: Simulate visibility for flag/reputation/game-systems state
 
 Uses `API_TIMEOUTS.DOCUMENT_IO` for I/O-heavy calls. Types: `frontend/src/types/documents.ts`.
 
 ### `llmUsage.ts`
 LLM usage tracking:
-- `getUsageStats(startDate?, endDate?)`: Get usage statistics
+- `getUsageStatistics(…)`: Get usage statistics
 - `getUsageHistory(params)`: Get detailed history
 
 ### `config.ts`
 Configuration API calls:
-- `getConfig()`: Get application config
-- `updateConfig(data)`: Update config
-- `getSystemPrompts()`: Get system prompt templates
-- `saveSystemPrompt(data)`: Create/update prompt
-- `getSceneInstructions()`: Get scene instruction templates
-- `saveSceneInstruction(data)`: Create/update instruction
-- `getAuthorProfiles()`: Get author profile templates
-- `getLLMModels()`: Get available LLM models
-- `getLLMPricing()`: Get pricing information
-- `getContextFields()`: Get field definitions
-- `getContextField(name)`: Get specific field
-- `updateContextField(name, data)`: Update field
-- `validateField(request)`: Validate field value
-- `validateFields(request)`: Validate multiple fields
-- `getFieldSuggestions(fieldName, query?)`: Get suggestions
+- `listLLMModels()`: Get available LLM models
+- `getDefaultSystemPrompt()`: Get the server system prompt
+- `getContextFields(elementType)`, `getFieldSuggestions(…)`, `getDefaultFieldConfig()`, `invalidateContextFieldsCache()`: fields sent for each GDD category
+- `previewContext(…)`: Preview of a context with chosen fields
+- `getTemplateFilePaths()`: Paths of the prompt template files
 
 ## Error Handling
 

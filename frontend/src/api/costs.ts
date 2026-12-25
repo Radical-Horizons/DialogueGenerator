@@ -4,10 +4,7 @@
 import apiClient from './client'
 import type { BudgetResponse } from '../types/costs'
 
-export type {
-  BudgetResponse,
-  UpdateBudgetRequest,
-} from '../types/costs'
+export type { BudgetResponse } from '../types/costs'
 
 /**
  * Récupère le budget actuel.

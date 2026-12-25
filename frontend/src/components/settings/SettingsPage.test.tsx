@@ -11,8 +11,8 @@ import * as authAPI from '../../api/auth'
 import { useAuthStore } from '../../store/authStore'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import { useLLMStore } from '../../store/llmStore'
-import { GENERAL_SHORTCUTS } from '../shared/generalShortcuts'
-import { toastManager } from '../shared/Toast'
+import { GENERAL_SHORTCUTS } from '../../utils/generalShortcuts'
+import { toastManager } from '../../store/toastStore'
 
 vi.mock('../../api/costs', () => ({ getBudget: vi.fn(), updateBudget: vi.fn() }))
 vi.mock('../../api/gddFiches', async (importOriginal) => {
@@ -86,8 +86,8 @@ const CHECKPOINT = {
 }
 
 const MODELS = [
-  { api_identifier: 'gpt-6.2-sol', display_name: 'GPT-6.2 Sol', client_type: 'openai' as const, parameters: { default_temperature: 0.7, max_tokens: 4096 } },
-  { api_identifier: 'gpt-6-luna', display_name: 'GPT-6 Luna', client_type: 'openai' as const, parameters: { default_temperature: 0.7, max_tokens: 4096 } },
+  { api_identifier: 'gpt-6.2-sol', display_name: 'GPT-6.2 Sol', client_type: 'openai' as const },
+  { api_identifier: 'gpt-6-luna', display_name: 'GPT-6 Luna', client_type: 'openai' as const },
 ]
 
 const contextActions = {

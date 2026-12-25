@@ -23,7 +23,7 @@ import { fichesHref } from '../fiches/gddFichesModel'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { SCENE_HOME_HREF } from '../scene/shell/legacyRoutes'
-import { buildSceneHref } from '../scene/shell/sceneRoute'
+import { buildSceneHref } from '../../utils/sceneRoute'
 import { scrollBehavior } from '../../utils/appearance'
 
 export interface CommandPaletteProps {
@@ -60,9 +60,9 @@ export function CommandPalette({ isOpen, onClose, keyboardBottomInsetPx = 0 }: C
       setIsLoading(true)
       try {
         const [charactersRes, locationsRes, itemsRes, dialoguesRes] = await Promise.all([
-          contextAPI.listCharacters().catch(() => ({ characters: [] })),
-          contextAPI.listLocations().catch(() => ({ locations: [] })),
-          contextAPI.listItems().catch(() => ({ items: [] })),
+          contextAPI.listCharacters({ fields: 'index' }).catch(() => ({ characters: [] })),
+          contextAPI.listLocations({ fields: 'index' }).catch(() => ({ locations: [] })),
+          contextAPI.listItems({ fields: 'index' }).catch(() => ({ items: [] })),
           unityDialoguesAPI.listUnityDialogues().catch(() => ({ dialogues: [] })),
         ])
 

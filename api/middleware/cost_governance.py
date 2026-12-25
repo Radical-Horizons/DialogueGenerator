@@ -18,7 +18,6 @@ logger = logging.getLogger(__name__)
 # Endpoints à intercepter pour vérification budget
 GENERATION_ENDPOINTS = [
     "/api/v1/dialogues/generate/unity-dialogue",
-    "/api/v1/dialogues/generate/variants",
     "/api/v1/unity-dialogues/graph/generate-node",
     "/api/v1/unity-dialogues/graph/batch-generate-from-nodes/jobs",
     "/api/v1/dialogues/generate/jobs",  # Streaming generation
@@ -228,11 +227,7 @@ class CostGovernanceMiddleware(BaseHTTPMiddleware):
         
         # Estimation selon le type d'endpoint
         path = request.url.path
-        if "/generate/variants" in path:
-            # Génération de variantes: tokens plus élevés (multiples réponses)
-            prompt_tokens = DEFAULT_PROMPT_TOKENS
-            completion_tokens = DEFAULT_COMPLETION_TOKENS * 2  # Estimation conservatrice pour variantes
-        elif "/batch-generate-from-nodes/jobs" in path:
+        if "/batch-generate-from-nodes/jobs" in path:
             # Multi-parents FR88 : multiplier par N (header X-Batch-Parent-Count)
             batch_count = _batch_parent_count_for_estimate(request)
             prompt_tokens = DEFAULT_PROMPT_TOKENS * batch_count

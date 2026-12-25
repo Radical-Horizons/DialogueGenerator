@@ -20,9 +20,9 @@ import { cancelGenerateNodeJob, createGenerateNodeJob } from '../../../api/graph
 import { estimateCost } from '../../../api/graph'
 import { postOptionKept } from '../../../api/llmUsage'
 import { ScriptView, type ScriptViewProps } from './ScriptView'
-import { toastManager } from '../../shared/Toast'
+import { toastManager } from '../../../store/toastStore'
 import { SceneToastRegion } from '../shell/SceneToastRegion'
-import type { SceneTier } from '../shell/useSceneBinderLayout'
+import type { SceneTier } from '../../../hooks/useSceneBinderLayout'
 import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
@@ -1538,6 +1538,27 @@ describe('ScriptView — options sur place (story 20.11 lot C)', () => {
     expect(lineOf()).toBe('Je reste ici.')
   })
 
+  it('côte à côte : dit quelles fiches de la scène chaque option cite, sans compter le locuteur', async () => {
+    await twoOptions()
+    const { speaker } = useGraphStore.getState().nodes.find((node) => node.id === 'node-gen')?.data ?? {}
+    act(() =>
+      useGraphStore.setState({
+        scene: {
+          npcs: [{ name: speaker as string, entryId: null }],
+          pc: null,
+          place: { name: 'La Forge', entryId: null },
+          linkedEntries: [],
+          brief: '',
+        },
+      }),
+    )
+    act(() => useGraphStore.getState().updateNode('node-gen', { data: { line: 'Je pars de la forge.' } }))
+    fireEvent.click(within(generated()).getByTestId('reply-options-compare'))
+    const dialog = screen.getByTestId('reply-options-compare-dialog')
+    expect(within(dialog).getAllByText('La Forge')).toHaveLength(1)
+    expect(within(dialog).getAllByText('1 ENVOYÉE SANS USAGE')).toHaveLength(1)
+  })
+
   it('ÉCHAP hors champ replie sans rejeter ; ↵ rouvre ; ↵ garde l’option affichée', async () => {
     await twoOptions()
     fireEvent.keyDown(generated(), { key: 'Escape' })
@@ -1788,8 +1809,10 @@ describe('ScriptView — « Pourquoi ? » dans l’en-tête du bloc (story 20.21
   it('actif sur la réplique générée, grisé sur les autres ; ouvre le tiroir sur la sienne', async () => {
     await loadDoc()
     const { useDiscussionStore } = await import('../../../store/discussionStore')
+    const { useDrawerStore } = await import('../../../store/drawerStore')
     useDiscussionStore.getState().reset(SCENE)
-    useDiscussionStore.setState({ drawerAllowed: true, generated: new Set(['node-a']) })
+    useDiscussionStore.setState({ generated: new Set(['node-a']) })
+    useDrawerStore.getState().setAllowed('discussion', true)
     renderScript()
     const generated = within(block('Réplique Réussite de Grish')).getByTestId('why-button')
     expect(generated).toHaveAttribute('data-why', 'on')
@@ -1797,13 +1820,13 @@ describe('ScriptView — « Pourquoi ? » dans l’en-tête du bloc (story 20.21
     expect(manual).toHaveAttribute('aria-disabled', 'true')
     useDiscussionStore.setState({ open: vi.fn() as never })
     fireEvent.click(generated)
-    expect(useDiscussionStore.getState().open).toHaveBeenCalledWith('node-a', 'writer', undefined)
+    expect(useDiscussionStore.getState().open).toHaveBeenCalledWith('node-a', 'writer')
   })
 
   it('sans tiroir possible (téléphone) : absent', async () => {
     await loadDoc()
-    const { useDiscussionStore } = await import('../../../store/discussionStore')
-    useDiscussionStore.setState({ drawerAllowed: false })
+    const { useDrawerStore } = await import('../../../store/drawerStore')
+    useDrawerStore.getState().setAllowed('discussion', false)
     renderScript()
     expect(screen.queryByTestId('why-button')).toBeNull()
   })

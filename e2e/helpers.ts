@@ -20,14 +20,6 @@ export function uniqueE2EDocumentId(prefix: string, testInfo: TestInfo): string 
 }
 
 /**
- * PUT document avec retries sur 409 (révision optimiste).
- *
- * @param request Contexte API Playwright.
- * @param apiBase URL de base (ex. ``http://127.0.0.1:4243``).
- * @param documentId Identifiant document (sans ``.json``).
- * @param document Corps document Unity canonique.
- */
-/**
  * Indique si la réponse est un GET 200 sur le corps du document canonique
  * ``/api/v1/documents/{id}`` (exclut ``/layout`` et sous-chemins : le préfixe ``…/id``
  * matche aussi ``…/id/layout`` avec un simple ``includes``, ce qui faussait les attentes).
@@ -58,8 +50,7 @@ export function matchDocumentJsonGetResponse(documentId: string, response: Respo
 
 /**
  * Ouvre le dialogue dans sa scène, vue Graphe (cartes de texte), en attendant le GET du
- * document JSON (pas le layout). `/graph-editor/{id}` n'est plus qu'une redirection vers ici
- * (story 20.7, lot B).
+ * document JSON (pas le layout).
  *
  * @param page Page Playwright.
  * @param documentId Identifiant document (stem, sans extension obligatoire).
@@ -75,6 +66,14 @@ export async function gotoSceneGraphAndWaitForDocument(page: Page, documentId: s
   await expect(page.getByTestId('scene-loading')).toBeHidden({ timeout: E2E_MS.documentLoad })
 }
 
+/**
+ * PUT document avec retries sur 409 (révision optimiste).
+ *
+ * @param request Contexte API Playwright.
+ * @param apiBase URL de base (ex. ``http://127.0.0.1:4243``).
+ * @param documentId Identifiant document (sans ``.json``).
+ * @param document Corps document Unity canonique.
+ */
 export async function seedDocumentWithRetry(
   request: APIRequestContext,
   apiBase: string,

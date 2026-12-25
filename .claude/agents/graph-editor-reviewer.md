@@ -15,7 +15,7 @@ You are a React/Zustand state management specialist reviewing the dialogue graph
 - **Node generation flow**: API → `connectNodes(parentId, newId, targetChoiceIndex, 'choice')` in `generationSlice` → `choices[N].targetNode` in `edgeSlice`
 
 ## Scope
-- `frontend/src/store/*Slice*.ts` and `frontend/src/store/graphStore.ts`
+- `frontend/src/store/slices/*.ts`, `frontend/src/store/utils/*.ts` and `frontend/src/store/graphStore.ts`
 - `frontend/src/store/graphViewStore.ts`
 - `frontend/src/components/graph/` — all components
 - `frontend/src/hooks/useReactFlowHandlers*`, `useGraphToolbar*`, `useBatchOperations*`

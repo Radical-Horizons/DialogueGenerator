@@ -29,16 +29,6 @@ describe('applyNodeFilters', () => {
     expect(applyNodeFilters(nodes, { hiddenTypes: [], allowedSpeakers: [] })).toEqual(nodes)
   })
 
-  it('excludes test nodes when hiddenTypes contains "test"', () => {
-    const nodes = [
-      node('a', 'dialogueNode'),
-      node('b', 'testNode'),
-      node('c', 'endNode'),
-    ]
-    const result = applyNodeFilters(nodes, { hiddenTypes: ['test'] })
-    expect(result.map((n) => n.id)).toEqual(['a', 'c'])
-  })
-
   it('excludes dialogue and end when hiddenTypes has multiple', () => {
     const nodes = [
       node('a', 'dialogueNode'),
@@ -62,11 +52,11 @@ describe('applyNodeFilters', () => {
   it('intersection: hiddenTypes + allowedSpeakers', () => {
     const nodes = [
       node('a', 'dialogueNode', 'Akthar'),
-      node('b', 'testNode', 'Akthar'),
+      node('b', 'endNode', 'Akthar'),
       node('c', 'dialogueNode', 'Other'),
     ]
     const result = applyNodeFilters(nodes, {
-      hiddenTypes: ['test'],
+      hiddenTypes: ['end'],
       allowedSpeakers: ['Akthar'],
     })
     expect(result.map((n) => n.id)).toEqual(['a'])

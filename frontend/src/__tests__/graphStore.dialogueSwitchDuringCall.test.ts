@@ -8,12 +8,11 @@ import { useGraphStore } from '@/store/graphStore'
 import { useTemplateSessionStore } from '@/store/templateSessionStore'
 import * as graphAPI from '@/api/graph'
 import { markNodeDeleted } from '@/api/llmUsage'
-import { toastManager } from '@/components/shared/Toast'
+import { toastManager } from '../store/toastStore'
 
 vi.mock('@/api/graph', () => ({
   acceptNode: vi.fn(),
   rejectNode: vi.fn(),
-  regenerateNode: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
@@ -36,7 +35,7 @@ vi.mock('@/api/llmUsage', () => ({
   markNodeDeleted: vi.fn().mockResolvedValue(undefined),
 }))
 
-vi.mock('@/components/shared/Toast', () => ({
+vi.mock('@/store/toastStore', () => ({
   toastManager: { show: vi.fn() },
 }))
 
@@ -103,11 +102,6 @@ function snapshotOfOpenDialogue() {
   return structuredClone({ nodes, edges, hasUnsavedChanges })
 }
 
-const regenerated = {
-  node: { id: 'REPONSE', speaker: 'PNJ', line: 'Texte régénéré pour le dialogue A' },
-  suggested_connections: [],
-}
-
 const generated = {
   node: { id: 'SUITE', speaker: 'PNJ', line: 'Suite écrite pour le dialogue A' },
   suggested_connections: [],
@@ -123,67 +117,6 @@ describe('dialogue changé pendant un appel', () => {
     openDialogue('dialogue-a', 'A')
   })
 
-  describe('regenerateNode', () => {
-    it("n'écrase pas le nœud de même id de l'autre dialogue, et le dit", async () => {
-      const call = deferred<typeof regenerated>()
-      vi.mocked(graphAPI.regenerateNode).mockReturnValue(call.promise)
-
-      const pending = useGraphStore.getState().regenerateNode('REPONSE', 'Plus sombre')
-      await vi.waitFor(() => expect(graphAPI.regenerateNode).toHaveBeenCalled())
-      openDialogue('dialogue-b', 'B')
-      const before = snapshotOfOpenDialogue()
-      call.resolve(regenerated)
-      await pending
-
-      expect(snapshotOfOpenDialogue()).toEqual(before)
-      expect(shownMessages()).toContain('dialogue-a')
-      expect(shownMessages()).toMatch(/n’a pas été appliquée/)
-    })
-
-    it("ne l'applique pas non plus quand le graphe est remplacé sans nouvelle séquence", async () => {
-      const call = deferred<typeof regenerated>()
-      vi.mocked(graphAPI.regenerateNode).mockReturnValue(call.promise)
-
-      const pending = useGraphStore.getState().regenerateNode('REPONSE', 'Plus sombre')
-      await vi.waitFor(() => expect(graphAPI.regenerateNode).toHaveBeenCalled())
-      useGraphStore.setState({ documentId: 'dialogue-b', nodes: dialogueNodes('B') })
-      call.resolve(regenerated)
-      await pending
-
-      expect(useGraphStore.getState().nodes[1].data.line).toBe('B : réponse')
-    })
-
-    it("après un échec tardif, nomme le dialogue et laisse la génération de l'autre en cours", async () => {
-      const call = deferred<typeof regenerated>()
-      vi.mocked(graphAPI.regenerateNode).mockReturnValue(call.promise)
-
-      const pending = useGraphStore.getState().regenerateNode('REPONSE', 'Plus sombre')
-      await vi.waitFor(() => expect(graphAPI.regenerateNode).toHaveBeenCalled())
-      openDialogue('dialogue-b', 'B')
-      useGraphStore.setState({ isGenerating: true })
-      call.reject(new Error('délai dépassé'))
-      await expect(pending).resolves.toBeUndefined()
-
-      expect(useGraphStore.getState().isGenerating).toBe(true)
-      expect(shownMessages()).toContain('dialogue-a')
-    })
-
-    it("dit que le nœud a disparu quand il est supprimé pendant l'appel", async () => {
-      const call = deferred<typeof regenerated>()
-      vi.mocked(graphAPI.regenerateNode).mockReturnValue(call.promise)
-
-      const pending = useGraphStore.getState().regenerateNode('REPONSE', 'Plus sombre')
-      await vi.waitFor(() => expect(graphAPI.regenerateNode).toHaveBeenCalled())
-      useGraphStore.getState().deleteNode('REPONSE')
-      call.resolve(regenerated)
-      await pending
-
-      expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['START'])
-      expect(useGraphStore.getState().isGenerating).toBe(false)
-      expect(shownMessages()).toMatch(/supprimé/)
-    })
-  })
-
   describe('generateFromNode', () => {
     it("n'ajoute rien à l'autre dialogue et rejette avec un message explicite", async () => {
       const call = deferred<typeof generated>()
@@ -197,6 +130,19 @@ describe('dialogue changé pendant un appel', () => {
 
       await expect(pending).rejects.toThrow(/dialogue-a.*n’a pas été appliquée/)
       expect(snapshotOfOpenDialogue()).toEqual(before)
+    })
+
+    it("n'ajoute rien non plus quand le graphe est remplacé sans nouvelle séquence", async () => {
+      const call = deferred<typeof generated>()
+      vi.mocked(graphAPI.generateNode).mockReturnValue(call.promise)
+
+      const pending = useGraphStore.getState().generateFromNode('REPONSE', '', {})
+      await vi.waitFor(() => expect(graphAPI.generateNode).toHaveBeenCalled())
+      useGraphStore.setState({ documentId: 'dialogue-b', nodes: dialogueNodes('B') })
+      call.resolve(generated)
+
+      await expect(pending).rejects.toThrow(/n’a pas été appliquée/)
+      expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['START', 'REPONSE'])
     })
 
     it("après un échec tardif, laisse la génération de l'autre dialogue en cours", async () => {

@@ -24,8 +24,6 @@ import { scrollBehavior } from '../../utils/appearance'
 import { normalizeForSearch } from '../../utils/fuzzyMatch'
 import type { ComboboxOption } from '../../types/combobox'
 
-export type { ComboboxOption }
-
 export interface ComboboxProps {
   options: ComboboxOption[]
   value: string | null

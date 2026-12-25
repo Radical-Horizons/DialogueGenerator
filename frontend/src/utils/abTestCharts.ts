@@ -21,11 +21,9 @@ export function winnerLabel(result: ABTestResult): string {
   return 'Égalité'
 }
 
-export function scoreBarPercent(mean: number | null, max = 10): number {
-  if (mean == null || max <= 0) {
-    return 0
-  }
-  return Math.max(0, Math.min(100, (mean / max) * 100))
+/** Largeur de barre d'une note sur 10. */
+export function scoreBarPercent(mean: number | null): number {
+  return mean == null ? 0 : Math.max(0, Math.min(100, mean * 10))
 }
 
 export function costBarPercents(

@@ -6,7 +6,3 @@ export interface BudgetResponse {
   percentage: number
   remaining: number
 }
-
-export interface UpdateBudgetRequest {
-  quota: number
-}

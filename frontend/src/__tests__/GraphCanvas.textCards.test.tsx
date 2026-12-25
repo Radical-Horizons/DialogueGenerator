@@ -16,14 +16,12 @@ import {
   type Viewport,
 } from 'reactflow'
 import { GraphCanvas } from '../components/graph/GraphCanvas'
-import { DialogueNode } from '../components/graph/nodes'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { UnreachedFrameNode } from '../components/graph/nodes/UnreachedFrameNode'
 import { UNREACHED_FRAME_NODE_TYPE } from '../utils/unreachedGroups'
 import { useGraphStore } from '../store/graphStore'
-import { buildSavePayload } from '../store/slices/persistenceSlice'
+import { buildSavePayload } from '../utils/graphSavePayload'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { redesignOutcome, redesignState } from '../theme/redesignTokens'
@@ -107,24 +105,13 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
     useGraphStore.getState().resetGraph()
     useGraphStore.setState(documentToGraph(document, undefined))
     useGraphViewStore.setState({ zoomTier: 'write' })
-    useUiLayoutStore.setState({ textCards: true })
   })
 
   afterEach(() => {
-    useUiLayoutStore.setState({ textCards: false })
     vi.useRealTimers()
   })
 
-  it('hors scène : carte actuelle, nœuds de test, aucune poignée ni onMoveEnd', () => {
-    useUiLayoutStore.setState({ textCards: false })
-    renderCanvas()
-    expect(captured.nodeTypes.dialogueNode).toBe(DialogueNode)
-    expect(captured.nodes.some((n) => n.type === 'testNode')).toBe(true)
-    expect(captured.nodes.every((n) => n.dragHandle === undefined)).toBe(true)
-    expect(captured.onMoveEnd).toBeUndefined()
-  })
-
-  it('en scène : cartes de texte glissées par l’en-tête, aucune barre de test, liens sans étiquette', () => {
+  it('cartes de texte glissées par l’en-tête, aucune barre de test, liens sans étiquette', () => {
     renderCanvas()
     expect(captured.nodeTypes.dialogueNode).toBe(TextCardNode)
     expect(captured.nodes.map((n) => n.id).sort()).toEqual(['START', 'node-a'])
@@ -522,14 +509,17 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       if (clientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidth)
     })
 
-    it('barrette « 100 % · ÉCRIRE », carte « CARTE · n RÉPLIQUES » du document, pas de bouton Carte', () => {
+    it('barrette « 100 % · ÉCRIRE », carte « CARTE · n RÉPLIQUES » du document', () => {
       act(() => useGraphStore.setState({ document }))
       renderCanvas()
       expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('100 % · ÉCRIRE')
       expect(screen.getByRole('button', { name: 'AJUSTER' })).toBeInTheDocument()
       expect(captured.nodes).toHaveLength(2)
       expect(screen.getByTestId('graph-scene-minimap-title')).toHaveTextContent('CARTE · 2 RÉPLIQUES')
-      expect(screen.queryByTestId('graph-minimap-toggle')).toBeNull()
+      expect(screen.getByTestId('rf__minimap').querySelector('.react-flow__minimap-mask')).toHaveAttribute(
+        'fill',
+        'var(--dg-surface-canvas-mask)'
+      )
     })
 
     // Story 18.11 : chrome de la scène, hors de l'image exportée (`graphExport.ts`).
@@ -549,14 +539,6 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('· LIRE')
       act(() => useGraphViewStore.setState({ zoomTier: 'situate' }))
       expect(screen.getByTestId('graph-zoom-level')).toHaveTextContent('· SITUER')
-    })
-
-    it('hors scène : barrette d’origine avec « Carte », sans palier', () => {
-      useUiLayoutStore.setState({ textCards: false })
-      renderCanvas()
-      expect(screen.getByTestId('graph-zoom-level').textContent).toBe('100 %')
-      expect(screen.getByTestId('graph-minimap-toggle')).toBeInTheDocument()
-      expect(screen.queryByTestId('graph-scene-minimap')).toBeNull()
     })
 
     it('canvas étroit : compteur et palier seuls, ni boutons ni carte', () => {
@@ -947,29 +929,13 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
         expect(wrapper('node-down')).toHaveFocus()
       })
 
-      it('liens hors de l’ordre de TAB en scène ; hors scène, inchangés', () => {
+      it('liens hors de l’ordre de TAB', () => {
         renderWithNeighbours()
         expect((captured as unknown as { edgesFocusable: boolean }).edgesFocusable).toBe(false)
         for (const edge of window.document.querySelectorAll('.react-flow__edge')) {
           expect(edge.getAttribute('tabindex')).toBeNull()
         }
       })
-    })
-
-    it('hors scène : les liens restent focalisables (React Flow par défaut)', () => {
-      useUiLayoutStore.setState({ textCards: false })
-      renderCanvas()
-      expect((captured as unknown as { edgesFocusable: boolean }).edgesFocusable).toBe(true)
-    })
-
-    it('hors scène : « Nouveau nœud » du fond garde son comportement (rien de sélectionné)', () => {
-      useUiLayoutStore.setState({ textCards: false })
-      renderCanvas()
-      const onPaneContextMenu = (captured as unknown as { onPaneContextMenu: (e: unknown) => void }).onPaneContextMenu
-      act(() => onPaneContextMenu({ preventDefault: () => {}, clientX: 40, clientY: 40 }))
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Nouveau nœud' }))
-      expect(useGraphStore.getState().selectedNodeIds).toEqual([])
-      expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
     })
   })
 })

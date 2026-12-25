@@ -32,7 +32,6 @@ OPENING_NODE_ID = "START"
 SCENE_LOT_HARD_MAX = 500
 
 SlotScope = Literal["choice", "node", "level", "scene"]
-SLOT_SCOPES: tuple[SlotScope, ...] = ("choice", "node", "level", "scene")
 
 # Nom d'issue (``target_outcome`` de ``generate-node``) par rang, É. CRIT → R. CRIT.
 OUTCOME_NAMES: tuple[str, ...] = tuple(name for _field, name in TEST_OUTCOMES)

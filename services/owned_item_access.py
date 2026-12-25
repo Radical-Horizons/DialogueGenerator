@@ -40,10 +40,6 @@ class ItemAccessForbiddenError(Exception):
     """Mutation refusée (403)."""
 
 
-class ItemAccessValidationError(ValueError):
-    """Identifiant invalide (slug pré-built, id non UUID)."""
-
-
 class OwnedItemAccessService:
     """Décide qui voit et qui modifie un objet possédé, sans table d'ACL."""
 

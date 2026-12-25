@@ -5,7 +5,6 @@ from services.repositories.sqlite.ai_conversations_repository import (
     AIConversationMessageEntry,
     AIConversationsRepository,
 )
-from services.repositories.sqlite.app_settings_repository import AppSettingsRepository
 from services.repositories.sqlite.audit_logs_repository import (
     AuditLogEntry,
     AuditLogListResult,
@@ -24,9 +23,6 @@ from services.repositories.sqlite.dialogue_shares_repository import (
     DialogueShareEntry,
     DialogueSharesRepository,
 )
-from services.repositories.sqlite.template_suggestion_usage_repository import (
-    TemplateSuggestionUsageRepository,
-)
 from services.repositories.sqlite.dialogues_index_repository import (
     DialogueIndexEntry,
     DialoguesIndexRepository,
@@ -38,7 +34,6 @@ __all__ = [
     "AIConversationEntry",
     "AIConversationMessageEntry",
     "AIConversationsRepository",
-    "AppSettingsRepository",
     "AuditLogEntry",
     "AuditLogListResult",
     "AuditLogsRepository",
@@ -50,7 +45,6 @@ __all__ = [
     "DialogueIndexEntry",
     "DialogueShareEntry",
     "DialogueSharesRepository",
-    "TemplateSuggestionUsageRepository",
     "DialoguesIndexRepository",
     "UserRepository",
     "UserSettingsRepository",

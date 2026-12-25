@@ -4,7 +4,6 @@
  * par une API typée et explicite pour les commandes inter-composants :
  *   - focus/centrage sur un nœud
  *   - fitView après redimensionnement
- *   - édition de label d'edge
  *   - menu contextuel nœud
  *   - prompt viewer
  *   - emplacement à écrire
@@ -129,7 +128,6 @@ export interface GraphViewState {
   scriptViewRequests: number
 
   // --- Edge label edit ---
-  edgeLabelEditRequest: { edgeId: string } | null
 
   /**
    * Nœud dont le champ de réplique s'ouvre, dans la carte ou le bloc du Script (« Éditer »,
@@ -219,8 +217,6 @@ export interface GraphViewState {
   clearFitViewNodeIdsRequest: () => void
 
   // --- Actions : edge label edit ---
-  requestEdgeLabelEdit: (edgeId: string) => void
-  clearEdgeLabelEdit: () => void
 
   requestNodeEdit: (nodeId: string) => void
   clearNodeEditRequest: () => void
@@ -287,7 +283,6 @@ export const useGraphViewStore = create<GraphViewState>()((set, get) => ({
   revealGraphRequests: 0,
   playViewRequests: 0,
   scriptViewRequests: 0,
-  edgeLabelEditRequest: null,
   nodeEditRequest: null,
   choiceEditRequest: null,
   mechanicsPopover: null,
@@ -347,8 +342,6 @@ export const useGraphViewStore = create<GraphViewState>()((set, get) => ({
   },
   clearFitViewNodeIdsRequest: () => set({ pendingFitViewNodeIds: null }),
 
-  requestEdgeLabelEdit: (edgeId) => set({ edgeLabelEditRequest: { edgeId } }),
-  clearEdgeLabelEdit: () => set({ edgeLabelEditRequest: null }),
 
   requestNodeEdit: (nodeId) => set({ nodeEditRequest: nodeId }),
   clearNodeEditRequest: () => set({ nodeEditRequest: null }),

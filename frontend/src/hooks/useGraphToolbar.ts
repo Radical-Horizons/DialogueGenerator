@@ -5,16 +5,16 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import type { RefObject } from 'react'
 import type { ReactFlowInstance } from 'reactflow'
+import { useShallow } from 'zustand/react/shallow'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
-import { useUiLayoutStore } from '../store/uiLayoutStore'
 import { useScenePhone } from './useSceneBinderLayout'
 import { exportGraphToPNG, exportGraphToSVG } from '../utils/graphExport'
 import { useKeyboardShortcuts, type KeyboardShortcut } from './useKeyboardShortcuts'
-import { GRAPH_SHORTCUT_KEYS } from '../components/graph/graphToolbarConstants'
+import { GRAPH_SHORTCUT_KEYS } from '../utils/graphShortcutKeys'
 import { getErrorMessage } from '../types/errors'
 import type { UseToastFn } from '../store/toastStore'
-import type { GraphLayoutSpacingMode } from '../store/types/graphState'
+import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../utils/textCardLayout'
 import * as graphAPI from '../api/graph'
 import { buildGraphSchemaApiPayload } from '../utils/buildGraphApiPayload'
 import {
@@ -72,7 +72,7 @@ export interface UseGraphToolbarReturn {
   setShowJumpToNodeModal: (v: boolean | ((prev: boolean) => boolean)) => void
   showFiltersPanel: boolean
   setShowFiltersPanel: (v: boolean | ((prev: boolean) => boolean)) => void
-  layoutDirection: 'TB' | 'LR' | 'BT' | 'RL'
+  layoutDirection: TextCardLayoutDirection
   layoutSpacingMode: GraphLayoutSpacingMode
   setLayoutSpacingMode: (mode: GraphLayoutSpacingMode) => void
   autoLayoutDropdownRef: RefObject<HTMLDivElement>
@@ -80,7 +80,7 @@ export interface UseGraphToolbarReturn {
   actionsDropdownBtnRef: RefObject<HTMLButtonElement>
   validationToolsDropdownRef: RefObject<HTMLDivElement>
   reactFlowInstance: ReactFlowInstance | null
-  handleAutoLayout: (direction?: 'TB' | 'LR' | 'BT' | 'RL') => Promise<void>
+  handleAutoLayout: (direction: TextCardLayoutDirection) => void
   handleOpenExportDialog: () => void
   handleExportPNG: () => Promise<void>
   handleExportSVG: () => Promise<void>
@@ -157,12 +157,12 @@ export function useGraphToolbar(
   toast: UseToastFn,
   activeDialogueFilename: string | null,
   isLoadingDialogue: boolean,
-  canvasHidden = false,
+  canvasHidden: boolean,
   /**
-   * Direction que « Disposer ▾ » montre choisie : en scène, celle enregistrée avec les cartes
-   * (`nodesLRDirection`), suivie quand un autre dialogue s'ouvre.
+   * Direction que « Disposer ▾ » montre choisie : celle enregistrée avec les cartes
+   * (`nodesLRDirection`), donc celle du dialogue ouvert.
    */
-  initialLayoutDirection: 'TB' | 'LR' = 'TB',
+  layoutDirection: TextCardLayoutDirection,
 ): UseGraphToolbarReturn {
   const [showAutoLayoutDropdown, setShowAutoLayoutDropdown] = useState(false)
   const [showActionsDropdown, setShowActionsDropdown] = useState(false)
@@ -189,12 +189,6 @@ export function useGraphToolbar(
   const [showSearchBar, setShowSearchBar] = useState(false)
   const [showJumpToNodeModal, setShowJumpToNodeModal] = useState(false)
   const [showFiltersPanel, setShowFiltersPanel] = useState(false)
-  const [layoutDirection, setLayoutDirection] = useState<'TB' | 'LR' | 'BT' | 'RL'>(initialLayoutDirection)
-  const [followedDirection, setFollowedDirection] = useState(initialLayoutDirection)
-  if (followedDirection !== initialLayoutDirection) {
-    setFollowedDirection(initialLayoutDirection)
-    setLayoutDirection(initialLayoutDirection)
-  }
   const autoLayoutDropdownRef = useRef<HTMLDivElement>(null)
   const actionsDropdownRef = useRef<HTMLDivElement>(null)
   const actionsDropdownBtnRef = useRef<HTMLButtonElement>(null)
@@ -202,16 +196,16 @@ export function useGraphToolbar(
 
   const reactFlowInstance = useGraphViewStore((s) => s.reactFlowInstance)
 
-  const {
-    selectedNodeId,
-    setHighlightedNodes,
-    applyAutoLayout,
-    layoutSpacingMode,
-    setLayoutSpacingMode,
-    undo,
-    redo,
-    isLoading: isGraphLoading,
-  } = useGraphStore()
+  const { selectedNodeId, layoutSpacingMode, setLayoutSpacingMode, undo, redo, isGraphLoading } = useGraphStore(
+    useShallow((s) => ({
+      selectedNodeId: s.selectedNodeId,
+      layoutSpacingMode: s.layoutSpacingMode,
+      setLayoutSpacingMode: s.setLayoutSpacingMode,
+      undo: s.undo,
+      redo: s.redo,
+      isGraphLoading: s.isLoading,
+    }))
+  )
 
   useEffect(() => {
     if (!showAutoLayoutDropdown) return
@@ -244,17 +238,15 @@ export function useGraphToolbar(
   }, [showValidationToolsDropdown])
 
   const handleAutoLayout = useCallback(
-    async (direction?: 'TB' | 'LR' | 'BT' | 'RL') => {
-      const dir = direction ?? layoutDirection
+    (direction: TextCardLayoutDirection) => {
       try {
-        await applyAutoLayout('dagre', dir)
-        setLayoutDirection(dir)
+        useGraphStore.getState().applyAutoLayout(direction)
         toast('Layout appliqué', 'success', 2000)
       } catch (err) {
         toast(`Erreur lors de l'auto-layout: ${getErrorMessage(err)}`, 'error')
       }
     },
-    [applyAutoLayout, layoutDirection, toast]
+    [toast]
   )
 
   const handleOpenExportDialog = useCallback(() => {
@@ -297,8 +289,7 @@ export function useGraphToolbar(
 
   const PAN_DELTA = 50
   // Graphe d'une scène au téléphone : en lecture (story 20.18 lot A), ni Suppr ni CTRL+G.
-  const phone = useScenePhone()
-  const cardsReadOnly = useUiLayoutStore((s) => s.textCards) && phone
+  const cardsReadOnly = useScenePhone()
 
   useKeyboardShortcuts(
     silencedWhen(canvasHidden, [
@@ -339,7 +330,7 @@ export function useGraphToolbar(
         handler: (e) => {
           e.preventDefault()
           setShowSearchBar((v) => {
-            if (v) setHighlightedNodes([])
+            if (v) useGraphStore.getState().setHighlightedNodes([])
             return !v
           })
         },
@@ -468,7 +459,6 @@ export function useGraphToolbar(
       selectedNodeId,
       isGraphLoading,
       isLoadingDialogue,
-      setHighlightedNodes,
       reactFlowInstance,
     ]
   )

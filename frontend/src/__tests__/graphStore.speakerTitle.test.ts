@@ -3,13 +3,14 @@
  * nœud sans reprojeter le document ; le résultat doit être celui d'une reprojection.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { commitNodeText } from '../components/scene/nodeTextField'
+import { commitNodeText } from '../store/utils/nodeTextField'
 import { useGraphStore } from '../store/graphStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
-type Mode = 'scene' | 'document' | 'direct'
+/** `direct` : store sans document (graphe jamais enregistré). */
+type Mode = 'scene' | 'direct'
 type Field = 'speaker' | 'title'
 
 function makeDocument() {
@@ -43,8 +44,7 @@ function project(document: ReturnType<typeof makeDocument>, layout: Record<strin
 
 function load(mode: Mode) {
   const document = makeDocument()
-  const layout =
-    mode === 'direct' ? null : mode === 'scene' ? toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} }) : { nodes: {} }
+  const layout = mode === 'direct' ? null : toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
   const { nodes, edges } = project(document, layout)
   useGraphStore.getState().resetGraph()
   useGraphStore.setState({
@@ -82,7 +82,7 @@ describe('locuteur et titre écrits dans la scène (story 18.7)', () => {
     vi.restoreAllMocks()
   })
 
-  const cases = (['scene', 'document', 'direct'] as Mode[]).flatMap((mode) =>
+  const cases = (['scene', 'direct'] as Mode[]).flatMap((mode) =>
     (['speaker', 'title'] as Field[]).map((field) => ({ mode, field }))
   )
 

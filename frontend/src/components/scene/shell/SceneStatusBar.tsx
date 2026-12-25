@@ -2,8 +2,8 @@
  * Barre d'état 28 px d'une scène (boards `Main`, `Problemes`, `Etats`), story 20.5 :
  * ENREGISTRÉ · PROBLÈMES · CONTEXTE · TOKENS / RÉPLIQUE · MODÈLE ··· MOTS · LECTURE · ? RACCOURCIS.
  * Invité : LECTURE SEULE · CONTEXTE ··· MOTS · LECTURE, rien d'autre et aucune estimation.
- * Écrivain : CONTEXTE ouvre le tiroir de génération (story 20.25), tenu par `SceneShell` ; un
- * seul tiroir ou popover de la barre à la fois.
+ * Écrivain : CONTEXTE ouvre le tiroir de génération (story 20.25) ; un seul tiroir ou popover de la
+ * barre à la fois.
  * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ?. Barre de 44 px et cibles
  * de 44 (story 20.18 lot A, board `Mobile`) ; vue Graphe : ENREGISTRÉ · LOT · « GRAPHE · LECTURE AU
  * TÉLÉPHONE » ··· ?.
@@ -19,7 +19,7 @@
  * Ambiance (story 20.20, board `Ambiance`) : « AMBIANCE PLEINE · BRAISE » avant l'espace, la teinte
  * seulement dans une scène teintée ; ni au téléphone, ni en mode Focus, ni en Ambiance Aucune.
  */
-import { useCallback, useEffect, useMemo, type RefObject } from 'react'
+import { useCallback, useEffect, type RefObject } from 'react'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
@@ -29,6 +29,7 @@ import { countPlayedChoices, playCountLabel } from '../../../utils/playthroughRe
 import { redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { staleSearchTitle } from '../../../utils/sceneSearchFreshness'
 import { countSceneWords, formatSceneReading } from '../../../utils/sceneWordCount'
+import { derivedSelector } from '../../../utils/reuseUnchanged'
 import { useSceneReplyEstimate } from '../../../hooks/useSceneReplyEstimate'
 import { useSearchStaleReasons } from '../../../hooks/useSceneFicheStatus'
 import { selectContentNodes } from '../../../hooks/useSceneSheet'
@@ -40,9 +41,9 @@ import { formatContextFiches, formatTokensPerReply, statusBarButtonStyle, status
 import { CONTEXT_DRAWER_ID } from './contextDrawerStyles'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 import { redesignSurface } from '../../../theme/redesignTokens'
-import type { SceneView } from './sceneRoute'
+import type { SceneView } from '../../../utils/sceneRoute'
 import { SceneLotStatus } from '../lot/SceneLotStatus'
-import { useSceneLotStore } from '../../../store/sceneLotStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useSceneStatusPopoverStore, type SceneStatusPopover } from '../../../store/sceneStatusPopoverStore'
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
 import { ambianceStatusLabel } from '../../../utils/sceneAmbiance'
@@ -53,10 +54,8 @@ export const GRAPH_GESTURE_HINT = 'CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : D�
 export interface SceneStatusBarProps {
   hasScene: boolean
   compact?: boolean
-  /** Tiroir Contexte ouvert (état de `SceneShell`). */
-  contextOpen?: boolean
-  /** Absent : CONTEXTE reste un texte. */
-  onToggleContext?: () => void
+  /** Le tiroir Contexte peut s'ouvrir ; sinon CONTEXTE reste un texte. */
+  contextDrawerAllowed?: boolean
   contextButtonRef?: RefObject<HTMLButtonElement>
   /** Vue affichée : la vue Graphe ajoute l'aide de gestes, la vue Jouer le compte de la partie. */
   view?: SceneView
@@ -73,11 +72,17 @@ export const FOCUS_STATUS_LABEL = 'FOCUS · ÉCHAP POUR SORTIR'
 /** Vue Graphe au téléphone : le graphe s'y lit, il ne s'y écrit pas (README § 12). */
 export const GRAPH_PHONE_STATUS_LABEL = 'GRAPHE · LECTURE AU TÉLÉPHONE'
 
+const selectReading = derivedSelector(selectContentNodes, (nodes) => formatSceneReading(countSceneWords(nodes)))
+
+/** « N MOTS · ≈ N MIN » : seul à suivre la frappe. */
+function SceneReading() {
+  return <span data-testid="scene-word-count">{useGraphStore(selectReading)}</span>
+}
+
 export function SceneStatusBar({
   hasScene,
   compact = false,
-  contextOpen = false,
-  onToggleContext,
+  contextDrawerAllowed = false,
   contextButtonRef,
   view,
   homeShown = null,
@@ -85,17 +90,10 @@ export function SceneStatusBar({
   lotButtonRef,
   focusActive = false,
 }: SceneStatusBarProps) {
-  const contentNodes = useGraphStore(selectContentNodes)
-  const isSaving = useGraphStore((s) => s.isSaving)
-  const hasUnsavedChanges = useGraphStore((s) => s.hasUnsavedChanges)
-  const lastSaveError = useGraphStore((s) => s.lastSaveError)
-  const lastSavedAt = useGraphStore((s) => s.lastSavedAt)
-  const syncStatus = useGraphStore((s) => s.syncStatus)
   const filename = useGraphStore((s) => s.dialogueMetadata?.filename || s.documentId || null)
   // Même règle que `SceneShell` : sans session écrivain, lecture seule.
   const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
-  const words = useMemo(() => countSceneWords(contentNodes), [contentNodes])
   const game = usePlayGame(view === 'jouer' ? filename : null)
   const shown = hasScene && Boolean(filename)
   const writer = shown && !isGuest
@@ -112,31 +110,19 @@ export function SceneStatusBar({
   // La recherche en cours est celle qui la refait.
   const searching = useSceneSearchStore((s) => Boolean(dialogueId && s.runs[dialogueId]))
 
+  const contextOpen = useDrawerStore((s) => s.open?.kind === 'context')
   const openPopover = useSceneStatusPopoverStore((s) => s.open)
-  const setOpenPopover = useCallback((which: SceneStatusPopover | null) => {
-    if (which === null) useSceneStatusPopoverStore.getState().close()
-    else useSceneStatusPopoverStore.getState().show(which)
-  }, [])
   // La barre démontée (sortie de la scène), aucun popover ne doit rester « ouvert ».
   useEffect(() => () => useSceneStatusPopoverStore.getState().close(), [])
-  const toggle = useCallback(
-    (which: SceneStatusPopover) => {
-      if (contextOpen) onToggleContext?.()
-      useSceneLotStore.getState().closeDrawer()
-      useSceneStatusPopoverStore.getState().toggle(which)
-    },
-    [contextOpen, onToggleContext],
-  )
+  const toggle = useCallback((which: SceneStatusPopover) => {
+    useDrawerStore.getState().closeDrawer()
+    useSceneStatusPopoverStore.getState().toggle(which)
+  }, [])
+  const close = useCallback(() => useSceneStatusPopoverStore.getState().close(), [])
   const toggleContext = useCallback(() => {
-    setOpenPopover(null)
-    useSceneLotStore.getState().closeDrawer()
-    onToggleContext?.()
-  }, [onToggleContext, setOpenPopover])
-  const beforeLotToggle = useCallback(() => {
-    setOpenPopover(null)
-    if (contextOpen) onToggleContext?.()
-  }, [contextOpen, onToggleContext, setOpenPopover])
-  const close = useCallback(() => setOpenPopover(null), [setOpenPopover])
+    close()
+    useDrawerStore.getState().toggleDrawer({ kind: 'context' })
+  }, [close])
   const toggleHealth = useCallback(() => toggle('health'), [toggle])
   const toggleModel = useCallback(() => toggle('model'), [toggle])
   const toggleShortcuts = useCallback(() => toggle('shortcuts'), [toggle])
@@ -172,17 +158,8 @@ export function SceneStatusBar({
       ) : shown && compact && view === 'graphe' ? (
         <>
           {/* ↶ ↷ écrivent encore depuis cette vue : l'état d'enregistrement et le lot restent. */}
-          {writer && (
-            <GraphSaveStatusIndicator
-              activeDialogueFilename={filename}
-              lastSaveError={lastSaveError}
-              isGraphSaving={isSaving}
-              hasUnsavedChanges={hasUnsavedChanges}
-              lastSavedAt={lastSavedAt}
-              syncStatus={syncStatus}
-            />
-          )}
-          {full && <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={beforeLotToggle} />}
+          {writer && <GraphSaveStatusIndicator activeDialogueFilename={filename} />}
+          {full && <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />}
           <span data-testid="scene-graph-phone-notice" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {GRAPH_PHONE_STATUS_LABEL}
           </span>
@@ -214,16 +191,7 @@ export function SceneStatusBar({
               LECTURE SEULE
             </span>
           )}
-          {writer && (
-            <GraphSaveStatusIndicator
-              activeDialogueFilename={filename}
-              lastSaveError={lastSaveError}
-              isGraphSaving={isSaving}
-              hasUnsavedChanges={hasUnsavedChanges}
-              lastSavedAt={lastSavedAt}
-              syncStatus={syncStatus}
-            />
-          )}
+          {writer && <GraphSaveStatusIndicator activeDialogueFilename={filename} />}
           {focusActive && shown && <span data-testid="scene-focus-status">{FOCUS_STATUS_LABEL}</span>}
           {writer && full && (
             <SceneHealthPopover
@@ -234,7 +202,7 @@ export function SceneStatusBar({
               view={view}
             />
           )}
-          {!full ? null : shown && !compact && writer && onToggleContext ? (
+          {!full ? null : shown && !compact && writer && contextDrawerAllowed ? (
             <button
               ref={contextButtonRef}
               type="button"
@@ -279,7 +247,7 @@ export function SceneStatusBar({
             />
           )}
           {shown && full && (
-            <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={beforeLotToggle} />
+            <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />
           )}
           {full && !compact && ambianceStatus && (
             <span data-testid="scene-ambiance-status" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -295,7 +263,7 @@ export function SceneStatusBar({
           {shown && full && !compact && view === 'jouer' && (
             <span data-testid="scene-play-count">{`PARTIE · ${playCountLabel(countPlayedChoices(game.steps))}`}</span>
           )}
-          {shown && !compact && <span data-testid="scene-word-count">{formatSceneReading(words)}</span>}
+          {shown && !compact && <SceneReading />}
           {!shown && homeShown && <span data-testid="scene-home-shown">{homeShown}</span>}
           {/* L'aide se lit aussi en invité ou en lecture seule (story 20.14). */}
           {shown && (

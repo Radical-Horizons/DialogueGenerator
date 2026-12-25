@@ -2,7 +2,7 @@
  * Filtres (session) et tri (gardé sur ce poste) de l'Accueil, story 20.26 lot B.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EMPTY_SCENE_HOME_FILTERS } from '../components/scene/shell/sceneHomeFilters'
+import { EMPTY_SCENE_HOME_FILTERS } from '../utils/sceneHomeFilters'
 import {
   SCENE_HOME_SORT_STORAGE_KEY,
   SCENE_HOME_VIEW_STORAGE_KEY,

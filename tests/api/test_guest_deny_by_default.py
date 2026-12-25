@@ -19,14 +19,13 @@ from api.config.security_config import get_security_config
 from api.main import app
 from api.utils.route_table import api_routes
 
-#: Seules routes publiques : session, santé, et une route de diagnostic qui répond 404 en production.
+#: Seules routes publiques : session et santé.
 ROUTES_SANS_JETON: frozenset[str] = frozenset(
     {
         "/api/v1/auth/guest",
         "/api/v1/auth/login",
         "/api/v1/auth/logout",
         "/api/v1/healthcheck",
-        "/debug/prompt-engine",
         "/health",
     }
 )

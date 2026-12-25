@@ -205,25 +205,6 @@ export function truncateChoiceLabel(
 }
 
 /**
- * ID canonique pour un edge choix → cible (DialogueNode → node ou END).
- * Aligné sur le backend.
- */
-export function choiceEdgeId(
-  sourceId: string,
-  choiceIndex: number,
-  targetId: string
-): string {
-  return `${sourceId}-choice${choiceIndex}->${targetId}`
-}
-
-/**
- * ID canonique pour un edge choix → TestNode.
- */
-export function choiceToTestEdgeId(sourceId: string, choiceIndex: number): string {
-  return `${sourceId}-choice-${choiceIndex}-to-test`
-}
-
-/**
  * ID stable ADR-008 pour un edge de choix (DialogueNode → cible).
  * Important: n'inclut PAS la cible, afin que retargeter un choix conserve le même edgeId.
  *
@@ -241,7 +222,7 @@ export interface BuildChoiceEdgeParams {
   choiceText?: string
   /** ADR-008 : identité stable ; si fourni, sourceHandle = choice:choiceId et edge id stable. */
   choiceId?: string
-  /** Si absent, déduit de choiceId ou choiceEdgeId(sourceId, choiceIndex, targetId). */
+  /** Si absent, déduit de `choiceId`, sinon du rang de la réponse (`stableChoiceEdgeId`). */
   edgeId?: string
 }
 

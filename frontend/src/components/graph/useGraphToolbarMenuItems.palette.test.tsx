@@ -4,20 +4,16 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, renderHook, screen } from '@testing-library/react'
-import type { Node } from 'reactflow'
 import { useAuthStore } from '../../store/authStore'
 import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useUiLayoutStore } from '../../store/uiLayoutStore'
-import { GENERAL_SHORTCUTS } from '../shared/generalShortcuts'
+import { GENERAL_SHORTCUTS } from '../../utils/generalShortcuts'
 import {
   GRAPH_ACTIONS_PALETTE_SOURCE,
   useGraphToolbarMenuItems,
   type GraphToolbarMenuItemsParams,
 } from './useGraphToolbarMenuItems'
-
-const node: Node = { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { line: 'Salut' } }
 
 function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphToolbarMenuItemsParams {
   const setter = () => vi.fn()
@@ -27,10 +23,8 @@ function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphTool
     canvasHidden: false,
     revealCanvas: vi.fn(),
     onOpenPlayView: vi.fn(),
-    nodes: [node],
+    hasNodes: true,
     selectedNodeId: 'START',
-    createEmptyNode: vi.fn(() => ({ ...node, id: 'node-new' })),
-    addNode: vi.fn(),
     reactFlowInstance: {} as GraphToolbarMenuItemsParams['reactFlowInstance'],
     setShowActionsDropdown: setter(),
     setShowJumpToNodeModal: setter(),
@@ -137,19 +131,18 @@ describe('useGraphToolbarMenuItems — palette', () => {
   })
 
   it('« Nouveau nœud » : la carte seule sélectionnée, sa réplique demandée à la carte (story 18.9)', () => {
-    useUiLayoutStore.setState({ textCards: true })
     useGraphViewStore.getState().clearNodeEditRequest()
+    useGraphStore.getState().resetGraph()
     try {
-      const p = params()
-      renderHook(() => useGraphToolbarMenuItems(p))
+      renderHook(() => useGraphToolbarMenuItems(params({ reactFlowInstance: null })))
       published().find((c) => c.id === 'graph.new-node')?.run()
-      expect(p.addNode).toHaveBeenCalledTimes(1)
-      expect(useGraphStore.getState().selectedNodeIds).toEqual(['node-new'])
-      expect(useGraphViewStore.getState().nodeEditRequest).toBe('node-new')
+      const { nodes, selectedNodeIds } = useGraphStore.getState()
+      expect(nodes).toHaveLength(1)
+      expect(selectedNodeIds).toEqual([nodes[0].id])
+      expect(useGraphViewStore.getState().nodeEditRequest).toBe(nodes[0].id)
     } finally {
-      useUiLayoutStore.setState({ textCards: false })
       useGraphViewStore.getState().clearNodeEditRequest()
-      useGraphStore.getState().clearSelection()
+      useGraphStore.getState().resetGraph()
     }
   })
 

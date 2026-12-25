@@ -26,7 +26,7 @@ function propose(conflict: boolean, documentId = 'scene-a') {
   const discardJournalRecovery = vi.fn()
   useGraphStore.setState({
     documentId: 'scene-a',
-    journalRecovery: { documentId, entry, conflict, serverRevision: conflict ? 5 : 3 },
+    journalRecovery: { documentId, entry, conflict },
     resumeJournal,
     discardJournalRecovery,
   })

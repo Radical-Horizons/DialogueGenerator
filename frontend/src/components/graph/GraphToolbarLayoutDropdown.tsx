@@ -89,7 +89,7 @@ export function GraphToolbarLayoutDropdown({
               aria-selected={layoutSpacingMode === value}
               onClick={() => {
                 setLayoutSpacingMode(value)
-                void handleAutoLayout(layoutDirection)
+                handleAutoLayout(layoutDirection)
               }}
               style={{
                 display: 'block',
@@ -129,7 +129,7 @@ export function GraphToolbarLayoutDropdown({
               aria-selected={layoutDirection === value}
               onClick={() => {
                 setShowAutoLayoutDropdown(false)
-                void handleAutoLayout(value)
+                handleAutoLayout(value)
               }}
               style={{
                 display: 'block',

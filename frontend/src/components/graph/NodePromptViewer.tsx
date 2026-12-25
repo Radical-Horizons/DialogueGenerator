@@ -16,7 +16,7 @@ function OpenPromptViewer({ nodeId }: { nodeId: string }) {
   const prompt = useNodePrompt(nodeId)
   // Ouverte depuis le menu d'une carte, elle n'a plus d'ouvreur : le menu s'est refermé.
   useEffect(() => () => queueMicrotask(focusSceneFallback), [])
-  return <PromptViewerModal isOpen {...prompt} onClose={close} />
+  return <PromptViewerModal {...prompt} onClose={close} />
 }
 
 export function NodePromptViewer() {

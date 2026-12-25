@@ -12,6 +12,7 @@ import type { UiHelpScreen } from '../../../api/aiConversations'
 import * as unityDialoguesAPI from '../../../api/unityDialogues'
 import * as gddFichesAPI from '../../../api/gddFiches'
 import { useAskStore } from '../../../store/askStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
@@ -54,15 +55,14 @@ describe('Palette — DEMANDER (story 20.22)', () => {
     vi.mocked(aiConversationsAPI.previewAIConversation).mockReturnValue(new Promise(() => {}))
     useGraphStore.getState().resetGraph()
     useCommandPaletteStore.setState({ isOpen: false, commandSources: {} })
-    useAskStore.getState().close()
-    useAskStore.setState({ drawerAllowed: true })
+    useDrawerStore.getState().setAllowed('ask', true)
     useAuthStore.setState({ isAuthenticated: true, user: { id: 'u', username: 'marc', role: 'writer' } } as never)
   })
 
   afterEach(() => {
     vi.clearAllMocks()
     act(() => useCommandPaletteStore.getState().close())
-    useAskStore.getState().close()
+    useDrawerStore.getState().closeDrawer()
   })
 
   it('board : DEMANDER en tête, deux rangées, la première sélectionnée, pied « ↵ DEMANDER »', () => {
@@ -92,7 +92,8 @@ describe('Palette — DEMANDER (story 20.22)', () => {
     fireEvent.keyDown(input(), { key: 'Enter' })
 
     expect(useCommandPaletteStore.getState().isOpen).toBe(false)
-    expect(useAskStore.getState()).toMatchObject({ isOpen: true, mode: 'gdd', draft: QUESTION, screen: 'scene.script' })
+    expect(useDrawerStore.getState().open).toEqual({ kind: 'ask' })
+    expect(useAskStore.getState()).toMatchObject({ mode: 'gdd', draft: QUESTION, screen: 'scene.script' })
     expect(aiConversationsAPI.createAIConversation).not.toHaveBeenCalled()
     expect(aiConversationsAPI.postAIConversationMessage).not.toHaveBeenCalled()
   })
@@ -103,7 +104,8 @@ describe('Palette — DEMANDER (story 20.22)', () => {
     fireEvent.keyDown(input(), { key: 'ArrowDown' })
     expect(screen.getByText(/NAVIGUER/)).toHaveTextContent('↵ DEMANDER')
     fireEvent.keyDown(input(), { key: 'Enter' })
-    expect(useAskStore.getState()).toMatchObject({ isOpen: true, mode: 'ui', screen: 'fiches' })
+    expect(useAskStore.getState()).toMatchObject({ mode: 'ui', screen: 'fiches' })
+    expect(useDrawerStore.getState().open).toEqual({ kind: 'ask' })
   })
 
   it('rangée ordinaire sélectionnée : pied « ↵ OUVRIR » et compte des résultats', () => {
@@ -123,7 +125,7 @@ describe('Palette — DEMANDER (story 20.22)', () => {
     expect(groupLabels()).not.toContain('DEMANDER')
     type('a')
     expect(groupLabels()).not.toContain('DEMANDER')
-    act(() => useAskStore.setState({ drawerAllowed: false }))
+    act(() => useDrawerStore.getState().setAllowed('ask', false))
     type(QUESTION)
     expect(groupLabels()).not.toContain('DEMANDER')
   })
@@ -135,7 +137,7 @@ describe('Palette — DEMANDER (story 20.22)', () => {
     expect(groupLabels()).not.toContain('DEMANDER')
     fireEvent.keyDown(input(), { key: 'Enter' })
     expect(COMMANDS[0]!.run).toHaveBeenCalledTimes(1)
-    expect(useAskStore.getState().isOpen).toBe(false)
+    expect(useDrawerStore.getState().open).toBeNull()
   })
 
   it('modèle pur : DEMANDER hors des comptes de résultats', () => {

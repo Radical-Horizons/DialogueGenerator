@@ -43,7 +43,7 @@ export const GUEST_UNSAVED_EXPORT_MESSAGE =
  * `save-and-write` refuse un document existant (409 `canonical_revision_required`,
  * ADR-008) : on persiste par le chemin de l'autosave (PUT /documents/{id}, révision
  * optimiste), puis on sert le rendu serveur du document sauvegardé, normalisé comme
- * l'export par lot (`exportToUnity` ne normalise rien : choix testés sans
+ * l'export par lot (`graphToDocument` ne normalise rien : choix testés sans
  * `targetNode`, flags bruts — golden 20.1). Un invité reçoit le même rendu, du
  * document tel qu'il est enregistré.
  *

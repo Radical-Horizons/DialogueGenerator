@@ -4,11 +4,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import type { Node } from 'reactflow'
 import * as graphAPI from '../../../api/graph'
 import * as contextAPI from '../../../api/context'
 import { useAuthStore } from '../../../store/authStore'
+import { useDrawerHost } from '../../../hooks/useDrawerHost'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useContextConfigStore } from '../../../store/contextConfigStore'
 import { useSceneCatalogStore } from '../../../store/sceneCatalogStore'
 import { useGraphStore } from '../../../store/graphStore'
@@ -41,13 +43,11 @@ const MODELS = [
     api_identifier: 'gpt-6.2-sol',
     display_name: 'GPT-6.2 Sol',
     client_type: 'openai' as const,
-    parameters: { default_temperature: 0.7, max_tokens: 4096 },
   },
   {
     api_identifier: 'mistral-large-latest',
     display_name: 'Mistral Large',
     client_type: 'mistral' as const,
-    parameters: { default_temperature: 0.7, max_tokens: 4096 },
   },
 ]
 
@@ -125,7 +125,7 @@ function setWriter() {
 
 /** Barre, enveloppe et tiroir câblés comme dans `SceneShell`. */
 function Harness() {
-  const [open, setOpen] = useState(false)
+  const open = useDrawerHost('context', true)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const envelopeRef = useRef<HTMLDivElement>(null)
   return (
@@ -133,14 +133,13 @@ function Harness() {
       <div ref={envelopeRef} data-testid="envelope">
         <SceneStatusBar
           hasScene
-          contextOpen={open}
-          onToggleContext={() => setOpen((value) => !value)}
+          contextDrawerAllowed
           contextButtonRef={buttonRef}
         />
       </div>
       {open && (
         <SceneContextDrawer
-          onClose={() => setOpen(false)}
+          onClose={() => useDrawerStore.getState().closeDrawer('context')}
           returnFocusRef={buttonRef}
           inertRootRef={envelopeRef}
         />
@@ -173,7 +172,6 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({
       model: 'gpt-6.2-sol',
-      provider: 'openai',
       availableModels: MODELS,
       reasoningEffort: 'default',
     })
@@ -311,7 +309,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
   })
 
   it('modèle sans raisonnement (Mistral) : pas de sélecteur, rien envoyé', async () => {
-    useLLMStore.setState({ model: 'mistral-large-latest', provider: 'mistral', reasoningEffort: 'high' })
+    useLLMStore.setState({ model: 'mistral-large-latest', reasoningEffort: 'high' })
     render(<Harness />)
     const drawer = await openDrawer()
     await waitFor(() => expect(graphAPI.previewPrompt).toHaveBeenCalled())

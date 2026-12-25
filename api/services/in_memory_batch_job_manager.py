@@ -53,9 +53,6 @@ def _last_finished_at(job: dict[str, Any]) -> Optional[str]:
     return max(times) if times else None
 
 
-RESUMABLE_STATUSES = ("interrupted", "cancelled", "error")
-
-
 def batch_jobs_dir() -> Path:
     """Dossier des états de jobs batch persistés (redirigé par les tests)."""
     return _BATCH_JOBS_DIR

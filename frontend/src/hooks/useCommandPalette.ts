@@ -17,7 +17,6 @@ export interface UseCommandPaletteReturn {
   isOpen: boolean
   open: () => void
   close: () => void
-  toggle: () => void
 }
 
 export function useCommandPalette(): UseCommandPaletteReturn {

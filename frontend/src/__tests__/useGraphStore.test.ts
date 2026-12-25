@@ -6,14 +6,7 @@ import { useGraphStore } from '../store/graphStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 import type { Node } from 'reactflow'
 import * as graphAPI from '../api/graph'
-import * as documentsAPI from '../api/documents'
-import {
-  childNodeTopLeftX,
-  childNodeTopLeftY,
-  GRAPH_DIALOGUE_NODE_WIDTH,
-  GRAPH_SIBLING_COLUMN_STEP,
-} from '../utils/graphNodeLayout'
-import { getLayoutNodeHeight } from '../utils/dagreLayout'
+import { estimateTextCardHeight, TEXT_CARD_WIDTH } from '../utils/textCardLayout'
 import * as graphDevLog from '../utils/graphDevLog'
 
 // Mock graphAPI
@@ -22,7 +15,6 @@ vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 vi.mock('../api/documents', () => ({
@@ -314,56 +306,6 @@ describe('useGraphStore - Pending save state', () => {
       expect(useGraphStore.getState().edges).toHaveLength(0)
       expect(devSpy).toHaveBeenCalled()
       devSpy.mockRestore()
-    })
-
-    it('updateChoiceEdgeLabel uses current node choices from transaction state (M5)', () => {
-      const { addNode, connectNodes, updateNode, updateChoiceEdgeLabel } = useGraphStore.getState()
-      const node1: Node = {
-        id: 'n1',
-        type: 'dialogueNode',
-        position: { x: 0, y: 0 },
-        data: {
-          id: 'n1',
-          choices: [{ text: 'V1', choiceId: 'c1' }],
-        },
-      }
-      const node2: Node = { id: 'n2', type: 'dialogueNode', position: { x: 100, y: 0 }, data: {} }
-      addNode(node1)
-      addNode(node2)
-      connectNodes('n1', 'n2', 0, 'choice')
-      const edge = useGraphStore.getState().edges[0]
-      updateNode('n1', {
-        data: {
-          id: 'n1',
-          choices: [{ text: 'V2', choiceId: 'c1', targetNode: 'n2' }],
-        },
-      })
-      updateChoiceEdgeLabel(edge.id, 'Libellé final')
-      const src = useGraphStore.getState().nodes.find((n) => n.id === 'n1')
-      expect((src?.data?.choices as { text?: string }[])?.[0]?.text).toBe('Libellé final')
-      expect(useGraphStore.getState().edges[0].label).toBe('Libellé final')
-    })
-
-    it('updateChoiceEdgeLabel updates choice text, edge label, and marks dirty (Story 2.5 AC #4)', () => {
-      const { addNode, connectNodes, updateChoiceEdgeLabel } = useGraphStore.getState()
-      const node1: Node = {
-        id: 'n1',
-        type: 'dialogueNode',
-        position: { x: 0, y: 0 },
-        data: { choices: [{ text: 'Accepter', choiceId: 'c1' }] },
-      }
-      const node2: Node = { id: 'n2', type: 'dialogueNode', position: { x: 100, y: 0 }, data: {} }
-      addNode(node1)
-      addNode(node2)
-      connectNodes('n1', 'n2', 0, 'choice')
-      const edge = useGraphStore.getState().edges[0]
-      expect(edge.label).toBe('Accepter')
-      updateChoiceEdgeLabel(edge.id, 'Refuser')
-      const state = useGraphStore.getState()
-      const src = state.nodes.find((n) => n.id === 'n1')
-      expect((src?.data?.choices as { text?: string }[])?.[0]?.text).toBe('Refuser')
-      expect(state.edges[0].label).toBe('Refuser')
-      expect(state.hasUnsavedChanges).toBe(true)
     })
 
     it('creating connection that forms cycle: validateGraph returns cycle_detected warning, edge remains (Story 2.5 AC #5)', async () => {
@@ -724,175 +666,7 @@ describe('useGraphStore - Pending save state', () => {
       expect(updatedParent?.data?.choices?.[0]?.targetNode).toBe('generated-1')
     })
 
-    it('should position nodes in cascade for batch generation', async () => {
-      const { addNode, generateFromNode } = useGraphStore.getState()
-      
-      const parentNode: Node = {
-        id: 'parent-4',
-        type: 'dialogueNode',
-        position: { x: 100, y: 100 },
-        data: {
-          speaker: 'PNJ',
-          line: 'Test',
-          choices: [
-            { text: 'Choix 1', targetNode: null },
-            { text: 'Choix 2', targetNode: null },
-          ],
-        },
-      }
-      addNode(parentNode)
-      
-      const graphAPI = await import('../api/graph')
-      const mockGenerateNode = vi.mocked(graphAPI.generateNode)
-      mockGenerateNode.mockResolvedValueOnce({
-        node: {
-          id: 'generated-1',
-          type: 'dialogueNode',
-          speaker: 'PNJ',
-          line: 'Réponse',
-        },
-        suggested_connections: [
-          {
-            from: 'parent-4',
-            to: 'generated-1',
-            via_choice_index: 0,
-            connection_type: 'choice',
-          },
-        ],
-        parent_node_id: 'parent-4',
-      })
-      
-      await generateFromNode('parent-4', 'Instructions', {
-        generate_all_choices: true,
-      })
-      
-      // Vérifier positionnement : en dessous du parent, centré (un seul nœud)
-      const state = useGraphStore.getState()
-      const generatedNode = state.nodes.find((n) => n.id === 'generated-1')
-      expect(generatedNode?.position.x).toBe(100) // parent.x + 0 (centré)
-      expect(generatedNode!.position.y).toBeGreaterThanOrEqual(380)
-    })
-
-    it('should space multiple generated siblings by GRAPH_SIBLING_COLUMN_STEP', async () => {
-      const { addNode, generateFromNode } = useGraphStore.getState()
-
-      const parentNode: Node = {
-        id: 'parent-5',
-        type: 'dialogueNode',
-        position: { x: 100, y: 100 },
-        data: {
-          speaker: 'PNJ',
-          line: 'Test',
-          choices: [
-            { text: 'Choix 1', targetNode: null },
-            { text: 'Choix 2', targetNode: null },
-          ],
-        },
-      }
-      addNode(parentNode)
-
-      const graphAPI = await import('../api/graph')
-      const mockGenerateNode = vi.mocked(graphAPI.generateNode)
-      mockGenerateNode.mockResolvedValueOnce({
-        nodes: [
-          { id: 'gen-a', type: 'dialogueNode', speaker: 'PNJ', line: 'A' },
-          { id: 'gen-b', type: 'dialogueNode', speaker: 'PNJ', line: 'B' },
-        ],
-        suggested_connections: [
-          {
-            from: 'parent-5',
-            to: 'gen-a',
-            via_choice_index: 0,
-            connection_type: 'choice',
-          },
-          {
-            from: 'parent-5',
-            to: 'gen-b',
-            via_choice_index: 1,
-            connection_type: 'choice',
-          },
-        ],
-        parent_node_id: 'parent-5',
-      })
-
-      await generateFromNode('parent-5', 'Instructions', {
-        generate_all_choices: true,
-      })
-
-      const state = useGraphStore.getState()
-      const a = state.nodes.find((n) => n.id === 'gen-a')
-      const b = state.nodes.find((n) => n.id === 'gen-b')
-      expect(a).toBeDefined()
-      expect(b).toBeDefined()
-      expect(b!.position.x - a!.position.x).toBeGreaterThanOrEqual(
-        GRAPH_SIBLING_COLUMN_STEP
-      )
-      expect(a!.position.y).toBeGreaterThanOrEqual(380)
-      expect(b!.position.y).toBeGreaterThanOrEqual(380)
-    })
-
-    it('should apply non-rigid sibling rows when generating three choices from the same parent', async () => {
-      const { addNode, generateFromNode } = useGraphStore.getState()
-
-      const parentNode: Node = {
-        id: 'parent-fan',
-        type: 'dialogueNode',
-        position: { x: 120, y: 120 },
-        data: {
-          speaker: 'PNJ',
-          line: 'Test',
-          choices: [
-            { text: 'Choix 1', targetNode: null },
-            { text: 'Choix 2', targetNode: null },
-            { text: 'Choix 3', targetNode: null },
-          ],
-        },
-      }
-      addNode(parentNode)
-
-      const graphAPI = await import('../api/graph')
-      const mockGenerateNode = vi.mocked(graphAPI.generateNode)
-      mockGenerateNode.mockResolvedValueOnce({
-        nodes: [
-          { id: 'fan-a', type: 'dialogueNode', speaker: 'PNJ', line: 'A' },
-          { id: 'fan-b', type: 'dialogueNode', speaker: 'PNJ', line: 'B' },
-          { id: 'fan-c', type: 'dialogueNode', speaker: 'PNJ', line: 'C' },
-        ],
-        suggested_connections: [
-          {
-            from: 'parent-fan',
-            to: 'fan-a',
-            via_choice_index: 0,
-            connection_type: 'choice',
-          },
-          {
-            from: 'parent-fan',
-            to: 'fan-b',
-            via_choice_index: 1,
-            connection_type: 'choice',
-          },
-          {
-            from: 'parent-fan',
-            to: 'fan-c',
-            via_choice_index: 2,
-            connection_type: 'choice',
-          },
-        ],
-        parent_node_id: 'parent-fan',
-      })
-
-      await generateFromNode('parent-fan', 'Instructions', {
-        generate_all_choices: true,
-      })
-
-      const state = useGraphStore.getState()
-      const yValues = ['fan-a', 'fan-b', 'fan-c'].map(
-        (id) => state.nodes.find((n) => n.id === id)!.position.y
-      )
-      expect(new Set(yValues).size).toBeGreaterThan(1)
-    })
-
-    it('should relayout a branched parent to avoid sibling overlap after multiple generations', async () => {
+    it('deux suites générées l’une après l’autre : parent en place, frères sans chevauchement', async () => {
       const { addNode, generateFromNode } = useGraphStore.getState()
 
       const parentNode: Node = {
@@ -963,126 +737,11 @@ describe('useGraphStore - Pending save state', () => {
       expect(parent?.position).toEqual(parentNode.position)
       expect(left).toBeDefined()
       expect(right).toBeDefined()
-      expect(Math.abs((right!.position.x ?? 0) - (left!.position.x ?? 0))).toBeGreaterThanOrEqual(380)
-      expect(left!.position.y).toBeGreaterThan(parentNode.position.y)
-      expect(right!.position.y).toBeGreaterThan(parentNode.position.y)
+      expect(left!.position.x).toBeGreaterThan(parentNode.position.x + TEXT_CARD_WIDTH)
+      expect(right!.position.y).toBeGreaterThanOrEqual(left!.position.y + estimateTextCardHeight(left!))
     })
 
-    it('should place a choice-specific generated node in the target branch column', async () => {
-      const { addNode, generateFromNode } = useGraphStore.getState()
-
-      const parentNode: Node = {
-        id: 'parent-branch',
-        type: 'dialogueNode',
-        position: { x: 100, y: 100 },
-        data: {
-          speaker: 'PNJ',
-          line: 'Test',
-          choices: [
-            { text: 'Choix 1', targetNode: null },
-            { text: 'Choix 2', targetNode: null },
-            { text: 'Choix 3', targetNode: null },
-          ],
-        },
-      }
-      addNode(parentNode)
-
-      const graphAPI = await import('../api/graph')
-      const mockGenerateNode = vi.mocked(graphAPI.generateNode)
-      mockGenerateNode.mockResolvedValueOnce({
-        node: {
-          id: 'generated-branch',
-          type: 'dialogueNode',
-          speaker: 'PNJ',
-          line: 'Réponse ciblée',
-        },
-        suggested_connections: [
-          {
-            from: 'parent-branch',
-            to: 'generated-branch',
-            via_choice_index: 1,
-            connection_type: 'choice',
-          },
-        ],
-        parent_node_id: 'parent-branch',
-      })
-
-      await generateFromNode('parent-branch', 'Instructions', {
-        target_choice_index: 1,
-      })
-
-      const state = useGraphStore.getState()
-      const generatedNode = state.nodes.find((n) => n.id === 'generated-branch')
-      expect(generatedNode).toBeDefined()
-      expect(generatedNode!.position.x).toBe(
-        childNodeTopLeftX({
-          parentX: parentNode.position.x,
-          parentWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-          childWidth: GRAPH_DIALOGUE_NODE_WIDTH,
-          siblingIndex: 1,
-          siblingCount: 3,
-        })
-      )
-      expect(generatedNode!.position.y).toBe(
-        childNodeTopLeftY({
-          parentY: parentNode.position.y,
-          parentHeight: getLayoutNodeHeight(parentNode),
-        })
-      )
-      const updatedParent = state.nodes.find((n) => n.id === 'parent-branch')
-      expect(updatedParent?.data?.choices?.[1]?.targetNode).toBe('generated-branch')
-    })
-
-    it('should place a single generated child below a tall parent without overlap', async () => {
-      const { addNode, generateFromNode } = useGraphStore.getState()
-
-      const parentNode = {
-        id: 'parent-tall',
-        type: 'dialogueNode',
-        position: { x: 100, y: 100 },
-        measured: { width: GRAPH_DIALOGUE_NODE_WIDTH, height: 420 },
-        width: GRAPH_DIALOGUE_NODE_WIDTH,
-        height: 420,
-        data: {
-          speaker: 'PNJ',
-          title: 'Parent très long',
-          line: 'Texte long '.repeat(20),
-          status: 'pending',
-          choices: [{ text: 'Choix 1', choiceId: 'choice-tall', targetNode: null }],
-        },
-      } as Node & { measured: { width: number; height: number } }
-      addNode(parentNode)
-
-      const graphAPI = await import('../api/graph')
-      const mockGenerateNode = vi.mocked(graphAPI.generateNode)
-      mockGenerateNode.mockResolvedValueOnce({
-        node: {
-          id: 'generated-tall-child',
-          type: 'dialogueNode',
-          speaker: 'PNJ',
-          line: 'Réponse',
-        },
-        suggested_connections: [],
-        parent_node_id: 'parent-tall',
-      })
-
-      await generateFromNode('parent-tall', 'Instructions', {
-        target_choice_index: 0,
-      })
-
-      const state = useGraphStore.getState()
-      const generatedNode = state.nodes.find((n) => n.id === 'generated-tall-child')
-      expect(generatedNode).toBeDefined()
-      expect(generatedNode!.position.y).toBe(
-        childNodeTopLeftY({
-          parentY: parentNode.position.y,
-          parentHeight: getLayoutNodeHeight(parentNode),
-        })
-      )
-      expect(generatedNode!.position.y).toBeGreaterThan(parentNode.position.y + parentNode.height!)
-    })
-
-    it('should set parent choice test*Node fields when generating from TestNode (4 results)', async () => {
+    it('should set parent choice test*Node fields when generating the 4 outcomes of a tested choice', async () => {
       const { addNode, generateFromNode } = useGraphStore.getState()
       const startNode: Node = {
         id: 'START',
@@ -1118,9 +777,9 @@ describe('useGraphStore - Pending save state', () => {
           { from: 'test-node-START-choice-0', to: 'NODE_S', connection_type: 'test-success' },
           { from: 'test-node-START-choice-0', to: 'NODE_CS', connection_type: 'test-critical-success' },
         ],
-        parent_node_id: 'test-node-START-choice-0',
+        parent_node_id: 'START',
       })
-      await generateFromNode('test-node-START-choice-0', 'Instructions', {})
+      await generateFromNode('START', 'Instructions', { target_choice_index: 0 })
       const state = useGraphStore.getState()
       const start = state.nodes.find((n) => n.id === 'START')
       const choice0 = (start?.data?.choices as Array<{ testCriticalFailureNode?: string; testFailureNode?: string; testSuccessNode?: string; testCriticalSuccessNode?: string }>)?.[0]
@@ -1203,45 +862,6 @@ describe('useGraphStore - Pending save state', () => {
 
       const generated = useGraphStore.getState().nodes.find((n) => n.id === 'generated-with-dn')
       expect(generated?.data?.displayName).toBe('Accueil tavernier')
-    })
-  })
-
-  describe('saveDialogue FR37 post-validation', () => {
-    it('appelle validateGraph après sauvegarde réussie', async () => {
-      vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 2 })
-      vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 2 })
-      vi.mocked(graphAPI.validateGraph).mockResolvedValue({
-        valid: true,
-        errors: [],
-        warnings: [],
-      })
-      useGraphStore.setState({
-        document: {
-          schemaVersion: '1.1.0',
-          nodes: [{ id: 'START', speaker: 'PNJ', line: 'hi', choices: [] }],
-        },
-        documentId: 'doc',
-        dialogueMetadata: {
-          title: 't',
-          filename: 'doc.json',
-          node_count: 1,
-          edge_count: 0,
-        },
-        nodes: [
-          {
-            id: 'START',
-            type: 'dialogueNode',
-            position: { x: 0, y: 0 },
-            data: { id: 'START', displayName: 'S', line: 'hi' },
-          },
-        ],
-        edges: [],
-        clientSeq: 1,
-        isSaving: false,
-      })
-      await useGraphStore.getState().saveDialogue()
-      expect(documentsAPI.putDocument).toHaveBeenCalled()
-      expect(graphAPI.validateGraph).toHaveBeenCalled()
     })
   })
 })

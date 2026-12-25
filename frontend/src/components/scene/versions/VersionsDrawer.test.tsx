@@ -9,10 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useAuthStore } from '../../../store/authStore'
 import { useDiscussionStore } from '../../../store/discussionStore'
+import { useDrawerStore } from '../../../store/drawerStore'
 import { useEditJournalStore } from '../../../store/editJournalStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { useVersionsDrawerStore } from '../../../store/versionsDrawerStore'
 import type { EditJournalEntry, JournalVersion } from '../../../types/editJournal'
 import { VersionsDrawer } from './VersionsDrawer'
 
@@ -55,7 +55,8 @@ function setup(entry: EditJournalEntry | undefined, options: { canEdit?: boolean
     entries: entry ? { START: entry } : {},
     canWrite: options.canEdit ?? true,
   })
-  useVersionsDrawerStore.setState({ nodeId: 'START', drawerAllowed: true })
+  useDrawerStore.getState().setAllowed('versions', true)
+  useDrawerStore.getState().openDrawer({ kind: 'versions', nodeId: 'START' })
   const onClose = vi.fn()
   render(
     <MemoryRouter>
@@ -195,7 +196,6 @@ describe('VersionsDrawer (story 20.17)', () => {
     expect(items[0]).toHaveTextContent('4 MESSAGES · OUVRIR LA DISCUSSION ›')
     fireEvent.click(items[1])
     expect(open).toHaveBeenCalledWith('START', 'writer', 'conv-1')
-    expect(useVersionsDrawerStore.getState().nodeId).toBeNull()
     open.mockRestore()
   })
 

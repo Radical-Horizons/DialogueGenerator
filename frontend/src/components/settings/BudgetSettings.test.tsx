@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { BudgetSettings, BUDGET_SAVE_DELAY_MS } from './BudgetSettings'
 import * as costsAPI from '../../api/costs'
-import type { SettingsSaveState } from './settingsModel'
+import type { SettingsSaveState } from '../../utils/settingsModel'
 
 vi.mock('../../api/costs', () => ({
   getBudget: vi.fn(),

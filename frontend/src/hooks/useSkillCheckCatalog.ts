@@ -8,20 +8,16 @@ export interface UseSkillCheckCatalogResult {
   attributes: SkillCheckCatalogEntry[]
   skills: SkillCheckCatalogEntry[]
   status: CatalogStatus
-  isLoading: boolean
-  error: string | null
 }
 
 const NONE: SkillCheckCatalogEntry[] = []
 
 /** Charge le catalogue caractéristiques/compétences (cache module). */
 export function useSkillCheckCatalog(enabled = true): UseSkillCheckCatalogResult {
-  const { status, data, error } = skillCheckCatalogResource.useCatalog(enabled)
+  const { status, data } = skillCheckCatalogResource.useCatalog(enabled)
   return {
     attributes: data?.attributes ?? NONE,
     skills: data?.skills ?? NONE,
     status,
-    isLoading: status === 'loading' || (enabled && status === 'idle'),
-    error,
   }
 }

@@ -18,10 +18,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type CSSPro
 import { useGraphStore } from '../../store/graphStore'
 import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
-import { useSceneSheet } from '../../hooks/useSceneSheet'
+import { selectContentNodes, useSceneSheet } from '../../hooks/useSceneSheet'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { useSceneAmbiance } from '../../hooks/useSceneAmbiance'
-import { useScenePhone } from './shell/useSceneBinderLayout'
+import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { gddImageKey } from '../../api/gddImages'
 import { useGddImage, useGddImageIndex } from '../../store/gddImageStore'
 import { GddPortrait } from '../shared/GddPortrait'
@@ -41,14 +41,15 @@ import {
   findSpeakerIssues,
   removeLinkedEntry,
   sceneRefFor,
-  speakerKey,
   type MentionCategory,
   type SceneLinkedEntry,
   type SceneSheet,
 } from '../../utils/sceneSheet'
+import { speakerKey } from '../../utils/sceneDramatis'
 import { PLAYABLE_CHARACTERS, isDialogueGraphNode, isForbiddenNpc } from '../../utils/sceneDramatis'
 import { entityInitials } from '../../utils/entityInitials'
 import { formatDialogueTitle } from '../../utils/formatDialogueTitle'
+import { derivedSelector } from '../../utils/reuseUnchanged'
 import { FuzzyPickerInput } from '../shared/FuzzyPickerInput'
 import {
   redesignAccent,
@@ -419,11 +420,10 @@ export function SceneSheetBar() {
 
 function SceneSheetPanel({ documentId }: { documentId: string }) {
   const { sheet, isDeduced } = useSceneSheet()
-  const nodes = useGraphStore((state) => state.nodes)
+  const isNewScene = useGraphStore((state) => !state.nodes.some(isDialogueGraphNode))
   const documentTitle = useGraphStore((state) => state.document?.title)
   const readOnly = useSceneReadOnly()
   // Sans réplique, la fiche est dépliée tant que l'auteur n'en décide pas autrement.
-  const isNewScene = !(nodes ?? []).some(isDialogueGraphNode)
   const [chosen, setChosen] = useState<boolean | null>(null)
   const expanded = chosen ?? isNewScene
 
@@ -433,7 +433,9 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
     void loadCatalog(gddRevision)
   }, [gddRevision, loadCatalog])
 
-  const issues = useMemo(() => findSpeakerIssues(nodes ?? [], sheet), [nodes, sheet])
+  const issues = useGraphStore(
+    useMemo(() => derivedSelector(selectContentNodes, (nodes) => findSpeakerIssues(nodes, sheet)), [sheet]),
+  )
   const issueCount = issues.spellings.length + (issues.emptyNodeIds.length > 0 ? 1 : 0)
 
   const title =

@@ -18,7 +18,8 @@ import { ContextDetail } from '../context/ContextDetail'
 import { extractTextFromGddValue, getGddEntitySummary } from '../../utils/gddSummary'
 import { entityInitials } from '../../utils/entityInitials'
 import type { GddCatalogEntry } from '../../utils/gddEntityNames'
-import { speakerKey, type MentionCategory } from '../../utils/sceneSheet'
+import { speakerKey } from '../../utils/sceneDramatis'
+import type { MentionCategory } from '../../utils/sceneSheet'
 import {
   redesignAccent,
   redesignBackdrop,

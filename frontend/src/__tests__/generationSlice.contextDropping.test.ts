@@ -7,11 +7,9 @@ import type { Node } from 'reactflow'
 
 vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
-  regenerateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   saveGraphAndWrite: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 describe('generationSlice — overlay anti-drop [6.5]', () => {
@@ -162,47 +160,6 @@ describe('generationSlice — overlay anti-drop [6.5]', () => {
         template_name: 'Confrontation',
       }),
       expect.any(Object),
-    )
-  })
-
-  it('injecte la clause aussi sur regenerateNode', async () => {
-    const parentNode: Node = {
-      id: 'parent-1',
-      type: 'dialogueNode',
-      position: { x: 0, y: 0 },
-      data: { id: 'parent-1', speaker: 'PNJ', line: 'Parent' },
-    }
-    const childNode: Node = {
-      id: 'child-1',
-      type: 'dialogueNode',
-      position: { x: 0, y: 120 },
-      data: { id: 'child-1', speaker: 'PNJ', line: 'Enfant' },
-    }
-    useGraphStore.getState().addNode(parentNode)
-    useGraphStore.getState().addNode(childNode)
-    useGraphStore.setState({
-      edges: [{ id: 'e1', source: 'parent-1', target: 'child-1' }],
-    })
-    useTemplateSessionStore.getState().setContextDroppingRulesOverlay(DEFAULT_CONTEXT_DROPPING_RULES)
-    vi.mocked(graphAPI.regenerateNode).mockResolvedValue({
-      node: { id: 'child-1', type: 'dialogueNode', speaker: 'PNJ', line: 'Régénéré' },
-      suggested_connections: [],
-    })
-    vi.mocked(graphAPI.detectContextDropping).mockResolvedValue({
-      summary: '0 cas',
-      case_count: 0,
-      cases: [],
-      rules_profile_effective: 'strict',
-      message: null,
-    })
-
-    await useGraphStore.getState().regenerateNode('child-1', 'Ton plus sombre')
-
-    expect(graphAPI.regenerateNode).toHaveBeenCalledWith(
-      'child-1',
-      expect.objectContaining({
-        new_instructions: withAntiDropClause('Ton plus sombre', DEFAULT_CONTEXT_DROPPING_RULES),
-      }),
     )
   })
 })

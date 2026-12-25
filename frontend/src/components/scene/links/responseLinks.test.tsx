@@ -15,7 +15,7 @@ import { documentToGraph } from '../../../utils/documentToGraph'
 import { normalizeTestBars } from '../../../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
 import { mechanicChipItems, type TextCardChoice } from '../../../utils/textCardLayout'
-import { toastManager } from '../../shared/Toast'
+import { toastManager } from '../../../store/toastStore'
 import { MechanicChips } from '../mechanics/MechanicChips'
 import { NextLinkButton } from './NextLinkButton'
 

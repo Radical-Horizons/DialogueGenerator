@@ -65,7 +65,7 @@ export function makeMockGraphToolbar(
     actionsDropdownBtnRef: { current: null },
     validationToolsDropdownRef: { current: null },
     reactFlowInstance: null,
-    handleAutoLayout: async () => {},
+    handleAutoLayout: () => {},
     handleOpenExportDialog: () => {},
     handleExportPNG: async () => {},
     handleExportSVG: async () => {},

@@ -31,7 +31,7 @@ import { useTemplatesNarrow } from './TemplatesNarrowContext'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverlay'
 import { getErrorMessage } from '../../types/errors'
-import { settingsSaveLabel, type SettingsSaveState } from '../settings/settingsModel'
+import { settingsSaveLabel, type SettingsSaveState } from '../../utils/settingsModel'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 
 export interface TemplateEditorModalProps {

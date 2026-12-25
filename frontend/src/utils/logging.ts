@@ -12,7 +12,6 @@ export interface LogContext {
 }
 
 export interface LogOptions {
-  level?: LogLevel
   logger?: string
   context?: LogContext
   error?: Error | unknown

@@ -11,7 +11,7 @@ l'application), ce qui marche quel que soit le fournisseur. Voir
 La graine est copiée à la création : une régénération du nœud ou la rotation des journaux
 d'usage ne change pas une conversation existante.
 
-Les méthodes synchrones (``create``, ``list_for_user``, ``get``, ``delete``) lisent fichiers
+Les méthodes synchrones (``create``, ``list_for_user``, ``get``) lisent fichiers
 et SQLite : un router async les appelle via ``asyncio.to_thread``. ``post_message`` fait
 lui-même passer ses entrées-sorties dans un thread.
 """
@@ -930,20 +930,6 @@ class AIConversationService:
         entry = self._require_owned(conversation_id, current_user)
         self._check_subject_access(entry, current_user)
         return self._to_view(entry)
-
-    def delete(
-        self,
-        conversation_id: str,
-        current_user: Mapping[str, object],
-    ) -> None:
-        """Supprime une conversation de l'utilisateur.
-
-        L'accès au sujet n'est pas exigé : supprimer ses propres messages ne révèle rien
-        de l'objet, et doit rester possible après la révocation d'un partage.
-        """
-        self._require_owned(conversation_id, current_user)
-        if not self._repository.delete(conversation_id):
-            raise AIConversationNotFoundError("Conversation introuvable")
 
     def _estimate_turn(
         self,

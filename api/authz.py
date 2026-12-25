@@ -49,7 +49,6 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
         # État des fiches déjà choisies : aucune recherche lancée.
         ("POST", "/api/v1/context/select-context/status"),
         ("POST", "/api/v1/documents/{document_id}/preview"),
-        ("POST", "/api/v1/documents/{document_id}/validate-flag-references"),
         ("POST", "/api/v1/dialogues/{document_id}/validate-schema"),
         ("POST", "/api/v1/dialogues/batch-preview-export"),
         ("POST", "/api/v1/dialogues/batch-download"),
@@ -77,7 +76,6 @@ GUEST_DENIED_READS: Final[frozenset[str]] = frozenset(
         f"{_USAGE}/dialogue/{{dialogue_id}}/nodes/{{node_id}}/context-usage",
         f"{_USAGE}/dialogue/{{dialogue_id}}/context-relevance-history",
         "/api/v1/costs/budget",
-        "/api/v1/costs/usage",
         "/api/v1/exports/logs",
         f"{_GRAPH}/prompt",
         f"{_NOTION}/config",

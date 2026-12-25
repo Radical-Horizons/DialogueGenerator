@@ -38,11 +38,11 @@ import {
   CONTEXT_DRAWER_ID,
   drawerLinkStyle,
   drawerSelectStyle,
-  formatEuros,
   formatTokens,
   formatTotalTokens,
   monoCaps,
 } from './contextDrawerStyles'
+import { formatEuros } from '../../../utils/formatCurrency'
 
 export interface SceneContextDrawerProps {
   onClose: () => void
@@ -124,7 +124,7 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
     active: toolModal === null && !promptOpen,
   })
 
-  const preview = useScenePromptPreview({ enabled: true })
+  const preview = useScenePromptPreview()
   const generation = useSceneGeneration(preview.targetId)
   const { sheet } = useSceneSheet()
   const updateScene = useGraphStore((s) => s.updateScene)
@@ -139,7 +139,6 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
   const model = useLLMStore((s) => s.model)
   const availableModels = useLLMStore((s) => s.availableModels)
   const setModel = useLLMStore((s) => s.setModel)
-  const setProvider = useLLMStore((s) => s.setProvider)
   const loadModels = useLLMStore((s) => s.loadModels)
   const reasoningEffort = useLLMStore((s) => s.reasoningEffort)
   const setReasoningEffort = useLLMStore((s) => s.setReasoningEffort)
@@ -295,11 +294,7 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
               <select
                 data-testid="context-drawer-model"
                 value={model}
-                onChange={(event) => {
-                  const next = availableModels.find((m) => m.api_identifier === event.target.value)
-                  if (next) setProvider(next.client_type)
-                  setModel(event.target.value)
-                }}
+                onChange={(event) => setModel(event.target.value)}
                 style={drawerSelectStyle(30, false)}
               >
                 {!availableModels.some((m) => m.api_identifier === model) && <option value={model}>{model}</option>}

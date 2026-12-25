@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { useCommandPaletteStore, type PaletteCommand } from '../../../store/commandPaletteStore'
-import { isTableShortcut } from '../../shared/generalShortcuts'
+import { isTableShortcut } from '../../../utils/generalShortcuts'
 
 /** « Aller à une réplique » (publiée par « Actions ▾ ») : en tête des commandes, comme le board. */
 export const GRAPH_JUMP_PALETTE_ID = 'graph.jump-to-node'

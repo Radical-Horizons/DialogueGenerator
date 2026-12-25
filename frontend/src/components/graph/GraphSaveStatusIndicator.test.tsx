@@ -1,22 +1,36 @@
 /** Stories 17.11 / 18.8 — l'état d'enregistrement se lit dans le libellé, le détail en infobulle. */
-import type { ComponentProps } from 'react'
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { Profiler } from 'react'
+import { act, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { useGraphStore } from '../../store/graphStore'
 import { GraphSaveStatusIndicator } from './GraphSaveStatusIndicator'
 
-function renderIndicator(props: Partial<ComponentProps<typeof GraphSaveStatusIndicator>> = {}) {
+type SaveState = Partial<
+  Pick<ReturnType<typeof useGraphStore.getState>, 'syncStatus' | 'isSaving' | 'hasUnsavedChanges' | 'lastSavedAt' | 'lastSaveError'>
+>
+
+let renders = 0
+
+function renderIndicator(state: SaveState = {}, filename: string | null = 'forgeron.json') {
+  useGraphStore.setState({
+    lastSaveError: null,
+    isSaving: false,
+    hasUnsavedChanges: false,
+    lastSavedAt: new Date(2026, 11, 3, 11, 24).getTime(),
+    syncStatus: 'synced',
+    ...state,
+  })
   render(
-    <GraphSaveStatusIndicator
-      activeDialogueFilename="forgeron.json"
-      lastSaveError={null}
-      isGraphSaving={false}
-      hasUnsavedChanges={false}
-      lastSavedAt={new Date(2026, 11, 3, 11, 24).getTime()}
-      syncStatus="synced"
-      {...props}
-    />,
+    <Profiler id="indicator" onRender={() => (renders += 1)}>
+      <GraphSaveStatusIndicator activeDialogueFilename={filename} />
+    </Profiler>,
   )
+  renders = 0
 }
+
+const set = (state: SaveState) => act(() => useGraphStore.setState(state))
+
+afterEach(() => useGraphStore.getState().resetGraph())
 
 describe('GraphSaveStatusIndicator', () => {
   it('enregistré : « ENREGISTRÉ · hh:mm »', () => {
@@ -34,7 +48,26 @@ describe('GraphSaveStatusIndicator', () => {
   })
 
   it('sans dialogue actif : rien', () => {
-    renderIndicator({ activeDialogueFilename: null })
+    renderIndicator({}, null)
     expect(screen.queryByTestId('graph-save-status-mono')).toBeNull()
+  })
+
+  it('suit la modification, l’envoi et l’acquittement, un rendu par libellé', () => {
+    renderIndicator()
+    const label = () => screen.getByTestId('graph-save-status-mono').textContent
+
+    set({ hasUnsavedChanges: true })
+    expect(label()).toContain('ENREGISTREMENT…')
+    set({ isSaving: true })
+    set({ hasUnsavedChanges: false })
+    expect(label()).toContain('ENREGISTREMENT…')
+    expect(renders).toBe(1)
+
+    set({ isSaving: false, lastSavedAt: new Date(2026, 11, 3, 11, 25).getTime() })
+    expect(label()).toBe('ENREGISTRÉ · 11:25')
+    expect(renders).toBe(2)
+
+    set({ syncStatus: 'error', lastSaveError: 'Accès refusé' })
+    expect(label()).toBe("ÉCHEC D'ENREGISTREMENT")
   })
 })

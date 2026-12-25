@@ -4,7 +4,7 @@
  * droite et haut → bas, liens sans étiquette. Rien ne touche au document.
  */
 import type { Edge, Node } from 'reactflow'
-import { calculateDagreLayout, type DagreSpacingMode } from './dagreLayout'
+import { calculateDagreLayout } from './dagreLayout'
 import { parseDialogueLine, visibleDialogueBlocks } from './dialogueLineBlocks'
 import {
   choiceHasNonemptyTest,
@@ -67,14 +67,15 @@ export const ADD_CHOICE_ROW_PX = 30
 export const TEXT_CARD_PENDING_FOOTER_PX = 45
 /** Au doigt, ses boutons passent de 26 à 44 px. */
 const TOUCH_PENDING_FOOTER_EXTRA_PX = SCENE_TOUCH_TARGET_PX - 26
+export type TextCardLayoutDirection = 'LR' | 'TB'
+export type GraphLayoutSpacingMode = 'compact' | 'normal' | 'large'
+
 /** `nodesep` puis `ranksep` : en `LR`, `nodesep` est l'écart vertical entre cartes d'un rang. */
 const TEXT_CARD_SPACING = { x: 48, y: 160 }
-const SPACING_SCALE: Record<DagreSpacingMode, number> = { compact: 0.75, normal: 1, large: 1.5 }
-
-export type TextCardLayoutDirection = 'LR' | 'TB'
+const SPACING_SCALE: Record<GraphLayoutSpacingMode, number> = { compact: 0.75, normal: 1, large: 1.5 }
 
 /** Place d'un bout de lien lointain : l'écart entre deux colonnes, moins 5 px d'air de chaque côté. */
-export function gutterWidth(spacingMode: DagreSpacingMode): number {
+export function gutterWidth(spacingMode: GraphLayoutSpacingMode): number {
   return TEXT_CARD_SPACING.y * SPACING_SCALE[spacingMode] - 10
 }
 
@@ -97,7 +98,7 @@ export function textCardChildPosition(params: {
   parent: Pick<Node, 'position' | 'type' | 'data'>
   siblingIndex: number
   siblingHeights: number[]
-  spacingMode: DagreSpacingMode
+  spacingMode: GraphLayoutSpacingMode
   direction?: TextCardLayoutDirection
 }): { x: number; y: number } {
   const { parent, siblingHeights, spacingMode, direction = 'LR' } = params
@@ -404,7 +405,7 @@ export function calculateTextCardLayout(
   nodes: Node[],
   edges: Edge[],
   options: {
-    spacingMode: DagreSpacingMode
+    spacingMode: GraphLayoutSpacingMode
     direction?: TextCardLayoutDirection
     previousPositions?: Record<string, { x: number; y: number }>
   }
@@ -423,13 +424,11 @@ export function calculateTextCardLayout(
     ordered ? byPreviousX(links, (edge) => edge.target, previousPositions) : links,
     {
       direction,
-      spacingMode,
       nodeSpacing: {
         // De haut en bas, la gouttière droite est l'écart entre frères : les bouts y tiennent.
         x: (direction === 'TB' && farEdgeIds.size > 0 ? TEXT_CARD_SPACING.y : TEXT_CARD_SPACING.x) * scale,
         y: TEXT_CARD_SPACING.y * scale,
       },
-      redistributeSiblings: false,
       nodeSize: textCardNodeSize,
     }
   )
@@ -448,7 +447,7 @@ export function relayoutTextCards(
   nodes: Node[],
   edges: Edge[],
   layout: Record<string, unknown> | null | undefined,
-  spacingMode: DagreSpacingMode,
+  spacingMode: GraphLayoutSpacingMode,
   direction: TextCardLayoutDirection = textCardsDirection(layout)
 ): Node[] {
   return calculateTextCardLayout(

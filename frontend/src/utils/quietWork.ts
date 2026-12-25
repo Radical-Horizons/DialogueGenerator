@@ -13,10 +13,9 @@ export interface QuietTask {
   flush: () => void
 }
 
-export function createQuietTask(quietMs: number, maxWaitMs = Number.POSITIVE_INFINITY): QuietTask {
+export function createQuietTask(quietMs: number): QuietTask {
   let work: (() => void) | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
-  let since = 0
   const flush = () => {
     if (timer !== null) clearTimeout(timer)
     timer = null
@@ -27,10 +26,9 @@ export function createQuietTask(quietMs: number, maxWaitMs = Number.POSITIVE_INF
   return {
     flush,
     schedule: (next) => {
-      if (work === null) since = Date.now()
       work = next
       if (timer !== null) clearTimeout(timer)
-      timer = setTimeout(flush, Math.max(0, Math.min(quietMs, since + maxWaitMs - Date.now())))
+      timer = setTimeout(flush, quietMs)
     },
   }
 }

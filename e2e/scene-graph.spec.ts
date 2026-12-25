@@ -860,7 +860,6 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(page.getByTestId('graph-scene-minimap-title')).toHaveText('CARTE · 3 RÉPLIQUES')
     const minimap = (await page.getByTestId('graph-scene-minimap').boundingBox())!
     expect([Math.round(minimap.width), Math.round(minimap.height)]).toEqual([196, 118])
-    await expect(page.getByTestId('graph-minimap-toggle')).toHaveCount(0)
 
     const viewBar = page.getByTestId('scene-view-bar')
     const lens = viewBar.getByRole('group', { name: 'Lentille' })

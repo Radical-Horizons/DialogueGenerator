@@ -1,5 +1,13 @@
-import { useCallback } from 'react'
-import { toastManager, type ToastAction, type ToastOptions, type ToastType, type UseToastFn } from '../store/toastStore'
+import { useCallback, useEffect } from 'react'
+import {
+  toastDurationMs,
+  toastManager,
+  type Toast,
+  type ToastAction,
+  type ToastOptions,
+  type ToastType,
+  type UseToastFn,
+} from '../store/toastStore'
 
 export function useToast() {
   return useCallback<UseToastFn>(
@@ -18,3 +26,14 @@ export function useToast() {
   )
 }
 
+/** Retire le toast à la fin de sa durée. */
+export function useToastExpiry(toast: Toast, onRemove: (id: string) => void): void {
+  useEffect(() => {
+    const duration = toastDurationMs(toast)
+    const timer = setTimeout(() => {
+      onRemove(toast.id)
+    }, duration)
+
+    return () => clearTimeout(timer)
+  }, [toast, onRemove])
+}

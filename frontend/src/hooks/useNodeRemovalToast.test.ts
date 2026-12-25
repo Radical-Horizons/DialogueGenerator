@@ -4,7 +4,7 @@
  */
 import { act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { toastManager, UNDO_TOAST_MS } from '../components/shared/Toast'
+import { toastManager, UNDO_TOAST_MS } from '../store/toastStore'
 import { useGraphStore } from '../store/graphStore'
 import { nodeRemovalMessage, removeNodesWithUndoToast, showUndoToast } from './useNodeRemovalToast'
 
@@ -12,7 +12,6 @@ vi.mock('../api/graph', () => ({
   saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
-  calculateLayout: vi.fn(),
 }))
 
 function dialogue(id: string) {

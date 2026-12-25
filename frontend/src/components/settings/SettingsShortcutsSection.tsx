@@ -1,7 +1,7 @@
 /**
  * Réglages › Raccourcis (story 20.27) : la table `GENERAL_SHORTCUTS`, en CTRL. Lisible par l'invité.
  */
-import { GENERAL_SHORTCUTS, formatShortcutLabel } from '../shared/generalShortcuts'
+import { GENERAL_SHORTCUTS, formatShortcutLabel } from '../../utils/generalShortcuts'
 import { redesignFont, redesignText } from '../../theme/redesignTokens'
 import { SettingsBlock } from './SettingsBlock'
 import { settingsHairline } from './settingsStyles'

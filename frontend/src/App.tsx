@@ -7,8 +7,8 @@ import { RootRedirect } from './components/scene/shell/RootRedirect'
 import { SceneShell } from './components/scene/shell/SceneShell'
 import { SceneLoading } from './components/scene/shell/SceneLoading'
 import { SCENE_HOME_HREF } from './components/scene/shell/legacyRoutes'
-import { buildSceneHref } from './components/scene/shell/sceneRoute'
-import { SETTINGS_PATH } from './components/settings/settingsModel'
+import { buildSceneHref } from './utils/sceneRoute'
+import { SETTINGS_PATH } from './utils/settingsModel'
 import { HELP_PATH } from './components/help/helpModel'
 import { PROFILES_PATH } from './components/profiles/profilesModel'
 import { useAuthStore } from './store/authStore'
@@ -109,8 +109,10 @@ function AppRoutes() {
         <Route
           path="/login"
           element={
-            <MainLayout fullWidth>
-              <LoginForm />
+            <MainLayout>
+              <div style={{ padding: '2rem' }}>
+                <LoginForm />
+              </div>
             </MainLayout>
           }
         />

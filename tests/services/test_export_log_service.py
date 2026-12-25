@@ -197,7 +197,7 @@ class TestBuildExportLogMetadata:
             file_size_bytes=50,
             errors=[],
             warnings_gdd=[],
-            source="unity_export",
+            source="graph",
             llm_usage_service=mock_llm,
         )
         assert meta["cost_eur"] is None

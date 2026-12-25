@@ -118,8 +118,8 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
 
 ### Génération de dialogues
 
-- `POST /api/v1/dialogues/generate/variants` - Générer variantes texte
-- `POST /api/v1/dialogues/generate/interactions` - Générer interactions structurées (supporte `previous_interaction_id` pour la continuité)
+- `POST /api/v1/unity-dialogues/graph/generate-node/jobs` - Générer une réplique, diffusée au fil de l'écriture
+- `POST /api/v1/dialogues/generate/jobs` - Générer l'ouverture d'une scène vide, diffusée de même
 - `POST /api/v1/dialogues/preview-prompt` - Prévisualiser le prompt brut construit (sans estimation de tokens)
 - `POST /api/v1/dialogues/estimate-tokens` - Estimer tokens et retourner le prompt brut (pour l'estimation avant génération)
 
@@ -137,15 +137,13 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
 - `GET /api/v1/context/communities` - Liste communautés
 - `GET /api/v1/context/communities/{name}` - Détails d'une communauté
 - `GET /api/v1/context/locations/regions` - Liste régions
-- `GET /api/v1/context/locations/regions/{name}/sub-locations` - Sous-lieux d'une région
-- `POST /api/v1/context/linked-elements` - Suggère des éléments liés
-- `POST /api/v1/context/build` - Construire contexte
+- `GET /api/v1/context/locations/scene/sub-locations/{name}` - Sous-lieux d'une région de scène
+- `POST /api/v1/context/suggestions` - Suggère des éléments liés
 
 ### Configuration
 
 - `GET /api/v1/config/llm` - Configuration LLM
 - `GET /api/v1/config/llm/models` - Modèles disponibles
-- `GET /api/v1/config/context` - Configuration contexte
 
 ### Documents canoniques (Story 16.2 + extensions)
 
@@ -154,9 +152,8 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
 - `GET /api/v1/documents/{document_id}/layout` — Layout sidecar
 - `PUT /api/v1/documents/{document_id}/layout` — Persistance layout
 - `POST /api/v1/documents/{document_id}/preview` — Preview d'un document avec état simulé (`flag_states`, `reputation_states`) et, depuis **FR94**, `game_systems_state` pour caractéristiques, compétences, Effort, Réputation FR94 et titres. La réponse renvoie les agrégats de masquage, écho `game_systems_state`, et `simulation_limits` lorsque la preview locale ne peut pas reproduire les données runtime complètes (ex. agrégat communautaire Réputation).
-- `POST /api/v1/documents/{document_id}/validate-flag-references` — **FR93** : références de flags (`visibilityConditions`, `choiceEffects`) vs `dialogueFlags` déclarés ; corps optionnel `{ "document": { ... } }` (sinon lecture du fichier persisté). Réponse : `valid`, `summary`, `used_flag_count`, listes `errors` / `warnings` (types `dialogue_flag_undeclared`, `dialogue_flag_unused`), champs optionnels `referenced_flag_id` / `suggested_flag_id` sur les entrées d’erreur.
 
-La même analyse est fusionnée dans `POST /api/v1/unity-dialogues/graph/validate` lorsque le client envoie `document` (repère Story 9.5).
+**FR93** — les références de flags (`visibilityConditions`, `choiceEffects`) sont vérifiées contre les `dialogueFlags` déclarés par `POST /api/v1/unity-dialogues/graph/validate` lorsque le client envoie `document` : types `dialogue_flag_undeclared` et `dialogue_flag_unused`, champs optionnels `referenced_flag_id` / `suggested_flag_id` sur les entrées d’erreur.
 
 ### Mechanics — systèmes de jeu
 
@@ -344,7 +341,6 @@ Chaque entrée de log contient :
 | Télécharger (bibliothèque) | `GET /api/v1/dialogues/{document_id}/download` · `POST /api/v1/dialogues/batch-download` (archive) | Non (copie d'export rendue à la volée) | — |
 | Batch export | `POST /api/v1/dialogues/batch-export` · page `/unity-dialogues`, puis « Télécharger tous » | Non : le dialogue n'est jamais réécrit | Oui par fichier |
 | Batch preview | `POST /api/v1/dialogues/batch-preview-export` | Non | Oui par fichier |
-| Export JSON brut | `POST /api/v1/dialogues/unity/export` (corps `json_content`) | Oui | Oui avant écriture |
 | Journal export | `GET /api/v1/exports/logs` (`status`, `start_date`, `end_date`) | — | — |
 
 Normalisation pré-validation : choix placeholder `__idx_*` sans texte ni cible, champs `null`/vides (`influenceDelta`, `respectDelta`, `condition`, `test`, `title`). Service : `services/unity_export_normalizer.py`. Migration legacy : `python scripts/normalize_unity_dialogues.py` (dry-run) puis `--apply`.

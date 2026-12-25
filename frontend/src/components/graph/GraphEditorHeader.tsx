@@ -4,6 +4,7 @@
  */
 import { useCallback } from 'react'
 import { createPortal } from 'react-dom'
+import { useShallow } from 'zustand/react/shallow'
 import { theme } from '../../theme'
 import { redesignHairline } from '../../theme/redesignTokens'
 import { useGraphStore } from '../../store/graphStore'
@@ -14,10 +15,10 @@ import { GraphToolbarToolsRow } from './GraphToolbarToolsRow'
 import { GraphToolbarUndoRedoButtons } from './GraphToolbarUndoRedoButtons'
 import { GraphActionsDropdown } from './GraphActionsDropdown'
 import { SceneLensToggle } from './SceneLensToggle'
-import { useScenePhone } from '../scene/shell/useSceneBinderLayout'
+import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 import { useRenameMechanicStore } from '../../store/renameMechanicStore'
-import { useVersionsDrawerStore } from '../../store/versionsDrawerStore'
+import { useDrawerStore } from '../../store/drawerStore'
 
 export interface GraphEditorHeaderProps {
   toolbar: UseGraphToolbarReturn
@@ -59,19 +60,16 @@ export function GraphEditorHeader({
   // et les gestes de sélection multiple s'y coupent, depuis toute vue : ils mèneraient au graphe en
   // lecture. Le Script écrit par ses propres gestes (emplacements, « + Réponse »).
   const graphWritable = canEditGraph && !phone
-  const {
-    nodes,
-    edges,
-    selectedNodeId,
-    selectedNodeIds,
-    validationErrors: graphValidationErrors,
-    intentionalCycles,
-    createEmptyNode,
-    addNode,
-    setHighlightedNodes,
-  } = useGraphStore()
-  const canUndoNow = useGraphStore((s) => s.undoStack.length > 0)
-  const canRedoNow = useGraphStore((s) => s.redoStack.length > 0)
+  const { hasNodes, selectedNodeId, selectedNodeIds, setHighlightedNodes, canUndoNow, canRedoNow } = useGraphStore(
+    useShallow((s) => ({
+      hasNodes: s.nodes.length > 0,
+      selectedNodeId: s.selectedNodeId,
+      selectedNodeIds: s.selectedNodeIds,
+      setHighlightedNodes: s.setHighlightedNodes,
+      canUndoNow: s.undoStack.length > 0,
+      canRedoNow: s.redoStack.length > 0,
+    }))
+  )
 
   const {
     showAutoLayoutDropdown,
@@ -123,8 +121,9 @@ export function GraphEditorHeader({
   const renameAllowed = useRenameMechanicStore((state) => state.allowed)
   const openRenameMechanic = useRenameMechanicStore((state) => state.openRename)
   const openRename = useCallback(() => openRenameMechanic(), [openRenameMechanic])
-  const versionsAllowed = useVersionsDrawerStore((state) => state.drawerAllowed)
-  const openSceneVersions = useVersionsDrawerStore((state) => state.openScene)
+  const versionsAllowed = useDrawerStore((state) => state.allowed.versions)
+  const openDrawer = useDrawerStore((state) => state.openDrawer)
+  const openSceneVersions = useCallback(() => openDrawer({ kind: 'versions', nodeId: null }), [openDrawer])
 
   const { renderActionsMenuItems, renderQualityMenuItems } = useGraphToolbarMenuItems({
     hasActiveDialogue,
@@ -134,10 +133,8 @@ export function GraphEditorHeader({
     onRenameMechanic: renameAllowed && graphWritable ? openRename : undefined,
     onSceneVersions: versionsAllowed ? openSceneVersions : undefined,
     onOpenPlayView,
-    nodes,
+    hasNodes,
     selectedNodeId,
-    createEmptyNode,
-    addNode,
     reactFlowInstance,
     setShowActionsDropdown,
     setShowJumpToNodeModal,
@@ -213,10 +210,6 @@ export function GraphEditorHeader({
       />
       <div aria-hidden style={{ flex: 1, minWidth: 0 }} />
       <GraphHealthBadge
-        nodes={nodes}
-        edges={edges}
-        graphValidationErrors={graphValidationErrors}
-        intentionalCycles={intentionalCycles}
         showValidationPanel={showValidationPanel}
         setShowValidationPanel={setShowValidationPanel}
       />

@@ -30,8 +30,8 @@ class TestContextRuleServiceCRUD:
     """Tests CRUD du ContextRuleService."""
 
     def test_list_rules_empty_initially(self, rule_service: ContextRuleService) -> None:
-        """list_rules retourne une liste vide si aucune règle n'existe."""
-        assert rule_service.list_rules() == []
+        """list_rules_for_dialogue_type(None) retourne une liste vide si aucune règle n'existe."""
+        assert rule_service.list_rules_for_dialogue_type(None) == []
 
     def test_create_rule_returns_rule_with_id(self, rule_service: ContextRuleService) -> None:
         """create_rule retourne une ContextRule avec un id généré."""
@@ -52,17 +52,17 @@ class TestContextRuleServiceCRUD:
         assert len(data["rules"]) == 1
 
     def test_list_rules_returns_created_rule(self, rule_service: ContextRuleService) -> None:
-        """list_rules retourne les règles créées."""
+        """list_rules_for_dialogue_type(None) retourne les règles créées."""
         rule_service.create_rule(_make_create_request(name="A"))
-        rules = rule_service.list_rules()
+        rules = rule_service.list_rules_for_dialogue_type(None)
         assert len(rules) == 1
         assert rules[0].name == "A"
 
     def test_list_rules_sorted_by_priority(self, rule_service: ContextRuleService) -> None:
-        """list_rules trie les règles par priorité croissante."""
+        """list_rules_for_dialogue_type(None) trie les règles par priorité croissante."""
         rule_service.create_rule(_make_create_request(name="P2", priority=2))
         rule_service.create_rule(_make_create_request(name="P1", priority=1))
-        rules = rule_service.list_rules()
+        rules = rule_service.list_rules_for_dialogue_type(None)
         assert [r.name for r in rules] == ["P1", "P2"]
 
     def test_create_rule_auto_priority(self, rule_service: ContextRuleService) -> None:
@@ -94,7 +94,7 @@ class TestContextRuleServiceCRUD:
         """delete_rule retourne True si la règle existait."""
         created = rule_service.create_rule(_make_create_request())
         assert rule_service.delete_rule(created.id) is True
-        assert rule_service.list_rules() == []
+        assert rule_service.list_rules_for_dialogue_type(None) == []
 
     def test_delete_rule_unknown_returns_false(self, rule_service: ContextRuleService) -> None:
         """delete_rule retourne False pour un id inconnu."""

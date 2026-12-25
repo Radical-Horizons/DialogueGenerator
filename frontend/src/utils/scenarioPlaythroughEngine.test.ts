@@ -10,7 +10,6 @@ import {
   computePlaythroughCoverage,
   listAccessibleChoices,
   listUntestedChoices,
-  resolvePlaythroughStep,
   getChoicePresentation,
   playthroughTestDetail,
   traitBlockReason,
@@ -65,29 +64,6 @@ describe('scenarioPlaythroughEngine', () => {
     if ('error' in result) return
     expect(result.nextNodeId).toBe('B')
     expect(result.choiceKey).toBe(playthroughChoiceKey('START', 0))
-  })
-
-  it('continueTarget pour nœud linéaire sans choix', () => {
-    const nodes = [dialogueNode('A', 'Line', undefined, 'B'), dialogueNode('B', 'Next')]
-    const step = resolvePlaythroughStep(
-      'A',
-      { nodes, edges: [] },
-      {
-        evalState: { flags: {}, reputation: {} },
-        gameSystemsState: {
-          attributes: {},
-          skills: {},
-          effortPool: 10,
-          reputationValues: {},
-          factionTitles: {},
-          simulationLimits: [],
-        },
-        visitedChoiceKeys: {},
-        forcedSkillCheckIssue: null,
-      },
-    )
-    expect(step?.continueTarget).toBe('B')
-    expect(step?.choices).toHaveLength(0)
   })
 
   it('computePlaythroughCoverage compte choix non testés', () => {

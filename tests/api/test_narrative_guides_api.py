@@ -5,26 +5,8 @@ from unittest.mock import MagicMock, AsyncMock, patch
 
 from api.exceptions import INTERNAL_ERROR_MESSAGE
 from api.main import app
-from api.dependencies import get_narrative_guides_service, get_notion_import_service
-from services.narrative_guides_service import NarrativeGuidesService
+from api.dependencies import get_notion_import_service
 from services.notion_import_service import NotionImportService
-
-
-@pytest.fixture
-def mock_guides_service():
-    """Mock du NarrativeGuidesService."""
-    mock_service = MagicMock(spec=NarrativeGuidesService)
-    mock_service.load_guides = MagicMock(return_value={
-        "dialogue_guide": "Guide des dialogues de test",
-        "narrative_guide": "Guide de narration de test"
-    })
-    mock_service.extract_rules = MagicMock(return_value={
-        "ton": ["Ton formel"],
-        "structure": ["Structure narrative"],
-        "interdits": ["Pas de violence"],
-        "principes": ["Respect du lore"]
-    })
-    return mock_service
 
 
 @pytest.fixture
@@ -44,97 +26,13 @@ def mock_notion_cache(tmp_path):
 
 
 @pytest.fixture
-def client(mock_guides_service, mock_notion_import_service):
+def client(mock_notion_import_service):
     """Fixture pour créer un client de test avec mocks."""
-    app.dependency_overrides[get_narrative_guides_service] = lambda: mock_guides_service
     app.dependency_overrides[get_notion_import_service] = lambda: mock_notion_import_service
     
     yield TestClient(app)
     
     app.dependency_overrides.clear()
-
-
-class TestGetNarrativeGuides:
-    """Tests pour l'endpoint GET /api/narrative-guides."""
-    
-    @patch('api.routers.narrative_guides.get_notion_cache')
-    def test_get_narrative_guides_success(self, mock_get_cache, client, mock_guides_service, mock_notion_cache):
-        """Test de récupération des guides narratifs avec succès."""
-        # Configurer le cache avec metadata
-        mock_notion_cache.set("dialogue_guide", {"content": "Guide des dialogues"})
-        metadata = mock_notion_cache.get_metadata()
-        metadata["dialogue_guide"] = {"last_sync": "2024-01-01T00:00:00"}
-        mock_get_cache.return_value = mock_notion_cache
-        
-        response = client.get("/api/narrative-guides")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "dialogue_guide" in data
-        assert "narrative_guide" in data
-        assert "rules" in data
-        assert "last_sync" in data
-        assert data["dialogue_guide"] == "Guide des dialogues de test"
-        assert data["narrative_guide"] == "Guide de narration de test"
-        assert "ton" in data["rules"]
-        assert "structure" in data["rules"]
-    
-    @patch('api.routers.narrative_guides.get_notion_cache')
-    def test_get_narrative_guides_no_last_sync(self, mock_get_cache, client, mock_guides_service, mock_notion_cache):
-        """Test de récupération sans last_sync."""
-        mock_get_cache.return_value = mock_notion_cache
-        
-        response = client.get("/api/narrative-guides")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert data["last_sync"] is None
-    
-    @patch('api.routers.narrative_guides.get_notion_cache')
-    def test_get_narrative_guides_service_error(self, mock_get_cache, client, mock_guides_service, mock_notion_cache):
-        """Test avec erreur du service."""
-        mock_guides_service.load_guides.side_effect = Exception("Erreur de chargement")
-        mock_get_cache.return_value = mock_notion_cache
-        
-        response = client.get("/api/narrative-guides")
-        
-        assert response.status_code == 500
-        data = response.json()
-        # L'API retourne "error" avec code, message, details
-        assert "error" in data or "detail" in data
-
-
-class TestGetExtractedRules:
-    """Tests pour l'endpoint GET /api/narrative-guides/rules."""
-    
-    @patch('api.routers.narrative_guides.get_notion_cache')
-    def test_get_extracted_rules_success(self, mock_get_cache, client, mock_guides_service, mock_notion_cache):
-        """Test de récupération des règles extraites."""
-        mock_get_cache.return_value = mock_notion_cache
-        
-        response = client.get("/api/narrative-guides/rules")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "ton" in data
-        assert "structure" in data
-        assert "interdits" in data
-        assert "principes" in data
-        assert isinstance(data["ton"], list)
-        assert isinstance(data["structure"], list)
-    
-    @patch('api.routers.narrative_guides.get_notion_cache')
-    def test_get_extracted_rules_service_error(self, mock_get_cache, client, mock_guides_service, mock_notion_cache):
-        """Test avec erreur du service."""
-        mock_guides_service.load_guides.side_effect = Exception("Erreur de chargement")
-        mock_get_cache.return_value = mock_notion_cache
-        
-        response = client.get("/api/narrative-guides/rules")
-        
-        assert response.status_code == 500
-        data = response.json()
-        # L'API retourne "error" avec code, message, details
-        assert "error" in data or "detail" in data
 
 
 @pytest.mark.parametrize("url", ["/api/narrative-guides/sync", "/api/vocabulary/sync"])

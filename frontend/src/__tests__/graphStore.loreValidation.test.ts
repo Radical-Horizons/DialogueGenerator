@@ -45,11 +45,10 @@ describe('graphStore — validateLoreExplicit / validateGraph + lore', () => {
       summary: '1 contradiction explicite dans 1 nœud',
       summary_explicit_only: '1 contradiction explicite dans 1 nœud',
     })
-    await useGraphStore.getState().validateLoreExplicit({})
+    await useGraphStore.getState().validateLoreExplicit()
     const s = useGraphStore.getState()
     expect(s.loreExplicitValidationSummary).toBe('1 contradiction explicite dans 1 nœud')
     expect(s.validationErrors.some((e) => e.type === 'lore_contradiction_explicit')).toBe(true)
-    expect(s.loreExplicitValidationLoading).toBe(false)
   })
 
   it('sans sélections données, envoie celles de la fiche de scène et son brief (20.25)', async () => {
@@ -121,7 +120,7 @@ describe('graphStore — validateLoreExplicit / validateGraph + lore', () => {
       summary: '',
       summary_explicit_only: '',
     })
-    await useGraphStore.getState().validateLoreExplicit({})
+    await useGraphStore.getState().validateLoreExplicit()
     const after = useGraphStore.getState()
     expect(after.highlightedCycleNodes.slice().sort()).toEqual(['A', 'B'])
   })

@@ -8,7 +8,7 @@ import { GraphToolbarShortcutsButton } from './GraphToolbarShortcutsButton'
 import { GraphToolbarLayoutDropdown } from './GraphToolbarLayoutDropdown'
 import { GraphToolbarQualityDropdown } from './GraphToolbarQualityDropdown'
 import { graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
-import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
+import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
 import { formatShortcut } from '../../hooks/useKeyboardShortcuts'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
 

@@ -1,6 +1,7 @@
 /**
  * Aller-retour réplique ↔ blocs sur de vrais dialogues (Story 20.1) :
- * `serializeDialogueBlocks(parseDialogueLine(x)) === x` pour chaque `line` et texte de réponse.
+ * les blocs de `parseDialogueLine(x)`, mis bout à bout, rendent `x` pour chaque `line` et texte de
+ * réponse.
  *
  * En CI : les fixtures de `tests/fixtures/unity_dialogues/inputs/`. En local,
  * `node scripts/dialogue-roundtrip-local.cjs` ajoute les dialogues de l'auteur via
@@ -10,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { parseDialogueLine, serializeDialogueBlocks } from '../utils/dialogueLineBlocks'
+import { parseDialogueLine } from '../utils/dialogueLineBlocks'
 
 const FIXTURES_DIR = resolve(process.cwd(), '..', 'tests', 'fixtures', 'unity_dialogues', 'inputs')
 const LOCAL_DIR = process.env.DIALOGUE_ROUNDTRIP_DIR
@@ -54,7 +55,7 @@ function checkFolder(dir: string): void {
           value.slice(block.textStart, block.textEnd) !== block.text ||
           value.slice(block.start, block.end) !== block.raw
       )
-      if (misplaced || serializeDialogueBlocks(blocks) !== value) {
+      if (misplaced || blocks.map((block) => block.raw).join('') !== value) {
         mismatches.push(`${file} / ${where}`)
       }
     }

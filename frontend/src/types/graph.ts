@@ -243,30 +243,6 @@ export interface GenerateNodeResponse {
   intentions?: Record<string, string> | null
 }
 
-export interface RegenerateNodeRequest extends GraphGenerationSettings {
-  narrative_tags?: string[]
-  author_profile?: string
-  dialogue_id: string
-  new_instructions: string
-  preserve_connections?: boolean
-  parent_node_id: string
-  parent_node_content: Record<string, unknown>
-  context_selections?: Record<string, unknown>
-  system_prompt_override?: string
-  llm_model_identifier?: string
-  via_choice_index?: number
-  player_character_id?: string
-  dialogue_nodes?: GenerateNodeRequest['dialogue_nodes']
-  template_id?: string
-  template_name?: string
-}
-
-export interface RegenerateNodeResponse {
-  node: Record<string, unknown>
-  suggested_connections: SuggestedConnection[]
-  context_gdd_content_fingerprint?: string | null
-}
-
 /** Réponse GET /graph/prompt — prompt exact ou reconstruit pour un nœud (Story 1.14). */
 export interface NodePromptResponse {
   raw_prompt: string
@@ -382,17 +358,6 @@ export interface EvaluateDialogueQualityResponse {
   strengths: string[]
   model_id: string
   provider: string
-}
-
-export interface CalculateLayoutRequest {
-  nodes: unknown[]
-  edges: unknown[]
-  algorithm: string
-  direction: string
-}
-
-export interface CalculateLayoutResponse {
-  nodes: Array<{ id: string; position: { x: number; y: number }; [key: string]: unknown }>
 }
 
 /** Options détection AI slop (FR43) — alignées Pydantic `AiSlopDetectionOptions`. */

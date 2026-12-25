@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
-import { buildSavePayload } from '../store/slices/persistenceSlice'
+import { buildSavePayload } from '../utils/graphSavePayload'
 import { documentToGraph } from '../utils/documentToGraph'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 

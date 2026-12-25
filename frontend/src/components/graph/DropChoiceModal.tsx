@@ -1,6 +1,6 @@
 /**
  * Modal affichée quand on lâche un lien de choix dans le vide (sans le relier à un nœud).
- * Propose de créer un nœud vide, de relier une réplique déjà écrite (cartes de la scène) ou de
+ * Propose de créer un nœud vide, de relier une réplique déjà écrite ou de
  * générer un nœud (IA) relié au parent.
  */
 import { memo, useEffect, useRef, useState } from 'react'
@@ -20,7 +20,7 @@ export interface DropChoiceModalProps {
   isGenerating?: boolean
   /** Libellé du bouton de génération ; `null` : rien à générer, le bouton n'est pas proposé. */
   generateLabel?: string | null
-  /** Cartes de la scène : lien tiré, que « Relier à… » mène à une réplique cherchée par son nom. */
+  /** Lien tiré, que « Relier à… » mène à une réplique cherchée par son nom. */
   link?: ResponseLink | null
 }
 

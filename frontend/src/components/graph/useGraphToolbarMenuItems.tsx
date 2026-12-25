@@ -2,8 +2,9 @@
  * Items des menus Actions et Qualités de la toolbar graphe (Story 17.9).
  */
 import { useCallback, useMemo, type CSSProperties } from 'react'
-import type { Node, ReactFlowInstance } from 'reactflow'
+import type { ReactFlowInstance } from 'reactflow'
 import { theme } from '../../theme'
+import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
@@ -12,8 +13,8 @@ import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { graphToolbarChrome } from '../../theme/responsiveChrome'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
 import { SCENE_VERSIONS_LABELS } from '../scene/versions/sceneVersionsLabels'
-import { GRAPH_SHORTCUT_KEYS } from './graphToolbarConstants'
-import { enterCreatedTextCard } from './enterTextCard'
+import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
+import { enterTextCard } from './enterTextCard'
 
 /**
  * Une commande d'« Actions ▾ » : une seule description rend le menu et se publie dans la palette
@@ -61,10 +62,8 @@ export interface GraphToolbarMenuItemsParams {
   canvasHidden: boolean
   revealCanvas: () => void
   onOpenPlayView: () => void
-  nodes: Node[]
+  hasNodes: boolean
   selectedNodeId: string | null
-  createEmptyNode: (position: { x: number; y: number }) => Node
-  addNode: (node: Node) => void
   reactFlowInstance: ReactFlowInstance | null
   setShowActionsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
   setShowJumpToNodeModal: (next: boolean | ((v: boolean) => boolean)) => void
@@ -123,10 +122,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     onRenameMechanic,
     onSceneVersions,
     onOpenPlayView,
-    nodes,
+    hasNodes,
     selectedNodeId,
-    createEmptyNode,
-    addNode,
     reactFlowInstance,
     setShowActionsDropdown,
     setShowJumpToNodeModal,
@@ -170,6 +167,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         testId: 'btn-new-manual-node',
         enabled: canEditGraph,
         run: () => {
+          const { nodes, createEmptyNode, addNode } = useGraphStore.getState()
           const count = nodes.filter((n) => n.type === 'dialogueNode').length
           const position = manualNodePositionInView(
             reactFlowInstance,
@@ -178,7 +176,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           )
           const node = createEmptyNode(position)
           addNode(node)
-          enterCreatedTextCard(node.id)
+          enterTextCard(node.id, true)
         },
       },
       {
@@ -210,7 +208,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         testId: 'btn-export-unity',
         title: 'Exporter le dialogue au format Unity JSON',
         ariaLabel: 'Export Unity',
-        enabled: nodes.length > 0,
+        enabled: hasNodes,
         run: () => void handleExportUnity(),
       },
       {
@@ -219,7 +217,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         testId: 'btn-preview-export',
         title: "Prévisualiser l'export Unity avant téléchargement",
         ariaLabel: 'Prévisualiser export',
-        enabled: nodes.length > 0,
+        enabled: hasNodes,
         run: () => void handlePreviewExport(),
       },
       {
@@ -283,14 +281,12 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     [
       onRenameMechanic,
       onSceneVersions,
-      addNode,
       canEditGraph,
-      createEmptyNode,
       handleExportUnity,
       handlePreviewExport,
       handleOpenExportDialog,
       hasActiveDialogue,
-      nodes,
+      hasNodes,
       reactFlowInstance,
       selectedNodeId,
       setShowFiltersPanel,
