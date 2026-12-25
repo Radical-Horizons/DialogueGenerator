@@ -4,9 +4,13 @@
  * rendus, jamais une durée.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, renderHook } from '@testing-library/react'
-import type { Node } from 'reactflow'
+import { Profiler, type ReactElement } from 'react'
+import { act, cleanup, render, renderHook } from '@testing-library/react'
+import { ReactFlowProvider, type Node } from 'reactflow'
+import { GraphValidationPanel } from '../components/graph/GraphValidationPanel'
+import { NodeContextMenu } from '../components/graph/NodeContextMenu'
 import { useBatchOperations } from '../hooks/useBatchOperations'
+import { useGraphToolbar } from '../hooks/useGraphToolbar'
 import { useReactFlowHandlers } from '../hooks/useReactFlowHandlers'
 import { useGraphStore } from '../store/graphStore'
 
@@ -38,6 +42,17 @@ function countHookRenders(useHook: () => unknown): { count: () => number } {
   return { count: () => renders }
 }
 
+/** Rendus de l'élément, enfants compris. */
+function countRenders(element: ReactElement): { count: () => number } {
+  let renders = 0
+  render(
+    <Profiler id="graphe" onRender={() => { renders += 1 }}>
+      {element}
+    </Profiler>,
+  )
+  return { count: () => renders }
+}
+
 beforeEach(() => {
   useGraphStore.getState().resetGraph()
   useGraphStore.setState({
@@ -65,5 +80,31 @@ describe('une frappe et son enregistrement ne redessinent pas', () => {
     const renders = countHookRenders(() => useBatchOperations(toast))
     typeAndSave('Bonsoir')
     expect(renders.count()).toBe(1)
+  })
+
+  it('la barre d’outils du graphe (`useGraphToolbar`)', () => {
+    const toast = vi.fn()
+    const renders = countHookRenders(() => useGraphToolbar(toast, 'forge.json', false, true, 'LR'))
+    typeAndSave('Bonsoir')
+    expect(renders.count()).toBe(1)
+  })
+
+  it('le panneau de validation ouvert', () => {
+    const warnings = [{ type: 'orphan_node', node_id: 'n2', message: 'Orphelin', severity: 'warning' as const }]
+    const renders = countRenders(<GraphValidationPanel validationErrors={warnings} onClose={() => {}} />)
+    const mounted = renders.count()
+    typeAndSave('Bonsoir')
+    expect(renders.count()).toBe(mounted)
+  })
+
+  it('le menu d’une carte ouvert', () => {
+    const renders = countRenders(
+      <ReactFlowProvider>
+        <NodeContextMenu id="n2" top={0} left={0} onClose={() => {}} />
+      </ReactFlowProvider>,
+    )
+    const mounted = renders.count()
+    typeAndSave('Bonsoir')
+    expect(renders.count()).toBe(mounted)
   })
 })

@@ -5,6 +5,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import type { RefObject } from 'react'
 import type { ReactFlowInstance } from 'reactflow'
+import { useShallow } from 'zustand/react/shallow'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useScenePhone } from './useSceneBinderLayout'
@@ -195,16 +196,16 @@ export function useGraphToolbar(
 
   const reactFlowInstance = useGraphViewStore((s) => s.reactFlowInstance)
 
-  const {
-    selectedNodeId,
-    setHighlightedNodes,
-    applyAutoLayout,
-    layoutSpacingMode,
-    setLayoutSpacingMode,
-    undo,
-    redo,
-    isLoading: isGraphLoading,
-  } = useGraphStore()
+  const { selectedNodeId, layoutSpacingMode, setLayoutSpacingMode, undo, redo, isGraphLoading } = useGraphStore(
+    useShallow((s) => ({
+      selectedNodeId: s.selectedNodeId,
+      layoutSpacingMode: s.layoutSpacingMode,
+      setLayoutSpacingMode: s.setLayoutSpacingMode,
+      undo: s.undo,
+      redo: s.redo,
+      isGraphLoading: s.isLoading,
+    }))
+  )
 
   useEffect(() => {
     if (!showAutoLayoutDropdown) return
@@ -239,13 +240,13 @@ export function useGraphToolbar(
   const handleAutoLayout = useCallback(
     (direction: TextCardLayoutDirection) => {
       try {
-        applyAutoLayout(direction)
+        useGraphStore.getState().applyAutoLayout(direction)
         toast('Layout appliqué', 'success', 2000)
       } catch (err) {
         toast(`Erreur lors de l'auto-layout: ${getErrorMessage(err)}`, 'error')
       }
     },
-    [applyAutoLayout, toast]
+    [toast]
   )
 
   const handleOpenExportDialog = useCallback(() => {
@@ -329,7 +330,7 @@ export function useGraphToolbar(
         handler: (e) => {
           e.preventDefault()
           setShowSearchBar((v) => {
-            if (v) setHighlightedNodes([])
+            if (v) useGraphStore.getState().setHighlightedNodes([])
             return !v
           })
         },
@@ -458,7 +459,6 @@ export function useGraphToolbar(
       selectedNodeId,
       isGraphLoading,
       isLoadingDialogue,
-      setHighlightedNodes,
       reactFlowInstance,
     ]
   )

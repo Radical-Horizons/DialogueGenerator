@@ -1,4 +1,4 @@
-import type { Edge, Node } from 'reactflow'
+import type { GraphStructure } from './graphStructure'
 import type { ValidationErrorDetail } from '../types/graph'
 
 export interface GraphValidationWarningSummary {
@@ -53,8 +53,8 @@ function filterVisibleWarnings(
 }
 
 export function summarizeGraphValidationWarnings(
-  nodes: Node[],
-  edges: Edge[],
+  nodes: GraphStructure['nodes'],
+  edges: GraphStructure['edges'],
   validationErrors: ValidationErrorDetail[],
   intentionalCycles: string[]
 ): GraphValidationWarningSummary {
