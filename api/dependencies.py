@@ -50,7 +50,6 @@ from services.repositories.sqlite import (
 from services.document_persistence_service import DocumentPersistenceService
 from services.scene_backup_service import SceneBackupService
 from services.dialogue_sharing_service import DialogueSharingService
-from services.template_access_service import TemplateAccessService
 from services.owned_item_access import OwnedItemAccessService
 from services.author_profile_service import AuthorProfileService
 from services.template_suggestion_service import TemplateSuggestionService
@@ -131,11 +130,6 @@ def get_scene_backup_service(request: Request) -> SceneBackupService:
 def get_dialogue_sharing_service(request: Request) -> DialogueSharingService:
     """Retourne le service de partage co-édition des dialogues."""
     return get_service_container(request).get_dialogue_sharing_service()
-
-
-def get_template_access_service(request: Request) -> TemplateAccessService:
-    """Retourne le service d'accès aux templates (propriété + statut)."""
-    return get_service_container(request).get_template_access_service()
 
 
 def get_item_access_service(request: Request) -> OwnedItemAccessService:

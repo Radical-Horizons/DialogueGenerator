@@ -43,9 +43,7 @@ MUTATIONS = [
     ("POST", "/api/v1/templates", CORPS_TEMPLATE),
     ("PUT", f"/api/v1/templates/{UUID_QUELCONQUE}", CORPS_TEMPLATE),
     ("DELETE", f"/api/v1/templates/{UUID_QUELCONQUE}", None),
-    ("POST", f"/api/v1/templates/{UUID_QUELCONQUE}/copy", {}),
     ("POST", f"/api/v1/templates/{UUID_QUELCONQUE}/versions/v1/restore", {}),
-    ("POST", "/api/v1/templates/suggestions/used", {"id": UUID_QUELCONQUE, "source": "custom"}),
     ("POST", "/api/v1/templates/ab-test", {
         "templateAId": "prebuilt:greeting",
         "templateBId": "prebuilt:confrontation",

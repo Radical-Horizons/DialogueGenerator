@@ -73,7 +73,6 @@ from services.dialogue_metadata_service import DialogueMetadataService
 from services.batch_validation_service import BatchValidationService
 from services.document_persistence_service import DocumentPersistenceService
 from services.dialogue_sharing_service import DialogueSharingService
-from services.template_access_service import TemplateAccessService
 from services.owned_item_access import OwnedItemAccessService
 from services.author_profile_service import AuthorProfileService
 from services.template_suggestion_service import TemplateSuggestionService
@@ -176,7 +175,7 @@ class ServiceContainer:
         self._document_persistence_service: Optional[DocumentPersistenceService] = None
         self._scene_backup_service: Optional[SceneBackupService] = None
         self._dialogue_sharing_service: Optional[DialogueSharingService] = None
-        self._template_access_service: Optional[TemplateAccessService] = None
+        self._item_access_service: Optional[OwnedItemAccessService] = None
         self._author_profile_service: Optional[AuthorProfileService] = None
         self._template_suggestion_usage_repository: Optional[
             TemplateSuggestionUsageRepository
@@ -478,19 +477,15 @@ class ServiceContainer:
                 logger.info("DialogueSharingService initialisé dans le container.")
             return self._dialogue_sharing_service
 
-    def get_template_access_service(self) -> TemplateAccessService:
-        """Retourne le service d'accès aux templates (propriété + statut)."""
+    def get_item_access_service(self) -> OwnedItemAccessService:
+        """Retourne le service d'accès aux objets possédés (templates, profils d'auteur)."""
         with self._creation_lock:
-            if self._template_access_service is None:
-                self._template_access_service = TemplateAccessService(
+            if self._item_access_service is None:
+                self._item_access_service = OwnedItemAccessService(
                     user_repository=self.get_user_repository(),
                 )
-                logger.info("TemplateAccessService initialisé dans le container.")
-            return self._template_access_service
-
-    def get_item_access_service(self) -> OwnedItemAccessService:
-        """Service d'accès générique — même instance que celui des templates."""
-        return self.get_template_access_service()
+                logger.info("OwnedItemAccessService initialisé dans le container.")
+            return self._item_access_service
 
     def get_author_profile_service(self) -> AuthorProfileService:
         """Retourne le service de persistance des profils d'auteur."""
@@ -520,7 +515,7 @@ class ServiceContainer:
             if self._template_suggestion_service is None:
                 self._template_suggestion_service = TemplateSuggestionService(
                     usage_repository=self.get_template_suggestion_usage_repository(),
-                    access_service=self.get_template_access_service(),
+                    access_service=self.get_item_access_service(),
                 )
                 logger.info("TemplateSuggestionService initialisé dans le container.")
             return self._template_suggestion_service
@@ -988,7 +983,7 @@ class ServiceContainer:
             self._document_persistence_service = None
             self._scene_backup_service = None
             self._dialogue_sharing_service = None
-            self._template_access_service = None
+            self._item_access_service = None
             self._auth_service = None
     
     def reset(self) -> None:

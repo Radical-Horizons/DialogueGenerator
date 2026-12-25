@@ -15,7 +15,7 @@ from api.dependencies import (
     get_template_ab_test_job_manager,
     get_template_ab_testing_service,
     get_template_service,
-    get_template_access_service,
+    get_item_access_service,
     get_template_suggestion_service,
     get_unity_dialogue_orchestrator,
     require_non_guest,
@@ -34,8 +34,6 @@ from api.schemas.template import (
     TemplateCreateResponse,
     TemplateSuggestionItem,
     TemplateSuggestionRequest,
-    TemplateSuggestionUsedRequest,
-    TemplateSuggestionUsedResponse,
     TemplateUpdate,
     TemplateVersionSummary,
 )
@@ -56,16 +54,12 @@ from services.template_ab_testing_service import (
     TemplateABTestingService,
 )
 from services.template_service import TemplateService
-from services.template_access_service import (
-    TemplateAccessForbiddenError,
-    TemplateAccessNotFoundError,
-    TemplateAccessValidationError,
-    TemplateAccessService,
+from services.owned_item_access import (
+    ItemAccessForbiddenError,
+    ItemAccessNotFoundError,
+    OwnedItemAccessService,
 )
-from services.template_suggestion_service import (
-    TemplateSuggestionService,
-    TemplateSuggestionValidationError,
-)
+from services.template_suggestion_service import TemplateSuggestionService
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
@@ -91,7 +85,7 @@ def _require_ab_side_readable(
     template_id: str,
     current_user: dict[str, object],
     template_service: TemplateService,
-    access_service: TemplateAccessService,
+    access_service: OwnedItemAccessService,
 ) -> None:
     """Refuse un custom hors visibilité ; les pré-built sont publics."""
     raw = (template_id or "").strip()
@@ -108,7 +102,7 @@ def _require_ab_side_readable(
 def list_templates(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> List[Template]:
     """Liste les templates visibles pour l'acteur (owned, shared, legacy).
 
@@ -135,7 +129,7 @@ def create_template(
     template_data: TemplateCreate,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> TemplateCreateResponse:
     """Crée un template custom owned par l'acteur.
 
@@ -208,42 +202,6 @@ def suggest_templates(
         ) from exc
 
 
-@router.post("/suggestions/used", response_model=TemplateSuggestionUsedResponse)
-def record_template_suggestion_used(
-    payload: TemplateSuggestionUsedRequest,
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    suggestion_service: TemplateSuggestionService = Depends(
-        get_template_suggestion_service
-    ),
-) -> TemplateSuggestionUsedResponse:
-    """Incrémente le compteur perso après un Charger réussi."""
-    require_non_guest(current_user)
-    try:
-        count = suggestion_service.record_used(
-            current_user,
-            payload.source,
-            payload.id,
-            scene_type=payload.sceneType,
-            characters=payload.characters,
-        )
-        return TemplateSuggestionUsedResponse(
-            source=payload.source,
-            id=payload.id,
-            useCount=count,
-        )
-    except TemplateSuggestionValidationError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
-    except Exception as exc:
-        logger.exception("Erreur compteur suggestions templates")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error recording template usage",
-        ) from exc
-
-
 @router.get("/prebuilt", response_model=List[PrebuiltTemplate])
 def list_prebuilt_templates(
     template_service: TemplateService = Depends(get_template_service),
@@ -303,22 +261,6 @@ def get_prebuilt_template(
 
 
 
-def _raise_access_http(exc: Exception) -> None:
-    """Convertit les erreurs d'accès aux templates en HTTP 400/403/404.
-
-    La copie appelait `_http_from_share_exc`, nom hérité du partage nominatif retiré
-    au lot 2 et jamais défini ici : le chemin d'erreur levait un NameError, donc un
-    500, au lieu du 404 attendu quand la source est introuvable ou invisible.
-    """
-    if isinstance(exc, TemplateAccessValidationError):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    if isinstance(exc, TemplateAccessForbiddenError):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
-    if isinstance(exc, (TemplateAccessNotFoundError, FileNotFoundError)):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    raise exc
-
-
 def _raise_ab_http(exc: Exception) -> None:
     """Convertit les erreurs A/B métier en HTTP 400/404."""
     if isinstance(exc, TemplateABTestValidationError):
@@ -327,7 +269,7 @@ def _raise_ab_http(exc: Exception) -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     if isinstance(exc, FileNotFoundError):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    if isinstance(exc, TemplateAccessNotFoundError):
+    if isinstance(exc, ItemAccessNotFoundError):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     raise exc
 
@@ -467,7 +409,7 @@ async def start_ab_test(
     cost_service: CostGovernanceService = Depends(get_cost_governance_service),
     request_id: str = Depends(get_request_id),
     template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> ABTestCreateResponse:
     """Lance un job A/B — réservé aux comptes, consomme du LLM.
 
@@ -511,7 +453,7 @@ async def start_ab_test(
         TemplateABTestValidationError,
         TemplateABTestNotFoundError,
         FileNotFoundError,
-        TemplateAccessNotFoundError,
+        ItemAccessNotFoundError,
     ) as exc:
         _raise_ab_http(exc)
         raise
@@ -665,54 +607,12 @@ async def rerun_ab_test(
 
 
 
-@router.post(
-    "/{template_id}/copy",
-    response_model=TemplateCreateResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-def copy_template(
-    template_id: str,
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
-) -> TemplateCreateResponse:
-    """Clone un template visible en custom owned par l'acteur."""
-    require_non_guest(current_user)
-    try:
-        copied, warnings = access_service.copy_template(
-            template_service,
-            template_id,
-            current_user,
-        )
-    except (
-        TemplateAccessValidationError,
-        TemplateAccessForbiddenError,
-        TemplateAccessNotFoundError,
-        FileNotFoundError,
-    ) as exc:
-        _raise_access_http(exc)
-    except PermissionError as exc:
-        logger.exception("Permission denied copying template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Permission denied",
-        ) from exc
-    except OSError as exc:
-        logger.exception("Disk error copying template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Disk error",
-        ) from exc
-    logger.info("Template %s copié vers %s", template_id, copied.id)
-    return TemplateCreateResponse(**copied.model_dump(), warnings=warnings)
-
-
 @router.get("/{template_id}/versions", response_model=List[TemplateVersionSummary])
 def list_template_versions(
     template_id: str,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> List[TemplateVersionSummary]:
     """Snapshots d'un custom (lecture)."""
     try:
@@ -721,7 +621,7 @@ def list_template_versions(
             current_user,
         )
         return template_service.list_versions(template_id)
-    except (TemplateAccessNotFoundError, FileNotFoundError) as exc:
+    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Template not found",
@@ -737,7 +637,7 @@ def restore_template_version(
     version_id: str,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> TemplateCreateResponse:
     """Restaure un snapshot (owner / can_edit)."""
     require_non_guest(current_user)
@@ -749,12 +649,12 @@ def restore_template_version(
         template, warnings = template_service.restore_version(template_id, version_id)
         annotated = access_service.annotate(template, current_user)
         return TemplateCreateResponse(**annotated.model_dump(), warnings=warnings)
-    except TemplateAccessForbiddenError as exc:
+    except ItemAccessForbiddenError as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=str(exc),
         ) from exc
-    except (TemplateAccessNotFoundError, FileNotFoundError) as exc:
+    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Template not found",
@@ -766,7 +666,7 @@ def validate_template(
     template_id: str,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> PresetValidationResult:
     """Valide les références GDD d'un template (sans muter le JSON).
 
@@ -786,7 +686,7 @@ def validate_template(
                 len(result.obsoleteRefs),
             )
         return result
-    except (TemplateAccessNotFoundError, FileNotFoundError) as exc:
+    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Template not found",
@@ -804,7 +704,7 @@ def get_template(
     template_id: str,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> Template:
     """Charge un template par UUID s'il est visible.
 
@@ -816,7 +716,7 @@ def get_template(
             template_service.get_template(template_id),
             current_user,
         )
-    except (TemplateAccessNotFoundError, FileNotFoundError) as exc:
+    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Template not found",
@@ -835,7 +735,7 @@ def update_template(
     update_data: TemplateUpdate,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> TemplateCreateResponse:
     """Met à jour un template (owner/admin, ou legacy).
 
@@ -856,7 +756,7 @@ def update_template(
         if update_data.visibility is not None and not access_service.can_change_visibility(
             existing, current_user
         ):
-            raise TemplateAccessForbiddenError(
+            raise ItemAccessForbiddenError(
                 "Seul le propriétaire peut changer la visibilité de ce template"
             )
         template, warnings = template_service.update_template(
@@ -869,12 +769,12 @@ def update_template(
             **annotated.model_dump(),
             warnings=warnings,
         )
-    except TemplateAccessForbiddenError as exc:
+    except ItemAccessForbiddenError as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=str(exc),
         ) from exc
-    except (TemplateAccessNotFoundError, FileNotFoundError) as exc:
+    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Template not found",
@@ -904,7 +804,7 @@ def delete_template(
     template_id: str,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     template_service: TemplateService = Depends(get_template_service),
-    access_service: TemplateAccessService = Depends(get_template_access_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> None:
     """Supprime un template owned (cascade des partages).
 
@@ -920,12 +820,12 @@ def delete_template(
         )
         template_service.delete_template(template_id)
         logger.info("Template supprimé: %s", template_id)
-    except TemplateAccessForbiddenError as exc:
+    except ItemAccessForbiddenError as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=str(exc),
         ) from exc
-    except (TemplateAccessNotFoundError, FileNotFoundError) as exc:
+    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Template not found",
