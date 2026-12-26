@@ -204,11 +204,12 @@ class LayeredConfigFile:
         """Lit la version livrée, sans la surcharge."""
         return self._read(self.base_path)
 
-    def save(self, effective: Mapping[str, Any]) -> None:
+    def save(self, effective: Mapping[str, Any], shipped: Mapping[str, Any] | None = None) -> None:
         """Enregistre une configuration effective : seul ce qui diffère de la base est écrit.
 
         Args:
             effective: Configuration complète.
+            shipped: Base telle que livrée, quand celle du disque a été modifiée sur place.
 
         Raises:
             ConfigUnreadableError: Un des deux fichiers était illisible au dernier chargement.
@@ -219,7 +220,7 @@ class LayeredConfigFile:
             raise ConfigUnreadableError(
                 f"{self._unreadable} est illisible : réparez-le puis relancez l'application."
             )
-        patch = difference(base, effective, self._collections)
+        patch = difference(base if shipped is None else shipped, effective, self._collections)
         if patch:
             write_text_atomic(
                 self.local_path, json.dumps(patch, ensure_ascii=False, indent=2) + "\n"

@@ -5,9 +5,9 @@
 #   npm run deploy -- -GitRemoteBranch hotfix/1.14.7
 #   npm run deploy -- -DryRun -SkipBuild      (affiche les commandes distantes, n'en lance aucune)
 #
-# Ordre : préalables -> build -> dist.next -> nginx -> sauvegarde -> git -> réglages du serveur
-#         -> pip -> fin des générations en cours -> redémarrage -> /health à la bonne version
-#         -> bascule de dist -> contrôle public.
+# Ordre : préalables -> build -> dist.next -> nginx -> fin des générations en cours -> sauvegarde
+#         -> réglages du serveur -> git -> pip -> générations lancées entre-temps -> redémarrage
+#         -> /health à la bonne version -> bascule de dist -> contrôle public.
 # Le premier échec arrête tout avec le code 1 ; ce que les visiteurs voient ne change qu'à la bascule.
 #
 # Fichier UTF-8 sans BOM : PowerShell 5.1 le lit en Windows-1252. D'où des messages affichés et des
@@ -33,7 +33,7 @@ param(
     [string]$GitRemoteBranch = "main",
     [switch]$SkipDistPermissions = $false,
     [int]$HealthTimeoutSeconds = 90,
-    # Au-delà, le redémarrage coupe ce qui tourne encore : une opération bloquée ne retient pas une mise à jour.
+    # En tout. Au-delà, le redémarrage coupe ce qui tourne encore : une opération bloquée ne retient pas une mise à jour.
     [int]$GenerationWaitSeconds = 600
 )
 
@@ -264,6 +264,30 @@ echo "Config nginx : flux SSE sans tampon"
 '@
 }
 
+# --- Générations en cours -----------------------------------------------------------------------
+$waited = New-Object System.Diagnostics.Stopwatch
+$waitForGenerations = @'
+# Generations payees et ecritures vivent dans la memoire du worker : un redemarrage les couperait.
+FIN=$((SECONDS + ATTENTE))
+ANNONCE=""
+while :; do
+    CODE=0
+    REPONSE="$(curl -s -m 5 "http://127.0.0.1:$PORT/health")" || CODE=$?
+    # 7 : connexion refusee. Un delai depasse vient d'une API qui tourne, peut-etre occupee par une generation.
+    if [ "$CODE" -eq 7 ]; then echo "API arretee : rien a attendre"; break; fi
+    ETAT="L'API en place ne repond pas"
+    if [ "$CODE" -eq 0 ]; then
+        EN_COURS="$(printf '%s' "$REPONSE" | sed -n 's/.*"active_operations"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+        if [ -z "$EN_COURS" ]; then echo "L'API en place ne dit pas ce qu'elle a en cours : rien a attendre"; break; fi
+        if [ "$EN_COURS" -eq 0 ]; then echo "Aucune generation en cours"; break; fi
+        ETAT="$EN_COURS operation(s) en cours"
+    fi
+    if [ "$SECONDS" -ge "$FIN" ]; then echo "ATTENTION: $ETAT, delai epuise : la mise a jour continue, le redemarrage coupera ce qui tourne"; break; fi
+    if [ "$ANNONCE" != "$ETAT" ]; then echo "$ETAT : attente, $ATTENTE s au plus"; ANNONCE="$ETAT"; fi
+    sleep 2
+done
+'@
+
 # --- Sauvegarde ---------------------------------------------------------------------------------
 $syncGit = if ($SkipGitPull) { "0" } else { "1" }
 $gitVariables = @("REPO='$ServerPath'", "BRANCHE='$GitRemoteBranch'", "ATTENDU='$expectedCommit'")
@@ -279,6 +303,12 @@ if [ -n "$ATTENDU" ] && [ "$CIBLE" != "$ATTENDU" ]; then
 fi
 echo "Cible : $CIBLE"
 '@
+
+    # Avant le code : l'ancienne API charge encore des modules, elle ne doit pas en trouver de nouveaux.
+    Write-Step "Fin des generations en cours"
+    $waited.Start()
+    Invoke-Remote -Variables "PORT=$apiPort", "ATTENTE=$GenerationWaitSeconds" -FailureMessage "Attente des generations interrompue. Le code du serveur n'a pas change." -Script $waitForGenerations
+    $waited.Stop()
 }
 
 Write-Step "Sauvegarde sur le serveur (${ServerPath}-backups)"
@@ -345,6 +375,20 @@ find "$RACINE" -mindepth 1 -maxdepth 1 -type d -name '[0-9][0-9][0-9][0-9][0-9][
     | sort -r | tail -n +11 | while IFS= read -r ANCIENNE; do rm -rf -- "$ANCIENNE"; done
 '@
 
+# --- Réglages du serveur ------------------------------------------------------------------------
+if (-not $SkipGitPull) {
+    Write-Step "Reglages faits sur le serveur"
+    Invoke-Remote -Variables $gitVariables -FailureMessage "Les reglages du serveur n'ont pas pu etre gardes. Le code du serveur n'a pas change." -Script @'
+cd "$REPO"
+# Avant git reset, qui remet les fichiers versionnes : coupe entre les deux, le deploiement se relance sans rien perdre.
+# L'outil vient de la cible : la version en place peut ne pas l'avoir.
+OUTIL="$(mktemp -d)"
+trap 'rm -rf -- "$OUTIL"' EXIT
+git archive "refs/remotes/origin/$BRANCHE" scripts services | tar -x -C "$OUTIL"
+.venv/bin/python "$OUTIL/scripts/keep_server_config.py" "$REPO"
+'@
+}
+
 # --- Code ---------------------------------------------------------------------------------------
 $rollbackHint = "Retour arriere : git reset --hard <commit.txt de la derniere sauvegarde> dans $ServerPath, puis pip et redemarrage."
 if ($SkipGitPull) {
@@ -364,18 +408,10 @@ git log -1 --format='Code : %h %s'
     Write-Step "Code : git reset --hard origin/$GitRemoteBranch"
     Invoke-Remote -Variables $gitVariables -FailureMessage "git reset a echoue. Le service n'a pas ete redemarre. $rollbackHint" -Script @'
 cd "$REPO"
+# Suivi par git jusqu'a la 1.15 : sorti de l'index, l'etat de la synchro GDD reste sur le disque.
+git rm --cached --quiet --ignore-unmatch data/gdd_notion_sync/status.json
 git reset --hard --quiet "refs/remotes/origin/$BRANCHE"
 git log -1 --format='Code : %h %s'
-'@
-}
-
-if (-not $SkipGitPull) {
-    Write-Step "Reglages faits sur le serveur"
-    Invoke-Remote -Variables "REPO='$ServerPath'" -FailureMessage "Les reglages du serveur n'ont pas pu etre gardes. Le service n'a pas ete redemarre. $rollbackHint" -Script @'
-cd "$REPO"
-# Celle que l'etape de sauvegarde vient d'ecrire.
-DEST="$(find "$REPO-backups" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*-[0-9]*' | sort | tail -n 1)"
-.venv/bin/python scripts/keep_server_config.py "$DEST"
 '@
 }
 
@@ -396,18 +432,9 @@ if ($SkipRestart) {
     Write-Warning "Redemarrage ignore (-SkipRestart) : l'ancienne API tourne toujours. A faire : ssh $sshTarget sudo systemctl restart $serviceName"
 } else {
     Write-Step "Redemarrage du service"
-    Invoke-Remote -Variables "SERVICE='$serviceName'", "PORT=$apiPort", "ATTENTE=$GenerationWaitSeconds" -FailureMessage "Le service n'a pas redemarre. Le site en ligne garde l'ancien frontend. $rollbackHint" -Script @'
-# Generations payees et ecritures vivent dans la memoire du worker : le redemarrage les couperait.
-FIN=$((SECONDS + ATTENTE))
-ANNONCE=""
-while :; do
-    EN_COURS="$(curl -s -m 5 "http://127.0.0.1:$PORT/health" | sed -n 's/.*"active_operations"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' || true)"
-    if [ -z "$EN_COURS" ]; then echo "L'API en place ne dit pas ce qu'elle a en cours : redemarrage sans attendre"; break; fi
-    if [ "$EN_COURS" -eq 0 ]; then echo "Aucune generation en cours"; break; fi
-    if [ "$SECONDS" -ge "$FIN" ]; then echo "ATTENTION: $EN_COURS operation(s) encore en cours apres $ATTENTE s, le redemarrage les coupe"; break; fi
-    if [ "$ANNONCE" != "$EN_COURS" ]; then echo "$EN_COURS operation(s) en cours, attente de leur fin ($ATTENTE s au plus)"; ANNONCE="$EN_COURS"; fi
-    sleep 2
-done
+    # Dans le même script que le redémarrage : le moins de temps possible entre le zéro lu et la coupure.
+    $remainingWait = [Math]::Max(0, $GenerationWaitSeconds - [int]$waited.Elapsed.TotalSeconds)
+    Invoke-Remote -Variables "SERVICE='$serviceName'", "PORT=$apiPort", "ATTENTE=$remainingWait" -FailureMessage "Le service n'a pas redemarre. Le site en ligne garde l'ancien frontend. $rollbackHint" -Script ($waitForGenerations + "`n" + @'
 AVANT="$(systemctl show -p ActiveEnterTimestamp --value "$SERVICE")"
 if ! sudo systemctl restart "$SERVICE"; then
     sudo systemctl status "$SERVICE" --no-pager -l | head -n 25 || true
@@ -416,7 +443,7 @@ fi
 APRES="$(systemctl show -p ActiveEnterTimestamp --value "$SERVICE")"
 [ -n "$APRES" ] && [ "$APRES" != "$AVANT" ] || echec "le service tourne depuis '$AVANT' : il n'a pas redemarre"
 echo "Service actif depuis : $APRES (avant : $AVANT)"
-'@
+'@)
 
     Write-Step "Attente de /health en version $expectedVersion ($HealthTimeoutSeconds s au plus)"
     Invoke-Remote -Variables "SERVICE='$serviceName'", "PORT=$apiPort", "VERSION='$expectedVersion'", "DELAI=$HealthTimeoutSeconds" -FailureMessage "L'API ne repond pas dans la bonne version. Le site en ligne garde l'ancien frontend. $rollbackHint" -Script @'

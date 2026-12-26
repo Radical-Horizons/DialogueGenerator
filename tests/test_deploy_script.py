@@ -23,6 +23,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/deploy-production.ps1"
 SECRET = "contenu-qui-ne-doit-pas-s-afficher"
+#: Suivi par git sur le serveur, plus dans la version déployée.
+SYNC_STATUS = "data/gdd_notion_sync/status.json"
 
 
 def _find_bash() -> str | None:
@@ -119,6 +121,13 @@ class Sandbox:
         journal = self.state / "redemarrages"
         return len(journal.read_text().splitlines()) if journal.exists() else 0
 
+    def settings(self) -> list[dict[str, object]]:
+        """Réglages des modèles sur le serveur : base livrée, puis surcharge locale."""
+        return [
+            json.loads((self.server / "config" / name).read_text(encoding="utf-8"))
+            for name in ("llm_config.json", "llm_config.local.json")
+        ]
+
     def online(self, name: str) -> str:
         return (self.server / "frontend/dist" / name).read_text(encoding="utf-8")
 
@@ -128,7 +137,13 @@ def _install_stubs(box: Sandbox) -> None:
     stubs, state, server = box.root / "bin", _posix(box.state), _posix(box.server)
     head = "#!/usr/bin/env bash\nset -eu\n"
     scripts = {
-        "ssh": f'{head}export PATH="{_posix(stubs)}:$PATH"\nexec bash -c "${{@: -1}}"\n',
+        # COUPURE : la liaison tombe juste après le script distant qui contient ce texte.
+        "ssh": (
+            f'{head}export PATH="{_posix(stubs)}:$PATH"\nCOMMANDE="${{@: -1}}"\n'
+            'bash -c "$COMMANDE"\n'
+            'if [ -n "${COUPURE:-}" ] && bash -c "${COMMANDE% | bash}" | grep -qF -- "$COUPURE"; '
+            "then exit 255; fi\n"
+        ),
         # scp -r -q -o BatchMode=yes <sources...> ubuntu@hote:port:/chemin/
         "scp": (
             f'{head}CIBLE="/${{*: -1:1}}"; CIBLE="/${{CIBLE#*:*:/}}"\n'
@@ -146,10 +161,12 @@ def _install_stubs(box: Sandbox) -> None:
             "*) echo service ;;\nesac\n"
         ),
         "curl": (
-            # Un compte par ligne : chaque lecture consomme le sien, le dernier reste.
+            # Une ligne par lecture, la dernière reste : un compte, ou « sortie N », le code d'un échec.
             f'{head}COMPTE=""\nif [ -s "{state}/en-cours" ]; then\n'
-            f'  COMPTE=", \\"active_operations\\": $(head -n 1 "{state}/en-cours")"\n'
-            f'  [ "$(wc -l < "{state}/en-cours")" -le 1 ] || sed -i 1d "{state}/en-cours"\nfi\n'
+            f'  LIGNE="$(head -n 1 "{state}/en-cours")"\n'
+            f'  [ "$(wc -l < "{state}/en-cours")" -le 1 ] || sed -i 1d "{state}/en-cours"\n'
+            '  case "$LIGNE" in "sortie "*) exit "${LIGNE#sortie }" ;; esac\n'
+            '  COMPTE=", \\"active_operations\\": $LIGNE"\nfi\n'
             f'printf \'{{"status": "%s", "app_version": "%s"%s}}\' "${{PANNE_ETAT:-healthy}}" '
             f'"${{PANNE_VERSION:-$(cat "{state}/version")}}" "$COMPTE"\n'
         ),
@@ -214,6 +231,7 @@ def sandbox(tmp_path: Path) -> Iterator[Sandbox]:
     _write(local / ".python-version", f"{sys.version_info.major}.{sys.version_info.minor}\n")
     _write(local / "data/presets/réglage un.json", "origine")
     _write(local / "data/a_supprimer.json", "origine")
+    _write(local / SYNC_STATUS, "origine")
     box.set_version("1.0.0")
     box.git(local, "init", "-q", "-b", "hotfix/1.0.1")
     box.commit("1.0.0")
@@ -226,6 +244,7 @@ def sandbox(tmp_path: Path) -> Iterator[Sandbox]:
 
     box.set_version("1.0.1")
     _write(local / "data/nouveau.json", "version de la cible")
+    (local / SYNC_STATUS).unlink()
     _write(local / "config/llm_config.json", json.dumps({"default_model": "b", "temperature": 0.7}))
     box.commit("1.0.1")
     box.git(local, "push", "-q", "origin", "hotfix/1.0.1")
@@ -236,6 +255,7 @@ def sandbox(tmp_path: Path) -> Iterator[Sandbox]:
     _write(server / "data/presets/réglage un.json", SECRET)
     (server / "data/a_supprimer.json").unlink()
     _write(server / "data/nouveau.json", "non suivi sur le serveur")
+    _write(server / SYNC_STATUS, "dernière synchro du serveur")
     _write(server / "config/llm_config.json", json.dumps({"default_model": "a", "temperature": 0.2}))
     _write(server / ".env", SECRET)
     with sqlite3.connect(server / "data/app.db") as connection:
@@ -280,12 +300,13 @@ def test_dry_run_shows_the_remote_commands_in_order_and_contacts_nothing() -> No
 
     assert run.returncode == 0, run.stdout + run.stderr
     steps = [
-        "npm run build", "scp -r", "'.backup app.db'", "git reset --hard --quiet",
-        "python scripts/keep_server_config.py", "pip install -r", "active_operations",
+        "npm run build", "scp -r", "active_operations", "'.backup app.db'",
+        "$OUTIL/scripts/keep_server_config.py", "git reset --hard --quiet", "pip install -r",
         "systemctl restart", "Attente de /health", "Nouveau frontend en ligne",
     ]  # fmt: skip
     positions = [run.stdout.index(step) for step in steps]
     assert positions == sorted(positions)
+    assert run.stdout.index("pip install -r") < run.stdout.rindex("active_operations")
 
 
 @pytest.mark.slow
@@ -316,11 +337,8 @@ def test_full_deploy_saves_then_switches(sandbox: Sandbox) -> None:
     head = sandbox.git(sandbox.local, "rev-parse", "HEAD")
     assert sandbox.git(sandbox.server, "rev-parse", "HEAD") == head
     assert (sandbox.server / ".env").read_text(encoding="utf-8") == SECRET
-    settings = [
-        json.loads((sandbox.server / "config" / name).read_text(encoding="utf-8"))
-        for name in ("llm_config.json", "llm_config.local.json")
-    ]
-    assert settings == [{"default_model": "b", "temperature": 0.7}, {"temperature": 0.2}]
+    assert sandbox.settings() == [{"default_model": "b", "temperature": 0.7}, {"temperature": 0.2}]
+    assert (sandbox.server / SYNC_STATUS).read_text(encoding="utf-8") == "dernière synchro du serveur"
     assert sandbox.restarts() == 1
     assert {sandbox.online(name) for name in ("index.html", "sw.js", "assets/index-NOUVEAU.js")} == {
         "nouveau"
@@ -354,19 +372,43 @@ def test_unproven_restart_keeps_the_old_frontend(
 
 
 @pytest.mark.slow
-def test_restart_waits_for_running_generations(sandbox: Sandbox) -> None:
-    """Le service ne redémarre qu'une fois les générations payées terminées."""
-    _write(sandbox.state / "en-cours", "2\n1\n0\n")
+@pytest.mark.parametrize("step", ["keep_server_config.py", "git reset --hard --quiet"])
+def test_deploy_cut_around_the_reset_keeps_the_server_settings(sandbox: Sandbox, step: str) -> None:
+    """Liaison perdue juste avant ou juste après ``git reset`` : relancer suffit."""
+    _assert_refused(sandbox.deploy(COUPURE=step), "code 255")
+
+    run = sandbox.deploy()
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert sandbox.settings() == [{"default_model": "b", "temperature": 0.7}, {"temperature": 0.2}]
+
+
+@pytest.mark.slow
+def test_code_does_not_change_under_running_generations(sandbox: Sandbox) -> None:
+    """Une API occupée au point de ne plus répondre n'est ni arrêtée ni trop ancienne : on l'attend."""
+    _write(sandbox.state / "en-cours", "2\nsortie 28\n1\n0\n")
 
     run = sandbox.deploy()
 
     assert run.returncode == 0, run.stdout + run.stderr
     assert (sandbox.state / "redemarrages").read_text().split() == ["0"]
     waited = [run.stdout.index(text) for text in (
-        "2 operation(s) en cours", "1 operation(s) en cours", "Aucune generation en cours",
-        "Service actif depuis",
+        "2 operation(s) en cours", "L'API en place ne repond pas : attente", "1 operation(s) en cours",
+        "Aucune generation en cours", "Sauvegarde :", "Code : ", "Service actif depuis",
     )]  # fmt: skip
     assert waited == sorted(waited)
+
+
+@pytest.mark.slow
+def test_restart_waits_for_a_generation_started_meanwhile(sandbox: Sandbox) -> None:
+    """Lancée pendant ``pip install``, elle finit elle aussi avant le redémarrage."""
+    _write(sandbox.state / "en-cours", "0\n1\n0\n")
+
+    run = sandbox.deploy()
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert (sandbox.state / "redemarrages").read_text().split() == ["0"]
+    assert run.stdout.index("Dependances Python a jour") < run.stdout.index("1 operation(s) en cours")
 
 
 @pytest.mark.slow
@@ -374,12 +416,25 @@ def test_wait_for_generations_is_bounded(sandbox: Sandbox) -> None:
     """Une opération bloquée ne retient pas la mise à jour, et la coupure est annoncée."""
     _write(sandbox.state / "en-cours", "3\n")
 
-    run = sandbox.deploy("-GenerationWaitSeconds", "1", PANNE_ETAT="degraded")
+    run = sandbox.deploy("-GenerationWaitSeconds", "2", PANNE_ETAT="degraded")
 
     assert run.returncode == 0, run.stdout + run.stderr
-    assert "ATTENTION: 3 operation(s) encore en cours apres 1 s" in run.stdout
+    assert run.stdout.count("ATTENTION: 3 operation(s) en cours, delai epuise") == 2
+    # Un seul délai pour les deux attentes : la seconde ne repart pas de zéro.
+    assert run.stdout.count("3 operation(s) en cours : attente") == 1
     assert "ATTENTION: l'API sert, mais il lui manque quelque chose" in run.stdout
     assert sandbox.restarts() == 1
+
+
+@pytest.mark.slow
+def test_stopped_api_is_not_waited_for(sandbox: Sandbox) -> None:
+    """Connexion refusée : rien ne tourne, le déploiement la relance sans attendre."""
+    _write(sandbox.state / "en-cours", "sortie 7\nsortie 7\n0\n")
+
+    run = sandbox.deploy()
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert run.stdout.count("API arretee : rien a attendre") == 2
 
 
 @pytest.mark.slow
