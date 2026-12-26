@@ -179,6 +179,7 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     })
     useContextConfigStore.setState({ loadDefaultConfig: vi.fn().mockResolvedValue(undefined) })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
+      estimated_cost_usd: 0.01,
       estimated_cost_eur: 0.01,
       prompt_tokens: 8110,
       completion_tokens: 480,

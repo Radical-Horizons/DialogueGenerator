@@ -1,57 +1,7 @@
 """Tests d'intégration pour l'injection des flags in-game dans le prompt."""
-import pytest
-from unittest.mock import MagicMock
-from api.main import app
 from services.prompt_builder import PromptBuilder
 from core.prompt.prompt_engine import PromptInput
 import xml.etree.ElementTree as ET
-
-
-@pytest.fixture
-def mock_services():
-    """Mock des services pour tests d'intégration."""
-    from api.dependencies import (
-        get_dialogue_generation_service,
-        get_prompt_engine,
-        get_skill_catalog_service,
-        get_trait_catalog_service
-    )
-    from services.dialogue_generation_service import DialogueGenerationService
-    
-    # Mock DialogueGenerationService
-    mock_dialogue_service = MagicMock(spec=DialogueGenerationService)
-    mock_dialogue_service.context_builder = MagicMock()
-    mock_dialogue_service.context_builder.build_context_json = MagicMock(return_value={})
-    mock_dialogue_service.context_builder.serialize_context_to_text = MagicMock(return_value="Test context")
-    mock_dialogue_service.context_builder._context_serializer.serialize_to_xml = MagicMock(return_value=ET.Element("context"))
-    mock_dialogue_service.context_builder.count_tokens = MagicMock(return_value=100)
-    
-    # Mock PromptEngine
-    mock_prompt_engine = MagicMock()
-    mock_prompt_engine.build_prompt = MagicMock()
-    
-    # Mock SkillCatalogService
-    mock_skill_service = MagicMock()
-    mock_skill_service.load_skills = MagicMock(return_value=["Force", "Social", "Raison"])
-    
-    # Mock TraitCatalogService
-    mock_trait_service = MagicMock()
-    mock_trait_service.get_trait_labels = MagicMock(return_value=["Courageux", "Intelligent"])
-    
-    app.dependency_overrides[get_dialogue_generation_service] = lambda: mock_dialogue_service
-    app.dependency_overrides[get_prompt_engine] = lambda: mock_prompt_engine
-    app.dependency_overrides[get_skill_catalog_service] = lambda: mock_skill_service
-    app.dependency_overrides[get_trait_catalog_service] = lambda: mock_trait_service
-    
-    yield {
-        "dialogue_service": mock_dialogue_service,
-        "prompt_engine": mock_prompt_engine,
-        "skill_service": mock_skill_service,
-        "trait_service": mock_trait_service
-    }
-    
-    # Nettoyer après le test
-    app.dependency_overrides.clear()
 
 
 def test_injection_flags_in_prompt_xml():

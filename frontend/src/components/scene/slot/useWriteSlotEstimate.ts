@@ -11,7 +11,7 @@ import { generateNodeParentContent, reopenTarget } from '../../../store/slices/g
 import { useLLMStore } from '../../../store/llmStore'
 import { useSceneGenerationSettingsStore } from '../../../store/sceneGenerationSettingsStore'
 import type { EstimateCostRequest } from '../../../types/graph'
-import type { EstimateTokensRequest } from '../../../types/api'
+import type { GenerateUnityDialogueRequest } from '../../../types/api'
 import { serializeDialogueNodesForApi } from '../../../utils/dialoguePathContext'
 import { currentGraphGenerationSettings, GRAPH_AUTO_CONTEXT_TOKENS } from '../../../utils/graphGenerationSettings'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../../utils/sceneSheet'
@@ -95,7 +95,7 @@ export function useOpeningEstimate(instructions: string, enabled: boolean) {
   const model = useLLMStore((state) => state.model)
   const reasoningEffort = useLLMStore((state) => state.reasoningEffort)
 
-  const request = useMemo<EstimateTokensRequest | null>(() => {
+  const request = useMemo<GenerateUnityDialogueRequest | null>(() => {
     if (!enabled) return null
     const settings = currentGraphGenerationSettings(sceneGeneration.maxContextTokens, model)
     return {
@@ -109,13 +109,13 @@ export function useOpeningEstimate(instructions: string, enabled: boolean) {
       max_context_tokens: settings.max_context_tokens ?? GRAPH_AUTO_CONTEXT_TOKENS,
       choices_mode: settings.choices_mode ?? 'free',
       llm_model_identifier: model,
-    } as EstimateTokensRequest
+    } as GenerateUnityDialogueRequest
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, instructions, sceneGeneration, model, reasoningEffort, sceneSettings])
 
   const json = request ? JSON.stringify(request) : null
-  const stableRequest = useMemo<EstimateTokensRequest | null>(() => (json ? (JSON.parse(json) as EstimateTokensRequest) : null), [json])
-  return useEstimation({ type: 'dialogue', request: stableRequest })
+  const stableRequest = useMemo<GenerateUnityDialogueRequest | null>(() => (json ? (JSON.parse(json) as GenerateUnityDialogueRequest) : null), [json])
+  return useEstimation({ type: 'opening', request: stableRequest })
 }
 
 /** Libellé du modèle de session, en capitales : « GPT-6.2 SOL ». */

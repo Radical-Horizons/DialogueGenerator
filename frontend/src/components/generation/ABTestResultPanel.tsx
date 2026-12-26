@@ -1,5 +1,5 @@
 import { redesignText } from '../../theme/redesignTokens'
-import { costBarPercents, scoreBarPercent, winnerLabel } from '../../utils/abTestCharts'
+import { AB_TEST_STATUS_LABELS, costBarPercents, isAbTestActive, scoreBarPercent, winnerLabel } from '../../utils/abTestCharts'
 import { ABTestBar } from './ABTestBar'
 import { useAbTestChrome } from './abTestChrome'
 import { ABTestGeneration } from './ABTestGeneration'
@@ -20,11 +20,12 @@ export function ABTestResultPanel({
   return (
     <>
       <p data-testid="ab-test-status">
-        Statut : {result.status}
-        {result.status === 'running'
+        Statut : {AB_TEST_STATUS_LABELS[result.status]}
+        {result.status === 'running' || result.status === 'interrupted'
           ? ` (${result.current}/${result.total})`
           : ''}
       </p>
+      {result.error ? <p data-testid="ab-test-result-error">{result.error}</p> : null}
       <p data-testid="ab-test-winner">
         Gagnant : {winnerLabel(result)}
       </p>
@@ -66,7 +67,7 @@ export function ABTestResultPanel({
         <button
           type="button"
           data-testid="ab-test-rerun-btn"
-          disabled={busy || result.status !== 'completed'}
+          disabled={busy || isAbTestActive(result.status)}
           onClick={() => void rerun()}
           style={{ ...buttonStyle, marginTop: 12 }}
         >

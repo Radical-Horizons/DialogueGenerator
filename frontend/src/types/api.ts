@@ -5,17 +5,6 @@
 import type { ValidateSchemaResponse } from './graph'
 import type { GddSearchSelection } from './sceneSearch'
 
-// WARNING: Types distincts pour éviter les faux amis
-// RawPrompt = Le prompt brut réellement utilisé pour la génération
-// Ces deux prompts peuvent différer et NE DOIVENT JAMAIS être confondus dans l'UI.
-
-/**
- * Type pour le prompt brut réellement utilisé pour la génération.
- * Ce prompt provient de raw_prompt dans EstimateTokensResponse.
- * C'est le SEUL prompt qui doit être affiché comme "PROMPT BRUT" dans l'UI.
- */
-export type RawPrompt = string
-
 // Flags in-game
 export interface InGameFlag {
   id: string
@@ -133,11 +122,6 @@ export interface BasePromptRequest {
   max_completion_tokens?: number | null
 }
 
-export interface EstimateTokensRequest extends BasePromptRequest {
-  field_configs?: Record<string, string[]>
-  organization_mode?: string
-}
-
 /** Règles MVP optimisation contexte (FR21) — alignées Pydantic `ContextOptimizationRules`. */
 export interface ContextOptimizationRules {
   pinned_entity_keys?: string[]
@@ -145,7 +129,9 @@ export interface ContextOptimizationRules {
   pre_generation_proxy_warning_threshold_percent?: number
 }
 
-export interface OptimizeContextRequest extends EstimateTokensRequest {
+export interface OptimizeContextRequest extends BasePromptRequest {
+  field_configs?: Record<string, string[]>
+  organization_mode?: string
   optimization_rules?: ContextOptimizationRules
 }
 
@@ -176,41 +162,6 @@ export interface OptimizeContextResponse {
   no_op: boolean
   /** Aligné AC#2 : false si le backend n’a pas pu ramener la sélection sous le plafond. */
   budget_respected: boolean
-}
-
-export interface ContextTokenBreakdownRow {
-  entity_type: string
-  mode: string
-  token_count: number
-}
-
-/** Réponse POST /dialogues/estimate-tokens — voir schéma Pydantic pour la sémantique exacte. */
-export interface EstimateTokensResponse {
-  /** Contexte GDD tel qu’avec troncature `max_context_tokens` de la requête (budget). */
-  context_tokens: number
-  /** Sélection complète mesurée avec plafond technique élevé (sans ce budget comme limite). */
-  selection_tokens: number
-  context_token_breakdown: ContextTokenBreakdownRow[]
-  context_breakdown_note: string
-  token_count: number
-  /** Alias rétrocompatible OpenAPI (souvent égal à token_count). */
-  total_estimated_tokens?: number | null
-  raw_prompt: RawPrompt
-  prompt_hash: string
-  structured_prompt?: import('./prompt').PromptStructure | null
-  completion_tokens?: number
-  estimated_cost_eur?: number | null
-}
-
-export interface PreviewPromptRequest extends BasePromptRequest {
-  field_configs?: Record<string, string[]>
-  organization_mode?: string
-}
-
-export interface PreviewPromptResponse {
-  raw_prompt: RawPrompt
-  prompt_hash: string
-  structured_prompt?: import('./prompt').PromptStructure | null
 }
 
 // Context
@@ -380,8 +331,6 @@ export interface LLMModelsListResponse {
   models: LLMModelResponse[]
   total: number
 }
-
-// InteractionContextPathResponse supprimé - système obsolète
 
 // Unity Dialogue
 /**

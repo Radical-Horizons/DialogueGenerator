@@ -283,13 +283,15 @@ describe('rewriteStore (story 20.13)', () => {
     expect(lineOf()).toBe(partial)
   })
 
-  it('429 : message dans la carte, texte intact', async () => {
-    rewriteSpan.mockRejectedValueOnce({ response: { status: 429 } })
+  it('échec : sa cause dans la carte, texte intact', async () => {
+    rewriteSpan.mockRejectedValueOnce({
+      response: { status: 502, data: { error: { code: 'api_error', message: 'Le service du modèle est saturé.' } } },
+    })
     open()
     await useRewriteStore.getState().launch()
     const active = useRewriteStore.getState().active!
     expect(active.status).toBe('compose')
-    expect(active.error).toMatch(/Budget atteint/)
+    expect(active.error).toBe('Le service du modèle est saturé.')
     expect(lineOf()).toBe(LINE)
   })
 

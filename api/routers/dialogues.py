@@ -4,18 +4,14 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated, Any, Optional
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from typing import Annotated, Optional
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
 
 from api.routers.auth import get_current_user
 from api.utils.batch_job_resume import resolve_resume_job_id
 from services.job_ownership import job_owner_key
 from api.schemas.dialogue import (
-    EstimateTokensRequest,
-    EstimateTokensResponse,
-    PreviewPromptRequest,
-    PreviewPromptResponse,
     BatchExportRequest,
     BatchExportResponse,
     BatchExportFailedItemResponse,
@@ -34,13 +30,8 @@ from api.schemas.batch_validation import (
 )
 from api.dependencies import (
     is_guest,
-    get_dialogue_generation_service,
     get_request_id,
-    get_prompt_engine,
     get_config_service,
-    get_llm_pricing_service,
-    get_skill_catalog_service,
-    get_trait_catalog_service,
     get_export_log_service,
     get_document_persistence_service,
     get_dialogue_metadata_service,
@@ -48,21 +39,9 @@ from api.dependencies import (
     get_batch_validation_job_manager,
     get_llm_usage_service,
 )
-from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
 from api.exceptions import InternalServerException, NotFoundException, ValidationException
 from core.errors import AuthorFacingError, public_error_message
-from services.dialogue_generation_service import DialogueGenerationService
 from services.configuration_service import ConfigurationService
-from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
-from services.scene_search_context import build_scene_context
-from services.scene_instruction_loader import augment_first_meeting_instructions
-from services.dialogue_dramatic_progression import (
-    DEFAULT_PROGRESSION_MAX_DEPTH,
-    compose_generation_instructions,
-)
-from services.skill_catalog_service import SkillCatalogService
-from services.prompt_catalog_loader import load_prompt_catalogs
-from services.trait_catalog_service import TraitCatalogService
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
     DocumentPersistenceService,
@@ -98,15 +77,6 @@ from api.schemas.unity_export import (
     ExportPreviewResponse,
     ValidateSchemaResponse,
 )
-from services.llm_cost_estimation import usd_to_eur
-from services.llm_pricing_service import LLMPricingService
-from services.token_estimation_service import (
-    DEFAULT_COMPLETION_TOKENS_PER_NODE,
-    expected_completion_tokens,
-)
-from constants import Defaults
-from services.context_token_budget import compute_context_selection_token_metrics
-from services.context_truncator import cap_context_text_to_budget, count_tokens_in_prompt_context_element
 
 logger = logging.getLogger(__name__)
 
@@ -231,337 +201,6 @@ def get_dialogue_metadata(
             resource_id=document_id,
             request_id=request_id,
         ) from exc
-
-
-def _build_prompt_from_request(
-    request_data: EstimateTokensRequest,
-    dialogue_service: DialogueGenerationService,
-    prompt_engine: PromptEngine,
-    skill_service: SkillCatalogService,
-    trait_service: TraitCatalogService
-) -> tuple[BuiltPrompt, Any]:
-    """Fonction helper pour construire un prompt à partir d'une requête.
-    
-    Args:
-        request_data: Données de la requête (sélections, instructions).
-        dialogue_service: Service de dialogue.
-        prompt_engine: Moteur de prompt.
-        skill_service: Service de catalogue des compétences injecté.
-        trait_service: Service de catalogue des traits injecté.
-        
-    Returns:
-        Tuple ``(BuiltPrompt, structured_context)``. La structure est construite au plafond
-        de mesure puis le texte est plafonné au budget utilisateur pour le LLM.
-        
-    Raises:
-        ValueError: Si le XML généré est invalide.
-    """
-    # 1. Charger catalogues (skills/traits) pour injection
-    skills_list, attributes_list, traits_list = load_prompt_catalogs(skill_service, trait_service)
-
-    # 2. Résoudre PJ/PNJ et enrichir le contexte
-    context_builder = dialogue_service.context_builder
-    dramatis = resolve_scene_dramatis(
-        player_character_id=request_data.player_character_id,
-        npc_speaker_id=request_data.npc_speaker_id,
-        context_selections=request_data.context_selections.model_dump(),
-        character_catalog=context_builder.get_characters_names(),
-    )
-    enriched_context = enrich_context_selections_for_scene(
-        request_data.context_selections,
-        dramatis,
-        context_builder=context_builder,
-    )
-    npc_speaker_id = dramatis.npc_speaker_id
-    player_character_id = dramatis.player_character_id
-
-    raw_scene_instructions = (request_data.user_instructions or "").strip()
-    if getattr(request_data, "scene_type", None) == "first_meeting" and (
-        "--- Référence canonique" not in raw_scene_instructions
-    ):
-        raw_scene_instructions = augment_first_meeting_instructions(
-            raw_scene_instructions,
-            npc_speaker_id=npc_speaker_id,
-            context_builder=context_builder,
-        )
-    scene_instruction = compose_generation_instructions(
-        raw_scene_instructions,
-        depth=0,
-        max_depth=DEFAULT_PROGRESSION_MAX_DEPTH,
-        is_start=True,
-        scene_type=getattr(request_data, "scene_type", None),
-    )
-
-    # 3. Construire le contexte GDD via ContextBuilder (bloquant : cette fonction
-    # s'exécute dans un thread déporté par ses appelants)
-    structured_context = build_scene_context(
-        context_builder,
-        enriched_context,
-        scene_instruction=scene_instruction,
-        organization_mode=request_data.organization_mode or "narrative",
-        max_tokens=Defaults.MAX_CONTEXT_TOKENS,
-        field_configs=request_data.field_configs,
-    )
-    # Sérialiser en texte pour le LLM puis appliquer le plafond (aligné orchestrateur SSE)
-    context_text = cap_context_text_to_budget(
-        context_builder.serialize_context_to_text(structured_context),
-        request_data.max_context_tokens,
-    )
-
-    # 5. Construire le prompt unifié via le builder unique (PromptInput)
-    prompt_input = PromptInput(
-        user_instructions=scene_instruction,
-        npc_speaker_id=npc_speaker_id,
-        player_character_id=player_character_id,
-        skills_list=skills_list,
-        attributes_list=attributes_list,
-        traits_list=traits_list,
-        context_summary=context_text,
-        structured_context=structured_context,
-        scene_location=enriched_context.scene_location,
-        max_choices=request_data.max_choices,
-        choices_mode=request_data.choices_mode,
-        narrative_tags=request_data.narrative_tags,
-        author_profile=request_data.author_profile,
-        game_rules=request_data.game_rules,
-        vocabulary_config=request_data.vocabulary_config,
-        include_narrative_guides=request_data.include_narrative_guides,
-        in_game_flags=request_data.in_game_flags,
-        max_context_tokens=request_data.max_context_tokens,
-        llm_model_identifier=request_data.llm_model_identifier,
-    )
-
-    return prompt_engine.build_prompt(prompt_input), structured_context
-
-
-@router.post(
-    "/preview-prompt",
-    response_model=PreviewPromptResponse,
-    status_code=status.HTTP_200_OK
-)
-async def preview_prompt(
-    request_data: PreviewPromptRequest,
-    request: Request,
-    dialogue_service: Annotated[DialogueGenerationService, Depends(get_dialogue_generation_service)],
-    prompt_engine: Annotated[PromptEngine, Depends(get_prompt_engine)],
-    skill_service: Annotated[SkillCatalogService, Depends(get_skill_catalog_service)],
-    trait_service: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> PreviewPromptResponse:
-    """Prévisualise le prompt brut construit sans estimer les tokens.
-    
-    Cet endpoint est dédié à la prévisualisation du prompt avant génération.
-    Pour estimer les tokens, utiliser /estimate-tokens à la place.
-    
-    Args:
-        request_data: Données de la requête (sélections, instructions).
-        request: La requête HTTP.
-        dialogue_service: Service de dialogue injecté.
-        prompt_engine: Moteur de prompt injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Prompt brut construit (format XML) et sa structure JSON.
-    """
-    def _run() -> PreviewPromptResponse:
-        """Corps synchrone déporté sur un thread (construction du prompt via ContextBuilder, bloquant)."""
-        # Convertir PreviewPromptRequest en EstimateTokensRequest pour réutiliser la logique
-        estimate_request = EstimateTokensRequest(
-            context_selections=request_data.context_selections,
-            user_instructions=request_data.user_instructions,
-            npc_speaker_id=request_data.npc_speaker_id,
-            player_character_id=request_data.player_character_id,
-            max_context_tokens=request_data.max_context_tokens,
-            system_prompt_override=request_data.system_prompt_override,
-            author_profile=request_data.author_profile,
-            game_rules=request_data.game_rules,
-            max_choices=request_data.max_choices,
-            choices_mode=request_data.choices_mode,
-            narrative_tags=request_data.narrative_tags,
-            vocabulary_config=request_data.vocabulary_config,
-            include_narrative_guides=request_data.include_narrative_guides,
-            field_configs=request_data.field_configs,
-            organization_mode=request_data.organization_mode,
-            in_game_flags=request_data.in_game_flags  # Ajouter les flags
-        )
-
-        try:
-            built, _structured_context = _build_prompt_from_request(estimate_request, dialogue_service, prompt_engine, skill_service, trait_service)
-        except ValueError as xml_error:
-            # Erreur XML détectée - récupérer les détails depuis l'exception
-            if "XML invalide" in str(xml_error) and hasattr(xml_error, 'xml_error_details'):
-                error_details = {
-                    "error": str(xml_error),
-                    "error_type": "XML_VALIDATION_ERROR",
-                    "xml_error_details": xml_error.xml_error_details,
-                    "raw_xml": getattr(xml_error, 'raw_xml', None)
-                }
-                logger.error(f"Erreur XML détaillée (request_id: {request_id}): {xml_error.xml_error_details}")
-                raise InternalServerException(
-                    message="Erreur lors de la construction du prompt: XML invalide généré",
-                    details=error_details,
-                    request_id=request_id
-                )
-            # Si pas de détails XML, re-lancer l'erreur originale
-            raise
-
-        # Convertir structured_prompt en dict pour la réponse
-        structured_prompt_dict = None
-        if built.structured_prompt:
-            try:
-                structured_prompt_dict = built.structured_prompt.model_dump()
-            except Exception as e:
-                logger.warning(f"Erreur lors de la conversion du structured_prompt en dict: {e}")
-
-        return PreviewPromptResponse(
-            raw_prompt=built.raw_prompt,
-            prompt_hash=built.prompt_hash,
-            structured_prompt=structured_prompt_dict
-        )
-
-    try:
-        return await asyncio.to_thread(_run)
-    except AuthorFacingError:
-        raise
-    except Exception as e:
-        logger.exception(f"Erreur lors de la prévisualisation du prompt (request_id: {request_id}): {type(e).__name__}: {str(e)}")
-        error_details = {
-            "error": str(e),
-            "error_type": type(e).__name__,
-        }
-        import sys
-        import traceback
-        if hasattr(sys, '_getframe'):
-            error_details["traceback"] = traceback.format_exc()
-        raise InternalServerException(
-            message="Erreur lors de la prévisualisation du prompt",
-            details=error_details,
-            request_id=request_id
-        )
-
-
-@router.post(
-    "/estimate-tokens",
-    response_model=EstimateTokensResponse,
-    status_code=status.HTTP_200_OK
-)
-async def estimate_tokens(
-    request_data: EstimateTokensRequest,
-    request: Request,
-    dialogue_service: Annotated[DialogueGenerationService, Depends(get_dialogue_generation_service)],
-    prompt_engine: Annotated[PromptEngine, Depends(get_prompt_engine)],
-    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
-    skill_service: Annotated[SkillCatalogService, Depends(get_skill_catalog_service)],
-    trait_service: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> EstimateTokensResponse:
-    """Estime le nombre de tokens pour un contexte donné.
-    
-    Args:
-        request_data: Données de la requête (sélections, instructions).
-        request: La requête HTTP.
-        dialogue_service: Service de dialogue injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Estimation du nombre de tokens et prompt brut réel.
-    """
-    def _run() -> EstimateTokensResponse:
-        """Corps synchrone déporté sur un thread (build prompt + métriques via ContextBuilder, bloquant)."""
-        # Construire le prompt en réutilisant la fonction helper
-        try:
-            built, structured_context = _build_prompt_from_request(request_data, dialogue_service, prompt_engine, skill_service, trait_service)
-        except ValueError as xml_error:
-            # Erreur XML détectée - récupérer les détails depuis l'exception
-            if "XML invalide" in str(xml_error) and hasattr(xml_error, 'xml_error_details'):
-                error_details = {
-                    "error": str(xml_error),
-                    "error_type": "XML_VALIDATION_ERROR",
-                    "xml_error_details": xml_error.xml_error_details,
-                    "raw_xml": getattr(xml_error, 'raw_xml', None)
-                }
-                logger.error(f"Erreur XML détaillée (request_id: {request_id}): {xml_error.xml_error_details}")
-                raise InternalServerException(
-                    message="Erreur lors de l'estimation de tokens: XML invalide généré",
-                    details=error_details,
-                    request_id=request_id
-                )
-            # Si pas de détails XML, re-lancer l'erreur originale
-            raise
-
-        context_builder = dialogue_service.context_builder
-        metrics = compute_context_selection_token_metrics(
-            context_builder,
-            full_selection=request_data.context_selections,
-            user_instructions=request_data.user_instructions,
-            field_configs=request_data.field_configs,
-            organization_mode=request_data.organization_mode or "narrative",
-            measurement_max_tokens=Defaults.MAX_CONTEXT_TOKENS,
-            user_budget_max_tokens=request_data.max_context_tokens,
-            prebuilt_structure=structured_context,
-        )
-        ctx_in_prompt = count_tokens_in_prompt_context_element(built.raw_prompt)
-        context_tokens = (
-            ctx_in_prompt
-            if ctx_in_prompt > 0
-            else metrics.context_tokens
-        )
-
-        # Convertir structured_prompt en dict pour la réponse
-        structured_prompt_dict = None
-        if built.structured_prompt:
-            try:
-                structured_prompt_dict = built.structured_prompt.model_dump()
-            except Exception as e:
-                logger.warning(f"Erreur lors de la conversion du structured_prompt en dict: {e}")
-
-        completion_tokens = expected_completion_tokens(
-            DEFAULT_COMPLETION_TOKENS_PER_NODE,
-            request_data.llm_model_identifier,
-            reasoning_effort=request_data.reasoning_effort,
-            max_completion_tokens=request_data.max_completion_tokens,
-        )
-        cost_usd = pricing_service.calculate_cost(
-            request_data.llm_model_identifier,
-            built.token_count,
-            completion_tokens,
-        )
-        estimated_cost_eur = usd_to_eur(cost_usd)
-
-        return EstimateTokensResponse(
-            context_tokens=context_tokens,
-            selection_tokens=metrics.selection_tokens,
-            context_token_breakdown=metrics.breakdown,
-            context_breakdown_note=metrics.breakdown_note,
-            token_count=built.token_count,
-            raw_prompt=built.raw_prompt,
-            prompt_hash=built.prompt_hash,
-            structured_prompt=structured_prompt_dict,
-            completion_tokens=completion_tokens,
-            estimated_cost_eur=estimated_cost_eur,
-        )
-
-    try:
-        return await asyncio.to_thread(_run)
-    except AuthorFacingError:
-        raise
-    except Exception as e:
-        logger.exception(f"Erreur lors de l'estimation de tokens (request_id: {request_id}): {type(e).__name__}: {str(e)}")
-        # Inclure plus de détails pour le debug
-        error_details = {
-            "error": str(e),
-            "error_type": type(e).__name__,
-        }
-        # Ajouter la traceback en développement uniquement
-        import sys
-        import traceback
-        if hasattr(sys, '_getframe'):
-            error_details["traceback"] = traceback.format_exc()
-        raise InternalServerException(
-            message="Erreur lors de l'estimation de tokens",
-            details=error_details,
-            request_id=request_id
-        )
 
 
 @router.post(
@@ -752,7 +391,6 @@ async def start_batch_validate_job(
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> BatchValidateJobCreateResponse:
     """Lance un job async de validation batch (N ≥ 20)."""
-    import asyncio
 
     owner = job_owner_key(current_user)
     document_ids = list(request_data.document_ids)

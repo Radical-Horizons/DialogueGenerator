@@ -74,6 +74,7 @@ test.describe('Scène au téléphone (story 20.18 lot A)', () => {
         body: JSON.stringify({
           prompt_tokens: 12_000,
           completion_tokens: 500,
+          estimated_cost_usd: 0.05,
           estimated_cost_eur: 0.05,
           provider: 'openai',
           model_id: 'gpt-6.2-sol',
@@ -198,7 +199,7 @@ const TOUCH_CHOICE = 'Je reviendrai.'
 /** Boutons, champs et cases visibles d'une barre ou du rail : taille, et bord hors de la fenêtre ou recouvert. */
 async function targetDefects(page: Page, testId: string): Promise<string[]> {
   return page.getByTestId(testId).evaluate((root, minimum) => {
-    const controls = [...root.querySelectorAll<HTMLElement>('button, select, input')]
+    const controls = [...root.querySelectorAll<HTMLElement>('button, select, input:not([hidden]), textarea')]
       .map((element) => ({
         name: element.getAttribute('aria-label') ?? element.textContent ?? '',
         // Une case se touche par son libellé.
@@ -321,3 +322,49 @@ test.describe('Scène au doigt sur tablette (story 20.18 lot B)', () => {
     expect(await targetDefects(page, 'play-rail'), 'rail de Jouer').toEqual([])
   })
 })
+
+const SHEET_DOC = {
+  ...FIXTURE_DOC,
+  scene: {
+    npcs: [{ name: 'Grish', entryId: null }],
+    pc: { name: 'Seigneuresse Uresaïr', entryId: null },
+    place: { name: 'La forge', entryId: null },
+    brief: 'Grish refuse de réparer la lame.',
+    tones: ['tendu'],
+    linkedEntries: [{ category: 'items', name: 'Lame ébréchée', mode: 'full', entryId: null }],
+  },
+  nodes: [FIXTURE_DOC.nodes[0], { id: 'N2', speaker: 'Grysh', line: 'Reviens demain.', choices: [] }],
+}
+
+for (const { name, width, height } of [
+  { name: 'téléphone', width: 375, height: 812 },
+  { name: 'tablette', width: 768, height: 1024 },
+]) {
+  test.describe(`Fiche de scène dépliée au doigt, ${name}`, () => {
+    test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+    test.use({ viewport: { width, height }, hasTouch: true })
+
+    test.afterEach(async ({ request }, testInfo) => {
+      const id = uniqueE2EDocumentId(`${PREFIX}-sheet`, testInfo)
+      await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+    })
+
+    test('cibles de 44 px, dans la fenêtre, sans se recouvrir ; le pli garde le focus', async ({ page, request }, testInfo) => {
+      const id = uniqueE2EDocumentId(`${PREFIX}-sheet`, testInfo)
+      await seedDocumentWithRetry(request, API_BASE, id, SHEET_DOC)
+      await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=script`)
+      const sheet = page.getByTestId('scene-sheet')
+      const fold = sheet.locator('[aria-expanded="false"]').first()
+      await expect(fold).toBeVisible({ timeout: E2E_MS.documentLoad })
+
+      await fold.focus()
+      await page.keyboard.press('Enter')
+      const unfold = sheet.getByRole('button', { name: /replier la fiche/ })
+      await expect(unfold).toBeFocused()
+      expect(await targetDefects(page, 'scene-sheet')).toEqual([])
+
+      await page.keyboard.press('Enter')
+      await expect(fold).toBeFocused()
+    })
+  })
+}

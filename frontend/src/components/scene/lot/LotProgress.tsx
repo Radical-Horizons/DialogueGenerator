@@ -152,7 +152,8 @@ export function LotProgress({ titleOf }: { titleOf: (id: string) => string }) {
             aria-keyshortcuts="Control+Enter"
             disabled={launching || busy}
             onClick={() => void resume()}
-            style={{ ...fillButton, opacity: launching || busy ? 0.7 : 1 }}
+            className="dg-btn-primary"
+            style={fillButton}
           >
             <span>{LOT_LABELS.resume(rest)}</span>
             <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', fontWeight: 400, letterSpacing: '0.05em', opacity: redesignDim.onFill }}>

@@ -127,6 +127,12 @@ export const API_TIMEOUTS = {
   USAGE_EXPORT: 120000,
   /** Timeout pour les requêtes LLM longues (5 minutes) - génération de dialogues */
   LLM_GENERATION: 300000,
+  /**
+   * Réponse du modèle attendue d'un bloc (réécriture, relecture, discussion). Au-dessus de l'échéance
+   * du serveur (`REQUEST_DEADLINE_SECONDS`, 240 s), sous les 300 s du proxy : c'est le serveur qui
+   * dit ce qui s'est passé, et rien n'est payé après le départ du navigateur.
+   */
+  MODEL_ANSWER: 270000,
   /** Timeout pour l'annulation d'un job de génération (10 secondes) - Story 0.8 */
   CANCEL_JOB: 10000,
   /** Construction / estimation contexte GDD volumineux. La perf doit rester quasi instantanée côté serveur. */

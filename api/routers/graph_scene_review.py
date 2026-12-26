@@ -5,7 +5,8 @@
 
 Le serveur ne touche jamais au document et ne garde pas les notes. Invité refusé (403), droit
 d'édition du dialogue exigé (403 ``dialogue_access_denied``), budget contrôlé sur l'estimation
-(429), réponse du modèle inutilisable ou erreur du fournisseur (502 générique).
+(429), réponse du modèle inutilisable, délai dépassé ou erreur du fournisseur (502, dit par
+``describe_generation_error``).
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from api.exceptions import APIException, ValidationException
 from api.routers.graph_router_helpers import (
     apply_reasoning_effort,
     create_llm_client_for_router,
+    model_call_failure,
     raise_if_over_budget,
     require_dialogue_edit,
     resolve_and_enrich_graph_context,
@@ -42,6 +44,7 @@ from api.schemas.scene_review import SceneReviewEstimate, SceneReviewRequest, Sc
 from models.scene_review import SceneReviewNote
 from api.utils.graph_estimation import resolve_model_and_provider
 from core.context.context_builder import ContextBuilder
+from core.llm.provider_call import REQUEST_DEADLINE_SECONDS
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
@@ -56,7 +59,6 @@ from services.scene_review import (
     SCENE_REVIEW_USAGE_ENDPOINT,
     ReviewField,
     SceneReviewLLMResponse,
-    SceneReviewUnusableError,
     build_review_body,
     notes_of_response,
     review_fields,
@@ -68,7 +70,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-LLM_ERROR_MESSAGE = "Le modèle n'a pas produit de relecture utilisable."
 ACCESS_DENIED_MESSAGE = "Relecture refusée : ce dialogue ne vous est pas ouvert en écriture."
 
 
@@ -238,32 +239,18 @@ async def review_scene(
         )
         apply_reasoning_effort(llm_client, body.reasoning_effort)
         with capture_llm_calls() as llm_calls:
-            results = await llm_client.generate_variants(
-                prompt=built.prompt,
-                k=1,
-                response_model=SceneReviewLLMResponse,
-                user_system_prompt_override=built.system_prompt,
-            )
+            async with asyncio.timeout(REQUEST_DEADLINE_SECONDS):
+                results = await llm_client.generate_variants(
+                    prompt=built.prompt,
+                    k=1,
+                    response_model=SceneReviewLLMResponse,
+                    user_system_prompt_override=built.system_prompt,
+                )
         llm_notes = notes_of_response(results[0] if results else None, built.fields)
     except ValidationException:
         raise
-    except SceneReviewUnusableError as exc:
-        logger.error("scene-review : réponse inutilisable (request_id=%s) : %s", request_id, exc)
-        raise APIException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            code="llm_error",
-            message=LLM_ERROR_MESSAGE,
-            request_id=request_id,
-        ) from exc
     except Exception as exc:
-        # Le détail (fournisseur, identifiants de requête) reste dans les logs.
-        logger.error("scene-review : appel LLM en échec (request_id=%s) : %s", request_id, exc, exc_info=True)
-        raise APIException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            code="llm_error",
-            message=LLM_ERROR_MESSAGE,
-            request_id=request_id,
-        ) from exc
+        raise model_call_failure(exc, request_id, call="scene-review") from exc
 
     call_id = llm_calls[-1] if llm_calls else None
     if call_id:

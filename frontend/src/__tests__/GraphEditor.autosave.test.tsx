@@ -55,9 +55,9 @@ vi.mock('../api/costs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/costs')>()),
   getBudget: vi.fn(() => new Promise(() => {})),
 }))
-vi.mock('../api/dialogues', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api/dialogues')>()),
-  estimateTokens: vi.fn(() => new Promise(() => {})),
+vi.mock('../api/graph', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/graph')>()),
+  estimateOpeningCost: vi.fn(() => new Promise(() => {})),
 }))
 
 /** Un appel oublié ci-dessus échoue ici à chaque fois, au lieu d'échouer un jour sur un poste chargé. */

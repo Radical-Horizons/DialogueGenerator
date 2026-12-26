@@ -29,7 +29,8 @@ export function BatchGenerateFromNodesModal({
 }: BatchGenerateFromNodesModalProps) {
   const interrupted = useBatchNodeGenerationJobStore((s) => s.status === 'interrupted')
 
-  if (!open) return null
+  // Ni suivi ni rapport (suivi coupé) : la fenêtre n'aurait rien à dire.
+  if (!open || (!isGenerating && !report)) return null
 
   const failedCount = report?.error_count ?? 0
   const pendingCount = report ? report.items.length - report.ok_count : 0
@@ -172,14 +173,8 @@ export function BatchGenerateFromNodesModal({
                   type="button"
                   data-testid="batch-generate-resume"
                   onClick={() => void onRetryFailed()}
-                  style={{
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: 6,
-                    border: `1px solid ${theme.border.primary}`,
-                    background: theme.button.primary?.background || theme.button.default.background,
-                    color: theme.button.primary?.color || theme.button.default.color,
-                    cursor: 'pointer',
-                  }}
+                  className="dg-btn-primary"
+                  style={{ padding: '0.4rem 0.8rem', borderRadius: 6 }}
                 >
                   Reprendre
                 </button>
@@ -189,14 +184,8 @@ export function BatchGenerateFromNodesModal({
                   type="button"
                   data-testid="batch-generate-retry"
                   onClick={() => void onRetryFailed()}
-                  style={{
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: 6,
-                    border: `1px solid ${theme.border.primary}`,
-                    background: theme.button.primary?.background || theme.button.default.background,
-                    color: theme.button.primary?.color || theme.button.default.color,
-                    cursor: 'pointer',
-                  }}
+                  className="dg-btn-primary"
+                  style={{ padding: '0.4rem 0.8rem', borderRadius: 6 }}
                 >
                   Réessayer les échecs
                 </button>

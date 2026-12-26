@@ -66,7 +66,6 @@ def mock_builder() -> MagicMock:
     b = MagicMock()
     b.gdd_revision = 1
     b.build_context_json.side_effect = _built_context
-    b.serialize_context_to_text.return_value = "context-text"
     return b
 
 
@@ -94,11 +93,9 @@ def test_compute_selection_tokens_full(mock_builder: MagicMock) -> None:
         measurement_max_tokens=Defaults.MAX_CONTEXT_TOKENS,
     )
     assert metrics.selection_tokens == 42
-    assert metrics.context_tokens == 42
     assert len(metrics.breakdown) == 1
     assert metrics.breakdown[0].entity_type == "characters"
     assert metrics.breakdown[0].mode == "full"
-    assert "somme" in metrics.breakdown_note.lower() or "en-têtes" in metrics.breakdown_note.lower()
 
 
 def test_compute_selection_empty(mock_builder: MagicMock) -> None:
@@ -113,7 +110,6 @@ def test_compute_selection_empty(mock_builder: MagicMock) -> None:
         measurement_max_tokens=Defaults.MAX_CONTEXT_TOKENS,
     )
     assert metrics.selection_tokens == 42
-    assert metrics.context_tokens == 42
     assert metrics.breakdown == []
 
 
@@ -198,30 +194,6 @@ def test_metrics_cache_invalidated_on_revision_change(mock_builder: MagicMock) -
     mock_builder.gdd_revision = 2
     compute_context_selection_token_metrics(mock_builder, **kwargs)
     assert mock_builder.build_context_json.call_count == 2
-
-
-def test_metrics_reuses_prebuilt_structure(mock_builder: MagicMock) -> None:
-    """prebuilt_structure fourni → aucun build_context_json (chemin /dialogues)."""
-    sel = ContextSelection(characters_full=["Alice"])
-    prebuilt = PromptStructure(
-        sections=[],
-        metadata=PromptMetadata(
-            totalTokens=50,
-            generatedAt="2026-01-01T00:00:00",
-            organizationMode="narrative",
-        ),
-    )
-    metrics = compute_context_selection_token_metrics(
-        mock_builder,
-        full_selection=sel,
-        user_instructions=" ",
-        field_configs=None,
-        organization_mode="narrative",
-        measurement_max_tokens=Defaults.MAX_CONTEXT_TOKENS,
-        prebuilt_structure=prebuilt,
-    )
-    assert metrics.selection_tokens == 50
-    assert mock_builder.build_context_json.call_count == 0
 
 
 @pytest.mark.parametrize("kept", [

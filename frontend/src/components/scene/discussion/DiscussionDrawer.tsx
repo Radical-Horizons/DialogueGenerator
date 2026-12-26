@@ -389,7 +389,7 @@ export function DiscussionDrawer({ onClose, inertRootRef }: DiscussionDrawerProp
           </div>
         )}
         {showTrace && <MessageList messages={messages} pendingQuestion={pendingQuestion} testIdPrefix="discussion" />}
-        <TurnStatus sending={sending} failed={turnError === 'model'} modelLabel={pendingModel} testIdPrefix="discussion" />
+        <TurnStatus sending={sending} error={turnError} modelLabel={pendingModel} testIdPrefix="discussion" />
       </DrawerBody>
 
       {showTrace && (
@@ -405,7 +405,7 @@ export function DiscussionDrawer({ onClose, inertRootRef }: DiscussionDrawerProp
           placeholder={placeholder}
           costLine={costLine}
           countLine={L.messages(Math.min(messageCount, maxMessages), maxMessages)}
-          retry={turnError === 'model'}
+          retry={turnError !== null}
           budgetBlocked={budgetBlocked}
           budgetQuota={budgetQuota}
           full={full}

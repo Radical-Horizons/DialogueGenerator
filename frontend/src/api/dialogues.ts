@@ -2,57 +2,13 @@
  * API client pour la génération de dialogues.
  */
 import apiClient from './client'
-import { API_TIMEOUTS } from '../constants'
 import type {
   BatchExportRequest,
   BatchExportResponse,
   BatchExportPreviewRequest,
   BatchExportPreviewResponse,
-  EstimateTokensRequest,
-  EstimateTokensResponse,
-  PreviewPromptRequest,
-  PreviewPromptResponse,
 } from '../types/api'
 import type { ValidateSchemaResponse, ExportPreviewResponse } from '../types/graph'
-
-/**
- * Estime le nombre de tokens pour un contexte donné.
- * 
- * Retourne également le prompt brut construit, mais pour la prévisualisation
- * uniquement (sans estimation), utiliser previewPrompt à la place.
- */
-export async function estimateTokens(
-  request: EstimateTokensRequest,
-  signal?: AbortSignal
-): Promise<EstimateTokensResponse> {
-  const response = await apiClient.post<EstimateTokensResponse>('/api/v1/dialogues/estimate-tokens', request, {
-    signal,
-    timeout: API_TIMEOUTS.CONTEXT_ESTIMATION,
-  })
-  return response.data
-}
-
-/**
- * Prévisualise le prompt brut construit sans estimer les tokens.
- * 
- * Utilisé pour la prévisualisation du prompt avant génération.
- * Pour estimer les tokens, utiliser estimateTokens à la place.
- * 
- * Utilise un timeout étendu (60 secondes) car la construction du prompt peut être lente,
- * notamment via ngrok qui ajoute de la latence réseau.
- */
-export async function previewPrompt(
-  request: PreviewPromptRequest
-): Promise<PreviewPromptResponse> {
-  const response = await apiClient.post<PreviewPromptResponse>(
-    '/api/v1/dialogues/preview-prompt',
-    request,
-    {
-      timeout: 60000, // 60 secondes pour la construction du prompt (plus long en production via ngrok)
-    }
-  )
-  return response.data
-}
 
 /**
  * Valide un document persisté contre le schéma Unity (Story 5.3 / FR51).

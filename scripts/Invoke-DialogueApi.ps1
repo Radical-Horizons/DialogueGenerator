@@ -18,7 +18,7 @@
     Preferer a -Query via npm run api:invoke (hashtable non serialisable par npm).
 
 .PARAMETER Query
-    Hashtable PowerShell — **uniquement** en appel direct pwsh -File, pas via npm.
+    Hashtable PowerShell : **uniquement** en appel direct pwsh -File, pas via npm.
 
 .EXAMPLE
     npm run api:invoke -- -Method POST -Path /api/v1/gdd-notion-sync/sync -QueryString category_file=Personnages.json

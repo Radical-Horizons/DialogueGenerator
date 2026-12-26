@@ -20,7 +20,8 @@
   color: var(--dg-ui-button-primary-color);
 }
 
-.dg-btn-primary:hover:not(:disabled) {
+/** `aria-disabled` : fermé, mais encore lu au clavier. Il ne promet pas un clic qui ne ferait rien. */
+.dg-btn-primary:hover:not(:disabled):not([aria-disabled='true']) {
   background-color: var(--dg-ui-button-primary-hover-background);
 }
 

@@ -194,7 +194,8 @@ export function GddNotionSyncProgressModal({
                 <button
                   type="button"
                   onClick={onUnpause}
-                  style={modalButtonStylePrimary}
+                  className="dg-btn-primary"
+                  style={modalButtonBox}
                 >
                   Continuer
                 </button>
@@ -214,23 +215,19 @@ export function GddNotionSyncProgressModal({
   )
 }
 
-const modalButtonStyle: CSSProperties = {
+const modalButtonBox: CSSProperties = {
   padding: '0.45rem 0.85rem',
   borderRadius: '6px',
+  fontSize: remSize('body'),
+}
+
+const modalButtonStyle: CSSProperties = {
+  ...modalButtonBox,
   border: `1px solid ${theme.button.default.border}`,
   backgroundColor: 'transparent',
   color: redesignText.body,
   cursor: 'pointer',
-  fontSize: remSize('body'),
   fontWeight: 500,
-}
-
-const modalButtonStylePrimary: CSSProperties = {
-  ...modalButtonStyle,
-  borderColor: theme.button.primary.background,
-  backgroundColor: theme.button.primary.background,
-  color: theme.button.primary.color,
-  fontWeight: 600,
 }
 
 const modalButtonStyleDanger: CSSProperties = {

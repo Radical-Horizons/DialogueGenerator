@@ -23,7 +23,7 @@ import { useGraphStore } from './graphStore'
 import { mentionNames, useSceneCatalogStore } from './sceneCatalogStore'
 import { sceneFicheStatusOf, useSceneFicheStatusStore } from './sceneFicheStatusStore'
 import { effectiveSceneSheet } from './slices/sceneSlice'
-import { classifyTurnFailure, serverError } from './utils/conversationErrors'
+import { classifyTurnFailure, modelRequestError, serverError } from './utils/conversationErrors'
 import { isGraphLeft, openDialogueId, openDialogueRef } from './utils/dialogueOrigin'
 import { isSceneReadOnly } from './utils/sceneAccess'
 
@@ -99,13 +99,7 @@ async function failureOf(error: unknown): Promise<SceneSearchFailure> {
   if (failure.kind === 'forbidden') {
     return { kind: 'failed', message: 'Vous ne pouvez pas lancer de recherche.', retry: false }
   }
-  const timedOut = (error as { code?: string } | null)?.code === 'ECONNABORTED'
-  const message = timedOut
-    ? 'Le serveur n’a pas répondu à temps.'
-    : serverError(error).status
-      ? 'Le serveur n’a pas pu faire la recherche.'
-      : 'Réseau indisponible : la recherche n’a pas abouti.'
-  return { kind: 'failed', message, retry: true }
+  return { kind: 'failed', message: modelRequestError(error, 'la recherche'), retry: true }
 }
 
 /** Le serveur ne lance plus de tour ; une demande perdue est refaite une fois. */

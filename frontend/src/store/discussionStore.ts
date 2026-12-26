@@ -28,7 +28,7 @@ import {
 import { usageDialogueId } from '../utils/usageDialogueId'
 import { drawerNodeId, useDrawerStore } from './drawerStore'
 import { useGraphStore } from './graphStore'
-import { classifyTurnFailure, serverError } from './utils/conversationErrors'
+import { classifyTurnFailure, modelRequestError, serverError } from './utils/conversationErrors'
 import { openDialogueId } from './utils/dialogueOrigin'
 
 export const DISCUSSION_ESTIMATE_DELAY_MS = 400
@@ -39,9 +39,6 @@ export type DiscussionAccess = 'writer' | 'guest' | 'reader'
 
 /** Pourquoi le tiroir ne peut pas (ou plus) envoyer de question. */
 export type DiscussionLock = 'guest' | 'reader' | null
-
-/** Échec du dernier tour : le modèle ou le réseau (question remise dans le champ). */
-export type DiscussionTurnError = 'model' | null
 
 interface DiscussionState {
   /** Dialogue (identifiant d'usage, sans `.json`) dont le store garde l'état. */
@@ -57,7 +54,8 @@ interface DiscussionState {
   /** Question partie, montrée pendant que le modèle répond. */
   pendingQuestion: string | null
   sending: boolean
-  turnError: DiscussionTurnError
+  /** Raison de l'échec du dernier tour, dite à l'auteur. */
+  turnError: string | null
   /** Conversation pleine (409 ou plafond atteint) : lisible, plus de nouveau tour. */
   full: boolean
   /** Plafond du budget mensuel consommé (429 `QUOTA_EXCEEDED`), `null` sinon. */
@@ -93,7 +91,7 @@ const perNode = {
   draft: '',
   pendingQuestion: null,
   sending: false,
-  turnError: null as DiscussionTurnError,
+  turnError: null as string | null,
   full: false,
   budgetQuota: null,
   budgetBlocked: false,
@@ -253,7 +251,7 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
         set({ ...restored, budgetBlocked: true, budgetQuota: failure.quota })
         return
       case 'model':
-        set({ ...restored, turnError: 'model' })
+        set({ ...restored, turnError: modelRequestError(error, 'la réponse') })
     }
   }
 

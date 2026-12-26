@@ -45,7 +45,7 @@ Write-Host ""
 
 # Vérifier si déjà activé
 if ($env:VIRTUAL_ENV) {
-    Write-Host "ℹ️  Un venv est déjà activé dans cette session:" -ForegroundColor Cyan
+    Write-Host "Un venv est déjà activé dans cette session:" -ForegroundColor Cyan
     Write-Host "   $env:VIRTUAL_ENV" -ForegroundColor Gray
     Write-Host ""
     $response = Read-Host "Voulez-vous activer le venv du projet ? (o/N)"

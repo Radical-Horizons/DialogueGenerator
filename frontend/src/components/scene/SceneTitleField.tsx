@@ -3,6 +3,7 @@
  * ne change pas ; un titre vide n'est pas enregistré.
  */
 import { useRef, useState, type CSSProperties } from 'react'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGraphStore } from '../../store/graphStore'
 import {
   redesignFont,
@@ -35,6 +36,7 @@ const textStyle: CSSProperties = {
 
 export function SceneTitleField({ title, readOnly }: { title: string; readOnly: boolean }) {
   const setDocumentTitle = useGraphStore((state) => state.setDocumentTitle)
+  const targetHeight = useSceneTargetHeight(0)
   const [draft, setDraft] = useState<string | null>(null)
   /** Titre enregistré avant la saisie en cours ; `undefined` tant que rien n'est tapé. */
   const previous = useRef<string | null | undefined>(undefined)
@@ -68,7 +70,7 @@ export function SceneTitleField({ title, readOnly }: { title: string; readOnly: 
   return (
     <h2 style={titleStyle}>
       {/* La copie invisible donne sa hauteur à la case : le champ suit, sans mesure. */}
-      <span style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <span style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', minHeight: targetHeight }}>
         <span aria-hidden="true" style={{ ...textStyle, visibility: 'hidden' }}>
           {`${value} `}
         </span>

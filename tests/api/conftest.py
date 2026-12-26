@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Callable, Iterator
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,9 +15,22 @@ from api.dependencies import (
 )
 from api.main import app
 from api.routers.auth import get_current_user
+from core.prompt.prompt_engine import BuiltPrompt
 from services.configuration_service import ConfigurationService
+from services.opening_request import GenerateUnityDialogueRequest
 from services.repositories.sqlite.connection import DatabaseConnection
 from tests.api.llm_usage_support import Usage
+
+
+@pytest.fixture
+def opening_prompt() -> Callable[..., BuiltPrompt]:
+    """Prompt de la première réplique d'une scène, tel que le modèle le reçoit, depuis les champs de la demande."""
+
+    def build(**fields: Any) -> BuiltPrompt:
+        factory = app.state.container.get_graph_prompt_context_factory()
+        return factory.build_opening(GenerateUnityDialogueRequest(**fields))
+
+    return build
 
 
 @pytest.fixture

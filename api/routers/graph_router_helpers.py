@@ -20,6 +20,7 @@ from services.document_persistence_service import (
     DialogueAccessDeniedError,
     DocumentPersistenceService,
 )
+from services.generation_stream import describe_generation_error
 from services.gdd_context_fingerprint import NotedGddContext, note_gdd_context
 from services.llm_usage_service import LLMUsageService
 from services.scene_dramatis import (
@@ -125,6 +126,24 @@ def raise_if_over_budget(
             **details,
         },
         request_id=request_id,
+    )
+
+
+def model_call_failure(exc: Exception, request_id: Optional[str], *, call: str) -> APIException:
+    """Erreur 502 à lever quand un appel au modèle a échoué ou rendu une réponse inutilisable.
+
+    Message et code sont ceux de toute génération (``describe_generation_error``) ; le détail
+    (fournisseur, identifiants de requête) reste au journal.
+
+    Args:
+        exc: Échec de l'appel.
+        request_id: Identifiant de la requête.
+        call: Nom de l'appel au journal.
+    """
+    logger.error("%s : appel au modèle en échec (request_id=%s) : %s", call, request_id, exc, exc_info=exc)
+    message, code = describe_generation_error(exc)
+    return APIException(
+        status_code=status.HTTP_502_BAD_GATEWAY, code=code, message=message, request_id=request_id
     )
 
 

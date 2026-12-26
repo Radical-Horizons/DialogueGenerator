@@ -81,6 +81,21 @@ test.describe('Première réplique', () => {
     expect(created).toHaveLength(1)
   })
 
+  test('coût annoncé au-delà du budget restant : l’alerte s’affiche avant tout appel', async ({ page, request }) => {
+    const budgetUrl = `${API_BASE}/api/v1/costs/budget`
+    const { quota } = (await (await request.get(budgetUrl)).json()) as { quota: number }
+    try {
+      await request.put(budgetUrl, { data: { quota: 0.0001 } })
+      await gotoSceneGraphAndWaitForDocument(page, id)
+      const slot = slotOf(page)
+      await expect(slot.getByTestId('write-slot-estimate')).toContainText(/TOKENS · ≈ .*€/, { timeout: E2E_MS.ui })
+      await expect(slot.getByTestId('write-slot-blocked')).toContainText('Le coût estimé dépasse le budget restant')
+      await expect(slot.getByTestId('write-slot-generate')).toBeDisabled()
+    } finally {
+      await request.put(budgetUrl, { data: { quota } })
+    }
+  })
+
   test('écrite par le job d’ouverture, refusée sans job quand le quota ne la couvre pas', async ({ page, request }) => {
     const budgetUrl = `${API_BASE}/api/v1/costs/budget`
     const { quota } = (await (await request.get(budgetUrl)).json()) as { quota: number }

@@ -99,6 +99,11 @@ jobs:
       - name: mypy (types)
         run: python -m mypy
 
+      # Le poste de développement est sous Windows : un appel POSIX sans garde `sys.platform`
+      # y casse `typecheck:python`, et avec lui `test:premerge`, sans rien montrer ici.
+      - name: mypy vu de Windows
+        run: python -m mypy --platform win32
+
       - name: Vulnérabilités connues des paquets livrés (informatif)
         continue-on-error: true
         run: |

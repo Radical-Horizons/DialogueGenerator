@@ -71,8 +71,8 @@ describe('JournalRecoveryBanner', () => {
     expect(status.querySelector('button')).toBeNull()
     expect(screen.queryByTestId('journal-recovery-conflict')).toBeNull()
     const resume = screen.getByRole('button', { name: 'Reprendre' })
-    expect(resume.style.background).not.toBe('transparent')
-    expect(screen.getByRole('button', { name: 'Écarter' }).style.background).toBe('transparent')
+    expect(resume).toHaveClass('dg-btn-primary')
+    expect(screen.getByRole('button', { name: 'Écarter' })).not.toHaveClass('dg-btn-primary')
 
     await userEvent.click(resume)
     expect(resumeJournal).toHaveBeenCalledTimes(1)

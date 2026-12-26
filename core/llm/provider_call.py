@@ -23,6 +23,10 @@ T = TypeVar("T")
 # délai de lecture par défaut du SDK OpenAI ; les appels relevés au journal durent 93 s au plus.
 CALL_DEADLINE_SECONDS = 600.0
 
+# Réponse rendue d'un bloc à une requête HTTP (réécriture, relecture, discussion) : avant le délai du
+# navigateur (``API_TIMEOUTS.MODEL_ANSWER``) et celui du proxy (300 s), sinon elle est payée sans être lue.
+REQUEST_DEADLINE_SECONDS = 240.0
+
 
 def call_deadline() -> float:
     """Instant (horloge de la boucle) où un appel qui commence doit être terminé."""

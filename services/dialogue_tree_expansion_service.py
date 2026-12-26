@@ -50,8 +50,8 @@ class TreeExpansionParentFailure:
     error_code: str = "expansion_failed"
 
 
-class TreeExpansionError(Exception):
-    """Erreur bloquante pendant l'expansion BFS (fail-fast)."""
+class TreeExpansionError(ValueError):
+    """Réplique en échec qui arrête tout l'arbre ; le message en nomme la cause, pour l'auteur."""
 
     def __init__(
         self,
@@ -225,7 +225,7 @@ class _GrowingTree:
             )
             if not self.allow_partial:
                 raise TreeExpansionError(
-                    f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
+                    f"Arbre arrêté à la réplique « {parent_id} » : {failure.error}",
                     failure=failure,
                 ) from exc
             self.failures.append(failure)

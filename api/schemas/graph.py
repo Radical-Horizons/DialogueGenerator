@@ -72,6 +72,7 @@ class EstimateCostPerNodeBreakdown(BaseModel):
 
 class EstimateCostResponse(BaseModel):
     """Réponse d'estimation de coût (sans appel LLM)."""
+    estimated_cost_usd: float = Field(..., description="Coût total estimé, dans la monnaie du budget")
     estimated_cost_eur: float = Field(..., description="Coût total estimé (€, converti depuis USD)")
     prompt_tokens: int = Field(..., description="Tokens prompt estimés")
     completion_tokens: int = Field(..., description="Tokens completion estimés (total si batch)")
@@ -658,6 +659,6 @@ class ExpandTreeResponse(BaseModel):
     )
     cost_usd: Optional[float] = Field(None, description="Coût USD estimé (dry-run ou cumul)")
     llm_model_identifier: str = Field(
-        default=ModelNames.GPT_5_MINI,
+        default=ModelNames.ECONOMY,
         description="Modèle LLM effectivement utilisé",
     )

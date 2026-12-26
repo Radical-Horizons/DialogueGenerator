@@ -327,14 +327,8 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
                 data-testid="export-preview-export-button"
                 disabled={!singlePreview?.validation.is_valid}
                 onClick={onExport}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '4px',
-                  border: 'none',
-                  background: theme.button.primary.background,
-                  color: theme.button.primary.color,
-                  cursor: 'pointer',
-                }}
+                className="dg-btn-primary"
+                style={{ padding: '0.5rem 1rem', borderRadius: '4px' }}
               >
                 Exporter
               </button>

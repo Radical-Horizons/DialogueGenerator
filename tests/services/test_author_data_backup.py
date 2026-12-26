@@ -8,11 +8,14 @@ import json
 import logging
 from pathlib import Path
 import sqlite3
+import subprocess
 import zipfile
 
 import pytest
 
 from services.author_data_backup import (
+    AUTHOR_FILES,
+    AUTHOR_FOLDERS,
     DATABASE_PATH,
     AuthorData,
     DatabaseInUseError,
@@ -69,6 +72,13 @@ def _rows(content: bytes, sql: str) -> list[tuple[object, ...]]:
     with closing(sqlite3.connect(":memory:")) as copy:
         copy.deserialize(content[:18] + b"\x01\x01" + content[20:])
         return copy.execute(sql).fetchall()
+
+
+@pytest.mark.parametrize("path", [DATABASE_PATH, *AUTHOR_FILES, *(f"{folder}/x.json" for folder in AUTHOR_FOLDERS)])
+def test_what_authors_write_never_enters_git(path: str) -> None:
+    """Versionnée, une donnée d'auteur serait remise à l'état du dépôt par le déploiement suivant."""
+    ignored = subprocess.run(["git", "check-ignore", "-q", path], cwd=Path(__file__).resolve().parents[2])
+    assert ignored.returncode == 0, f"{path} : à ajouter à .gitignore"
 
 
 def test_archive_holds_every_author_file_and_a_clean_database_copy(library: SceneLibrary) -> None:

@@ -7,8 +7,10 @@ import {
   rerunAbTestApi,
   startAbTestApi,
 } from '../../api/templates'
+import { MAX_TRANSIENT_POLL_FAILURES, isTransientPollError } from '../../store/batchJobPolling'
 import { getErrorMessage } from '../../types/errors'
 import type { ABTestCreateRequest, ABTestHistoryItem, ABTestResult } from '../../types/template'
+import { isAbTestActive } from '../../utils/abTestCharts'
 import { useToast } from '../shared'
 
 /** Réglage d'un essai, tel qu'il part au serveur. */
@@ -76,16 +78,22 @@ export function useAbTests(isOpen: boolean) {
 
   const startPolling = (testId: string) => {
     stopPoll()
+    let failures = 0
     pollRef.current = setInterval(() => {
       void (async () => {
         try {
           const next = await loadTest(testId)
-          if (next.status === 'completed' || next.status === 'failed') {
+          failures = 0
+          if (!isAbTestActive(next.status)) {
             stopPoll()
             await loadHistory()
           }
-        } catch {
+        } catch (caught) {
+          failures += 1
+          // Serveur qui redémarre : l'essai se relira « interrompu » dès son retour.
+          if (isTransientPollError(caught) && failures <= MAX_TRANSIENT_POLL_FAILURES) return
           stopPoll()
+          setError(getErrorMessage(caught, 'Impossible de suivre l’essai'))
         }
       })()
     }, 1000)
@@ -138,7 +146,7 @@ export function useAbTests(isOpen: boolean) {
   /** Ouvre un essai de l'historique, et le suit s'il tourne encore. */
   const open = async (testId: string) => {
     const next = await loadTest(testId)
-    if (next.status === 'queued' || next.status === 'running') {
+    if (isAbTestActive(next.status)) {
       startPolling(testId)
     }
   }

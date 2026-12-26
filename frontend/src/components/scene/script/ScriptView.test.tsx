@@ -69,6 +69,7 @@ vi.mock('../../../api/graph', async (importOriginal) => ({
   estimateCost: vi.fn().mockResolvedValue({
     prompt_tokens: 12000,
     completion_tokens: 500,
+    estimated_cost_usd: 0.05,
     estimated_cost_eur: 0.05,
     provider: 'openai',
     model_id: 'gpt-6.2-sol',
@@ -1926,6 +1927,20 @@ describe('ScriptView en mode Focus (story 20.16)', () => {
     act(() => within(success).getAllByRole('button')[0].focus())
     expect(success).toHaveStyle({ opacity: '1' })
     expect(block('Réplique Ouverture de Grish').style.opacity).toBe(redesignDim.focusBlock)
+  })
+
+  it('fil laissé ouvert en entrant : TAB mène quand même à la suite vide suivante', async () => {
+    await loadDoc()
+    const { rerender } = renderScript('narrow')
+    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' }))
+    rerender(
+      <MemoryRouter>
+        <Harness tier="narrow" focusActive />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('dialog', { name: 'Fil de la lecture' })).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    expect(screen.getByTestId('script-slot')).toHaveAttribute('data-tab-target', 'true')
   })
 
   it('hors Focus : aucun bloc atténué, le fil revient', async () => {

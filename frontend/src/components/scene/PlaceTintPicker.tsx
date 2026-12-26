@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import { useScenePhone } from '../../hooks/useSceneBinderLayout'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { redesignAccent, redesignRadius, redesignSurface } from '../../theme/redesignTokens'
 import {
   TINT_KEYS,
@@ -26,8 +26,7 @@ export function PlaceTintPicker({
 }) {
   const shown = placeTint(place)
   const chosen = chosenPlaceTint(place)
-  const phone = useScenePhone()
-  const size = phone ? 44 : 28
+  const size = useSceneTargetHeight(28)
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
     if (step === 0) return
@@ -47,7 +46,7 @@ export function PlaceTintPicker({
         aria-labelledby="scene-sheet-tint-label"
         data-testid="scene-sheet-tints"
         onKeyDown={onKeyDown}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: phone ? 0 : 5 }}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: size > 28 ? 0 : 5 }}
       >
         {TINT_KEYS.map((tint) => {
           const on = tint === shown

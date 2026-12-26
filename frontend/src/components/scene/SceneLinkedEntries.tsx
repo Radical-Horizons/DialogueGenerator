@@ -1,4 +1,5 @@
 /** « Fiches liées » de la fiche dépliée : aperçu au clic, retrait. */
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGraphStore } from '../../store/graphStore'
 import { mentionCatalogs, useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { redesignHairline, redesignSpacing, redesignText } from '../../theme/redesignTokens'
@@ -17,6 +18,7 @@ export function SceneLinkedEntries({
   readOnly: boolean
   onPreview: (target: ScenePreviewTarget) => void
 }) {
+  const previewHeight = useSceneTargetHeight(0)
   const updateScene = useGraphStore((state) => state.updateScene)
   const characters = useSceneCatalogStore((state) => state.characters)
   const places = useSceneCatalogStore((state) => state.places)
@@ -63,6 +65,7 @@ export function SceneLinkedEntries({
               style={{
                 border: 'none',
                 background: 'transparent',
+                minHeight: previewHeight,
                 padding: 0,
                 font: 'inherit',
                 color: 'inherit',

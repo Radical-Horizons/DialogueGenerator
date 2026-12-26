@@ -1,7 +1,20 @@
 /**
  * Agrégats d'affichage A/B (barres CSS) — pas de lib charts.
  */
-import type { ABTestHistoryItem, ABTestResult, ABTestSideTotals } from '../types/template'
+import type { ABTestHistoryItem, ABTestResult, ABTestSideTotals, ABTestStatus } from '../types/template'
+
+export const AB_TEST_STATUS_LABELS: Record<ABTestStatus, string> = {
+  queued: 'en attente',
+  running: 'en cours',
+  completed: 'terminé',
+  failed: 'en échec',
+  interrupted: 'interrompu',
+}
+
+/** Des générations sont encore à venir : on suit l'essai, on ne le relance pas. */
+export function isAbTestActive(status: ABTestStatus): boolean {
+  return status === 'queued' || status === 'running'
+}
 
 export function winnerLabel(result: ABTestResult): string {
   if (result.status !== 'completed') {

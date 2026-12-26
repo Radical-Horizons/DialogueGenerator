@@ -7,11 +7,8 @@ from unittest.mock import MagicMock, AsyncMock
 
 from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.errors import LLMProviderError
-from services.unity_dialogue_generation_service import (
-    TRUNCATED_ANSWER_MESSAGE,
-    UNUSABLE_ANSWER_MESSAGE,
-    UnityDialogueGenerationService,
-)
+from services.generation_stream import TRUNCATED_ANSWER_MESSAGE, UNUSABLE_ANSWER_MESSAGE
+from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueGenerationResponse,
     UnityDialogueNodeContent,

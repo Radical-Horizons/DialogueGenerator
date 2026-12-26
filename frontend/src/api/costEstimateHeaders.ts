@@ -12,7 +12,7 @@ export interface CostEstimateHeadersInput {
 /**
  * Construit les en-têtes HTTP pour l'estimation tokens (valeurs finies et >= 0 uniquement).
  *
- * @param input - Compteurs issus de POST /estimate-tokens ou équivalent.
+ * @param input - Compteurs d'une estimation (`estimateCost`).
  * @returns Objet en-têtes ou undefined si rien à envoyer.
  */
 export function buildCostEstimateHeaders(

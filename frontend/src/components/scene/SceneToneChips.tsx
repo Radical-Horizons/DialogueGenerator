@@ -2,6 +2,7 @@
  * Tons de la scène (board `Fiche`) : une seule source, `scene.tones`.
  */
 import { useRef, useState, type CSSProperties } from 'react'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGraphStore } from '../../store/graphStore'
 import {
   SCENE_TONES,
@@ -19,8 +20,10 @@ import {
 } from '../../theme/redesignTokens'
 import { fieldStyle, rowStyle } from './sceneStyles'
 
-const toneStyle = (on: boolean): CSSProperties => ({
-  minHeight: 26,
+const CHIP_HEIGHT = 26
+
+const toneStyle = (on: boolean, height = CHIP_HEIGHT): CSSProperties => ({
+  minHeight: height,
   boxSizing: 'border-box',
   padding: '0 11px',
   borderRadius: redesignRadius.chip,
@@ -34,6 +37,7 @@ const toneStyle = (on: boolean): CSSProperties => ({
 })
 
 export function SceneToneChips({ sheet, readOnly }: { sheet: SceneSheet; readOnly: boolean }) {
+  const targetHeight = useSceneTargetHeight(CHIP_HEIGHT)
   const updateScene = useGraphStore((state) => state.updateScene)
   const [adding, setAdding] = useState(false)
   const [draft, setDraft] = useState('')
@@ -72,7 +76,7 @@ export function SceneToneChips({ sheet, readOnly }: { sheet: SceneSheet; readOnl
             type="button"
             aria-pressed={on}
             onClick={() => updateScene((current) => toggleSceneTone(current, tone))}
-            style={{ ...toneStyle(on), cursor: 'pointer' }}
+            style={{ ...toneStyle(on, targetHeight), cursor: 'pointer' }}
           >
             {tone}
           </button>
@@ -94,7 +98,7 @@ export function SceneToneChips({ sheet, readOnly }: { sheet: SceneSheet; readOnl
             close(event.key === 'Enter')
             requestAnimationFrame(() => addButtonRef.current?.focus())
           }}
-          style={{ ...fieldStyle, height: 26, width: 140, padding: '0 11px', borderRadius: redesignRadius.chip }}
+          style={{ ...fieldStyle, height: targetHeight, width: 140, padding: '0 11px', borderRadius: redesignRadius.chip }}
         />
       ) : (
         <button
@@ -103,8 +107,8 @@ export function SceneToneChips({ sheet, readOnly }: { sheet: SceneSheet; readOnl
           aria-label="Ajouter un ton"
           onClick={() => setAdding(true)}
           style={{
-            ...toneStyle(false),
-            width: 26,
+            ...toneStyle(false, targetHeight),
+            width: targetHeight,
             padding: 0,
             border: `1px dashed ${redesignNodeBorder.strong}`,
             fontSize: '13px',
