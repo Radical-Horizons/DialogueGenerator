@@ -11,7 +11,6 @@ import {
   firstOpenTarget,
   freeOutcomesOf,
   isGroupTarget,
-  resetBudgetWarningForTests,
   useWriteSlotStore,
   writeSlotKey,
   type WriteSlotTarget,
@@ -186,7 +185,6 @@ describe('writeSlotStore — 20.11 lot D', () => {
     })
 
     it('budget à 92 % : les jobs partent et un seul avertissement le dit (repris de la page Générer)', async () => {
-      resetBudgetWarningForTests()
       vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 18.4, percentage: 92, remaining: 1.6 } as never)
       const shown = vi.spyOn(toastManager, 'show')
       try {
@@ -204,7 +202,6 @@ describe('writeSlotStore — 20.11 lot D', () => {
     })
 
     it('budget à 50 % : aucun avertissement', async () => {
-      resetBudgetWarningForTests()
       const shown = vi.spyOn(toastManager, 'show')
       try {
         await generate({ ...GROUP, outcome: 'failure' })

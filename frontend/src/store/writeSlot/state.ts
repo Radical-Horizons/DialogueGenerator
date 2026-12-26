@@ -7,6 +7,7 @@ import type { BudgetResponse } from '../../types/costs'
 import {
   followShownInstructions,
   provenanceForOption,
+  writeSlotKey,
   type GeneratedProvenance,
   type LotArrival,
   type LotArrivalOutcome,
@@ -88,6 +89,17 @@ export interface WriteSlotActions {
 
 export type WriteSlotState = WriteSlotData & WriteSlotActions
 
+export const emptySlots = (): WriteSlotData => ({
+  instructions: {},
+  generations: {},
+  blocked: {},
+  reachedBudget: null,
+  graphSlot: null,
+  generated: {},
+  replies: {},
+  arrivals: 0,
+})
+
 /** Le store, tel que les modules de `writeSlot/` le reçoivent. */
 export type SlotStore = Pick<StoreApi<WriteSlotState>, 'getState' | 'setState'>
 
@@ -115,4 +127,47 @@ export function omitKey<T>(record: Record<string, T>, key: string): Record<strin
   const next = { ...record }
   delete next[key]
   return next
+}
+
+/** Cet emplacement est-il celui qu'« À ÉCRIRE » a ouvert dans le Graphe ? */
+export const isGraphSlot = (graphSlot: WriteSlotData['graphSlot'], key: string): boolean =>
+  graphSlot !== null && writeSlotKey(graphSlot.dialogueId, graphSlot.target) === key
+
+/** Rien n'est écrit pour une clé absente : personne n'est prévenu pour rien. */
+export function dropKey(
+  store: SlotStore,
+  field: 'instructions' | 'generations' | 'blocked' | 'generated' | 'replies',
+  key: string,
+): void {
+  store.setState((state) => (key in state[field] ? { [field]: omitKey<unknown>(state[field], key) } : state))
+}
+
+/** La génération que ce job a posée, si elle n'a été ni retirée ni remplacée depuis. */
+export function generationOf(store: SlotStore, key: string, runId: number): WriteSlotGeneration | null {
+  const generation = store.getState().generations[key]
+  return generation && generation.runId === runId ? generation : null
+}
+
+export function patchGeneration(
+  store: SlotStore,
+  key: string,
+  runId: number,
+  patch: Partial<WriteSlotGeneration>,
+): void {
+  const generation = generationOf(store, key, runId)
+  if (generation) {
+    store.setState(({ generations }) => ({ generations: { ...generations, [key]: { ...generation, ...patch } } }))
+  }
+}
+
+export function patchReply(store: SlotStore, gk: string, patch: Partial<ReplyOptions>): void {
+  store.setState((state) => {
+    const reply = state.replies[gk]
+    return reply ? { replies: { ...state.replies, [gk]: { ...reply, ...patch } } } : state
+  })
+}
+
+/** La raison d'un refus, dite dans l'emplacement. */
+export function blockSlot(store: SlotStore, key: string, reason: string): void {
+  store.setState((state) => ({ blocked: { ...state.blocked, [key]: reason } }))
 }

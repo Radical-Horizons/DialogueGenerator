@@ -283,6 +283,17 @@ export function resultIntention(result: GenerateNodeResponse | undefined): { int
   return intentionField(intentionForNode(result, nodeId))
 }
 
+/** Génération dont le résultat entier est arrivé. */
+export type FinishedGeneration = WriteSlotGeneration & { result: NonNullable<WriteSlotGeneration['result']> }
+
+export const isFinished = (generation: WriteSlotGeneration): generation is FinishedGeneration =>
+  generation.status === 'ready' && generation.result !== null
+
+/** Durée, coût et intention d'un résultat gardé. */
+export function metaOfResult({ response, durationMs, costUsd, callId }: FinishedGeneration['result']): JobMeta {
+  return { durationMs, costUsd, callId, ...resultIntention(response) }
+}
+
 /** Flux perdu, job peut-être fini et payé : il se rouvre au lieu de se relancer. */
 export const lostStream = (generation: WriteSlotGeneration) =>
   generation.status === 'error' && generation.error?.code === 'network' && Boolean(generation.jobId && generation.streamUrl)
@@ -301,14 +312,6 @@ export interface SlotIdentity {
   choiceKey: string | null
   outcome: TestOutcomeHandle | null
 }
-
-/** Clé de la génération dans l'état : emplacement, ouverture ou variante. */
-export function keyOfGeneration(generation: WriteSlotGeneration): string {
-  if (generation.kind === 'variant') return variantKey(generation.dialogueId, generation.nodeId as string)
-  if (generation.kind === 'opening') return openingSlotKey(generation.dialogueId)
-  return writeSlotKey(generation.dialogueId, generation.target)
-}
-
 
 /** Textes des réponses du nœud reçu, pour le brouillon d'un résultat en attente. */
 export function draftChoicesOf(node: Record<string, unknown> | null): string[] | null {
