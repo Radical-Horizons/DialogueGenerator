@@ -46,7 +46,6 @@ import { randomUuid } from '../../utils/randomId'
 import { sameJson } from '../../utils/sameJson'
 import { mergeScene, remoteChanges } from '../../utils/sceneMerge'
 import {
-  changesFromLayout,
   markAfterMerge,
   mergeablePayload,
   mergeableStored,
@@ -55,7 +54,13 @@ import {
 import { announceServerVersion } from '../utils/announceServerVersion'
 import { openDialogueId } from '../utils/dialogueOrigin'
 import { isSceneReadOnly } from '../utils/sceneAccess'
-import { answerConflict, mergeIntoOpenScene, readStoredLayout, replaceOpenScene } from '../utils/serverVersion'
+import {
+  aheadOfRecovery,
+  answerConflict,
+  answerLayoutConflict,
+  readStoredLayout,
+  replaceOpenScene,
+} from '../utils/serverVersion'
 import { isNetworkSaveError } from '../../utils/graphSaveStatus'
 import {
   buildSavePayload,
@@ -168,7 +173,7 @@ export function pendingJournalEntry(state: GraphState): JournalEntry | null {
  */
 async function checkJournalRecovery(
   documentId: string,
-  { saveId, recoveredRevision }: Pick<DocumentGetResponse, 'saveId' | 'recoveredRevision'>,
+  served: DocumentGetResponse,
   loaded: GraphState,
   get: () => GraphState,
   set: (partial: Partial<GraphState>) => void,
@@ -187,10 +192,10 @@ async function checkJournalRecovery(
   }
   // Le serveur a pu avancer par un envoi de cette même saisie, ou d'une saisie d'avant : ce n'est
   // pas une modification faite ailleurs, et la reprise part de lui.
-  const sentFromHere = Boolean(saveId && entry.sentSaveIds?.includes(saveId))
+  const sentFromHere = Boolean(served.saveId && entry.sentSaveIds?.includes(served.saveId))
   const conflict =
     (loaded.documentRevision ?? 1) > entry.baseRevision && !contentMatches && !sentFromHere
-  const recovered = (recoveredRevision ?? 0) > entry.baseRevision
+  const recovered = aheadOfRecovery(served, entry.baseRevision)
   set({
     journalRecovery: {
       documentId,
@@ -475,7 +480,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
     const projected = projectStoredDialogue(payload.document, merged.layout, state.layoutSpacingMode)
     const pending = state.pendingVersionOrigins[documentId]
     let mark = conflict ? markAfterMerge(pending, remote, report) : undefined
-    if (recovered) mark = { ...pending, origin: 'recovery' }
+    if (recovered) mark = { ...pending, origin: 'recovery', recovery: recovered }
     // Modification ordinaire : une étape d'annulation, puis l'autosave l'enregistre.
     get()._pushUndoSnapshot()
     replaceOpenScene(store, { ...projected, document: payload.document }, {
@@ -682,6 +687,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           validationMode: 'draft' as const,
           ...(snap.documentPersisted ? { mustExist: true } : {}),
           ...(versionMark ? { versionOrigin: versionMark.origin } : {}),
+          ...(versionMark?.recovery ? { recoveredFromRevision: versionMark.recovery.from } : {}),
           saveId,
           ...(afterSaveId ? { afterSaveId } : {}),
         }
@@ -725,26 +731,8 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           } catch (error) {
             const conflict = layoutConflictOf(error)
             if (!conflict || conflicts >= MAX_CONFLICTS_PER_SAVE) throw error
-            const stored = storedLayoutAsPersisted(conflict.layout)
-            const { acknowledgedScene } = get()
-            const remote = changesFromLayout(
-              (isSceneOpen() ? acknowledgedScene : snap.acknowledgedScene)?.layout ?? {},
-              stored,
-            )
-            payload = {
-              ...payload,
-              layout: payloadOf(mergeScene(mergeablePayload(payload), remote).scene).layout,
-            }
+            payload = answerLayoutConflict(store, documentId, conflict, { snap, payload }, isSceneOpen())
             layoutRevision = conflict.revision
-            if (isSceneOpen()) {
-              mergeIntoOpenScene(store, documentId, remote)
-              set({
-                layoutRevision,
-                ...(acknowledgedScene
-                  ? { acknowledgedScene: { ...acknowledgedScene, layout: stored } }
-                  : {}),
-              })
-            }
           }
         }
       }

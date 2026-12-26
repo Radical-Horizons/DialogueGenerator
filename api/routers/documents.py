@@ -189,6 +189,7 @@ def get_document(
             capabilities=_capabilities_response(persisted.capabilities),
             saveId=persisted.save_id,
             recoveredRevision=persisted.recovered_revision,
+            recoveredFromRevision=persisted.recovered_from_revision,
         )
     except DialogueAccessDeniedError:
         _raise_access_denied(document_id)
@@ -734,6 +735,7 @@ def put_document(
             version_origin=body.versionOrigin,
             save_id=body.saveId,
             after_save_id=body.afterSaveId,
+            recovered_from_revision=body.recoveredFromRevision,
         )
 
         logger.info(f"PUT document {doc_id} revision={new_revision} mode={'export' if exporting else 'draft'} (request_id: {request_id})")
@@ -756,6 +758,7 @@ def put_document(
             ),
             saveId=exc.save_id,
             recoveredRevision=exc.recovered_revision,
+            recoveredFromRevision=exc.recovered_from_revision,
         )
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,

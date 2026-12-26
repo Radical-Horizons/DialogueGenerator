@@ -75,11 +75,28 @@ describe('announceServerVersion', () => {
   })
 
   it('scène récupérée d’une sauvegarde : l’annonce dit où est l’état récupéré', () => {
-    announceServerVersion({ origin: 'recovery' }, OPEN)
-    announceServerVersion({ origin: 'recovery' }, { ...OPEN, isOpen: false })
+    const mark = { origin: 'recovery', recovery: { from: 6, isWorkedOn: false } } as const
+    announceServerVersion(mark, OPEN)
+    announceServerVersion(mark, { ...OPEN, isOpen: false })
     expect(show.mock.calls).toEqual([
       ['SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE\nCELLE D’ICI RESTE · L’ÉTAT RÉCUPÉRÉ EST DANS VERSIONS', ...IN_SCENE],
       ['« Atelier » avait été récupérée d’une sauvegarde : la scène d’ici reste, l’état récupéré est dans Versions.', 'info'],
+    ])
+  })
+
+  it('scène récupérée puis modifiée : l’annonce dit que cette suite aussi est dans Versions', () => {
+    const mark = { origin: 'recovery', recovery: { from: 6, isWorkedOn: true } } as const
+    announceServerVersion(mark, OPEN)
+    announceServerVersion(mark, { ...OPEN, isOpen: false })
+    expect(show.mock.calls).toEqual([
+      [
+        'SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE, PUIS MODIFIÉE\nCELLE D’ICI RESTE · CE QUI A ÉTÉ ÉCRIT DEPUIS EST DANS VERSIONS',
+        ...IN_SCENE,
+      ],
+      [
+        '« Atelier » avait été récupérée d’une sauvegarde, puis modifiée : la scène d’ici reste, ce qui a été écrit depuis est dans Versions.',
+        'info',
+      ],
     ])
   })
 

@@ -25,7 +25,7 @@ interface SavedScene {
   isOpen: boolean
 }
 
-export function announceServerVersion({ origin, merge }: VersionMark, { documentId, title, isOpen }: SavedScene): void {
+export function announceServerVersion({ recovery, merge }: VersionMark, { documentId, title, isOpen }: SavedScene): void {
   const announce = (inScene: string, elsewhere: (name: string) => string) => {
     if (isOpen && toastManager.hasSceneRegion()) {
       toastManager.show(inScene, 'info', undefined, undefined, { placement: 'scene', mono: true })
@@ -33,7 +33,7 @@ export function announceServerVersion({ origin, merge }: VersionMark, { document
       toastManager.show(elsewhere(typeof title === 'string' && title ? title : dialogueDocumentId(documentId)), 'info')
     }
   }
-  if (origin === 'recovery') announce(sceneRecoveryNotice, recoveryNotice)
+  if (recovery) announce(sceneRecoveryNotice(recovery), (name) => recoveryNotice(recovery, name))
   if (!merge) return
   if (isQuietMerge(merge)) {
     if (Date.now() - quietAnnouncedAt < QUIET_MERGE_NOTICE_MS) return

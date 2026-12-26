@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { JournalRecoveryBanner } from './JournalRecoveryBanner'
 import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
+import type { RecoveredOver } from '../../store/types/graphState'
 import type { JournalEntry } from '../../utils/graphJournal'
 
 const { resumeJournal: realResume, discardJournalRecovery: realDiscard } = useGraphStore.getState()
@@ -25,7 +26,7 @@ const entry: JournalEntry = {
 const signIn = (id: string) =>
   useAuthStore.setState({ user: { id, username: id, role: 'writer', is_active: true } })
 
-function propose(conflict: boolean, documentId = 'scene-a', recovered = false) {
+function propose(conflict: boolean, documentId = 'scene-a', recovered: RecoveredOver | null = null) {
   signIn('ana')
   const resumeJournal = vi.fn()
   const discardJournalRecovery = vi.fn()
@@ -101,12 +102,13 @@ describe('JournalRecoveryBanner', () => {
     )
   })
 
-  it('scène récupérée d’une sauvegarde depuis : Reprendre remet celle de l’auteur', () => {
-    propose(true, 'scene-a', true)
+  it.each([
+    [false, 'SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS · REPRENDRE REMET LA VÔTRE'],
+    [true, 'SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS, PUIS MODIFIÉE · REPRENDRE REMET LA VÔTRE'],
+  ])('scène récupérée d’une sauvegarde depuis (modifiée ensuite : %s) : Reprendre remet celle de l’auteur', (isWorkedOn, text) => {
+    propose(true, 'scene-a', { from: 3, isWorkedOn })
     render(<JournalRecoveryBanner />)
-    expect(screen.getByTestId('journal-recovery-conflict')).toHaveTextContent(
-      'SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS · REPRENDRE REMET LA VÔTRE',
-    )
+    expect(screen.getByTestId('journal-recovery-conflict').textContent).toContain(text)
   })
 
   it('Écarter délègue au store', async () => {

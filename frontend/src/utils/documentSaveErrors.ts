@@ -21,6 +21,7 @@ export interface DocumentConflict {
   revision: number
   saveId?: string | null
   recoveredRevision?: number | null
+  recoveredFromRevision?: number | null
 }
 
 export interface LayoutConflict {

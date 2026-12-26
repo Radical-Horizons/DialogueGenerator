@@ -202,13 +202,18 @@ describe('réouverture après plantage', () => {
     })
     await open()
     await vi.waitFor(() => expect(state().journalRecovery).not.toBeNull())
-    expect(state().journalRecovery).toMatchObject({ recovered: true })
+    expect(state().journalRecovery).toMatchObject({ recovered: { from: 3, isWorkedOn: false } })
 
     state().resumeJournal()
     await state().saveDialogue()
 
     const body = vi.mocked(documentsAPI.putDocument).mock.calls.at(-1)?.[1]
-    expect(body).toMatchObject({ revision: 9_000, versionOrigin: 'recovery', document: { title: DOCUMENT.title } })
+    expect(body).toMatchObject({
+      revision: 9_000,
+      versionOrigin: 'recovery',
+      recoveredFromRevision: 3,
+      document: { title: DOCUMENT.title },
+    })
     expect((body?.document.nodes as Array<{ line: string }>).map(({ line }) => line)).toEqual([
       LOST_LINE,
       DOCUMENT.nodes[1].line,

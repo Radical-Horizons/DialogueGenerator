@@ -19,6 +19,8 @@ export interface DocumentGetResponse {
   saveId?: string | null
   /** Révision posée quand la scène est revenue d'une sauvegarde ; absente si elle ne l'a jamais été. */
   recoveredRevision?: number | null
+  /** Dernière révision d'avant la récupération dont la scène descend. */
+  recoveredFromRevision?: number | null
 }
 
 export interface PutDocumentRequest {
@@ -34,6 +36,8 @@ export interface PutDocumentRequest {
   saveId?: string
   /** Enregistrement encore sans réponse dont `revision` devine le résultat ; 409 si un autre l'a écrite. */
   afterSaveId?: string
+  /** Scène remise entière à la place d'une sauvegarde : la révision d'avant la récupération d'où elle part. */
+  recoveredFromRevision?: number
 }
 
 export interface PutDocumentResponse {

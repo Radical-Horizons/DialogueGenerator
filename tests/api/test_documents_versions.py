@@ -271,3 +271,22 @@ def test_a_guessed_revision_written_by_someone_else_is_a_conflict(scene_client: 
 
     accepted = client.put(URL, json={**leaving, "afterSaveId": "ailleurs"})
     assert (accepted.status_code, accepted.json()["revision"]) == (200, 3)
+
+
+def test_a_recovered_scene_says_where_it_comes_from(scene_client: Storage) -> None:
+    """Le GET et le 409 rendent de quoi savoir si un onglet est plus avancé que la sauvegarde."""
+    client, assets = scene_client
+    meta = {"revision": 9_000, "recovered_revision": 9_000, "recovered_from_revision": 2}
+    (assets / "Dialogue" / "scene.meta").write_text(json.dumps(meta), encoding="utf-8")
+
+    def origin(body: dict[str, Any]) -> tuple[object, object]:
+        return body["recoveredRevision"], body["recoveredFromRevision"]
+
+    refused = client.put(URL, json={"document": _document("Un, ici."), "revision": 5})
+    assert (refused.status_code, *origin(refused.json())) == (409, 9_000, 2)
+
+    _put(client, _document("Un, ici."), 9_000, versionOrigin="recovery", recoveredFromRevision=5)
+    assert origin(client.get(URL).json()) == (9_000, 5)
+    # Un onglet moins avancé, dont la demande arrive après, ne fait pas reculer ce repère.
+    _put(client, _document("Un, ici !"), 9_001, recoveredFromRevision=3)
+    assert origin(client.get(URL).json()) == (9_000, 5)

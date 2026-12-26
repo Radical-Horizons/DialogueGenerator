@@ -104,7 +104,7 @@ L'appel ne porte aucune donnée. L'adresse est à garder secrète : qui la conna
 
 Réglages › Sauvegardes, « Récupérer une scène » sur l'archive voulue. Rien n'est jamais remplacé :
 
-- scène **absente** du serveur : elle revient à l'Accueil de son propriétaire, avec sa fiche, ses positions, son journal, ses versions et ses dates. Si le serveur ne connaît pas ce propriétaire (compte disparu, ou scène qui n'en avait pas), elle va au compte qui la récupère. Un onglet resté ouvert dessus garde son texte, plus récent : à son prochain enregistrement il remplace l'état récupéré, qui reste dans Versions sous « Scène récupérée », et un message le dit ;
+- scène **absente** du serveur : elle revient à l'Accueil de son propriétaire, avec sa fiche, ses positions, son journal, ses versions et ses dates. Si le serveur ne connaît pas ce propriétaire (compte disparu, ou scène qui n'en avait pas), elle va au compte qui la récupère. Un onglet resté ouvert dessus, plus avancé que la sauvegarde, garde son texte : à son prochain enregistrement il remplace la scène récupérée, et ce qui aurait été écrit dedans entre-temps. L'état remplacé reste dans Versions sous « Scène récupérée », et un message le dit. S'il y a plusieurs onglets, le plus avancé l'emporte, quel que soit l'ordre ; les autres se réunissent à lui ;
 - scène **présente** : son contenu ne change pas ; l'état d'alors s'ajoute à ses versions sous « Sauvegarde du … ».
 
 Une archive « ILLISIBLE » (fichier abîmé) reste sur le serveur : rien ne s'en récupère, et elle ne se télécharge pas, faute de pouvoir en retirer les mots de passe. Les autres restent utilisables.

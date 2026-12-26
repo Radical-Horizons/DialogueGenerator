@@ -41,7 +41,15 @@ class DocumentGetResponse(BaseModel):
         default=None,
         description=(
             "Révision posée quand la scène est revenue d'une sauvegarde. Un client parti d'une "
-            "révision plus basse tient une scène plus avancée : il la garde entière, sans fusion."
+            "révision plus basse, mais au-dessus de ``recoveredFromRevision``, tient une scène plus "
+            "avancée : il la garde entière, sans fusion."
+        ),
+    )
+    recoveredFromRevision: Optional[int] = Field(
+        default=None,
+        description=(
+            "Dernière révision d'avant la récupération dont la scène descend : celle de l'archive, "
+            "puis celle de l'onglet le plus avancé qui a remis la sienne."
         ),
     )
 
@@ -83,6 +91,14 @@ class PutDocumentRequest(BaseModel):
         description=(
             "Enregistrement encore sans réponse dont ``revision`` devine le résultat (page quittée "
             "pendant l'envoi). 409 si la révision présente vient d'un autre."
+        ),
+    )
+    recoveredFromRevision: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Scène remise entière à la place d'une sauvegarde : révision, d'avant la récupération, "
+            "d'où elle part."
         ),
     )
 

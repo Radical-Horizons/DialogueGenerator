@@ -4,11 +4,13 @@
  */
 import type { StoreApi } from 'zustand'
 import * as documentsAPI from '../../api/documents'
-import type { DocumentConflict } from '../../utils/documentSaveErrors'
+import type { DocumentGetResponse } from '../../types/documents'
+import type { DocumentConflict, LayoutConflict } from '../../utils/documentSaveErrors'
 import { buildSavePayload, type SavePayload } from '../../utils/graphSavePayload'
 import { readIntentionalCycleIdsFromLayout } from '../../utils/layoutIntentionalCycles'
 import { mergeScene, type RemoteChanges } from '../../utils/sceneMerge'
 import {
+  changesFromLayout,
   changesFromServer,
   markAfterMerge,
   mergeablePayload,
@@ -17,7 +19,7 @@ import {
 } from '../../utils/sceneRebase'
 import { splitScene, storedLayoutAsPersisted } from '../../utils/storedDialogueProjection'
 import { followReplacedTexts } from '../slices/undoSlice'
-import type { GraphState, StoredScene, VersionMark } from '../types/graphState'
+import type { GraphState, RecoveredOver, StoredScene, VersionMark } from '../types/graphState'
 
 type GraphStore = Pick<StoreApi<GraphState>, 'getState' | 'setState'>
 
@@ -68,7 +70,7 @@ export function replaceOpenScene(
  * d'annulation : ce n'est pas un geste de l'auteur, et les étapes d'avant le rejouent
  * (`rebaseSnapshot`).
  */
-export function mergeIntoOpenScene(store: GraphStore, documentId: string, remote: RemoteChanges): void {
+function mergeIntoOpenScene(store: GraphStore, documentId: string, remote: RemoteChanges): void {
   const state = store.getState()
   const { graph, merged, report } = rebaseOpenScene(state, remote)
   const mark = markAfterMerge(state.pendingVersionOrigins[documentId], remote, report)
@@ -90,14 +92,27 @@ export interface PendingSave {
   layoutRevision: number
 }
 
+/**
+ * La scène partie de `revision` est-elle plus avancée que celle qu'une sauvegarde a rendue au serveur
+ * depuis ? Une fusion prendrait alors ce retour en arrière pour des suppressions. Partie d'une révision
+ * dont la scène du serveur descend, elle s'y réunit comme les autres ; `null` alors.
+ */
+export function aheadOfRecovery(
+  server: Pick<DocumentGetResponse, 'revision' | 'recoveredRevision' | 'recoveredFromRevision'>,
+  revision: number,
+): RecoveredOver | null {
+  const { recoveredRevision, recoveredFromRevision } = server
+  if (!recoveredRevision || revision >= recoveredRevision || revision <= (recoveredFromRevision ?? 0)) return null
+  return { from: revision, isWorkedOn: server.revision > recoveredRevision }
+}
+
 /** Toute la scène repart, fiche, titre et flags compris : ceux du serveur sont ceux de la sauvegarde. */
 const WHOLE_SCENE = { sceneDirty: true, titleDirty: true, flagsDirty: true } as const
 
 /**
- * 409 : ce qui repart à la place de `save`, depuis la version du serveur. La saisie s'y réunit ; si
- * le serveur a rendu la scène d'une sauvegarde après la révision d'où `save` partait, une fusion
- * prendrait ce retour en arrière pour des suppressions : la scène d'ici reste donc entière, et l'état
- * récupéré va dans Versions. `openScene` : la scène ouverte, `null` si elle a été quittée.
+ * 409 : ce qui repart à la place de `save`, depuis la version du serveur. La saisie s'y réunit ; face à
+ * une sauvegarde moins avancée (`aheadOfRecovery`), la scène d'ici reste entière et celle du serveur va
+ * dans Versions. `isSceneOpen` : faux si la scène a été quittée pendant l'envoi.
  */
 export function answerConflict(
   store: GraphStore,
@@ -109,12 +124,12 @@ export function answerConflict(
 ): PendingSave {
   const { document, scene } = splitScene(conflict.document)
   const server: StoredScene = { document, scene, layout: storedLayoutAsPersisted(stored.layout) }
-  const isRecovered = (conflict.recoveredRevision ?? 0) > save.documentRevision
+  const recovery = aheadOfRecovery(conflict, save.documentRevision)
   const base = isSceneOpen ? store.getState() : save.snap
   const revisions = { documentRevision: conflict.revision, layoutRevision: stored.revision }
   const acknowledged = {
     acknowledgedScene: server,
-    acknowledgedLayout: stored.isSettled && !isRecovered ? server.layout : null,
+    acknowledgedLayout: stored.isSettled && !recovery ? server.layout : null,
     unansweredSaves: [],
   }
   const remote = changesFromServer(server, conflict.saveId, base.acknowledgedScene, base.unansweredSaves)
@@ -122,8 +137,8 @@ export function answerConflict(
   if (!isSceneOpen) {
     // Scène quittée pendant l'envoi : le graphe en montre une autre, la réponse s'en passe.
     const snap = { ...save.snap, ...acknowledged }
-    if (isRecovered) {
-      const versionMark: VersionMark = { ...save.versionMark, origin: 'recovery' }
+    if (recovery) {
+      const versionMark: VersionMark = { ...save.versionMark, origin: 'recovery', recovery }
       return { ...revisions, snap: { ...snap, ...WHOLE_SCENE }, payload: save.payload, versionMark }
     }
     const { scene: merged, report } = mergeScene(mergeablePayload(save.payload), remote)
@@ -135,13 +150,13 @@ export function answerConflict(
     }
   }
 
-  if (isRecovered) {
+  if (recovery) {
     const { pendingVersionOrigins } = base
     store.setState({
       ...WHOLE_SCENE,
       pendingVersionOrigins: {
         ...pendingVersionOrigins,
-        [documentId]: { ...pendingVersionOrigins[documentId], origin: 'recovery' },
+        [documentId]: { ...pendingVersionOrigins[documentId], origin: 'recovery', recovery },
       },
     })
   } else {
@@ -155,4 +170,25 @@ export function answerConflict(
     payload: buildSavePayload(snap),
     versionMark: snap.pendingVersionOrigins[documentId],
   }
+}
+
+/** 409 sur la seule disposition : positions réunies carte par carte ; rend ce qui repart. */
+export function answerLayoutConflict(
+  store: GraphStore,
+  documentId: string,
+  conflict: LayoutConflict,
+  { snap, payload }: Pick<PendingSave, 'snap' | 'payload'>,
+  isSceneOpen: boolean,
+): SavePayload {
+  const layout = storedLayoutAsPersisted(conflict.layout)
+  const { acknowledgedScene } = isSceneOpen ? store.getState() : snap
+  const remote = changesFromLayout(acknowledgedScene?.layout ?? {}, layout)
+  if (isSceneOpen) {
+    mergeIntoOpenScene(store, documentId, remote)
+    store.setState({
+      layoutRevision: conflict.revision,
+      ...(acknowledgedScene ? { acknowledgedScene: { ...acknowledgedScene, layout } } : {}),
+    })
+  }
+  return { ...payload, layout: payloadOf(mergeScene(mergeablePayload(payload), remote).scene).layout }
 }

@@ -34,9 +34,13 @@ const type = (id: string, line: string) => state().updateNode(id, { data: { ...n
 
 const documentOf = (nodes: Reply[], extra: Reply = {}) => ({ schemaVersion: '1.1.0', title: 'Atelier', nodes, ...extra })
 
-function conflict(nodes: Reply[], revision: number, { saveId, recoveredRevision, ...extra }: Reply = {}) {
-  const document = documentOf(nodes, extra)
-  return Object.assign(new Error('Conflit'), { response: { status: 409, data: { document, revision, saveId, recoveredRevision } } })
+function conflict(
+  nodes: Reply[],
+  revision: number,
+  { saveId, recoveredRevision, recoveredFromRevision, ...extra }: Reply = {},
+) {
+  const data = { document: documentOf(nodes, extra), revision, saveId, recoveredRevision, recoveredFromRevision }
+  return Object.assign(new Error('Conflit'), { response: { status: 409, data } })
 }
 
 const serveLayout = (nodesLR: Record<string, unknown>, revision: number) =>
@@ -373,11 +377,16 @@ describe('scène récupérée d’une sauvegarde pendant qu’elle restait ouver
 
     await state().saveDialogue()
 
-    expect(puts()[1]).toMatchObject({ revision: 9_000, versionOrigin: 'recovery', document: { title: 'Atelier' } })
+    expect(puts()[1]).toMatchObject({
+      revision: 9_000,
+      versionOrigin: 'recovery',
+      recoveredFromRevision: 3,
+      document: { title: 'Atelier' },
+    })
     expect(sentLines(puts()[1])).toEqual({ A: 'a, ici', B: 'b0', C: 'c0' })
     expect(nodeOf('C')).toBe(shown)
     expect(announceServerVersion).toHaveBeenCalledExactlyOnceWith(
-      { origin: 'recovery' },
+      { origin: 'recovery', recovery: { from: 3, isWorkedOn: false } },
       { documentId: 'scene', title: 'Atelier', isOpen: true },
     )
     expect(state()).toMatchObject({ documentRevision: 10, hasUnsavedChanges: false, pendingVersionOrigins: {} })
@@ -418,6 +427,35 @@ describe('scène récupérée d’une sauvegarde pendant qu’elle restait ouver
     expect(puts()[2]).toMatchObject({ revision: 9_001, versionOrigin: 'recovery' })
     expect(sentLines(puts()[2])).toEqual({ A: 'a, ici', B: 'b0', C: 'c0' })
     expect(announced()?.collided).toEqual(['B'])
+  })
+
+  it('un onglet moins avancé a déjà remis sa scène : celle d’ici reste entière quand même', async () => {
+    type('A', 'a, ici')
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      conflict([reply('A', 'a, au téléphone')], 9_001, { recoveredRevision: 9_000, recoveredFromRevision: 2 }),
+    )
+    await state().saveDialogue()
+
+    expect(puts()[1]).toMatchObject({ revision: 9_001, versionOrigin: 'recovery', recoveredFromRevision: 3 })
+    expect(sentLines(puts()[1])).toEqual({ A: 'a, ici', B: 'b0', C: 'c0' })
+    expect(lines()).toEqual({ A: 'a, ici', B: 'b0', C: 'c0' })
+    expect(announceServerVersion).toHaveBeenCalledExactlyOnceWith(
+      { origin: 'recovery', recovery: { from: 3, isWorkedOn: true } },
+      expect.anything(),
+    )
+  })
+
+  it('un onglet plus avancé a remis la sienne : la saisie d’ici s’y réunit', async () => {
+    type('A', 'a, ici')
+    const theirs = [BASE[0], reply('B', 'b, du jour', { nextNode: 'C' }), reply('C', 'c0', { nextNode: 'D' }), reply('D', 'd, du jour')]
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      conflict(theirs, 9_001, { recoveredRevision: 9_000, recoveredFromRevision: 6 }),
+    )
+    await state().saveDialogue()
+
+    expect(puts()[1]).toMatchObject({ revision: 9_001, versionOrigin: 'merge' })
+    expect(puts()[1]).not.toHaveProperty('recoveredFromRevision')
+    expect(sentLines(puts()[1])).toEqual({ A: 'a, ici', B: 'b, du jour', C: 'c0', D: 'd, du jour' })
   })
 
   it('récupération plus ancienne que l’onglet : une autre version ordinaire, à réunir', async () => {

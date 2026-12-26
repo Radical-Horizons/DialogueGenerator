@@ -95,7 +95,7 @@ export function JournalRecoveryBanner() {
             <br />
             <span data-testid="journal-recovery-conflict" style={{ color: redesignText.secondary }}>
               {recovery.recovered
-                ? 'SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS · REPRENDRE REMET LA VÔTRE'
+                ? `SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS${recovery.recovered.isWorkedOn ? ', PUIS MODIFIÉE' : ''} · REPRENDRE REMET LA VÔTRE`
                 : 'MODIFIÉ AILLEURS DEPUIS · REPRENDRE RÉUNIT LES DEUX'}
             </span>
           </>
