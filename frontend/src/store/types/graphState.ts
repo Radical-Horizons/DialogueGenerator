@@ -204,7 +204,7 @@ export interface GraphState {
    * Geste de l'auteur sur la fiche, une étape de CTRL+Z ; sans effet en lecture seule. `typedField` :
    * champ écrit au fil de la frappe, dont une rafale partage l'étape.
    */
-  updateScene: (change: (sheet: SceneSheet) => SceneSheet, typedField?: 'brief') => void
+  updateScene: (change: (sheet: SceneSheet) => SceneSheet, typedField?: 'brief' | 'place') => void
   /** Enregistre la fiche déduite (première génération). Sans effet si elle existe. */
   ensureSceneStored: () => void
   /** Réécrit le locuteur des répliques en une seule étape de Ctrl+Z. */

@@ -59,6 +59,11 @@ function type(value: string) {
   fireEvent.change(field, { target: { value, selectionStart: value.length } })
 }
 
+function Shortcuts() {
+  useKeyboardShortcuts(graphUndoRedoShortcuts(false))
+  return null
+}
+
 function openScene(patch: Record<string, unknown> = {}, nodes = [node('START', GRISH)]) {
   useGraphStore.setState({
     documentId: 'forgeron',
@@ -245,10 +250,6 @@ describe('brief et mentions', () => {
   })
 
   it('CTRL+Z dans le brief défait la rafale dans la fiche, pas dans le seul champ', () => {
-    function Shortcuts() {
-      useKeyboardShortcuts(graphUndoRedoShortcuts(false))
-      return null
-    }
     openScene()
     render(<Shortcuts />)
     renderExpanded()
@@ -259,6 +260,24 @@ describe('brief et mentions', () => {
     expect([scene()?.brief, brief().value]).toEqual(['', ''])
     fireEvent.keyDown(brief(), { key: 'y', ctrlKey: true })
     expect(brief()).toHaveValue('Un marché')
+  })
+
+  it('CTRL+Z dans le lieu défait la rafale, sans chasser de la pile les étapes d’avant', () => {
+    openScene()
+    render(<Shortcuts />)
+    renderExpanded()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Ton' })).getByRole('button', { name: 'menace' }))
+    const place = screen.getByTestId('scene-sheet-place')
+    const name = 'Caravane du cimetière de Kheiron, sous la grande arche brisée'
+    for (let length = 1; length <= name.length; length += 1) {
+      fireEvent.change(place, { target: { value: name.slice(0, length) } })
+    }
+    expect(scene()?.place?.name).toBe(name)
+
+    expect(fireEvent.keyDown(place, { key: 'z', ctrlKey: true })).toBe(false)
+    expect([scene()?.place, (place as HTMLInputElement).value]).toEqual([null, ''])
+    fireEvent.keyDown(place, { key: 'z', ctrlKey: true })
+    expect(scene()?.tones ?? []).toEqual([])
   })
 
   it('flèche bas puis Entrée choisit la deuxième fiche proposée', () => {

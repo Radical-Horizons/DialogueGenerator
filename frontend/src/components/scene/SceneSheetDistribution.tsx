@@ -75,17 +75,20 @@ export function SceneSheetDistribution({
     const name = match && value === value.trim() ? match.name : value
     // La teinte choisie (story 20.20) suit le lieu pendant la frappe ; un autre lieu ou un lieu
     // effacé la perd.
-    updateScene((current) => ({
-      ...current,
-      place: value.trim()
-        ? {
-            name,
-            entryId: typeof pageId === 'string' ? pageId : null,
-            ...(current.place?.tint !== undefined &&
-              keepsPlaceTint(current.place.name, value) && { tint: current.place.tint }),
-          }
-        : null,
-    }))
+    updateScene(
+      (current) => ({
+        ...current,
+        place: value.trim()
+          ? {
+              name,
+              entryId: typeof pageId === 'string' ? pageId : null,
+              ...(current.place?.tint !== undefined &&
+                keepsPlaceTint(current.place.name, value) && { tint: current.place.tint }),
+            }
+          : null,
+      }),
+      'place',
+    )
   }
 
   return (
@@ -149,6 +152,7 @@ export function SceneSheetDistribution({
         <div style={{ width: 236 }}>
           <FuzzyPickerInput
             data-testid="scene-sheet-place"
+            data-store-undo
             value={sheet.place?.name ?? ''}
             onChange={setPlace}
             options={placeOptions}
