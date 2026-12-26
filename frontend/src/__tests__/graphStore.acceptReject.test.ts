@@ -6,6 +6,7 @@ import { useGraphStore } from '@/store/graphStore'
 import { useTemplateSessionStore } from '@/store/templateSessionStore'
 import * as graphAPI from '@/api/graph'
 import * as documentsAPI from '@/api/documents'
+import { markNodeDeleted } from '@/api/llmUsage'
 import type { Node } from 'reactflow'
 
 vi.mock('@/api/graph', () => ({
@@ -89,6 +90,18 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       expect(documentsAPI.putDocument).toHaveBeenCalled()
     })
 
+    it('déjà gardée : ni appel ni enregistrement', async () => {
+      useGraphStore.getState().addNode({
+        id: 'n1',
+        type: 'dialogueNode',
+        position: { x: 0, y: 0 },
+        data: { id: 'n1', status: 'accepted' },
+      })
+      await useGraphStore.getState().acceptNode('n1')
+      expect(graphAPI.acceptNode).not.toHaveBeenCalled()
+      expect(documentsAPI.putDocument).not.toHaveBeenCalled()
+    })
+
     it('should throw error if node not found', async () => {
       await expect(useGraphStore.getState().acceptNode('non-existent')).rejects.toThrow(
         'Nœud non-existent introuvable',
@@ -126,6 +139,24 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
   })
 
   describe('rejectNode', () => {
+    it('coût non marqué comme rejeté : le rejet vaut quand même', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.mocked(markNodeDeleted).mockRejectedValueOnce(new Error('usage'))
+      vi.mocked(graphAPI.rejectNode).mockResolvedValue(undefined)
+      nameDialogue()
+      useGraphStore.getState().addNode({
+        id: 'n1',
+        type: 'dialogueNode',
+        position: { x: 0, y: 0 },
+        data: { id: 'n1', status: 'pending' },
+      })
+      await useGraphStore.getState().rejectNode('n1')
+      expect(markNodeDeleted).toHaveBeenCalledWith('n1', 'test-dialogue.json')
+      expect(useGraphStore.getState().nodes).toHaveLength(0)
+      expect(warn).toHaveBeenCalledWith('mark-node-deleted non-critique:', expect.any(Error))
+      warn.mockRestore()
+    })
+
     it('should remove node, call API and saveDialogue (persist removal)', async () => {
       const pendingNode: Node = {
         id: 'node-1',
