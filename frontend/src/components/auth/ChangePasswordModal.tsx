@@ -144,16 +144,8 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
               <button
                 type="button"
                 onClick={resetAndClose}
-                style={{
-                  minHeight: TOUCH_TARGET_MIN_PX,
-                  padding: '0.5rem 1rem',
-                  background: theme.button.primary.background,
-                  color: theme.button.primary.color,
-                  border: 'none',
-                  borderRadius: 6,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className="dg-btn-primary"
+                style={{ minHeight: TOUCH_TARGET_MIN_PX, padding: '0.5rem 1rem', borderRadius: 6 }}
               >
                 Fermer
               </button>
@@ -250,15 +242,12 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
                 <button
                   type="submit"
                   disabled={isSubmitting}
+                  className="dg-btn-primary"
                   style={{
                     minHeight: TOUCH_TARGET_MIN_PX,
                     padding: '0.5rem 1rem',
-                    background: theme.button.primary.background,
-                    color: theme.button.primary.color,
-                    border: 'none',
                     borderRadius: 6,
-                    fontWeight: 600,
-                    cursor: isSubmitting ? 'wait' : 'pointer',
+                    cursor: isSubmitting ? 'wait' : undefined,
                   }}
                 >
                   {isSubmitting ? 'Enregistrement…' : 'Enregistrer'}

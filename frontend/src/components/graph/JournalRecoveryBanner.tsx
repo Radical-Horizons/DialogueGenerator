@@ -7,7 +7,6 @@ import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useViewportMode } from '../../hooks/useViewportMode'
 import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
-import { theme } from '../../theme'
 import {
   redesignAccent,
   redesignControl,
@@ -115,13 +114,9 @@ export function JournalRecoveryBanner() {
         <button
           type="button"
           onClick={resumeJournal}
-          style={{
-            ...buttonBase,
-            height: buttonHeight,
-            border: 'none',
-            background: redesignAccent.fill,
-            color: theme.button.primary.color,
-          }}
+          className="dg-btn-primary"
+          // Le mono de l'app s'arrête à 500 : au-delà, le navigateur épaissit les lettres lui-même.
+          style={{ ...buttonBase, height: buttonHeight, fontWeight: 500 }}
         >
           Reprendre
         </button>

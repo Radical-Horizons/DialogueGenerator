@@ -41,7 +41,6 @@ import {
   VARIANT_BUSY_REASON,
   variantBlockedReason,
 } from './optionsModel'
-import { theme } from '../../../theme'
 
 const navButton = (size: number): CSSProperties => ({
   width: size,
@@ -262,6 +261,7 @@ export function OptionsActions({
           tabIndex={card ? -1 : undefined}
           {...chainStopProps}
           onClick={run(() => store.keepOption(nodeId))}
+          className={card ? undefined : 'dg-btn-primary'}
           style={
             card
               ? buttonStyle
@@ -271,14 +271,8 @@ export function OptionsActions({
                   alignItems: 'center',
                   gap: 9,
                   padding: '0 14px',
-                  border: 'none',
                   borderRadius: redesignRadius.control,
-                  background: redesignAccent.fill,
-                  color: theme.button.primary.color,
-                  fontFamily: 'inherit',
                   fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
                 }
           }
         >

@@ -194,14 +194,8 @@ export function CollectionFormDialog({ mode, collection = null, onSubmit, onClos
               type="submit"
               data-testid="collection-form-submit"
               disabled={isSubmitting}
-              style={{
-                padding: '0.35rem 0.7rem',
-                border: 'none',
-                borderRadius: redesignRadius.control,
-                backgroundColor: theme.button.primary.background,
-                color: theme.button.primary.color,
-                cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              }}
+              className="dg-btn-primary"
+              style={{ padding: '0.35rem 0.7rem', borderRadius: redesignRadius.control }}
             >
               {isSubmitting ? 'Enregistrement…' : 'Enregistrer'}
             </button>

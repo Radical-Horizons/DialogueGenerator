@@ -34,17 +34,32 @@ export const monoLabel: CSSProperties = {
 /** Étiquette de rangée alignée (« TON », « PROFIL D'AUTEUR »). */
 export const rowLabel: CSSProperties = { ...monoLabel, width: 120, flex: 'none' }
 
-export const buttonStyle: CSSProperties = {
+/** Dimensions d'un bouton de la scène ; le bouton plein y ajoute `dg-btn-primary`. */
+export const buttonBox: CSSProperties = {
   minHeight: 28,
   padding: '0 10px',
   borderRadius: redesignRadius.control,
+  fontSize: '12.5px',
+  flex: 'none',
+}
+
+export const buttonStyle: CSSProperties = {
+  ...buttonBox,
   border: `1px solid ${redesignControl.border}`,
   background: 'transparent',
   color: redesignText.secondary,
   fontFamily: 'inherit',
-  fontSize: '12.5px',
   cursor: 'pointer',
-  flex: 'none',
+}
+
+/**
+ * Bouton plein que l'état de la scène ferme (budget atteint, fil occupé) : gris des boards `Etats`
+ * et `Discussion`, au lieu du bleu pâli d'un bouton désactivé.
+ */
+export const closedPrimaryStyle: CSSProperties = {
+  borderColor: redesignSurface.nodeHeader,
+  backgroundColor: redesignSurface.nodeHeader,
+  color: redesignText.muted,
 }
 
 export const fieldStyle: CSSProperties = {

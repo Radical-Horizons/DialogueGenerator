@@ -36,6 +36,21 @@ const RAW_LAYER = {
     'Couche écrite en nombre : prendre `layer.<nom>` (`src/theme/layers.ts`), la seule échelle. Un ordre local à un bloc reste sous 10.',
 }
 
+const FILLED_BACKGROUND =
+  'Property[key.name=/^background(Color)?$/] MemberExpression:matches([object.name="redesignAccent"][property.name="fill"], [property.name="background"][object.property.name=/^(primary|danger)$/][object.object.property.name="button"])'
+
+const HAND_MADE_FILLED_BUTTON = [
+  // Dans le `style` d'un `<button>`, ou dans un style nommé hors du JSX. Une case cochée, une pastille restent libres.
+  `JSXOpeningElement[name.name="button"] ${FILLED_BACKGROUND}`,
+  `${FILLED_BACKGROUND}:not(JSXOpeningElement *)`,
+].map((selector) => ({
+  selector,
+  message:
+    'Bouton plein dessiné à la main : son fond en ligne efface le survol. Poser `dg-btn-primary` ou `dg-btn-danger` (`src/interactions.css`) et ne garder que les dimensions dans `style`.',
+}))
+
+const RESTRICTED_SYNTAX = [WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING, RAW_LAYER]
+
 const MAX_COMPONENT_LINES = 300
 
 const componentSize = (max) => ({
@@ -81,8 +96,13 @@ export default tseslint.config(
     files: APP_SOURCES,
     ignores: TEST_SOURCES,
     rules: {
-      'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING, RAW_LAYER],
+      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, ...HAND_MADE_FILLED_BUTTON],
     },
+  },
+  {
+    // Le dernier bouton plein dessiné à la main : cette dérogation part avec lui.
+    files: ['src/components/graph/GraphContextDroppingPanel.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX] },
   },
   { files: ['src/**/*.tsx'], ignores: TEST_SOURCES, rules: componentSize(MAX_COMPONENT_LINES) },
   ...Object.entries(OVERSIZED_COMPONENTS).map(([file, max]) => ({ files: [file], rules: componentSize(max) })),

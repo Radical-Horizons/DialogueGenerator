@@ -109,7 +109,8 @@ export function LotEstimate() {
           aria-keyshortcuts="Control+Enter"
           disabled={launching || previewLoading || previewError !== null}
           onClick={() => void launch()}
-          style={{ ...fillButton, opacity: launching || previewLoading || previewError !== null ? 0.7 : 1 }}
+          className="dg-btn-primary"
+          style={fillButton}
         >
           <span>{LOT_LABELS.generate(n)}</span>
           <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', fontWeight: 400, letterSpacing: '0.05em', opacity: redesignDim.onFill }}>

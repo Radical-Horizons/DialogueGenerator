@@ -23,7 +23,6 @@ import { buildSavePayload } from '../../../utils/graphSavePayload'
 import { renameMechanicInStore } from '../../../store/utils/renameMechanic'
 import { captureDialogueOrigin, isGraphLeft, isOriginStillOpen } from '../../../store/utils/dialogueOrigin'
 import { savePendingEdits } from '../../../store/utils/versionOrigin'
-import { theme } from '../../../theme'
 import {
   redesignAccent,
   redesignFont,
@@ -50,7 +49,7 @@ import {
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
 import { focusSceneFallback } from '../focusSceneFallback'
 import { SceneDialog } from '../SceneWindow'
-import { buttonStyle, fieldStyle, monoLabel, rowLabel, rowStyle } from '../sceneStyles'
+import { buttonBox, buttonStyle, fieldStyle, monoLabel, rowLabel, rowStyle } from '../sceneStyles'
 
 const KINDS: Array<{ kind: MechanicKind; label: string }> = [
   { kind: 'trait', label: 'Trait' },
@@ -78,15 +77,6 @@ const toggleStyle = (pressed: boolean): CSSProperties => ({
 })
 
 const inputStyle: CSSProperties = { ...fieldStyle, height: 30, padding: '0 9px', flex: 1, minWidth: 0 }
-
-const applyStyle = (disabled: boolean): CSSProperties => ({
-  ...buttonStyle,
-  border: 'none',
-  background: redesignAccent.fill,
-  color: theme.button.primary.color,
-  opacity: disabled ? 0.5 : 1,
-  cursor: disabled ? 'not-allowed' : 'pointer',
-})
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
@@ -438,7 +428,8 @@ export function RenameMechanicWindow() {
             data-testid="rename-mechanic-apply"
             disabled={!canApply}
             onClick={() => void apply()}
-            style={applyStyle(!canApply)}
+            className="dg-btn-primary"
+            style={buttonBox}
           >
             {applying ? 'Application…' : 'Appliquer'}
           </button>
