@@ -279,7 +279,11 @@ class UnityDialogueMetadata(BaseModel):
     share_count: int = Field(
         default=0,
         ge=0,
-        description="Nombre de co-éditeurs partageant le dialogue.",
+        description="Nombre de co-éditeurs partageant le dialogue ; 0 pour un invité.",
+    )
+    guest_visible: bool = Field(
+        default=False,
+        description="Vrai si la scène est ouverte aux invités, donc à tout visiteur du site.",
     )
     capabilities: Optional[DialogueCapabilitiesResponse] = Field(
         default=None,

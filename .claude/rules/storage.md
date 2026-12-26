@@ -11,7 +11,7 @@ de la donnée, pas à l'habitude.
 
 | Support | Ce qui y vit | Pourquoi |
 |---|---|---|
-| **SQLite**, `data/app.db` (chemin : `APP_DATABASE`) | comptes et `token_version`, partages, collections, réglages par compte (`user_settings`), conversations avec l'IA, journal d'audit, index des dialogues (propriétaire, dernier auteur), index de recherche plein texte | relations, droits, unicité, requêtes |
+| **SQLite**, `data/app.db` (chemin : `APP_DATABASE`) | comptes et `token_version`, partages, collections, réglages par compte (`user_settings`), conversations avec l'IA, journal d'audit, index des dialogues (propriétaire, dernier auteur, ouverture aux invités), index de recherche plein texte | relations, droits, unicité, requêtes |
 | **Fichiers d'une scène**, `Assets/` | `Dialogue/*.json` (le JSON Unity, **seule source du texte**), `Layouts/`, `Scenes/`, `Versions/`, `Journal/` | le jeu lit le premier, le reste l'accompagne et s'archive avec lui |
 | **Fichiers de `data/`** | GDD et catalogues CSV (versionnés) ; templates, profils d'auteur, essais A/B, usage et budget LLM, lots, images des fiches, archives de scènes (gitignorés) | un fichier par objet ou par jour, lu seul, jamais croisé avec d'autres |
 

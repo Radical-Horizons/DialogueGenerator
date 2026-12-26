@@ -104,6 +104,7 @@ def test_owner_coeditor_and_admin_can_view_permissions(
             }
         ],
         "can_manage": True,
+        "guest_visible": False,
     }
 
     app.dependency_overrides[get_current_user] = lambda: _user("writer-b")

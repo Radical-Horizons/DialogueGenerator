@@ -31,6 +31,7 @@ EXPECTED_MIGRATION_VERSIONS = [
     ("015",),
     ("016",),
     ("017",),
+    ("018",),
 ]
 
 
@@ -180,5 +181,21 @@ def test_tables_nobody_reads_are_dropped_with_their_rows(tmp_path: Path) -> None
             "app_settings", "template_suggestion_usage", "template_suggestion_context_usage",
         }
         assert database.execute_scalar("SELECT COUNT(*) FROM users") == 1
+    finally:
+        database.close()
+
+
+def test_scenes_already_there_start_closed_to_guests(tmp_path: Path) -> None:
+    """La migration 018 ferme aux invités toute scène existante, sans toucher au reste."""
+    database = _database_before(tmp_path, 18)
+    try:
+        database.execute(
+            "INSERT INTO dialogues_index VALUES ('ancienne', NULL, '/d/ancienne.json', NULL, 'c', 'm')"
+        )
+        migrations_runner.MigrationRunner(database).run_pending()
+
+        assert database.execute_fetchall(
+            "SELECT document_id, created_at, updated_at, guest_visible FROM dialogues_index"
+        ) == [("ancienne", "c", "m", 0)]
     finally:
         database.close()

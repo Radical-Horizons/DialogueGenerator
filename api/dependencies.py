@@ -5,7 +5,6 @@ Les singletons globaux ont été supprimés pour unifier le système d'injection
 """
 import asyncio
 import logging
-from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, AsyncIterator, Optional
 
@@ -43,6 +42,7 @@ from services.repositories.sqlite import (
     UserRepository,
     UserSettingsRepository,
 )
+from services.dialogue_access import is_guest
 from services.document_persistence_service import DocumentPersistenceService
 from services.scene_backup_service import SceneBackupService
 from services.dialogue_sharing_service import DialogueSharingService
@@ -251,11 +251,6 @@ def require_admin(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Admin role required",
     )
-
-
-def is_guest(current_user: Mapping[str, object]) -> bool:
-    """Vrai pour une session invitée."""
-    return current_user.get("role") == "guest"
 
 
 def require_non_guest(

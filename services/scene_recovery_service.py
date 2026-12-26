@@ -21,6 +21,7 @@ from services.dialogue_access import DialogueAccess, DialogueAccessDeniedError, 
 from services.repositories.sqlite.dialogues_index_repository import (
     DialogueIndexEntry,
     DialoguesIndexRepository,
+    index_timestamp,
 )
 from services.scene_files import (
     DIALOGUE_DIRECTORY,
@@ -107,11 +108,6 @@ def _valid_timestamp(value: str | None, fallback: str) -> str:
 
 def _parse_utc(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
-
-
-def _sqlite_timestamp(value: str) -> str:
-    """Format de ``datetime('now')``, celui des autres lignes de l'index."""
-    return _parse_utc(value).strftime("%Y-%m-%d %H:%M:%S")
 
 
 class SceneRecoveryService:
@@ -327,8 +323,8 @@ class SceneRecoveryService:
                         owner_id=owner_id,
                         storage_path=str(document_path),
                         last_modified_by=None,
-                        created_at=_sqlite_timestamp(archived.created_at),
-                        updated_at=_sqlite_timestamp(archived.updated_at),
+                        created_at=index_timestamp(archived.created_at),
+                        updated_at=index_timestamp(archived.updated_at),
                     )
                 )
         except BaseException:

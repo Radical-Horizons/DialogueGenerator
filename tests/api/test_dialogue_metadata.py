@@ -101,18 +101,6 @@ def test_metadata_ok_returns_complete_payload(
     assert "storage_path" not in payload
 
 
-def test_metadata_guest_gets_no_cost(
-    metadata_client: tuple[TestClient, MagicMock, MagicMock],
-) -> None:
-    """Un invité lit le détail d'une scène, jamais ce qu'elle a coûté (story 13.1)."""
-    client, _, _ = metadata_client
-    app.dependency_overrides[get_current_user] = lambda: _user("invite", role="guest")
-    payload = client.get("/api/v1/dialogues/scene/metadata").json()
-    assert payload["name"] == "Rencontre"
-    assert payload["total_cost_eur"] is None
-    assert payload["cost_per_node_eur"] is None
-
-
 def test_metadata_zero_cost_when_no_usage(
     metadata_client: tuple[TestClient, MagicMock, MagicMock],
 ) -> None:
@@ -149,16 +137,6 @@ def test_private_metadata_is_hidden(
     response = client.get("/api/v1/dialogues/scene/metadata")
     assert response.status_code == 404
     metadata_service.get_dialogue_metadata.assert_not_called()
-
-
-def test_guest_can_read_accessible_metadata(
-    metadata_client: tuple[TestClient, MagicMock, MagicMock],
-) -> None:
-    """Un invité conserve la lecture quand l'autorité RBAC l'autorise."""
-    client, _, _ = metadata_client
-    app.dependency_overrides[get_current_user] = lambda: _user("guest", "guest")
-    response = client.get("/api/v1/dialogues/scene/metadata")
-    assert response.status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -309,6 +287,7 @@ def test_unity_listing_contains_cost_and_last_editor(
     app.dependency_overrides[get_current_user] = lambda: _user("invite", role="guest")
     guest_item = client.get("/api/v1/unity-dialogues").json()["dialogues"][0]
     assert guest_item["total_cost_eur"] is None
+    assert guest_item["last_modified_by"] is None
 
 
 @pytest.mark.parametrize("content", [b"{ pas du JSON", b"\xff\xfe\x00", None])

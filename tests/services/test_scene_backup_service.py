@@ -769,6 +769,21 @@ def test_existing_scene_only_gains_a_named_version(library: SceneLibrary) -> Non
     assert state.document["nodes"][0]["line"] == "Avant."
 
 
+def test_a_scene_brought_back_is_closed_to_guests(library: SceneLibrary) -> None:
+    """Revenue de l'archive, ou sous un nom resté à l'index : on l'ouvre de nouveau si on le veut."""
+    library.write("forgeron", document("Bonjour."))
+    library.index.set_guest_visible("forgeron", True)
+    archive = library.service.create()
+    library.delete()
+    library.service.recover(archive.id, "forgeron", MARC)
+    assert library.index.find_by_document_id("forgeron").guest_visible is False
+
+    library.index.set_guest_visible("forgeron", True)
+    (library.base_dir / "forgeron.json").unlink()
+    library.service.recover(archive.id, "forgeron", MARC)
+    assert library.index.find_by_document_id("forgeron").guest_visible is False
+
+
 def test_scene_deleted_then_recreated_under_the_same_id_is_never_overwritten(
     library: SceneLibrary, monkeypatch: pytest.MonkeyPatch
 ) -> None:

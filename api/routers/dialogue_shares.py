@@ -1,36 +1,73 @@
-"""Routes de partage co-édition entre writers (Story 7.6 / FR69)."""
+"""Routes de partage d'une scène : co-éditeurs (Story 7.6 / FR69) et ouverture aux invités."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.dependencies import (
+    get_config_service,
     get_dialogue_sharing_service,
-    require_non_guest,
+    get_request_id,
 )
 from api.routers.auth import get_current_user
+from api.authz import require_non_guest_user
 from api.schemas.dialogue_permissions import (
     DialoguePermissionsResponse,
     DialoguePermissionUserResponse,
+    GuestVisibilityRequest,
 )
 from api.schemas.dialogue_shares import (
     DialogueShareCreateRequest,
     DialogueShareResponse,
 )
+from api.utils.document_paths import resolve_document_base
+from services.configuration_service import ConfigurationService
+from services.dialogue_access import DialogueAccessDeniedError
 from services.dialogue_sharing_service import (
+    DialoguePermissionsView,
     DialogueShareConflictError,
     DialogueShareNotFoundError,
     DialogueShareSelfShareError,
-    DialogueSharingService,
-    DialoguePermissionsView,
     DialogueShareView,
+    DialogueSharingService,
 )
-from services.document_id_validation import validate_document_id
-from services.dialogue_access import DialogueAccessDeniedError
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
+
+
+def _scene_path(
+    document_id: str,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> Path:
+    """Fichier de la scène demandée ; son nom sans extension est l'identifiant normalisé."""
+    base_dir, resolved_id = resolve_document_base(document_id, config_service, request_id)
+    return base_dir / f"{resolved_id}.json"
+
+
+CurrentAccount = Annotated[dict[str, object], Depends(require_non_guest_user)]
+ScenePath = Annotated[Path, Depends(_scene_path)]
+SharingService = Annotated[DialogueSharingService, Depends(get_dialogue_sharing_service)]
+
+
+@contextmanager
+def _sharing_errors() -> Iterator[None]:
+    """Traduit en réponse HTTP les refus du service de partage."""
+    try:
+        yield
+    except DialogueAccessDeniedError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except DialogueShareNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except DialogueShareSelfShareError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except DialogueShareConflictError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 def _to_response(share: DialogueShareView) -> DialogueShareResponse:
@@ -55,6 +92,7 @@ def _permissions_to_response(
         ),
         co_editors=[_to_response(share) for share in permissions.co_editors],
         can_manage=permissions.can_manage,
+        guest_visible=permissions.guest_visible,
     )
 
 
@@ -63,34 +101,34 @@ def _permissions_to_response(
     response_model=DialoguePermissionsResponse,
 )
 def get_dialogue_permissions(
-    document_id: str,
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    sharing_service: Annotated[
-        DialogueSharingService, Depends(get_dialogue_sharing_service)
-    ],
+    current_user: CurrentAccount,
+    scene_path: ScenePath,
+    sharing_service: SharingService,
 ) -> DialoguePermissionsResponse:
-    """Expose owner et co-éditeurs aux utilisateurs autorisés en lecture."""
-    require_non_guest(current_user)
-    try:
-        document_id = validate_document_id(document_id)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=str(exc),
-        ) from exc
-    try:
-        permissions = sharing_service.get_permissions(document_id, current_user)
-    except DialogueAccessDeniedError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
-    except DialogueShareNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-    return _permissions_to_response(permissions)
+    """Expose propriétaire, co-éditeurs et ouverture aux invités à tout compte qui lit la scène."""
+    with _sharing_errors():
+        return _permissions_to_response(
+            sharing_service.get_permissions(scene_path.stem, current_user, scene_path)
+        )
+
+
+@router.put(
+    "/{document_id}/guest-visibility",
+    response_model=DialoguePermissionsResponse,
+)
+def put_guest_visibility(
+    body: GuestVisibilityRequest,
+    current_user: CurrentAccount,
+    scene_path: ScenePath,
+    sharing_service: SharingService,
+) -> DialoguePermissionsResponse:
+    """Ouvre la scène à tout visiteur du site, ou la referme (propriétaire ou administrateur)."""
+    with _sharing_errors():
+        return _permissions_to_response(
+            sharing_service.set_guest_visibility(
+                scene_path.stem, body.visible, current_user, scene_path
+            )
+        )
 
 
 @router.get(
@@ -98,33 +136,13 @@ def get_dialogue_permissions(
     response_model=list[DialogueShareResponse],
 )
 def list_dialogue_shares(
-    document_id: str,
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    sharing_service: Annotated[
-        DialogueSharingService, Depends(get_dialogue_sharing_service)
-    ],
+    current_user: CurrentAccount,
+    scene_path: ScenePath,
+    sharing_service: SharingService,
 ) -> list[DialogueShareResponse]:
     """Liste les co-éditeurs d'un dialogue (owner/admin)."""
-    require_non_guest(current_user)
-    try:
-        document_id = validate_document_id(document_id)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=str(exc),
-        ) from exc
-    try:
-        shares = sharing_service.list_shares(document_id, current_user)
-    except DialogueAccessDeniedError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
-    except DialogueShareNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
+    with _sharing_errors():
+        shares = sharing_service.list_shares(scene_path.stem, current_user, scene_path)
     return [_to_response(share) for share in shares]
 
 
@@ -134,49 +152,21 @@ def list_dialogue_shares(
     status_code=status.HTTP_201_CREATED,
 )
 def create_dialogue_share(
-    document_id: str,
     body: DialogueShareCreateRequest,
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    sharing_service: Annotated[
-        DialogueSharingService, Depends(get_dialogue_sharing_service)
-    ],
+    current_user: CurrentAccount,
+    scene_path: ScenePath,
+    sharing_service: SharingService,
 ) -> DialogueShareResponse:
     """Invite un writer actif à co-éditer le dialogue."""
-    require_non_guest(current_user)
     try:
-        document_id = validate_document_id(document_id)
         username = body.normalized_username()
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
-    try:
-        share = sharing_service.grant_share(
-            document_id,
-            username,
-            current_user,
-        )
-    except DialogueAccessDeniedError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
-    except DialogueShareNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-    except DialogueShareSelfShareError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
-    except DialogueShareConflictError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from exc
+    with _sharing_errors():
+        share = sharing_service.grant_share(scene_path.stem, username, current_user, scene_path)
     return _to_response(share)
 
 
@@ -185,31 +175,11 @@ def create_dialogue_share(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 def delete_dialogue_share(
-    document_id: str,
     user_id: str,
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    sharing_service: Annotated[
-        DialogueSharingService, Depends(get_dialogue_sharing_service)
-    ],
+    current_user: CurrentAccount,
+    scene_path: ScenePath,
+    sharing_service: SharingService,
 ) -> None:
     """Révoque le partage d'un co-éditeur."""
-    require_non_guest(current_user)
-    try:
-        document_id = validate_document_id(document_id)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=str(exc),
-        ) from exc
-    try:
-        sharing_service.revoke_share(document_id, user_id, current_user)
-    except DialogueAccessDeniedError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
-    except DialogueShareNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
+    with _sharing_errors():
+        sharing_service.revoke_share(scene_path.stem, user_id, current_user, scene_path)

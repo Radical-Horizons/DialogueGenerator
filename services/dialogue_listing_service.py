@@ -11,7 +11,7 @@ from pathlib import Path
 
 from services.dialogue_metadata_service import DialogueMetadataService
 from services.dialogue_sharing_service import DialogueSharingService
-from services.dialogue_access import DialogueCapabilities
+from services.dialogue_access import DialogueCapabilities, is_guest
 from services.document_persistence_service import (
     DialogueListingIndexFields,
     DocumentPersistenceService,
@@ -65,6 +65,7 @@ class DialogueListingItem:
     owner_username: str | None
     share_count: int
     capabilities: DialogueCapabilities
+    guest_visible: bool
     total_cost_eur: float | None = None
     last_modified_by: str | None = None
     last_modified_by_username: str | None = None
@@ -79,6 +80,13 @@ def _utc_iso(value: str) -> str:
     normalized = value.replace(" ", "T", 1)
     has_offset = normalized[-1:] in ("Z", "z") or normalized[-6:-5] in ("+", "-")
     return normalized if has_offset else f"{normalized}Z"
+
+
+def _for_guest(item: DialogueListingItem) -> DialogueListingItem:
+    """Ligne d'une scène ouverte, sans qui l'écrit ni où elle est rangée."""
+    return replace(
+        item, file_path=item.filename, owner_id=None, owner_username=None, share_count=0
+    )
 
 
 class DialogueListingService:
@@ -102,15 +110,15 @@ class DialogueListingService:
         self,
         unity_dir: Path,
         current_user: Mapping[str, object],
-        *,
-        with_costs: bool,
     ) -> list[DialogueListingItem]:
         """Scènes que le compte peut lire, la plus récemment modifiée d'abord.
+
+        Un invité reçoit de quoi montrer les scènes qui lui sont ouvertes, sans les comptes de
+        l'équipe, ses dépenses ni le chemin du serveur.
 
         Args:
             unity_dir: Dossier des scènes.
             current_user: Compte dont les droits filtrent la liste.
-            with_costs: Faux pour un invité, qui ne voit aucune dépense.
         """
         # Les documents techniques rangés à côté des scènes n'en sont pas.
         paths = [
@@ -132,13 +140,16 @@ class DialogueListingService:
             except OSError as exc:
                 logger.warning("Erreur lors de la lecture des métadonnées de %s: %s", path, exc)
 
-        for document_id, extra in self._metadata.get_listing_metadata(list(items)).items():
-            items[document_id] = replace(
-                items[document_id],
-                total_cost_eur=extra.total_cost_eur if with_costs else None,
-                last_modified_by=extra.last_modified_by,
-                last_modified_by_username=extra.last_modified_by_username,
-            )
+        if is_guest(current_user):
+            items = {document_id: _for_guest(item) for document_id, item in items.items()}
+        else:
+            for document_id, extra in self._metadata.get_listing_metadata(list(items)).items():
+                items[document_id] = replace(
+                    items[document_id],
+                    total_cost_eur=extra.total_cost_eur,
+                    last_modified_by=extra.last_modified_by,
+                    last_modified_by_username=extra.last_modified_by_username,
+                )
         # À date égale, le nom départage : sans lui, les pages changeraient d'une requête à l'autre.
         return sorted(
             items.values(), key=lambda item: (item.modified_time, item.filename), reverse=True
@@ -211,6 +222,7 @@ class DialogueListingService:
             owner_username=self._username(index.owner_id, usernames),
             share_count=share_count,
             capabilities=capabilities,
+            guest_visible=index.guest_visible,
         )
 
     @staticmethod

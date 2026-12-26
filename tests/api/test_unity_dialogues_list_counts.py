@@ -476,4 +476,4 @@ def test_listing_ne_garde_jamais_les_droits(dialogues_dir: Path) -> None:
 
     assert [d["capabilities"]["can_edit"] for d in listed_as("admin")] == [True]
     assert listed_as("writer") == []
-    assert [d["capabilities"]["can_edit"] for d in listed_as("guest")] == [False]
+    assert listed_as("guest") == []

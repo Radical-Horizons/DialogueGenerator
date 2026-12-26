@@ -92,6 +92,7 @@ class DialogueListingIndexFields:
 
     created_at: str | None
     owner_id: str | None
+    guest_visible: bool = False
 
 
 class DocumentPersistenceService:
@@ -132,7 +133,7 @@ class DocumentPersistenceService:
         )
 
     def get_listing_index_fields(self, document_id: str) -> DialogueListingIndexFields:
-        """Retourne created_at et owner_id indexés en une seule lecture.
+        """Retourne date, propriétaire et ouverture aux invités, indexés, en une seule lecture.
 
         Args:
             document_id: Identifiant du document (stem du fichier).
@@ -147,6 +148,7 @@ class DocumentPersistenceService:
         return DialogueListingIndexFields(
             created_at=entry.created_at,
             owner_id=entry.owner_id,
+            guest_visible=entry.guest_visible,
         )
 
     def read_document(

@@ -27,7 +27,6 @@ from services.unity_persisted_document_io import resolve_unity_dir
 from api.utils.pagination import PaginationParams, paginate_list
 from services.unity_schema_validator import SCHEMA_SOURCE, load_unity_schema
 from api.dependencies import (
-    is_guest,
     get_config_service,
     get_dialogue_index_service,
     get_dialogue_listing_service,
@@ -87,9 +86,7 @@ def list_unity_dialogues(
     unity_dir = resolve_unity_dir(config_service, request_id)
     try:
         unity_dir.mkdir(parents=True, exist_ok=True)
-        dialogues = listing_service.list_visible(
-            unity_dir, current_user, with_costs=not is_guest(current_user)
-        )
+        dialogues = listing_service.list_visible(unity_dir, current_user)
         pagination = PaginationParams(page=page, page_size=page_size)
         response = UnityDialogueListResponse(
             dialogues=[

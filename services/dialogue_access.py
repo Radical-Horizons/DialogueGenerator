@@ -13,6 +13,7 @@ from services.repositories.sqlite.dialogue_shares_repository import (
 from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
+from services.scene_files import DialogueNotFoundError
 
 
 class DialogueAccessDeniedError(PermissionError):
@@ -82,15 +83,10 @@ class DialogueAccess:
         current_user: Mapping[str, object],
         document_path: Path | None = None,
     ) -> DialogueCapabilities:
-        """Calcule les capacités owner/admin/guest/co-éditeur sans divulguer le propriétaire."""
-        if is_guest(current_user):
-            return DialogueCapabilities(
-                can_read=True,
-                can_edit=False,
-                can_delete=False,
-                is_owner=False,
-            )
-        actor_id = _actor_id(current_user)
+        """Calcule les capacités owner/admin/co-éditeur/invité sans divulguer le propriétaire.
+
+        Un invité ne lit qu'une scène que son propriétaire ou un administrateur lui a ouverte.
+        """
         entry = self._repository.find_by_document_id(document_id)
         path_matches = (
             entry is None
@@ -98,6 +94,14 @@ class DialogueAccess:
             or _normalized_path(entry.storage_path)
             == _normalized_path(document_path)
         )
+        if is_guest(current_user):
+            return DialogueCapabilities(
+                can_read=path_matches and entry is not None and entry.guest_visible,
+                can_edit=False,
+                can_delete=False,
+                is_owner=False,
+            )
+        actor_id = _actor_id(current_user)
         is_owner = (
             path_matches
             and entry is not None
@@ -136,9 +140,17 @@ class DialogueAccess:
         current_user: Mapping[str, object],
         document_path: Path | None = None,
     ) -> DialogueCapabilities:
-        """Autorise la lecture pour le propriétaire, un admin ou un invité."""
+        """Rend les capacités de qui peut lire le dialogue.
+
+        Raises:
+            DialogueAccessDeniedError: Compte qui n'en a pas le droit.
+            DialogueNotFoundError: Invité devant une scène fermée : elle répond comme une scène
+                absente, pour qu'un visiteur n'apprenne pas qu'elle existe.
+        """
         capabilities = self.capabilities(document_id, current_user, document_path)
         if not capabilities.can_read:
+            if is_guest(current_user):
+                raise DialogueNotFoundError(document_id)
             raise DialogueAccessDeniedError(
                 f"Accès refusé au dialogue {document_id}"
             )

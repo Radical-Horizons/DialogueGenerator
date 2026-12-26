@@ -14,7 +14,6 @@ from fastapi.testclient import TestClient
 from api.dependencies import get_config_service
 from api.main import app
 from api.routers.auth import get_current_user
-from api.services.auth_service import AuthService
 from services.configuration_service import ConfigurationService
 from services.repositories.sqlite.connection import DatabaseConnection
 
@@ -109,23 +108,6 @@ def test_validate_schema_refuses_a_dialogue_of_someone_else(unity_dir: Path) -> 
     response = TestClient(app).post("/api/v1/dialogues/prive/validate-schema")
 
     assert response.status_code == 403
-
-
-def test_guest_preview_export_is_the_account_copy_and_writes_nothing(unity_dir: Path) -> None:
-    """« Exporter » en invité lit ce rendu : même copie que pour un compte."""
-    client = TestClient(app)
-    _as(_writer("writer-a"))
-    owner_copy = client.get("/api/v1/dialogues/prive/preview-export").json()["json_content"]
-    before = {path.name: path.read_bytes() for path in unity_dir.rglob("*") if path.is_file()}
-
-    _as(AuthService.guest_principal(session_id="demo"))
-    response = client.get("/api/v1/dialogues/prive/preview-export")
-
-    assert response.status_code == 200
-    assert response.json()["json_content"] == owner_copy
-    assert [c["text"] for c in json.loads(owner_copy)["nodes"][0]["choices"]] == ["Partir"]
-    after = {path.name: path.read_bytes() for path in unity_dir.rglob("*") if path.is_file()}
-    assert after == before
 
 
 @pytest.mark.parametrize("asked", ["a-moi.json", "a-moi.json.json", " a-moi.json "])

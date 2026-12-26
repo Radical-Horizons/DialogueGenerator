@@ -156,7 +156,8 @@ Invalid range (`start_date` > `end_date`) → `422`.
 ```
 
 MVP actions: `user.created`, `user.role_status.updated`, `dialogue.saved`,
-`dialogue.deleted`, `dialogue.share.granted`, `dialogue.share.revoked`.
+`dialogue.deleted`, `dialogue.share.granted`, `dialogue.share.revoked`, `dialogue.guests.opened`,
+`dialogue.guests.closed`.
 Autosave writes `dialogue.saved` once per author, scene and ten-minute window (a creation is always
 logged). Deleting a scene logs one `dialogue.share.revoked` per co-editor, with
 `metadata.reason = "dialogue_deleted"`.
@@ -317,10 +318,11 @@ Revoke a share. Returns `204`, or `404` if absent.
 ### Dialogue Permissions (Story 7.7 / FR70)
 
 #### GET `/dialogues/{document_id}/permissions`
-Retourne le propriétaire, les co-éditeurs et `can_manage` à tout utilisateur
-authentifié non-guest disposant de `can_read`. `can_manage` vaut `true` pour le
-propriétaire ou un administrateur. Guest ou utilisateur sans lecture → `403` ;
-dialogue absent → `404`.
+Retourne le propriétaire, les co-éditeurs, `can_manage` et `guest_visible` à tout
+compte qui lit la scène. `can_manage` vaut `true` pour le propriétaire ou un
+administrateur ; `guest_visible`, si la scène est ouverte aux invités. Invité ou compte
+sans lecture → `403` ; scène absente → `404`. Une scène d'avant l'index, que seul
+l'administrateur voit, répond sans propriétaire (`user_id: "unknown"`).
 
 ```json
 {
@@ -337,9 +339,17 @@ dialogue absent → `404`.
       "created_at": "2026-07-17T10:00:00"
     }
   ],
-  "can_manage": true
+  "can_manage": true,
+  "guest_visible": false
 }
 ```
+
+#### PUT `/dialogues/{document_id}/guest-visibility`
+Ouvre la scène aux invités, donc à tout visiteur du site, ou la referme. Propriétaire ou
+administrateur (`403` sinon). Corps : `{ "visible": true }`. Répond comme `GET …/permissions`.
+Toute scène est fermée tant qu'on ne l'ouvre pas ; supprimée puis recréée, ou revenue d'une
+sauvegarde, elle est de nouveau fermée. Une scène d'avant l'index y entre à la première ouverture
+(ou au premier partage), sans propriétaire. Un changement s'inscrit au journal d'audit.
 
 ### POST `/dialogues/batch-export`
 Validate persisted documents before download (FR50); validation cannot be skipped. Writes nothing: the dialogue files keep everything the author created.
@@ -761,7 +771,7 @@ Le layout vit dans `Assets/Layouts/`, à part du dialogue (`Assets/Dialogue/`). 
 `frontend/src/api/documents.ts`.
 
 **Erreurs communes aux routes de ce chapitre :** `403` (`dialogue_access_denied`) sans le droit de lire ou
-d'écrire, `404` document absent, `409` avec l'état courant du serveur si la révision envoyée est périmée.
+d'écrire, `404` document absent (ou scène fermée, pour un invité), `409` avec l'état courant du serveur si la révision envoyée est périmée.
 
 ### GET `/documents/{document_id}`
 Charge le document JSON persisté et sa révision. Un ancien fichier est rendu à la forme

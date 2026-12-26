@@ -11,14 +11,13 @@ from api.dependencies import (
     get_dialogue_metadata_service,
     get_document_persistence_service,
     get_request_id,
-    is_guest,
 )
 from api.exceptions import NotFoundException
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import DialogueMetadataResponse
 from api.utils.dialogue_read_access import require_dialogue_read
 from services.configuration_service import ConfigurationService
-from services.dialogue_access import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError, is_guest
 from services.dialogue_metadata_service import (
     DialogueMetadataNotFoundError,
     DialogueMetadataService,

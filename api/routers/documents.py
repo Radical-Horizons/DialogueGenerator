@@ -24,7 +24,6 @@ from api.dependencies import (
     get_document_persistence_service,
     get_request_id,
     get_visibility_condition_validation_service,
-    is_guest,
 )
 from api.routers.auth import get_current_user
 from api.exceptions import APIException, NotFoundException, ValidationException, InternalServerException
@@ -59,7 +58,7 @@ from services.dialogue_flags_service import DialogueFlagsService
 from services.choice_effect_validation import ChoiceEffectValidationService
 from services.visibility_condition_validation import VisibilityConditionValidationService
 from services.game_systems_social_diagnostics import validate_document_social_systems
-from services.dialogue_access import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError, is_guest
 from services.document_persistence_service import DocumentPersistenceService
 from services.scene_files import DialogueNotFoundError, DialogueRevisionConflictError, SCENE_KEY
 from services.unity_document_format import to_canonical_document
@@ -221,17 +220,15 @@ def get_layout(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> LayoutGetResponse:
-    """Retourne le layout persisté (sidecar) avec revision. 404 si document ou layout absent.
+    """Retourne le layout persisté (sidecar) avec revision.
+
+    404, la même pour les trois : scène absente, scène sans layout, scène fermée à l'invité.
     Les layouts sont lus depuis Assets/Layouts (séparé de Assets/Dialogue).
     """
     try:
         doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         if not _document_exists(doc_base_dir, doc_id):
-            raise NotFoundException(
-                resource_type="Scène",
-                resource_id=document_id,
-                request_id=request_id,
-            )
+            raise DialogueNotFoundError(doc_id)
         layout_base_dir, _ = resolve_layout_base(document_id, config_service, request_id)
         persisted = persistence_service.read_layout(
             doc_base_dir,

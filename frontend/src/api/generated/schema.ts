@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : acdcaa783ebad08b
+// Schéma : 0c86e3c59a6b79aa
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -820,6 +820,7 @@ export interface components {
             owner: components["schemas"]["DialoguePermissionUserResponse"];
             co_editors: components["schemas"]["DialogueShareResponse"][];
             can_manage: boolean;
+            guest_visible: boolean;
         };
         DialogueQualityCriterionDetail: {
             /** @enum {string} */
@@ -1593,6 +1594,9 @@ export interface components {
             node_count: number;
             edge_count: number;
             filename: string | null;
+        };
+        GuestVisibilityRequest: {
+            visible: boolean;
         };
         HTTPValidationError: {
             detail?: components["schemas"]["ValidationError"][];
@@ -2855,6 +2859,8 @@ export interface components {
             last_modified_by_username: string | null;
             /** @default 0 */
             share_count: number;
+            /** @default false */
+            guest_visible: boolean;
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
         };
         UnityDialogueReadResponse: {
