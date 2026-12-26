@@ -10,14 +10,16 @@ from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueGenerationResponse,
     UnityDialogueNodeContent,
 )
-from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.answers import UnusableAnswer
 from core.llm.llm_client import ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from services.generation_intention import generation_response_model, record_node_intention
 from services.generation_stream import (
+    UNUSABLE_ANSWER_MESSAGE,
     GenerationStreamSink,
     current_generation_sink,
     describe_generation_error,
+    unusable_answer_message,
 )
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.dialogue_path_context import DialoguePathStep, format_path_history_lines
@@ -30,11 +32,6 @@ from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_node_validation_service import validate_enriched_node
 
 logger = logging.getLogger(__name__)
-
-TRUNCATED_ANSWER_MESSAGE = (
-    "La réponse du modèle a été coupée : augmentez la longueur maximale dans les Réglages."
-)
-UNUSABLE_ANSWER_MESSAGE = "La réponse du modèle est inutilisable. Réessayez."
 
 
 def native_streaming_method(llm_client: Any) -> Optional[Callable[..., Any]]:
@@ -82,11 +79,6 @@ def resolve_generated_display_name(
         if first_line:
             return first_line
     return start_id
-
-
-def unusable_answer_message(answer: UnusableAnswer) -> str:
-    """Phrase pour l'auteur quand le modèle a répondu sans rendre de nœud."""
-    return TRUNCATED_ANSWER_MESSAGE if answer.reason is UnusableReason.OUTPUT_LIMIT else UNUSABLE_ANSWER_MESSAGE
 
 
 def unwritten_outcomes_message(failed_outcomes: List[Dict[str, str]]) -> str:

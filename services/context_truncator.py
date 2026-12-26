@@ -245,7 +245,7 @@ def get_shared_truncator() -> "ContextTruncator":
     """Retourne une instance ``ContextTruncator`` partagée (tokenizer tiktoken réutilisé).
 
     Évite de recréer un tokenizer à chaque appel des helpers de comptage/troncature
-    (chemin chaud estimate-tokens). Le ``ContextTruncator`` est sans état mutable entre
+    (chemin chaud : estimation, aperçu). Le ``ContextTruncator`` est sans état mutable entre
     appels, donc le partage est sûr.
 
     Returns:
@@ -310,29 +310,3 @@ def count_literal_tokens(text: str) -> int:
     if tokenizer is None:
         return truncator.estimate_tokens(text)
     return len(tokenizer.encode(text, disallowed_special=()))
-
-
-def count_tokens_in_prompt_context_element(raw_xml: str) -> int:
-    """Compte les tokens du contenu interne de la balise ``<context>`` du prompt.
-
-    Utilisé pour aligner ``context_tokens`` (API estimate) sur ce que le LLM reçoit réellement
-    dans la section contexte du XML assemblé par ``PromptEngine``.
-
-    Une fiche qui a une section « Contexte » en imbrique une seconde : le contenu va jusqu'à la
-    dernière balise fermante.
-
-    Args:
-        raw_xml: Document XML du prompt (ex. ``BuiltPrompt.raw_prompt``).
-
-    Returns:
-        Nombre de tokens (``ContextTruncator``) du fragment interne à ``<context>``, ou 0 si absent.
-    """
-    if not raw_xml:
-        return 0
-    match = re.search(r"<context(?:\s[^>]*)?>([\s\S]*)</context>", raw_xml)
-    if not match:
-        return 0
-    inner = match.group(1).strip()
-    if not inner:
-        return 0
-    return get_shared_truncator().count_tokens(inner)

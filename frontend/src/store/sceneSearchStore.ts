@@ -19,13 +19,13 @@ import type {
 import { randomUuid } from '../utils/randomId'
 import { lostFiches, withNewSearch, withoutSearch } from '../utils/sceneFicheChoices'
 import { buildSceneSearchRequest, hasSearchMatter, searchStartOf } from '../utils/sceneSearchRequest'
-import { useAuthStore } from './authStore'
 import { useGraphStore } from './graphStore'
 import { mentionNames, useSceneCatalogStore } from './sceneCatalogStore'
 import { sceneFicheStatusOf, useSceneFicheStatusStore } from './sceneFicheStatusStore'
 import { effectiveSceneSheet } from './slices/sceneSlice'
-import { classifyTurnFailure, serverError } from './utils/conversationErrors'
+import { classifyTurnFailure, modelRequestError, serverError } from './utils/conversationErrors'
 import { isGraphLeft, openDialogueId, openDialogueRef } from './utils/dialogueOrigin'
+import { isSceneReadOnly } from './utils/sceneAccess'
 
 export interface SceneSearchRun {
   searchId: string
@@ -72,10 +72,6 @@ function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
   return rest
 }
 
-function canWrite(): boolean {
-  return useGraphStore.getState().canEditDocument !== false && useAuthStore.getState().user?.role !== 'guest'
-}
-
 /** Sans la trace des outils : inutile ensuite, et la fiche doit tenir dans un enregistrement de sortie. */
 function keptElements(response: SelectContextResponse): ElementsByType<SelectedElement> {
   const kept: ElementsByType<SelectedElement> = {}
@@ -103,13 +99,7 @@ async function failureOf(error: unknown): Promise<SceneSearchFailure> {
   if (failure.kind === 'forbidden') {
     return { kind: 'failed', message: 'Vous ne pouvez pas lancer de recherche.', retry: false }
   }
-  const timedOut = (error as { code?: string } | null)?.code === 'ECONNABORTED'
-  const message = timedOut
-    ? 'Le serveur n’a pas répondu à temps.'
-    : serverError(error).status
-      ? 'Le serveur n’a pas pu faire la recherche.'
-      : 'Réseau indisponible : la recherche n’a pas abouti.'
-  return { kind: 'failed', message, retry: true }
+  return { kind: 'failed', message: modelRequestError(error, 'la recherche'), retry: true }
 }
 
 /** Le serveur ne lance plus de tour ; une demande perdue est refaite une fois. */
@@ -145,7 +135,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
     start: async () => {
       const graph = useGraphStore.getState()
       const dialogueId = openDialogueId(graph)
-      if (!dialogueId || get().runs[dialogueId] || !canWrite()) return
+      if (!dialogueId || get().runs[dialogueId] || isSceneReadOnly(graph)) return
       const sheet = effectiveSceneSheet(graph)
       const nodes = graph.document?.nodes
       if (!hasSearchMatter(sheet, nodes)) return
@@ -219,7 +209,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
       const waiting = get().received[dialogueId]
       const graph = useGraphStore.getState()
       // Un graphe quitté reste en mémoire sans que rien ne l'enregistre : la pose attend le retour.
-      if (!waiting || openDialogueId(graph) !== dialogueId || isGraphLeft(graph) || !canWrite()) return
+      if (!waiting || openDialogueId(graph) !== dialogueId || isGraphLeft(graph) || isSceneReadOnly(graph)) return
       set((s) => ({ received: omit(s.received, dialogueId) }))
       graph.receiveInScene((sheet) => withNewSearch(sheet, waiting.search, waiting.lostIds))
     },

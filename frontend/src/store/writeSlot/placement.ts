@@ -18,6 +18,7 @@ import {
   openDialogueId,
   type DialogueOrigin,
 } from '../utils/dialogueOrigin'
+import { isSceneReadOnly } from '../utils/sceneAccess'
 import { savePendingEdits } from '../utils/versionOrigin'
 import { writeContinuation, writeOpening } from './documentWrites'
 import {
@@ -55,7 +56,7 @@ type CreatedReply = Pick<
 >
 
 interface Placed {
-  /** `closed` : la scène n'est pas là pour recevoir ce texte, il attend dans son emplacement. */
+  /** `closed` : la scène n'est pas là, ou pas à écrire, pour recevoir ce texte : il attend dans son emplacement. */
   outcome: 'applied' | 'closed' | UnplacedReason
   nodeId: string | null
 }
@@ -63,9 +64,12 @@ interface Placed {
 const WAITING: Placed = { outcome: 'closed', nodeId: null }
 const refused = (outcome: UnappliedOutcome): Placed => ({ outcome, nodeId: null })
 
+/** Ce qu'on pose dans le graphe ouvert sera-t-il enregistré ? Sinon le texte attend qu'il puisse l'être. */
+const canReceive = (graph: GraphState): boolean => !isGraphLeft(graph) && !isSceneReadOnly(graph)
+
 /** La scène de ce texte est ouverte, et ce qu'on y pose sera enregistré. */
 const isSceneOpen = (graph: GraphState, dialogueId: string): boolean =>
-  !isGraphLeft(graph) && openDialogueId(graph) === dialogueId
+  canReceive(graph) && openDialogueId(graph) === dialogueId
 
 const hasOpening = ({ nodes }: GraphState): boolean => nodes.some((node) => node.id === OPENING_NODE_ID)
 
@@ -171,7 +175,7 @@ export function createPlacement(store: SlotStore, runtime: SlotRuntime, options:
   const settleWaiting = (): void => {
     const graph = useGraphStore.getState()
     const dialogueId = openDialogueId(graph)
-    if (!dialogueId || isGraphLeft(graph)) return
+    if (!dialogueId || !canReceive(graph)) return
     const waiting = Object.entries(store.getState().generations).filter(
       ([key, generation]) =>
         generation.dialogueId === dialogueId &&

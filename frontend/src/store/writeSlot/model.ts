@@ -114,6 +114,11 @@ export interface ReplyOption extends ReplyContent {
   received: Pick<GeneratedProvenance, 'line' | 'choices'> | null
   /** Texte de la réplique avant « Régénérer » (sa provenance n'a pas été posée par une variante). */
   seed?: true
+  /**
+   * Texte affiché que personne n'a écrit ici (autre appareil, version restaurée) : il peut encore
+   * s'allonger là-bas. Une fois quittée ou retouchée, c'est une option comme les autres.
+   */
+  elsewhere?: true
 }
 
 /**
@@ -146,6 +151,16 @@ export interface ReplyOptions {
   shown: number
   /** ÉCHAP : options repliées, gardées. */
   folded: boolean
+}
+
+/** Rang de l'option qui porte ce texte, l'affichée d'abord ; -1 si aucune ne le connaît. */
+export function optionWithText({ options, shown }: Pick<ReplyOptions, 'options' | 'shown'>, line: string): number {
+  const ranks = [shown, ...options.keys()]
+  return (
+    ranks.find((rank) => options[rank].line === line) ??
+    ranks.find((rank) => options[rank].received?.line === line) ??
+    -1
+  )
 }
 
 export const TARGET_CHANGED_MESSAGE =

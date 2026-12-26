@@ -29,7 +29,8 @@ export function BatchGenerateFromNodesModal({
 }: BatchGenerateFromNodesModalProps) {
   const interrupted = useBatchNodeGenerationJobStore((s) => s.status === 'interrupted')
 
-  if (!open) return null
+  // Ni suivi ni rapport (suivi coupé) : la fenêtre n'aurait rien à dire.
+  if (!open || (!isGenerating && !report)) return null
 
   const failedCount = report?.error_count ?? 0
   const pendingCount = report ? report.items.length - report.ok_count : 0

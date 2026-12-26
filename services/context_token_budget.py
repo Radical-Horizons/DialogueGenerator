@@ -1,7 +1,6 @@
-"""Estimation du poids en tokens de la sélection GDD (hors troncature budget utilisateur).
+"""Poids en tokens de la sélection GDD, avant toute coupe au budget de l'auteur.
 
-Utilisé pour FR20 : comparer la sélection « pleine » à un plafond utilisateur, indépendamment
-de la troncature appliquée lors du build avec ``max_context_tokens``.
+L'optimisation du contexte compare ce poids au plafond demandé (FR21).
 """
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ from typing import Any, Dict, List, Optional, Tuple
 from models.context_optimization import ContextTokenBreakdownRow
 from models.context_selection import ContextSelection
 from models.prompt_structure import PromptStructure
-from services.context_truncator import cap_context_text_to_budget
 from services.scene_search_context import build_scene_context
 
 _METRICS_CACHE_MAXSIZE: int = 64
@@ -36,7 +34,6 @@ def _metrics_cache_key(
     field_configs: Optional[Dict[str, List[str]]],
     organization_mode: str,
     measurement_max_tokens: int,
-    user_budget_max_tokens: Optional[int],
 ) -> str:
     """Calcule une clé de cache stable pour une mesure de tokens contexte."""
     payload = {
@@ -46,27 +43,20 @@ def _metrics_cache_key(
         "fields": field_configs,
         "org": organization_mode,
         "meas": measurement_max_tokens,
-        "budget": user_budget_max_tokens,
     }
     serialized = json.dumps(payload, ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
 _FICHE_TYPES = frozenset({"characters", "locations", "items", "species", "communities"})
-_BREAKDOWN_NOTE = (
-    "Les lignes sont la somme des fiches par type/mode ; le total « sélection » "
-    "égale la somme des catégories (un seul encodage tiktoken sur le texte sérialisé)."
-)
 
 
 @dataclass(frozen=True)
 class ContextSelectionTokenMetrics:
-    """Résultat agrégé pour l'UI budget contexte."""
+    """Poids d'une sélection de fiches."""
 
     selection_tokens: int
-    context_tokens: int
     breakdown: List[ContextTokenBreakdownRow]
-    breakdown_note: str
 
 
 def _tokens_by_type_and_mode(structure: PromptStructure) -> List[ContextTokenBreakdownRow]:
@@ -87,18 +77,6 @@ def _tokens_by_type_and_mode(structure: PromptStructure) -> List[ContextTokenBre
     ]
 
 
-def _tokens_within_budget(
-    context_builder: Any, structure: PromptStructure, budget_max_tokens: Optional[int]
-) -> int:
-    """Tokens du contexte une fois son texte coupé au budget de l'auteur."""
-    total = structure.metadata.totalTokens
-    if budget_max_tokens is None:
-        return total
-    text = context_builder.serialize_context_to_text(structure)
-    capped = cap_context_text_to_budget(text, budget_max_tokens)
-    return total if capped == text else int(context_builder.count_tokens(capped))
-
-
 def compute_context_selection_token_metrics(
     context_builder: Any,
     *,
@@ -107,8 +85,6 @@ def compute_context_selection_token_metrics(
     field_configs: Optional[Dict[str, List[str]]],
     organization_mode: str,
     measurement_max_tokens: int,
-    user_budget_max_tokens: Optional[int] = None,
-    prebuilt_structure: Optional[PromptStructure] = None,
 ) -> ContextSelectionTokenMetrics:
     """Calcule les tokens « pleine sélection » et un breakdown par type/mode.
 
@@ -119,11 +95,9 @@ def compute_context_selection_token_metrics(
         field_configs: Config champs contexte (optionnel).
         organization_mode: Mode d'organisation narrative / default / minimal.
         measurement_max_tokens: Plafond technique pour la mesure (ex. MAX_CONTEXT_TOKENS).
-        user_budget_max_tokens: Plafond utilisateur pour ``context_tokens`` (troncature post-sérialisation).
-        prebuilt_structure: Contexte déjà construit pour cette sélection : évite de le refaire.
 
     Returns:
-        Tokens de la sélection, plafonnés au budget de l'auteur, et leur détail.
+        Tokens de la sélection et leur détail.
     """
     gdd_revision = int(getattr(context_builder, "gdd_revision", -1))
     cache_key: Optional[str] = None
@@ -135,7 +109,6 @@ def compute_context_selection_token_metrics(
             field_configs=field_configs,
             organization_mode=organization_mode,
             measurement_max_tokens=measurement_max_tokens,
-            user_budget_max_tokens=user_budget_max_tokens,
         )
         with _METRICS_CACHE_LOCK:
             cached = _METRICS_CACHE.get(cache_key)
@@ -143,7 +116,7 @@ def compute_context_selection_token_metrics(
                 _METRICS_CACHE.move_to_end(cache_key)
                 return cached
 
-    structure = prebuilt_structure or build_scene_context(
+    structure = build_scene_context(
         context_builder,
         full_selection,
         scene_instruction=user_instructions,
@@ -153,9 +126,7 @@ def compute_context_selection_token_metrics(
     )
     metrics = ContextSelectionTokenMetrics(
         selection_tokens=structure.metadata.totalTokens,
-        context_tokens=_tokens_within_budget(context_builder, structure, user_budget_max_tokens),
         breakdown=_tokens_by_type_and_mode(structure),
-        breakdown_note=_BREAKDOWN_NOTE,
     )
     if cache_key is not None:
         with _METRICS_CACHE_LOCK:

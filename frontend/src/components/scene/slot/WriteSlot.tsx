@@ -411,11 +411,7 @@ export function WriteSlot({
               phone={phone}
               estimateLine={
                 estimate.result
-                  ? `≈ ${formatNumber(estimate.result.prompt_tokens + estimate.result.completion_tokens)} TOKENS · ${
-                      estimate.result.estimated_cost_eur !== null
-                        ? formatCost(estimate.result.estimated_cost_eur, 'EUR', { approx: true })
-                        : '—'
-                    }${group ? ` · ${groupSize} ISSUES` : card || phone ? '' : ` · ${modelLabel} · 1 OPTION`}`
+                  ? `≈ ${formatNumber(estimate.result.prompt_tokens + estimate.result.completion_tokens)} TOKENS · ${formatCost(estimate.result.estimated_cost_eur, 'EUR', { approx: true })}${group ? ` · ${groupSize} ISSUES` : card || phone ? '' : ` · ${modelLabel} · 1 OPTION`}`
                   : null
               }
               reason={

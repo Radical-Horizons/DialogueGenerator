@@ -7,7 +7,12 @@
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
-import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import {
+  gotoSceneGraphAndWaitForDocument,
+  seedDocumentWithRetry,
+  showCardAtFullZoom,
+  uniqueE2EDocumentId,
+} from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
@@ -115,6 +120,33 @@ test.describe('Sauvegardes des scènes', () => {
 
     await row.getByRole('link', { name: /Ouvrir la scène/ }).click()
     await expect(page).toHaveURL(new RegExp(`/scene\\?scene=${id}`))
+  })
+
+  test('récupérée pendant qu’un onglet la tient ouverte : l’onglet garde son texte, l’état récupéré est dans Versions', async ({ page, request }) => {
+    const { id: archiveId } = (await (await request.post(`${API_BASE}/api/v1/scene-backups`)).json()) as { id: string }
+    // La scène avance après la sauvegarde, puis l'onglet l'ouvre et elle disparaît sous lui.
+    const ahead = sceneDoc('Approchez, je vous attendais.')
+    ahead.nodes[0].nextNode = 'N1'
+    ahead.nodes.push({ id: 'N1', title: 'Suite', speaker: 'Grish', line: 'Écrit après la sauvegarde.', nextNode: 'END' })
+    await seedDocumentWithRetry(request, API_BASE, id, ahead)
+    await gotoSceneGraphAndWaitForDocument(page, id)
+    expect((await request.delete(url())).ok()).toBe(true)
+    const recovered = await request.post(
+      `${API_BASE}/api/v1/scene-backups/${encodeURIComponent(archiveId)}/scenes/${encodeURIComponent(id)}/recover`,
+    )
+    expect(recovered.ok()).toBe(true)
+    expect((await read(request)).document.nodes.map(({ line }) => line)).toEqual(['Approchez, sans crainte.'])
+
+    const card = await showCardAtFullZoom(page, 'START')
+    await card.getByTestId('dialogue-line-read').click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('Vous voilà.')
+
+    const lines = async () => (await read(request)).document.nodes.map(({ line }) => line)
+    await expect.poll(lines, { timeout: E2E_MS.documentLoad }).toEqual(['Vous voilà.', 'Écrit après la sauvegarde.'])
+    await expect(page.getByTestId('scene-toast-region').getByRole('status')).toContainText('RÉCUPÉRÉE D’UNE SAUVEGARDE')
+    if (CAPTURES_DIR) await page.screenshot({ path: `${CAPTURES_DIR}/onglet.png` })
+    expect((await versions(request)).map(({ origin }) => origin)).toContain('recovery')
   })
 
   test('au téléphone, la section tient dans l’écran', async ({ page }) => {

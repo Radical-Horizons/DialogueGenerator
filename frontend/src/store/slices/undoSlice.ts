@@ -41,13 +41,18 @@ interface ReplyOptionsHistory {
   shown: () => StepReplyOptions['shown']
   /** Après CTRL+Z ou CTRL+Y, le graphe déjà rendu : les options suivent. */
   restore: (step: StepReplyOptions) => void
+  /** Scène remplacée d'un bloc, `before` ses répliques d'avant : les options suivent le texte arrivé. */
+  followReplaced: (before: readonly Node[]) => void
 }
-let replyOptions: ReplyOptionsHistory = { shown: () => new Map(), restore: () => {} }
+let replyOptions: ReplyOptionsHistory = { shown: () => new Map(), restore: () => {}, followReplaced: () => {} }
 
 /** Posé par `writeSlotStore`, qui importe ce store : pas d'import circulaire. */
 export function registerReplyOptionsHistory(history: ReplyOptionsHistory): void {
   replyOptions = history
 }
+
+/** À appeler après chaque remplacement de la scène ouverte qui n'est ni CTRL+Z ni CTRL+Y. */
+export const followReplacedTexts = (before: readonly Node[]): void => replyOptions.followReplaced(before)
 
 function cloneSnapshot(
   state: {

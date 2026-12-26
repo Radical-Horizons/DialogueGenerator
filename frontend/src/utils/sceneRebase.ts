@@ -98,7 +98,9 @@ export function markAfterMerge(
     restored: union(earlier?.restored ?? [], report.restored),
   }
   const lostNothing = merge.collided.length === 0 && merge.collidedHeader.length === 0
-  return { origin: lostNothing ? (mark?.origin ?? 'merge') : 'conflict', merge }
+  // Le premier état que cet enregistrement remplace est celui de la sauvegarde : Versions le nomme ainsi.
+  const keepsOrigin = lostNothing || mark?.origin === 'recovery'
+  return { ...mark, origin: keepsOrigin ? (mark?.origin ?? 'merge') : 'conflict', merge }
 }
 
 /**

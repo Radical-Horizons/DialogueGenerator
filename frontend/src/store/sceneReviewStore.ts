@@ -27,6 +27,7 @@ import { useGraphStore } from './graphStore'
 import { useLLMStore } from './llmStore'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import { openSceneGeneration } from './slices/sceneSlice'
+import { modelRequestError } from './utils/conversationErrors'
 import { openDialogueId } from './utils/dialogueOrigin'
 import { useDismissedNotes, useEditJournalStore } from './editJournalStore'
 import type { JournalDismissed } from '../types/editJournal'
@@ -73,29 +74,6 @@ const initial = {
 let estimateSeq = 0
 let reviewSeq = 0
 let estimateTimer: ReturnType<typeof setTimeout> | null = null
-
-/** Code d'erreur du serveur (`{error: {code}}` d'`APIException`). */
-function errorCode(error: unknown): string | undefined {
-  const data = (error as { response?: { data?: { error?: { code?: unknown } } } })?.response?.data
-  const code = data?.error?.code
-  return typeof code === 'string' ? code : undefined
-}
-
-function errorMessage(error: unknown): string {
-  const response = (error as { response?: { status?: number } })?.response
-  switch (response?.status) {
-    case 429:
-      return 'Budget atteint : la relecture n’est pas partie.'
-    case 502:
-      return 'Le modèle n’a pas produit de relecture utilisable.'
-    case 403:
-      return 'Vous ne pouvez pas relire cette scène.'
-    case 422:
-      return errorCode(error) === 'scene_empty' ? 'Scène vide : rien à relire.' : 'La scène n’a pas pu être relue.'
-    default:
-      return response ? 'La relecture a échoué.' : 'Réseau indisponible : la relecture n’est pas partie.'
-  }
-}
 
 /** Nœuds envoyés : ceux du chemin de génération, avec la clé de chaque réponse (`choiceKeyOf`). */
 function reviewNodes(): Array<Record<string, unknown>> {
@@ -189,7 +167,7 @@ export const useSceneReviewStore = create<SceneReviewState>((set, get) => {
       } catch (error) {
         if (seq !== reviewSeq || get().dialogueId !== dialogueId) return
         // Une passe ratée garde les notes de la précédente.
-        set({ status: get().reviewedAt ? 'done' : 'error', error: errorMessage(error) })
+        set({ status: get().reviewedAt ? 'done' : 'error', error: modelRequestError(error, 'la relecture') })
       }
     },
 

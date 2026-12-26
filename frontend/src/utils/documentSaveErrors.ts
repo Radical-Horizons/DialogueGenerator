@@ -20,6 +20,8 @@ export interface DocumentConflict {
   document: Record<string, unknown>
   revision: number
   saveId?: string | null
+  recoveredRevision?: number | null
+  recoveredFromRevision?: number | null
 }
 
 export interface LayoutConflict {

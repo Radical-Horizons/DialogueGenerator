@@ -341,22 +341,6 @@ dialogue absent → `404`.
 }
 ```
 
-### POST `/dialogues/estimate-tokens`
-Estimate token count for a prompt without generating dialogue.
-
-**Request Body:** `EstimateTokensRequest` — les champs communs de `BasePromptRequest` (`user_instructions` et `context_selections` requis ; `npc_speaker_id`, `player_character_id`, `max_context_tokens`, `system_prompt_override`, `author_profile`, `game_rules`, `max_choices`, `narrative_tags`, `vocabulary_config`, `llm_model_identifier`…), plus `field_configs`.
-
-`context_selections` (`ContextSelection`) porte les fiches par type et par mode (`characters_full`, `characters_excerpt`, et de même pour `locations`, `items`, `species`, `communities`), `scene_protagonists`, `scene_location`, `generation_settings` et `gdd_search`.
-
-**Response:** `EstimateTokensResponse` — `context_tokens`, `selection_tokens`, `context_token_breakdown`, `token_count`, `total_estimated_tokens`, `completion_tokens`, `estimated_cost_eur`, `raw_prompt`, `prompt_hash`, `structured_prompt`.
-
-### POST `/dialogues/preview-prompt`
-Preview the full prompt that would be sent to LLM.
-
-**Request Body:** `PreviewPromptRequest`
-
-**Response:** `PreviewPromptResponse`
-
 ### POST `/dialogues/batch-export`
 Validate persisted documents before download (FR50); validation cannot be skipped. Writes nothing: the dialogue files keep everything the author created.
 
@@ -434,6 +418,7 @@ réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.p
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/estimate-cost` | Coût et tokens estimés |
+| `POST` | `/unity-dialogues/graph/opening/estimate-cost` | Coût et tokens estimés de la première réplique d'une scène |
 | `POST` | `/unity-dialogues/graph/generate-node` | Générer une réplique |
 
 **Première réplique d'une scène** : `POST /unity-dialogues/graph/opening/jobs` prend `GenerateUnityDialogueRequest`
@@ -441,6 +426,13 @@ réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.p
 `variant` ; `variant: true` inscrit l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique »). Il
 estime le prompt qu'il enverra et répond 429 `QUOTA_EXCEEDED`, avant tout job et tout appel, si son coût dépasse le
 budget mensuel. Son `complete` porte la réponse de `generate-node`, `parent_node_id` vide.
+`POST /unity-dialogues/graph/opening/estimate-cost` prend la même demande et répond `EstimateCostResponse` : le montant
+annoncé à l'auteur est celui que le budget oppose. Une demande que la génération refuserait (aucun personnage) y répond
+aussi 422.
+
+`context_selections` (`ContextSelection`) porte les fiches par type et par mode (`characters_full`,
+`characters_excerpt`, et de même pour `locations`, `items`, `species`, `communities`), `scene_protagonists`,
+`scene_location`, `generation_settings` et `gdd_search`.
 
 **Notes d'intention (story 20.23)** : `GenerateNodeRequest.intent_notes` (booléen facultatif ; absent = défaut
 serveur `intent_notes_default` de `config/llm_config.json`, `false`, décision de l'auteur du 2026-12-19) demande au modèle une intention par nœud. Champ de `GraphGenerationSettings` ; le front l'envoie toujours, depuis la case « Notes d'intention » de Réglages › Modèles et budget.
@@ -551,7 +543,7 @@ caractères, non blanc). La paire question/réponse n'est persistée que si le m
 | `422` | `unknown_model` | `llm_model_identifier` absent de la configuration ; rien n'est créé |
 | `422` | `VALIDATION_ERROR` | Sujet inconnu ou invalide, contenu vide ou trop long |
 | `429` | `QUOTA_EXCEEDED` | Budget LLM dépassé (`details.percentage`, `details.estimated_cost`) ; aucun appel LLM |
-| `502` | `llm_error` | Client LLM impossible à créer, réponse en erreur (`Erreur…`, indisponibilité Mistral / OpenRouter), vide, ou appel non enregistré par un client qui trace son usage ; aucun message persisté |
+| `502` | `llm_error` | Client LLM impossible à créer, appel en échec, pas de réponse en 240 s, réponse coupée ou vide ; `message` nomme la cause, aucun message persisté |
 | `503` | `ALL_LLM_PROVIDERS_UNAVAILABLE` | Chaîne de repli épuisée |
 
 **Traçabilité nœud → appel LLM** : chaque appel LLM a un `call_id` unique dans

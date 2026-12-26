@@ -16,6 +16,7 @@ import pytest
 
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
+    DialogueRevisionConflictError,
     SceneContentUnreadableError,
 )
 from services.repositories.sqlite.connection import DatabaseConnection
@@ -413,8 +414,14 @@ def test_unknown_archive_or_scene_is_not_found(library: SceneLibrary) -> None:
 # --- Récupérer une scène absente ------------------------------------------------------------------
 
 
+def _split_revisions(files: dict[str, bytes]) -> tuple[dict[str, bytes], dict[str, dict[str, Any]]]:
+    """Contenus d'une scène à l'octet, et ses sidecars de révision relus."""
+    metas = {name: json.loads(content) for name, content in files.items() if name.endswith(".meta")}
+    return {name: content for name, content in files.items() if name not in metas}, metas
+
+
 def test_deleted_scene_comes_back_whole_to_its_owner(library: SceneLibrary) -> None:
-    """R4, scène supprimée : fichiers à l'octet, propriétaire et dates d'origine, dernier auteur inconnu."""
+    """R4, scène supprimée : contenus à l'octet, propriétaire et dates d'origine, dernier auteur inconnu."""
     library.write_complete_scene()
     files = library.files()
     entry = library.index.find_by_document_id("forgeron")
@@ -426,7 +433,17 @@ def test_deleted_scene_comes_back_whole_to_its_owner(library: SceneLibrary) -> N
     recovery = library.service.recover(archive.id, "forgeron", LEA)
 
     assert (recovery.scene.outcome, recovery.scene.owner_kept) == ("recreated", True)
-    assert library.files() == files
+    contents, metas = _split_revisions(files)
+    recovered_contents, recovered_metas = _split_revisions(library.files())
+    assert recovered_contents == contents
+    assert len(recovered_metas) == 3
+    for name, meta in recovered_metas.items():
+        assert meta == {
+            **metas[name],
+            "revision": meta["recovered_revision"],
+            "recovered_revision": meta["recovered_revision"],
+            "recovered_from_revision": metas[name]["revision"],
+        }
     assert entry is not None
     assert library.index.find_by_document_id("forgeron") == replace(entry, last_modified_by=None)
     current, listed = library.persistence.list_scene_versions(library.base_dir, "forgeron", MARC)
@@ -490,8 +507,150 @@ def test_leftovers_of_another_scene_do_not_mix_with_the_recovered_one(
     (orphan_versions / "index.json").write_text("[]", encoding="utf-8")
 
     library.service.recover(archive.id, "forgeron", MARC)
-    assert library.files() == files
+    assert _split_revisions(library.files())[0] == _split_revisions(files)[0]
     assert list((library.assets / "Versions").iterdir()) == []
+
+
+def _write_from(library: SceneLibrary, line: str, revision: int, **options: Any) -> int:
+    """Enregistrement d'un onglet, à la révision qu'il croit être la bonne."""
+    return library.persistence.write_document(
+        library.base_dir, "forgeron", document(line), revision, MARC, must_exist=True, **options
+    )
+
+
+def _revision(library: SceneLibrary) -> int:
+    return library.persistence.read_document(library.base_dir, "forgeron", MARC).revision
+
+
+def _keeps_its_scene(refused: DialogueRevisionConflictError, tab: int) -> bool:
+    """Même règle que l'éditeur (`isAheadOfRecovery`) : sa scène entière, sinon une fusion."""
+    return (refused.recovered_from_revision or 0) < tab < (refused.recovered_revision or 0)
+
+
+def _refused(library: SceneLibrary, line: str, revision: int) -> DialogueRevisionConflictError:
+    with pytest.raises(DialogueRevisionConflictError) as refused:
+        _write_from(library, line, revision)
+    return refused.value
+
+
+def _recovered_scene(library: SceneLibrary) -> int:
+    """Scène archivée tôt, écrite encore cinq fois, supprimée puis récupérée ; révision de l'onglet."""
+    library.write("forgeron", document("Veille."))
+    archive = library.service.create()
+    for step in range(5):
+        library.clock.advance(minutes=30)
+        library.write("forgeron", document(f"Travail du jour {step}."))
+    tab = _revision(library)
+    library.delete()
+    library.service.recover(archive.id, "forgeron", MARC)
+    return tab
+
+
+def test_a_tab_opened_before_the_recovery_never_matches_its_revision(library: SceneLibrary) -> None:
+    """L'onglet est refusé avec de quoi savoir pourquoi, même quand la scène récupérée a été réécrite."""
+    tab = _recovered_scene(library)
+
+    for step in range(7):
+        assert _keeps_its_scene(_refused(library, "Onglet.", tab), tab)
+        library.write("forgeron", document(f"Après {step}."))
+
+
+def test_the_recovered_state_goes_to_versions_when_the_tab_keeps_its_scene(
+    library: SceneLibrary,
+) -> None:
+    """L'état récupéré reste lisible ; un autre onglet au même point se réunit alors à la scène gardée."""
+    tab = _recovered_scene(library)
+
+    _write_from(
+        library,
+        "Travail du jour, suite.",
+        _revision(library),
+        version_origin="recovery",
+        recovered_from_revision=tab,
+    )
+
+    assert library.line() == "Travail du jour, suite."
+    _, versions = library.persistence.list_scene_versions(library.base_dir, "forgeron", MARC)
+    kept = next(version for version in versions if version.origin == "recovery")
+    _, state = library.persistence.read_scene_version(library.base_dir, "forgeron", kept.id, MARC)
+    assert state.document["nodes"][0]["line"] == "Veille."
+    assert not _keeps_its_scene(_refused(library, "Autre onglet.", tab), tab)
+
+
+def test_the_most_advanced_tab_wins_even_if_it_writes_last(library: SceneLibrary) -> None:
+    """Un onglet en retard qui écrit le premier ne fait pas passer le travail du jour pour supprimé."""
+    latest = _recovered_scene(library)
+    behind = latest - 2
+
+    refused = _refused(library, "Midi.", behind)
+    assert _keeps_its_scene(refused, behind)
+    _write_from(
+        library, "Midi.", refused.revision, version_origin="recovery", recovered_from_revision=behind
+    )
+    library.write("forgeron", document("Midi, suite."))
+
+    refused = _refused(library, "Travail du jour, suite.", latest)
+    assert _keeps_its_scene(refused, latest)
+    _write_from(
+        library,
+        "Travail du jour, suite.",
+        refused.revision,
+        version_origin="recovery",
+        recovered_from_revision=latest,
+    )
+    # L'onglet du midi, rouvert sur sa vieille page, ne remplace plus rien.
+    assert not _keeps_its_scene(_refused(library, "Midi.", behind), behind)
+
+
+def test_a_tab_older_than_the_archive_merges_with_it(library: SceneLibrary) -> None:
+    """L'archive contient déjà ce que cet onglet avait enregistré : il n'est pas plus avancé."""
+    _recovered_scene(library)
+    assert not _keeps_its_scene(_refused(library, "Vieil onglet.", 1), 1)
+
+
+def test_a_second_recovery_still_knows_the_tabs_of_the_first(library: SceneLibrary) -> None:
+    """Le travail d'un onglet d'avant la première récupération n'est dans aucune des deux archives."""
+    tab = _recovered_scene(library)
+    library.write("forgeron", document("Après la première."))
+    library.clock.advance(minutes=30)
+    archive = library.service.create()
+    library.delete()
+    library.service.recover(archive.id, "forgeron", MARC)
+    assert _keeps_its_scene(_refused(library, "Onglet.", tab), tab)
+
+
+def test_the_edit_journal_says_it_was_recovered_too(library: SceneLibrary) -> None:
+    """Les options payées après l'archive ne sont plus que dans l'onglet : il doit le savoir."""
+    library.write_complete_scene()
+    archive = library.service.create()
+    journals = library.assets / "Journal"
+    scene = (library.base_dir, journals, "forgeron")
+    tab = library.persistence.write_edit_journal(*scene, {"entries": {"START": {}}}, 2, MARC)
+    library.delete()
+    library.service.recover(archive.id, "forgeron", MARC)
+
+    for _ in range(3):
+        with pytest.raises(DialogueRevisionConflictError) as refused:
+            library.persistence.write_edit_journal(*scene, {"entries": {}}, tab, MARC)
+        assert refused.value.recovered_revision is not None
+        assert tab < refused.value.recovered_revision <= refused.value.revision
+        library.persistence.write_edit_journal(
+            *scene, {"entries": {}}, refused.value.revision, MARC
+        )
+
+
+def test_an_old_sidecar_without_recovery_stays_valid(library: SceneLibrary) -> None:
+    """Un ``.meta`` d'avant ce champ, ou absent, dit « jamais récupérée »."""
+    library.write("forgeron", document("Départ."))
+    meta = library.base_dir / "forgeron.meta"
+    meta.write_text('{"revision": 4}', encoding="utf-8")
+
+    assert _write_from(library, "Suite.", 4) == 5
+    read = library.persistence.read_document(library.base_dir, "forgeron", MARC)
+    assert (read.revision, read.recovered_revision) == (5, None)
+    meta.unlink()
+    read = library.persistence.read_document(library.base_dir, "forgeron", MARC)
+    assert (read.revision, read.recovered_revision) == (1, None)
 
 
 FAILURES = ["document", "scene_file", "dates", "versions", "version_file", "index"]

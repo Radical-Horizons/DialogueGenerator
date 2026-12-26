@@ -159,34 +159,6 @@ export default defineConfig({
               const url = req.url || '';
               const status = proxyRes.statusCode || 0;
               console.error(`=== VITE PROXY RESPONSE: ${status} ${url} ===`);
-              
-              // Capturer le body complet de la réponse pour les requêtes estimate-tokens
-              if (url.includes('estimate-tokens')) {
-                const bodyChunks: Buffer[] = [];
-                const originalPipe = proxyRes.pipe.bind(proxyRes);
-                proxyRes.pipe = function(dest: NodeJS.WritableStream) {
-                  proxyRes.on('data', (chunk: Buffer) => {
-                    bodyChunks.push(chunk);
-                  });
-                  proxyRes.on('end', () => {
-                    if (bodyChunks.length > 0) {
-                      const fullBody = Buffer.concat(bodyChunks).toString('utf-8');
-                      try {
-                        const parsed = JSON.parse(fullBody);
-                        const rawPrompt = parsed.raw_prompt || '';
-                        const startsWithSection0 = rawPrompt.trim().startsWith('### SECTION 0');
-                        const startsWithVocab = rawPrompt.trim().startsWith('[VOCABULAIRE ALTEIR]');
-                        console.error(`=== VITE PROXY RESPONSE BODY FULL: starts_with_section0=${startsWithSection0} starts_with_vocab=${startsWithVocab} prompt_len=${rawPrompt.length} ===`);
-                        console.error(`=== VITE PROXY RESPONSE BODY PREVIEW (first 500): ${rawPrompt.substring(0, 500)} ===`);
-                      } catch (e: unknown) {
-                        const msg = e instanceof Error ? e.message : String(e)
-                        console.error(`=== VITE PROXY RESPONSE BODY PARSE ERROR: ${msg} ===`);
-                      }
-                    }
-                  });
-                  return originalPipe(dest);
-                };
-              }
             }
           });
           

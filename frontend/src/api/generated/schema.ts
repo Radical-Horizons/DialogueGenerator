@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 4c4368f64e2274ee
+// Schéma : f685df0512f842b9
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -699,11 +699,6 @@ export interface components {
             generation_settings: any | null;
             gdd_search?: components["schemas"]["GddSearch-Output"] | null;
         };
-        ContextTokenBreakdownRow: {
-            entity_type: string;
-            mode: string;
-            token_count: number;
-        };
         CreateRuleRequest: {
             name: string;
             /** @default true */
@@ -868,6 +863,8 @@ export interface components {
             revision: number;
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
             saveId: string | null;
+            recoveredRevision: number | null;
+            recoveredFromRevision: number | null;
         };
         EditJournalContent: {
             entries?: {
@@ -877,6 +874,7 @@ export interface components {
         EditJournalGetResponse: {
             journal: any;
             revision: number;
+            recoveredRevision: number | null;
         };
         EstimateCostPerNodeBreakdown: {
             choice_index: number | null;
@@ -908,6 +906,7 @@ export interface components {
             dialogue_nodes?: any[] | null;
         };
         EstimateCostResponse: {
+            estimated_cost_usd: number;
             estimated_cost_eur: number;
             prompt_tokens: number;
             completion_tokens: number;
@@ -919,57 +918,6 @@ export interface components {
             alternative_model_id: string | null;
             alternative_cost_eur: number | null;
             cost_difference_pct: number | null;
-        };
-        EstimateTokensRequest: {
-            user_instructions: string;
-            context_selections: components["schemas"]["ContextSelection-Input"];
-            npc_speaker_id?: string | null;
-            player_character_id?: string | null;
-            /** @default 40000 */
-            max_context_tokens?: number;
-            system_prompt_override?: string | null;
-            author_profile?: string | null;
-            game_rules?: string | null;
-            max_choices?: number | null;
-            /**
-             * @default free
-             * @enum {string}
-             */
-            choices_mode?: "free" | "capped";
-            narrative_tags?: string[] | null;
-            vocabulary_config?: {
-                [key: string]: string;
-            } | null;
-            /** @default true */
-            include_narrative_guides?: boolean;
-            scene_type?: string | null;
-            /** @default narrative */
-            organization_mode?: string | null;
-            previous_dialogue_preview?: string | null;
-            in_game_flags?: any[] | null;
-            /** @default gpt-6-luna */
-            llm_model_identifier?: string;
-            max_completion_tokens?: number | null;
-            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            field_configs?: {
-                [key: string]: string[];
-            } | null;
-        };
-        EstimateTokensResponse: {
-            context_tokens: number;
-            /** @default 0 */
-            selection_tokens: number;
-            context_token_breakdown: components["schemas"]["ContextTokenBreakdownRow"][];
-            /** @default  */
-            context_breakdown_note: string;
-            token_count: number;
-            total_estimated_tokens: number | null;
-            raw_prompt: string;
-            prompt_hash: string;
-            structured_prompt: any | null;
-            /** @default 350 */
-            completion_tokens: number;
-            estimated_cost_eur: number | null;
         };
         EvaluateDialogueQualityRequest: {
             nodes: any[];
@@ -2076,46 +2024,6 @@ export interface components {
                 [key: string]: string;
             };
         };
-        PreviewPromptRequest: {
-            user_instructions: string;
-            context_selections: components["schemas"]["ContextSelection-Input"];
-            npc_speaker_id?: string | null;
-            player_character_id?: string | null;
-            /** @default 40000 */
-            max_context_tokens?: number;
-            system_prompt_override?: string | null;
-            author_profile?: string | null;
-            game_rules?: string | null;
-            max_choices?: number | null;
-            /**
-             * @default free
-             * @enum {string}
-             */
-            choices_mode?: "free" | "capped";
-            narrative_tags?: string[] | null;
-            vocabulary_config?: {
-                [key: string]: string;
-            } | null;
-            /** @default true */
-            include_narrative_guides?: boolean;
-            scene_type?: string | null;
-            /** @default narrative */
-            organization_mode?: string | null;
-            previous_dialogue_preview?: string | null;
-            in_game_flags?: any[] | null;
-            /** @default gpt-6-luna */
-            llm_model_identifier?: string;
-            max_completion_tokens?: number | null;
-            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            field_configs?: {
-                [key: string]: string[];
-            } | null;
-        };
-        PreviewPromptResponse: {
-            raw_prompt: string;
-            prompt_hash: string;
-            structured_prompt: any | null;
-        };
         PromptPreviewItem: {
             name: string;
             tokens: number;
@@ -2159,9 +2067,10 @@ export interface components {
             createOnly?: boolean;
             /** @default false */
             mustExist?: boolean;
-            versionOrigin?: ("lot" | "rename" | "restore" | "merge" | "conflict") | null;
+            versionOrigin?: ("lot" | "rename" | "restore" | "merge" | "conflict" | "recovery") | null;
             saveId?: string | null;
             afterSaveId?: string | null;
+            recoveredFromRevision?: number | null;
         };
         PutDocumentResponse: {
             revision: number;
@@ -2509,7 +2418,7 @@ export interface components {
             by: string | null;
             id: string;
             /** @enum {string} */
-            origin: "writing" | "deletion" | "lot" | "rename" | "restore" | "merge" | "conflict" | "backup";
+            origin: "writing" | "deletion" | "lot" | "rename" | "restore" | "merge" | "conflict" | "recovery" | "backup";
             name: string | null;
             replyCount: number;
         };

@@ -185,7 +185,7 @@ describe('askStore (story 20.22)', () => {
     useAskStore.getState().open({ mode: 'gdd', text: 'Qui ?', screen: 'accueil' }, 'writer')
     await flush()
     await useAskStore.getState().send()
-    expect(useAskStore.getState()).toMatchObject({ turnError: 'model', draft: 'Qui ?', sending: false })
+    expect(useAskStore.getState()).toMatchObject({ turnError: 'La réponse a échoué.', draft: 'Qui ?', sending: false })
     expect(useAskStore.getState().conversation?.id).toBe('conv')
   })
 

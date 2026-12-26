@@ -39,6 +39,7 @@ from api.utils.graph_estimation import (
     GraphEstimatePrompt,
     build_request_prompt,
     count_request_calls,
+    estimate_opening_tokens,
     request_tokens,
     resolve_model_and_provider,
 )
@@ -46,6 +47,7 @@ from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
+from services.opening_request import GenerateUnityDialogueRequest
 from services.token_estimation_service import TokenEstimationService
 
 logger = logging.getLogger(__name__)
@@ -181,6 +183,7 @@ async def estimate_cost(
                     cost_difference_pct = 0.0
 
         return EstimateCostResponse(
+            estimated_cost_usd=cost_usd,
             estimated_cost_eur=estimated_cost_eur,
             prompt_tokens=prompt_tokens,
             completion_tokens=total_completion_tokens,
@@ -204,6 +207,44 @@ async def estimate_cost(
             details={"error": str(e)},
             request_id=request_id,
         )
+
+
+@router.post(
+    "/opening/estimate-cost",
+    response_model=EstimateCostResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def estimate_opening_cost(
+    request_data: GenerateUnityDialogueRequest,
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    prompt_context_factory: Annotated[
+        GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
+    ],
+) -> EstimateCostResponse:
+    """Estime le coût de la première réplique d'une scène (pas d'appel LLM).
+
+    Reçoit la demande d'``opening/jobs`` et la juge comme lui : même prompt, même calcul que
+    le contrôle de budget, et 422 pour une demande que la génération refuserait.
+    """
+    model_id, provider = resolve_model_and_provider(request_data.llm_model_identifier)
+    prompt_tokens, completion_tokens = await asyncio.to_thread(
+        estimate_opening_tokens,
+        request_data,
+        config_service=config_service,
+        token_service=token_service,
+        prompt_context_factory=prompt_context_factory,
+    )
+    cost_usd = pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens)
+    return EstimateCostResponse(
+        estimated_cost_usd=cost_usd,
+        estimated_cost_eur=usd_to_eur(cost_usd),
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        model_id=model_id,
+        provider=provider,
+    )
 
 
 def _preview_from_request(

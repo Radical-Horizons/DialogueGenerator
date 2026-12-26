@@ -1,7 +1,7 @@
 """Optimisation déterministe de la sélection GDD pour respecter un budget tokens (FR21).
 
-Mesure par ``compute_context_selection_token_metrics``, comme l'estimation du prompt : les deux
-écrans annoncent le même nombre.
+Mesure par ``compute_context_selection_token_metrics`` : le poids des fiches avant toute coupe au
+budget.
 """
 from __future__ import annotations
 

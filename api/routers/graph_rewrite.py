@@ -6,8 +6,8 @@
 Le serveur ne touche jamais au document : il renvoie du texte, le front pose ce que l'auteur
 accepte. Invité refusé (403), droit d'édition du dialogue exigé (403
 ``dialogue_access_denied``), budget contrôlé sur l'estimation (429), plage invalide (422,
-aucun appel), réponse du modèle inutilisable ou erreur du fournisseur (502 générique : le
-détail reste dans les logs).
+aucun appel), réponse du modèle inutilisable, délai dépassé ou erreur du fournisseur (502, dit par
+``describe_generation_error`` : le détail reste au journal).
 """
 
 from __future__ import annotations
@@ -31,12 +31,13 @@ from api.dependencies import (
     get_request_id,
     get_token_estimation_service,
 )
-from api.exceptions import APIException, ValidationException
+from api.exceptions import ValidationException
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
+    model_call_failure,
     raise_if_over_budget,
     require_dialogue_edit,
     resolve_and_enrich_graph_context,
@@ -48,6 +49,7 @@ from api.schemas.graph_rewrite import (
 )
 from api.utils.graph_estimation import resolve_model_and_provider
 from core.context.context_builder import ContextBuilder
+from core.llm.provider_call import REQUEST_DEADLINE_SECONDS
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
@@ -57,7 +59,6 @@ from services.graph_rewrite_span import (
     REWRITE_VARIANT_COUNT,
     RewriteSpanInput,
     RewriteSpanLLMResponse,
-    RewriteSpanUnusableError,
     build_rewrite_body,
     variants_of_response,
 )
@@ -74,7 +75,6 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
 REWRITE_COMPLETION_OVERHEAD_TOKENS = 150
 """Enveloppe JSON des trois propositions, en plus de leur texte."""
 
-LLM_ERROR_MESSAGE = "Le modèle n'a pas produit de réécriture utilisable."
 ACCESS_DENIED_MESSAGE = "Réécriture refusée : ce dialogue ne vous est pas ouvert en écriture."
 
 
@@ -252,32 +252,18 @@ async def rewrite_span(
         apply_reasoning_effort(llm_client, body.reasoning_effort)
         apply_max_completion_tokens(llm_client, body.max_completion_tokens)
         with capture_llm_calls() as llm_calls:
-            results = await llm_client.generate_variants(
-                prompt=built.prompt,
-                k=1,
-                response_model=RewriteSpanLLMResponse,
-                user_system_prompt_override=built.system_prompt,
-            )
+            async with asyncio.timeout(REQUEST_DEADLINE_SECONDS):
+                results = await llm_client.generate_variants(
+                    prompt=built.prompt,
+                    k=1,
+                    response_model=RewriteSpanLLMResponse,
+                    user_system_prompt_override=built.system_prompt,
+                )
         variants = variants_of_response(results[0] if results else None, built.span)
     except ValidationException:
         raise
-    except RewriteSpanUnusableError as exc:
-        logger.error("rewrite-span : réponse inutilisable (request_id=%s) : %s", request_id, exc)
-        raise APIException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            code="llm_error",
-            message=LLM_ERROR_MESSAGE,
-            request_id=request_id,
-        ) from exc
     except Exception as exc:
-        # Le détail (fournisseur, identifiants de requête) reste dans les logs.
-        logger.error("rewrite-span : appel LLM en échec (request_id=%s) : %s", request_id, exc, exc_info=True)
-        raise APIException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            code="llm_error",
-            message=LLM_ERROR_MESSAGE,
-            request_id=request_id,
-        ) from exc
+        raise model_call_failure(exc, request_id, call="rewrite-span") from exc
 
     call_id = llm_calls[-1] if llm_calls else None
     if call_id:

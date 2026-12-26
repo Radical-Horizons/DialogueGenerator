@@ -1,114 +1,21 @@
 """Schémas Pydantic pour la génération de dialogues."""
-from typing import Optional, List, Dict, Any, Literal
+from typing import Optional, List, Dict, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
 from constants import Defaults
-from models.context_optimization import ContextOptimizationRules, ContextTokenBreakdownRow
+from models.context_optimization import ContextOptimizationRules
 from services.opening_request import BasePromptRequest
-from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 
 
-class EstimateTokensRequest(BasePromptRequest):
-    """Requête pour estimer le nombre de tokens.
-    
-    Hérite de BasePromptRequest pour garantir que l'estimation utilise les mêmes paramètres que la génération.
-    """
-    field_configs: Optional[Dict[str, List[str]]] = Field(None, description="Configuration des champs de contexte par type d'élément")
+class OptimizeContextRequest(BasePromptRequest):
+    """Sélection de la scène et règles d'optimisation. Le plafond cible = max_context_tokens."""
 
-class EstimateTokensResponse(BaseModel):
-    """Réponse pour l'estimation de tokens.
-    
-    Attributes:
-        context_tokens: Tokens du bloc contexte GDD **après** troncature avec ``max_context_tokens``
-            de la requête (budget utilisateur). Peut être inférieur à ``selection_tokens``.
-        selection_tokens: Taille « pleine sélection » mesurée avec un plafond technique élevé
-            (``Defaults.MAX_CONTEXT_TOKENS``), sans utiliser le budget comme limite de mesure.
-        context_token_breakdown: Tokens des fiches envoyées, par type et mode (somme <= selection_tokens).
-        context_breakdown_note: Explication sur la cohérence somme vs total.
-        token_count: Nombre total de tokens (contexte + prompt).
-        total_estimated_tokens: Alias rétrocompatible de token_count (contexte + prompt).
-        raw_prompt: Le prompt brut réel qui sera envoyé au LLM.
-        prompt_hash: Hash SHA-256 du prompt pour validation.
-        structured_prompt: Structure JSON du prompt (optionnel).
-    """
-    context_tokens: int = Field(
-        ...,
-        description=(
-            "Tokens du contexte GDD tel que construit avec le plafond "
-            "`max_context_tokens` de la requête (troncature appliquée). "
-            "Ne pas confondre avec `selection_tokens` (mesure sans ce plafond)."
-        ),
+    field_configs: Optional[Dict[str, List[str]]] = Field(
+        None, description="Configuration des champs de contexte par type d'élément"
     )
-    selection_tokens: int = Field(
-        default=0,
-        description="Tokens de la sélection complète mesurés avec plafond technique (ex. MAX_CONTEXT_TOKENS)",
-    )
-    context_token_breakdown: List[ContextTokenBreakdownRow] = Field(
-        default_factory=list,
-        description="Répartition par type d'entité et mode (full/excerpt)",
-    )
-    context_breakdown_note: str = Field(
-        default="",
-        description="Note sur la cohérence entre total et somme des lignes",
-    )
-    token_count: int = Field(..., description="Nombre total de tokens")
-    total_estimated_tokens: Optional[int] = Field(
-        default=None,
-        description="Nombre total de tokens (alias rétrocompatible). Si absent, dérivé de token_count.",
-    )
-    raw_prompt: str = Field(..., description="Le prompt brut réel qui sera envoyé au LLM")
-    prompt_hash: str = Field(..., description="Hash SHA-256 du prompt")
-    structured_prompt: Optional[Dict[str, Any]] = Field(None, description="Structure JSON du prompt pour affichage structuré")
-    completion_tokens: int = Field(
-        default=DEFAULT_COMPLETION_TOKENS_PER_NODE,
-        ge=0,
-        description="Tokens de completion retenus pour l'estimation de coût",
-    )
-    estimated_cost_eur: Optional[float] = Field(
-        default=None,
-        description="Coût estimé en euros pour prompt + completion estimée",
-    )
-
-    @model_validator(mode="after")
-    def _fill_total_estimated_tokens(self) -> "EstimateTokensResponse":
-        """Renseigne total_estimated_tokens si non fourni.
-
-        Objectif: rétrocompatibilité avec d'anciens handlers/tests qui attendent
-        un champ `total_estimated_tokens`.
-        """
-        if self.total_estimated_tokens is None:
-            self.total_estimated_tokens = self.token_count
-        return self
-
-
-class OptimizeContextRequest(EstimateTokensRequest):
-    """Même entrée qu'estimate-tokens + règles d'optimisation. Le plafond cible = max_context_tokens."""
-
     optimization_rules: ContextOptimizationRules = Field(default_factory=ContextOptimizationRules)
-
-
-class PreviewPromptRequest(BasePromptRequest):
-    """Requête pour prévisualiser le prompt brut construit.
-    
-    Hérite de BasePromptRequest pour utiliser les mêmes paramètres que la génération.
-    Utilisé pour visualiser le prompt avant génération, sans estimer les tokens.
-    """
-    field_configs: Optional[Dict[str, List[str]]] = Field(None, description="Configuration des champs de contexte par type d'élément")
-
-
-class PreviewPromptResponse(BaseModel):
-    """Réponse pour la prévisualisation du prompt.
-    
-    Attributes:
-        raw_prompt: Le prompt brut réel qui sera envoyé au LLM (format XML).
-        prompt_hash: Hash SHA-256 du prompt pour validation.
-        structured_prompt: Structure JSON du prompt pour affichage structuré (optionnel).
-    """
-    raw_prompt: str = Field(..., description="Le prompt brut réel qui sera envoyé au LLM (format XML)")
-    prompt_hash: str = Field(..., description="Hash SHA-256 du prompt pour validation")
-    structured_prompt: Optional[Dict[str, Any]] = Field(None, description="Structure JSON du prompt pour affichage structuré")
 
 
 class BatchExportFailedItemResponse(BaseModel):

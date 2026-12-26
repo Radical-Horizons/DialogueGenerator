@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import * as documentsAPI from '../api/documents'
 import { useGraphStore } from '../store/graphStore'
+import { announceServerVersion } from '../store/utils/announceServerVersion'
 import { newChoiceId } from '../utils/stableChoiceId'
 
 vi.mock('../api/documents', () => ({
@@ -16,6 +17,7 @@ vi.mock('../api/documents', () => ({
   putDocumentKeepalive: vi.fn(),
   putLayoutKeepalive: vi.fn(),
 }))
+vi.mock('../store/utils/announceServerVersion', { spy: true })
 vi.mock('../api/graph', () => ({ validateGraph: vi.fn().mockResolvedValue({ errors: [], warnings: [] }) }))
 
 type Reply = Record<string, unknown>
@@ -32,9 +34,13 @@ const type = (id: string, line: string) => state().updateNode(id, { data: { ...n
 
 const documentOf = (nodes: Reply[], extra: Reply = {}) => ({ schemaVersion: '1.1.0', title: 'Atelier', nodes, ...extra })
 
-function conflict(nodes: Reply[], revision: number, { saveId, ...extra }: Reply = {}) {
-  const document = documentOf(nodes, extra)
-  return Object.assign(new Error('Conflit'), { response: { status: 409, data: { document, revision, saveId } } })
+function conflict(
+  nodes: Reply[],
+  revision: number,
+  { saveId, recoveredRevision, recoveredFromRevision, ...extra }: Reply = {},
+) {
+  const data = { document: documentOf(nodes, extra), revision, saveId, recoveredRevision, recoveredFromRevision }
+  return Object.assign(new Error('Conflit'), { response: { status: 409, data } })
 }
 
 const serveLayout = (nodesLR: Record<string, unknown>, revision: number) =>
@@ -50,6 +56,9 @@ async function open(id = 'scene') {
   state().incrementLoadSeq()
   await state().loadDialogueByDocumentId(id)
 }
+
+/** Compte rendu de la dernière fusion annoncée à l'auteur. */
+const announced = () => vi.mocked(announceServerVersion).mock.calls.at(-1)?.[0].merge
 
 const puts = () => vi.mocked(documentsAPI.putDocument).mock.calls.map(([, body]) => body)
 const sentLines = (put: ReturnType<typeof puts>[number]) =>
@@ -72,14 +81,19 @@ describe('saveDialogue — réunir les deux versions', () => {
     const untouched = nodeOf('C')
     vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(conflict([BASE[0], reply('B', 'b, ailleurs', { nextNode: 'C' }), BASE[2]], 9))
 
-    const response = await state().saveDialogue()
+    await state().saveDialogue()
 
     expect(puts()).toHaveLength(2)
     expect(puts()[1]).toMatchObject({ revision: 9, versionOrigin: 'merge' })
     expect(sentLines(puts()[1])).toEqual({ A: 'a, ici', B: 'b, ailleurs', C: 'c0' })
     expect(lines()).toEqual({ A: 'a, ici', B: 'b, ailleurs', C: 'c0' })
     expect(nodeOf('C')).toBe(untouched)
-    expect(response).toMatchObject({ title: 'Atelier', merge: { collided: [], collidedHeader: [], restored: [] } })
+    expect(vi.mocked(announceServerVersion).mock.calls).toEqual([
+      [
+        { origin: 'merge', merge: { collided: [], collidedHeader: [], restored: [] } },
+        { documentId: 'scene', title: 'Atelier', isOpen: true },
+      ],
+    ])
     expect(state()).toMatchObject({
       documentRevision: 10,
       hasUnsavedChanges: false,
@@ -96,11 +110,11 @@ describe('saveDialogue — réunir les deux versions', () => {
       conflict([reply('A', 'a, ailleurs', { nextNode: 'B' }), BASE[1], BASE[2]], 9, { title: 'Ailleurs' }),
     )
 
-    const response = await state().saveDialogue()
+    await state().saveDialogue()
 
     expect(puts()[1]).toMatchObject({ versionOrigin: 'conflict', document: { title: 'Ici' } })
     expect(sentLines(puts()[1]).A).toBe('a, ici')
-    expect(response.merge).toEqual({ collided: ['A'], collidedHeader: ['title'], restored: [] })
+    expect(announced()).toEqual({ collided: ['A'], collidedHeader: ['title'], restored: [] })
   })
 
   it('une réplique ajoutée là-bas arrive avec sa position, une supprimée là-bas part', async () => {
@@ -127,12 +141,12 @@ describe('saveDialogue — réunir les deux versions', () => {
     vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
       conflict([BASE[0], BASE[1], reply('C', 'c0', { choices: [{ choiceId: theirs, text: 'Ailleurs', targetNode: 'END' }] })], 9),
     )
-    const response = await state().saveDialogue()
+    await state().saveDialogue()
     const choices = nodeOf('C').data.choices as Reply[]
     expect(new Map(choices.map(({ choiceId, text }) => [choiceId, text]))).toEqual(
       new Map([[mine, 'Ici'], [theirs, 'Ailleurs']]),
     )
-    expect(response.merge?.collided).toEqual([])
+    expect(announced()?.collided).toEqual([])
   })
 
   it('une suite écrite là-bas, la première réponse ici : la réponse y mène, la suite n’est pas orpheline', async () => {
@@ -140,10 +154,10 @@ describe('saveDialogue — réunir les deux versions', () => {
     vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
       conflict([BASE[0], BASE[1], reply('C', 'c0', { nextNode: 'N' }), reply('N', 'payée')], 9),
     )
-    const response = await state().saveDialogue()
+    await state().saveDialogue()
     expect(nodeOf('C').data.choices).toMatchObject([{ choiceId: mine, targetNode: 'N' }])
     expect(state().edges.filter(({ source }) => source === 'C').map(({ target }) => target)).toEqual(['N'])
-    expect(response.merge).toEqual({ collided: [], collidedHeader: [], restored: [] })
+    expect(announced()).toEqual({ collided: [], collidedHeader: [], restored: [] })
   })
 
   it('une frappe faite pendant l’envoi puis pendant la fusion part avec elle', async () => {
@@ -172,10 +186,10 @@ describe('saveDialogue — réunir les deux versions', () => {
       .mockRejectedValueOnce(
         conflict([reply('A', 'a, ailleurs', { nextNode: 'B' }), BASE[1], reply('C', 'c, ailleurs')], 11),
       )
-    const response = await state().saveDialogue()
+    await state().saveDialogue()
     expect(puts()[2]).toMatchObject({ revision: 11, versionOrigin: 'conflict' })
     expect(sentLines(puts()[2])).toEqual({ A: 'a, ici', B: 'b0', C: 'c, ailleurs' })
-    expect(response.merge?.collided).toEqual(['A'])
+    expect(announced()?.collided).toEqual(['A'])
   })
 
   it('l’enregistrement suivant part de la fusion : l’autre texte n’est plus une modification', async () => {
@@ -187,9 +201,9 @@ describe('saveDialogue — réunir les deux versions', () => {
     vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
       conflict([reply('A', 'a, ici', { nextNode: 'B' }), elsewhere[1], reply('C', 'c, ailleurs')], 12),
     )
-    const response = await state().saveDialogue()
+    await state().saveDialogue()
     expect(sentLines(puts().at(-1)!)).toEqual({ A: 'a, ici', B: 'b, ici ensuite', C: 'c, ailleurs' })
-    expect(response.merge?.collided).toEqual([])
+    expect(announced()?.collided).toEqual([])
   })
 
   it('un lot en attente de marque garde la sienne si rien ne se touche', async () => {
@@ -253,9 +267,9 @@ describe('ce qui n’est pas une autre version', () => {
       conflict(lost.document.nodes as Reply[], 4, { saveId: lost.saveId }),
     )
 
-    const response = await state().saveDialogue()
+    await state().saveDialogue()
 
-    expect(response.merge).toBeUndefined()
+    expect(announced()).toBeUndefined()
     expect(puts()[2]).toMatchObject({ revision: 4 })
     expect(puts()[2].versionOrigin).toBeUndefined()
     expect(sentLines(puts()[2]).A).toBe('a, ici, et la suite')
@@ -336,15 +350,122 @@ describe('page ou scène quittée pendant l’envoi', () => {
     await open('autre')
     const shown = state().nodes
     refuse(conflict([reply('A', 'a, ailleurs', { nextNode: 'B' }), reply('B', 'b, ailleurs', { nextNode: 'C' }), BASE[2]], 9))
-    const response = await saving
+    await saving
 
     const [target, body] = vi.mocked(documentsAPI.putDocument).mock.calls[1]
     expect(target).toBe('scene')
     expect(body).toMatchObject({ revision: 9, versionOrigin: 'conflict' })
     expect(sentLines(body)).toEqual({ A: 'a, ici', B: 'b, ailleurs', C: 'c0' })
-    expect(response).toMatchObject({ filename: 'scene', title: 'Atelier', merge: { collided: ['A'] } })
+    expect(announceServerVersion).toHaveBeenCalledExactlyOnceWith(
+      { origin: 'conflict', merge: expect.objectContaining({ collided: ['A'] }) },
+      { documentId: 'scene', title: 'Atelier', isOpen: false },
+    )
     expect(state().nodes).toBe(shown)
     expect(state()).toMatchObject({ documentRevision: 3, remoteChanges: [], pendingVersionOrigins: {} })
+  })
+})
+
+describe('scène récupérée d’une sauvegarde pendant qu’elle restait ouverte', () => {
+  /** État de la sauvegarde : la réplique C n'y est pas encore, B y a son ancien texte. */
+  const archived = [reply('A', 'a, ancien', { nextNode: 'B' }), reply('B', 'b, ancien')]
+  const recovered = () => conflict(archived, 9_000, { title: 'Ancien titre', recoveredRevision: 9_000 })
+
+  it('l’onglet envoie sa scène entière : rien de ce que la sauvegarde n’a pas n’est retiré', async () => {
+    type('A', 'a, ici')
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(recovered())
+    const shown = nodeOf('C')
+
+    await state().saveDialogue()
+
+    expect(puts()[1]).toMatchObject({
+      revision: 9_000,
+      versionOrigin: 'recovery',
+      recoveredFromRevision: 3,
+      document: { title: 'Atelier' },
+    })
+    expect(sentLines(puts()[1])).toEqual({ A: 'a, ici', B: 'b0', C: 'c0' })
+    expect(nodeOf('C')).toBe(shown)
+    expect(announceServerVersion).toHaveBeenCalledExactlyOnceWith(
+      { origin: 'recovery', recovery: { from: 3, isWorkedOn: false } },
+      { documentId: 'scene', title: 'Atelier', isOpen: true },
+    )
+    expect(state()).toMatchObject({ documentRevision: 10, hasUnsavedChanges: false, pendingVersionOrigins: {} })
+  })
+
+  it('un titre jamais retouché ici repart aussi : le document porte celui de l’onglet', async () => {
+    type('A', 'a, ici')
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(recovered())
+    await state().saveDialogue()
+    state().setDocumentTitle('Ici')
+    await state().saveDialogue()
+    expect(puts().map(({ document }) => document.title)).toEqual(['Atelier', 'Atelier', 'Ici'])
+  })
+
+  it('scène quittée avant la réponse : la même règle, sans toucher au graphe affiché', async () => {
+    type('A', 'a, ici')
+    let refuse!: (error: unknown) => void
+    vi.mocked(documentsAPI.putDocument).mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject }))
+    const saving = state().saveDialogue()
+    await open('autre')
+    const shown = state().nodes
+    refuse(recovered())
+    await saving
+
+    expect(puts()[1]).toMatchObject({ revision: 9_000, versionOrigin: 'recovery' })
+    expect(sentLines(puts()[1])).toEqual({ A: 'a, ici', B: 'b0', C: 'c0' })
+    expect(state().nodes).toBe(shown)
+  })
+
+  it('un second conflit se réunit : il part de l’état récupéré', async () => {
+    type('A', 'a, ici')
+    vi.mocked(documentsAPI.putDocument)
+      .mockRejectedValueOnce(recovered())
+      .mockRejectedValueOnce(
+        conflict([archived[0], reply('B', 'b, ailleurs')], 9_001, { title: 'Ancien titre', recoveredRevision: 9_000 }),
+      )
+    await state().saveDialogue()
+    expect(puts()[2]).toMatchObject({ revision: 9_001, versionOrigin: 'recovery' })
+    expect(sentLines(puts()[2])).toEqual({ A: 'a, ici', B: 'b0', C: 'c0' })
+    expect(announced()?.collided).toEqual(['B'])
+  })
+
+  it('un onglet moins avancé a déjà remis sa scène : celle d’ici reste entière quand même', async () => {
+    type('A', 'a, ici')
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      conflict([reply('A', 'a, au téléphone')], 9_001, { recoveredRevision: 9_000, recoveredFromRevision: 2 }),
+    )
+    await state().saveDialogue()
+
+    expect(puts()[1]).toMatchObject({ revision: 9_001, versionOrigin: 'recovery', recoveredFromRevision: 3 })
+    expect(sentLines(puts()[1])).toEqual({ A: 'a, ici', B: 'b0', C: 'c0' })
+    expect(lines()).toEqual({ A: 'a, ici', B: 'b0', C: 'c0' })
+    expect(announceServerVersion).toHaveBeenCalledExactlyOnceWith(
+      { origin: 'recovery', recovery: { from: 3, isWorkedOn: true } },
+      expect.anything(),
+    )
+  })
+
+  it('un onglet plus avancé a remis la sienne : la saisie d’ici s’y réunit', async () => {
+    type('A', 'a, ici')
+    const theirs = [BASE[0], reply('B', 'b, du jour', { nextNode: 'C' }), reply('C', 'c0', { nextNode: 'D' }), reply('D', 'd, du jour')]
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      conflict(theirs, 9_001, { recoveredRevision: 9_000, recoveredFromRevision: 6 }),
+    )
+    await state().saveDialogue()
+
+    expect(puts()[1]).toMatchObject({ revision: 9_001, versionOrigin: 'merge' })
+    expect(puts()[1]).not.toHaveProperty('recoveredFromRevision')
+    expect(sentLines(puts()[1])).toEqual({ A: 'a, ici', B: 'b, du jour', C: 'c0', D: 'd, du jour' })
+  })
+
+  it('récupération plus ancienne que l’onglet : une autre version ordinaire, à réunir', async () => {
+    type('A', 'a, ici')
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      conflict([BASE[0], reply('B', 'b, ailleurs', { nextNode: 'C' }), BASE[2]], 9, { recoveredRevision: 3 }),
+    )
+    await state().saveDialogue()
+    expect(puts()[1]).toMatchObject({ revision: 9, versionOrigin: 'merge' })
+    expect(sentLines(puts()[1])).toEqual({ A: 'a, ici', B: 'b, ailleurs', C: 'c0' })
   })
 })
 
@@ -360,14 +481,14 @@ describe('conflit sur la seule disposition', () => {
       )
       .mockResolvedValueOnce({ revision: 8 })
 
-    const response = await state().saveDialogue()
+    await state().saveDialogue()
 
     const [, body] = vi.mocked(documentsAPI.putLayout).mock.calls[1]
     expect(body.revision).toBe(7)
     expect(body.layout.nodesLR).toEqual({ A: at(40), B: at(500), C: at(1200) })
     expect(nodeOf('C').position).toEqual(at(1200))
     expect(state().layoutRevision).toBe(8)
-    expect(response.merge).toBeUndefined()
+    expect(announced()).toBeUndefined()
     // Une carte bougée ailleurs reste où elle est quand on annule son propre geste.
     state().undo()
     expect([nodeOf('A').position, nodeOf('C').position]).toEqual([at(0), at(1200)])

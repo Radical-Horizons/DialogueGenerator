@@ -5,6 +5,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useBatchNodeGenerationJobStore } from './batchNodeGenerationJobStore'
 import * as batchApi from '../api/batchNodeGeneration'
 import type { BatchGenerateJobStatus } from '../api/batchNodeGeneration'
+import { keepLot, readKeptLot } from './keptSelectionLot'
+import { useAuthStore } from './authStore'
 import { toastManager } from './toastStore'
 
 vi.mock('../api/batchNodeGeneration', () => ({
@@ -46,6 +48,7 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers()
+    sessionStorage.clear()
     vi.mocked(batchApi.cancelBatchGenerateFromNodesJob).mockResolvedValue(jobStatus({}))
     useBatchNodeGenerationJobStore.setState({
       jobId: null,
@@ -185,5 +188,77 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
     expect(batchApi.getBatchGenerateFromNodesJob).toHaveBeenCalledTimes(1)
     expect(state.isPolling).toBe(false)
     expect(state.error).toMatch(/introuvable/)
+    expect(readKeptLot()).toBeNull()
+    expect(state.resumeKeptLot()).toBe(false)
+  })
+
+  it('déconnecté en cours de lot : le 404 de l’invité n’oublie pas le lot', async () => {
+    vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockRejectedValue({ response: { status: 404 } })
+    useAuthStore.setState({ user: { role: 'guest' } as ReturnType<typeof useAuthStore.getState>['user'] })
+
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' }, {}, {})
+    await vi.advanceTimersByTimeAsync(0)
+    useAuthStore.setState({ user: null })
+
+    expect(readKeptLot()?.jobId).toBe('job-1')
+    expect(toastManager.show).not.toHaveBeenCalled()
+    expect(useBatchNodeGenerationJobStore.getState()).toMatchObject({ jobId: null, isPolling: false })
+  })
+
+  describe('suivi coupé, lot encore au serveur', () => {
+    const failures: [string, unknown][] = [
+      ['réseau absent plus longtemps que les relances', new Error('Network Error')],
+      ['session expirée (401)', { response: { status: 401 } }],
+      ['accès refusé (403)', { response: { status: 403 } }],
+    ]
+    const loseTrack = async (failure: unknown) => {
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockReset().mockRejectedValue(failure)
+      useBatchNodeGenerationJobStore
+        .getState()
+        .startPolling('job-1', { documentId: 'demo', label: 'demo' }, { n0: ['a'] }, {})
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(useBatchNodeGenerationJobStore.getState()).toMatchObject({ status: 'error', isPolling: false })
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue(
+        jobStatus({ status: 'completed', report: partialReport })
+      )
+    }
+
+    it.each(failures)('%s : la page rechargée retrouve ses répliques', async (_name, failure) => {
+      await loseTrack(failure)
+
+      useBatchNodeGenerationJobStore.setState({ jobId: null, dialogue: null, status: null, error: null, choiceKeys: {} })
+      useBatchNodeGenerationJobStore.getState().resumeKeptLot()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(useBatchNodeGenerationJobStore.getState()).toMatchObject({
+        dialogue: { documentId: 'demo' },
+        choiceKeys: { n0: ['a'] },
+        pendingApplyReport: partialReport,
+      })
+    })
+
+    it('le message le dit, et son bouton reprend le suivi sur place', async () => {
+      await loseTrack(new Error('Network Error'))
+      const [message, , , actions] = vi.mocked(toastManager.show).mock.calls.at(-1)!
+      expect(message).toContain('ne sont pas perdues')
+
+      actions![0].action()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(useBatchNodeGenerationJobStore.getState().pendingApplyReport).toEqual(partialReport)
+    })
+  })
+
+  it('un rapport en cours de pose reste gardé jusqu’à la fin', () => {
+    const lot = { jobId: 'job-1', dialogue: { documentId: 'demo', label: 'demo' }, choiceKeys: {}, contexts: {} }
+    keepLot({ ...lot, report: partialReport })
+    const { resumeKeptLot, startApply, finishApply } = useBatchNodeGenerationJobStore.getState()
+    resumeKeptLot()
+
+    startApply()
+    expect(readKeptLot()?.report).toEqual(partialReport)
+    finishApply()
+    expect(readKeptLot()).toBeNull()
+    expect(useBatchNodeGenerationJobStore.getState()).toMatchObject({ pendingApplyReport: null, isApplying: false })
   })
 })
