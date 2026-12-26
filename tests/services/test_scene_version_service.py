@@ -15,6 +15,7 @@ from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
 from services.scene_version_service import (
+    MAX_UNNAMED_CONFLICTS,
     MAX_UNNAMED_VERSIONS,
     SceneVersion,
     SceneVersionNotFoundError,
@@ -212,7 +213,7 @@ def test_deleting_an_empty_card_keeps_nothing(library: Library) -> None:
     assert len(library.list()) == count
 
 
-@pytest.mark.parametrize("origin", ["lot", "rename", "restore"])
+@pytest.mark.parametrize("origin", ["lot", "rename", "restore", "merge", "conflict"])
 def test_requested_origin_is_kept_whatever_the_rhythm(library: Library, origin: str) -> None:
     """Le client dit ce qui remplace l'état ; la poursuite, sans origine, n'en garde pas d'autre."""
     library.write(_document(_node("START", "Départ !")))
@@ -222,6 +223,55 @@ def test_requested_origin_is_kept_whatever_the_rhythm(library: Library, origin: 
     versions = library.list()
     assert [version.origin for version in versions] == [origin, "writing"]
     assert library.lines(versions[0]) == ["Départ !"]
+
+
+def test_every_conflict_keeps_the_text_it_replaces(library: Library) -> None:
+    """Deux collisions en deux secondes : chaque texte remplacé reste lisible, sans les 10 minutes."""
+    library.write(_document(_node("START", "Départ, réécrit par Ana.")))
+    library.clock.advance(seconds=1)
+    library.write(_document(_node("START", "Départ, réécrit par Marc.")), "conflict")
+    library.clock.advance(seconds=1)
+    library.write(_document(_node("START", "Départ, repris par Ana.")), "conflict")
+
+    versions = library.list()
+    assert [version.origin for version in versions] == ["conflict", "conflict", "writing"]
+    assert library.lines(versions[1]) == ["Départ, réécrit par Ana."]
+    assert library.lines(versions[0]) == ["Départ, réécrit par Marc."]
+
+
+def test_writing_together_keeps_one_merge_per_rhythm(library: Library) -> None:
+    """À deux, chaque pause de frappe est une fusion : la première se garde, puis une par 10 minutes."""
+    library.write(_document(_node("START", "Départ !")))
+    for number in range(30):
+        library.clock.advance(seconds=30)
+        library.write(_document(_node("START", f"Frappe {number}")), "merge")
+
+    versions = library.list()
+    assert [version.origin for version in versions] == ["merge", "merge", "writing"]
+    assert library.lines(versions[1]) == ["Départ !"]
+
+
+def test_a_merge_that_drops_a_reply_still_keeps_it(library: Library) -> None:
+    """La règle de suppression vaut aussi pour une fusion que le rythme n'aurait pas gardée."""
+    library.write(_document(_node("START", "Départ !"), _node("A", "Un.")), "merge")
+    library.write(_document(_node("START", "Départ !")), "merge")
+
+    versions = library.list()
+    assert versions[0].origin == "deletion"
+    assert library.lines(versions[0]) == ["Départ !", "Un."]
+
+
+def test_conflicts_never_push_the_history_out(library: Library) -> None:
+    """Une rafale de conflits a son plafond à elle et ne suspend pas le rythme de l'écriture."""
+    library.write(_document(_node("START", "Avant la rafale.")))
+    for number in range(MAX_UNNAMED_CONFLICTS + 40):
+        library.clock.advance(seconds=1)
+        library.write(_document(_node("START", f"Rafale {number}")), "conflict")
+    library.clock.advance(minutes=11)
+    library.write(_document(_node("START", "Après la rafale.")))
+
+    origins = [version.origin for version in library.list()]
+    assert origins == ["writing", *["conflict"] * MAX_UNNAMED_CONFLICTS, "writing"]
 
 
 def test_identical_state_is_not_kept_twice(library: Library) -> None:

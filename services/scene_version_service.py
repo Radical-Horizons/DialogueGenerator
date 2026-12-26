@@ -23,7 +23,7 @@ import os
 from pathlib import Path
 import re
 import shutil
-from typing import Any, Callable, Iterable, Iterator, Literal, Mapping
+from typing import Any, Callable, Iterable, Iterator, Literal, Mapping, get_args
 from uuid import uuid4
 
 from services.atomic_io import unlink_with_retry, write_text_atomic
@@ -31,19 +31,23 @@ from services.unity_dialogue_search_fields import count_replies
 
 logger = logging.getLogger(__name__)
 
-VersionOrigin = Literal["writing", "deletion", "lot", "rename", "restore", "backup"]
-RequestedOrigin = Literal["lot", "rename", "restore"]
+VersionOrigin = Literal[
+    "writing", "deletion", "lot", "rename", "restore", "merge", "conflict", "backup"
+]
+RequestedOrigin = Literal["lot", "rename", "restore", "merge", "conflict"]
 
 VERSIONS_DIRECTORY = "Versions"
 VERSIONS_SUFFIX = ".versions"
 VERSION_COALESCE = timedelta(minutes=10)
 MAX_UNNAMED_VERSIONS = 50
+# À part : deux auteurs sur la même réplique en gardent une par frappe, qui chasseraient l'historique.
+MAX_UNNAMED_CONFLICTS = 20
 VERSION_NAME_MAX_LENGTH = 120
 
 _INDEX_FILENAME = "index.json"
 _VERSION_ID = re.compile(r"\d{8}T\d{12}")
 _STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
-_ORIGINS = frozenset({"writing", "deletion", "lot", "rename", "restore", "backup"})
+_ORIGINS = frozenset(get_args(VersionOrigin))
 _CHOICE_LINKS = (
     "targetNode",
     "testCriticalFailureNode",
@@ -283,7 +287,12 @@ class SceneVersionService:
         recorded: SceneStamp,
         origin: RequestedOrigin | None,
     ) -> None:
-        """Garde, si une règle le demande, l'état qu'un enregistrement du document remplace."""
+        """Garde, si une règle le demande, l'état qu'un enregistrement du document remplace.
+
+        Deux origines viennent d'un enregistrement parti d'une révision périmée : ``conflict``
+        (un même champ écrit des deux côtés, l'autre texte n'est plus que là) se garde toujours ;
+        ``merge`` (rien n'est perdu) se garde au premier, puis au rythme de l'écriture.
+        """
         directory = scene_versions_dir(base_dir, document_id)
         stamp = self._stamps.get(directory, recorded)
         self._restored_documents.discard(directory)
@@ -295,6 +304,8 @@ class SceneVersionService:
         self._stamps.pop(directory, None)
         versions = self._read_index(directory)
         chosen: VersionOrigin | None = origin
+        if chosen == "merge" and self._follows_merge(versions):
+            chosen = None
         if chosen is None and self._loses_reply(directory, versions, before.document, after_document):
             chosen = "deletion"
         if chosen is None and self._is_due(versions):
@@ -458,9 +469,21 @@ class SceneVersionService:
         """Dernière version gardée par un enregistrement ; celles d'une archive ne comptent pas."""
         return next((version for version in reversed(versions) if version.origin != "backup"), None)
 
+    @staticmethod
+    def _last_paced(versions: list[SceneVersion]) -> SceneVersion | None:
+        """Dernière version qui compte dans le rythme de l'écriture ; un conflit ne le retient pas."""
+        return next(
+            (v for v in reversed(versions) if v.origin not in ("backup", "conflict")), None
+        )
+
     def _is_due(self, versions: list[SceneVersion]) -> bool:
-        last = self._last_kept(versions)
+        last = self._last_paced(versions)
         return last is None or self._clock() - _parse(last.kept_at) > VERSION_COALESCE
+
+    def _follows_merge(self, versions: list[SceneVersion]) -> bool:
+        """Écriture à deux déjà gardée depuis peu : chaque pause de frappe y est une fusion."""
+        last = self._last_paced(versions)
+        return last is not None and last.origin == "merge" and not self._is_due(versions)
 
     def _loses_reply(
         self,
@@ -530,17 +553,13 @@ class SceneVersionService:
 
     @staticmethod
     def _prune(versions: list[SceneVersion]) -> tuple[list[SceneVersion], list[SceneVersion]]:
-        """Les plus anciennes sans nom partent au-delà du plafond ; une version nommée reste."""
-        excess = sum(1 for version in versions if version.name is None) - MAX_UNNAMED_VERSIONS
-        kept: list[SceneVersion] = []
-        dropped: list[SceneVersion] = []
-        for version in versions:
-            if excess > 0 and version.name is None:
-                dropped.append(version)
-                excess -= 1
-            else:
-                kept.append(version)
-        return kept, dropped
+        """Les plus anciennes sans nom partent au-delà de leur plafond ; une version nommée reste."""
+        unnamed = [version for version in versions if version.name is None]
+        conflicts = [version for version in unnamed if version.origin == "conflict"]
+        others = [version for version in unnamed if version.origin != "conflict"]
+        dropped = [*conflicts[:-MAX_UNNAMED_CONFLICTS], *others[:-MAX_UNNAMED_VERSIONS]]
+        gone = {version.id for version in dropped}
+        return [version for version in versions if version.id not in gone], dropped
 
     @staticmethod
     def _next_id(versions: list[SceneVersion], now: datetime) -> str:
