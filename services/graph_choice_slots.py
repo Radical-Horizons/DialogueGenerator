@@ -106,16 +106,16 @@ def count_parent_open_slots(parent_node_content: Dict[str, Any]) -> int:
 
 
 def split_test_node_id(node_id: str) -> Optional[Tuple[str, int]]:
-    """``test-node-<dialogue>-choice-<i>`` → (id du nœud de dialogue, index du choix)."""
+    """``test-node-<dialogue>-choice-<i>`` → (id du nœud de dialogue, index du choix).
+
+    Découpé sur le dernier ``-choice-`` : l'id du nœud de dialogue peut en contenir un.
+    """
     if not node_id.startswith("test-node-"):
         return None
-    parts = node_id[len("test-node-"):].split("-choice-")
-    if len(parts) != 2:
+    dialogue_node_id, separator, index = node_id[len("test-node-"):].rpartition("-choice-")
+    if not separator or not dialogue_node_id or not index.isdigit():
         return None
-    try:
-        return parts[0], int(parts[1])
-    except ValueError:
-        return None
+    return dialogue_node_id, int(index)
 
 
 def read_test_node_choice(

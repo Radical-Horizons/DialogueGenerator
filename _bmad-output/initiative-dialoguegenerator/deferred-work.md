@@ -181,6 +181,7 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: Une issue reliée depuis une carte dont l'id contient `-choice-` n'est pas enregistrée.
   evidence: `parseTestNodeId` (`testNodeSync.ts`, figé par la spec) découpe sur `-choice-` et refuse plus de deux morceaux ; l'ancien `graphToDocument` relisait l'arête. Aucun id de ce genre dans les 63 dialogues du dépôt le 2026-12-10. Correctif : découper sur le dernier `-choice-`.
+  status: done (dette 2026-12-26) — `parseTestNodeId` et son pendant serveur `split_test_node_id` coupent sur le dernier `-choice-` ; `graphStore.linkTestOutcome.test.ts` relie et relit l'issue d'une carte `node-choice-porte`.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
   summary: (préexistant) Juste après l'ouverture d'une scène, l'ajustement automatique peut reprendre un zoom posé entre-temps ; `e2e/graph-authoring-journey.spec.ts` en devient instable.

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
 from services.ai_slop_default_catalog import DEFAULT_GENERIC_PHRASES, DEFAULT_GPT_ISMS
+from services.graph_choice_slots import split_test_node_id
 
 
 def _normalize_phrase(text: str) -> str:
@@ -14,20 +15,6 @@ def _normalize_phrase(text: str) -> str:
     t = text.strip().lower()
     t = re.sub(r"\s+", " ", t)
     return t
-
-
-def _parse_test_node_parent_choice(test_node_id: str) -> Optional[Tuple[str, int]]:
-    """Décode ``test-node-{dialogueId}-choice-{index}`` (suffixe ``-choice-`` unique à droite)."""
-    prefix = "test-node-"
-    if not test_node_id.startswith(prefix):
-        return None
-    rest = test_node_id[len(prefix) :]
-    if "-choice-" not in rest:
-        return None
-    parent_part, idx_str = rest.rsplit("-choice-", 1)
-    if not parent_part or not idx_str.isdigit():
-        return None
-    return (parent_part, int(idx_str))
 
 
 def _resolve_choice_index_from_stable_handle(choices: List[Any], stable: str) -> Optional[int]:
@@ -84,7 +71,7 @@ def _build_test_node_parent_choice_map(
         if isinstance(ed.get("choiceIndex"), (int, float)):
             idx_val = int(ed["choiceIndex"])
         if idx_val is None and tgt_s.startswith("test-node-"):
-            parsed = _parse_test_node_parent_choice(tgt_s)
+            parsed = split_test_node_id(tgt_s)
             if parsed and parsed[0] == src_s:
                 idx_val = parsed[1]
         if idx_val is None and isinstance(sh, str) and sh.startswith("choice:"):
@@ -107,7 +94,7 @@ def _build_test_node_parent_choice_map(
             continue
         if str(n.get("type") or "") != "testNode":
             continue
-        parsed = _parse_test_node_parent_choice(nid)
+        parsed = split_test_node_id(nid)
         if parsed:
             mapping[nid] = parsed
 
