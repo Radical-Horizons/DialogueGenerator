@@ -947,3 +947,13 @@ nouvelle entrée de `deferred-work.md`.
   evidence: "la spec interdit de supprimer un endpoint serveur au lot D ; à retirer ou à rebrancher (import de snapshot de flags dans la vue Jouer, suggestions de templates dans Profils) dans une story dédiée."
   status: done (dette 2026-12-26) — `POST /context/estimate-tokens` retiré avec ses tests et sa documentation ; les trois autres routes l'étaient déjà. `generate/jobs/{id}` est traité avec les routes `/dialogues/generate/*`.
 
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-configurer-templates-anti-context-dropping-plan.md`
+  summary: Toast GraphEditor du warning post-detect non couvert par un test de montage GraphEditor.
+  evidence: Revue 6.5 — le store et generationSlice sont testés ; monter GraphEditor pour l’effet toast est hors budget T1.
+  status: done (dette 2026-12-26) — l'effet est dans `useContextDroppingToast`, testé seul (`useContextDroppingToast.test.ts`)
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-monitoring-et-analytics/tickets/story-voir-l-evolution-des-durees-des-echecs-et-des-couts-plan.md`
+  summary: "Ajouter à `CLAUDE.md`, après « Durées et issue des appels LLM », le fait technique de la 13.2 (jours locaux, `days` et `previous`, export). Ce fichier d'instructions n'a pas été modifié sans accord direct de l'auteur."
+  evidence: "Texte proposé : **Évolution et export de l'usage** (story 13.2, `components/usage/UsageEvolution.tsx`, `UsagePlot.tsx`, calculs purs `evolutionModel.ts`) : tout l'écran et l'export comptent en jours locaux (`timezone` IANA envoyé par `usageParams`, `usage_zone` côté serveur, 422 si inconnu, UTC par défaut) ; budget et fichiers d'usage restent en UTC. `/statistics` porte `days` (jours avec appel seulement, le front complète) et `previous` (même nombre de jours juste avant, mêmes filtres, `null` si impossible), d'une seule lecture. Toute lecture d'usage part de `get_period_calls` + `filter_calls`, sinon les totaux divergent. `GET /llm-usage/export` : même CSV pour tous les comptes, titres seuls (`UsageReplyResolver.titles`), jamais identifiant, extrait, prompt ni erreur ; cellules par `services/csv_cells.py`. Couleurs : famille `chart` de `tokenValues.ts`. E2E : `e2e/usage-evolution.spec.ts`."
+  status: done (dette 2026-12-26) — fait écrit dans `.claude/rules/llm_usage.md`, où vont désormais les faits techniques
+
