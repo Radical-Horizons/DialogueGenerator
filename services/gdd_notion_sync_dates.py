@@ -43,6 +43,20 @@ def read_sync_dates(path: Path) -> dict[str, dict[str, str]]:
     return raw if isinstance(raw, dict) else {}
 
 
+def dates_as_of(dates: SyncDates, moment: datetime) -> dict[str, dict[str, str]]:
+    """Dates d'un GDD revenu à ``moment`` : aucune ne peut lui être postérieure.
+
+    Args:
+        dates: Dates du GDD remplacé.
+        moment: Date (UTC) du contenu rétabli.
+    """
+    limit = moment.isoformat(timespec="seconds")
+    return {
+        base: {key: min(date, limit) for key, date in entries.items()}
+        for base, entries in dates.items()
+    }
+
+
 def synced_at(dates: SyncDates, category_key: str, page_id: str) -> str | None:
     """Date de synchro d'une fiche (ISO UTC) ; ``None`` si la synchro ne l'a pas notée."""
     base = dates.get(category_key, {})
