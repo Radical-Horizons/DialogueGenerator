@@ -12,8 +12,9 @@ from utils.xml_utils import clean_xml_text
 from services.dialogue_dramatic_progression import DIALOGUE_ORALITY_PROMPT_LINES
 from services.prompt_xml_parsers import build_narrative_guides_xml, build_vocabulary_xml
 from services.context_budget_allocator import BudgetAllocation, allocate_context_budget_with_cuts
-from services.context_truncator import ContextTruncator, cap_context_text_to_budget, get_shared_truncator
+from services.context_truncator import cap_context_text_to_budget, get_shared_truncator
 from services.context_serializer.text_serializer import TextSerializer
+from services.gdd_relation_resolver import resolve_scene_location_labels
 
 # Réserve tokens pour l’enveloppe XML plate (<context><gdd_context>) quand le XML hiérarchique dépasse le budget.
 _XML_CONTEXT_ENVELOPE_TOKEN_RESERVE = 96
@@ -50,6 +51,7 @@ SPEAKER_VOICE_TICS_RULE = (
 if TYPE_CHECKING:
     from core.prompt.prompt_engine import PromptInput
     from core.context.context_builder import ContextBuilder
+    from models.prompt_structure import PromptStructure
     from services.prompt_enricher import PromptEnricher
 
 logger = logging.getLogger(__name__)
@@ -414,121 +416,71 @@ class PromptBuilder:
         )
 
     def _build_context_section(self, input: 'PromptInput') -> Optional[ET.Element]:
-        """Construit la section <context> directement en XML.
+        """Construit la section <context> : fiches de la scène, sinon son lieu, flags in-game en tête.
         
         Args:
             input: Objet PromptInput contenant les paramètres.
             
         Returns:
             Élément XML <context> ou None si la section est vide.
+
+        Raises:
+            ValueError: Fiches impossibles à mettre en XML.
         """
-        # Si on a un contexte structuré, utiliser serialize_context_to_xml
         if input.structured_context:
-            try:
-                if self._context_builder is None:
-                    raise ValueError(
-                        "ContextBuilder non injecté dans PromptBuilder. "
-                        "Utilisez le ServiceContainer pour créer PromptBuilder avec ses dépendances."
-                    )
+            context_elem = self._build_gdd_context(input.structured_context, input)
+        elif input.scene_location:
+            context_elem = self._build_scene_location(input.scene_location)
+        else:
+            return None
+        flags_elem = self._build_in_game_flags_element(input.in_game_flags or [])
+        if flags_elem is not None:
+            context_elem.insert(0, flags_elem)
+        return context_elem
 
-                cb = self._context_builder
-                max_tok = input.max_context_tokens
-                structured_context = input.structured_context
-                if max_tok is not None and max_tok > 0:
-                    structured_context = fit_context_to_budget(
-                        structured_context,
-                        max_tok,
-                        npc_speaker_id=input.npc_speaker_id,
-                        player_character_id=input.player_character_id,
-                    ).context
-                context_root = cb._context_serializer.serialize_to_xml(structured_context)
+    def _build_gdd_context(self, structured_context: 'PromptStructure', input: 'PromptInput') -> ET.Element:
+        """Fiches de la scène, une balise par champ ; à plat si les balises dépassent le plafond."""
+        if self._context_builder is None:
+            raise ValueError(
+                "ContextBuilder non injecté dans PromptBuilder. "
+                "Utilisez le ServiceContainer pour créer PromptBuilder avec ses dépendances."
+            )
+        serializer = self._context_builder._context_serializer
+        budget = input.max_context_tokens
+        if not budget:
+            return serializer.serialize_to_xml(structured_context)
 
-                if context_root is None:
-                    raise ValueError("serialize_context_to_xml a retourné None")
+        structured_context = fit_context_to_budget(
+            structured_context,
+            budget,
+            npc_speaker_id=input.npc_speaker_id,
+            player_character_id=input.player_character_id,
+        ).context
+        text = self._context_builder.serialize_context_to_text(structured_context)
+        capped_text = self._cap_gdd_context_text(text, budget, input)
+        if capped_text == text:
+            context_elem = serializer.serialize_to_xml(structured_context)
+            if get_shared_truncator().count_tokens(ET.tostring(context_elem, encoding="unicode")) <= budget:
+                return context_elem
+            capped_text = self._cap_gdd_context_text(
+                text, max(1, budget - _XML_CONTEXT_ENVELOPE_TOKEN_RESERVE), input
+            )
+        logger.debug("Contexte prompt : forme plate, plafond de %s tokens", budget)
+        flat_elem = ET.Element("context")
+        ET.SubElement(flat_elem, "gdd_context").text = clean_xml_text(capped_text)
+        return flat_elem
 
-                if context_root.tag != "context":
-                    logger.warning(f"Élément XML inattendu: {context_root.tag}, attendu 'context'")
-                    raise ValueError(f"Tag XML inattendu: {context_root.tag}")
-
-                if max_tok is not None and max_tok > 0:
-                    text_ser = cb.serialize_context_to_text(structured_context)
-                    capped_text = self._cap_gdd_context_text(text_ser, max_tok, input)
-                    trunc = ContextTruncator()
-                    xml_tok = trunc.count_tokens(
-                        ET.tostring(context_root, encoding="unicode", method="xml")
-                    )
-                    text_was_truncated = capped_text != text_ser
-                    if text_was_truncated or xml_tok > max_tok:
-                        if text_was_truncated:
-                            body_text = capped_text
-                        else:
-                            inner_budget = max(1, max_tok - _XML_CONTEXT_ENVELOPE_TOKEN_RESERVE)
-                            body_text = self._cap_gdd_context_text(text_ser, inner_budget, input)
-                        flat_ctx = ET.Element("context")
-                        gdd_el = ET.SubElement(flat_ctx, "gdd_context")
-                        gdd_el.text = clean_xml_text(body_text)
-                        if input.in_game_flags and len(input.in_game_flags) > 0:
-                            flags_elem = self._build_in_game_flags_element(input.in_game_flags)
-                            if flags_elem is not None:
-                                flat_ctx.insert(0, flags_elem)
-                        logger.debug(
-                            "Contexte prompt: forme plate sous budget (text_trunc=%s xml_tok=%s max=%s)",
-                            text_was_truncated,
-                            xml_tok,
-                            max_tok,
-                        )
-                        return flat_ctx
-
-                if input.in_game_flags and len(input.in_game_flags) > 0:
-                    flags_elem = self._build_in_game_flags_element(input.in_game_flags)
-                    if flags_elem is not None:
-                        context_root.insert(0, flags_elem)
-
-                return context_root
-            except Exception as e:
-                logger.error(
-                    f"Erreur lors de la conversion du contexte structuré en XML: {e}. "
-                    f"Type d'erreur: {type(e).__name__}. "
-                    f"Le système nécessite structured_context pour fonctionner correctement.",
-                    exc_info=True
-                )
-                # Lever une exception claire plutôt que de fallback
-                raise ValueError(
-                    f"Impossible de sérialiser le contexte structuré en XML: {e}"
-                ) from e
-        
-        # Si pas de structured_context, vérifier si on a au moins un lieu de scène
-        # (certains cas peuvent ne pas nécessiter de contexte GDD)
-        if input.scene_location:
-            context_elem = ET.Element("context")
-            location_elem = ET.SubElement(context_elem, "location")
-            scene_loc = dict(input.scene_location)
-            if self._context_builder is not None:
-                from services.gdd_relation_resolver import resolve_scene_location_labels
-
-                scene_loc.update(
-                    resolve_scene_location_labels(
-                        scene_loc,
-                        self._context_builder.locations,
-                    )
-                )
-            lieu = scene_loc.get("lieu", "Non spécifié")
-            sous_lieu = scene_loc.get("sous_lieu")
-            location_text = f"Lieu : {lieu}"
-            if sous_lieu:
-                location_text += f"\nSous-Lieu : {sous_lieu}"
-            location_elem.text = clean_xml_text(location_text)
-            
-            # INJECTION DES FLAGS IN-GAME (si présents et pas de structured_context)
-            if input.in_game_flags and len(input.in_game_flags) > 0:
-                flags_elem = self._build_in_game_flags_element(input.in_game_flags)
-                if flags_elem is not None:
-                    context_elem.insert(0, flags_elem)
-            
-            return context_elem
-        
-        # Aucun contexte disponible
-        return None
+    def _build_scene_location(self, scene_location: Dict[str, str]) -> ET.Element:
+        """Lieu de la scène, seul contexte quand aucune fiche ne part."""
+        place = dict(scene_location)
+        if self._context_builder is not None:
+            place.update(resolve_scene_location_labels(place, self._context_builder.locations))
+        lines = [f"Lieu : {place.get('lieu', 'Non spécifié')}"]
+        if place.get("sous_lieu"):
+            lines.append(f"Sous-Lieu : {place['sous_lieu']}")
+        context_elem = ET.Element("context")
+        ET.SubElement(context_elem, "location").text = clean_xml_text("\n".join(lines))
+        return context_elem
     
     def _build_narrative_guides_xml(self, guides_text: str) -> ET.Element:
         """Parse le texte des guides narratifs et crée une structure XML.
