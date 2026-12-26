@@ -8,6 +8,7 @@ import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { buildHighlightRanges, type TextRange } from '../../utils/textHighlightRanges'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 
 export interface ContextSectionUsageModalProps {
@@ -76,7 +77,7 @@ export function ContextSectionUsageModal({
           position: 'fixed',
           inset: 0,
           backgroundColor: redesignBackdrop.a45,
-          zIndex: 10020,
+          zIndex: layer.sectionUsage,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

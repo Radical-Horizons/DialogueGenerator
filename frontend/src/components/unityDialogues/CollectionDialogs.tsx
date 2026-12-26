@@ -10,6 +10,7 @@ import {
   redesignSpacing,
 } from '../../theme/redesignTokens'
 import { remSize } from '../../theme/uiTypography'
+import { layer } from '../../theme/layers'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { COLLECTION_ICON_PALETTE } from './collectionIconPalette'
@@ -97,7 +98,7 @@ export function CollectionFormDialog({ mode, collection = null, onSubmit, onClos
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 1000,
+          zIndex: layer.popover,
         }}
         onClick={onClose}
       >

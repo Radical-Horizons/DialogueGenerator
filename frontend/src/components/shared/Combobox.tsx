@@ -19,6 +19,7 @@ import {
 import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
 import { redesignDisclosureArrow, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { useCoarsePointerMatch } from '../../hooks/useGraphContextMenuLongPress'
 import { scrollBehavior } from '../../utils/appearance'
 import { comparableText } from '../../utils/textFolding'
@@ -235,7 +236,7 @@ export function Combobox({
             border: `1px solid ${theme.border.primary}`,
             borderRadius: '4px',
             boxShadow: `0 4px 12px ${redesignShadow.a30}`,
-            zIndex: 12000,
+            zIndex: layer.top,
             maxHeight: LIST_MAX_HEIGHT_PX,
             overflowY: 'auto',
             textAlign: 'left',

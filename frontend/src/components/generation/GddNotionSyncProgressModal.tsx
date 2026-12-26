@@ -9,6 +9,7 @@ import { redesignBackdrop, redesignShadow, redesignText } from '../../theme/rede
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
+import { layer } from '../../theme/layers'
 
 export interface GddNotionSyncProgressModalProps {
   open: boolean
@@ -241,7 +242,7 @@ const modalButtonStyleDanger: CSSProperties = {
 const overlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 2000,
+  zIndex: layer.modal,
   backgroundColor: redesignBackdrop.a65,
   display: 'flex',
   alignItems: 'center',

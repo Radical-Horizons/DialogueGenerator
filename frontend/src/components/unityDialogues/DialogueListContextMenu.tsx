@@ -11,6 +11,7 @@ import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
 import { getDialogueDisplayTitle } from '../../utils/formatDialogueTitle'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface DialogueListContextMenuState {
   dialogue: UnityDialogueMetadata
@@ -142,7 +143,7 @@ export function DialogueListContextMenu({
         position: 'fixed',
         top,
         left,
-        zIndex: 10050,
+        zIndex: layer.contextMenu,
         minWidth: '200px',
         backgroundColor: theme.background.tertiary,
         border: `1px solid ${theme.border.primary}`,

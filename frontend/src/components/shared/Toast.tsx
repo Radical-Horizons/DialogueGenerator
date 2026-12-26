@@ -12,6 +12,7 @@ import {
   redesignSpacing,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { toastDurationMs, toastManager, type Toast } from '../../store/toastStore'
 import { useToastExpiry } from '../../hooks/useToast'
 
@@ -220,7 +221,7 @@ export function ToastContainer() {
         position: 'fixed',
         top: '1rem',
         right: '1rem',
-        zIndex: 10000,
+        zIndex: layer.notice,
         pointerEvents: 'none',
       }}
     >

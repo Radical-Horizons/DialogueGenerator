@@ -20,6 +20,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { monoText } from '../script/scriptModel'
 import { optionDiagnosticsOf, useVariantGeneration, variantBlockedReason } from './optionsModel'
 
@@ -64,7 +65,7 @@ export function OptionsCompareDialog({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 10002,
+          zIndex: layer.comparison,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

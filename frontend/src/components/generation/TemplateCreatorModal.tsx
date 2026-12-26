@@ -6,6 +6,7 @@ import { getContextDroppingRules } from '../../api/graph'
 import { theme } from '../../theme'
 import { generationPanelChrome, modalTypography } from '../../theme/responsiveChrome'
 import { redesignBackdrop, redesignRadius } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { useToast } from '../shared'
 import { ContextDroppingRulesEditor } from '../graph/ContextDroppingRulesEditor'
 import { useTemplateStore } from '../../store/templateStore'
@@ -164,7 +165,7 @@ export const TemplateCreatorModal: React.FC<TemplateCreatorModalProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 2000,
+        zIndex: layer.modal,
         padding: isNarrow ? '0.6rem' : '1rem',
       }}
       onClick={() => {

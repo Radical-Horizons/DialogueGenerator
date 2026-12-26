@@ -9,6 +9,7 @@ import { removeNodesWithUndoToast } from '../../hooks/useNodeRemovalToast'
 import { NO_PROMPT_REASON, useNodePromptAvailability } from '../../hooks/useNodePrompt'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { VERSIONS_LABELS } from '../scene/versions/versionsLabels'
 import { COMPARISON_LABELS } from '../scene/compare/comparisonLabels'
 
@@ -78,7 +79,7 @@ export function NodeContextMenu({
         position: 'fixed',
         top,
         left,
-        zIndex: 10001,
+        zIndex: layer.dialog,
         backgroundColor: theme.background.panel,
         border: `1px solid ${theme.border.primary}`,
         borderRadius: '4px',

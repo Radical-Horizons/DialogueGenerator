@@ -15,6 +15,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { useTemplatesNarrow } from './TemplatesNarrowContext'
 import { useToast } from '../shared'
@@ -295,7 +296,7 @@ export function TemplateABTestingModal({
           paddingBottom: '5vh',
           overflowY: 'auto',
           boxSizing: 'border-box',
-          zIndex: 2000,
+          zIndex: layer.modal,
         }}
         onClick={onClose}
       >

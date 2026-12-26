@@ -5,6 +5,7 @@
 import { useCallback } from 'react'
 import { theme } from '../../theme'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 interface PaneContextMenuProps {
   top: number
@@ -41,7 +42,7 @@ export function PaneContextMenu({
         position: 'fixed',
         top,
         left,
-        zIndex: 10001,
+        zIndex: layer.dialog,
         backgroundColor: theme.background.panel,
         border: `1px solid ${theme.border.primary}`,
         borderRadius: '4px',

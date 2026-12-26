@@ -12,6 +12,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { STATUS_POPOVER_SHADOW } from './statusBarStyles'
 import { drawerLinkStyle } from './contextDrawerStyles'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
@@ -45,7 +46,7 @@ export function SceneDrawerModal({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 12000,
+        zIndex: layer.top,
         background: redesignBackdrop.a55,
         display: 'flex',
         alignItems: 'center',

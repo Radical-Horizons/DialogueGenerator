@@ -25,6 +25,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
 import { useVisualViewportBottomInsetPx } from '../../../hooks/useVisualViewportBottomInsetPx'
 import { fichesHref } from '../../fiches/gddFichesModel'
@@ -238,7 +239,7 @@ function ScenePaletteDialog({
   let rowIndex = 0
 
   return (
-    <div data-testid="scene-palette" style={{ position: 'fixed', inset: 0, zIndex: 10100 }}>
+    <div data-testid="scene-palette" style={{ position: 'fixed', inset: 0, zIndex: layer.palette }}>
       <div aria-hidden="true" onClick={close} style={{ position: 'absolute', inset: 0, background: redesignPalette.scrim }} />
       <div
         role="dialog"

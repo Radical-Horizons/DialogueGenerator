@@ -22,6 +22,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { useSceneHomeStore } from '../../../store/sceneHomeStore'
 import {
   SCENE_HOME_SORT_LABELS,
@@ -306,7 +307,7 @@ function MoreFilters({ authors, compact }: { authors: readonly SceneHomeOption[]
             position: 'absolute',
             top: 'calc(100% + 5px)',
             ...(alignRight ? { right: 0 } : { left: 0 }),
-            zIndex: 20,
+            zIndex: layer.inlinePopover,
             width: SCENE_HOME_MORE_PANEL_WIDTH,
             maxWidth: `calc(100vw - ${2 * VIEWPORT_MARGIN}px)`,
             boxSizing: 'border-box',

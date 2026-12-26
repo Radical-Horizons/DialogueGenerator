@@ -10,6 +10,7 @@ import * as dialogueSharesAPI from '../../api/dialogueShares'
 import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface DialoguePermissionsPanelProps {
   documentId: string
@@ -128,7 +129,7 @@ export function DialoguePermissionsPanel({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1000,
+        zIndex: layer.popover,
         backgroundColor: redesignBackdrop.a45,
         display: 'flex',
         alignItems: 'center',

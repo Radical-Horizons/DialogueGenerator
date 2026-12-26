@@ -25,6 +25,7 @@ import {
   redesignSpacing,
   redesignSurface,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { getErrorMessage } from '../../types/errors'
 import type { TemplateConfiguration } from '../../types/template'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
@@ -250,7 +251,7 @@ export function SceneSheetMenu({
                 position: 'fixed',
                 top: position.top,
                 left: position.left,
-                zIndex: 8000,
+                zIndex: layer.fieldMenu,
                 width: MENU_WIDTH,
                 maxHeight: `calc(100vh - ${position.top + MENU_MARGIN}px)`,
                 overflowY: 'auto',

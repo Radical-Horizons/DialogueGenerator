@@ -11,6 +11,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import { OUTCOME_TEXT_COLORS } from './outcomeColors'
 
@@ -46,7 +47,7 @@ export function OutcomePickerModal({ isOpen, writtenOutcomes, onPick, onClose }:
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 10001,
+        zIndex: layer.dialog,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

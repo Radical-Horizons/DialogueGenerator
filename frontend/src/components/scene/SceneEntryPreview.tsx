@@ -30,6 +30,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { buttonStyle, initialsStyle, monoLabel } from './sceneStyles'
 
 export interface ScenePreviewTarget {
@@ -206,7 +207,7 @@ export function SceneEntryPreview({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 9000,
+          zIndex: layer.enlargedPreview,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -277,7 +278,7 @@ export function SceneEntryPreview({
         position: 'fixed',
         top: position.top,
         left: position.left,
-        zIndex: 8000,
+        zIndex: layer.fieldMenu,
         width: WIDTH,
         maxWidth: `calc(100vw - ${MARGIN * 2}px)`,
         maxHeight: '70vh',

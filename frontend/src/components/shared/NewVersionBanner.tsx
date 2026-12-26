@@ -12,13 +12,14 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 const bannerStyle: CSSProperties = {
   position: 'fixed',
   bottom: 52,
   left: '50%',
   transform: 'translateX(-50%)',
-  zIndex: 10_000,
+  zIndex: layer.notice,
   display: 'flex',
   alignItems: 'center',
   gap: 6,

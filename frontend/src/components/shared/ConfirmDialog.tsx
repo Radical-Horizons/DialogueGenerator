@@ -11,6 +11,7 @@ import {
   redesignSpacing,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { ModalFocusTrap } from './ModalFocusTrap'
 
 export interface ConfirmDialogProps {
@@ -76,7 +77,7 @@ export function ConfirmDialog({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 10001,
+          zIndex: layer.dialog,
         }}
         onClick={onCancel}
       >

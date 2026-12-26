@@ -7,10 +7,10 @@ import { useState, useRef, useEffect } from 'react'
 import { theme } from '../../theme'
 import {
   GRAPH_TOOLBAR_DROPDOWN_MAX_HEIGHT,
-  GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
 } from './graphToolbarConstants'
 import { Badge } from '../shared'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { useGraphStore } from '../../store/graphStore'
 import { useReplyComparisonStore } from '../../store/replyComparisonStore'
 import { COMPARISON_LABELS } from '../scene/compare/comparisonLabels'
@@ -140,7 +140,7 @@ export function BatchOperationsMenu({
                 backgroundColor: theme.input.background,
                 color: theme.input.color,
                 boxShadow: `0 4px 12px ${redesignShadow.a20}`,
-                zIndex: GRAPH_TOOLBAR_DROPDOWN_Z_INDEX,
+                zIndex: layer.toolMenu,
               }}
             >
               {PRESET_TAGS.map((tag) => (

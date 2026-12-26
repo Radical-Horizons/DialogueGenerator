@@ -15,6 +15,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { DISCUSSION_DRAWER_ID, DISCUSSION_LABELS as L } from './discussionLabels'
 import { useWhyState } from './discussionAccess'
 
@@ -88,7 +89,7 @@ export function WhyButton({ nodeId, buttonProps, className }: WhyButtonProps) {
                   position: 'absolute',
                   top: 28,
                   right: 0,
-                  zIndex: 20,
+                  zIndex: layer.inlinePopover,
                   width: 320,
                   display: 'flex',
                   flexDirection: 'column',

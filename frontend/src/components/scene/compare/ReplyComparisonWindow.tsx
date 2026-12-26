@@ -21,6 +21,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import {
   compareReplies,
   replyContent,
@@ -36,9 +37,6 @@ import { monoText } from '../script/scriptModel'
 import { COMPARISON_LABELS as L } from './comparisonLabels'
 import { focusReply } from './focusReply'
 import { ReplyComparisonPicker } from './ReplyComparisonPicker'
-
-/** Fenêtre à côté de la palette : au-dessus de la scène, de ses tiroirs et de ses menus. */
-const WINDOW_Z_INDEX = 10100
 
 /**
  * Au-dessus de `body` et sous `document` : les champs de la fenêtre ont lu la touche, les écouteurs
@@ -131,7 +129,7 @@ export function ReplyComparisonWindow({ firstId, secondId, onClose, onGoTo }: Re
         onClick={(event) => {
           if (pressedOnVeil.current && event.target === event.currentTarget) onClose()
         }}
-        style={{ position: 'fixed', inset: 0, zIndex: WINDOW_Z_INDEX, background: redesignPalette.scrim }}
+        style={{ position: 'fixed', inset: 0, zIndex: layer.palette, background: redesignPalette.scrim }}
       >
         <div
           ref={panelRef}

@@ -11,6 +11,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { STATUS_POPOVER_SHADOW, popoverLinkStyle, statusBarButtonStyle } from './statusBarStyles'
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 
@@ -187,7 +188,7 @@ export function StatusBarPopover({
             whiteSpace: 'normal',
             textAlign: 'left',
             color: redesignText.body,
-            zIndex: 1000,
+            zIndex: layer.popover,
           }}
         >
           {!compact && <span

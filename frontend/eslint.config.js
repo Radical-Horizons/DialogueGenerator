@@ -28,6 +28,16 @@ const NO_FOCUS_RING = {
     "Retire l'anneau de focus du clavier. Un panneau en `tabIndex={-1}` prend `dg-focus-panel`, un champ dont la boîte dit le focus `dg-bare-field`, une recherche `dg-search-field` (`src/interactions.css`).",
 }
 
+const RAW_LAYER = [
+  'Property[key.name="zIndex"] > Literal[value>=10]',
+  'JSXAttribute[name.name="zIndex"] Literal[value>=10]',
+  'VariableDeclarator[id.name=/zIndex|_Z(_|$)/i] Literal[value>=10]',
+].map((selector) => ({
+  selector,
+  message:
+    'Couche écrite en nombre : prendre `layer.<nom>` (`src/theme/layers.ts`), la seule échelle. Un ordre local à un bloc reste sous 10.',
+}))
+
 const APP_SOURCES = ['src/**/*.{ts,tsx}']
 const TEST_SOURCES = ['**/*.test.{ts,tsx}', 'src/__tests__/**']
 
@@ -49,12 +59,15 @@ export default tseslint.config(
     files: APP_SOURCES,
     ignores: TEST_SOURCES,
     rules: {
-      'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING],
+      'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING, ...RAW_LAYER],
     },
   },
   {
-    // Modifié par un autre lot (décembre 2026) : à passer sur `dg-focus-panel`, puis retirer ce bloc.
-    files: ['src/components/unityDialogues/DialogueBatchDialogs.tsx'],
+    // Modifiés par d'autres lots (décembre 2026) : à passer sur `layers.ts` et `dg-focus-panel`, puis retirer ce bloc.
+    files: [
+      'src/components/unityDialogues/{DialogueBatchDialogs,ExportPreviewModal}.tsx',
+      'src/components/scene/shell/{SceneToastRegion,SceneHomeSelectionBar}.tsx',
+    ],
     rules: { 'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS] },
   },
   {

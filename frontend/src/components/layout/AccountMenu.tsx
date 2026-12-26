@@ -18,6 +18,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 
 export interface AccountMenuProps {
@@ -193,7 +194,7 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
             border: `1px solid ${theme.border.primary}`,
             borderRadius: '8px',
             boxShadow: `0 4px 12px ${redesignShadow.a30}`,
-            zIndex: 1000,
+            zIndex: layer.popover,
             minWidth: '200px',
             padding: '0.75rem',
           }}
