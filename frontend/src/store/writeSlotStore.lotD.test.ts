@@ -14,6 +14,7 @@ import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenera
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { getBudget } from '../api/costs'
 import { toastManager } from './toastStore'
+import { FakeEventSource } from '../testFixtures/generationJobs'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -41,27 +42,6 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-
-class FakeEventSource {
-  static readonly CONNECTING = 0
-  static readonly OPEN = 1
-  static readonly CLOSED = 2
-  static instances: FakeEventSource[] = []
-  readyState = 1
-  onopen: (() => void) | null = null
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeEventSource.instances.push(this)
-  }
-  addEventListener() {}
-  close() {
-    this.readyState = 2
-  }
-  emit(data: Record<string, unknown>) {
-    this.onmessage?.({ data: JSON.stringify(data) })
-  }
-}
 
 const SCENE = 'forge'
 const JOBS_STORAGE_KEY = 'dialogueGenerator.writeSlotJobs.v1'
