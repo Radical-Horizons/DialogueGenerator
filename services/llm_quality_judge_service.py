@@ -13,12 +13,14 @@ from models.dialogue_quality_judge import (
     DialogueQualityCriterionJudgeItem,
     DialogueQualityJudgeStructuredResult,
 )
+from core.errors import AuthorFacingError
 from core.llm.llm_client import ILLMClient
 from core.prompt.dialogue_quality_judge import (
     DIALOGUE_QUALITY_JUDGE_SYSTEM_PROMPT,
     build_dialogue_quality_judge_user_prompt,
 )
 from services.configuration_service import ConfigurationService
+from services.generation_stream import unusable_answer_message
 from services.graph_conversion_service import GraphConversionService
 from constants import ModelNames
 
@@ -139,8 +141,8 @@ class LLMQualityJudgeService:
 
         Raises:
             ValueError: Conversion graphe ou réponse LLM invalide.
-            RuntimeError: Réponse du modèle inutilisable.
-            LLMProviderError, AllLLMProvidersUnavailableError: Le fournisseur n'a pas répondu.
+            AuthorFacingError: Réponse du modèle inutilisable, ou pas de réponse du fournisseur.
+            AllLLMProvidersUnavailableError: Aucun fournisseur de la chaîne n'a répondu.
         """
         unity_json = self._unity_json_from_graph(nodes, edges)
         user_prompt = build_dialogue_quality_judge_user_prompt(unity_json)
@@ -163,7 +165,9 @@ class LLMQualityJudgeService:
         first = variants[0]
         if not isinstance(first, DialogueQualityJudgeStructuredResult):
             logger.error("Réponse inutilisable du juge %s : %s", model_id, first)
-            raise RuntimeError("La réponse du modèle est inutilisable. Réessayez.")
+            raise AuthorFacingError(
+                unusable_answer_message(first, length_is_a_setting=False), status_code=502, code="UNUSABLE_ANSWER"
+            )
         return self._structured_to_api_response(
             first,
             model_id=model_id,
