@@ -53,14 +53,9 @@ const RESTRICTED_SYNTAX = [WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING, RAW
 
 const MAX_COMPONENT_LINES = 300
 
-const componentSize = (max) => ({
+const COMPONENT_SIZE = {
   // Lignes de code : ni commentaire ni ligne vide, pour ne jamais faire supprimer une explication.
-  'max-lines-per-function': ['error', { max, skipComments: true, skipBlankLines: true }],
-})
-
-/** Composants encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part. */
-const OVERSIZED_COMPONENTS = {
-  'src/components/scene/SceneBriefField.tsx': 311,
+  'max-lines-per-function': ['error', { max: MAX_COMPONENT_LINES, skipComments: true, skipBlankLines: true }],
 }
 
 const APP_SOURCES = ['src/**/*.{ts,tsx}']
@@ -96,8 +91,7 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, ...HAND_MADE_FILLED_BUTTON],
     },
   },
-  { files: ['src/**/*.tsx'], ignores: TEST_SOURCES, rules: componentSize(MAX_COMPONENT_LINES) },
-  ...Object.entries(OVERSIZED_COMPONENTS).map(([file, max]) => ({ files: [file], rules: componentSize(max) })),
+  { files: ['src/**/*.tsx'], ignores: TEST_SOURCES, rules: COMPONENT_SIZE },
   {
     // Une seule direction : les composants lisent les stores, les hooks et les utilitaires.
     files: ['src/{store,hooks,utils,api,types,theme}/**/*.{ts,tsx}'],

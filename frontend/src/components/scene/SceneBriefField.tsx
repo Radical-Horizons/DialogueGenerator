@@ -27,20 +27,13 @@ import {
   type MentionCategory,
   type SceneSheet,
 } from '../../utils/sceneSheet'
+import { suggestMentions, type MentionSuggestion } from '../../utils/briefMentions'
 import { speakerKey } from '../../utils/sceneDramatis'
-import {
-  redesignAccent,
-  redesignHairline,
-  redesignRadius,
-  redesignShadow,
-  redesignSurface,
-  redesignText,
-} from '../../theme/redesignTokens'
-import { layer } from '../../theme/layers'
+import { redesignAccent, redesignRadius, redesignText } from '../../theme/redesignTokens'
+import { BriefMentionList } from './BriefMentionList'
 import type { ScenePreviewTarget } from './SceneEntryPreview'
-import { SCENE_CATEGORY_LABELS, fieldStyle, monoLabel } from './sceneStyles'
+import { fieldStyle, monoLabel } from './sceneStyles'
 
-const SUGGESTION_LIMIT = 8
 const MIN_HEIGHT = 88
 const MAX_HEIGHT = 320
 
@@ -55,12 +48,6 @@ const textBox: CSSProperties = {
   lineHeight: '24px',
   whiteSpace: 'pre-wrap',
   overflowWrap: 'break-word',
-}
-
-interface Suggestion {
-  category: MentionCategory
-  name: string
-  entryId: string | null
 }
 
 /** Un clic pose le curseur là où il a été donné ; une sélection à copier reste en lecture (`null`). */
@@ -111,6 +98,7 @@ export function SceneBriefField({
   const pendingCaret = useRef<number | null>(null)
   const focusRead = useRef(false)
   const listId = useId()
+  const optionId = (index: number) => `${listId}-${index}`
   const hintId = useId()
 
   const brief = sheet.brief
@@ -136,30 +124,12 @@ export function SceneBriefField({
   }, [writing, brief])
 
   const query = writing && caret !== null ? findMentionQuery(brief, caret, names) : null
-  const suggestions = useMemo(() => {
-    if (!query) return []
-    const wanted = speakerKey(query.query)
-    if (!wanted) return []
-    const found: Array<Suggestion & { rank: number }> = []
-    for (const category of CATEGORIES_WITH_MODE) {
-      for (const entry of catalogs[category]) {
-        const at = speakerKey(entry.name).indexOf(wanted)
-        if (at < 0) continue
-        const pageId = entry.data?.notion_page_id
-        found.push({
-          category,
-          name: entry.name,
-          entryId: typeof pageId === 'string' ? pageId : null,
-          rank: at === 0 ? 0 : 1,
-        })
-      }
-    }
-    return found.sort((a, b) => a.rank - b.rank).slice(0, SUGGESTION_LIMIT)
-  }, [query?.query, catalogs]) // eslint-disable-line react-hooks/exhaustive-deps
+  const wanted = query?.query ?? ''
+  const suggestions = useMemo(() => suggestMentions(wanted, catalogs), [wanted, catalogs])
   const open = query !== null && query.start !== dismissedAt && suggestions.length > 0
   const activeIndex = Math.min(active, suggestions.length - 1)
 
-  const choose = (suggestion: Suggestion) => {
+  const choose = (suggestion: MentionSuggestion) => {
     if (!query || caret === null) return
     const rest = brief.slice(caret)
     const spacer = rest === '' || /^[\p{L}\p{N}]/u.test(rest) ? ' ' : ''
@@ -249,7 +219,7 @@ export function SceneBriefField({
           aria-label="Brief de la scène"
           aria-autocomplete="list"
           aria-controls={open ? listId : undefined}
-          aria-activedescendant={open ? `${listId}-${activeIndex}` : undefined}
+          aria-activedescendant={open ? optionId(activeIndex) : undefined}
           data-store-undo
           value={brief}
           placeholder="Ce qui doit se passer dans la scène. @ cite une fiche du GDD."
@@ -345,55 +315,14 @@ export function SceneBriefField({
         </span>
       ) : null}
       {open ? (
-        <ul
+        <BriefMentionList
           id={listId}
-          role="listbox"
-          aria-label="Fiches à citer"
-          style={{
-            position: 'absolute',
-            top: '100%',
-            left: 0,
-            zIndex: layer.inlinePopover,
-            width: 340,
-            maxWidth: '100%',
-            margin: 0,
-            padding: 5,
-            listStyle: 'none',
-            background: redesignSurface.node,
-            border: `1px solid ${redesignHairline.strong}`,
-            borderRadius: redesignRadius.node,
-            boxShadow: `0 18px 44px ${redesignShadow.a50}`,
-          }}
-        >
-          {suggestions.map((suggestion, index) => (
-            <li
-              key={`${suggestion.category}:${suggestion.name}`}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === activeIndex}
-              // Le champ garde le focus : sans cela le clic le ferait sortir avant le choix.
-              onMouseDown={(event) => {
-                event.preventDefault()
-                choose(suggestion)
-              }}
-              onMouseEnter={() => setActive(index)}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 9,
-                padding: '5px 9px',
-                borderRadius: redesignRadius.control,
-                background: index === activeIndex ? redesignAccent.selectedBg : 'transparent',
-                color: redesignText.body,
-                fontSize: '13px',
-                cursor: 'pointer',
-              }}
-            >
-              <span>{suggestion.name}</span>
-              <span style={monoLabel}>{SCENE_CATEGORY_LABELS[suggestion.category]}</span>
-            </li>
-          ))}
-        </ul>
+          suggestions={suggestions}
+          activeIndex={activeIndex}
+          optionId={optionId}
+          onHover={setActive}
+          onChoose={choose}
+        />
       ) : null}
     </div>
   )
