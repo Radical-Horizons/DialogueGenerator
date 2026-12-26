@@ -45,22 +45,11 @@ const componentSize = (max) => ({
 
 /** Composants encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part. */
 const OVERSIZED_COMPONENTS = {
-  'src/components/scene/shell/SceneHome.tsx': 510,
-  'src/components/context/ContextOptimizeModal.tsx': 421,
   'src/components/scene/script/ScriptView.tsx': 400,
-  'src/components/generation/TemplateCatalog.tsx': 396,
-  'src/components/fiches/FicheArticle.tsx': 396,
-  'src/components/generation/TemplateCreatorModal.tsx': 395,
-  'src/components/graph/GraphEditor.tsx': 385,
-  'src/components/scene/shell/SceneHealthPopover.tsx': 359,
   'src/components/scene/shell/SceneShell.tsx': 357,
-  'src/components/generation/VocabularyGuidesTab.tsx': 331,
-  'src/components/admin/UserManagementPanel.tsx': 330,
   'src/components/scene/InSituLineField.tsx': 327,
-  'src/components/generation/DialogueFlagsPanel.tsx': 323,
   'src/components/scene/SceneBriefField.tsx': 315,
   'src/components/scene/InSituTextField.tsx': 314,
-  'src/components/graph/useGraphToolbarMenuItems.tsx': 313,
   'src/components/scene/play/PlayRail.tsx': 308,
 }
 

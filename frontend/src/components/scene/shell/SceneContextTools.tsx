@@ -80,7 +80,6 @@ export function SceneContextTools({
         // La modale d'optimisation n'écoute pas ÉCHAP et ne piège pas TAB : le tiroir s'en charge.
         <ModalFocusTrap onClose={() => onModalChange(null)}>
           <ContextOptimizeModal
-            open
             onClose={() => onModalChange(null)}
             onApplied={() => setApplied(true)}
             source={optimize}

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import { ContextOptimizeModal, type ContextOptimizeSource } from './ContextOptimizeModal'
+import { ContextOptimizeModal } from './ContextOptimizeModal'
+import type { ContextOptimizeSource } from './optimize/useContextOptimization'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import type { OptimizeContextResponse, ContextSelection } from '../../types/api'
 
@@ -84,7 +85,7 @@ describe('ContextOptimizeModal', () => {
   it('charge la proposition et applique la sélection sur Accepter', async () => {
     const onClose = vi.fn()
     const onApplied = vi.fn()
-    render(<ContextOptimizeModal open source={source} onClose={onClose} onApplied={onApplied} />)
+    render(<ContextOptimizeModal source={source} onClose={onClose} onApplied={onApplied} />)
 
     await waitFor(() => {
       expect(screen.getByText(/Accepter/i)).toBeInTheDocument()
@@ -111,7 +112,7 @@ describe('ContextOptimizeModal', () => {
       no_op: false,
     }
     optimizeContextSelectionMock.mockImplementation(() => Promise.resolve(overBudget))
-    render(<ContextOptimizeModal open source={source} onClose={vi.fn()} onApplied={vi.fn()} />)
+    render(<ContextOptimizeModal source={source} onClose={vi.fn()} onApplied={vi.fn()} />)
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeInTheDocument()
@@ -121,7 +122,7 @@ describe('ContextOptimizeModal', () => {
   })
 
   it('ajoute une épingle depuis un sélecteur de fiches actives', async () => {
-    render(<ContextOptimizeModal open source={source} onClose={vi.fn()} onApplied={vi.fn()} />)
+    render(<ContextOptimizeModal source={source} onClose={vi.fn()} onApplied={vi.fn()} />)
 
     await waitFor(() => {
       expect(screen.getByText(/Choisir une fiche active/i)).toBeInTheDocument()
@@ -135,5 +136,19 @@ describe('ContextOptimizeModal', () => {
     await waitFor(() => {
       expect(useContextConfigStore.getState().contextOptimizationPinnedKeys).toContain('characters:A')
     })
+  })
+
+  it('changer une règle redemande la proposition ; en échec, celle d’avant ne s’accepte plus', async () => {
+    render(<ContextOptimizeModal source={source} onClose={vi.fn()} onApplied={vi.fn()} />)
+    await screen.findByRole('button', { name: 'Accepter' })
+
+    optimizeContextSelectionMock.mockRejectedValue(new Error('Serveur injoignable'))
+    fireEvent.change(screen.getByDisplayValue(/Conservatrice/), { target: { value: 'aggressive' } })
+    expect(screen.getByText('Calcul de la proposition…')).toBeInTheDocument()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Serveur injoignable')
+    expect(optimizeContextSelectionMock).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: 'Accepter' })).toBeDisabled()
+    expect(apply).not.toHaveBeenCalled()
   })
 })

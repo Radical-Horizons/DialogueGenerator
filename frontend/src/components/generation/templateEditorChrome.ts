@@ -4,7 +4,7 @@ import { generationPanelChrome, modalTypography } from '../../theme/responsiveCh
 import { redesignRadius } from '../../theme/redesignTokens'
 import { useTemplatesNarrow } from './TemplatesNarrowContext'
 
-/** Tailles et cadres de l'éditeur de template, selon la largeur de son panneau. */
+/** Tailles, cadres et champs des fenêtres d'un template (création, éditeur), selon la largeur de l'écran. */
 export function useTemplateEditorChrome() {
   const isNarrow = useTemplatesNarrow()
   const chrome = isNarrow ? generationPanelChrome.narrow : generationPanelChrome.comfortable
@@ -16,5 +16,15 @@ export function useTemplateEditorChrome() {
     backgroundColor: theme.background.secondary,
     borderRadius: `${redesignRadius.control}px`,
   }
-  return { isNarrow, chrome, type, sectionStyle, cardStyle }
+  const inputStyle: CSSProperties = {
+    width: '100%',
+    padding: chrome.selectTriggerPadding,
+    backgroundColor: theme.background.secondary,
+    border: `1px solid ${theme.input.border}`,
+    borderRadius: `${redesignRadius.control}px`,
+    color: theme.text.primary,
+    fontSize: `${chrome.buttonFontRem}rem`,
+    boxSizing: 'border-box',
+  }
+  return { isNarrow, chrome, type, sectionStyle, cardStyle, inputStyle }
 }

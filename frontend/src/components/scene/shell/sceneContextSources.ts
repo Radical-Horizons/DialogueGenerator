@@ -18,7 +18,7 @@ import { listFiches, sceneDroppedFiches } from '../../../utils/sceneFicheChoices
 import { chosenInSelection } from '../../../utils/sceneSearch'
 import type { ContextSelection, EntityTypeStr, SuggestionEntityType, SuggestionItem } from '../../../types/api'
 import type { ContextSuggestionsSource } from '../../context/ContextSuggestionsPanel'
-import type { ContextOptimizeSource } from '../../context/ContextOptimizeModal'
+import type { ContextOptimizeSource } from '../../context/optimize/useContextOptimization'
 import { buildSceneOptimizeRequest, sceneContextCap, type SceneGenerationWithVoice } from './sceneOptimizeRequest'
 
 const CATEGORY_OF: Record<SuggestionEntityType, MentionCategory> = {
