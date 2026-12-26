@@ -1,9 +1,9 @@
-"""Comparaison de noms : une seule définition de « c'est le même nom » pour tout le backend."""
+"""Comparaison de noms : une seule définition de « c'est le même nom » (miroir : ``utils/textFolding.ts``)."""
 from __future__ import annotations
 
 import unicodedata
 
-_QUOTES = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"'})
+_QUOTES = str.maketrans({"’": "'", "‘": "'", "\u02bc": "'", "`": "'", "“": '"', "”": '"'})
 
 
 def strip_accents(text: str) -> str:

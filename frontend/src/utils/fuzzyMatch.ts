@@ -1,14 +1,7 @@
 /**
  * Score de proximité fuzzy pour autocomplétion (insensible casse/accents).
  */
-
-export function normalizeForSearch(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim()
-}
+import { comparableText } from './textFolding'
 
 /** Classe les options par pertinence par rapport à la requête. */
 export function rankFuzzyOptions<T extends { id: string; label: string }>(
@@ -16,7 +9,7 @@ export function rankFuzzyOptions<T extends { id: string; label: string }>(
   query: string,
   limit = 8,
 ): Array<T & { score: number }> {
-  const normalizedQuery = normalizeForSearch(query)
+  const normalizedQuery = comparableText(query)
   if (!normalizedQuery) {
     return options.slice(0, limit).map((option) => ({ ...option, score: 1 }))
   }
@@ -24,8 +17,8 @@ export function rankFuzzyOptions<T extends { id: string; label: string }>(
   const tokens = normalizedQuery.split(/\s+/).filter(Boolean)
   const scored = options
     .map((option) => {
-      const idNorm = normalizeForSearch(option.id)
-      const labelNorm = normalizeForSearch(option.label)
+      const idNorm = comparableText(option.id)
+      const labelNorm = comparableText(option.label)
       let score = 0
       if (idNorm === normalizedQuery || labelNorm === normalizedQuery) {
         score += 100

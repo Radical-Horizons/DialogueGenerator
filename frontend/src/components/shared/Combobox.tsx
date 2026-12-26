@@ -21,7 +21,7 @@ import { theme } from '../../theme'
 import { redesignDisclosureArrow, redesignShadow } from '../../theme/redesignTokens'
 import { useCoarsePointerMatch } from '../../hooks/useGraphContextMenuLongPress'
 import { scrollBehavior } from '../../utils/appearance'
-import { normalizeForSearch } from '../../utils/fuzzyMatch'
+import { comparableText } from '../../utils/textFolding'
 import type { ComboboxOption } from '../../types/combobox'
 
 export interface ComboboxProps {
@@ -43,10 +43,10 @@ const stopEvent = (event: SyntheticEvent) => event.stopPropagation()
 
 /** Options qui contiennent tous les mots cherchés ; celles dont le libellé les contient tous d'abord. */
 function searchOptions(options: ComboboxOption[], term: string): ComboboxOption[] {
-  const words = normalizeForSearch(term).split(/\s+/).filter(Boolean)
+  const words = comparableText(term).split(/\s+/).filter(Boolean)
   if (words.length === 0) return options
   const has = (text: string) => {
-    const normalized = normalizeForSearch(text)
+    const normalized = comparableText(text)
     return words.every((word) => normalized.includes(word))
   }
   const byLabel = options.filter((option) => has(option.label))

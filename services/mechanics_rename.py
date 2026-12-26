@@ -18,7 +18,6 @@ from __future__ import annotations
 import logging
 import math
 import re
-import unicodedata
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,6 +28,7 @@ from services.document_persistence_service import (
     DialogueNotFoundError,
     DialogueRevisionConflictError,
 )
+from services.text_folding import comparable_name
 from services.trait_gender_aliases import gender_aliases
 
 MechanicKind = Literal["trait", "skill", "flag"]
@@ -52,9 +52,7 @@ def fold(text: str) -> str:
     Returns:
         La valeur repliée.
     """
-    decomposed = unicodedata.normalize("NFD", text)
-    without_marks = "".join(char for char in decomposed if not unicodedata.combining(char))
-    return _WHITESPACE.sub("", without_marks.lower())
+    return _WHITESPACE.sub("", comparable_name(text))
 
 
 @dataclass(frozen=True)

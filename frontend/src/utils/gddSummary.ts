@@ -3,6 +3,8 @@
  * Conforme à la structure Notion/GDD : Nom, Résumé, sections, Introduction, values, _general.
  * Gère les blocs Notion (rich_text) quand les fiches ne sont pas normalisées en chaîne.
  */
+
+import { stripAccents } from './textFolding'
 const SUMMARY_KEYS = ['Résumé', 'Introduction', 'résumé', 'introduction'] as const
 const VALUES_SUMMARY_KEYS = [
   'Résumé',
@@ -29,9 +31,7 @@ const NORMALIZED_SUMMARY_SECTION_KEYS = [
 
 /** Minuscules, sans accents ni séparateurs — pour comparer un slug à un libellé. */
 function normalizeSectionKey(key: string): string {
-  return key
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+  return stripAccents(key)
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
 }

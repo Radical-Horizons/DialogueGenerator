@@ -2,6 +2,7 @@
  * Logique pure de l'écran « Fiches du GDD » (board `Fiches`) : filtre, groupes, libellés.
  */
 import type { GddFicheCategory, GddFicheSummary } from '../../types/gddFiches'
+import { comparableText } from '../../utils/textFolding'
 
 export const FICHES_PATH = '/fiches'
 export const DEFAULT_FICHES_CATEGORY = 'personnages'
@@ -34,24 +35,15 @@ export function fichesHref(category: string, ficheId?: string | null): string {
   return `${FICHES_PATH}?${params.toString()}`
 }
 
-/** Comparaison sans accents ni casse, apostrophes unifiées. */
-export function normalizeSearch(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[’‘]/g, "'")
-}
-
 /** Id de page Notion comparable : sans tirets, en minuscules. */
 export function normalizeNotionId(id: string): string {
   return id.replace(/-/g, '').toLowerCase()
 }
 
 export function ficheMatches(fiche: GddFicheSummary, query: string): boolean {
-  const q = normalizeSearch(query.trim())
+  const q = comparableText(query)
   if (!q) return true
-  return normalizeSearch([fiche.name, fiche.epithet, fiche.occupation, fiche.type].join(' ')).includes(q)
+  return comparableText([fiche.name, fiche.epithet, fiche.occupation, fiche.type].join(' ')).includes(q)
 }
 
 function byName(a: GddFicheSummary, b: GddFicheSummary): number {
@@ -108,7 +100,7 @@ export function notionStateLabel(state: string): string {
 export type NotionStateTone = 'ok' | 'pending' | 'neutral'
 
 export function notionStateTone(state: string): NotionStateTone {
-  const n = normalizeSearch(state)
+  const n = comparableText(state)
   if (n.includes('implemente')) return 'ok'
   if (n.includes('brouillon') || n.includes('gerer') || n.includes('revoir')) return 'pending'
   return 'neutral'

@@ -3,6 +3,7 @@
  * Les dates se lisent à l'heure de Paris, celle du serveur pour la sauvegarde de 4 h.
  */
 import type { ArchivedScene, SceneArchive, SceneBackupRemote, SceneBackups, SceneRecovery } from '../../api/sceneBackups'
+import { comparableText } from '../../utils/textFolding'
 
 export type BackupTone = 'ok' | 'accent' | 'pending' | 'error' | 'muted'
 
@@ -165,15 +166,8 @@ export function archivedSceneState(
     : { label: 'ABSENTE DU SERVEUR', tone: 'pending' }
 }
 
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[’‘]/g, "'")
-    .toLowerCase()
-
 /** Recherche dans les titres, sans casse ni accents. */
 export function filterArchivedScenes(scenes: ArchivedScene[], query: string): ArchivedScene[] {
-  const wanted = fold(query.trim())
-  return wanted ? scenes.filter((scene) => fold(scene.title).includes(wanted)) : scenes
+  const wanted = comparableText(query)
+  return wanted ? scenes.filter((scene) => comparableText(scene.title).includes(wanted)) : scenes
 }
