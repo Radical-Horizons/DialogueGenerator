@@ -101,6 +101,7 @@ function jobStoreState(): Record<string, unknown> {
     choiceKeys: {},
     contexts: {},
     startPolling,
+    resumeKeptLot: vi.fn(),
     cancelActiveJob: vi.fn(),
     clearPendingApply: vi.fn(),
     dismissReport: vi.fn(),

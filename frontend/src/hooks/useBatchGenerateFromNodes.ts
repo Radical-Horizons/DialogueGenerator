@@ -102,6 +102,7 @@ export function useBatchGenerateFromNodes(
   const jobStatus = useBatchNodeGenerationJobStore((s) => s.status)
   const pendingApplyReport = useBatchNodeGenerationJobStore((s) => s.pendingApplyReport)
   const startPolling = useBatchNodeGenerationJobStore((s) => s.startPolling)
+  const resumeKeptLot = useBatchNodeGenerationJobStore((s) => s.resumeKeptLot)
   const cancelActiveJob = useBatchNodeGenerationJobStore((s) => s.cancelActiveJob)
   const clearPendingApply = useBatchNodeGenerationJobStore((s) => s.clearPendingApply)
   const dismissJobReport = useBatchNodeGenerationJobStore((s) => s.dismissReport)
@@ -120,6 +121,15 @@ export function useBatchGenerateFromNodes(
     }
   }, [jobIsPolling, jobCurrent, jobTotal, jobDetail])
 
+  useEffect(() => resumeKeptLot(), [resumeKeptLot])
+
+  /** Interrompu après un rechargement, ou fenêtre fermée : « Reprendre » doit rester à portée. */
+  useEffect(() => {
+    const { dialogue } = useBatchNodeGenerationJobStore.getState()
+    if (jobStatus !== 'interrupted' || !jobReport || !dialogue) return
+    if (isDialogueOpen(dialogue, useGraphStore.getState())) setShowModal(true)
+  }, [jobStatus, jobReport, openId])
+
   /** Le rapport d'un job attend que son dialogue soit rouvert : les ids se répètent ailleurs. */
   useEffect(() => {
     if (!pendingApplyReport || isGraphLoading) return
@@ -131,11 +141,12 @@ export function useBatchGenerateFromNodes(
       (item) => item.status === 'ok' && item.nodes?.length
     )
     if (target && hasNodes && !isDialogueOpen(target, useGraphStore.getState())) {
-      if (heldNoticeRef.current !== pendingApplyReport) {
+      // Page rechargée : la scène n'est pas encore ouverte.
+      if (openId && heldNoticeRef.current !== pendingApplyReport) {
         heldNoticeRef.current = pendingApplyReport
         setProgress(null)
         toast(
-          `Lot terminé pour « ${target.label} » : rouvrez ce dialogue, sans recharger la page, pour y ajouter les nœuds.`,
+          `Lot terminé pour « ${target.label} » : rouvrez ce dialogue pour y ajouter les nœuds.`,
           'warning',
           8000
         )

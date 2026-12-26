@@ -99,6 +99,7 @@ describe('useBatchGenerateFromNodes, dialogue changé pendant le lot', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    sessionStorage.clear()
     useGraphStore.getState().resetGraph()
     useBatchNodeGenerationJobStore.setState({
       jobId: null,
@@ -213,6 +214,86 @@ describe('useBatchGenerateFromNodes, dialogue changé pendant le lot', () => {
 
     await waitFor(() => expect(nodeIds()).toContain('enfant-de-a'))
     expect(nodeIds().filter((id) => id === 'enfant-de-a')).toHaveLength(1)
+  })
+
+  describe('page rechargée', () => {
+    /** La page neuve : même onglet (`sessionStorage`), stores vides, aucune scène ouverte. */
+    const reloadPage = () => {
+      useBatchNodeGenerationJobStore.setState({
+        jobId: null,
+        dialogue: null,
+        status: null,
+        isPolling: false,
+        report: null,
+        pendingApplyReport: null,
+        choiceKeys: {},
+        contexts: {},
+      })
+      useGraphStore.getState().resetGraph()
+    }
+
+    it('lot en cours : son suivi reprend, ses répliques se posent une fois la scène rouverte', async () => {
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockReturnValueOnce(new Promise(() => {}))
+      const before = renderHook(() => useBatchGenerateFromNodes(toast))
+      await act(async () => {
+        await before.result.current.startBatchGenerate(IDS)
+      })
+      before.unmount()
+      act(reloadPage)
+
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue(completedStatus())
+      renderHook(() => useBatchGenerateFromNodes(toast))
+      await waitFor(() => expect(useBatchNodeGenerationJobStore.getState().pendingApplyReport).not.toBeNull())
+      expect(messages()).not.toContain('rouvrez')
+
+      await act(async () => openDialogue('dialogue-a', IDS))
+      await waitFor(() => expect(nodeIds()).toContain('enfant-de-a'))
+      expect(batchApi.startBatchGenerateFromNodesJob).toHaveBeenCalledTimes(1)
+
+      act(reloadPage)
+      await act(async () => openDialogue('dialogue-a', IDS))
+      renderHook(() => useBatchGenerateFromNodes(toast))
+      expect(useBatchNodeGenerationJobStore.getState().jobId).toBeNull()
+    })
+
+    it('rapport arrivé hors de sa scène : gardé, sans redemander un lot que le serveur a pu oublier', async () => {
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue(completedStatus())
+      const before = renderHook(() => useBatchGenerateFromNodes(toast))
+      await act(async () => {
+        await before.result.current.startBatchGenerate(IDS)
+        openDialogue('dialogue-b', IDS)
+      })
+      await waitFor(() => expect(useBatchNodeGenerationJobStore.getState().pendingApplyReport).not.toBeNull())
+      before.unmount()
+      act(reloadPage)
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockRejectedValue({ response: { status: 404 } })
+
+      renderHook(() => useBatchGenerateFromNodes(toast))
+      await act(async () => openDialogue('dialogue-a', IDS))
+      await waitFor(() => expect(nodeIds()).toContain('enfant-de-a'))
+    })
+
+    it('lot interrompu par le serveur : « Reprendre » revient à l’écran, « Fermer » l’abandonne', async () => {
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue({ ...completedStatus(), status: 'interrupted' })
+      const before = renderHook(() => useBatchGenerateFromNodes(toast))
+      await act(async () => {
+        await before.result.current.startBatchGenerate(IDS)
+      })
+      before.unmount()
+      act(reloadPage)
+
+      const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+      await waitFor(() => expect(useBatchNodeGenerationJobStore.getState().status).toBe('interrupted'))
+      expect(result.current.showModal).toBe(false)
+      await act(async () => openDialogue('dialogue-a', IDS))
+      expect(result.current.showModal).toBe(true)
+      expect(result.current.report?.ok_count).toBe(1)
+
+      act(() => result.current.dismissReport())
+      act(reloadPage)
+      renderHook(() => useBatchGenerateFromNodes(toast))
+      expect(useBatchNodeGenerationJobStore.getState().jobId).toBeNull()
+    })
   })
 
   it('un lot en attente n’est pas effacé par le lancement d’un autre', async () => {
