@@ -95,7 +95,7 @@ async def sync_vocabulary(
     response_model=VocabularyStatsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_vocabulary_stats(
+def get_vocabulary_stats(
     vocabulary_service: Annotated[VocabularyService, Depends(get_vocabulary_service)] = None,
     request_id: Annotated[str, Depends(get_request_id)] = None
 ) -> VocabularyStatsResponse:

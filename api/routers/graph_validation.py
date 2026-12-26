@@ -48,7 +48,7 @@ router = APIRouter()
     response_model=ValidateGraphResponse,
     status_code=status.HTTP_200_OK,
 )
-async def validate_graph(
+def validate_graph(
     request_data: ValidateGraphRequest,
     flag_ref_service: Annotated[
         DialogueFlagReferenceValidationService,
@@ -110,7 +110,7 @@ async def validate_graph(
     response_model=ValidateSchemaResponse,
     status_code=status.HTTP_200_OK,
 )
-async def validate_schema(
+def validate_schema(
     request_data: ValidateSchemaRequest,
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> ValidateSchemaResponse:

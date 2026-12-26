@@ -62,7 +62,7 @@ def _permissions_to_response(
     "/{document_id}/permissions",
     response_model=DialoguePermissionsResponse,
 )
-async def get_dialogue_permissions(
+def get_dialogue_permissions(
     document_id: str,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     sharing_service: Annotated[
@@ -97,7 +97,7 @@ async def get_dialogue_permissions(
     "/{document_id}/shares",
     response_model=list[DialogueShareResponse],
 )
-async def list_dialogue_shares(
+def list_dialogue_shares(
     document_id: str,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     sharing_service: Annotated[
@@ -133,7 +133,7 @@ async def list_dialogue_shares(
     response_model=DialogueShareResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_dialogue_share(
+def create_dialogue_share(
     document_id: str,
     body: DialogueShareCreateRequest,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
@@ -184,7 +184,7 @@ async def create_dialogue_share(
     "/{document_id}/shares/{user_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_dialogue_share(
+def delete_dialogue_share(
     document_id: str,
     user_id: str,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],

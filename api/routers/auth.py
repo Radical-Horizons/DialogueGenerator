@@ -277,7 +277,7 @@ def login(
 
 @router.post("/guest", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def guest_login(
+def guest_login(
     request: Request,
     auth_service: Annotated[
         AuthService,
@@ -305,7 +305,7 @@ async def guest_login(
 
 @router.post("/refresh", response_model=TokenResponse, status_code=status.HTTP_200_OK)
 @apply_rate_limit
-async def refresh_token(
+def refresh_token(
     request: Request,
     response: Response,
     auth_service: Annotated[
@@ -386,7 +386,7 @@ async def refresh_token(
 
 
 @router.get("/me", response_model=UserResponse, status_code=status.HTTP_200_OK)
-async def get_current_user_info(
+def get_current_user_info(
     current_user: Annotated[dict, Depends(get_current_user)]
 ) -> UserResponse:
     """Endpoint pour obtenir les informations de l'utilisateur courant.
@@ -468,7 +468,7 @@ def change_own_password(
 
 
 @router.post("/logout-everywhere", status_code=status.HTTP_204_NO_CONTENT)
-async def logout_everywhere(
+def logout_everywhere(
     request: Request,
     response: Response,
     current_user: Annotated[dict, Depends(get_current_user)],
@@ -494,7 +494,7 @@ async def logout_everywhere(
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(
+def logout(
     response: Response,
     auth_service: Annotated[
         AuthService,

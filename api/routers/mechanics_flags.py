@@ -35,7 +35,7 @@ def get_flag_catalog_service() -> FlagCatalogService:
     response_model=FlagsCatalogResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_flags(
+def list_flags(
     q: Optional[str] = Query(None, description="Terme de recherche (id, label, description, tags)"),
     category: Optional[str] = Query(None, description="Filtrer par catégorie"),
     favorites_only: bool = Query(False, description="Ne retourner que les favoris"),

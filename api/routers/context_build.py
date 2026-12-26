@@ -160,7 +160,7 @@ def _build_lightweight_prompt_structure(
     response_model=PrecomputedEntityTokensResponse,
     status_code=status.HTTP_200_OK,
 )
-async def precomputed_entity_tokens(
+def precomputed_entity_tokens(
     request_data: PrecomputedEntityTokensRequest,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     prompt_engine: Annotated[PromptEngine, Depends(get_prompt_engine)],

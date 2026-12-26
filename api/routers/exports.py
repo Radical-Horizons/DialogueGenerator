@@ -23,7 +23,7 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
     response_model=ExportLogsResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_export_logs(
+def get_export_logs(
     export_log_service: Annotated[ExportLogService, Depends(get_export_log_service)],
     request_id: Annotated[str, Depends(get_request_id)],
     start_date: Optional[date] = Query(

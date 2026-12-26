@@ -21,7 +21,7 @@ router = APIRouter()
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_user(
+def create_user(
     user_data: UserCreate,
     admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
@@ -43,7 +43,7 @@ async def create_user(
 
 
 @router.get("/users", response_model=list[UserResponse])
-async def list_users(
+def list_users(
     _admin_user: Annotated[dict[str, object], Depends(require_admin_user)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> list[UserResponse]:
@@ -55,7 +55,7 @@ async def list_users(
 
 
 @router.patch("/users/{user_id}", response_model=UserResponse)
-async def update_user(
+def update_user(
     user_id: str,
     patch: UserUpdate,
     admin_user: Annotated[dict[str, object], Depends(require_admin_user)],

@@ -119,7 +119,7 @@ class UnityDialoguesPathResponse(BaseModel):
     response_model=LLMConfigResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_llm_config(
+def get_llm_config(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -151,7 +151,7 @@ async def get_llm_config(
     response_model=LLMConfigResponse,
     status_code=status.HTTP_200_OK
 )
-async def update_llm_config(
+def update_llm_config(
     config_data: dict,
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -196,7 +196,7 @@ async def update_llm_config(
     response_model=LLMModelsListResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_llm_models(
+def list_llm_models(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -282,7 +282,7 @@ def _model_to_response(model: Dict[str, Any]) -> LLMModelResponse:
     response_model=LLMModelResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_llm_model(
+def create_llm_model(
     body: LLMModelUpsertRequest,
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -371,7 +371,7 @@ async def create_llm_model(
     response_model=LLMModelResponse,
     status_code=status.HTTP_200_OK,
 )
-async def patch_llm_model(
+def patch_llm_model(
     api_identifier: str,
     body: LLMModelPatchRequest,
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
@@ -447,7 +447,7 @@ async def patch_llm_model(
     "/llm/models/{api_identifier:path}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_llm_model(
+def delete_llm_model(
     api_identifier: str,
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -497,7 +497,7 @@ async def delete_llm_model(
     "/context-fields/invalidate-cache",
     status_code=status.HTTP_200_OK
 )
-async def invalidate_context_fields_cache(
+def invalidate_context_fields_cache(
     request: Request,
     request_id: Annotated[str, Depends(get_request_id)],
     element_type: Optional[str] = None
@@ -532,7 +532,7 @@ async def invalidate_context_fields_cache(
     response_model=DefaultFieldConfigResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_default_field_config(
+def get_default_field_config(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -617,7 +617,7 @@ async def get_default_field_config(
     response_model=UnityDialoguesPathResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_unity_dialogues_path(
+def get_unity_dialogues_path(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -651,7 +651,7 @@ async def get_unity_dialogues_path(
     response_model=UnityDialoguesPathResponse,
     status_code=status.HTTP_200_OK
 )
-async def set_unity_dialogues_path(
+def set_unity_dialogues_path(
     request_data: UnityDialoguesPathRequest,
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -701,7 +701,7 @@ async def set_unity_dialogues_path(
     response_model=ContextFieldsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_context_fields(
+def get_context_fields(
     element_type: str,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -892,7 +892,7 @@ async def get_context_fields(
     response_model=ContextFieldSuggestionsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_field_suggestions(
+def get_field_suggestions(
     request_data: ContextFieldSuggestionsRequest,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -1011,7 +1011,7 @@ async def preview_context(
     "/default-system-prompt",
     status_code=status.HTTP_200_OK
 )
-async def get_default_system_prompt(
+def get_default_system_prompt(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -1043,7 +1043,7 @@ async def get_default_system_prompt(
     response_model=TemplateFilePathsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_template_file_paths(
+def get_template_file_paths(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]

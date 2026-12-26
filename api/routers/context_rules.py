@@ -24,7 +24,7 @@ router = APIRouter(dependencies=[Depends(get_current_user)])
     response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_context_rule(
+def create_context_rule(
     request_data: CreateRuleRequest,
     request: Request,
     rule_service: Annotated[ContextRuleService, Depends(get_context_rule_service)],
@@ -58,7 +58,7 @@ async def create_context_rule(
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,
 )
-async def update_context_rule(
+def update_context_rule(
     rule_id: str,
     request_data: UpdateRuleRequest,
     request: Request,
@@ -94,7 +94,7 @@ async def update_context_rule(
     "/rules/{rule_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_context_rule(
+def delete_context_rule(
     rule_id: str,
     request: Request,
     rule_service: Annotated[ContextRuleService, Depends(get_context_rule_service)],
@@ -126,7 +126,7 @@ async def delete_context_rule(
     response_model_by_alias=True,
     status_code=status.HTTP_200_OK,
 )
-async def get_context_rules_by_dialogue_type(
+def get_context_rules_by_dialogue_type(
     dialogue_type: str,
     request: Request,
     rule_service: Annotated[ContextRuleService, Depends(get_context_rule_service)],

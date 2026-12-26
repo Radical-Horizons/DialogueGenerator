@@ -33,11 +33,11 @@ class ContextFieldCache:
         """
         cache_key = element_type.lower()
         
-        if cache_key not in self.cache:
+        # Lu par plusieurs requêtes à la fois : une seule lecture du dictionnaire.
+        cached_data = self.cache.get(cache_key)
+        if cached_data is None:
             return None
-        
-        cached_data = self.cache[cache_key]
-        
+
         if cached_data.get("schema_version") != _CACHE_SCHEMA_VERSION:
             logger.debug(
                 "Cache champs contexte obsolète (schema %s → %s) pour '%s'",
@@ -45,7 +45,7 @@ class ContextFieldCache:
                 _CACHE_SCHEMA_VERSION,
                 element_type,
             )
-            del self.cache[cache_key]
+            self.cache.pop(cache_key, None)
             return None
         
         # Vérifier l'expiration
@@ -55,17 +55,17 @@ class ContextFieldCache:
                 last_scan_dt = datetime.fromisoformat(last_scan)
                 if datetime.now() - last_scan_dt > self.cache_ttl:
                     logger.debug(f"Cache expiré pour '{element_type}'")
-                    del self.cache[cache_key]
+                    self.cache.pop(cache_key, None)
                     return None
             except (ValueError, TypeError):
                 logger.warning(f"Format de date invalide dans le cache pour '{element_type}'")
-                del self.cache[cache_key]
+                self.cache.pop(cache_key, None)
                 return None
         
         # Vérifier le hash des données si fourni
         if gdd_data_hash and cached_data.get("gdd_hash") != gdd_data_hash:
             logger.debug(f"Hash GDD différent pour '{element_type}', cache invalidé")
-            del self.cache[cache_key]
+            self.cache.pop(cache_key, None)
             return None
         
         logger.debug(f"Cache hit pour '{element_type}'")
@@ -98,8 +98,7 @@ class ContextFieldCache:
         """
         if element_type:
             cache_key = element_type.lower()
-            if cache_key in self.cache:
-                del self.cache[cache_key]
+            if self.cache.pop(cache_key, None) is not None:
                 logger.debug(f"Cache invalidé pour '{element_type}'")
         else:
             self.cache.clear()

@@ -92,7 +92,7 @@ def _filter_suggestions_by_types(
     response_model=SuggestionsResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_context_suggestions(
+def get_context_suggestions(
     request_data: SuggestionsRequest,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],

@@ -56,7 +56,7 @@ def _validate_document_ids(document_ids: list[str]) -> list[str]:
 
 
 @router.get("", response_model=list[CollectionResponse])
-async def list_collections(
+def list_collections(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     collection_service: Annotated[
         CollectionService, Depends(get_collection_service)
@@ -67,7 +67,7 @@ async def list_collections(
 
 
 @router.post("", response_model=CollectionResponse, status_code=status.HTTP_201_CREATED)
-async def create_collection(
+def create_collection(
     body: CollectionCreateRequest,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     collection_service: Annotated[
@@ -86,7 +86,7 @@ async def create_collection(
 
 
 @router.put("/{collection_id}", response_model=CollectionResponse)
-async def update_collection(
+def update_collection(
     collection_id: str,
     body: CollectionUpdateRequest,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
@@ -120,7 +120,7 @@ async def update_collection(
 
 
 @router.delete("/{collection_id}", response_model=CollectionDeleteResponse)
-async def delete_collection(
+def delete_collection(
     collection_id: str,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     collection_service: Annotated[
@@ -145,7 +145,7 @@ async def delete_collection(
 
 
 @router.post("/{collection_id}/dialogues", response_model=CollectionResponse)
-async def add_dialogues_to_collection(
+def add_dialogues_to_collection(
     collection_id: str,
     body: CollectionDialoguesRequest,
     current_user: Annotated[dict[str, object], Depends(get_current_user)],

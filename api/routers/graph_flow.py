@@ -29,7 +29,7 @@ router = APIRouter()
     response_model=SimulateFlowResponse,
     status_code=status.HTTP_200_OK,
 )
-async def simulate_flow(
+def simulate_flow(
     request_data: SimulateFlowRequest,
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> SimulateFlowResponse:
@@ -72,7 +72,7 @@ async def simulate_flow(
     response_model=CalculateLayoutResponse,
     status_code=status.HTTP_200_OK,
 )
-async def calculate_layout(
+def calculate_layout(
     request_data: CalculateLayoutRequest,
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> CalculateLayoutResponse:

@@ -153,7 +153,7 @@ def _require_dialogue_access(
     response_model=DialogueMetadataResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_dialogue_metadata(
+def get_dialogue_metadata(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -589,7 +589,7 @@ async def generate_unity_dialogue(
     response_model=BatchExportResponse,
     status_code=status.HTTP_200_OK,
 )
-async def batch_export_unity_dialogues(
+def batch_export_unity_dialogues(
     request_data: BatchExportRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     export_log_service: Annotated[ExportLogService, Depends(get_export_log_service)],
@@ -724,7 +724,7 @@ def _can_access_document(
     response_model=BatchValidateResponse,
     status_code=status.HTTP_200_OK,
 )
-async def batch_validate_dialogues(
+def batch_validate_dialogues(
     request_data: BatchValidateRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -949,7 +949,7 @@ async def cancel_batch_validate_job(
 
 
 @router.get("/{document_id}/preview-export", response_model=ExportPreviewResponse)
-async def preview_unity_dialogue_export(
+def preview_unity_dialogue_export(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -1003,7 +1003,7 @@ async def preview_unity_dialogue_export(
 
 
 @router.get("/{document_id}/download")
-async def download_unity_dialogue(
+def download_unity_dialogue(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -1048,7 +1048,7 @@ async def download_unity_dialogue(
 
 
 @router.post("/batch-preview-export", response_model=BatchExportPreviewResponse)
-async def batch_preview_unity_dialogue_export(
+def batch_preview_unity_dialogue_export(
     request_data: BatchExportPreviewRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -1107,7 +1107,7 @@ async def batch_preview_unity_dialogue_export(
 
 
 @router.post("/batch-download")
-async def batch_download_unity_dialogues(
+def batch_download_unity_dialogues(
     request_data: BatchDownloadRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -1155,7 +1155,7 @@ async def batch_download_unity_dialogues(
     response_model=ValidateSchemaResponse,
     status_code=status.HTTP_200_OK,
 )
-async def validate_document_schema(
+def validate_document_schema(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[

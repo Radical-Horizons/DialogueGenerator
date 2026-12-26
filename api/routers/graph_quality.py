@@ -202,7 +202,7 @@ router = APIRouter()
     response_model=DetectAiSlopResponse,
     status_code=status.HTTP_200_OK,
 )
-async def detect_ai_slop(
+def detect_ai_slop(
     request_data: DetectAiSlopRequest,
     request_id: Annotated[str, Depends(get_request_id)] = None,
 ) -> DetectAiSlopResponse:
@@ -231,7 +231,7 @@ async def detect_ai_slop(
     response_model=DetectContextDroppingResponse,
     status_code=status.HTTP_200_OK,
 )
-async def detect_context_dropping(
+def detect_context_dropping(
     request_data: DetectContextDroppingRequest,
     cd_rules_service: Annotated[ContextDroppingRulesService, Depends(get_cd_rules_service)],
     request_id: Annotated[str, Depends(get_request_id)] = None,
