@@ -48,6 +48,7 @@ paths:
   - Toute mutation de store qui doit pousser un snapshot undo + mettre à jour nodes/edges + synchroniser document/layout + marquer dirty doit utiliser `runGraphTransaction` (`frontend/src/store/utils/runGraphTransaction.ts`).
   - Le helper accepte des options (`skipUndo`, `skipSyncDoc`, `skipMarkDirty`) pour les cas spéciaux (ex: undo/redo lui-même).
   - `edgeSlice` (`connectNodes`, `disconnectNodes`) et `nodeSlice` (`addNode`, `deleteNode`) l'utilisent déjà. `layoutSlice` conserve sa logique custom de sync.
+  - `edgeSlice` refuse ou écrit ; ce que devient le graphe quand un lien est posé, remplacé ou retiré (réponse, suite, issue de test, dont la barre et les fils se recalent) se calcule dans `utils/graphLinks.ts`, sans toucher au store.
   - `nodeSlice` ne fait que réunir quatre slices : `nodeLifecycleSlice` (créer, copier, supprimer), `nodeContentSlice` (champs d'un nœud, option affichée, tag), `nodeChoicesSlice` (réponses), `nodeMechanicsSlice`. Une action y lit le store, refuse ou écrit ; ce que devient le graphe se calcule dans `utils/` sans toucher au store (`graphNodeUpdate`, `graphChoiceList`, `graphTextPatches`, `graphMechanicPatches`, `graphNodeDeletion`, `reprojectDocument`).
   - Toute saisie passe par `commitFieldEdit`, ou par `writeInFieldBurst` si elle vit hors du graphe (brief et lieu de la fiche) : `store/utils/fieldEditBurst.ts`, seul détenteur de la rafale en cours ; une action qui forme sa propre étape d'undo appelle `endFieldEditBurst()` avant sa transaction.
 
