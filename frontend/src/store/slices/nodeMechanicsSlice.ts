@@ -28,7 +28,7 @@ export const createNodeMechanicsSlice: StateCreator<GraphState, [], [], NodeMech
     const next = normalizeMechanicValue(field, value)
     if (sameValue(choices[index][field], next)) return false
     let patch: Partial<GraphState> | null
-    if (field !== 'test' && state.document != null) {
+    if (field !== 'test') {
       patch = patchChoiceMechanicOnly(nodeId, index, field, next, state)
     } else {
       // Test posé ou retiré : barre, issues et liens suivent, par reprojection.

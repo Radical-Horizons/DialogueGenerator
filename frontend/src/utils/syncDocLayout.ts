@@ -78,7 +78,7 @@ export function isTestBarId(id: string): boolean {
 export function syncDocAndLayout(
   nodes: Node[],
   edges: Edge[],
-  currentLayout: Record<string, unknown>,
+  currentLayout: Record<string, unknown> | null,
   currentDocument?: Record<string, unknown> | null
 ): { document: Record<string, unknown>; layout: Record<string, unknown> } {
   const projected = graphToDocument(nodes, edges) as unknown as Record<string, unknown>

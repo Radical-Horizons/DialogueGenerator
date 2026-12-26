@@ -130,7 +130,7 @@ describe('graphStore — déplacer un nœud de test', () => {
     expect(positionOf(TEST_A).y).toBe(positionOf(TEST_B).y)
   })
 
-  it('sans document, un second test ne chevauche pas la première barre', () => {
+  it('réplique ajoutée à la main : un second test ne chevauche pas la première barre', () => {
     useGraphStore.getState().addNode({
       id: 'P',
       type: 'dialogueNode',

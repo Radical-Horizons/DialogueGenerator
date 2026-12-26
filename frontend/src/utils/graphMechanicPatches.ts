@@ -138,14 +138,12 @@ export function patchNodeMechanicOnly(
     else next[field] = value
     return next as T
   }
-  const doc = state.document as Record<string, unknown> | null
+  const doc = state.document as Record<string, unknown>
   return {
-    ...(doc != null && {
-      document: {
-        ...doc,
-        nodes: (doc.nodes as Record<string, unknown>[]).map((n) => (n.id === nodeId ? write(n) : n)),
-      },
-    }),
+    document: {
+      ...doc,
+      nodes: (doc.nodes as Record<string, unknown>[]).map((n) => (n.id === nodeId ? write(n) : n)),
+    },
     nodes: state.nodes.map((n) => (n.id === nodeId ? { ...n, data: write(n.data ?? {}) } : n)),
   }
 }

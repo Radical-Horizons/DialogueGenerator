@@ -10,6 +10,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
@@ -82,7 +83,7 @@ const renderStoreCard = (hidden = false, selected = true) =>
   )
 
 const setData = (data: Record<string, unknown>) =>
-  useGraphStore.setState({
+  openScene({
     nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }],
     selectedNodeId: 'START',
     selectedNodeIds: ['START'],

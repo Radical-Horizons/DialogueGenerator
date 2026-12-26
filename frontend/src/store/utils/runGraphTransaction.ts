@@ -4,7 +4,7 @@
  * Encapsule le pattern récurrent :
  *   1. _pushUndoSnapshot()
  *   2. mutation → nouveau state partiel { nodes, edges, ... }
- *   3. syncDocAndLayout() si le store utilise un document SoT
+ *   3. syncDocAndLayout(), sauf si la mutation a déjà édité le document (`skipSyncDoc`)
  *   4. markDirty()
  *
  * Usage dans un slice :
@@ -45,17 +45,12 @@ export function runGraphTransaction(
   const nodes = (patch.nodes ?? state.nodes) as Node[]
   const edges = (patch.edges ?? state.edges) as Edge[]
 
-  if (!options?.skipSyncDoc && state.document != null && state.layout != null) {
-    const { document, layout } = syncDocAndLayout(
-      nodes,
-      edges,
-      state.layout as Record<string, unknown>,
-      state.document as Record<string, unknown>,
-    )
-    set({ ...patch, nodes, edges, document, layout })
-  } else {
-    set({ ...patch, nodes, edges })
-  }
+  set({
+    ...patch,
+    nodes,
+    edges,
+    ...(options?.skipSyncDoc ? {} : syncDocAndLayout(nodes, edges, state.layout, state.document)),
+  })
 
   if (!options?.skipMarkDirty) {
     get().markDirty()

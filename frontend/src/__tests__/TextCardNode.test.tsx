@@ -10,6 +10,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore, variantKey } from '../store/writeSlotStore'
@@ -131,7 +132,7 @@ const COMPACT_HANDLES = [...OUTCOME_HANDLES, 'choice:c0', 'choice:__idx_1']
 describe('TextCardNode (stories 20.2, 20.7)', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: baseData }],
       canEditDocument: true,
     })
@@ -413,7 +414,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
   it('réplique vide et réponse vide sont signalées ; vide et écrivable, la réplique invite à écrire', () => {
     const data = { ...baseData, line: '', choices: [{ text: '' }] }
     // Le champ lit la réplique dans le store, la carte dans ses données : les deux à jour.
-    useGraphStore.setState({ nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }] })
+    openScene({ nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }] })
     renderCard(false, data)
     expect(screen.queryByTestId('text-card-empty-line')).not.toBeInTheDocument()
     expect(readBox()).toHaveTextContent('Écrire la réplique…')
@@ -454,7 +455,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       const acceptNode = vi.fn().mockResolvedValue(undefined)
       const rejectNode = vi.fn().mockResolvedValue(undefined)
       // Rejeter lit le statut dans le store : une réplique validée n'est jamais retirée.
-      useGraphStore.setState({
+      openScene({
         acceptNode,
         rejectNode,
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }],
@@ -492,7 +493,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       const regenerate = vi.fn().mockResolvedValue(true)
       const original = useWriteSlotStore.getState().regenerate
       useWriteSlotStore.setState({ regenerate })
-      useGraphStore.setState({
+      openScene({
         documentId: 'forge',
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }],
       })
@@ -531,7 +532,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
 
       beforeEach(() => {
         useWriteSlotStore.getState().reset()
-        useGraphStore.setState({
+        openScene({
           documentId: 'forge',
           nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }],
         })
@@ -640,7 +641,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     const title = () => screen.getByTestId('dialogue-title-read')
     const input = () => card().querySelector('input') as HTMLInputElement
     const renderWith = (data: Record<string, unknown>, selected = false) => {
-      useGraphStore.setState({ nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }] })
+      openScene({ nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }] })
       return renderCard(selected, data, selectOnClick)
     }
 
@@ -921,7 +922,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
 
       it('carte à valider retouchée : reste à valider, pied revenu sous le champ, en flux', () => {
         const pending = { ...baseData, status: 'pending' }
-        useGraphStore.setState({
+        openScene({
           nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }],
         })
         renderCard(true, pending, selectOnClick)
@@ -1089,7 +1090,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     })
 
     it('2a : sur une réplique « SUITE → », la première réponse prend la suite écrite', () => {
-      useGraphStore.setState({
+      openScene({
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [], nextNode: 'n2' } }],
       })
       renderStoreCard()
@@ -1100,7 +1101,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     })
 
     it('« SUITE → » : bouton de la chaîne qui relie la suite par son nom', () => {
-      useGraphStore.setState({
+      openScene({
         nodes: [
           { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [] } },
           { id: 'n2', type: 'dialogueNode', position: { x: 500, y: 0 }, data: { id: 'n2', title: 'Le marché', line: 'Combien ?' } },
@@ -1122,7 +1123,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     })
 
     it('invité ou sélection multiple : « SUITE → » se lit, sans bouton', () => {
-      useGraphStore.setState({
+      openScene({
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [] } }],
         selectedNodeIds: ['START', 'n2'],
       })
@@ -1196,7 +1197,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     })
 
     it('3a : la dernière réponse se supprime, la carte redevient « SUITE → » en pointillé', () => {
-      useGraphStore.setState({
+      openScene({
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: [baseData.choices[1]] } }],
       })
       renderStoreCard()
@@ -1209,7 +1210,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
 
     it('au maximum du schéma (8), « + Réponse » disparaît', () => {
       const eight = Array.from({ length: 8 }, (_, i) => ({ choiceId: `choice_START_${i}`, text: `R${i}`, targetNode: 'END' }))
-      useGraphStore.setState({
+      openScene({
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices: eight } }],
       })
       renderStoreCard()
@@ -1255,7 +1256,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         index
       ]
     const setChoices = (choices: Array<Record<string, unknown>>) =>
-      useGraphStore.setState({
+      openScene({
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices } }],
         selectedNodeId: 'START',
         selectedNodeIds: ['START'],
@@ -1272,7 +1273,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         { choiceId: 'c1', text: 'Forcer', test: 'Force:12' },
         { choiceId: 'c2', text: 'Suivre', targetNode: 'n2' },
       ])
-      useGraphStore.setState({
+      openScene({
         nodes: [
           ...useGraphStore.getState().nodes,
           { id: 'n2', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'n2', line: 'x' } },
@@ -1355,7 +1356,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
     }
     const selectOnClick = { onClick: () => useGraphStore.getState().setSelectedNode('START') }
     const renderChain = () => {
-      useGraphStore.setState({
+      openScene({
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: chainData }],
         selectedNodeId: 'START',
         selectedNodeIds: ['START'],
@@ -1547,7 +1548,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
 
     it('sur un bouton de la carte, ENTRÉE, ESPACE, RETOUR ARRIÈRE et SUPPR ne remontent pas au nœud React Flow', () => {
       const onNodeKeyDown = vi.fn()
-      useGraphStore.setState({
+      openScene({
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: chainData }],
         selectedNodeId: 'START',
         selectedNodeIds: ['START'],
@@ -1582,7 +1583,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
         </ReactFlowProvider>
       )
     const setChoices = (choices: Array<Record<string, unknown>>) =>
-      useGraphStore.setState({
+      openScene({
         nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, choices } }],
         selectedNodeId: 'START',
         selectedNodeIds: ['START'],
@@ -1751,7 +1752,7 @@ describe('TextCardNode — « Pourquoi ? » au pied de la carte (story 20.21)', 
     const { useDiscussionStore } = await import('../store/discussionStore')
     const { useDrawerStore } = await import('../store/drawerStore')
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       documentId: 'forgeron.json',
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: baseData }],
       canEditDocument: true,
@@ -1802,7 +1803,7 @@ describe('TextCardNode — médaillon du locuteur (story 20.20 lot C)', () => {
 
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: baseData }],
       canEditDocument: true,
       scene: {
@@ -1872,7 +1873,7 @@ describe('TextCardNode — médaillon du locuteur (story 20.20 lot C)', () => {
   })
 
   it('locuteur hors fiche : ses initiales sur le fond relevé', () => {
-    useGraphStore.setState({
+    openScene({
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...baseData, speaker: 'Korga' } }],
     })
     const props = { id: 'START', data: { ...baseData, speaker: 'Korga' }, selected: false } as unknown as ComponentProps<

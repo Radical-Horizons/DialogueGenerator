@@ -31,14 +31,12 @@ export const createLayoutSlice: StateCreator<GraphState, [], [], LayoutSlice> = 
       }),
       state.edges
     ).nodes
-    const layout = state.layout && { ...state.layout, [TEXT_CARDS_DIRECTION_KEY]: direction }
+    const layout = { ...state.layout, [TEXT_CARDS_DIRECTION_KEY]: direction }
     set({
       nodes,
       // `layout` est la source des positions projetées : sans ce sync, le déplacement suivant
       // rejoue les anciennes positions et annule la disposition.
-      ...(state.document != null && layout != null
-        ? syncDocAndLayout(nodes, state.edges, layout, state.document as Record<string, unknown>)
-        : { layout }),
+      ...syncDocAndLayout(nodes, state.edges, layout, state.document),
     })
     get().markDirty()
   },

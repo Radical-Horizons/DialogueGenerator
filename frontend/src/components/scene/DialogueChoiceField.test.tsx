@@ -7,6 +7,7 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
+import { openScene } from '../../testFixtures/openScene'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { graphUndoRedoShortcuts } from '../../hooks/useGraphToolbar'
@@ -53,7 +54,7 @@ const field = (name = 'Réponse 01') => screen.getByRole('textbox', { name }) as
 
 beforeEach(() => {
   useGraphStore.getState().resetGraph()
-  useGraphStore.setState({
+  openScene({
     nodes: [dialogueNode()],
     edges: [],
     selectedNodeId: 'N1',

@@ -4,6 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { documentToGraph } from '../utils/documentToGraph'
 
 vi.mock('../api/graph', () => ({
@@ -43,7 +44,7 @@ describe('graphStore - updateNode undo coalescing (story 18.4)', () => {
     now = 1_000_000
     vi.spyOn(Date, 'now').mockImplementation(() => now)
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [structuredClone(N1), structuredClone(N2)],
       edges: [],
       undoStack: [],
@@ -120,7 +121,7 @@ describe('graphStore - updateNode undo coalescing (story 18.4)', () => {
 })
 
 describe('graphStore - updateNode writes nothing the store would not keep', () => {
-  function load(withDocumentSoT: boolean) {
+  function load() {
     const document = {
       schemaVersion: '1.1.0',
       nodes: [
@@ -140,19 +141,16 @@ describe('graphStore - updateNode writes nothing the store would not keep', () =
     useGraphStore.setState({
       nodes,
       edges,
-      document: withDocumentSoT ? document : null,
-      layout: withDocumentSoT ? layout : null,
+      document,
+      layout,
       undoStack: [],
       redoStack: [],
       hasUnsavedChanges: false,
     })
   }
 
-  it.each([
-    ['document SoT', true],
-    ['direct', false],
-  ])('a TestNode line the store rebuilds from the choice is not an undo step (%s)', (_mode, doc) => {
-    load(doc)
+  it('a TestNode line the store rebuilds from the choice is not an undo step', () => {
+    load()
     useGraphStore.getState().deleteNode('d3')
     useGraphStore.getState().undo()
     expect(useGraphStore.getState().redoStack).toHaveLength(1)
@@ -166,8 +164,8 @@ describe('graphStore - updateNode writes nothing the store would not keep', () =
     expect(useGraphStore.getState().redoStack).toHaveLength(1)
   })
 
-  it('node-level visibility conditions are kept in document SoT and undoable', () => {
-    load(true)
+  it('node-level visibility conditions are kept in the document and undoable', () => {
+    load()
     const conditions = { items: [{ kind: 'flag', flag: 'met_guard', value: true }] }
     const d1 = useGraphStore.getState().nodes.find((n) => n.id === 'd1')!
     useGraphStore.getState().updateNode('d1', { data: { ...d1.data, visibilityConditions: conditions } })
