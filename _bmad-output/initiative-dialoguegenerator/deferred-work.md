@@ -148,3 +148,11 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `dette 2026-12-26, lot complexité`
   summary: "L'interface sait encore redécouper une fiche dont tout le texte tient dans `sections._general` (`splitSectionsGeneral.ts`, `ContextDetail.tsx`, `gddSummary.ts`), format qu'aucune fiche ne porte plus. Le serveur ne le lit plus."
   evidence: "0 fiche sur 3 870 dans `data/GDD_categories` ; la synchro écrit `sections.<slug>` (`markdown_body_to_sync_sections`). À retirer avec les tests de ces trois fichiers. Garder `sections._general.<slug>`, qui reste le nom d'une section dans le sélecteur de champs."
+
+- source_spec: `dette 2026-12-26, lot complexité (suite)`
+  summary: "La validation d'un lot de dialogues annonce un contrôle du lore qui ne trouve jamais rien : aucune écriture ne pose `gdd_lore_facts`, `context_selections` ni `generation_context` dans une scène. Chaque dialogue du rapport porte donc l'avertissement « lore non applicable »."
+  evidence: "`_persisted_lore_facts` et `_lore_issues` (`services/batch_validation_service.py`) sont les seuls lecteurs ; `git grep` ne montre aucun écrivain, et aucune scène de `Assets/` ne porte ces clés. À trancher : lire la vitalité dans le GDD, comme la validation du graphe, ou retirer le contrôle avec la source `lore` du contrat et du rapport (`BatchValidationModal.tsx`)."
+
+- source_spec: `dette 2026-12-26, lot complexité (suite)`
+  summary: "(cas limite) Synchroniser une seule fiche d'une base tenue en un seul fichier JSON illisible (marques de conflit git) réécrit ce fichier avec cette seule fiche. La synchronisation complète suivante relit toute la base et la remet."
+  evidence: "`read_json_file` rend sa valeur par défaut sur un fichier illisible, et `write_category_records` (`services/gdd_notion_sync_workspace.py`) fusionne avec ce vide (reproduit sur un `Flags.json` factice). Les bases découpées en dossier de fiches ne sont pas concernées."
