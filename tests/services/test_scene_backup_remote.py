@@ -13,8 +13,9 @@ from typing import Any
 import pytest
 
 from services import scene_backup_remote
+from services.author_data_backup import DATABASE_PATH
 from services.repositories.sqlite.connection import DatabaseConnection
-from services.scene_backup_archive import read_outside_tree
+from services.scene_backup_archive import read_author_data, read_outside_tree
 from services.scene_backup_remote import (
     ACCESS_DENIED,
     CLONE_DIRECTORY,
@@ -215,6 +216,39 @@ def test_repository_that_refuses_the_push(library: SceneLibrary, depot: Path) ->
     overview = service.overview()
     assert (overview.remote.status, overview.remote.reason) == ("failed", PUSH_REFUSED)
     assert overview.archives[0].manifest is not None
+
+
+def test_database_over_the_size_limit_does_not_stop_the_scenes(
+    library: SceneLibrary, depot: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GitHub refuse tout l'envoi pour un seul gros fichier : la base part coupée, et se rassemble."""
+    limit = 32 * 1024
+    hook = depot / "hooks" / "pre-receive"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(
+        "#!/bin/sh\nread before after name\n"
+        f"git ls-tree -r -l $after | awk '$4 > {limit} {{ exit 1 }}'\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    hook.chmod(0o755)
+    library.write("forgeron", document("Bonjour."))
+    service = _service(library, depot)
+    archive = service.create()
+    expected = read_outside_tree(archive.path)
+    assert len(expected[DATABASE_PATH]) > 2 * limit
+    service.send()
+    assert service.overview().remote.reason == PUSH_REFUSED
+
+    monkeypatch.setattr("services.author_data_backup.PART_BYTES", limit)
+    service.send()
+
+    assert service.overview().remote.status == "sent"
+    copy = tmp_path / "archive.zip"
+    _git(depot, "archive", "--format=zip", "-o", str(copy), "main")
+    assert read_author_data(copy)[DATABASE_PATH] == expected[DATABASE_PATH]
+    # Cette archive, remise dans le dossier des sauvegardes, repart de la même façon.
+    assert read_outside_tree(copy).keys() == read_outside_tree(archive.path).keys()
 
 
 def test_status_of_another_repository_does_not_count(library: SceneLibrary, depot: Path) -> None:

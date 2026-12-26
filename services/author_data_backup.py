@@ -9,7 +9,7 @@ L'archive du serveur est complète. Ce qui en sort (dépôt privé, télécharge
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -24,6 +24,8 @@ from services.layered_config import LAYERED_FILES, local_path_of
 logger = logging.getLogger(__name__)
 
 DATABASE_PATH = "data/app.db"
+#: GitHub refuse un fichier de plus de 100 Mo, et avec lui tout l'envoi, scènes comprises.
+PART_BYTES = 50 * 1024 * 1024
 #: Secrets exclus par construction : ni ``.env``, ni ``data/gdd_notion_sync/notion_token.secret``.
 AUTHOR_FILES = (
     *(local_path_of(Path(relative)).as_posix() for relative in LAYERED_FILES),
@@ -43,6 +45,7 @@ _IGNORED_SUFFIX = ".tmp"
 _IGNORED_NAMES = {".gitkeep"}
 # Ces noms finissent dans un flux ``git fast-import`` et sur un disque Windows.
 _SEGMENT = re.compile(r"(?!\.{1,2}$)[\w.\-]+")
+_DATABASE_PART = re.compile(rf"{re.escape(DATABASE_PATH)}\.\d{{3}}")
 _WAL_COMPANIONS = ("", "-wal", "-shm")
 # Octets 18 et 19 d'un fichier SQLite : 2 = journal WAL, refusé par une base en mémoire.
 _WAL_VERSION, _ROLLBACK_VERSION = b"\x02\x02", b"\x01\x01"
@@ -72,7 +75,7 @@ def default_author_data_root() -> Path:
 
 def is_author_file(path: str) -> bool:
     """Vrai si une archive peut porter ce chemin."""
-    if path == DATABASE_PATH or path in AUTHOR_FILES:
+    if path == DATABASE_PATH or path in AUTHOR_FILES or _DATABASE_PART.fullmatch(path):
         return True
     return all(_SEGMENT.fullmatch(part) for part in path.split("/")) and any(
         path.startswith(f"{folder}/") for folder in AUTHOR_FOLDERS
@@ -106,6 +109,28 @@ def without_accounts(path: str, content: bytes) -> bytes:
         # Les lignes d'avant restent sinon lisibles dans les pages libres.
         copy.execute("VACUUM")
         return copy.serialize()
+
+
+def in_parts(path: str, content: bytes) -> dict[str, bytes]:
+    """Un fichier d'auteur tel qu'il sort : la base, seul fichier sans borne, se coupe au besoin."""
+    if path != DATABASE_PATH or len(content) <= PART_BYTES:
+        return {path: content}
+    return {
+        f"{path}.{number:03d}": content[start : start + PART_BYTES]
+        for number, start in enumerate(range(0, len(content), PART_BYTES), start=1)
+    }
+
+
+def whole(files: Iterable[tuple[str, bytes]]) -> Iterator[tuple[str, bytes]]:
+    """Inverse de ``in_parts`` : les mêmes fichiers, la base rassemblée."""
+    parts: list[bytes] = []
+    for path, content in files:
+        if _DATABASE_PART.fullmatch(path):
+            parts.append(content)
+        else:
+            yield path, content
+    if parts:
+        yield DATABASE_PATH, b"".join(parts)
 
 
 @dataclass(frozen=True)

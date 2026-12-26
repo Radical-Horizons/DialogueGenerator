@@ -27,7 +27,7 @@ from uuid import uuid4
 import zipfile
 import zlib
 
-from services.author_data_backup import is_author_file, without_accounts
+from services.author_data_backup import in_parts, is_author_file, whole, without_accounts
 from services.document_id_validation import validate_document_id
 from services.document_persistence_service import (
     SceneFiles,
@@ -195,7 +195,7 @@ def read_author_data(path: Path) -> dict[str, bytes]:
     def visit(bundle: zipfile.ZipFile, manifest: SceneManifest) -> None:
         for _ in _verified_scenes(bundle, manifest):
             pass
-        data.update(_verified_files(bundle, manifest.author_files))
+        data.update(whole(_verified_files(bundle, manifest.author_files)))
 
     _read(path, visit)
     return data
@@ -218,10 +218,11 @@ def read_outside_tree(path: Path, *, author_data: bool = True) -> dict[str, byte
         for _, files in _verified_scenes(bundle, manifest):
             tree.update(files)
         described: list[ArchivedFile] = []
-        for relative, content in _verified_files(bundle, manifest.author_files):
+        for relative, content in whole(_verified_files(bundle, manifest.author_files)):
             if author_data:
-                tree[relative] = without_accounts(relative, content)
-                described.append(_described_file(relative, tree[relative]))
+                parts = in_parts(relative, without_accounts(relative, content))
+                tree.update(parts)
+                described += [_described_file(path, part) for path, part in parts.items()]
         tree[MANIFEST_NAME] = _manifest_bytes(replace(manifest, author_files=tuple(described)))
 
     _read(path, visit)

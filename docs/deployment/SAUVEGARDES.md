@@ -23,6 +23,8 @@ L'archive complète reste sur le serveur, dans un dossier que seul le compte du 
 | Téléchargement par l'administrateur | Le même contenu |
 | Téléchargement par un autre compte | Les scènes seules |
 
+Au-delà de 50 Mo, la base sort en morceaux (`data/app.db.001`, `.002`…), car GitHub refuse un fichier de plus de 100 Mo, et les scènes avec lui. L'application et `restore_author_data.py` les rassemblent ; à la main : `cat data/app.db.* > app.db`.
+
 Les versions d'une scène contiennent déjà le nom affiché de leur auteur : il part avec elles.
 
 ## Quand, et combien de temps
@@ -75,7 +77,7 @@ L'envoi fait un commit par archive et n'est jamais forcé. Un échec ne touche p
 |---|---|
 | Dépôt injoignable | Adresse du dépôt, réseau du serveur |
 | Accès refusé | Clé collée dans **ce** dépôt, « Allow write access » coché, chemin de la clé, droits du fichier (`chmod 600`) |
-| Envoi refusé par le dépôt | Règle de protection sur la branche du dépôt : la retirer |
+| Envoi refusé par le dépôt | Règle de protection sur la branche du dépôt : la retirer. Ailleurs que sur GitHub, une taille de fichier maximale sous 50 Mo : la relever |
 | Git absent du serveur | `sudo apt install git openssh-client` |
 
 ⚠️ L'historique Git garde pour toujours les scènes et les conversations supprimées. Le dépôt doit rester privé.
