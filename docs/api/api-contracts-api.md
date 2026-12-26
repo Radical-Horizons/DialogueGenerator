@@ -354,19 +354,6 @@ Preview the full prompt that would be sent to LLM.
 
 **Response:** `PreviewPromptResponse`
 
-### POST `/dialogues/generate/unity-dialogue`
-Generate Unity dialogue nodes using LLM.
-
-Le job d'ouverture d'une scène (`POST /dialogues/generate/jobs`) prend le même corps ; `variant: true` y inscrit
-l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique ».
-
-Les deux routes estiment le prompt qu'elles enverront et répondent 429 `QUOTA_EXCEEDED`, avant tout job et tout
-appel, si son coût dépasse le budget mensuel.
-
-**Request Body:** `GenerateUnityDialogueRequest` — les champs communs de `BasePromptRequest`, plus `reasoning_effort`, `reasoning_summary`, `dialogue_id` et `variant`.
-
-**Response:** `GenerateUnityDialogueResponse` — `json_content`, `title`, `raw_prompt`, `prompt_hash`, `estimated_tokens`, `structured_prompt`, `reasoning_trace`.
-
 ### POST `/dialogues/batch-export`
 Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.
 
@@ -446,6 +433,12 @@ réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.p
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/estimate-cost` | Coût et tokens estimés |
 | `POST` | `/unity-dialogues/graph/generate-node` | Générer une réplique |
+
+**Première réplique d'une scène** : `POST /unity-dialogues/graph/opening/jobs` prend `GenerateUnityDialogueRequest`
+(les champs communs de `BasePromptRequest`, plus `reasoning_effort`, `max_completion_tokens`, `dialogue_id` et
+`variant` ; `variant: true` inscrit l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique »). Il
+estime le prompt qu'il enverra et répond 429 `QUOTA_EXCEEDED`, avant tout job et tout appel, si son coût dépasse le
+budget mensuel. Son `complete` porte la réponse de `generate-node`, `parent_node_id` vide.
 
 **Notes d'intention (story 20.23)** : `GenerateNodeRequest.intent_notes` (booléen facultatif ; absent = défaut
 serveur `intent_notes_default` de `config/llm_config.json`, `false`, décision de l'auteur du 2026-12-19) demande au modèle une intention par nœud. Champ de `GraphGenerationSettings` ; le front l'envoie toujours, depuis la case « Notes d'intention » de Réglages › Modèles et budget.
@@ -1149,8 +1142,6 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 | `POST` | `/dialogues/batch-validate/jobs` | Valide un lot de 20 ou plus, en tâche |
 | `GET` | `/dialogues/batch-validate/jobs/{job_id}` | État et rapport de la tâche |
 | `POST` | `/dialogues/batch-validate/jobs/{job_id}/cancel` | Annule la tâche |
-| `GET` | `/dialogues/generate/jobs/{job_id}/stream` | Flux SSE du job d'ouverture d'une scène |
-| `POST` | `/dialogues/generate/jobs/{job_id}/cancel` | Annule ce job |
 | `GET` | `/unity-dialogues/search` | Recherche plein texte dans les dialogues visibles |
 | `GET` | `/unity-dialogues/schema` | Métadonnées du schéma Unity de référence |
 | `GET` | `/collections` | Collections de l'appelant |
@@ -1165,6 +1156,7 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/prompt-preview` | Prompt de la prochaine suite, par section, sans appel au modèle |
 | `POST` | `/unity-dialogues/graph/generate-node/jobs` | Lance la génération diffusée d'un nœud (un seul appel) |
+| `POST` | `/unity-dialogues/graph/opening/jobs` | Lance celle de la première réplique d'une scène (`START`, sans parent) ; même flux, même annulation |
 | `GET` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/stream` | Flux SSE : brouillon, trace, coût engagé, résultat |
 | `POST` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/cancel` | Interrompt la génération |
 | `POST` | `/unity-dialogues/graph/scene-lots/preview` | Portées, emplacements et coût d'un lot, sans appel au modèle |

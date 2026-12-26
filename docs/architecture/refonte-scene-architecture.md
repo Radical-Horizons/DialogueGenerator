@@ -144,7 +144,7 @@ vides) se dérivent du document en une passe.
 | Emplacement à écrire (suite) | `POST /api/v1/unity-dialogues/graph/generate-node` | oui |
 | Régénérer une réplique, variante | `POST /api/v1/unity-dialogues/graph/generate-node/jobs` (`variant`) | oui |
 | CTRL+K sur une sélection (réécrire un passage) | `POST /api/v1/unity-dialogues/graph/rewrite-span` (nouveau) | **non** — même `GraphPromptContextFactory`, sortie = un passage, pas un nœud |
-| Réplique d'ouverture d'une scène vide (premier emplacement, board `Fiche`) | `POST /api/v1/dialogues/generate/unity-dialogue` | oui, mais à compléter : `generate-node` exige un `parent_node_id` ; cet endpoint, celui de la page Générer, doit lire la fiche de scène et rattacher le nœud créé à son appel (`capture_llm_calls`, `annotate_generated_nodes`), ce qu'il ne fait pas aujourd'hui (story 20.11) |
+| Réplique d'ouverture d'une scène vide (premier emplacement, board `Fiche`) | `POST /api/v1/unity-dialogues/graph/opening/jobs` | oui : même job diffusé que `generate-node`, sans `parent_node_id` (story 20.11, chaîne unique depuis le 2026-12-26) |
 
 Toutes passent par l'estimation (`…/graph/estimate-cost`) avant l'appel et affichent le coût engagé pendant. La connexion
 parent → nouveau nœud reste faite par le front (`connectNodes` dans `generationSlice`), jamais déléguée à l'API.

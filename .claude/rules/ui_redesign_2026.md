@@ -98,8 +98,8 @@ maquette sert encore tel quel : **2b**, la vue côte à côte des options d'une 
 
 ## Pièges rencontrés — ne pas les refaire
 
-- **Deux formes de JSON Unity coexistent.** La génération renvoie un **tableau nu**
-  de nœuds (`render_unity_nodes` → `json.dumps(nodes)`) ; les fichiers persistés sont
+- **Deux formes de JSON Unity coexistent.** Une option se lit en **tableau nu**
+  de nœuds (`optionsModel.ts`) ; les fichiers persistés sont
   des documents `{schemaVersion, nodes: [...]}`. Supposer une seule forme casse
   silencieusement : côté front l'aperçu des options restait vide, côté back le `title`
   du listing était `null` pour tous les dialogues du disque. Voir `firstUnityNode`
