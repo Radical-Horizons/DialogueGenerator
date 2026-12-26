@@ -12,6 +12,6 @@ paths:
 - **Mapping handles** : `TEST_HANDLE_TO_CHOICE_FIELD` donne le champ de la réponse que relie chaque sortie d'une barre.
 - **Format ID TestNode** : `test-node-{dialogueNodeId}-choice-{choiceIndex}`. Parser avec `parseTestNodeId()`.
 - **À l'écran** : les TestNodes restent dans le store mais le canvas des cartes n'en rend aucun (story 20.8) : `projectTextCardGraph` (`utils/textCardGraph.ts`) fait partir leurs liens de la réponse (`choice:<clé>:<issue>`), et `linkTestOutcome` relie une issue depuis la carte.
-- **Enregistrement** : `graphToDocument` lit les `test*Node` dans la réponse, jamais sur les arêtes d'un TestNode (une issue à `END` n'a pas d'arête et s'y perdait). Toute mutation d'arête de TestNode doit donc mettre la réponse à jour.
+- **Enregistrement** : `graphToDocument` lit les `test*Node` dans la réponse, jamais sur les arêtes d'un TestNode (une issue à `END` n'a pas d'arête et s'y perdait). Toute mutation d'arête de TestNode doit donc mettre la réponse à jour. Côté serveur, `GraphConversionService.graph_to_unity_json` (juge de qualité) fait de même : l'interface n'envoie pas le `sourceHandle` des liens.
 - **Export Unity** : TestNodes ne sont pas exportés. Seuls les champs `test`, `test*Node` dans les choix sont exportés.
 - **Références** : `docs/architecture/test-node-sync.md` pour détails complets.

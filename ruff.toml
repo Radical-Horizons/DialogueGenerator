@@ -9,7 +9,7 @@ select = ["F", "E9", "C901"]
 [lint.mccabe]
 # Complexité de la pire fonction du dépôt : aucune autre ne la dépasse, et le seuil ne peut que baisser.
 # `tests/test_complexity_ratchet.py` refuse un seuil plus haut que la pire fonction.
-max-complexity = 32
+max-complexity = 31
 
 [lint.per-file-ignores]
 # Une fixture importée est redéfinie par le paramètre du test qui l'utilise.
