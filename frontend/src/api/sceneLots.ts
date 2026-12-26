@@ -140,7 +140,7 @@ export interface SceneLotJob {
   prompt_tokens: number
   completion_tokens: number
   estimated_cost_eur: number
-  /** Tokens réels des appels déjà faits, échecs compris. */
+  /** Tokens réels des appels déjà faits, échecs relancés compris. */
   spent_tokens: number
   spent_cost_eur: number
 }

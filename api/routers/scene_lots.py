@@ -380,8 +380,10 @@ def _job_response(job: Mapping[str, Any], busy: bool = False) -> SceneLotJobResp
         prompt_tokens=int(job.get("prompt_tokens") or 0),
         completion_tokens=int(job.get("completion_tokens") or 0),
         estimated_cost_eur=float(job.get("estimated_cost_eur") or 0.0),
-        spent_tokens=sum(result.spent_tokens for result in results.values()),
-        spent_cost_eur=usd_to_eur(sum(result.cost_usd for result in results.values())),
+        spent_tokens=job.get("retried_tokens", 0) + sum(result.spent_tokens for result in results.values()),
+        spent_cost_eur=usd_to_eur(
+            job.get("retried_cost_usd", 0.0) + sum(result.cost_usd for result in results.values())
+        ),
     )
 
 

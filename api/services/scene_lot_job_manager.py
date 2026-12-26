@@ -107,16 +107,20 @@ class SceneLotJobManager(InMemoryBatchJobManager):
         super().record_item(job_id, item_id, item)
 
     def prepare_resume(self, job_id: str, item_ids: list[str]) -> None:
-        """Reprise : ne garde que les résultats ``ok`` ; la progression repart d'eux."""
+        """Reprise : ne garde que les résultats ``ok`` ; la progression repart d'eux.
+
+        Un échec effacé a été facturé : sa dépense reste au lot (``retried_cost_usd``,
+        ``retried_tokens``), sinon le tiroir annoncerait moins que le suivi d'usage.
+        """
         with self._lock:
             job = self._jobs.get(job_id)
             if not job:
                 return
-            kept = {
-                key: item
-                for key, item in (job.get("items") or {}).items()
-                if isinstance(item, dict) and item.get("status") == "ok"
-            }
+            items = {key: item for key, item in (job.get("items") or {}).items() if isinstance(item, dict)}
+            kept = {key: item for key, item in items.items() if item.get("status") == "ok"}
+            erased = [item for key, item in items.items() if key not in kept]
+            job["retried_cost_usd"] = job.get("retried_cost_usd", 0.0) + sum(i.get("cost_usd", 0.0) for i in erased)
+            job["retried_tokens"] = job.get("retried_tokens", 0) + sum(i.get("spent_tokens", 0) for i in erased)
             job["items"] = kept
             super().prepare_resume(job_id, list(job.get("item_ids") or item_ids))
             job["current"] = len(kept)

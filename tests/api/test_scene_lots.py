@@ -402,8 +402,10 @@ async def test_lot_porte_estimation_et_depense_en_euros(api: Dict[str, Any]) -> 
     after = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
     assert resumed["estimated_cost_eur"] == pytest.approx(estimated_eur)
     assert after["prompt_tokens"] == 5 * PROMPT_TOKENS
-    # L'échec effacé à la reprise sort de la dépense ; le nouvel appel y entre.
-    assert after["spent_cost_eur"] == pytest.approx(5 * 0.0125 * USD_TO_EUR_RATE)
+    # L'échec relancé a été facturé, son résultat effacé n'y change rien : 6 appels.
+    assert set(after["results"]) == set(ALL_KEYS)
+    assert after["spent_cost_eur"] == pytest.approx(6 * 0.0125 * USD_TO_EUR_RATE)
+    assert after["spent_tokens"] == 6 * (12_000 + 430)
 
 
 async def test_resultat_lisible_des_son_arrivee(api: Dict[str, Any]) -> None:

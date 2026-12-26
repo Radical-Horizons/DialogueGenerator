@@ -197,9 +197,9 @@ class SceneLotJobResponse(BaseModel):
     prompt_tokens: int = Field(0, description="Tokens de prompt estimés pour tout le lot, au lancement")
     completion_tokens: int = Field(0, description="Tokens de réponse estimés pour tout le lot")
     estimated_cost_eur: float = Field(0.0, description="Coût estimé du lot, en euros (taux d'estimate-cost)")
-    spent_tokens: int = Field(0, description="Tokens engagés : somme des spent_tokens des résultats")
+    spent_tokens: int = Field(0, description="Tokens engagés : résultats et échecs relancés")
     spent_cost_eur: float = Field(
-        0.0, description="Dépense engagée : somme des cost_usd des résultats, en euros"
+        0.0, description="Dépense engagée, en euros : résultats et échecs relancés"
     )
 
 
