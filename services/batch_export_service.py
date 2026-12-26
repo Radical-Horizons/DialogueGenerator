@@ -43,7 +43,7 @@ def _render_item(
     try:
         export = render_persisted_export(config_service, document_id, request_id)
     except FileNotFoundError:
-        return None, [f"Document {document_id} non trouvé"]
+        return None, [f"Scène {document_id} introuvable"]
     except OSError as exc:
         logger.warning("Batch export lecture disque échouée pour %s: %s", document_id, exc)
         return None, [f"Erreur de lecture disque: {exc}"]

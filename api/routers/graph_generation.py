@@ -179,7 +179,7 @@ def _assert_job_owner(
     owner = str(job.get("owner_username") or "")
     if owner != _owner_key(current_user) and current_user.get("role") != "admin":
         raise NotFoundException(
-            resource_type="BatchGenerateJob",
+            resource_type="Lot de génération",
             resource_id=job_id,
             request_id=request_id,
         )
@@ -480,7 +480,7 @@ async def start_batch_generate_from_nodes_job(
         resume_job_id=request_data.resume_job_id,
         item_ids=parent_ids,
         current_user=current_user,
-        resource_type="BatchGenerateJob",
+        resource_type="Lot de génération",
         request_id=request_id,
     )
     # Seuls les succès sont acquis : erreurs et skips repassent à la reprise.
@@ -677,7 +677,7 @@ async def get_batch_generate_from_nodes_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchGenerateJob",
+            resource_type="Lot de génération",
             resource_id=job_id,
             request_id=request_id,
         )
@@ -722,7 +722,7 @@ async def cancel_batch_generate_from_nodes_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchGenerateJob",
+            resource_type="Lot de génération",
             resource_id=job_id,
             request_id=request_id,
         )

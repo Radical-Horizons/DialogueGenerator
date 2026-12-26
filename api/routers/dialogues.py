@@ -156,7 +156,7 @@ def _unity_export_errors(request_id: str, subject: str) -> Iterator[None]:
         raise
     except FileNotFoundError as exc:
         raise NotFoundException(
-            resource_type="Document dialogue", resource_id=subject, request_id=request_id
+            resource_type="Scène", resource_id=subject, request_id=request_id
         ) from exc
     except UnityExportRefusedError as exc:
         raise ValidationException(
@@ -227,7 +227,7 @@ def get_dialogue_metadata(
         ValueError,
     ) as exc:
         raise NotFoundException(
-            resource_type="Dialogue",
+            resource_type="Scène",
             resource_id=document_id,
             request_id=request_id,
         ) from exc
@@ -758,7 +758,7 @@ async def start_batch_validate_job(
         resume_job_id=request_data.resume_job_id,
         item_ids=document_ids,
         current_user=current_user,
-        resource_type="BatchValidateJob",
+        resource_type="Validation par lot",
         request_id=request_id,
     )
     done: dict[str, BatchValidationItemResponse] = {}
@@ -841,14 +841,14 @@ async def get_batch_validate_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchValidateJob",
+            resource_type="Validation par lot",
             resource_id=job_id,
             request_id=request_id,
         )
     owner = job_owner_key(current_user)
     if job.get("owner_username") != owner and current_user.get("role") != "admin":
         raise NotFoundException(
-            resource_type="BatchValidateJob",
+            resource_type="Validation par lot",
             resource_id=job_id,
             request_id=request_id,
         )
@@ -898,14 +898,14 @@ async def cancel_batch_validate_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchValidateJob",
+            resource_type="Validation par lot",
             resource_id=job_id,
             request_id=request_id,
         )
     owner = job_owner_key(current_user)
     if job.get("owner_username") != owner and current_user.get("role") != "admin":
         raise NotFoundException(
-            resource_type="BatchValidateJob",
+            resource_type="Validation par lot",
             resource_id=job_id,
             request_id=request_id,
         )

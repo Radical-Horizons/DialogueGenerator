@@ -137,19 +137,18 @@ class NotFoundException(APIException):
         """Initialise une exception de ressource non trouvée.
         
         Args:
-            resource_type: Type de ressource (ex: "Dialogue", "Personnage").
+            resource_type: Type de ressource, nommé comme l'interface le nomme ("Scène", "Lieu").
             resource_id: ID de la ressource non trouvée.
             request_id: ID de la requête.
         """
-        message = f"{resource_type} non trouvé"
+        message = f"{resource_type} introuvable"
         if resource_id:
-            message += f" (ID: {resource_id})"
+            message += f" (ID : {resource_id})"
         
         super().__init__(
             status_code=status.HTTP_404_NOT_FOUND,
             code="NOT_FOUND",
             message=message,
-            details={"resource_type": resource_type, "resource_id": resource_id},
             request_id=request_id
         )
 

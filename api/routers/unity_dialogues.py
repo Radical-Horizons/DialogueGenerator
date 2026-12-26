@@ -316,7 +316,7 @@ def read_unity_dialogue(
         )
     except DialogueNotFoundError:
         raise NotFoundException(
-            resource_type="Dialogue Unity",
+            resource_type="Scène",
             resource_id=filename,
             request_id=request_id,
         )

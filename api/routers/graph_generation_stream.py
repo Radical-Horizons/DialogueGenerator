@@ -518,7 +518,7 @@ async def cancel_generate_node_job(
     job = manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="GenerateNodeJob",
+            resource_type="Génération",
             resource_id=job_id,
             request_id=request_id,
         )
