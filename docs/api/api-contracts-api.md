@@ -445,8 +445,6 @@ sans intention. Même champ sur le job diffusé
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `GET` | `/unity-dialogues/graph/prompt` | Prompt qui a produit un nœud, exact ou reconstruit ; `call_id` désigne l'appel d'une option précise |
-| `POST` | `/unity-dialogues/graph/nodes/{node_id}/accept` | Accepter une réplique générée |
-| `POST` | `/unity-dialogues/graph/nodes/{node_id}/reject` | La rejeter |
 
 ---
 
@@ -1215,12 +1213,12 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 |--------|--------|------|
 | `GET` | `/costs/budget` | Quota et dépense du mois |
 | `PUT` | `/costs/budget` | Change le quota |
-| `GET` | `/llm-usage/dialogues/costs` | Coût de chaque dialogue |
+| `GET` | `/llm-usage/dialogues/costs` | Coût de chaque dialogue que le compte peut ouvrir |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/costs` | Coûts d'un dialogue, par nœud |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/context-relevance-history` | Pertinence du contexte, dans le temps |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/nodes/{node_id}/context-relevance` | Pertinence du contexte d'un nœud |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/nodes/{node_id}/context-usage` | Sections du GDD utilisées par un nœud |
-| `POST` | `/llm-usage/nodes/{node_id}/mark-deleted` | Marque un nœud supprimé dans l'historique des coûts |
+| `POST` | `/llm-usage/nodes/{node_id}/mark-deleted` | Marque un nœud supprimé dans l’historique des coûts ; `dialogue_id` obligatoire, droit d’écrire |
 | `POST` | `/llm-usage/calls/{call_id}/option-kept` | Note l'option gardée d'une réplique |
 | `POST` | `/admin/reindex` | Refait l'index de recherche (administrateur) |
 | `GET` | `/admin/search-stats` | État de cet index (administrateur) |

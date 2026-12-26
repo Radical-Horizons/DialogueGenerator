@@ -375,9 +375,9 @@ def test_mark_node_deleted_found(usage_service, mock_repository):
     """Teste que mark_node_deleted met à jour le record quand le nœud existe."""
     mock_repository.mark_node_deleted.return_value = True
 
-    found = usage_service.mark_node_deleted("node_xyz")
+    found = usage_service.mark_node_deleted("node_xyz", "D")
 
-    mock_repository.mark_node_deleted.assert_called_once_with("node_xyz", None)
+    mock_repository.mark_node_deleted.assert_called_once_with("node_xyz", "D")
     assert found is True
 
 
@@ -385,7 +385,7 @@ def test_mark_node_deleted_not_found(usage_service, mock_repository):
     """Teste que mark_node_deleted retourne False et ne lève pas d'exception."""
     mock_repository.mark_node_deleted.return_value = False
 
-    found = usage_service.mark_node_deleted("node_unknown")
+    found = usage_service.mark_node_deleted("node_unknown", "D")
 
     assert found is False
     mock_repository.update.assert_not_called()

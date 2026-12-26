@@ -14,6 +14,7 @@ from services.llm_usage_stats import UsageCall, aware, calls_in_period, group_ca
 from services.repositories.llm_usage_repository import (
     ILLMUsageRepository,
     LLMUsageCostLine,
+    is_same_dialogue,
     wrote_its_node,
 )
 
@@ -354,7 +355,7 @@ class LLMUsageService:
         )
         return NodeGenerationLookup(record=chosen, legacy_ambiguous=legacy_ambiguous)
 
-    def mark_node_deleted(self, node_id: str, dialogue_id: Optional[str] = None) -> bool:
+    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> bool:
         """Marque un nœud comme supprimé dans l'historique des coûts.
 
         Passe deleted=True sur tous les records encore actifs du nœud (un nœud régénéré
@@ -362,8 +363,7 @@ class LLMUsageService:
 
         Args:
             node_id: ID du nœud supprimé du graphe.
-            dialogue_id: Limite aux records de ce dialogue (recommandé : les ``node_id``
-                ne sont uniques que dans un dialogue).
+            dialogue_id: Dialogue du nœud : les ``node_id`` ne sont uniques que dans un dialogue.
 
         Returns:
             True si au moins un record a été mis à jour, False sinon.
@@ -399,7 +399,7 @@ class LLMUsageService:
         grouped: Dict[str, List[LLMUsageCostLine]] = {}
         for line in self.repository.get_cost_lines():
             if line.dialogue_id:
-                grouped.setdefault(line.dialogue_id, []).append(line)
+                grouped.setdefault(line.dialogue_id.removesuffix(".json"), []).append(line)
         summaries: List[Dict[str, Any]] = []
         for dialogue_id, lines in grouped.items():
             total_cost_eur = round(
@@ -434,7 +434,7 @@ class LLMUsageService:
             - breakdown: list[dict] (NodeCostEntry)
         """
         records = sorted(
-            (line for line in self.repository.get_cost_lines() if line.dialogue_id == dialogue_id),
+            (line for line in self.repository.get_cost_lines() if is_same_dialogue(line.dialogue_id, dialogue_id)),
             key=lambda line: line.timestamp,
         )
         

@@ -389,18 +389,6 @@ class SimulateFlowResponse(BaseModel):
     )
 
 
-
-
-class AcceptNodeRequest(BaseModel):
-    """Requête pour accepter un nœud généré."""
-    dialogue_id: str = Field(..., description="ID du dialogue (filename)")
-
-
-class RejectNodeRequest(BaseModel):
-    """Requête pour rejeter un nœud généré."""
-    dialogue_id: str = Field(..., description="ID du dialogue (filename)")
-
-
 class NodePromptResponse(BaseModel):
     """Réponse GET /graph/prompt — prompt exact ou reconstruit pour un nœud (Story 1.14)."""
     raw_prompt: str = Field(..., description="Prompt brut envoyé au LLM (ou reconstruit)")

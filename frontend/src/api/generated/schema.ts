@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : f685df0512f842b9
+// Schéma : acdcaa783ebad08b
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -122,9 +122,6 @@ export interface components {
             completion_tokens: number;
             estimated_cost_usd: number;
             estimated_cost_eur: number;
-        };
-        AcceptNodeRequest: {
-            dialogue_id: string;
         };
         AiSlopDetectionOptions: {
             /** @default true */
@@ -2097,9 +2094,6 @@ export interface components {
         RegionListResponse: {
             regions: string[];
             total: number;
-        };
-        RejectNodeRequest: {
-            dialogue_id: string;
         };
         RewriteSpanEstimate: {
             prompt_tokens: number;

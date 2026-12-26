@@ -482,10 +482,10 @@ def test_annotation_requires_edit_right_on_target_dialogue(
     app.dependency_overrides[get_current_user] = lambda: _user("writer-b")
     intruder = client.post(f"{GRAPH}/generate-node", json=_generate_all_choices_body("D"))
     assert intruder.status_code == 403, intruder.text
-    assert _generation_logs(client, "D") == []
     assert usage.repository.get_all() == []
 
     app.dependency_overrides[get_current_user] = lambda: _user("writer-a")
+    assert _generation_logs(client, "D") == []
     owner = client.post(f"{GRAPH}/generate-node", json=_generate_all_choices_body("D.json"))
     assert owner.status_code == 200, owner.text
     entries = _generation_logs(client, "D.json")

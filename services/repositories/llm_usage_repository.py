@@ -57,6 +57,11 @@ def is_unkept_option(call: Union[LLMUsageRecord, LLMUsageCostLine]) -> bool:
     return call.action == "variant" and call.option_rank is None
 
 
+def is_same_dialogue(recorded: Optional[str], dialogue_id: str) -> bool:
+    """Un appel est-il de ce dialogue ? ``D`` et ``D.json`` le nomment : d'anciens appels portent le fichier."""
+    return recorded is not None and recorded.removesuffix(".json") == dialogue_id.removesuffix(".json")
+
+
 def wrote_its_node(call: Union[LLMUsageRecord, LLMUsageCostLine]) -> bool:
     """Vrai si l'appel a écrit la réplique à laquelle il est rattaché, au lieu de s'y ajouter."""
     return call.endpoint not in NOT_NODE_GENERATION_ENDPOINTS and not is_unkept_option(call)
@@ -214,12 +219,12 @@ class ILLMUsageRepository(Protocol):
         """
         ...
 
-    def mark_node_deleted(self, node_id: str, dialogue_id: Optional[str] = None) -> bool:
+    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> bool:
         """Marque comme supprimés tous les enregistrements encore actifs d'un nœud.
 
         Args:
             node_id: ID du nœud supprimé.
-            dialogue_id: Limite aux enregistrements de ce dialogue (``D`` ou ``D.json``).
+            dialogue_id: Dialogue du nœud ; un nœud homonyme d'un autre dialogue reste actif.
 
         Returns:
             True si au moins un enregistrement a été réécrit, False sinon.
@@ -657,7 +662,7 @@ class FileLLMUsageRepository:
         Returns:
             Liste des enregistrements triés par timestamp croissant.
         """
-        return self._load_records_where(lambda record: record.dialogue_id == dialogue_id)
+        return self._load_records_where(lambda record: is_same_dialogue(record.dialogue_id, dialogue_id))
 
     def get_by_dialogue_and_node(
         self,
@@ -677,7 +682,7 @@ class FileLLMUsageRepository:
             L'enregistrement trouvé, ou None.
         """
         generations = self._load_records_where(
-            lambda record: record.dialogue_id == dialogue_id
+            lambda record: is_same_dialogue(record.dialogue_id, dialogue_id)
             and record.node_id == node_id
             and not record.deleted
             and wrote_its_node(record)
@@ -685,7 +690,7 @@ class FileLLMUsageRepository:
         kept = [record for record in generations if record.option_rank is not None]
         return next(reversed(kept or generations), None)
 
-    def mark_node_deleted(self, node_id: str, dialogue_id: Optional[str] = None) -> bool:
+    def mark_node_deleted(self, node_id: str, dialogue_id: str) -> bool:
         """Marque comme supprimés tous les enregistrements encore actifs d'un nœud.
 
         Un nœud régénéré a plusieurs enregistrements : n'en marquer qu'un laissait
@@ -694,21 +699,16 @@ class FileLLMUsageRepository:
 
         Args:
             node_id: ID du nœud supprimé.
-            dialogue_id: Limite aux enregistrements de ce dialogue (``D`` ou ``D.json``) ;
-                sans lui, un ``node_id`` homonyme d'un autre dialogue serait aussi marqué.
+            dialogue_id: Dialogue du nœud ; un nœud homonyme d'un autre dialogue reste actif.
 
         Returns:
             True si au moins un enregistrement a été réécrit, False sinon.
         """
-        accepted: Optional[set[str]] = None
-        if dialogue_id:
-            base = dialogue_id[:-5] if dialogue_id.endswith(".json") else dialogue_id
-            accepted = {base, f"{base}.json"}
         with self._lock:
             targets = self._load_records_where(
                 lambda record: record.node_id == node_id
                 and not record.deleted
-                and (accepted is None or record.dialogue_id in accepted)
+                and is_same_dialogue(record.dialogue_id, dialogue_id)
             )
             for record in targets:
                 record.deleted = True
