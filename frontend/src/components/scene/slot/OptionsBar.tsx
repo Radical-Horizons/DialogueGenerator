@@ -355,7 +355,7 @@ export function OptionsActions({
       {!card && (
         <p data-testid="reply-options-footer" style={{ ...monoText(10, '0.05em'), margin: 0, color: redesignText.label }}>
           RÉESSAYER OU VARIANTE{' '}
-          {estimate.result?.estimated_cost_eur != null
+          {estimate.result
             ? formatCost(estimate.result.estimated_cost_eur, 'EUR', { approx: true })
             : '≈ —'}{' '}
           · ÉCHAP REPLIE SANS REJETER · CTRL+Z RETIRE TOUT

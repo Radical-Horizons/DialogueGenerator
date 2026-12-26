@@ -15,10 +15,8 @@ from api.container import ServiceContainer
 from api.config.security_config import get_security_config
 from api.services.auth_service import AuthService
 from core.context.context_builder import ContextBuilder
-from core.prompt.prompt_engine import PromptEngine
 from services.configuration_service import ConfigurationService
 # InteractionService supprimé - système obsolète
-from services.dialogue_generation_service import DialogueGenerationService
 from services.batch_validation_service import BatchValidationService
 # FileInteractionRepository supprimé - système obsolète
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
@@ -311,43 +309,10 @@ def get_context_builder(request: Request) -> ContextBuilder:
     return container.get_context_builder()
 
 
-def get_prompt_engine(request: Request) -> PromptEngine:
-    """Retourne le PromptEngine.
-    
-    Utilise le ServiceContainer depuis app.state (système unifié).
-    
-    Args:
-        request: La requête HTTP (injecté automatiquement par FastAPI).
-        
-    Returns:
-        Instance de PromptEngine.
-        
-    Raises:
-        RuntimeError: Si le ServiceContainer n'est pas initialisé dans app.state.
-    """
-    container = get_service_container(request)
-    return container.get_prompt_engine()
-
-
 # get_interaction_repository supprimé - système obsolète
 # get_interaction_service supprimé - système obsolète
 
 # reset_singletons() supprimé - le ServiceContainer gère déjà le reset via container.reset()
-
-
-def get_dialogue_generation_service(
-    request: Request
-) -> DialogueGenerationService:
-    """Retourne le service de génération de dialogues.
-    
-    Args:
-        request: La requête HTTP (injecté par FastAPI).
-        
-    Returns:
-        Instance de DialogueGenerationService.
-    """
-    container = get_service_container(request)
-    return container.get_dialogue_generation_service()
 
 
 def get_cost_budget_repository() -> FileCostBudgetRepository:

@@ -1,12 +1,13 @@
 /** Une estimation lente ne doit ni remplacer la suivante, ni écrire après la fermeture de l'écran. */
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { estimateCost } from '../api/graph'
+import { estimateCost, estimateOpeningCost } from '../api/graph'
 import { getBudget } from '../api/costs'
 import type { EstimateCostRequest, EstimateCostResponse } from '../types/graph'
+import type { GenerateUnityDialogueRequest } from '../types/api'
 import { useEstimation, type EstimationInput } from './useEstimation'
 
-vi.mock('../api/graph', () => ({ estimateCost: vi.fn() }))
+vi.mock('../api/graph', () => ({ estimateCost: vi.fn(), estimateOpeningCost: vi.fn() }))
 vi.mock('../api/costs', () => ({ getBudget: vi.fn() }))
 
 const DEBOUNCE_MS = 400
@@ -71,6 +72,18 @@ describe('useEstimation', () => {
     await act(async () => slow.reject(new Error('Network Error')))
 
     expect(result.current.result?.prompt_tokens).toBe(200)
+  })
+
+  it('première réplique : son propre coût, comparé au budget comme celui d’une suite', async () => {
+    const opening = { user_instructions: 'ouverture' } as unknown as GenerateUnityDialogueRequest
+    vi.mocked(estimateOpeningCost).mockResolvedValueOnce(response(300))
+    vi.mocked(getBudget).mockResolvedValue({ amount: 9.995, quota: 10 } as Awaited<ReturnType<typeof getBudget>>)
+    const { result } = renderHook(() => useEstimation({ type: 'opening', request: opening }))
+    await flushDebounce()
+
+    expect(estimateOpeningCost).toHaveBeenCalledWith(opening)
+    expect(result.current.result?.prompt_tokens).toBe(300)
+    expect(result.current.budgetExceeded).toBe(true)
   })
 
   it('n’écrit plus rien une fois l’écran fermé', async () => {

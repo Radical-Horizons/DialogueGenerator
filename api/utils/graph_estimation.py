@@ -1,7 +1,7 @@
 """Estimation d'une génération du graphe : prompt réellement envoyé, tokens, budget.
 
-Une seule construction pour ``estimate-cost``, ``prompt-preview``, le lot de scène, l'expansion
-et le contrôle de budget : le montant refusé est celui que l'auteur a vu.
+Une seule construction pour ``estimate-cost``, ``prompt-preview``, l'ouverture, le lot de scène,
+l'expansion et le contrôle de budget : le montant refusé est celui que l'auteur a vu.
 """
 
 from __future__ import annotations
@@ -336,6 +336,31 @@ async def raise_if_requests_over_budget(
     )
 
 
+def estimate_opening_tokens(
+    request_data: GenerateUnityDialogueRequest,
+    *,
+    config_service: ConfigurationService,
+    token_service: TokenEstimationService,
+    prompt_context_factory: GraphPromptContextFactory,
+) -> tuple[int, int]:
+    """Tokens (prompt, réponse) de la première réplique d'une scène, sans appel LLM (bloquant).
+
+    Même calcul pour le coût annoncé à l'auteur et pour le contrôle de budget.
+    """
+    model_id = request_data.llm_model_identifier
+    system_prompt = request_data.system_prompt_override or config_service.get_llm_config().get(
+        "system_prompt_template", ""
+    )
+    prompt = prompt_context_factory.build_opening(request_data).raw_prompt
+    prompt_tokens, written_tokens = token_service.estimate_tokens(f"{system_prompt}\n\n{prompt}", model_id)
+    return prompt_tokens, expected_completion_tokens(
+        written_tokens,
+        model_id,
+        reasoning_effort=request_data.reasoning_effort,
+        max_completion_tokens=request_data.max_completion_tokens,
+    )
+
+
 async def raise_if_opening_over_budget(
     request_data: GenerateUnityDialogueRequest,
     *,
@@ -348,28 +373,23 @@ async def raise_if_opening_over_budget(
 ) -> None:
     """Refuse, avant tout job et tout appel, une ouverture qui dépasse le budget mensuel.
 
+    Le montant opposé au budget est celui qu'``opening/estimate-cost`` montre à l'auteur.
+
     Raises:
         APIException: 429 ``QUOTA_EXCEEDED``.
     """
 
     def check() -> None:
-        model_id = request_data.llm_model_identifier
-        system_prompt = request_data.system_prompt_override or config_service.get_llm_config().get(
-            "system_prompt_template", ""
-        )
-        prompt = prompt_context_factory.build_opening(request_data).raw_prompt
-        prompt_tokens, written_tokens = token_service.estimate_tokens(
-            f"{system_prompt}\n\n{prompt}", model_id
+        prompt_tokens, completion_tokens = estimate_opening_tokens(
+            request_data,
+            config_service=config_service,
+            token_service=token_service,
+            prompt_context_factory=prompt_context_factory,
         )
         estimated_cost = pricing_service.calculate_cost(
-            model_name=model_id,
+            model_name=request_data.llm_model_identifier,
             prompt_tokens=prompt_tokens,
-            completion_tokens=expected_completion_tokens(
-                written_tokens,
-                model_id,
-                reasoning_effort=request_data.reasoning_effort,
-                max_completion_tokens=request_data.max_completion_tokens,
-            ),
+            completion_tokens=completion_tokens,
         )
         raise_if_over_budget(cost_service, estimated_cost, request_id)
 

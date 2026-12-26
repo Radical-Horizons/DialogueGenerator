@@ -1,51 +1,33 @@
 /**
  * Hook unifié d'estimation (tokens + coût) pour tous les flux de génération.
- * Un seul point d'entrée : graphe (nœud) ou dialogue complet.
+ * Un seul point d'entrée : suite d'une réplique ou première réplique d'une scène.
  */
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { estimateCost } from '../api/graph'
-import { estimateTokens } from '../api/dialogues'
+import { estimateCost, estimateOpeningCost } from '../api/graph'
 import { getBudget } from '../api/costs'
-import type { EstimateCostRequest, EstimateCostResponse } from '../types/graph'
-import type { EstimateTokensRequest, EstimateTokensResponse } from '../types/api'
+import type { EstimateCostRequest } from '../types/graph'
+import type { GenerateUnityDialogueRequest } from '../types/api'
 
 const DEBOUNCE_MS = 400
 
-/** Payload graphe (nœud). */
+/** Suite d'une réplique. */
 export interface EstimationInputGraph {
   type: 'graph'
   request: EstimateCostRequest | null
 }
 
-/** Payload dialogue complet. */
-export interface EstimationInputDialogue {
-  type: 'dialogue'
-  request: EstimateTokensRequest | null
+/** Première réplique d'une scène. */
+export interface EstimationInputOpening {
+  type: 'opening'
+  request: GenerateUnityDialogueRequest | null
 }
 
-export type EstimationInput = EstimationInputGraph | EstimationInputDialogue
+export type EstimationInput = EstimationInputGraph | EstimationInputOpening
 
 export interface EstimationResult {
   prompt_tokens: number
   completion_tokens: number
-  /** `null` si le serveur ne le donne pas (flux dialogue). */
-  estimated_cost_eur: number | null
-}
-
-function mapGraphResponse(res: EstimateCostResponse): EstimationResult {
-  return {
-    prompt_tokens: res.prompt_tokens,
-    completion_tokens: res.completion_tokens,
-    estimated_cost_eur: res.estimated_cost_eur,
-  }
-}
-
-function mapDialogueResponse(res: EstimateTokensResponse): EstimationResult {
-  return {
-    prompt_tokens: res.token_count,
-    completion_tokens: res.completion_tokens ?? 0,
-    estimated_cost_eur: res.estimated_cost_eur ?? null,
-  }
+  estimated_cost_eur: number
 }
 
 export interface UseEstimationReturn {
@@ -77,32 +59,20 @@ export function useEstimationRunner(): EstimationRunner {
     const run = ++latestRunRef.current
     const isLatest = () => latestRunRef.current === run
 
-    if (input.type === 'graph') {
-      setResult(null)
-      setBudgetExceeded(false)
-      try {
-        const data = await estimateCost(input.request)
-        if (!isLatest()) return
-        setResult(mapGraphResponse(data))
-        const budget = await getBudget()
-        if (!isLatest()) return
-        const projected = budget.amount + data.estimated_cost_eur
-        setBudgetExceeded(budget.quota > 0 && projected >= budget.quota)
-      } catch {
-        // Estimation indisponible : l'emplacement s'affiche sans elle.
-      }
-      return
-    }
-
-    if (input.type === 'dialogue') {
-      setResult(null)
-      try {
-        const data = await estimateTokens(input.request)
-        if (!isLatest()) return
-        setResult(mapDialogueResponse(data))
-      } catch {
-        // Estimation indisponible : l'emplacement s'affiche sans elle.
-      }
+    setResult(null)
+    setBudgetExceeded(false)
+    try {
+      const data = await (input.type === 'graph'
+        ? estimateCost(input.request)
+        : estimateOpeningCost(input.request))
+      if (!isLatest()) return
+      setResult(data)
+      const budget = await getBudget()
+      if (!isLatest()) return
+      const projected = budget.amount + data.estimated_cost_eur
+      setBudgetExceeded(budget.quota > 0 && projected >= budget.quota)
+    } catch {
+      // Estimation indisponible : l'emplacement s'affiche sans elle.
     }
   }, [])
 

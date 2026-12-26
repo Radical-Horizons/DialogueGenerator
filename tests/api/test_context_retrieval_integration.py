@@ -1,8 +1,11 @@
 """Intégration : une fiche lue dans une liste du GDD arrive dans le prompt."""
 import re
+from typing import Callable
 
 import pytest
 from fastapi.testclient import TestClient
+
+from core.prompt.prompt_engine import BuiltPrompt
 
 CATEGORIES = ("characters", "locations", "items")
 
@@ -14,24 +17,10 @@ def _names(client: TestClient, category: str, count: int) -> list[str]:
     return [fiche["name"] for fiche in response.json()[category][:count]]
 
 
-def _context(client: TestClient, selections: dict[str, list[str]]) -> str:
-    """Bloc contexte du prompt construit avec ces fiches."""
-    response = client.post(
-        "/api/v1/dialogues/preview-prompt",
-        json={
-            "context_selections": selections,
-            "user_instructions": "Scène de test",
-            "max_context_tokens": 50_000,
-        },
-    )
-    assert response.status_code == 200, response.text
-    found = re.search(r"<context>.*</context>", response.json()["raw_prompt"], re.S)
-    assert found, "le prompt n'a pas de bloc contexte"
-    return found.group(0)
-
-
-@pytest.mark.parametrize("counts", [(1, 1, 1), (0, 1, 0), (2, 1, 1)], ids=["une-de-chaque", "un-lieu", "plusieurs"])
-def test_listed_fiches_reach_the_prompt(client: TestClient, counts: tuple[int, int, int]) -> None:
+@pytest.mark.parametrize("counts", [(1, 1, 1), (1, 1, 0), (2, 1, 1)], ids=["une-de-chaque", "sans-objet", "plusieurs"])
+def test_listed_fiches_reach_the_prompt(
+    client: TestClient, opening_prompt: Callable[..., BuiltPrompt], counts: tuple[int, int, int]
+) -> None:
     """Chaque fiche choisie est dans le contexte envoyé, quelle que soit sa catégorie."""
     selections = {
         f"{category}_full": names
@@ -40,9 +29,13 @@ def test_listed_fiches_reach_the_prompt(client: TestClient, counts: tuple[int, i
     }
     assert selections, "aucune fiche dans le GDD"
 
-    context = _context(client, selections)
+    raw_prompt = opening_prompt(
+        context_selections=selections, user_instructions="Scène de test", max_context_tokens=50_000
+    ).raw_prompt
+    context = re.search(r"<context>.*</context>", raw_prompt, re.S)
+    assert context, "le prompt n'a pas de bloc contexte"
 
-    missing = [name for names in selections.values() for name in names if name not in context]
+    missing = [name for names in selections.values() for name in names if name not in context.group(0)]
     assert not missing
 
 

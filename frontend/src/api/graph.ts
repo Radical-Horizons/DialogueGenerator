@@ -24,6 +24,7 @@ import type {
   DetectContextDroppingResponse,
   ContextDroppingRules,
 } from '../types/graph'
+import type { GenerateUnityDialogueRequest } from '../types/api'
 
 /**
  * Estime le coût LLM avant génération (pas d'appel LLM).
@@ -33,6 +34,19 @@ export async function estimateCost(
 ): Promise<EstimateCostResponse> {
   const response = await apiClient.post<EstimateCostResponse>(
     `/api/v1/unity-dialogues/graph/estimate-cost`,
+    request
+  )
+  return response.data
+}
+
+/**
+ * Estime le coût de la première réplique d'une scène : montant que son job oppose au budget.
+ */
+export async function estimateOpeningCost(
+  request: GenerateUnityDialogueRequest
+): Promise<EstimateCostResponse> {
+  const response = await apiClient.post<EstimateCostResponse>(
+    `/api/v1/unity-dialogues/graph/opening/estimate-cost`,
     request
   )
   return response.data

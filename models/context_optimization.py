@@ -77,7 +77,7 @@ class OptimizeContextResponse(BaseModel):
         ...,
         description="Sélection proposée (appliquer côté UI si l'utilisateur accepte)",
     )
-    selection_tokens_before: int = Field(..., ge=0, description="Tokens sélection (pipeline estimate-tokens) avant")
+    selection_tokens_before: int = Field(..., ge=0, description="Tokens de la sélection avant optimisation")
     selection_tokens_after: int = Field(..., ge=0, description="Tokens sélection après optimisation")
     tokens_saved: int = Field(..., ge=0, description="Économie = avant − après")
     changes: List[OptimizeContextChange] = Field(
