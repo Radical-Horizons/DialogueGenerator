@@ -47,7 +47,6 @@ const componentSize = (max) => ({
 const OVERSIZED_COMPONENTS = {
   'src/components/scene/script/ScriptView.tsx': 400,
   'src/components/fiches/FicheArticle.tsx': 396,
-  'src/components/generation/TemplateCreatorModal.tsx': 395,
   'src/components/graph/GraphEditor.tsx': 385,
   'src/components/scene/shell/SceneHealthPopover.tsx': 359,
   'src/components/scene/shell/SceneShell.tsx': 357,
