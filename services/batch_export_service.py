@@ -73,7 +73,7 @@ def batch_export_documents(
         Résultat agrégé : fichiers à télécharger / échecs.
 
     Raises:
-        ValidationException: Si le chemin Unity n'est pas configuré (avant boucle).
+        AuthorFacingError: Si le chemin Unity n'est pas configuré (avant boucle).
     """
     resolve_unity_dir(config_service, request_id)
     result = BatchExportResult()

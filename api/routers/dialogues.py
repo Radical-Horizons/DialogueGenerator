@@ -49,12 +49,8 @@ from api.dependencies import (
     get_llm_usage_service,
 )
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
-from api.exceptions import (
-    InternalServerException,
-    NotFoundException,
-    ValidationException,
-    public_error_message,
-)
+from api.exceptions import InternalServerException, NotFoundException, ValidationException
+from core.errors import AuthorFacingError, public_error_message
 from services.dialogue_generation_service import DialogueGenerationService
 from services.configuration_service import ConfigurationService
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
@@ -156,7 +152,7 @@ def _unity_export_errors(request_id: str, subject: str) -> Iterator[None]:
     """
     try:
         yield
-    except HTTPException:
+    except (AuthorFacingError, HTTPException):
         raise
     except FileNotFoundError as exc:
         raise NotFoundException(
@@ -425,8 +421,7 @@ async def preview_prompt(
 
     try:
         return await asyncio.to_thread(_run)
-    except ValidationException:
-        # Re-raise les ValidationException telles quelles
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur lors de la prévisualisation du prompt (request_id: {request_id}): {type(e).__name__}: {str(e)}")
@@ -545,8 +540,7 @@ async def estimate_tokens(
 
     try:
         return await asyncio.to_thread(_run)
-    except ValidationException:
-        # Re-raise les ValidationException telles quelles
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur lors de l'estimation de tokens (request_id: {request_id}): {type(e).__name__}: {str(e)}")

@@ -15,6 +15,7 @@ from api.schemas.dialogue import (
     UnitySchemaSectionSummary,
 )
 from api.exceptions import NotFoundException, ValidationException, InternalServerException
+from core.errors import AuthorFacingError
 from services.unity_dialogue_search_fields import extract_document_title
 from services.configuration_service import ConfigurationService
 from services.document_persistence_service import (
@@ -319,7 +320,7 @@ def read_unity_dialogue(
             resource_id=filename,
             request_id=request_id,
         )
-    except (ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur lors de la lecture du dialogue Unity {filename} (request_id: {request_id})")

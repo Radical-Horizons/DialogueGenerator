@@ -29,7 +29,8 @@ from api.dependencies import (
     get_scene_lot_job_manager,
     get_token_estimation_service,
 )
-from api.exceptions import AllLLMProvidersUnavailableError, ValidationException
+from api.exceptions import ValidationException
+from core.llm.errors import AllLLMProvidersUnavailableError
 from api.main import app
 from services.billable_user import get_billable_user_id
 from api.routers.auth import get_current_user

@@ -3,26 +3,12 @@ import logging
 from typing import Optional, Dict, Any
 from fastapi import HTTPException, status
 
-from constants import is_production_environment
+from core.errors import AuthorFacingError
 
 logger = logging.getLogger(__name__)
 
-#: Texte montré à la place de celui d'une erreur interne, en production.
-INTERNAL_ERROR_MESSAGE = "Une erreur interne s'est produite"
 
-
-def public_error_message(exc: Exception) -> str:
-    """Texte d'erreur montrable à l'auteur, pour un flux qui ne passe pas par les handlers de l'API.
-
-    Une ``APIException`` porte un message destiné à l'interface ; toute autre exception reste au
-    journal en production.
-    """
-    if isinstance(exc, APIException) and exc.code != "INTERNAL_ERROR":
-        return str(exc.detail)
-    return INTERNAL_ERROR_MESSAGE if is_production_environment() else str(exc)
-
-
-class APIException(HTTPException):
+class APIException(HTTPException, AuthorFacingError):
     """Exception de base pour l'API.
     
     Toutes les exceptions API héritent de cette classe pour une gestion
@@ -190,20 +176,4 @@ class InternalServerException(APIException):
             message=message,
             details=details,
             request_id=request_id
-        )
-
-
-class AllLLMProvidersUnavailableError(APIException):
-    """Tous les providers LLM de la chaîne ont échoué (Story 1.16)."""
-
-    def __init__(
-        self,
-        message: str = "Tous les providers LLM sont indisponibles",
-        request_id: Optional[str] = None,
-    ):
-        super().__init__(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            code="ALL_LLM_PROVIDERS_UNAVAILABLE",
-            message=message,
-            request_id=request_id,
         )

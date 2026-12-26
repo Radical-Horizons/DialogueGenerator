@@ -26,13 +26,11 @@ from api.dependencies import (
     get_token_estimation_service,
 )
 from api.exceptions import (
-    AllLLMProvidersUnavailableError,
-    APIException,
     InternalServerException,
     NotFoundException,
     ValidationException,
-    public_error_message,
 )
+from core.errors import AuthorFacingError, public_error_message
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
@@ -417,9 +415,7 @@ async def generate_node(
             message=str(e),
             request_id=request_id,
         )
-    except APIException:
-        raise
-    except AllLLMProvidersUnavailableError:
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception("Erreur lors de la génération de nœud (request_id: %s)", request_id)

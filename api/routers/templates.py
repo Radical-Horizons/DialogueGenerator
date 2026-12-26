@@ -25,7 +25,8 @@ from api.dependencies import (
     get_token_estimation_service,
     require_non_guest,
 )
-from api.exceptions import APIException, public_error_message
+from api.exceptions import APIException
+from core.errors import public_error_message
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
 from models.preset import PresetValidationResult

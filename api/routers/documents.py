@@ -50,6 +50,7 @@ from api.utils.document_paths import (
     resolve_journal_dir,
     resolve_layout_base,
 )
+from core.errors import AuthorFacingError
 from services.configuration_service import ConfigurationService
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_export_validation_service import validate_unity_export_document
@@ -148,7 +149,7 @@ def get_document(
             resource_id=document_id,
             request_id=request_id,
         )
-    except (ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur GET document {document_id} (request_id: {request_id})")
@@ -205,7 +206,7 @@ def get_layout(
             resource_id=document_id,
             request_id=request_id,
         )
-    except (ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur GET layout {document_id} (request_id: {request_id})")
@@ -280,7 +281,7 @@ def put_layout(
             resource_id=document_id,
             request_id=request_id,
         )
-    except (APIException, ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(
@@ -472,7 +473,7 @@ def get_edit_journal(
             resource_id=document_id,
             request_id=request_id,
         )
-    except (ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(
@@ -552,7 +553,7 @@ def put_edit_journal(
             resource_id=document_id,
             request_id=request_id,
         )
-    except (APIException, ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(
@@ -752,7 +753,7 @@ def put_document(
             resource_id=document_id,
             request_id=request_id,
         )
-    except (APIException, ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur PUT document {document_id} (request_id: {request_id})")
@@ -812,7 +813,7 @@ def delete_document(
             resource_id=document_id,
             request_id=request_id,
         )
-    except (ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur DELETE document {document_id} (request_id: {request_id})")

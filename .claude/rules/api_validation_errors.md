@@ -2,6 +2,7 @@
 description: Erreurs de validation API explicites — jamais de 422 opaque pour un réglage UI valide ; enregistrement refusé par le schéma Unity → réplique en faute.
 paths:
   - "api/schemas/**/*.py"
+  - "services/opening_request.py"
   - "services/unity_schema_validator.py"
   - "services/unity_export_validation_service.py"
   - "frontend/src/utils/documentValidationFieldErrors.ts"
@@ -9,7 +10,7 @@ paths:
 # Validation API explicite
 
 - Les plafonds Pydantic (`Field(ge/le)`) doivent rester **≥ toute valeur que le frontend peut envoyer** pour ce champ, ou le frontend doit normaliser **avant** l'appel (voir `utils/sceneGenerationSettings.ts`).
-- Garder alignés : `constants.py` `Defaults`, `api/schemas/dialogue.py`, `api/schemas/graph_generation_settings.py`, `frontend/src/utils/sceneGenerationSettings.ts` (`MAX_COMPLETION_TOKENS`, `MAX_CHOICES_CAP`).
+- Garder alignés : `constants.py` `Defaults`, `services/opening_request.py`, `api/schemas/graph_generation_settings.py`, `frontend/src/utils/sceneGenerationSettings.ts` (`MAX_COMPLETION_TOKENS`, `MAX_CHOICES_CAP`).
 - Les handlers FastAPI (`api/main.py` `validation_exception_handler`) renvoient déjà `error.details` par champ : le frontend doit les afficher en prod (`getErrorMessage`), pas seulement en dev.
 - Un nombre hors bornes dans Réglages › Modèles et budget : la raison s'écrit sous le champ et la valeur n'est pas enregistrée (`SceneGenerationSettings`), jamais un échec silencieux à la génération.
 

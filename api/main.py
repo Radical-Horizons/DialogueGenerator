@@ -22,7 +22,8 @@ from api.middleware.active_requests import ActiveRequestsMiddleware
 from api.middleware.billable_user_context import BillableUserContextMiddleware
 from api.middleware.cost_governance import CostGovernanceMiddleware, budget_check_error_response
 from api.authz import deny_guest_by_default, require_admin_user
-from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE, ValidationException
+from api.exceptions import APIException, ValidationException
+from core.errors import AuthorFacingError, INTERNAL_ERROR_MESSAGE
 from api.config.cors_resolution import resolve_production_cors_origins
 from api.middleware.rate_limiter import get_limiter, rate_limit_exception_handler
 from api.app_version import APP_VERSION
@@ -279,16 +280,18 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
 
 
 # Handler global d'exceptions
+# ``APIException`` aussi : sinon le handler de ``HTTPException``, dont elle hérite d'abord, la prend.
 @app.exception_handler(APIException)
-async def api_exception_handler(request: Request, exc: APIException) -> JSONResponse:
-    """Gère les exceptions API personnalisées.
+@app.exception_handler(AuthorFacingError)
+async def api_exception_handler(request: Request, exc: AuthorFacingError) -> JSONResponse:
+    """Rend une erreur dont le message s'adresse à l'auteur.
 
     En production, le message et les détails d'une erreur interne (souvent le texte d'une
     exception Python) restent au journal ; les autres codes portent un message destiné à l'interface.
 
     Args:
         request: La requête HTTP.
-        exc: L'exception API.
+        exc: L'erreur.
         
     Returns:
         Réponse JSON avec format d'erreur standardisé.

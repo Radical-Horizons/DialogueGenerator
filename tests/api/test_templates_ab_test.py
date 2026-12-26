@@ -20,7 +20,7 @@ from api.dependencies import (
     get_template_service,
     get_token_estimation_service,
 )
-from api.exceptions import INTERNAL_ERROR_MESSAGE
+from core.errors import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.routers.auth import get_current_user
 from models.dialogue_quality import (

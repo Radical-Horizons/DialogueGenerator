@@ -11,12 +11,9 @@ import pytest
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 
-from api.exceptions import (
-    INTERNAL_ERROR_MESSAGE,
-    AllLLMProvidersUnavailableError,
-    InternalServerException,
-    NotFoundException,
-)
+from api.exceptions import InternalServerException, NotFoundException
+from core.errors import INTERNAL_ERROR_MESSAGE
+from core.llm.errors import AllLLMProvidersUnavailableError
 from api.main import api_exception_handler, app, http_exception_handler, unreadable_budget_handler
 from services.repositories.cost_budget_repository import CostBudgetUnreadableError
 

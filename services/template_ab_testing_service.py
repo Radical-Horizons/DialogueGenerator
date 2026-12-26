@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
 
-from api.exceptions import public_error_message
+from core.errors import public_error_message
 from models.context_selection import ContextSelection
 from models.dialogue_quality import EvaluateDialogueQualityResponse
 from models.template import TemplateConfiguration
