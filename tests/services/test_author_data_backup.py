@@ -45,15 +45,12 @@ NOW = datetime(2026, 12, 26, 9, 30, tzinfo=timezone.utc)
 SENT_AS_IS = {
     "ai_conversation_messages",
     "ai_conversations",
-    "app_settings",
     "collection_dialogues",
     "collections",
     "dialogue_shares",
     "dialogues_index",
     "dialogues_search_meta",
     "schema_migrations",
-    "template_suggestion_context_usage",
-    "template_suggestion_usage",
     "user_settings",
 }
 REDUCED = {"users", "audit_logs", "dialogues_search_fts"}

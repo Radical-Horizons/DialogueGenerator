@@ -30,6 +30,7 @@ EXPECTED_MIGRATION_VERSIONS = [
     ("014",),
     ("015",),
     ("016",),
+    ("017",),
 ]
 
 
@@ -84,7 +85,6 @@ def test_lifespan_creates_and_reuses_application_database(tmp_path: Path) -> Non
                 "schema_migrations",
                 "users",
                 "user_settings",
-                "app_settings",
                 "dialogues_index",
                 "dialogue_shares",
                 "audit_logs",
@@ -92,7 +92,6 @@ def test_lifespan_creates_and_reuses_application_database(tmp_path: Path) -> Non
                 "collection_dialogues",
                 "dialogues_search_meta",
                 "dialogues_search_fts",
-                "template_suggestion_usage",
                 "ai_conversations",
                 "ai_conversation_messages",
             } <= tables
@@ -158,5 +157,28 @@ def test_audit_log_already_written_becomes_append_only(tmp_path: Path) -> None:
         assert database.execute_fetchall("SELECT id, actor_username FROM audit_logs") == [
             ("a1", "lea")
         ]
+    finally:
+        database.close()
+
+
+def test_tables_nobody_reads_are_dropped_with_their_rows(tmp_path: Path) -> None:
+    """La migration 017 passe sur une base où ces tables ont servi, compte rattaché compris."""
+    database = _database_before(tmp_path, 17)
+    try:
+        database.execute(
+            "INSERT INTO users(id, username, role, is_active, created_at, updated_at) "
+            "VALUES ('u1', 'admin', 'admin', 1, 'x', 'x')"
+        )
+        database.execute("INSERT INTO app_settings VALUES ('notion_sync_enabled', 'true', 'u1', 'x')")
+        database.execute("INSERT INTO template_suggestion_usage VALUES ('u1', 'custom', 't1', 3)")
+        migrations_runner.MigrationRunner(database).run_pending()
+
+        tables = {
+            row[0] for row in database.execute_fetchall("SELECT name FROM sqlite_master")
+        }
+        assert not tables & {
+            "app_settings", "template_suggestion_usage", "template_suggestion_context_usage",
+        }
+        assert database.execute_scalar("SELECT COUNT(*) FROM users") == 1
     finally:
         database.close()
