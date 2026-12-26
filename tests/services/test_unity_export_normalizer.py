@@ -302,23 +302,33 @@ class TestUnityExportNormalizer:
 
 
 def _document_with_editor_fields() -> dict:
-    """Dialogue enregistré portant chaque champ d'éditeur, à son étage."""
+    """Dialogue enregistré portant chaque champ d'éditeur, à son étage.
+
+    Écrits en toutes lettres : tirés des listes ``EDITOR_ONLY_*_FIELDS``, un champ qui en sort
+    par erreur sortirait aussi du test.
+    """
     return {
         "schemaVersion": UNITY_SCHEMA_VERSION,
-        **{field: {"note": field} for field in EDITOR_ONLY_DOCUMENT_FIELDS},
+        "scene": {"brief": "Une taverne."},
         "nodes": [
             {
                 "id": "START",
                 "speaker": "PNJ",
                 "displayName": "Adieux",
                 "line": "Adieu.",
-                **{field: f"note {field}" for field in EDITOR_ONLY_NODE_FIELDS},
+                "contextGddContentFingerprint": "9c1f",
+                "contextGddHash": "a41b",
+                "gddContextSelectionsSnapshot": {"characters_full": ["Uresaïr"]},
+                "lastGenerationInstructions": "Plus sec.",
+                "regenerationHistory": [{"timestamp": "2026-11-20T10:00:00Z"}],
+                "status": "pending",
+                "tag": "acte 1",
                 "choices": [
                     {
                         "choiceId": "c1",
                         "text": "Je m'en vais",
                         "targetNode": "END",
-                        **{field: True for field in EDITOR_ONLY_CHOICE_FIELDS},
+                        "intendedEnd": True,
                     },
                 ],
             }
