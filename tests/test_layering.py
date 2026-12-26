@@ -36,8 +36,6 @@ KNOWN_API_IMPORTS: frozenset[tuple[str, str]] = frozenset(
         ("services/dialogue_flag_reference_validation.py", "api.schemas.choice_effects"),
         ("services/dialogue_flag_reference_validation.py", "api.schemas.visibility_conditions"),
         ("services/dialogue_flag_reference_validation_service.py", "api.schemas.graph"),
-        ("services/dialogue_preview_eval.py", "api.schemas.visibility_conditions"),
-        ("services/dialogue_preview_service.py", "api.schemas.dialogue_preview"),
         ("services/dialogue_tree_expansion_service.py", "api.schemas.dialogue"),
         ("services/export_log_recorder.py", "api.exceptions"),
         ("services/game_systems_integration_service.py", "api.schemas.game_systems"),
