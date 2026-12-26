@@ -13,6 +13,7 @@ from api.dependencies import get_config_service, get_document_persistence_servic
 from api.main import app
 from api.routers.auth import get_current_user
 from api.routers.gdd_fiches import get_gdd_fiches_root
+from services import gdd_fiches_service
 from services.configuration_service import ConfigurationService
 
 SPECIES_ID = "1a16e4d2-1b45-8062-aaa7-f39bb07d72f8"
@@ -166,6 +167,39 @@ def test_list_summary_carries_notion_state_and_sync_date(client: TestClient) -> 
     assert fiche["notion_modified_at"] == "2026-07-22T20:27:00.000Z"
     assert fiche["synced_at"]
     assert fiche["uses"] == []
+
+
+def test_a_second_visit_reads_only_what_changed(
+    client: TestClient, dialogue_dir: Path, gdd_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fiches et scènes ne sont relues que si leur fichier change ; une fiche ouverte relit la sienne."""
+    cited = {"npcs": [{"name": "Solitaire", "entryId": LONELY_ID}]}
+    _scene(dialogue_dir, "acte_1", cited, 2)
+    _scene(dialogue_dir, "acte_2", cited, 2)
+    read: list[str] = []
+    read_json = gdd_fiches_service._read_json
+
+    def spy(path: Path) -> Any:
+        read.append(path.name)
+        return read_json(path)
+
+    monkeypatch.setattr(gdd_fiches_service, "_read_json", spy)
+    client.get("/api/v1/gdd-fiches")
+    client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}")
+    read.clear()
+
+    client.get("/api/v1/gdd-fiches")
+    assert read == []
+    client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}")
+    assert read == [f"Forgeron_Test_{NPC_ID}.json"]
+
+    read.clear()
+    _scene(dialogue_dir, "acte_2", {"npcs": []}, 2)
+    renamed = _fiche("Solitaire", LONELY_ID, {"Type": "PNJ majeur"})
+    _write(gdd_root / "personnages", renamed)
+    fiche = _by_name(_category(client.get("/api/v1/gdd-fiches").json(), "personnages"), "Solitaire")
+    assert sorted(read) == [f"Solitaire_{LONELY_ID}.json", "acte_2.scene.json"]
+    assert (fiche["type"], [use["scene_id"] for use in fiche["uses"]]) == ("PNJ majeur", ["acte_1"])
 
 
 def test_detail_resolves_relations_and_drops_unknown_ids(client: TestClient) -> None:

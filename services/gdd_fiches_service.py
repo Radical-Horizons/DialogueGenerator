@@ -170,11 +170,16 @@ class _SceneRef:
 
 @dataclass
 class _Fiche:
-    """Fiche lue sur disque."""
+    """Fiche lue sur disque, sans ses sections : ``read_full`` relit le fichier entier."""
 
     category: FicheCategory
-    record: dict[str, Any]
+    record: Mapping[str, Any]
     path: Path
+
+    def read_full(self) -> Mapping[str, Any]:
+        """Fiche entière ; vide si le fichier a disparu ou n'est plus lisible."""
+        record = _read_json(self.path)
+        return record if isinstance(record, dict) else {}
 
     @property
     def id(self) -> str:
@@ -241,6 +246,89 @@ def _read_json(path: Path) -> Any:
     except (OSError, ValueError):
         logger.warning("JSON illisible ignoré : %s", path, exc_info=True)
         return None
+
+
+class _ParsedFiles:
+    """Ce que la liste retient de chaque fichier, relu quand sa date ou sa taille change.
+
+    Sans verrou : deux lectures simultanées d'un même fichier donnent la même valeur.
+    """
+
+    def __init__(self) -> None:
+        """Initialise un cache vide."""
+        self._entries: dict[Path, tuple[tuple[int, int], Any]] = {}
+
+    def get(self, path: Path, parse: Callable[[Path], Any]) -> Any:
+        """Valeur de ``parse(path)`` ; ``None`` si le fichier a disparu depuis le listage."""
+        try:
+            stat = path.stat()
+        except OSError:
+            return None
+        stamp = (stat.st_mtime_ns, stat.st_size)
+        cached = self._entries.get(path)
+        if cached and cached[0] == stamp:
+            return cached[1]
+        value = parse(path)
+        self._entries[path] = (stamp, value)
+        return value
+
+
+_PARSED = _ParsedFiles()
+
+
+def _read_fiche_head(path: Path) -> dict[str, Any] | None:
+    """Nom, id et propriétés d'une fiche ; ``None`` si elle est illisible ou sans id Notion.
+
+    Les sections font l'essentiel du poids du GDD : elles ne restent pas en mémoire.
+    """
+    record = _read_json(path)
+    if not (isinstance(record, dict) and record.get("Nom") and record.get("notion_page_id")):
+        return None
+    return {key: record.get(key) for key in ("Nom", "notion_page_id", "values")}
+
+
+def _read_scene_head(path: Path) -> tuple[str, int]:
+    """Titre et nombre de répliques d'une scène."""
+    document = _read_json(path)
+    return _scene_title(document, path.stem), count_replies(_document_nodes(document))
+
+
+def _read_scene_refs(sheet_path: Path) -> list[_SceneRef]:
+    """Fiches citées par une fiche de scène, avec leur rôle ; vide si elle est illisible."""
+    sheet = _read_json(sheet_path)
+    return _scene_refs(sheet) if isinstance(sheet, dict) else []
+
+
+def _scene_refs(sheet: Mapping[str, Any]) -> list[_SceneRef]:
+    """Fiches citées par le contenu d'une fiche de scène, avec leur rôle."""
+    refs: list[_SceneRef] = []
+
+    def add(raw: Any, category: str, role: str) -> None:
+        if not isinstance(raw, dict):
+            return
+        name = raw.get("name")
+        entry_id = raw.get("entryId")
+        refs.append(
+            _SceneRef(
+                category=category,
+                entry_id=entry_id if isinstance(entry_id, str) and entry_id.strip() else None,
+                name=name if isinstance(name, str) else "",
+                role=role,
+            )
+        )
+
+    npcs = sheet.get("npcs")
+    for npc in npcs if isinstance(npcs, list) else []:
+        add(npc, "personnages", ROLE_NPC)
+    add(sheet.get("pc"), "personnages", ROLE_PC)
+    add(sheet.get("place"), "lieux", ROLE_PLACE)
+    linked = sheet.get("linkedEntries")
+    for entry in linked if isinstance(linked, list) else []:
+        if isinstance(entry, dict):
+            category = _CATEGORY_BY_CONTEXT_KEY.get(str(entry.get("category") or ""))
+            if category:
+                add(entry, category, ROLE_LINKED)
+    return refs
 
 
 def _scene_title(document: Any, document_id: str) -> str:
@@ -469,41 +557,10 @@ class GddFichesService:
             return []
         fiches: list[_Fiche] = []
         for path in sorted(p for p in folder.glob("*.json") if p.is_file()):
-            record = _read_json(path)
-            if isinstance(record, dict) and record.get("Nom") and record.get("notion_page_id"):
-                fiches.append(_Fiche(category=category, record=record, path=path))
+            head = _PARSED.get(path, _read_fiche_head)
+            if head:
+                fiches.append(_Fiche(category=category, record=head, path=path))
         return fiches
-
-    def _scene_refs(self, sheet: Mapping[str, Any]) -> list[_SceneRef]:
-        """Fiches citées par une fiche de scène, avec leur rôle."""
-        refs: list[_SceneRef] = []
-
-        def add(raw: Any, category: str, role: str) -> None:
-            if not isinstance(raw, dict):
-                return
-            name = raw.get("name")
-            entry_id = raw.get("entryId")
-            refs.append(
-                _SceneRef(
-                    category=category,
-                    entry_id=entry_id if isinstance(entry_id, str) and entry_id.strip() else None,
-                    name=name if isinstance(name, str) else "",
-                    role=role,
-                )
-            )
-
-        npcs = sheet.get("npcs")
-        for npc in npcs if isinstance(npcs, list) else []:
-            add(npc, "personnages", ROLE_NPC)
-        add(sheet.get("pc"), "personnages", ROLE_PC)
-        add(sheet.get("place"), "lieux", ROLE_PLACE)
-        linked = sheet.get("linkedEntries")
-        for entry in linked if isinstance(linked, list) else []:
-            if isinstance(entry, dict):
-                category = _CATEGORY_BY_CONTEXT_KEY.get(str(entry.get("category") or ""))
-                if category:
-                    add(entry, category, ROLE_LINKED)
-        return refs
 
     def usage_index(self, fiches: Iterable[_Fiche]) -> dict[str, list[SceneUse]]:
         """Scènes qui utilisent chaque fiche, clé = id normalisé.
@@ -525,8 +582,8 @@ class GddFichesService:
             if path.name.endswith(".layout.json") or path.name.endswith(".json.json"):
                 continue
             document_id = path.stem
-            sheet_path = scene_sheet_path(directory, document_id)
-            if not sheet_path.is_file():
+            refs = _PARSED.get(scene_sheet_path(directory, document_id), _read_scene_refs)
+            if not refs:
                 continue
             try:
                 if not self._can_list(document_id, path):
@@ -534,15 +591,10 @@ class GddFichesService:
             except (OSError, ValueError):
                 logger.warning("Droit de lecture illisible pour %s", document_id, exc_info=True)
                 continue
-            sheet = _read_json(sheet_path)
-            if not isinstance(sheet, dict):
+            scene = _PARSED.get(path, _read_scene_head)
+            if scene is None:
                 continue
-            refs = self._scene_refs(sheet)
-            if not refs:
-                continue
-            document = _read_json(path)
-            title = _scene_title(document, document_id)
-            replies = count_replies(_document_nodes(document))
+            title, replies = scene
             for ref in refs:
                 used = by_id.get(normalize_id(ref.entry_id)) if ref.entry_id else None
                 if used is None or used.category.key != ref.category:
@@ -653,7 +705,7 @@ class GddFichesService:
             text = _text(raw)
             if text:
                 parts.append(text)
-        for section in self._sections(fiche.record, names):
+        for section in self._sections(fiche.read_full(), names):
             parts.extend(_MARKDOWN_MARK_RE.sub("", line) for line in section["text"].split("\n"))
         body = " ".join(" ".join(parts).split())
         epithet = " ".join(_text(values.get("Épithète")).split())
@@ -781,7 +833,7 @@ class GddFichesService:
             if epithet:
                 lines.append(epithet)
             lines.extend(f"{fact['label']} : {fact['value']}" for fact in self._facts(fiche))
-            for section in self._sections(fiche.record, names):
+            for section in self._sections(fiche.read_full(), names):
                 lines.append(f"\n{section['title']}\n{section['text']}")
             out[(category_key, entry_id)] = "\n".join(lines).strip()
         return out
@@ -805,5 +857,5 @@ class GddFichesService:
             "category_file": category.category_file,
             "aliases": _text(fiche.values.get("Alias")),
             "facts": self._facts(fiche),
-            "sections": self._sections(fiche.record),
+            "sections": self._sections(fiche.read_full()),
         }
