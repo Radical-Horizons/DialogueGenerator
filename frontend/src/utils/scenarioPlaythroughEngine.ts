@@ -14,7 +14,6 @@ import { evaluateChoiceEffortAccess } from './effortPreview'
 import {
   evaluateSkillCheck,
   formatSkillCheckSummary,
-  getChoiceSkillCheckPreview,
   type SkillCheckDefinition,
   type SkillCheckIssue,
 } from './skillChecks'
@@ -28,7 +27,6 @@ export interface PlaythroughChoicePresentation {
   text: string
   status: PlaythroughChoiceStatus
   disabledReason?: string
-  skillCheckSummary?: string
   hasEffects: boolean
   selectable: boolean
 }
@@ -259,7 +257,6 @@ function evaluateLegacyTestNode(
 function resolveChoiceTarget(
   choice: {
     targetNode?: string
-    skillCheck?: SkillCheckDefinition
     test?: string
     testCriticalFailureNode?: string
     testFailureNode?: string
@@ -271,18 +268,6 @@ function resolveChoiceTarget(
   sourceNodeId: string,
   choiceIndex: number,
 ): { nextNodeId: string | null; skillMessage?: string } {
-  const skillPreview = getChoiceSkillCheckPreview(choice, skillStateFromPreview(ctx.gameSystemsState))
-  if (choice.skillCheck && skillPreview) {
-    const issue = ctx.forcedSkillCheckIssue ?? skillPreview.issue
-    const targetFromBranch = choice.skillCheck.branches?.[issue] ?? skillPreview.targetNode
-    if (targetFromBranch) {
-      return {
-        nextNodeId: targetFromBranch,
-        skillMessage: formatSkillCheckSummary(choice.skillCheck, { ...skillPreview, issue }),
-      }
-    }
-  }
-
   if (choice.test?.trim()) {
     const legacyId = `test-node-${sourceNodeId}-choice-${choiceIndex}`
     const testNode = nodeById(graph.nodes, legacyId)
@@ -332,7 +317,6 @@ export function getChoicePresentation(
     visibilityConditions?: VisibilityConditionsBlock
     effortCost?: number
     choiceEffects?: ChoiceEffect[]
-    skillCheck?: SkillCheckDefinition
     traitRequirements?: PlaythroughTraitRequirement[]
   },
   ctx: PlaythroughRuntimeContext,
@@ -344,11 +328,6 @@ export function getChoicePresentation(
   const effortAccess = evaluateChoiceEffortAccess(choice, {
     availablePool: ctx.gameSystemsState.effortPool,
   })
-  const skillPreview = getChoiceSkillCheckPreview(choice, skillStateFromPreview(ctx.gameSystemsState))
-  const skillCheckSummary =
-    choice.skillCheck && skillPreview
-      ? formatSkillCheckSummary(choice.skillCheck, skillPreview)
-      : undefined
 
   if (maskReason) {
     return {
@@ -356,7 +335,6 @@ export function getChoicePresentation(
       text,
       status: 'masked',
       disabledReason: maskReason,
-      skillCheckSummary,
       hasEffects: Boolean(choice.choiceEffects?.length),
       selectable: false,
     }
@@ -367,7 +345,6 @@ export function getChoicePresentation(
       text,
       status: 'effort_blocked',
       disabledReason: effortAccess.disabledReason,
-      skillCheckSummary,
       hasEffects: Boolean(choice.choiceEffects?.length),
       selectable: false,
     }
@@ -380,7 +357,6 @@ export function getChoicePresentation(
       text,
       status: 'trait_blocked',
       disabledReason: traitReason,
-      skillCheckSummary,
       hasEffects: Boolean(choice.choiceEffects?.length),
       selectable: false,
     }
@@ -389,7 +365,6 @@ export function getChoicePresentation(
     index: choiceIndex,
     text,
     status: tested ? 'tested' : 'untested',
-    skillCheckSummary,
     hasEffects: Boolean(choice.choiceEffects?.length),
     selectable: true,
   }
@@ -430,7 +405,6 @@ export function applyPlaythroughChoice(
     visibilityConditions?: VisibilityConditionsBlock
     effortCost?: number
     choiceEffects?: ChoiceEffect[]
-    skillCheck?: SkillCheckDefinition
     targetNode?: string
     test?: string
     testCriticalFailureNode?: string
@@ -511,9 +485,6 @@ const COVERAGE_GAME_SYSTEMS: PreviewGameSystemsState = {
   attributes: {},
   skills: {},
   effortPool: Number.POSITIVE_INFINITY,
-  reputationValues: {},
-  factionTitles: {},
-  simulationLimits: [],
 }
 
 /**

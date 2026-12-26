@@ -36,6 +36,7 @@ const CHOICE_FIELD = {
   trait: 'traitRequirements',
   test: 'test',
   condition: 'visibilityConditions',
+  legacy_condition: 'condition',
   effect: 'choiceEffects',
 } as const
 

@@ -73,11 +73,9 @@ describe('modules lus à l’ouverture de l’app, stockage refusé', () => {
     await expect(load()).resolves.toBeDefined()
   })
 
-  it('les options d’export lues au rendu de l’Accueil prennent leur défaut', async () => {
+  it('les options de téléchargement lues au rendu de l’Accueil prennent leur défaut', async () => {
     refuseStorage()
-    const batch = await import('./batchExportOptions')
     const download = await import('./downloadExportOptions')
-    expect(batch.loadBatchExportOptions()).toEqual(batch.DEFAULT_BATCH_EXPORT_OPTIONS)
     expect(download.loadDownloadExportOptions()).toEqual(download.DEFAULT_DOWNLOAD_EXPORT_OPTIONS)
   })
 

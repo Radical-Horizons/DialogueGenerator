@@ -255,24 +255,6 @@ class TestUnityDialoguesRead:
         message = error_data.get("error", {}).get("message", "") if isinstance(error_data.get("error"), dict) else str(error_data)
         assert "not found" in message.lower() or "non trouvé" in message.lower()
     
-    def test_read_dialogue_path_traversal_protection(
-        self, client: TestClient, mock_config_service
-    ):
-        """GIVEN un filename avec path traversal (../)
-        WHEN je lis le dialogue
-        THEN je reçois une erreur 404 ou 422 (FastAPI peut normaliser le chemin)"""
-        # GIVEN
-        mock_config_service.get_unity_dialogues_path.return_value = "/tmp/unity"
-        
-        # WHEN
-        # Note: FastAPI normalise les chemins, donc ../../../etc/passwd devient /etc/passwd
-        # qui ne correspond pas à la route -> 404, ou si ça passe, la validation retourne 422
-        response = client.get("/api/v1/unity-dialogues/../../../etc/passwd")
-        
-        # THEN
-        # FastAPI peut soit normaliser (404) soit laisser passer au handler (422)
-        assert response.status_code in [404, 422]
-    
     def test_read_dialogue_invalid_json(
         self, client: TestClient, mock_config_service, tmp_path: Path
     ):

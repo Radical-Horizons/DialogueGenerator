@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 36ac517265db2ed1
+// Schéma : 576a8ad6348c9116
 
 import type { components } from './schema'
 import type * as M0 from '@/types/template'
@@ -143,10 +143,7 @@ export type Contract = [
   Received<M22.GenerationDraft, Api['GenerationDraft'], Unknown<M22.GenerationDraft, Api['GenerationDraft']>>,
   Received<M3.GenerationLogEntry, Api['GenerationLogEntry'], Unknown<M3.GenerationLogEntry, Api['GenerationLogEntry']>>,
   Received<M3.GenerationLogsResponse, Api['GenerationLogsResponse'], Unknown<M3.GenerationLogsResponse, Api['GenerationLogsResponse']>>,
-  Sent<M23.GraphMetadata, Api['GraphMetadata-Input'], Unknown<M23.GraphMetadata, Api['GraphMetadata-Input']>>,
-  Received<M23.GraphMetadata, Api['GraphMetadata-Output'], Unknown<M23.GraphMetadata, Api['GraphMetadata-Output']>>,
-  Sent<M2.GraphMetadata, Api['GraphMetadata-Input'], Unknown<M2.GraphMetadata, Api['GraphMetadata-Input']>>,
-  Received<M2.GraphMetadata, Api['GraphMetadata-Output'], Unknown<M2.GraphMetadata, Api['GraphMetadata-Output']>>,
+  Received<M23.GraphMetadata, Api['GraphMetadata'], Unknown<M23.GraphMetadata, Api['GraphMetadata']>>,
   Received<M4.ItemListResponse, Api['ItemListResponse'], Unknown<M4.ItemListResponse, Api['ItemListResponse']>>,
   Received<M4.ItemResponse, Api['ItemResponse'], Unknown<M4.ItemResponse, Api['ItemResponse']>>,
   Received<M13.LayoutGetResponse, Api['LayoutGetResponse'], Unknown<M13.LayoutGetResponse, Api['LayoutGetResponse']>>,
@@ -189,8 +186,6 @@ export type Contract = [
   Sent<M4.RuleCondition, Api['RuleCondition-Input'], Unknown<M4.RuleCondition, Api['RuleCondition-Input']>>,
   Received<M4.RuleCondition, Api['RuleCondition-Output'], Unknown<M4.RuleCondition, Api['RuleCondition-Output']>>,
   Received<M17.RuntimeSourceStatus, Api['RuntimeSourceStatus'], Unknown<M17.RuntimeSourceStatus, Api['RuntimeSourceStatus']>>,
-  Sent<M2.SaveGraphRequest, Api['SaveGraphRequest'], Unknown<M2.SaveGraphRequest, Api['SaveGraphRequest']>>,
-  Received<M2.SaveGraphResponse, Api['SaveGraphResponse'], Unknown<M2.SaveGraphResponse, Api['SaveGraphResponse']>>,
   Received<M4.SceneCastMember, Api['SceneCastMember'], Unknown<M4.SceneCastMember, Api['SceneCastMember']>>,
   Sent<M26.SceneLotCreateRequest, Api['SceneLotCreateRequest'], Unknown<M26.SceneLotCreateRequest, Api['SceneLotCreateRequest']>>,
   Sent<M26.SceneLotFilters, Api['SceneLotFilters'], Unknown<M26.SceneLotFilters, Api['SceneLotFilters']>>,
@@ -251,7 +246,6 @@ export type Contract = [
   Received<M2.ValidateGraphResponse, Api['ValidateGraphResponse'], Unknown<M2.ValidateGraphResponse, Api['ValidateGraphResponse']>>,
   Sent<M2.ValidateLoreExplicitRequest, Api['ValidateLoreExplicitRequest'], Unknown<M2.ValidateLoreExplicitRequest, Api['ValidateLoreExplicitRequest']>>,
   Received<M2.ValidateLoreExplicitResponse, Api['ValidateLoreExplicitResponse'], Unknown<M2.ValidateLoreExplicitResponse, Api['ValidateLoreExplicitResponse']>>,
-  Sent<M2.ValidateSchemaRequest, Api['ValidateSchemaRequest'], Unknown<M2.ValidateSchemaRequest, Api['ValidateSchemaRequest']>>,
   Received<M2.ValidateSchemaResponse, Api['ValidateSchemaResponse'], Unknown<M2.ValidateSchemaResponse, Api['ValidateSchemaResponse']>>,
   Received<M2.ValidationErrorDetail, Api['ValidationErrorDetail'], Unknown<M2.ValidationErrorDetail, Api['ValidationErrorDetail']>>,
   Received<M25.VocabularyStatsResponse, Api['VocabularyStatsResponse'], Unknown<M25.VocabularyStatsResponse, Api['VocabularyStatsResponse']>>,

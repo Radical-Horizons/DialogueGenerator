@@ -69,6 +69,23 @@ def open_test_outcomes(choice: Mapping[str, Any]) -> List[str]:
     return [name for field, name in TEST_OUTCOMES if _is_open_target(choice.get(field))]
 
 
+def choice_is_empty(choice: Mapping[str, Any]) -> bool:
+    """Vrai si la réponse n'a pas de texte. Miroir front : ``choiceIsEmpty`` (``scriptPath.ts``)."""
+    text = choice.get("text")
+    return not (isinstance(text, str) and text.strip())
+
+
+def choice_is_unwritten(choice: Mapping[str, Any]) -> bool:
+    """Vrai si l'auteur n'a rien mis derrière cette réponse : ni texte, ni suite, ni issue.
+
+    ``END`` n'est pas une suite : l'éditeur l'écrit sur toute réponse sans cible. Une condition ou
+    un effet posé sur elle ne compte pas non plus : le joueur n'aurait qu'un bouton vide.
+    """
+    if not choice_is_empty(choice) or not _is_open_target(choice.get("targetNode")):
+        return False
+    return not choice_has_test(choice) or len(open_test_outcomes(choice)) == len(TEST_OUTCOMES)
+
+
 def requested_test_outcomes(
     choice: Mapping[str, Any], target_outcome: Optional[str] = None
 ) -> List[str]:

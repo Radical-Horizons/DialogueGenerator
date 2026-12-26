@@ -24,6 +24,7 @@ from services.dialogue_path_context import DialoguePathStep, format_path_history
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.document_choice_id_service import stable_choice_id
 from services.generated_markup_cleanup import tidy_choice_action_markup
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.sibling_tasks import sibling_tasks
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_node_validation_service import validate_enriched_node
@@ -614,8 +615,10 @@ Instructions pour la suite:
         # Le validateur accepte "END" comme référence valide même sans nœud explicite.
         # Cela évite d'afficher un nœud "END" éditable dans l'interface, car ce n'est pas un vrai nœud.
         logger.info("Enrichissement terminé: nœud avec ID")
+        # Cette réplique va à l'auteur, pas au jeu : une réponse rendue sans texte lui revient à écrire.
         normalized = normalize_unity_export_document(
-            {"schemaVersion": "1.2.0", "nodes": [node_dict]},
+            {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [node_dict]},
+            keep_author_input=True,
         )
         return normalized["nodes"]
 

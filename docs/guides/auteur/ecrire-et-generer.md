@@ -68,4 +68,4 @@ Le segment PROBLÈMES de la barre d'état ouvre le popover Santé. Erreurs : ré
 
 ## Export Unity
 
-« Actions ▾ », dans la barre de vue, propose l'export Unity : la scène est vérifiée, enregistrée, puis le fichier du jeu est téléchargé. Les fins voulues et les états d'édition n'y figurent pas.
+« Actions ▾ », dans la barre de vue, propose l'export Unity : la scène est enregistrée, le fichier du jeu est contrôlé, puis « Télécharger » le donne. Refusé par le contrôle, il ne se télécharge pas : ses erreurs s'affichent, et un clic mène à la réplique. Les fins voulues et les états d'édition n'y figurent pas.

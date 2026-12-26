@@ -28,6 +28,7 @@ from uuid import uuid4
 
 from services.atomic_io import unlink_with_retry, write_text_atomic
 from services.unity_dialogue_search_fields import count_replies
+from services.unity_document_format import to_canonical_document
 
 logger = logging.getLogger(__name__)
 
@@ -151,16 +152,14 @@ def _fingerprint(state: SceneState) -> str:
 
 
 def parse_document(content: bytes | None) -> dict[str, Any] | None:
-    """Document lu depuis ses octets ; ``None`` si absent ou illisible, liste héritée enveloppée."""
+    """Document lu depuis ses octets, à la forme canonique ; ``None`` si absent ou illisible."""
     if content is None:
         return None
     try:
         raw = json.loads(content.decode("utf-8"))
     except ValueError:
         return None
-    if isinstance(raw, list):
-        return {"schemaVersion": "1.1.0", "nodes": raw}
-    return raw if isinstance(raw, dict) else None
+    return to_canonical_document(raw) if isinstance(raw, (list, dict)) else None
 
 
 def parse_object(content: bytes | None) -> dict[str, Any] | None:

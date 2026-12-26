@@ -95,13 +95,6 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/backlog/story-ai-conversation-noeud-dialogue-plan.md`
   summary: Sous `DISABLE_AUTH=true`, l'admin factice `{"id": "1"}` n'existe pas dans `users` : créer une conversation IA (comme une collection) lève une `IntegrityError` de clé étrangère, donc un 500.
   evidence: `ai_conversations.owner_id` et `collections.owner_id` référencent `users(id)` avec `foreign_keys=ON` ; `get_current_user` renvoie l'id `"1"` sans jeton quand l'auth est désactivée (`api/routers/auth.py:143-149`). Dev uniquement, défaut applicatif `DISABLE_AUTH=false`.
-- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
-  summary: Métadonnées hors nœuds et métadonnées éditeur traitées différemment selon le chemin — le lot garde `title`, `status`, `contextGddHash`, `lastGenerationInstructions`, `gddContextSelectionsSnapshot` ; `front-canonique` ne retire que `status` et perd le `title` du document (Voknir) ; `save-and-write` retire toutes les métadonnées éditeur (L'offre sous les braises, export accepté). À aligner sur une seule liste dans une PR à part, avant 20.4 (qui ajoute `scene`), jamais dans 20.4.
-  evidence: `graphToDocument` renvoie `{ schemaVersion: '1.1.0', nodes }` (`frontend/src/utils/documentToGraph.ts:425`) ; `graph_to_unity_json` retire cinq champs éditeur (`services/graph_conversion_service.py:353`) ; lot : `preserve_source_fields=True` (`services/batch_export_service.py:119`).
-  note: (PR `fix/export-unity-golden-ecarts`) l'aperçu servi par « Exporter » garde, comme le lot, `title` et les métadonnées éditeur ; reste `python-graphe` qui les retire. Toujours à aligner avant 20.4.
-- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
-  summary: Étendre le contrôle local des dialogues d'`Assets/Dialogue/` aux chemins front (`front-canonique`, `front-payload`), que 20.8 et 20.4 réécrivent.
-  evidence: `scripts/golden-export-local.py` ne passe que par `python-lot` ; les chemins front ne sont contrôlés que sur 5 fixtures. À reprendre avec le script local du volet 2 de 20.1 (`parse`/`serialize`).
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: En lot par job, le contexte noté sur les nœuds créés est recalculé à l'application du rapport, pas celui envoyé au lancement.
   evidence: `contextForParent` (`useBatchGenerateFromNodes.ts`) relit la fiche à l'application ; une fiche modifiée entre-temps fausse `gddContextSelectionsSnapshot` et l'indicateur « GDD périmé ». Le même recalcul existait avec la colonne globale.
@@ -178,9 +171,6 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-clavier-pattern-composite-focus-visible-curseur-a-plan.md`
   summary: Les cartes focalisables gardent l’annonce anglaise par défaut de React Flow (« Press enter or space to select a node… arrow keys to move ») et les flèches déplacent la carte sélectionnée, alors qu’ENTRÉE ouvre la réplique en scène.
   evidence: NodeWrapper de `@reactflow/core` 11.11.4 pose `aria-describedby` et traite les flèches dès que `nodesFocusable` ; aucune `ariaLabel` par carte ni `disableKeyboardA11y` en scène (préexistant depuis 18.9 lot A).
-- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9a-puces-et-popover-de-la-reponse.md`
-  summary: Le PUT d'un document remet `targetNode: 'END'` sur une réponse testée, alors que le store (20.9 lot A) n'en écrit plus.
-  evidence: `api/routers/documents.py:730` appelle `normalize_unity_export_document(doc, keep_author_input=True)`, dont `_clean_choice` (`services/unity_export_normalizer.py` l. 141) pose `END` sur toute réponse sans cible, testée comprise ; préexistant, sans effet visible (`documentToGraph` retire `targetNode` d'un choix testé au chargement). Les e2e 20.9 vérifient l'absence de `targetNode` dans le store et gardent `END` dans le GET. À trancher : ne plus poser `END` quand `test` est non vide.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9b-lentille-technique.md`
   summary: `useGddStaleIndicator` envoie un POST d'empreinte à chaque montage de carte en lentille Technique (déplacement, passage de palier, bascule de lentille), sans cache.
   evidence: le hook n'a aucune mémoïsation (déjà vrai pour `DialogueNode`) ; avec `onlyRenderVisibleElements`, les cartes se remontent souvent. Piste : cache module par instantané sérialisé, à courte durée de vie.
@@ -197,9 +187,6 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24b-jouer-moteur.md`
   summary: Jouer ne simule pas le forçage par l'influence (`allowInfluenceForcing`, `influenceThreshold`) : une réponse verrouillée qui se forcerait avec assez d'influence reste verrouillée dans la partie.
   evidence: hors du lot B par décision de spec (« Never ») ; l'influence par locuteur existe désormais dans le rejeu (`replayPlaythrough`, `relations`), il reste à dire quand le seuil ouvre la réponse et comment le rail le montre. Décision de l'auteur (2026-12-26) : pas maintenant, la règle du jeu est à fixer d'abord.
-- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24a-jouer-vue.md`
-  summary: Réponse à test structuré FR94 (`skillCheck`, sans chaîne `test`) — Jouer suit la branche calculée par les scores du rail, le Script suit `targetNode` : les deux vues divergent (non vérifié en usage réel, gravité medium si avéré).
-  evidence: `playthroughReplay.ts` (branche `result.nextNodeId`) contre `resolveScriptPath` ; trancher en ouvrant une scène qui porte un `skillCheck` structuré et en comparant ALT+3 puis ALT+1.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: Scène sans `START` — Jouer part de `findPlaythroughStartNode` (racine sans arête entrante), le Script de `nodes[0]` : le chemin recopié peut s'appliquer depuis une autre ouverture (non vérifié, medium si avéré).
   evidence: semer une scène sans `START` dont `nodes[0]` n'est pas la racine, jouer 2 choix, ALT+1.

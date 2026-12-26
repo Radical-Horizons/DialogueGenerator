@@ -9,7 +9,7 @@ paths:
   - "core/llm/usage_recording.py"
   - "models/dialogue_structure/**"
   - "frontend/src/store/slices/{generationSlice,sceneSlice}.ts"
-  - "frontend/src/utils/{graphChoiceLabels,dialoguePathContext,sceneSheet,buildGraphApiPayload}.ts"
+  - "frontend/src/utils/{graphChoiceLabels,dialoguePathContext,sceneSheet}.ts"
   - "frontend/src/hooks/useSceneSheet.ts"
   - "frontend/src/api/{graph,graphGenerationJobs}.ts"
   - "tests/services/test_graph_continuation_prompt.py"

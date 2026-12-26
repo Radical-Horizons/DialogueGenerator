@@ -11,7 +11,6 @@ import type { Node } from 'reactflow'
 vi.mock('@/api/graph', () => ({
   acceptNode: vi.fn(),
   rejectNode: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),

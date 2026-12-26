@@ -6,8 +6,7 @@ import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 import { documentToGraph } from '../utils/documentToGraph'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 const N1: Node = {
   id: 'n1',

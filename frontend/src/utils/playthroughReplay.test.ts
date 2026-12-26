@@ -23,9 +23,6 @@ function initial(attributes: Record<string, number> = {}, skills: Record<string,
       attributes,
       skills,
       effortPool: 10,
-      reputationValues: {},
-      factionTitles: {},
-      simulationLimits: [],
     },
   }
 }
@@ -126,30 +123,22 @@ describe('replayPlaythrough (story 20.24)', () => {
     expect(replay.validSteps).toEqual([{ kind: 'choice', choiceIndex: 0, outcome: 1, scores: { a: 8, b: 6 } }])
   })
 
-  it('test structuré (FR94) sans test texte : la branche de l’issue calculée, pas `targetNode`', () => {
+  it('champ `skillCheck` sans test écrit : la partie suit `targetNode`, comme le Script', () => {
     const nodes = [
       dialogue('START', {
         choices: [
           {
             text: 'Tenter la serrure.',
             targetNode: 'n-defaut',
-            skillCheck: {
-              attributeId: 'Agilite',
-              skillId: 'Crochetage',
-              dc: 12,
-              branches: { succès: 'n-ouverte', échec: 'n-bloquee' },
-            },
+            skillCheck: { attributeId: 'Agilite', skillId: 'Crochetage', dc: 12, branches: { succès: 'n-ouverte' } },
           },
         ],
       }),
       dialogue('n-defaut', { choices: [{ text: 'x' }] }),
       dialogue('n-ouverte', { choices: [{ text: 'x' }] }),
-      dialogue('n-bloquee', { choices: [{ text: 'x' }] }),
     ]
-    const success = replayPlaythrough({ nodes, edges: [] }, [choose(0)], initial({ Agilite: 7 }, { Crochetage: 6 }))
-    expect(success.currentNodeId).toBe('n-ouverte')
-    const failure = replayPlaythrough({ nodes, edges: [] }, [choose(0)], initial({ Agilite: 5 }, { Crochetage: 4 }))
-    expect(failure.currentNodeId).toBe('n-bloquee')
+    const replay = replayPlaythrough({ nodes, edges: [] }, [choose(0)], initial({ Agilite: 7 }, { Crochetage: 6 }))
+    expect(replay.currentNodeId).toBe('n-defaut')
   })
 
   it('score modifié après coup : les pas passés gardent leur score figé, le prochain test lit le nouveau', () => {

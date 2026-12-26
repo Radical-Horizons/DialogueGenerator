@@ -156,7 +156,6 @@ class FakePersistence:
         return PersistedDocument(
             document=json.loads(json.dumps(self.documents[document_id])),
             revision=self.revisions[document_id],
-            was_legacy_list=False,
             capabilities=DialogueCapabilities(can_read=True, can_edit=editable, can_delete=editable, is_owner=editable),
         )
 

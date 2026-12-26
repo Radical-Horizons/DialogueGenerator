@@ -12,7 +12,6 @@ import { documentToGraph } from '../utils/documentToGraph'
 import { useReactFlowHandlers } from './useReactFlowHandlers'
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

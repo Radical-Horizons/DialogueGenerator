@@ -20,7 +20,7 @@ import type { FlagDefinition } from '../types/flags'
 import type { VisibilityConditionsBlock, VisibilityEvalState } from '../types/visibilityConditions'
 import type { PreviewGameSystemsState } from '../store/graphViewStore'
 import type { SkillCheckIssue } from './skillChecks'
-import { choiceHasNonemptyTest, isIntendedEnd, isOpenTarget } from './graphChoiceLabels'
+import { isIntendedEnd, isOpenTarget } from './graphChoiceLabels'
 import {
   applyPlaythroughChoice,
   choiceBlockReason,
@@ -485,9 +485,6 @@ export function replayPlaythrough(
     let target: Node | null
     if (resolution) {
       target = resolveTarget(byId, choice[outcomeField(resolution.outcome)])
-    } else if (choice.skillCheck && !choiceHasNonemptyTest(choice)) {
-      // Test structuré (FR94) : la branche que le moteur résout.
-      target = resolveTarget(byId, result.nextNodeId)
     } else {
       target = resolveTarget(byId, choice.targetNode)
     }

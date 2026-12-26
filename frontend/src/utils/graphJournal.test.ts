@@ -12,6 +12,7 @@ import {
   writeJournalEntry,
   type JournalEntry,
 } from './graphJournal'
+import { UNITY_SCHEMA_VERSION } from './unitySchemaVersion'
 
 const DOC = { userId: 'ana', documentId: 'doc' }
 
@@ -21,7 +22,7 @@ function entry(seq: number, line = 'Bonjour'): JournalEntry {
     seq,
     baseRevision: 3,
     savedAt: 1_700_000_000_000,
-    document: { schemaVersion: '1.2.0', nodes: [{ id: 'START', speaker: 'PNJ', line }] },
+    document: { schemaVersion: UNITY_SCHEMA_VERSION, nodes: [{ id: 'START', speaker: 'PNJ', line }] },
     scene: null,
     layout: { nodes: { START: { x: 0, y: 0 } } },
     flagBindings: [],

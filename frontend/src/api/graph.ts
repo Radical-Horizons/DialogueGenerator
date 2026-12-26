@@ -3,11 +3,7 @@
  */
 import apiClient from './client'
 import { buildCostEstimateHeaders, type CostEstimateHeadersInput } from './costEstimateHeaders'
-import { API_TIMEOUTS } from '../constants'
 import type {
-  SaveGraphRequest,
-  SaveGraphResponse,
-  ExportPreviewResponse,
   GenerateNodeRequest,
   GenerateNodeResponse,
   EstimateCostRequest,
@@ -16,8 +12,6 @@ import type {
   NodePromptResponse,
   ValidateGraphRequest,
   ValidateGraphResponse,
-  ValidateSchemaRequest,
-  ValidateSchemaResponse,
   SimulateFlowRequest,
   SimulateFlowResponse,
   ValidateLoreExplicitRequest,
@@ -30,32 +24,6 @@ import type {
   DetectContextDroppingResponse,
   ContextDroppingRules,
 } from '../types/graph'
-
-/**
- * Sauvegarde un graphe et écrit le fichier sur disque (conversion + validation + écriture en un appel).
- */
-export async function saveGraphAndWrite(request: SaveGraphRequest): Promise<SaveGraphResponse> {
-  const response = await apiClient.post<SaveGraphResponse>(
-    `/api/v1/unity-dialogues/graph/save-and-write`,
-    request,
-    { timeout: API_TIMEOUTS.DOCUMENT_IO }
-  )
-  return response.data
-}
-
-/**
- * Preview export graphe sans écriture disque (Story 5.5 / FR53).
- */
-export async function previewGraphExport(
-  request: SaveGraphRequest,
-): Promise<ExportPreviewResponse> {
-  const response = await apiClient.post<ExportPreviewResponse>(
-    `/api/v1/unity-dialogues/graph/preview-export`,
-    request,
-    { timeout: API_TIMEOUTS.DOCUMENT_IO },
-  )
-  return response.data
-}
 
 /**
  * Estime le coût LLM avant génération (pas d'appel LLM).
@@ -195,18 +163,6 @@ export async function putContextDroppingRules(rules: ContextDroppingRules): Prom
   const response = await apiClient.put<ContextDroppingRules>(
     `/api/v1/validation/rules/context-dropping`,
     rules
-  )
-  return response.data
-}
-
-/**
- * Valide la conformité du graphe courant contre le schéma JSON Unity (FR48).
- */
-export async function validateSchema(request: ValidateSchemaRequest): Promise<ValidateSchemaResponse> {
-  const response = await apiClient.post<ValidateSchemaResponse>(
-    `/api/v1/unity-dialogues/graph/validate-schema`,
-    request,
-    { timeout: 30000 }
   )
   return response.data
 }

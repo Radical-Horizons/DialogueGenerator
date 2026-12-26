@@ -35,6 +35,24 @@ def mock_llm_client():
     return client
 
 
+def test_a_choice_answered_without_text_comes_back_to_the_author(
+    unity_service: UnityDialogueGenerationService,
+) -> None:
+    """Réplique pour l'éditeur, pas pour le jeu : la réponse vide y reste, à écrire."""
+    answer = UnityDialogueGenerationResponse(
+        title="Adieux",
+        node=UnityDialogueNodeContent(
+            speaker="TEST_NPC",
+            line="Alors ?",
+            choices=[UnityDialogueChoiceContent(text="Partir."), UnityDialogueChoiceContent(text="")],
+        ),
+    )
+
+    node = unity_service.enrich_with_ids(content=answer, start_id="N1")[0]
+
+    assert [choice["text"] for choice in node["choices"]] == ["Partir.", ""]
+
+
 @pytest.mark.asyncio
 async def test_generate_nodes_for_choice_with_test_creates_4_nodes(unity_service: UnityDialogueGenerationService, mock_llm_client):
     """Test que generate_nodes_for_choice_with_test crée 4 nœuds pour un choix avec test.

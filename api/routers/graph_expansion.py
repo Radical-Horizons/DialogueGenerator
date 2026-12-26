@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Annotated, Optional
 
@@ -37,8 +38,8 @@ from api.schemas.graph import (
     ExpandTreeParentFailureDetail,
     ExpandTreeRequest,
     ExpandTreeResponse,
-    SchemaValidationIssueDetail,
 )
+from api.schemas.unity_export import SchemaValidationIssueDetail
 from api.utils.document_paths import resolve_document_base
 from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
 from constants import PlayableCharacters
@@ -63,6 +64,7 @@ from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
+from services.unity_document_format import empty_document
 from services.unity_export_validation_service import validate_unity_export_document
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 
@@ -141,7 +143,8 @@ def _assert_export_document_valid(
     Returns:
         Avertissements non bloquants pour la réponse API.
     """
-    validation = validate_unity_export_document(document)
+    # Sur une copie : la validation retire ce qui ne part pas dans le jeu, l'arbre s'enregistre entier.
+    validation = validate_unity_export_document(deepcopy(document))
     if not validation.is_valid:
         raise ValidationException(
             message="Document généré invalide (schéma Unity)",
@@ -280,7 +283,7 @@ async def expand_tree(
         )
         if request_data.dry_run:
             return ExpandTreeResponse(
-                document={"schemaVersion": "1.2.0", "nodes": []},
+                document=empty_document(),
                 node_count=0,
                 llm_calls_estimated=estimated_calls,
                 levels_expanded=0,

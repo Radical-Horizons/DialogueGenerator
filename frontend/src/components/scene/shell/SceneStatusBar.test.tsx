@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Node } from 'reactflow'
+import { validateDocumentSchema } from '../../../api/dialogues'
 import * as graphAPI from '../../../api/graph'
 import { useAuthStore } from '../../../store/authStore'
 import { useDrawerStore } from '../../../store/drawerStore'
@@ -25,6 +26,7 @@ import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
 
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn() }))
+vi.mock('../../../api/dialogues', () => ({ previewUnityDialogueExport: vi.fn(), validateDocumentSchema: vi.fn() }))
 vi.mock('../../../api/config', () => ({ listLLMModels: vi.fn().mockResolvedValue({ models: [] }) }))
 vi.mock('../../../api/sceneReview', () => ({
   estimateSceneReview: vi.fn().mockResolvedValue({
@@ -314,10 +316,10 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     }
   })
 
-  it('Vérifier l’export Unity : validate-schema, état « VALIDE · hh:mm », erreurs listées, erreur réseau', async () => {
+  it('Vérifier l’export Unity : verdict du dialogue enregistré, état « VALIDE · hh:mm », erreurs listées, erreur réseau', async () => {
     setScene()
-    const validateSchema = vi.fn()
-    ;(graphAPI as unknown as { validateSchema: typeof validateSchema }).validateSchema = validateSchema
+    useGraphStore.setState({ documentId: 'scene_a' })
+    const validateSchema = vi.mocked(validateDocumentSchema)
     validateSchema.mockResolvedValueOnce({ is_valid: true, errors: [], error_count: 0 })
     render(<SceneStatusBar hasScene />)
     fireEvent.click(screen.getByTestId('scene-health-button'))
@@ -326,7 +328,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('scene-health-export-state')).toHaveTextContent(/^EXPORT : VALIDATION STRICTE · VALIDE · \d\d:\d\d$/),
     )
-    expect(validateSchema).toHaveBeenCalledTimes(1)
+    expect(validateSchema).toHaveBeenCalledExactlyOnceWith('scene_a')
 
     validateSchema.mockResolvedValueOnce({ is_valid: false, errors: ['choices[0]: champ manquant'], error_count: 1 })
     fireEvent.click(screen.getByTestId('scene-health-export-check'))

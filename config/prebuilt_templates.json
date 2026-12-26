@@ -41,7 +41,7 @@
       "objectif": "Exposer un conflit d’intérêts et forcer des prises de position.",
       "casUsage": "Dispute, intimidation, bras de fer diplomatique, escalade.",
       "examples": [
-        "skillCheckConfig : Puissance ou Sociabilité, DD variable",
+        "Test : Puissance ou Sociabilité, DD variable",
         "Delta Crainte ±N selon succès/échec ; flag bool de confrontation"
       ],
       "addedAt": "2026-08-16T00:00:00Z",
@@ -191,7 +191,7 @@
       "objectif": "Résoudre un obstacle par un unique skill check lisible.",
       "casUsage": "Serrure, bluff, endurance, perception d’un piège.",
       "examples": [
-        "skillCheckConfig : caractéristique + DD",
+        "Test : caractéristique + DD",
         "Échec / succès / succès critique avec coûts d’Effort distincts"
       ],
       "addedAt": "2026-08-16T00:00:00Z",
@@ -200,7 +200,7 @@
         "locations": [],
         "region": "",
         "sceneType": "Generic",
-        "instructions": "Centre la scène sur UN test de caractéristique (parmi les 8) avec un DD explicite. Branche succès, échec, et si pertinent un succès coûteux en Effort. Le skillCheckConfig doit être complet dans le JSON (caractéristique, DD). Le dialogue prépare le jet puis commente le résultat, sans noyer le test dans du lore implicite.",
+        "instructions": "Centre la scène sur UN test de caractéristique (parmi les 8) avec un DD explicite. Branche succès, échec, et si pertinent un succès coûteux en Effort. Le test de la réponse doit être complet (Caractéristique+Compétence:DD). Le dialogue prépare le jet puis commente le résultat, sans noyer le test dans du lore implicite.",
         "contextDroppingRules": {
           "rules_profile": "strict",
           "tolerance": null,

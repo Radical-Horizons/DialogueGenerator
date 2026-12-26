@@ -8,6 +8,7 @@ import { useGraphStore } from '../store/graphStore'
 import * as documentsAPI from '../api/documents'
 import * as graphJournal from '../utils/graphJournal'
 import { TEXT_CARD_WIDTH } from '../utils/textCardLayout'
+import { UNITY_SCHEMA_VERSION } from '../utils/unitySchemaVersion'
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
@@ -220,7 +221,7 @@ describe('graphStore - document SoT load/save', () => {
         'test-doc',
         expect.objectContaining({
           document: expect.objectContaining({
-            schemaVersion: '1.1.0',
+            schemaVersion: UNITY_SCHEMA_VERSION,
             nodes: expect.any(Array),
           }),
           revision: 1,
@@ -286,7 +287,7 @@ describe('graphStore - document SoT load/save', () => {
         expect.objectContaining({
           revision: 1,
           document: expect.objectContaining({
-            schemaVersion: '1.1.0',
+            schemaVersion: UNITY_SCHEMA_VERSION,
             nodes: expect.arrayContaining([
               expect.objectContaining({
                 id: 'START',
@@ -878,14 +879,14 @@ describe('graphStore - document SoT load/save', () => {
       expect(choiceEdge?.id).toBe('e:START:choice:accept')
     })
 
-    it('rethrows missing_choice_id 422 without wrapping the Axios error', async () => {
+    it('rethrows a 422 without wrapping the Axios error', async () => {
       const apiError = {
         response: {
           status: 422,
           data: {
             error: {
-              code: 'missing_choice_id',
-              message: "Ce dialogue doit être migré avec l'outil de migration choiceId.",
+              code: 'VALIDATION_ERROR',
+              message: 'Document illisible.',
             },
           },
         },

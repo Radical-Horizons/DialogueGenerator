@@ -1,21 +1,19 @@
 ---
-description: FR94 game systems — skill checks, Effort, Réputation, preview, diagnostics
+description: FR94 game systems — tests, Effort, Réputation, vue Jouer, diagnostics
 paths:
   - "services/game_systems_*.py"
   - "frontend/src/utils/skillChecks.ts"
   - "frontend/src/utils/effortPreview.ts"
   - "frontend/src/utils/visibilityConditions.ts"
+  - "frontend/src/utils/choiceEffects.ts"
   - "frontend/src/components/**/GameSystemsIntegrationPanel.tsx"
 ---
-- **Source de vérité** : l'évaluation (skill check, effort, réputation, titres) vit dans `frontend/src/utils/*` seul ; le serveur porte le catalogue (`game_systems_integration_service.py`) et les diagnostics de sauvegarde (`game_systems_{reputation,social_diagnostics}.py`). Pas le LLM, pas de heuristique non testée.
-- **Serveur seul** : les diagnostics sociaux (`game_systems_social_diagnostics.py`), à chaque enregistrement. **Front seul** : les limites de simulation (`previewSimulationLimits.ts`). La simulation côté serveur (`POST /documents/{id}/preview`) a été retirée le 2026-12-26 : aucun écran ne l'appelait.
-- **Clés réputation FR94** : `fr94::{heroineId}::{targetKind}::{targetId}::{axis}::{readMode}` — écrites par `utils/visibilityConditions.ts` et `utils/collectPreviewKeys.ts`.
-- **Legacy** : `axisId::factionId` reste supporté via `reputation_states` (Story 9.2/9.4).
+- **Source de vérité** : l'évaluation (test, effort, réputation) vit dans le front seul, `frontend/src/utils/{skillChecks,effortPreview,visibilityConditions,choiceEffects}.ts`, pour la vue Jouer ; le serveur porte le catalogue (`game_systems_integration_service.py`) et les diagnostics de sauvegarde (`game_systems_{reputation,social_diagnostics}.py`). Pas le LLM, pas de heuristique non testée.
+- **Formats que l'app ne lit pas** : le schéma Unity décrit encore `skillCheck`, `reputation_fr94`, `reputation_delta_fr94` et `faction_title`. Rien ne les écrit et aucun document connu n'en porte : leur lecture a été retirée le 2026-12-26, le schéma partagé avec Unity n'a pas bougé. Un document qui en porterait les garde tels quels (`test_fields_the_app_does_not_read_survive_saving_and_export`). En écrire un, c'est d'abord en rendre la lecture : évaluation, Script, comparaison, renommage.
+- **Réputation** : clé `axisId::factionId` (`VisibilityEvalState.reputation`).
 - **Interdits** : ne pas stocker `RepPalier*` dans `dialogueFlags` ; `Influence`/`Respect` ne sont pas des axes Réputation (diagnostic `social_system_confusion`).
-- **Skill checks** : choix toujours visibles en preview ; 4 issues (`succès_critique`, `succès`, `échec`, `échec_critique`) ; routage via `branches[issue]`.
-- **Effort** : `effortCost` grise le choix si pool preview insuffisant (défaut 10 PE).
-- **Preview ≠ runtime Unity** : `runtime_source.status` est `disconnected` en local ; `simulationLimits` signale ce que la preview ne reproduit pas (agrégat communautaire, témoins).
-- **Tests ciblés** : `pytest tests/api/test_mechanics_systems_integration.py tests/services/test_game_systems_*.py` ; Vitest panel + utils FR94.
-- **Doc** : [`docs/guides/game-systems-integration.md`](../../docs/guides/game-systems-integration.md), contrats [`docs/api/api-contracts-api.md`](../../docs/api/api-contracts-api.md).
-
-- **Game systems FR94** : l'évaluation (tests, effort, réputation, titres) vit dans le front seul, `frontend/src/utils/{skillChecks,effortPreview,visibilityConditions,previewSimulationLimits}.ts` ; le serveur garde le catalogue (`services/game_systems_integration_service.py`), le refus d'un palier de réputation rangé en flag (`game_systems_reputation.py`) et les diagnostics sociaux (`game_systems_social_diagnostics.py`) ; UI `GameSystemsIntegrationPanel`, preview via `graphViewStore.previewGameSystemsState`. Doc : `docs/guides/game-systems-integration.md`. **Reste à faire** : connexion runtime Unity live (`runtime_source.connected`).
+- **Test d'une réponse** : champ `test` (`Caractéristique+Compétence:DD`), réponse toujours visible ; 4 issues (`succès_critique`, `succès`, `échec`, `échec_critique`), routées par les champs `test*Node`.
+- **Effort** : `effortCost` grise le choix si le pool simulé est insuffisant (défaut 10 PE).
+- **Vue Jouer ≠ runtime Unity** : `runtime_source.status` est `disconnected` en local. État simulé dans `graphViewStore.previewGameSystemsState` ; la simulation côté serveur (`POST /documents/{id}/preview`) a été retirée le 2026-12-26.
+- **Tests ciblés** : `pytest tests/api/test_mechanics_systems_integration.py tests/api/test_documents_social_diagnostics.py tests/services/test_game_systems_*.py` ; Vitest du panneau et des utilitaires.
+- **Doc** : [`docs/guides/game-systems-integration.md`](../../docs/guides/game-systems-integration.md), contrats [`docs/api/api-contracts-api.md`](../../docs/api/api-contracts-api.md). **Reste à faire** : connexion runtime Unity live (`runtime_source.connected`).

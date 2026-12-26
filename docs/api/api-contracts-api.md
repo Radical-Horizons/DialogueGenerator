@@ -368,29 +368,31 @@ appel, si son coût dépasse le budget mensuel.
 **Response:** `GenerateUnityDialogueResponse` — `json_content`, `title`, `raw_prompt`, `prompt_hash`, `estimated_tokens`, `structured_prompt`, `reasoning_trace`.
 
 ### POST `/dialogues/batch-export`
-Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.
+Validate persisted documents before download (FR50); validation cannot be skipped. Writes nothing: the dialogue files keep everything the author created.
 
-**Request Body:** `BatchExportRequest` — `document_ids[]`, `skip_validation`.
+**Request Body:** `BatchExportRequest` — `document_ids[]`.
 
 **Response:** `BatchExportResponse` — `exported[]`, `failed[]`, `cancelled`, `success`.
 
 ### GET `/dialogues/{document_id}/preview-export`
-Preview export for a persisted document without download (FR53).
+Unity render of a persisted document and the schema verdict on that very text (FR53). Used by the editor to export, preview and validate; a refused document is still shown, with its errors.
 
-**Response:** `ExportPreviewResponse` — `json_content`, `size_bytes`, `node_count`, `filename`, `schema_valid`, `errors[]`.
+**Response:** `ExportPreviewResponse` — `json_content`, `size_bytes`, `node_count`, `filename`, `validation` (`ValidateSchemaResponse`).
 
 ### POST `/dialogues/batch-preview-export`
 Batch preview for library selection (FR53).
 
 **Request Body:** `BatchExportPreviewRequest` — `document_ids[]`.
 
-**Response:** `BatchExportPreviewResponse`.
+**Response:** `BatchExportPreviewResponse` — each item carries its own `validation`.
 
 ### GET `/dialogues/{document_id}/download`
 Download the Unity export copy of a dialogue, normalized on the fly (FR52). `Content-Disposition: attachment`.
 
+**Errors:** `422` with `details.validation_errors[]` when the schema refuses the document: nothing is delivered.
+
 ### POST `/dialogues/batch-download`
-Download multiple export copies as ZIP.
+Download multiple export copies as ZIP. One refused document refuses the whole archive (`422`), each error prefixed by its dialogue id.
 
 **Request Body:** `BatchDownloadRequest` — `filenames[]`, `compression`, `filename_strategy` (`preserve` | `slug`, entry names).
 
@@ -420,15 +422,12 @@ réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.p
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/load` | Convertir un JSON Unity en graphe |
-| `POST` | `/unity-dialogues/graph/save-and-write` | Exporter le graphe dans le dossier Unity |
-| `POST` | `/unity-dialogues/graph/preview-export` | Voir l'export sans l'écrire (FR53) |
 
 ### Validation et flux
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/validate` | Structure : orphelins, références cassées, cycles (`GraphValidationService.validate_graph`) |
-| `POST` | `/unity-dialogues/graph/validate-schema` | Conformité au schéma JSON Unity (FR48) ; `nodes` vide ⇒ `is_valid: true` |
 | `POST` | `/unity-dialogues/graph/validate-lore-explicit` | Contradictions explicites entre le texte et les fiches du GDD |
 | `POST` | `/unity-dialogues/graph/simulate-flow` | Répliques hors de portée, culs-de-sac, couverture |
 
@@ -776,22 +775,13 @@ Le layout vit dans `Assets/Layouts/`, à part du dialogue (`Assets/Dialogue/`). 
 **Erreurs communes aux routes de ce chapitre :** `403` (`dialogue_access_denied`) sans le droit de lire ou
 d'écrire, `404` document absent, `409` avec l'état courant du serveur si la révision envoyée est périmée.
 
-### GET `/documents/check-migration`
-Documents en version 1.1.0 ou plus dont une réponse n'a pas de `choiceId`. Appelé par
-`npm run check:migration`.
-
-**Response:** `CheckMigrationResponse` — `{ "needsMigration": [{ "documentId", "path" }] }`, `path` = première
-réponse en cause (`nodes.0.choices.1`).
-
 ### GET `/documents/{document_id}`
-Charge le document JSON persisté et sa révision.
+Charge le document JSON persisté et sa révision. Un ancien fichier est rendu à la forme
+canonique (version courante, `choiceId` partout) sans être réécrit.
 
 **Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `saveId` (nom donné par le
 client à l'enregistrement qui a écrit cette révision, `null` sinon), `capabilities`
 (`can_read`, `can_edit`, `can_delete`, `is_owner`).
-
-`422` (`missing_choice_id`, `details.path`) : document en version 1.1.0 ou plus dont une réponse n'a pas de
-`choiceId`. Un ancien fichier fait d'une simple liste de nœuds passe.
 
 ### PUT `/documents/{document_id}`
 Met à jour le document avec contrôle de révision optimiste (409 si conflit).
@@ -1037,12 +1027,9 @@ Façade de lecture compatible, protégée par la même autorité owner/admin.
 
 **Response:** Dialogue file content
 
-Les anciennes écritures sans révision (`graph/save-and-write`, export et
-expansion persistée) peuvent créer un nouveau document indexé mais répondent
-`409 canonical_revision_required` si le fichier existe déjà. Toute mise à jour
-passe par `PUT /documents/{document_id}`. Un `seq` déjà reconnu retourne
-`409 SEQUENCE_CONFLICT` avec `ack_seq` et `last_seq` dans `error.details`; aucun
-payload rejeté n'est annoncé comme sauvegardé.
+L'expansion persistée (`graph/expand-tree`) peut créer un nouveau document
+indexé mais répond `409 canonical_revision_required` si le fichier existe déjà.
+Toute mise à jour passe par `PUT /documents/{document_id}`.
 
 ---
 

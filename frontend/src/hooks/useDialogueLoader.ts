@@ -45,27 +45,15 @@ export function resetJournalUnavailableWarningForTests(): void {
 /** Pause de saisie avant de relire la bibliothèque après un renommage. */
 const TITLE_LIST_REFRESH_MS = 1000
 
-const MISSING_CHOICE_ID_INFO =
-  'Choix sans identifiant stable — ouvert quand même. La prochaine sauvegarde les écrira.'
-
 /** Écrire à deux réunit les versions à chaque pause de frappe : sans rien à relire, une annonce suffit. */
 const QUIET_MERGE_NOTICE_MS = 60_000
 
 type ApiErrorShape = {
-  response?: { status?: number; data?: { error?: { code?: string } } }
+  response?: { status?: number }
 }
 
 function isNotFoundError(error: unknown): boolean {
   return (error as ApiErrorShape)?.response?.status === 404
-}
-
-function isMissingChoiceIdError(error: unknown): boolean {
-  const response = (error as ApiErrorShape)?.response
-  const status = response?.status
-  return (
-    (status === 422 || status === 400) &&
-    response?.data?.error?.code === 'missing_choice_id'
-  )
 }
 
 /**
@@ -78,10 +66,6 @@ function isTransientSaveError(error: unknown): boolean {
     return status >= 500 || status === 409 || status === 408 || status === 429
   }
   return error instanceof TypeError || isNetworkSaveError(error)
-}
-
-function shouldFallbackToUnityRaw(error: unknown): boolean {
-  return isNotFoundError(error) || isMissingChoiceIdError(error)
 }
 
 /** Ce qui arme ou retient l'autosave ; un `set()` qui n'y touche pas ne repousse pas l'envoi. */
@@ -114,21 +98,16 @@ async function readRawDialogue(filename: string) {
   }
 }
 
-async function tryLoadCanonicalDocuments(docIdsToTry: string[]): Promise<{ loaded: boolean; missingChoiceId: boolean }> {
-  let missingChoiceId = false
+async function tryLoadCanonicalDocuments(docIdsToTry: string[]): Promise<boolean> {
   for (const documentId of docIdsToTry) {
     try {
       await useGraphStore.getState().loadDialogueByDocumentId(documentId)
-      return { loaded: true, missingChoiceId: false }
+      return true
     } catch (error) {
-      if (isMissingChoiceIdError(error)) {
-        missingChoiceId = true
-        continue
-      }
-      if (!shouldFallbackToUnityRaw(error)) throw error
+      if (!isNotFoundError(error)) throw error
     }
   }
-  return { loaded: false, missingChoiceId }
+  return false
 }
 
 function announceMerge(
@@ -343,7 +322,7 @@ export function useDialogueLoader(
         const docIdsToTry = /\.json$/i.test(routeTarget.decodedDialogueId)
           ? [routeTarget.normalizedDialogueId, routeTarget.decodedDialogueId]
           : [routeTarget.normalizedDialogueId, `${routeTarget.normalizedDialogueId}.json`]
-        const { loaded, missingChoiceId } = await tryLoadCanonicalDocuments(docIdsToTry)
+        const loaded = await tryLoadCanonicalDocuments(docIdsToTry)
 
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
           setIsLoadingDialogue(false)
@@ -370,9 +349,6 @@ export function useDialogueLoader(
           return
         }
         useTemplateSessionStore.getState().clearTemplateSession()
-        if (missingChoiceId && !loaded) {
-          toast(MISSING_CHOICE_ID_INFO, 'info')
-        }
         await finalizeLoad(loadSeq)
       } catch (err) {
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
