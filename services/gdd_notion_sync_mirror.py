@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set
 
 from services.gdd_image_service import IMAGE_COPY_WARNING_PREFIX
+from services.gdd_notion_sync_dates import SYNC_DATES_FILE
 from services.gdd_notion_sync_utils import (
     category_file_matches_included,
     category_stem_to_list_category_key,
@@ -59,11 +60,16 @@ class GddArchiveDecision:
 
 
 def _mirror_tree_relative_files(base: Path, *, skip_reserved_top: bool) -> Dict[str, Path]:
-    """Fichiers sous ``base`` avec clé chemin relatif POSIX (hors réserves si racine GDD)."""
+    """Fichiers sous ``base`` avec clé chemin relatif POSIX (hors réserves si racine GDD).
+
+    Sans les dates de synchro : elles changent à chaque run, un GDD inchangé serait archivé à nouveau.
+    """
     base = base.resolve()
     out: Dict[str, Path] = {}
     for child in base.iterdir():
         if skip_reserved_top and child.name in GDD_RESERVED_TOP_LEVEL:
+            continue
+        if child.name == SYNC_DATES_FILE:
             continue
         if child.is_file():
             out[child.name] = child

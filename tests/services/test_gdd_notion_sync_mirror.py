@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from services.gdd_notion_sync_dates import record_synced
 from services.gdd_notion_sync_mirror import (
     archive_gdd_snapshot,
     archive_gdd_snapshot_if_delta,
@@ -188,6 +189,19 @@ def test_gdd_live_matches_snapshot_dir_detects_delta(tmp_path: Path) -> None:
     assert gdd_live_matches_snapshot_dir(gdd, snap) is True
     (gdd / "a.json").write_text("y", encoding="utf-8")
     assert gdd_live_matches_snapshot_dir(gdd, snap) is False
+
+
+def test_new_sync_dates_alone_do_not_archive_the_gdd_again(tmp_path: Path) -> None:
+    """Chaque run change les dates de synchro ; un GDD inchangé réutilise la dernière archive."""
+    gdd = tmp_path / "gdd"
+    gdd.mkdir()
+    (gdd / "x.json").write_text("1", encoding="utf-8")
+    first = archive_gdd_snapshot_if_delta(gdd)
+    record_synced(gdd, "Personnages.json")
+
+    second = archive_gdd_snapshot_if_delta(gdd)
+
+    assert (second.created_new, second.archive_rel) == (False, first.archive_rel)
 
 
 def test_archive_gdd_snapshot_if_delta_skips_when_same_as_latest(tmp_path: Path) -> None:

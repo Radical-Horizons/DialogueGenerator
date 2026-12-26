@@ -22,6 +22,7 @@ paths:
 - **API historique** : `GET .../archives?limit=N` liste les snapshots valides ; `POST .../archives/{id}/restore` rétablit un snapshot (option `backup_current` pour archiver l’état actuel avant).
 - **Après restauration** : le manifeste Notion (`data/.gdd_snapshot/manifest.json`) est réinitialisé pour éviter un décalage avec le disque.
 - **Fiches changées hors synchro** (déploiement, changement de branche) : le manifeste garde par `category_file` une empreinte du contenu écrit (`content_digest`, JSON analysé, donc sans effet des fins de ligne) ; à la synchro incrémentale suivante, une base dont le disque diffère est relue en entier, elle seule. Manifeste sans empreinte : rien n'est invalidé, une sync complète les pose toutes.
+- **« SYNCHRONISÉE LE » de l'écran Fiches** : `data/GDD_categories/.dates_synchro` (`gdd_notion_sync_dates.py`), posée par la synchro, jamais par la date du fichier qu'un `git pull` réécrit. Une ligne par base promue par une sync complète, une par fiche écrite sinon. Versionné avec les fiches, puisque la production les reçoit par git ; sans extension `.json`, sinon les lecteurs du dossier le prendraient pour une base. Toute nouvelle écriture de fiche dans le live appelle `record_synced`.
 
 ## Filtre de bases (périmètre du run)
 

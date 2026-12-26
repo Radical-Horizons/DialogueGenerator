@@ -7,7 +7,6 @@ scènes dont la fiche de scène cite la fiche en PNJ, PJ, lieu ou fiche liée. R
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
@@ -17,6 +16,7 @@ import unicodedata
 from typing import Any, Callable, Iterable, Mapping
 
 from services.document_persistence_service import scene_sheet_path
+from services.gdd_notion_sync_dates import SYNC_DATES_FILE, SyncDates, read_sync_dates, synced_at
 from services.text_folding import fold_search_text
 from services.unity_dialogue_search_fields import count_replies, extract_explicit_title
 
@@ -229,14 +229,6 @@ def _relation_tokens(value: Any) -> list[str]:
         if token and token not in tokens:
             tokens.append(token)
     return tokens
-
-
-def _iso_mtime(path: Path) -> str | None:
-    """Date d'écriture du fichier, ISO UTC."""
-    try:
-        return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
-    except OSError:
-        return None
 
 
 def _read_json(path: Path) -> Any:
@@ -611,8 +603,12 @@ class GddFichesService:
             for key, per_scene in uses.items()
         }
 
+    def _sync_dates(self) -> SyncDates:
+        """Dates posées par la synchro, vides si elle n'en a encore écrit aucune."""
+        return _PARSED.get(self._root / SYNC_DATES_FILE, read_sync_dates) or {}
+
     @staticmethod
-    def _summary(fiche: _Fiche, uses: list[SceneUse]) -> dict[str, Any]:
+    def _summary(fiche: _Fiche, uses: list[SceneUse], dates: SyncDates) -> dict[str, Any]:
         """Résumé d'une fiche pour la liste."""
         values = fiche.values
         return {
@@ -623,7 +619,7 @@ class GddFichesService:
             "occupation": _text(values.get("Occupation")),
             "notion_state": _text(values.get("État")),
             "notion_modified_at": _text(values.get("Dernière modification")) or None,
-            "synced_at": _iso_mtime(fiche.path),
+            "synced_at": synced_at(dates, fiche.category.key, fiche.id),
             "uses": [use.__dict__ for use in uses],
         }
 
@@ -631,6 +627,7 @@ class GddFichesService:
         """Catégories du board, leurs fiches et l'usage de chacune."""
         loaded = [(category, self._load(category)) for category in FICHE_CATEGORIES]
         usage = self.usage_index(f for _, fiches in loaded for f in fiches)
+        dates = self._sync_dates()
         categories = [
             {
                 "key": category.key,
@@ -639,7 +636,7 @@ class GddFichesService:
                 "category_file": category.category_file,
                 "count": len(fiches),
                 "fiches": [
-                    self._summary(f, usage.get(normalize_id(f.id), [])) for f in fiches
+                    self._summary(f, usage.get(normalize_id(f.id), []), dates) for f in fiches
                 ],
             }
             for category, fiches in loaded
@@ -850,7 +847,7 @@ class GddFichesService:
             return None
         all_fiches = [f for c in FICHE_CATEGORIES for f in (fiches if c is category else self._load(c))]
         uses = self.usage_index(all_fiches).get(wanted, [])
-        summary = self._summary(fiche, uses)
+        summary = self._summary(fiche, uses, self._sync_dates())
         return {
             **summary,
             "category": category.key,

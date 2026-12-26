@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator
 from unittest.mock import AsyncMock, MagicMock
@@ -15,6 +16,7 @@ from api.routers.auth import get_current_user
 from api.routers.gdd_fiches import get_gdd_fiches_root
 from services import gdd_fiches_service
 from services.configuration_service import ConfigurationService
+from services.gdd_notion_sync_dates import record_synced
 
 SPECIES_ID = "1a16e4d2-1b45-8062-aaa7-f39bb07d72f8"
 COMMUNITY_ID = "1dd6e4d2-1b45-8074-9a3b-c0eca157003c"
@@ -156,16 +158,21 @@ def test_list_counts_the_five_categories_in_board_order(client: TestClient) -> N
     assert _category(payload, "especes")["category_file"] == "Espèces.json"
 
 
-def test_list_summary_carries_notion_state_and_sync_date(client: TestClient) -> None:
-    """Résumé : id Notion, type, épithète, état, dernière modification et date du fichier."""
-    fiche = _by_name(_category(client.get("/api/v1/gdd-fiches").json(), "personnages"), "Forgeron Test")
+def test_list_summary_carries_notion_state_and_sync_date(client: TestClient, gdd_root: Path) -> None:
+    """Résumé : id Notion, type, épithète, état, dernière modification et date posée par la synchro."""
+    record_synced(gdd_root, "Personnages.json")
+    record_synced(gdd_root, "Personnages.json", [PC_ID])
+    payload = client.get("/api/v1/gdd-fiches").json()
+    fiche = _by_name(_category(payload, "personnages"), "Forgeron Test")
 
     assert fiche["id"] == NPC_ID
     assert fiche["type"] == "PNJ secondaire"
     assert fiche["epithet"] == "La Forge ambulante"
     assert fiche["notion_state"] == "A relire"
     assert fiche["notion_modified_at"] == "2026-07-22T20:27:00.000Z"
-    assert fiche["synced_at"]
+    assert fiche["synced_at"] == client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}").json()["synced_at"]
+    assert datetime.fromisoformat(fiche["synced_at"]).tzinfo
+    assert _by_name(_category(payload, "lieux"), "Atelier Test")["synced_at"] is None
     assert fiche["uses"] == []
 
 
