@@ -214,9 +214,8 @@ Les routes d'export Unity (aperçu, `batch-export`, téléchargement) valident l
 
 | Fonction | Module | Rôle |
 |----------|--------|------|
-| `safe_document_id` | `services/unity_persisted_document_io.py` | Normalise l'id document (pas de `..`, `/`, `\`) |
 | `safe_export_filename` | `services/unity_dialogue_download_service.py` | Basename uniquement, extension `.json` forcée |
-| `validate_document_id` | `services/document_id_validation.py` | Refuse séparateurs, `..`, lettres de lecteur et noms réservés de Windows avant toute écriture (`PUT /documents/{id}`) |
+| `validate_document_id` | `services/document_id_validation.py` | Seule règle d'identifiant, au contrôle du droit comme à la lecture et à l'écriture : refuse séparateurs, lettres de lecteur et noms réservés de Windows, ôte `.json`. Rejouée, elle rend le même nom |
 
 Comportement en cas d'abus : `ValidationException` (422) ou `ValueError` côté service — pas d'écriture hors du dossier Unity. Tests : `tests/services/test_unity_dialogue_download_service.py`, `tests/api/test_dialogue_download_story_5_4.py`, `tests/api/test_dialogue_preview_export_story_5_5.py`.
 

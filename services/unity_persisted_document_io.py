@@ -10,26 +10,6 @@ from services.configuration_service import ConfigurationService
 from services.unity_document_format import to_canonical_document
 
 
-def safe_document_id(document_id: str) -> str:
-    """Valide l'identifiant document (pas de path traversal).
-
-    Args:
-        document_id: Identifiant sans extension ``.json``.
-
-    Returns:
-        Identifiant nettoyé.
-
-    Raises:
-        ValueError: Si l'identifiant est vide ou contient des séquences interdites.
-    """
-    if ".." in document_id or "/" in document_id or "\\" in document_id:
-        raise ValueError("document_id invalide (path traversal)")
-    doc_id = document_id.strip()
-    if not doc_id:
-        raise ValueError("document_id requis")
-    return doc_id
-
-
 def resolve_unity_dir(
     config_service: ConfigurationService,
     request_id: Optional[str] = None,

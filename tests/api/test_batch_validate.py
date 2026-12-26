@@ -226,6 +226,17 @@ def test_service_denied(tmp_path: Path) -> None:
     assert item.status == "denied"
 
 
+def test_an_item_keeps_the_name_it_was_asked_by(tmp_path: Path) -> None:
+    """Le rapport d'un job se recompose par les noms demandés : un nom réécrit en perdait la ligne."""
+    config = MagicMock()
+    config.get_unity_dialogues_path.return_value = tmp_path
+    service = BatchValidationService(config_service=config)
+
+    report = service.validate_batch([" accueil "], can_access=lambda _: True)
+
+    assert [item.document_id for item in report.items] == [" accueil "]
+
+
 def test_rbac_denied_via_access_callback(
     batch_client: tuple[TestClient, MagicMock, MagicMock],
 ) -> None:
@@ -270,7 +281,7 @@ def test_an_unusable_name_is_skipped_in_a_batch_and_refused_alone(
         config_service=app.dependency_overrides[get_config_service]()
     ).validate_batch
 
-    batch = client.post("/api/v1/dialogues/batch-validate", json={"document_ids": ["../CON"]})
+    batch = client.post("/api/v1/dialogues/batch-validate", json={"document_ids": ["CON"]})
     export = client.get("/api/v1/dialogues/CON/preview-export")
     metadata = client.get("/api/v1/dialogues/CON/metadata")
 

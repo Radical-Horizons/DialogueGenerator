@@ -126,3 +126,21 @@ def test_guest_preview_export_is_the_account_copy_and_writes_nothing(unity_dir: 
     assert [c["text"] for c in json.loads(owner_copy)["nodes"][0]["choices"]] == ["Partir"]
     after = {path.name: path.read_bytes() for path in unity_dir.rglob("*") if path.is_file()}
     assert after == before
+
+
+@pytest.mark.parametrize("asked", ["a-moi.json", "a-moi.json.json", " a-moi.json "])
+def test_the_dialogue_that_is_read_is_the_one_whose_rights_were_checked(
+    unity_dir: Path, asked: str
+) -> None:
+    """Le droit se vérifiait sur ``a-moi`` et la lecture ouvrait ``a-moi.json``, celui d'un autre."""
+    other = {"schemaVersion": "1.2.0", "nodes": [{"id": "START", "line": "Texte d'un autre"}]}
+    (unity_dir / "a-moi.json.json").write_text(json.dumps(other), encoding="utf-8")
+    _as(_writer("writer-b"))
+    client = TestClient(app)
+
+    preview = client.get(f"/api/v1/dialogues/{asked}/preview-export")
+    lot = client.post("/api/v1/dialogues/batch-preview-export", json={"document_ids": [asked]})
+
+    assert (preview.status_code, lot.status_code) == (200, 200)
+    assert "Texte d'un autre" not in preview.json()["json_content"]
+    assert [item["document_id"] for item in lot.json()["items"]] == ["a-moi"]
