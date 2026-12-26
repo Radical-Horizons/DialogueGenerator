@@ -533,7 +533,7 @@ class TestComputeCoverageStats:
 
     def test_coverage_excludes_end_and_test_nodes(self):
         """END et testNode exclus de total_nodes — seuls dialogueNode comptent."""
-        from api.schemas.graph import FlowCoverageStats
+        from models.graph_validation import FlowCoverageStats
         nodes = [
             self._node("A"),
             self._node("B"),

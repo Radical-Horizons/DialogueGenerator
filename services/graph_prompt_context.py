@@ -34,7 +34,7 @@ from services.skill_catalog_service import SkillCatalogService
 from services.trait_catalog_service import TraitCatalogService
 
 if TYPE_CHECKING:
-    from api.schemas.dialogue import GenerateUnityDialogueRequest
+    from services.opening_request import GenerateUnityDialogueRequest
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +174,7 @@ class GraphPromptContextFactory:
         Returns:
             Contexte prêt à être rendu autour de chaque corps de prompt.
         """
-        from api.schemas.dialogue import ContextSelection
+        from models.context_selection import ContextSelection
 
         selection = ContextSelection.model_validate(context_selections)
         structured_context = build_scene_context(

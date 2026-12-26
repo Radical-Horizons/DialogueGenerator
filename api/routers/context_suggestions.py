@@ -8,7 +8,7 @@ from api.schemas.context import (
     SuggestionsResponse,
     SuggestionItem,
 )
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from api.dependencies import (
     get_context_builder,
     get_request_id,

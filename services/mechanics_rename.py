@@ -29,7 +29,7 @@ from services.document_persistence_service import (
     DialogueNotFoundError,
     DialogueRevisionConflictError,
 )
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 from services.trait_gender_aliases import gender_aliases
 from services.unity_export_normalizer import split_legacy_condition
 

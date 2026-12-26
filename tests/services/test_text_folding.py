@@ -8,7 +8,7 @@ from services.context_field_cache import get_context_field_cache
 from services.gdd_context_refresh import clear_gdd_runtime_caches
 from services.lore_contradiction_validator import LoreGddFact, find_explicit_contradictions
 from services.scene_dramatis import is_forbidden_npc
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 
 
 @pytest.mark.parametrize(

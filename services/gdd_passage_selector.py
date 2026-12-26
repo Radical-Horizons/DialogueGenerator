@@ -18,15 +18,17 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, 
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from api.schemas.context import (
-    ContextSelectionResult,
+from models.context_selection import (
     SectionFilters,
-    SelectContextRequest,
     SelectedElement,
     SelectedElements,
-    SelectionDecision,
     SelectionJustification,
     SelectionReason,
+)
+from models.gdd_search import (
+    ContextSelectionResult,
+    SelectContextRequest,
+    SelectionDecision,
     SelectionTrace,
     imposed_and_excluded_message,
 )
@@ -47,7 +49,7 @@ from services.gdd_catalog import (
     GddEntry,
     resolve_type,
 )
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 from services.gdd_passages import split_passages
 from services.gdd_relation_resolver import looks_like_notion_uuid
 from services.gdd_system_pages import FLAGS, GddSystemPagesReader

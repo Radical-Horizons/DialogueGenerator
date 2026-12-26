@@ -11,9 +11,9 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
 
 from api.exceptions import public_error_message
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from models.dialogue_quality import EvaluateDialogueQualityResponse
-from api.schemas.template import TemplateConfiguration
+from models.template import TemplateConfiguration
 from constants import ModelNames
 from models.llm_usage import TEMPLATE_TEST_ENDPOINT
 from services.dialogue_tree_expansion_service import (
@@ -21,12 +21,7 @@ from services.dialogue_tree_expansion_service import (
     TreeExpansionError,
     TreeExpansionResult,
 )
-from api.schemas.template import (
-    MAX_GENERATIONS,
-    MAX_MAX_DEPTH,
-    MIN_GENERATIONS,
-    MIN_MAX_DEPTH,
-)
+from models.template import MAX_GENERATIONS, MAX_MAX_DEPTH, MIN_GENERATIONS, MIN_MAX_DEPTH
 from services.generation_stream import describe_generation_error
 from services.graph_conversion_service import GraphConversionService
 from services.llm_cost_estimation import USD_TO_EUR_RATE

@@ -18,8 +18,8 @@ from typing import Any, Dict, Iterable, List, Literal, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, Field
 
-from api.schemas.graph_rewrite import utf16_length
-from api.schemas.scene_review import SceneReviewNote, SceneReviewPassage
+from utils.utf16 import utf16_length
+from models.scene_review import SceneReviewNote, SceneReviewPassage
 from models.llm_usage import SCENE_REVIEW_ENDPOINT
 from services.ai_slop_detector import AISlopDetector, SlopOccurrenceInternal
 

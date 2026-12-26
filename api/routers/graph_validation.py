@@ -19,8 +19,8 @@ from api.schemas.graph import (
     ValidateGraphResponse,
     ValidateLoreExplicitRequest,
     ValidateLoreExplicitResponse,
-    ValidationErrorDetail,
 )
+from models.graph_validation import ValidationErrorDetail
 from core.context.context_builder import ContextBuilder
 from services.dialogue_flag_reference_validation_service import (
     DialogueFlagReferenceValidationService,

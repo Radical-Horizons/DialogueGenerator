@@ -4,7 +4,7 @@ from enum import Enum
 from typing import Dict, List, Optional, Any
 
 from services.gdd_loader import GDDData
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 

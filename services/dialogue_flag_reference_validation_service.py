@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, List, Mapping, Tuple
 
-from api.schemas.graph import ValidationErrorDetail
+from models.graph_validation import ValidationErrorDetail
 
 from services.dialogue_flag_reference_validation import (
     FlagReferenceAnalysisResult,

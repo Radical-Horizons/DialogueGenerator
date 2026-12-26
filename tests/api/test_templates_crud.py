@@ -12,7 +12,7 @@ from api.config.security_config import get_security_config
 from api.dependencies import get_template_service
 from api.main import app
 from models.preset import PresetValidationResult
-from api.schemas.template import TEMPLATE_NAME_MAX_LENGTH
+from models.template import TEMPLATE_NAME_MAX_LENGTH
 from services.preset_service import PresetService
 from services.template_service import TemplateService
 

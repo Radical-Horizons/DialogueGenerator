@@ -29,7 +29,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from services.document_persistence_service import scene_sheet_path
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 

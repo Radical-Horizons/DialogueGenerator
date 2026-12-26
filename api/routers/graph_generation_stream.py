@@ -47,7 +47,7 @@ from api.routers.graph_generation import (
     generation_action,
 )
 from api.routers.graph_router_helpers import require_generation_rights
-from api.schemas.dialogue import GenerateUnityDialogueRequest
+from services.opening_request import GenerateUnityDialogueRequest
 from api.schemas.generation_jobs import GenerationJobResponse
 from api.schemas.graph import (
     EstimateCostRequest,

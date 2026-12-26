@@ -1,129 +1,21 @@
 """Schémas Pydantic pour les templates de génération custom."""
-import re
-from datetime import datetime
-from typing import Any, List, Literal, Optional
-from uuid import UUID
+from typing import List, Literal, Optional
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
-from models.preset import PresetConfiguration, PresetMetadata
-
-
-TEMPLATE_NAME_MAX_LENGTH = 120
-TEMPLATE_DESCRIPTION_MAX_LENGTH = 2000
-TEMPLATE_CATEGORY_MAX_LENGTH = 120
-TEMPLATE_ICON_MAX_LENGTH = 16
-
-# Bornes A/B (Story 6.7) : source unique, consommée par le schéma (422 Pydantic)
-# et par TemplateABTestingService.validate_launch_params (garde métier). Elles
-# plafonnent la dépense LLM d'un run — N × 2 générations à la profondeur demandée.
-MIN_GENERATIONS = 1
-MAX_GENERATIONS = 5
-MIN_MAX_DEPTH = 1
-MAX_MAX_DEPTH = 4
-
-
-def _strip_required_name(value: str) -> str:
-    """Normalise le nom : strip, puis refuse le vide (422)."""
-    stripped = value.strip()
-    if not stripped:
-        raise ValueError("Le nom du template ne peut pas être vide")
-    return stripped
-
-
-class TemplateConfiguration(PresetConfiguration):
-    """Configuration snapshotée d'un template (PresetConfiguration + champs LLM optionnels)."""
-
-    llmProvider: Optional[str] = Field(
-        None,
-        description="Fournisseur LLM (openai, mistral, openrouter)",
-    )
-    temperature: Optional[float] = Field(
-        None,
-        description="Température de sampling (optionnelle)",
-    )
-
-
-class TemplateHistoryEntry(BaseModel):
-    """Événement d'historique (création ou mise à jour)."""
-
-    at: datetime = Field(..., description="Horodatage ISO 8601")
-    action: Literal["created", "updated", "restored"] = Field(
-        ...,
-        description="Type d'événement",
-    )
-
-
-class Template(BaseModel):
-    """Modèle complet d'un template custom."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    id: str = Field(..., description="UUID du template (nom fichier)")
-    name: str = Field(..., description="Nom du template", min_length=1)
-    description: str = Field(default="", description="Description libre")
-    category: str = Field(default="Général", description="Catégorie d'affichage")
-    icon: str = Field(default="📋", description="Emoji icône")
-    metadata: PresetMetadata = Field(..., description="Métadonnées de création / modification")
-    configuration: TemplateConfiguration = Field(..., description="Snapshot de configuration")
-    history: List[TemplateHistoryEntry] = Field(
-        default_factory=list,
-        description="Historique des dates (created / updated)",
-    )
-    ownerId: Optional[str] = Field(
-        default=None,
-        validation_alias=AliasChoices("ownerId", "owner_id"),
-        description="Identifiant JWT du propriétaire (absent = legacy public)",
-    )
-    visibility: Literal["shared", "private"] = Field(
-        default="shared",
-        description="Statut persisté : partagé avec l'équipe (défaut) ou brouillon privé",
-    )
-    relation: Optional[Literal["owned", "team", "legacy"]] = Field(
-        default=None,
-        description="Relation de l'acteur au template (calculée, non persistée)",
-    )
-    ownerUsername: Optional[str] = Field(
-        default=None,
-        description="Username du propriétaire (calculé, non persisté)",
-    )
-    sharedByUsername: Optional[str] = Field(
-        default=None,
-        description="Username affiché sur une carte partagée (calculé)",
-    )
-
-    @field_validator("id")
-    @classmethod
-    def validate_uuid(cls, v: str) -> str:
-        """Valide que l'ID est un UUID."""
-        try:
-            UUID(v)
-        except ValueError as exc:
-            raise ValueError(f"Invalid UUID format: {v}") from exc
-        return v
-
-    @field_validator("name")
-    @classmethod
-    def validate_name(cls, v: str) -> str:
-        """Refuse un nom vide après strip."""
-        return _strip_required_name(v)
-
-    @model_validator(mode="before")
-    @classmethod
-    def hydrate_history_from_metadata(cls, data: Any) -> Any:
-        """Complète history[] depuis metadata si le JSON disque est antérieur au champ."""
-        if not isinstance(data, dict) or data.get("history"):
-            return data
-        metadata = data.get("metadata") or {}
-        created = metadata.get("created") if isinstance(metadata, dict) else None
-        if not created:
-            return data
-        entries: List[dict[str, Any]] = [{"at": created, "action": "created"}]
-        modified = metadata.get("modified") if isinstance(metadata, dict) else None
-        if modified and modified != created:
-            entries.append({"at": modified, "action": "updated"})
-        data["history"] = entries
-        return data
+from models.template import (
+    MAX_GENERATIONS,
+    MAX_MAX_DEPTH,
+    MIN_GENERATIONS,
+    MIN_MAX_DEPTH,
+    TEMPLATE_CATEGORY_MAX_LENGTH,
+    TEMPLATE_DESCRIPTION_MAX_LENGTH,
+    TEMPLATE_ICON_MAX_LENGTH,
+    TEMPLATE_NAME_MAX_LENGTH,
+    Template,
+    TemplateConfiguration,
+    required_template_name,
+)
 
 
 class TemplateCreate(BaseModel):
@@ -160,7 +52,7 @@ class TemplateCreate(BaseModel):
     @classmethod
     def validate_name(cls, v: str) -> str:
         """Refuse un nom vide après strip."""
-        return _strip_required_name(v)
+        return required_template_name(v)
 
 
 class TemplateCreateResponse(Template):
@@ -211,35 +103,7 @@ class TemplateUpdate(BaseModel):
         """Refuse un nom vide après strip (si le champ est envoyé)."""
         if v is None:
             return v
-        return _strip_required_name(v)
-
-
-PREBUILT_SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-
-
-class PrebuiltTemplate(BaseModel):
-    """Fiche Alteir lecture seule (catalogue versionné, slug stable)."""
-
-    id: str = Field(..., description="Slug stable (pas un UUID)")
-    name: str = Field(..., min_length=1, max_length=TEMPLATE_NAME_MAX_LENGTH)
-    description: str = Field(default="", max_length=TEMPLATE_DESCRIPTION_MAX_LENGTH)
-    category: str = Field(default="Général", max_length=TEMPLATE_CATEGORY_MAX_LENGTH)
-    icon: str = Field(default="📋", max_length=TEMPLATE_ICON_MAX_LENGTH)
-    gddSystem: str = Field(..., description="Système GDD principal (affichage)")
-    sceneTypeHint: str = Field(..., description="Hint type_scene (Epic 15, non branché)")
-    objectif: str = Field(default="")
-    casUsage: str = Field(default="")
-    examples: List[str] = Field(default_factory=list)
-    addedAt: datetime = Field(..., description="Date d'ajout ISO 8601 (badge Nouveau)")
-    configuration: TemplateConfiguration = Field(..., description="Snapshot applicable")
-
-    @field_validator("id")
-    @classmethod
-    def validate_slug(cls, v: str) -> str:
-        """Refuse un id qui n'est pas un slug [a-z0-9-]."""
-        if not PREBUILT_SLUG_PATTERN.match(v):
-            raise ValueError(f"Invalid prebuilt slug: {v}")
-        return v
+        return required_template_name(v)
 
 
 class ABTestCreateRequest(BaseModel):
@@ -290,31 +154,3 @@ class TemplateSuggestionRequest(BaseModel):
     locations: List[str] = Field(default_factory=list)
 
 
-class TemplateSuggestionItem(BaseModel):
-    """Candidat classé (custom ou pré-built)."""
-
-    source: Literal["custom", "prebuilt"]
-    id: str
-    name: str
-    description: str = ""
-    category: str = "Général"
-    icon: str = "📋"
-    score: int = Field(..., ge=0, le=100)
-    reasons: List[str] = Field(default_factory=list)
-    configuration: TemplateConfiguration
-    relation: Optional[Literal["owned", "team", "legacy"]] = None
-    sceneTypeHint: Optional[str] = None
-    gddSystem: Optional[str] = None
-    objectif: Optional[str] = None
-    casUsage: Optional[str] = None
-    examples: Optional[List[str]] = None
-    addedAt: Optional[datetime] = None
-
-
-class TemplateVersionSummary(BaseModel):
-    """Snapshot d'historique (timeline éditeur)."""
-
-    id: str
-    at: str
-    name: str
-    instructionsPreview: str

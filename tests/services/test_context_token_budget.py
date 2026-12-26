@@ -4,7 +4,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextOptimizationRules, ContextSelection
+from models.context_optimization import ContextOptimizationRules
+from models.context_selection import ContextSelection
 from constants import Defaults
 from models.prompt_structure import PromptMetadata, PromptStructure
 from services import context_token_budget

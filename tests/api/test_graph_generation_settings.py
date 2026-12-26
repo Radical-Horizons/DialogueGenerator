@@ -24,7 +24,7 @@ from api.dependencies import (
 )
 from api.main import app
 from api.routers.graph_router_helpers import apply_max_completion_tokens
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from core.context.context_builder import ContextBuilder
 from core.llm.fallback_client import FallbackLLMClient
 from services.dialogue_tree_expansion_service import (

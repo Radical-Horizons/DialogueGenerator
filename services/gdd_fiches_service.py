@@ -17,7 +17,7 @@ from typing import Any, Callable, Iterable, Mapping
 
 from services.document_persistence_service import scene_sheet_path
 from services.gdd_notion_sync_dates import SYNC_DATES_FILE, SyncDates, read_sync_dates, synced_at
-from services.text_folding import fold_search_text
+from utils.text_folding import fold_search_text
 from services.unity_dialogue_search_fields import count_replies, extract_explicit_title
 
 logger = logging.getLogger(__name__)

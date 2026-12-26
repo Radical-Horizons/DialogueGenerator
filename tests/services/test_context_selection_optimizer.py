@@ -5,7 +5,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextOptimizationRules, ContextSelection
+from models.context_optimization import ContextOptimizationRules
+from models.context_selection import ContextSelection
 from services.context_selection_optimizer import (
     compute_pre_generation_fidelity_proxy_percent,
     optimize_context_selection,

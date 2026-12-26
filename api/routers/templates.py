@@ -33,13 +33,15 @@ from api.schemas.template import (
     ABTestCreateRequest,
     ABTestCreateResponse,
     ABTestFeedbackRequest,
-    PrebuiltTemplate,
-    Template,
     TemplateCreate,
     TemplateCreateResponse,
-    TemplateSuggestionItem,
     TemplateSuggestionRequest,
     TemplateUpdate,
+)
+from models.template import (
+    PrebuiltTemplate,
+    Template,
+    TemplateSuggestionItem,
     TemplateVersionSummary,
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
