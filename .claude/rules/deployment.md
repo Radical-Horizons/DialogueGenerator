@@ -13,17 +13,21 @@ paths:
 
 - **Commandes racine** : `npm run deploy:check` (prérequis / `.env` local) ; `npm run deploy:build` (frontend seul) ; `npm run deploy` → `scripts/deploy-production.ps1`. Variantes : `deploy:skip-build`, `deploy:skip-restart`. Une autre branche : `npm run deploy -- -GitRemoteBranch hotfix/1.14.7`. Voir avant d'agir : `npm run deploy -- -DryRun` (affiche les commandes distantes, ne contacte rien).
 
-- **`deploy-production.ps1` (paramètres utiles)** : `-SkipBuild`, `-SkipRestart`, `-SkipNginx`, `-SkipGitPull`, `-SkipPipInstall`, `-SkipPreflight`, `-DryRun`, `-GitUseAutostash` (remplace le défaut git), `-GitRemoteBranch` (défaut `main`), `-HealthTimeoutSeconds` (défaut 90), `-ServerHost` / `-ServerUser` / `-ServerPath`, `-HealthCheckHost` (défaut `demo.auto-diffusion.net` pour le health HTTP avec en-tête `Host`), `-SkipDistPermissions`.
+- **`deploy-production.ps1` (paramètres utiles)** : `-SkipBuild`, `-SkipRestart`, `-SkipNginx`, `-SkipGitPull`, `-SkipPipInstall`, `-SkipPreflight`, `-DryRun`, `-GitUseAutostash` (remplace le défaut git), `-GitRemoteBranch` (défaut `main`), `-HealthTimeoutSeconds` (défaut 90), `-GenerationWaitSeconds` (défaut 600), `-ServerHost` / `-ServerUser` / `-ServerPath`, `-HealthCheckHost` (défaut `demo.auto-diffusion.net` pour le health HTTP avec en-tête `Host`), `-SkipDistPermissions`.
 
-- **Ordre et arrêts** : préalables (arbre propre hors `data/` GDD, HEAD local = `origin/<branche>`, versions alignées) → build → `frontend/dist.next` → nginx → sauvegarde → git → réglages du serveur → pip → redémarrage → `/health` → bascule de `dist` → contrôle à travers nginx. **Tout échec sort en code 1** ; un pip raté ne redémarre rien ; tant que `/health` ne rend pas l'`app_version` de `package.json` (et que `ActiveEnterTimestamp` n'a pas changé), l'ancien frontend reste en ligne.
+- **Ordre et arrêts** : préalables (arbre propre hors `data/` GDD, HEAD local = `origin/<branche>`, versions alignées) → build → `frontend/dist.next` → nginx → sauvegarde → git → réglages du serveur → pip → fin des générations en cours → redémarrage → `/health` → bascule de `dist` → contrôle à travers nginx. **Tout échec sort en code 1** ; un pip raté ne redémarre rien ; tant que `/health` ne rend pas l'`app_version` de `package.json` (et que `ActiveEnterTimestamp` n'a pas changé), l'ancien frontend reste en ligne.
 
 - **Sauvegarde avant `reset --hard`** : `/opt/DialogueGeneratorV2-backups/<horodatage>/` (10 gardées) — `app.db` copiée à chaud par SQLite, `fichiers/` (suivis modifiés, et non suivis que la cible écraserait), `supprimes.txt`, `commit.txt` (commit d'avant, pour revenir en arrière). Jamais `.env`.
 
 - **Réglages faits sur le serveur** : après le `reset`, `scripts/keep_server_config.py` compare les fichiers de `LAYERED_FILES` (modèles, tarifs, synchro) copiés dans la sauvegarde au commit d'avant, et garde les différences dans leur surcharge locale, que git ignore. Sans effet dès que le serveur n'écrit plus dans les fichiers versionnés.
 
+- **Générations en cours** : avant de redémarrer, le script attend que `active_operations` (`/health` public) tombe à zéro, au plus `-GenerationWaitSeconds`, puis redémarre en l'annonçant. Le compte = requêtes autres que GET (`ActiveRequestsMiddleware`) + tâches des gestionnaires de `api/startup.py` : une génération lancée hors requête passe par l'un d'eux, sinon elle est coupée.
+
+- **Version de Python** : `.python-version` (référence, testée par la CI), plancher 3.11 dans les verrous, ruff et les scripts de venv ; `tests/test_python_version.py` les tient d'accord. Un venv serveur différent arrête le déploiement au contrôle du serveur, avant tout changement.
+
 - **Bascule de `dist`** : copie par-dessus, sans vider — un onglet ouvert demande encore les anciens assets hachés. `index.html` puis `sw.js` en dernier : un service worker neuf met `index.html` en cache dès son installation.
 
-- **Gunicorn** : `gunicorn.conf.py` versionné fait foi, aucun script ne le réécrit. `workers = 1` (jobs et SSE en mémoire) impose `max_requests = 0` : un recyclage couperait les générations en cours. Garde : `tests/test_gunicorn_config.py`.
+- **Gunicorn** : `gunicorn.conf.py` versionné fait foi, aucun script ne le réécrit. `workers = 1` (jobs et SSE en mémoire) impose `max_requests = 0` : un recyclage couperait les générations en cours. `tests/test_gunicorn_config.py` le lance en mode production avec ce fichier et interroge `/health` ; une autre adresse se donne par `--bind`.
 
 - **Git sur le VPS** : par défaut `git fetch origin` puis `reset --hard origin/<branche>` — le dépôt serveur doit refléter GitHub ; évite les blocages sur `data/` suivie. `-GitUseAutostash` réactive un scénario proche de `pull --autostash` (fragile si conflits).
 

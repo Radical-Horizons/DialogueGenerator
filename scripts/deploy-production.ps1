@@ -6,7 +6,8 @@
 #   npm run deploy -- -DryRun -SkipBuild      (affiche les commandes distantes, n'en lance aucune)
 #
 # Ordre : préalables -> build -> dist.next -> nginx -> sauvegarde -> git -> réglages du serveur
-#         -> pip -> redémarrage -> /health à la bonne version -> bascule de dist -> contrôle public.
+#         -> pip -> fin des générations en cours -> redémarrage -> /health à la bonne version
+#         -> bascule de dist -> contrôle public.
 # Le premier échec arrête tout avec le code 1 ; ce que les visiteurs voient ne change qu'à la bascule.
 #
 # Fichier UTF-8 sans BOM : PowerShell 5.1 le lit en Windows-1252. D'où des messages affichés et des
@@ -31,7 +32,9 @@ param(
     [ValidatePattern('^[\w][\w./-]*$')]
     [string]$GitRemoteBranch = "main",
     [switch]$SkipDistPermissions = $false,
-    [int]$HealthTimeoutSeconds = 90
+    [int]$HealthTimeoutSeconds = 90,
+    # Au-delà, le redémarrage coupe ce qui tourne encore : une opération bloquée ne retient pas une mise à jour.
+    [int]$GenerationWaitSeconds = 600
 )
 
 $ErrorActionPreference = "Stop"
@@ -118,6 +121,7 @@ function Deny-Preflight {
 
 Set-Location $projectRoot
 $expectedVersion = (Get-Content -Path (Join-Path $projectRoot "package.json") -Raw | ConvertFrom-Json).version
+$pythonVersion = (Get-Content -Path (Join-Path $projectRoot ".python-version") -Raw).Trim()
 
 Write-Host "`n=== Deploiement en production ===" -ForegroundColor Cyan
 if ($DryRun) { Write-Warning "-DryRun : aucune commande n'est lancee, ni sur le serveur ni pour le build" }
@@ -169,9 +173,16 @@ if (-not $DryRun) {
 }
 
 Write-Step "Controle du serveur"
-Invoke-Remote -Variables "REPO='$ServerPath'" -FailureMessage "Serveur injoignable par cle SSH (ssh-copy-id $sshTarget) ou incomplet. Rien n'a change." -Script @'
+$enforcePython = if ($SkipPreflight) { "0" } else { "1" }
+Invoke-Remote -Variables "REPO='$ServerPath'", "PYTHON_ATTENDU='$pythonVersion'", "PYTHON_EXIGE=$enforcePython" -FailureMessage "Serveur injoignable par cle SSH (ssh-copy-id $sshTarget) ou incomplet. Rien n'a change." -Script @'
 git -C "$REPO" rev-parse --git-dir >/dev/null || echec "$REPO n'est pas un depot git utilisable"
 [ -x "$REPO/.venv/bin/python" ] || echec "venv introuvable dans $REPO/.venv"
+PYTHON_LU="$("$REPO/.venv/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+if [ "$PYTHON_LU" != "$PYTHON_ATTENDU" ]; then
+    ECART="Python $PYTHON_LU dans le venv du serveur, $PYTHON_ATTENDU dans .python-version, que la CI teste"
+    [ "$PYTHON_EXIGE" = 0 ] || echec "$ECART : aligner l'un sur l'autre"
+    echo "ATTENTION: $ECART"
+fi
 command -v curl >/dev/null || echec "curl absent du serveur"
 sudo -n true || echec "sudo demande un mot de passe"
 echo "Serveur pret"
@@ -385,7 +396,18 @@ if ($SkipRestart) {
     Write-Warning "Redemarrage ignore (-SkipRestart) : l'ancienne API tourne toujours. A faire : ssh $sshTarget sudo systemctl restart $serviceName"
 } else {
     Write-Step "Redemarrage du service"
-    Invoke-Remote -Variables "SERVICE='$serviceName'" -FailureMessage "Le service n'a pas redemarre. Le site en ligne garde l'ancien frontend. $rollbackHint" -Script @'
+    Invoke-Remote -Variables "SERVICE='$serviceName'", "PORT=$apiPort", "ATTENTE=$GenerationWaitSeconds" -FailureMessage "Le service n'a pas redemarre. Le site en ligne garde l'ancien frontend. $rollbackHint" -Script @'
+# Generations payees et ecritures vivent dans la memoire du worker : le redemarrage les couperait.
+FIN=$((SECONDS + ATTENTE))
+ANNONCE=""
+while :; do
+    EN_COURS="$(curl -s -m 5 "http://127.0.0.1:$PORT/health" | sed -n 's/.*"active_operations"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' || true)"
+    if [ -z "$EN_COURS" ]; then echo "L'API en place ne dit pas ce qu'elle a en cours : redemarrage sans attendre"; break; fi
+    if [ "$EN_COURS" -eq 0 ]; then echo "Aucune generation en cours"; break; fi
+    if [ "$SECONDS" -ge "$FIN" ]; then echo "ATTENTION: $EN_COURS operation(s) encore en cours apres $ATTENTE s, le redemarrage les coupe"; break; fi
+    if [ "$ANNONCE" != "$EN_COURS" ]; then echo "$EN_COURS operation(s) en cours, attente de leur fin ($ATTENTE s au plus)"; ANNONCE="$EN_COURS"; fi
+    sleep 2
+done
 AVANT="$(systemctl show -p ActiveEnterTimestamp --value "$SERVICE")"
 if ! sudo systemctl restart "$SERVICE"; then
     sudo systemctl status "$SERVICE" --no-pager -l | head -n 25 || true
@@ -411,6 +433,7 @@ while :; do
     sleep 2
 done
 echo "API en version $LUE"
+case "$REPONSE" in *degraded*) echo "ATTENTION: l'API sert, mais il lui manque quelque chose : $REPONSE" ;; esac
 '@
 }
 

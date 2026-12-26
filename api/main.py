@@ -18,6 +18,7 @@ from api.middleware import (
     LoggingMiddleware,
     RequestIDMiddleware,
 )
+from api.middleware.active_requests import ActiveRequestsMiddleware
 from api.middleware.billable_user_context import BillableUserContextMiddleware
 from api.middleware.cost_governance import CostGovernanceMiddleware, budget_check_error_response
 from api.authz import deny_guest_by_default, require_admin_user
@@ -71,6 +72,8 @@ app = FastAPI(
 # Requête servie sans démarrage (tests) : rien n'a échoué, rien n'est chargé.
 app.state.container = None
 app.state.startup_failures = []
+app.state.job_managers = []
+app.state.active_requests = 0
 
 # Attacher le limiter à l'app si activé (requis pour que slowapi fonctionne)
 if limiter is not None:
@@ -122,6 +125,7 @@ app.add_middleware(DatabaseReadinessMiddleware)
 app.add_middleware(LoggingMiddleware)
 app.add_middleware(CostGovernanceMiddleware)  # Cost governance (Story 0.7)
 app.add_middleware(BillableUserContextMiddleware)
+app.add_middleware(ActiveRequestsMiddleware)
 
 # Aucune réponse de l'API n'est gardée en cache, sauf les URL versionnées (images GDD)
 if not is_production_env:
@@ -344,11 +348,17 @@ async def general_exception_handler(request: Request, exc: Exception) -> JSONRes
 
 def _health_response(request: Request, *, detailed: bool) -> JSONResponse:
     """État de santé de l'API : 503 si ``unhealthy``, 200 sinon, ``degraded`` compris."""
-    container = request.app.state.container
+    state = request.app.state
     result = perform_health_checks(
         detailed=detailed,
-        unreadable_gdd_files=container.unreadable_gdd_files() if container is not None else (),
-        startup_failures=request.app.state.startup_failures,
+        unreadable_gdd_files=(
+            state.container.unreadable_gdd_files() if state.container is not None else ()
+        ),
+        startup_failures=state.startup_failures,
+    )
+    # Lu par le déploiement, qui redémarre une fois le compte à zéro.
+    result["active_operations"] = state.active_requests + sum(
+        manager.live_task_count() for manager in state.job_managers
     )
     if not detailed:
         result.pop("checks")
@@ -365,7 +375,7 @@ def _health_response(request: Request, *, detailed: bool) -> JSONResponse:
 @app.get("/health", tags=["Health"])
 @app.get("/api/v1/healthcheck", tags=["Health"])  # Alias pour compatibilité avec monitoring
 async def health_check(request: Request) -> JSONResponse:
-    """Santé de l'API, route publique : l'état et sa raison en clair.
+    """Santé de l'API, route publique : l'état, sa raison en clair et ce qui est en cours.
 
     Les vérifications elles-mêmes (chemins du serveur, environnement, textes d'erreur) ne sont
     données que par ``/health/detailed``.

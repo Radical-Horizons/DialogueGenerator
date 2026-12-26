@@ -51,7 +51,8 @@ class ApiLifecycle:
         """Prépare un démarrage.
 
         Args:
-            app: Application servie ; ``app.state`` reçoit le container et les étapes en échec.
+            app: Application servie ; ``app.state`` reçoit le container, les étapes en échec et
+                les gestionnaires de générations.
             timer: Chronomètre des étapes.
         """
         self._app = app
@@ -61,6 +62,7 @@ class ApiLifecycle:
         self._job_managers: list[GenerationJobManager | InMemoryBatchJobManager] = []
         self._background_tasks: list[asyncio.Task[None]] = []
         app.state.startup_failures = self._failures
+        app.state.job_managers = self._job_managers
 
     async def start(self) -> None:
         """Joue les étapes dans l'ordre ; seule une étape indispensable peut lever."""

@@ -138,15 +138,20 @@ def _install_stubs(box: Sandbox) -> None:
         "systemctl": (
             f'{head}case "$1" in\n'
             f'show) cat "{state}/actif" ;;\n'
-            f'restart) echo x >> "{state}/redemarrages"\n'
+            f'restart) head -n 1 "{state}/en-cours" 2>/dev/null >> "{state}/redemarrages" '
+            f'|| echo x >> "{state}/redemarrages"\n'
             '  [ -z "${PANNE_RESTART:-}" ] || exit 0\n'
             f'  echo "depuis $(date +%s%N)" > "{state}/actif"\n'
             f"  sed -n 's/.*\"\\(.*\\)\"/\\1/p' \"{server}/api/app_version.py\" > \"{state}/version\" ;;\n"
             "*) echo service ;;\nesac\n"
         ),
         "curl": (
-            f'{head}printf \'{{"status": "healthy", "app_version": "%s"}}\' '
-            f'"${{PANNE_VERSION:-$(cat "{state}/version")}}"\n'
+            # Un compte par ligne : chaque lecture consomme le sien, le dernier reste.
+            f'{head}COMPTE=""\nif [ -s "{state}/en-cours" ]; then\n'
+            f'  COMPTE=", \\"active_operations\\": $(head -n 1 "{state}/en-cours")"\n'
+            f'  [ "$(wc -l < "{state}/en-cours")" -le 1 ] || sed -i 1d "{state}/en-cours"\nfi\n'
+            f'printf \'{{"status": "%s", "app_version": "%s"%s}}\' "${{PANNE_ETAT:-healthy}}" '
+            f'"${{PANNE_VERSION:-$(cat "{state}/version")}}" "$COMPTE"\n'
         ),
     }
     for name, content in scripts.items():
@@ -206,6 +211,7 @@ def sandbox(tmp_path: Path) -> Iterator[Sandbox]:
     )
     _write(local / "config/llm_config.json", json.dumps({"default_model": "a", "temperature": 0.7}))
     _write(local / "requirements.lock", "")
+    _write(local / ".python-version", f"{sys.version_info.major}.{sys.version_info.minor}\n")
     _write(local / "data/presets/réglage un.json", "origine")
     _write(local / "data/a_supprimer.json", "origine")
     box.set_version("1.0.0")
@@ -275,7 +281,8 @@ def test_dry_run_shows_the_remote_commands_in_order_and_contacts_nothing() -> No
     assert run.returncode == 0, run.stdout + run.stderr
     steps = [
         "npm run build", "scp -r", "'.backup app.db'", "git reset --hard --quiet",
-        "python scripts/keep_server_config.py", "pip install -r", "systemctl restart", "/health", "Nouveau frontend en ligne",
+        "python scripts/keep_server_config.py", "pip install -r", "active_operations",
+        "systemctl restart", "Attente de /health", "Nouveau frontend en ligne",
     ]  # fmt: skip
     positions = [run.stdout.index(step) for step in steps]
     assert positions == sorted(positions)
@@ -344,6 +351,49 @@ def test_unproven_restart_keeps_the_old_frontend(
     """Sans redémarrage constaté ni bonne version, le frontend ne bascule pas."""
     _assert_refused(sandbox.deploy(**fault), reason)
     assert sandbox.online("index.html") == "ancien"
+
+
+@pytest.mark.slow
+def test_restart_waits_for_running_generations(sandbox: Sandbox) -> None:
+    """Le service ne redémarre qu'une fois les générations payées terminées."""
+    _write(sandbox.state / "en-cours", "2\n1\n0\n")
+
+    run = sandbox.deploy()
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert (sandbox.state / "redemarrages").read_text().split() == ["0"]
+    waited = [run.stdout.index(text) for text in (
+        "2 operation(s) en cours", "1 operation(s) en cours", "Aucune generation en cours",
+        "Service actif depuis",
+    )]  # fmt: skip
+    assert waited == sorted(waited)
+
+
+@pytest.mark.slow
+def test_wait_for_generations_is_bounded(sandbox: Sandbox) -> None:
+    """Une opération bloquée ne retient pas la mise à jour, et la coupure est annoncée."""
+    _write(sandbox.state / "en-cours", "3\n")
+
+    run = sandbox.deploy("-GenerationWaitSeconds", "1", PANNE_ETAT="degraded")
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "ATTENTION: 3 operation(s) encore en cours apres 1 s" in run.stdout
+    assert "ATTENTION: l'API sert, mais il lui manque quelque chose" in run.stdout
+    assert sandbox.restarts() == 1
+
+
+@pytest.mark.slow
+def test_other_python_version_is_refused_before_anything_changes(sandbox: Sandbox) -> None:
+    """Le serveur doit tourner sur le Python que la CI teste (``.python-version``)."""
+    _write(sandbox.local / ".python-version", "3.99\n")
+    sandbox.commit("autre Python")
+    sandbox.git(sandbox.local, "push", "-q", "origin", "hotfix/1.0.1")
+
+    _assert_refused(sandbox.deploy(), "3.99 dans .python-version")
+
+    assert not sandbox.backups.exists()
+    assert not (sandbox.server / "frontend/dist.next").exists()
+    assert "ATTENTION: Python" in sandbox.deploy("-SkipPreflight").stdout
 
 
 @pytest.mark.slow

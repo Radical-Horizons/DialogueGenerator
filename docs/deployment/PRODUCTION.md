@@ -22,10 +22,12 @@ ssh ubuntu@137.74.115.203
 ### Déploiement : Git sur le VPS
 
 - `npm run deploy` part d'un dépôt local propre et identique à `origin/<branche>`, sinon il refuse (`-SkipPreflight` pour passer outre). `npm run deploy -- -DryRun` affiche les commandes distantes sans rien lancer.
-- Déroulé : build local → envoi dans `frontend/dist.next` → sauvegarde → **`git reset --hard origin/main`** → réglages du serveur remis en surcharge → **`pip install`** → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
+- Déroulé : build local → envoi dans `frontend/dist.next` → sauvegarde → **`git reset --hard origin/main`** → réglages du serveur remis en surcharge → **`pip install`** → fin des générations en cours → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
 - Les modifications faites sur le serveur dans des fichiers suivis (ex. `data/GDD_categories`) sont **écrasées** par GitHub — comportement voulu — mais copiées d'abord dans la sauvegarde.
 - Les modèles, tarifs et réglages de synchro changés depuis l'application vivent dans `config/llm_config.local.json`, `config/llm_pricing.local.json` et `data/gdd_notion_sync/settings.local.json` : git les ignore, un déploiement ne les touche pas. Les supprimer, c'est revenir aux valeurs livrées (puis redémarrer).
 - Ancien mode merge : lancer le script PowerShell avec **`-GitUseAutostash`** si tu dois absolument tenter un `git pull --autostash`.
+- **Générations en cours** : le script lit `active_operations` dans `/health` et ne redémarre qu'à zéro, ou après 10 minutes en l'annonçant (`-GenerationWaitSeconds 60` pour attendre moins, `0` pour ne pas attendre). Une API en place trop ancienne pour donner ce compte, ou arrêtée, n'est pas attendue.
+- **Version de Python** : `.python-version` est la référence, celle que la CI teste. Si le venv du serveur en a une autre, le script s'arrête avant de rien changer : écrire la version du serveur dans `.python-version` (la CI la testera), ou refaire le venv du serveur. `-SkipPreflight` réduit l'arrêt à un avertissement.
 - Branche suivie : **`main`**. Un correctif : `npm run deploy -- -GitRemoteBranch hotfix/1.14.7`, depuis cette branche.
 
 ### Sauvegardes et retour arrière
@@ -115,13 +117,14 @@ curl http://localhost:4242/api/v1/healthcheck
 {
   "status": "healthy",
   "reasons": [],
+  "active_operations": 0,
   "service": "DialogueGenerator API",
   "timestamp": "2026-01-24T18:30:00Z",
   "app_version": "1.14.7"
 }
 ```
 
-`status` autre que `healthy` : `reasons` dit pourquoi en une phrase par problème (« GDD incomplet : fichiers illisibles ou absents », « Démarrage incomplet : voir le journal du serveur »…). Les chemins, noms de fichiers et textes d'erreur sont dans `/health/detailed`.
+`status` autre que `healthy` : `reasons` dit pourquoi en une phrase par problème (« GDD incomplet : fichiers illisibles ou absents », « Démarrage incomplet : voir le journal du serveur »…). Les chemins, noms de fichiers et textes d'erreur sont dans `/health/detailed`. `active_operations` : générations et écritures en cours, que le déploiement laisse finir.
 
 ### Health Check Détaillé
 
@@ -535,7 +538,7 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - **Guide de déploiement complet** : `docs/guides/DEPLOYMENT.md`
 - **Script de déploiement** : `scripts/deploy-production.sh`
 - **Configuration Nginx** : `docs/deployment/nginx.conf.example`
-- **Configuration Gunicorn** : `docs/deployment/gunicorn.conf.example` ; fichier **versionné** à la racine `gunicorn.conf.py` qui fait foi (**`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream ; **`max_requests = 0`** : recycler ce worker couperait les générations en cours)
+- **Configuration Gunicorn** : `gunicorn.conf.py`, versionné à la racine, le même sur le serveur et dans les tests (**`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream ; **`max_requests = 0`** : recycler ce worker couperait les générations en cours)
 - **Sauvegardes** : `docs/deployment/SAUVEGARDES.md` (archives de la nuit, dépôt privé, récupération, restauration des comptes, perte du serveur)
 - **Maintenance des données GDD** : `docs/deployment/DATA_MAINTENANCE.md`
 

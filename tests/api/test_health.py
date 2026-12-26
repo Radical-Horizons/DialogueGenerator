@@ -31,7 +31,7 @@ def test_public_health_hides_the_checks(client: TestClient, path: str) -> None:
     """La réponse publique ne montre ni chemins du serveur, ni environnement, ni texte d'erreur."""
     data = client.get(path).json()
 
-    assert set(data) == {"status", "reasons", "timestamp", "service", "app_version"}
+    assert set(data) == {"status", "reasons", "active_operations", "timestamp", "service", "app_version"}
     assert datetime.fromisoformat(data["timestamp"]).utcoffset() == timedelta(0)
 
 
