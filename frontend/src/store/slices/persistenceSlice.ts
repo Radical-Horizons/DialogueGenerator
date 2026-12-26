@@ -635,6 +635,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       acknowledgedScene: rest.acknowledgedScene ?? null,
       unansweredSaves: [],
       remoteChanges: [],
+      sheetArrivals: [],
       documentPersisted: rest.documentPersisted ?? false,
       scene: rest.scene ?? null,
       sceneDirty: false,

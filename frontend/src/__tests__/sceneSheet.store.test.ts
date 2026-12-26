@@ -192,6 +192,12 @@ describe('lecture et enregistrement de la fiche', () => {
 })
 
 describe('CTRL+Z sur la fiche', () => {
+  const SEARCH = {
+    elements: {},
+    searchedAt: '2026-12-26T10:00:00Z',
+    costEur: 0.01,
+    start: { npcs: [], pc: null, place: null, tones: [], brief: '' },
+  }
   const state = () => useGraphStore.getState()
   const place = (name: string) => state().updateScene((sheet) => ({ ...sheet, place: { name, entryId: null } }))
   const type = (brief: string) => state().updateScene((sheet) => ({ ...sheet, brief }), 'brief')
@@ -273,6 +279,55 @@ describe('CTRL+Z sur la fiche', () => {
     expect(state().scene?.brief).toBe('Un marché')
     state().undo()
     expect(state().scene?.brief).toBe('')
+  })
+
+  it('résultat arrivé en arrière-plan : ni étape ni pile « rétablir » vidée, et chaque étape le garde', async () => {
+    await open('a', documentOf([STRAIGHT]))
+    place('Forge')
+    place('Caravane')
+    state().undo()
+    state().receiveInScene((sheet) => ({ ...sheet, gddSearch: SEARCH }))
+    expect([state().undoStack.length, state().redoStack.length]).toEqual([1, 1])
+
+    state().redo()
+    expect(state().scene).toMatchObject({ place: { name: 'Caravane' }, gddSearch: SEARCH })
+    state().undo()
+    state().undo()
+    // La fiche était déduite : elle garde ce que la recherche a trouvé.
+    expect(state().scene).toMatchObject({ npcs: [{ name: STRAIGHT, entryId: null }], gddSearch: SEARCH })
+    expect(state().scene).not.toHaveProperty('castDeduced')
+    expect(state().scene?.place ?? null).toBeNull()
+
+    await open('b', documentOf([STRAIGHT]))
+    expect(state().sheetArrivals).toEqual([])
+  })
+
+  it('résultat reçu puis remplacé par celui d’un autre auteur : annuler garde le dernier', async () => {
+    const other = { ...SEARCH, costEur: 0.02 }
+    await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
+    place('Caravane')
+    state().receiveInScene((sheet) => ({ ...sheet, gddSearch: SEARCH }))
+    await state().saveDialogue()
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { revision: 9, document: documentOf([STRAIGHT], { ...sheetOf(STRAIGHT, 'Caravane'), gddSearch: other }) },
+      },
+    })
+    state().markDirty()
+    await state().saveDialogue()
+
+    state().undo()
+    expect(state().scene).toMatchObject({ place: { name: 'Forge' }, gddSearch: { costEur: 0.02 } })
+  })
+
+  it('version restaurée puis annulée : le résultat arrivé entre-temps reste', async () => {
+    await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
+    state().restoreSceneVersion({ document: documentOf([STRAIGHT]), scene: sheetOf(STRAIGHT, 'Ancien lieu'), layout: {} } as never)
+    state().receiveInScene((sheet) => ({ ...sheet, gddSearch: SEARCH }))
+
+    state().undo()
+    expect(state().scene).toMatchObject({ place: { name: 'Forge' }, gddSearch: SEARCH })
   })
 
   it('valeur inchangée, ou fiche déduite enregistrée par une génération : aucune étape', async () => {

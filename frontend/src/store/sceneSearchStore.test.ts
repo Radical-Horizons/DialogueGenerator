@@ -10,9 +10,13 @@ import { sceneGddSearch } from '../utils/sceneSearch'
 import { dropFiche, keepFiche } from '../utils/sceneFicheChoices'
 import { addMentionedEntry, type SceneSheet } from '../utils/sceneSheet'
 import { useAuthStore } from './authStore'
+import { removeNodesWithUndoToast } from '../hooks/useNodeRemovalToast'
 import { useGraphStore } from './graphStore'
+import { useRewriteStore } from './rewriteStore'
 import { useSceneFicheStatusStore } from './sceneFicheStatusStore'
 import { useSceneSearchStore } from './sceneSearchStore'
+import { toastManager } from './toastStore'
+import { commitNodeText } from './utils/nodeTextField'
 
 vi.mock('../api/context', () => ({
   selectContext: vi.fn(),
@@ -22,6 +26,17 @@ vi.mock('../api/context', () => ({
 }))
 
 vi.mock('../api/costs', () => ({ getBudget: vi.fn() }))
+
+vi.mock('../api/graphRewrite', () => ({
+  rewriteSpan: vi.fn(async () => ({ variants: ['Oh, vous voilà.'], call_id: 'c', cost_usd: 0, cost_eur: 0, model_id: 'm' })),
+  estimateRewriteSpan: vi.fn(async () => ({
+    prompt_tokens: 1,
+    completion_tokens: 1,
+    estimated_cost_usd: 0,
+    estimated_cost_eur: 0,
+    model_id: 'm',
+  })),
+}))
 
 const SHEET: SceneSheet = {
   npcs: [{ name: 'Grish', entryId: 'grish' }],
@@ -160,6 +175,59 @@ describe('sceneSearchStore (story 15.4)', () => {
     const request = vi.mocked(contextAPI.selectContext).mock.lastCall?.[0]
     expect(request?.hints).toMatchObject({ communities: ['Artisans'], species: ['mori'] })
     expect(request).not.toHaveProperty('exclude')
+  })
+
+  describe('résultat reçu au milieu du travail : l’annulation de l’auteur ne le voit pas', () => {
+    const graph = () => useGraphStore.getState()
+    const line = () => graph().nodes.find(({ id }) => id === 'START')?.data.line
+    async function searchDuring(work: () => void | Promise<void>) {
+      const pending = deferred()
+      const running = state().start()
+      await work()
+      pending.resolve(response())
+      await running
+      expect(kept()?.costEur).toBe(0.012)
+    }
+
+    it('CTRL+Z défait la frappe et garde le résultat ; CTRL+Y la rend', async () => {
+      await searchDuring(() => commitNodeText('START', 'line', 'Nouveau.'))
+      graph().undo()
+      expect([line(), kept()?.costEur]).toEqual(['Ah.', 0.012])
+      graph().redo()
+      expect([line(), kept()?.costEur]).toEqual(['Nouveau.', 0.012])
+    })
+
+    it('un geste sur la fiche se défait sans emporter le résultat, qui suit ses choix de fiches', async () => {
+      vi.mocked(contextAPI.selectContext).mockResolvedValueOnce(response())
+      await state().start()
+      await searchDuring(() => graph().updateScene((sheet) => keepFiche(sheet, 'mori')))
+      expect(kept()?.elements).toEqual({})
+      graph().undo()
+      expect(graph().scene).not.toHaveProperty('gddKept')
+      expect(kept()).toMatchObject({ elements: { species: { Moribandons: { id: 'mori' } } }, changes: { added: [], removed: [] } })
+    })
+
+    it('« Annuler » du toast rend la réplique supprimée', async () => {
+      const second = { ...graph().nodes[0], id: 'n2', data: { id: 'n2', line: 'Bien.' } }
+      useGraphStore.setState({ nodes: [...graph().nodes, second] })
+      await searchDuring(() => void removeNodesWithUndoToast(['n2']))
+      toastManager.getToasts().at(-1)!.actions![0].action()
+      expect(graph().nodes.map(({ id }) => id)).toEqual(['START', 'n2'])
+    })
+
+    it('quitter une réécriture acceptée en partie rend le texte d’origine', async () => {
+      const rewrite = useRewriteStore.getState
+      useGraphStore.setState({ nodes: [{ ...graph().nodes[0], data: { id: 'START', line: 'Ah, te revoilà.' } }] })
+      await searchDuring(async () => {
+        rewrite().open({ ownerId: 'o', nodeId: 'START', field: 'line', start: 0, end: 'Ah, te revoilà.'.length })
+        await rewrite().launch()
+        rewrite().acceptNext()
+        expect(line()).not.toBe('Ah, te revoilà.')
+      })
+      expect(rewrite().active?.status).toBe('proposal')
+      rewrite().close()
+      expect(line()).toBe('Ah, te revoilà.')
+    })
   })
 
   it('une seule recherche à la fois par scène', async () => {

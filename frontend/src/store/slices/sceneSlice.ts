@@ -18,7 +18,7 @@ import { writeInFieldBurst } from '../utils/fieldEditBurst'
 
 export type SceneSlice = Pick<
   GraphState,
-  'updateScene' | 'ensureSceneStored' | 'rewriteSpeakers' | 'setDocumentTitle'
+  'updateScene' | 'receiveInScene' | 'ensureSceneStored' | 'rewriteSpeakers' | 'setDocumentTitle'
 >
 
 /** Fiche enregistrée, ou déduite du dialogue tant qu'il n'en a pas. */
@@ -80,6 +80,16 @@ export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (s
     }
     if (typedField) writeInFieldBurst(get, `scene|${typedField}`, write)
     else write(false)
+  },
+
+  receiveInScene: (change) => {
+    const arrival = (sheet: SceneSheet) => storedSheet(change(sheet))
+    set((state) => ({
+      scene: arrival(effectiveSceneSheet(state)),
+      sceneDirty: true,
+      sheetArrivals: [...state.sheetArrivals, arrival],
+    }))
+    get().markDirty()
   },
 
   ensureSceneStored: () => {

@@ -36,12 +36,16 @@ export interface StoredScene {
 /** Document parti au serveur, sous le nom que lui donne `saveId`. */
 export type SentSave = Omit<StoredScene, 'layout'> & { saveId: string }
 
+export type SheetChange = (sheet: SceneSheet) => SceneSheet
+
 /** Story 2.14 FR35: snapshot du graphe pour undo/redo (incl. SoT document + layout). */
 export interface GraphSnapshot {
   nodes: Node[]
   edges: Edge[]
   /** Longueur de `remoteChanges` à la prise : les fusions d'après se rejouent quand on y revient. */
   remoteSeen: number
+  /** Longueur de `sheetArrivals` à la prise : ce que la fiche a reçu depuis se rejoue aussi. */
+  arrivalsSeen: number
   /** Copie profonde au moment du snapshot ; null si pas de document SoT. */
   document: Record<string, unknown> | null
   /** Copie profonde au moment du snapshot ; null si pas de layout SoT. */
@@ -166,6 +170,8 @@ export interface GraphState {
   unansweredSaves: SentSave[]
   /** Ce que chaque fusion a pris à l'autre version, depuis l'ouverture (voir `GraphSnapshot.remoteSeen`). */
   remoteChanges: RemoteChanges[]
+  /** Ce que la fiche a reçu sans geste de l'auteur, depuis l'ouverture (voir `GraphSnapshot.arrivalsSeen`). */
+  sheetArrivals: SheetChange[]
   /** Le document existe sur le serveur (lu ou déjà écrit) : l'autosave ne doit jamais le recréer. */
   documentPersisted: boolean
 
@@ -204,7 +210,12 @@ export interface GraphState {
    * Geste de l'auteur sur la fiche, une étape de CTRL+Z ; sans effet en lecture seule. `typedField` :
    * champ écrit au fil de la frappe, dont une rafale partage l'étape.
    */
-  updateScene: (change: (sheet: SceneSheet) => SceneSheet, typedField?: 'brief' | 'place') => void
+  updateScene: (change: SheetChange, typedField?: 'brief' | 'place') => void
+  /**
+   * Résultat arrivé en arrière-plan : la fiche le reçoit sans étape de CTRL+Z, et les étapes d'avant
+   * le gardent quand on y revient.
+   */
+  receiveInScene: (change: SheetChange) => void
   /** Enregistre la fiche déduite (première génération). Sans effet si elle existe. */
   ensureSceneStored: () => void
   /** Réécrit le locuteur des répliques en une seule étape de Ctrl+Z. */
@@ -551,6 +562,7 @@ export const initialState = {
   acknowledgedScene: null as StoredScene | null,
   unansweredSaves: [] as SentSave[],
   remoteChanges: [] as RemoteChanges[],
+  sheetArrivals: [] as SheetChange[],
   documentPersisted: false,
   scene: null as SceneSheet | null,
   sceneDirty: false,
