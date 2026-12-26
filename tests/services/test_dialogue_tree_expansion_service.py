@@ -1,6 +1,7 @@
 """Tests unitaires pour DialogueTreeExpansionService."""
 from __future__ import annotations
 
+import asyncio
 import json
 from collections import Counter
 from typing import Any, List, Optional
@@ -218,6 +219,95 @@ async def test_expand_fail_fast_on_parent_error() -> None:
             llm_model_identifier="gpt-5.6-luna",
             allow_partial=False,
         )
+
+
+def _start_with(choices: int) -> MagicMock:
+    """Orchestrateur dont le START porte ``choices`` réponses sans suite."""
+    orchestrator = MagicMock()
+    start = {
+        "id": "START",
+        "line": "Bonjour",
+        "choices": [{"text": f"Choix {i}", "targetNode": "END"} for i in range(choices)],
+    }
+    orchestrator.generate = AsyncMock(
+        return_value=GenerateUnityDialogueResponse(
+            json_content=json.dumps([start]),
+            title="Test",
+            raw_prompt="prompt",
+            prompt_hash="hash",
+            estimated_tokens=100,
+        )
+    )
+    orchestrator.dialogue_service.context_builder.get_characters_names.return_value = ["Uresaïr"]
+    return orchestrator
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("allow_partial", "started_parents"), [(False, 2), (True, 4)])
+async def test_first_blocking_failure_stops_the_sibling_calls(
+    allow_partial: bool, started_parents: int
+) -> None:
+    """Deux parents à la fois, le premier échoue : les suivants ne partent pas, celui en vol s'arrête.
+
+    En mode partiel, au contraire, chaque parent est écrit.
+    """
+    after_failure: List[str] = []
+    started: List[str] = []
+    cancelled: List[str] = []
+
+    async def generate(**kwargs: Any) -> GenerationResult:
+        parent_id = kwargs["parent_node_id"]
+        if parent_id == "START":
+            children = [
+                {"id": f"N{i}", "line": "…", "choices": [{"text": "a", "targetNode": "END"}] * 4}
+                for i in range(4)
+            ]
+            return GenerationResult(
+                nodes=children,
+                suggested_connections=[
+                    {"from": "START", "to": child["id"], "via_choice_index": i, "connection_type": "choice"}
+                    for i, child in enumerate(children)
+                ],
+                parent_node_id="START",
+                generated_choices_count=4,
+            )
+        started.append(parent_id)
+        if parent_id == "N0":
+            await asyncio.sleep(0)
+            raise ValueError("Réponse du modèle tronquée.")
+        try:
+            await asyncio.sleep(0.02)
+        except asyncio.CancelledError:
+            cancelled.append(parent_id)
+            raise
+        after_failure.append(parent_id)
+        return GenerationResult(
+            nodes=[], suggested_connections=[], parent_node_id=parent_id, generated_choices_count=0
+        )
+
+    graph_orchestrator = MagicMock()
+    graph_orchestrator.generate = generate
+    expansion = DialogueTreeExpansionService(graph_orchestrator=graph_orchestrator).expand(
+        unity_orchestrator=_start_with(4),
+        llm_client=MagicMock(),
+        user_instructions="Scène de test",
+        context_selections=ContextSelection(characters_full=["Uresaïr"]),
+        max_depth=2,
+        max_choices=4,
+        llm_model_identifier="gpt-6-luna",
+        max_concurrency=2,
+        allow_partial=allow_partial,
+    )
+
+    if allow_partial:
+        assert (await expansion).failed_parents == ["N0"]
+    else:
+        with pytest.raises(TreeExpansionError, match="N0"):
+            await expansion
+        await asyncio.sleep(0.05)
+        assert (cancelled, after_failure) == (["N1"], [])
+
+    assert len(started) == started_parents
 
 
 OUTCOME_FIELDS = (

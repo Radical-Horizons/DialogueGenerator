@@ -842,6 +842,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reglages-plan.md`
   summary: Le dry-run d'expand-tree n'a pas de test qui vérifie le coût avec `max_completion_tokens` (`_estimate_tree_cost_usd`).
   evidence: expand-tree n'a pas d'appelant front aujourd'hui ; deux assertions dans `tests/api/test_graph_expand_tree.py` suffiraient.
+  status: done (dette 2026-12-26) — `test_expand_tree_dry_run_costs_the_replies_at_their_cap` : sept appels au plafond demandé, un plafond plus haut que l'estimation n'y change rien.
 
 - source_spec: none
   summary: "20.11 lot D — retrait : `AIGenerationPanel`, `GenerationStreamingInline` et la page Générer (`GenerationPanel` de `Dashboard`) retirés, ancien onglet Générer redirigé vers le Script, e2e `graph-node-generation`, `graph-authoring-journey` (@smoke), `graph-node-accept-reject` et `graph-test-node-generation-4results` migrés vers l'emplacement sur client factice, « 4 ISSUES · À ÉCRIRE » de la carte (lot B l'a laissé sur `AIGenerationPanel` : l'emplacement n'écrit qu'une réplique par appel) porté sur l'emplacement, lignes du README § 13 cochées ; retirer les entrées reportées devenues sans objet (toasts de budget de la page Générer, toasts de repli d'`AIGenerationPanel`)."

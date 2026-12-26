@@ -18,6 +18,7 @@ from services.graph_prompt_context import PromptRenderer
 from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.generation_stream import describe_generation_error
+from services.sibling_tasks import sibling_tasks
 from services.unity_dialogue_generation_service import (
     UNUSABLE_ANSWER_MESSAGE,
     UnityDialogueGenerationService,
@@ -294,13 +295,8 @@ class GraphGenerationService:
                 )
                 return (choice_index, [], [], _choice_failure(e, choice))
 
-        tasks: List[asyncio.Task] = []
-        for choice_index, choice in choices_to_generate:
-            tasks.append(asyncio.create_task(generate_for_one_choice(choice_index, choice)))
-            await asyncio.sleep(0)
-
         completed_count = 0
-        total_count = len(tasks)
+        total_count = len(choices_to_generate)
         results: List[
             Tuple[
                 int,
@@ -310,16 +306,22 @@ class GraphGenerationService:
             ]
         ] = []
 
-        for coro in asyncio.as_completed(tasks):
-            result = await coro
-            completed_count += 1
-            results.append(result)
+        async with sibling_tasks() as group:
+            tasks: List[asyncio.Task] = []
+            for choice_index, choice in choices_to_generate:
+                tasks.append(group.create_task(generate_for_one_choice(choice_index, choice)))
+                await asyncio.sleep(0)
 
-            if progress_callback:
-                try:
-                    progress_callback(completed_count, total_count)
-                except Exception as e:
-                    logger.warning("Erreur dans progress_callback: %s", e)
+            for coro in asyncio.as_completed(tasks):
+                result = await coro
+                completed_count += 1
+                results.append(result)
+
+                if progress_callback:
+                    try:
+                        progress_callback(completed_count, total_count)
+                    except Exception as e:
+                        logger.warning("Erreur dans progress_callback: %s", e)
 
         results.sort(key=lambda x: x[0])
 
