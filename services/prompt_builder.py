@@ -482,19 +482,6 @@ class PromptBuilder:
         ET.SubElement(context_elem, "location").text = clean_xml_text("\n".join(lines))
         return context_elem
     
-    def _build_narrative_guides_xml(self, guides_text: str) -> ET.Element:
-        """Parse le texte des guides narratifs et crée une structure XML.
-        
-        Délègue à build_narrative_guides_xml() du module prompt_xml_parsers.
-        
-        Args:
-            guides_text: Texte formaté des guides (format Markdown simplifié).
-            
-        Returns:
-            Élément XML <narrative_guides> avec structure hiérarchique.
-        """
-        return build_narrative_guides_xml(guides_text)
-    
     def _build_narrative_guides_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Construit la section <narrative_guides> directement en XML.
         
@@ -520,22 +507,7 @@ class PromptBuilder:
         if not guides_parts:
             return None
         
-        # Utiliser la nouvelle méthode pour structurer en XML
-        guides_text = "\n".join(guides_parts)
-        return self._build_narrative_guides_xml(guides_text)
-    
-    def _build_vocabulary_xml(self, vocab_text: str) -> ET.Element:
-        """Parse le texte du vocabulaire et crée une structure XML.
-        
-        Délègue à build_vocabulary_xml() du module prompt_xml_parsers.
-        
-        Args:
-            vocab_text: Texte formaté du vocabulaire (format "Terme: Définition").
-            
-        Returns:
-            Élément XML <vocabulary> avec structure hiérarchique par niveau de popularité.
-        """
-        return build_vocabulary_xml(vocab_text)
+        return build_narrative_guides_xml("\n".join(guides_parts))
     
     def _build_vocabulary_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Construit la section <vocabulary> directement en XML.
@@ -558,9 +530,7 @@ class PromptBuilder:
         if not vocab_parts:
             return None
         
-        # Utiliser la nouvelle méthode pour structurer en XML
-        vocab_text = "\n".join(vocab_parts)
-        return self._build_vocabulary_xml(vocab_text)
+        return build_vocabulary_xml("\n".join(vocab_parts))
     
     def _build_scene_instructions_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Construit la section <scene_instructions> directement en XML.

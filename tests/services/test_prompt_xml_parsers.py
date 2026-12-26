@@ -49,6 +49,28 @@ def test_text_before_the_first_title_goes_with_it() -> None:
     )
 
 
+@pytest.mark.parametrize("word", ["TON", "STRUCTURE", "INTERDITS"])
+def test_a_label_in_capitals_is_the_text_of_its_part(word: str) -> None:
+    """Seul un titre ouvre une partie : « TON: » reste dans la consigne qui le porte."""
+    assert _xml(f"--- GUIDE DES DIALOGUES ---\n## Technique\nCourt.\n{word}:\nSobre.\n{word}: sec.") == (
+        "<narrative_guides><dialogue_guide>"
+        f"<technique>Court.\n{word}:\nSobre.\n{word}: sec.</technique>"
+        "</dialogue_guide></narrative_guides>"
+    )
+
+
+def test_a_dialogue_guide_without_title_is_sent_whole() -> None:
+    """Un guide des dialogues écrit sans titre arrive au modèle d'un bloc, comme celui de narration."""
+    guides = {"dialogue_guide": "Phrases courtes.\nSTRUCTURE:\nUne idée par réplique.", "narrative_guide": "Par scènes."}
+
+    assert _xml(NarrativeGuidesService().format_for_prompt(guides)) == (
+        "<narrative_guides>"
+        "<dialogue_guide>Phrases courtes.\nSTRUCTURE:\nUne idée par réplique.\n</dialogue_guide>"
+        "<narrative_guide>Par scènes.</narrative_guide>"
+        "</narrative_guides>"
+    )
+
+
 @pytest.mark.parametrize("text", ["", "  \n\n", "Hors de tout guide\n## Habillage"])
 def test_nothing_outside_a_guide(text: str) -> None:
     """Un texte sans en-tête de guide n'entre pas dans le prompt."""

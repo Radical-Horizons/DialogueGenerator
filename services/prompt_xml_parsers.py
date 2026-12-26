@@ -17,8 +17,8 @@ _GUIDE_HEADERS = {
 def build_narrative_guides_xml(guides_text: str) -> ET.Element:
     """Parse le texte des guides narratifs et crée une structure XML.
 
-    Le guide des dialogues est découpé par titre (``#`` ou ``##``) ; le guide de narration
-    reste d'un bloc.
+    Le guide des dialogues est découpé par titre (``#`` ou ``##``) ; sans titre, il reste d'un
+    bloc, comme le guide de narration.
 
     Args:
         guides_text: Texte des guides, tel que ``NarrativeGuidesService.format_for_prompt`` l'écrit.
@@ -36,19 +36,18 @@ def build_narrative_guides_xml(guides_text: str) -> ET.Element:
         guide_tag = next((tag for header, tag in _GUIDE_HEADERS.items() if line.startswith(header)), None)
         if guide_tag:
             _set_text(part, content)
-            guide, part, content = ET.SubElement(guides_elem, guide_tag), None, []
+            guide = part = ET.SubElement(guides_elem, guide_tag)
+            content = []
         elif guide is None:
             continue
         elif guide.tag == "dialogue_guide" and line.startswith(("# ", "## ")):
-            if part is not None:
+            if part is not guide:
                 _set_text(part, content)
                 content = []
             part = ET.SubElement(guide, _dialogue_guide_part_tag(line))
         elif line or content:
             content.append(raw_line)
 
-    if part is None and guide is not None and guide.tag == "narrative_guide":
-        part = guide
     _set_text(part, content)
     return guides_elem
 
