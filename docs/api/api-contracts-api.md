@@ -838,8 +838,9 @@ Versions de la scène entière (story 10.5), de la plus récente à la plus anci
 lui-même pendant `PUT /documents/{document_id}` : aucune route n'en crée, n'en supprime ni n'en restaure.
 Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, `merge`, `conflict`, facultatif) : l'état qu'il
 remplace est alors gardé sous cette origine. `conflict` (même champ écrit des deux côtés) se garde à chaque
-fois, 20 sans nom au plus ; `merge` (versions réunies sans collision) garde la première puis une par
-10 minutes. Jamais lu par l'export Unity.
+fois, à la place d'un conflit récent du même auteur dont il porte tout le texte, 50 sans nom au plus ;
+`merge` (versions réunies sans collision) garde la première puis une par 10 minutes. Jamais lu par
+l'export Unity.
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
 name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|merge|conflict|backup`
@@ -1103,7 +1104,7 @@ Persist the journal with its own revision counter; the document revision and mod
 
 ### GET `/documents/{document_id}/versions`
 
-List whole-scene versions (story 10.5), newest first. The server keeps them itself during `PUT /documents/{document_id}`; no route creates, deletes or restores one. That PUT accepts an optional `versionOrigin` (`lot`, `rename`, `restore`).
+List whole-scene versions (story 10.5), newest first. The server keeps them itself during `PUT /documents/{document_id}`; no route creates, deletes or restores one. That PUT accepts an optional `versionOrigin` (`lot`, `rename`, `restore`, `merge`, `conflict`).
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin, name, replyCount }] }`
 

@@ -15,7 +15,6 @@ from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
 from services.scene_version_service import (
-    MAX_UNNAMED_CONFLICTS,
     MAX_UNNAMED_VERSIONS,
     SceneVersion,
     SceneVersionNotFoundError,
@@ -239,6 +238,50 @@ def test_every_conflict_keeps_the_text_it_replaces(library: Library) -> None:
     assert library.lines(versions[0]) == ["Départ, réécrit par Marc."]
 
 
+def test_typing_over_each_other_keeps_every_text_once(library: Library) -> None:
+    """Un conflit par frappe pendant une minute : la frappe se garde en entier, une fois par texte.
+
+    Le texte d'une autre réplique, remplacé juste avant, n'est plus que dans sa version.
+    """
+    library.write(_document(_node("START", "Départ."), _node("N1", "Texte unique.")))
+    library.write(_document(_node("START", "Départ."), _node("N1", "Second.")), "conflict")
+    first, second = "Première main : on part à l'aube.", "Seconde main, qui préfère la nuit."
+    for length in range(1, 300):
+        library.clock.advance(milliseconds=200)
+        text = first if length % 2 else second
+        # Le premier écrit au milieu de sa réplique, le second à la fin.
+        typed = text[: length // 10] + ("" if text is second else "…")
+        library.write(_document(_node("START", typed), _node("N1", "Second.")), "conflict")
+
+    kept = [library.lines(version) for version in library.list() if version.origin == "conflict"]
+    assert kept == [
+        [second[:29], "Second."],
+        [first[:29] + "…", "Second."],
+        ["Départ.", "Second."],
+        ["Départ.", "Texte unique."],
+    ]
+
+
+@pytest.mark.parametrize("difference", ["erased", "other_author", "named", "ten_minutes_later"])
+def test_only_the_same_typing_replaces_a_conflict(library: Library, difference: str) -> None:
+    """Une lettre effacée, un autre auteur, un nom donné ou dix minutes : le premier état reste."""
+    library.write(_document(_node("START", "Départ, ici")))
+    library.write(_document(_node("START", "Autre texte.")), "conflict")
+    if difference == "named":
+        library.versions.name_version(library.base_dir, "scene", library.list()[0].id, "Gardée")
+    if difference == "ten_minutes_later":
+        library.clock.advance(minutes=11)
+    typed_on = "Départ, ic, enfin." if difference == "erased" else "Départ, ici, enfin."
+    library.write(_document(_node("START", typed_on)), "conflict")
+    if difference == "other_author":
+        library.modified_at("2026-11-20 09:00:01", by=None)
+    library.write(_document(_node("START", "Autre texte encore.")), "conflict")
+
+    lines = [library.lines(version) for version in library.list()]
+    assert ["Départ, ici"] in lines
+    assert [typed_on] in lines
+
+
 def test_writing_together_keeps_one_merge_per_rhythm(library: Library) -> None:
     """À deux, chaque pause de frappe est une fusion : la première se garde, puis une par 10 minutes."""
     library.write(_document(_node("START", "Départ !")))
@@ -264,14 +307,14 @@ def test_a_merge_that_drops_a_reply_still_keeps_it(library: Library) -> None:
 def test_conflicts_never_push_the_history_out(library: Library) -> None:
     """Une rafale de conflits a son plafond à elle et ne suspend pas le rythme de l'écriture."""
     library.write(_document(_node("START", "Avant la rafale.")))
-    for number in range(MAX_UNNAMED_CONFLICTS + 40):
+    for number in range(MAX_UNNAMED_VERSIONS + 40):
         library.clock.advance(seconds=1)
-        library.write(_document(_node("START", f"Rafale {number}")), "conflict")
+        library.write(_document(_node("START", f"Rafale {number:03}")), "conflict")
     library.clock.advance(minutes=11)
     library.write(_document(_node("START", "Après la rafale.")))
 
     origins = [version.origin for version in library.list()]
-    assert origins == ["writing", *["conflict"] * MAX_UNNAMED_CONFLICTS, "writing"]
+    assert origins == ["writing", *["conflict"] * MAX_UNNAMED_VERSIONS, "writing"]
 
 
 def test_identical_state_is_not_kept_twice(library: Library) -> None:

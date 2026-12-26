@@ -89,10 +89,10 @@ Chaque dialogue peut avoir une **fiche de scène** (PNJ, PJ, lieu, brief, fiches
 
 ### Versions des scènes (`Assets/Versions/`)
 
-Le serveur garde l'état **d'avant** certains enregistrements (`services/scene_version_service.py`) : une version toutes les 10 minutes d'écriture au plus, et une avant chaque suppression de réplique, lot, renommage de mécanique ou restauration.
+Le serveur garde l'état **d'avant** certains enregistrements (`services/scene_version_service.py`) : une version toutes les 10 minutes d'écriture au plus, et une avant chaque suppression de réplique, lot, renommage de mécanique ou restauration. Quand deux personnes ou deux onglets écrivent la même scène, l'état remplacé est gardé aussi : « Avant un conflit » à chaque fois, sans délai, si le même champ a été écrit des deux côtés (une frappe qui continue ne garde que son dernier état) ; « Avant une fusion » au rythme de l'écriture sinon.
 
 - Un dossier par scène, `Assets/Versions/{id}.versions/` : `index.json` (la liste) et un `{versionId}.json` par version (document, fiche de scène, positions).
-- 50 versions sans nom par scène ; une version nommée reste tant que la scène existe. Le dossier part avec la scène : ce n'est **pas** une sauvegarde de la bibliothèque (voir `docs/deployment/SAUVEGARDES.md`). Récupérer depuis une archive une scène encore présente y ajoute une version « Sauvegarde du … », sans effet sur la règle des 10 minutes.
+- 50 versions sans nom par scène, plus 50 « Avant un conflit », comptées à part ; une version nommée reste tant que la scène existe. Le dossier part avec la scène : ce n'est **pas** une sauvegarde de la bibliothèque (voir `docs/deployment/SAUVEGARDES.md`). Récupérer depuis une archive une scène encore présente y ajoute une version « Sauvegarde du … », sans effet sur la règle des 10 minutes.
 - Un `index.json` abîmé ou absent se reconstruit depuis les fichiers lisibles. Une version abîmée s'affiche « VERSION ILLISIBLE » et ne se restaure pas ; la supprimer à la main est sans effet sur la scène.
 - Aucun export ne lit ce dossier, et il est ignoré par git : la **sauvegarde de la nuit** le prend, avec `Assets/Journal/`.
 

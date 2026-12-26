@@ -253,8 +253,12 @@ aucun aller-retour de plus, révision du document inchangée, échec journalisé
 
 - Une version au plus par 10 minutes d'écriture ; toujours une avant une suppression, si la dernière version ne contient
   pas la réplique retirée avec ce texte. Un état identique au dernier gardé n'en crée pas. 50 sans nom, les nommées toutes.
+- Après un 409 (A11), l'état remplacé se garde aussi : `conflict` à chaque fois, sans délai, si le même champ a été écrit
+  des deux côtés ; `merge` au rythme des 10 minutes sinon. À deux dans la même réplique il y a un conflit par frappe : un
+  conflit de moins de 10 minutes dont le suivant, du même auteur, porte tout le texte est remplacé par lui. Les conflits
+  ont leur propre plafond de 50 : une rafale ne chasse ni l'historique, ni le texte d'une autre réplique.
 - Le serveur ne distingue pas une pose de lot d'une frappe : le front enregistre ce qui attend (`savePendingEdits`), revoit
-  sa cible, marque à la première pose réelle (`markVersionOrigin`), et l'enregistrement suivant porte `versionOrigin` (`lot`, `rename`, `restore`). Un lot déjà entamé ne le porte plus.
+  sa cible, marque à la première pose réelle (`markVersionOrigin`), et l'enregistrement suivant porte `versionOrigin` (`lot`, `rename`, `restore`, ou `conflict` et `merge` après un 409). Un lot déjà entamé ne le porte plus.
 - Restaurer passe par la scène ouverte (`restoreSceneVersionInScene`) : une étape d'annulation, puis l'enregistrement
   ordinaire ; aucune écriture serveur. Cette étape porte aussi titre, fiche et boucles voulues (`GraphSnapshot.header`),
   qu'une étape ordinaire ne fait jamais revenir.
