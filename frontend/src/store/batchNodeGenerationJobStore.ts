@@ -18,6 +18,7 @@ import {
   pollErrorMessage,
 } from './batchJobPolling'
 import { isLotKept, keepLot, readKeptLot } from './keptSelectionLot'
+import { useAuthStore } from './authStore'
 import type { ContextSelection } from '../types/api'
 import type { DialogueRef } from './utils/dialogueOrigin'
 
@@ -153,6 +154,11 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
               set({ detail: 'Serveur injoignable, nouvelle tentative…' })
               await sleep(TRANSIENT_POLL_DELAY_MS)
               continue
+            }
+            // Déconnecté en cours de lot : l'invité reçoit « introuvable », le lot attend le compte.
+            if (useAuthStore.getState().user?.role === 'guest') {
+              set({ jobId: null, isPolling: false, status: null })
+              return
             }
             const message = pollErrorMessage(err, 'Suivi du lot interrompu')
             // Sans `jobId`, `resumeKeptLot` reprend le lot : bouton, retour dans la scène, lot suivant.

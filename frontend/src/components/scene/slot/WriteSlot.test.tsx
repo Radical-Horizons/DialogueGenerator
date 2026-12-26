@@ -25,6 +25,7 @@ vi.mock('../../../api/graph', async (importOriginal) => ({
   estimateCost: vi.fn().mockResolvedValue({
     prompt_tokens: 12000,
     completion_tokens: 500,
+    estimated_cost_usd: 0.05,
     estimated_cost_eur: 0.05,
     provider: 'openai',
     model_id: 'gpt-6.2-sol',
@@ -32,6 +33,7 @@ vi.mock('../../../api/graph', async (importOriginal) => ({
   estimateOpeningCost: vi.fn().mockResolvedValue({
     prompt_tokens: 12000,
     completion_tokens: 500,
+    estimated_cost_usd: 0.05,
     estimated_cost_eur: 0.05,
     provider: 'openai',
     model_id: 'gpt-6.2-sol',
@@ -401,6 +403,7 @@ describe('WriteSlot au téléphone (story 20.18 lot A, board `Mobile`)', () => {
     vi.mocked(estimateCost).mockResolvedValue({
       prompt_tokens: 12000,
       completion_tokens: 500,
+      estimated_cost_usd: 0.05,
       estimated_cost_eur: 0.05,
       provider: 'openai',
       model_id: 'gpt-6.2-sol',

@@ -6,6 +6,7 @@ import { useBatchNodeGenerationJobStore } from './batchNodeGenerationJobStore'
 import * as batchApi from '../api/batchNodeGeneration'
 import type { BatchGenerateJobStatus } from '../api/batchNodeGeneration'
 import { keepLot, readKeptLot } from './keptSelectionLot'
+import { useAuthStore } from './authStore'
 import { toastManager } from './toastStore'
 
 vi.mock('../api/batchNodeGeneration', () => ({
@@ -189,6 +190,19 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
     expect(state.error).toMatch(/introuvable/)
     expect(readKeptLot()).toBeNull()
     expect(state.resumeKeptLot()).toBe(false)
+  })
+
+  it('déconnecté en cours de lot : le 404 de l’invité n’oublie pas le lot', async () => {
+    vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockRejectedValue({ response: { status: 404 } })
+    useAuthStore.setState({ user: { role: 'guest' } as ReturnType<typeof useAuthStore.getState>['user'] })
+
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' }, {}, {})
+    await vi.advanceTimersByTimeAsync(0)
+    useAuthStore.setState({ user: null })
+
+    expect(readKeptLot()?.jobId).toBe('job-1')
+    expect(toastManager.show).not.toHaveBeenCalled()
+    expect(useBatchNodeGenerationJobStore.getState()).toMatchObject({ jobId: null, isPolling: false })
   })
 
   describe('suivi coupé, lot encore au serveur', () => {

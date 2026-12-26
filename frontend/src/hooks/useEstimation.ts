@@ -27,6 +27,8 @@ export type EstimationInput = EstimationInputGraph | EstimationInputOpening
 export interface EstimationResult {
   prompt_tokens: number
   completion_tokens: number
+  /** Dans la monnaie du budget. */
+  estimated_cost_usd: number
   estimated_cost_eur: number
 }
 
@@ -69,7 +71,7 @@ export function useEstimationRunner(): EstimationRunner {
       setResult(data)
       const budget = await getBudget()
       if (!isLatest()) return
-      const projected = budget.amount + data.estimated_cost_eur
+      const projected = budget.amount + data.estimated_cost_usd
       setBudgetExceeded(budget.quota > 0 && projected >= budget.quota)
     } catch {
       // Estimation indisponible : l'emplacement s'affiche sans elle.

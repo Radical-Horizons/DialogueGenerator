@@ -183,6 +183,7 @@ async def estimate_cost(
                     cost_difference_pct = 0.0
 
         return EstimateCostResponse(
+            estimated_cost_usd=cost_usd,
             estimated_cost_eur=estimated_cost_eur,
             prompt_tokens=prompt_tokens,
             completion_tokens=total_completion_tokens,
@@ -235,10 +236,10 @@ async def estimate_opening_cost(
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
     )
+    cost_usd = pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens)
     return EstimateCostResponse(
-        estimated_cost_eur=usd_to_eur(
-            pricing_service.calculate_cost(model_id, prompt_tokens, completion_tokens)
-        ),
+        estimated_cost_usd=cost_usd,
+        estimated_cost_eur=usd_to_eur(cost_usd),
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
         model_id=model_id,

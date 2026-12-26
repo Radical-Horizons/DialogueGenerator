@@ -24,7 +24,7 @@ function deferred<T>() {
 
 const request = (instructions: string) => ({ user_instructions: instructions }) as unknown as EstimateCostRequest
 const response = (promptTokens: number) =>
-  ({ prompt_tokens: promptTokens, completion_tokens: 0, estimated_cost_eur: 0.01 }) as unknown as EstimateCostResponse
+  ({ prompt_tokens: promptTokens, completion_tokens: 0, estimated_cost_usd: 0.01, estimated_cost_eur: 0.0092 }) as unknown as EstimateCostResponse
 const input = (instructions: string): EstimationInput => ({ type: 'graph', request: request(instructions) })
 
 async function flushDebounce() {
@@ -41,6 +41,15 @@ describe('useEstimation', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.clearAllMocks()
+  })
+
+  it('compare au budget le coût en dollars, pas sa conversion en euros', async () => {
+    vi.mocked(getBudget).mockResolvedValue({ amount: 9.9905, quota: 10 } as Awaited<ReturnType<typeof getBudget>>)
+    vi.mocked(estimateCost).mockResolvedValueOnce(response(200))
+    const { result } = renderHook(() => useEstimation(input('au bord du budget')))
+    await flushDebounce()
+
+    expect(result.current.budgetExceeded).toBe(true)
   })
 
   it('garde l’estimation de la dernière demande quand la précédente répond après elle', async () => {

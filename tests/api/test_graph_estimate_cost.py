@@ -11,6 +11,7 @@ from api.dependencies import (
 from api.routers.graph_cost import _prompt_cache
 from constants import ModelNames
 from services.configuration_service import ConfigurationService
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import INTENT_NOTE_COMPLETION_TOKENS, REASONING_TOKENS_BY_EFFORT
 
@@ -175,6 +176,7 @@ def test_estimate_cost_eur_is_converted_from_usd(client, valid_estimate_body):
     cost_usd = (tokens_in / 1_000_000) * 2.50 + (tokens_out / 1_000_000) * 10.00
     cost_eur_expected = round(cost_usd * 0.92, 6)
     assert abs(data["estimated_cost_eur"] - cost_eur_expected) < 1e-5
+    assert usd_to_eur(data["estimated_cost_usd"]) == data["estimated_cost_eur"]
 
 
 def test_estimate_cost_single_test_outcome(client, valid_estimate_body):

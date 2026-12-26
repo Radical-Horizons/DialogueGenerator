@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : b7ca598261dd09c3
+// Schéma : 59946b1e089773e1
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -903,6 +903,7 @@ export interface components {
             dialogue_nodes?: any[] | null;
         };
         EstimateCostResponse: {
+            estimated_cost_usd: number;
             estimated_cost_eur: number;
             prompt_tokens: number;
             completion_tokens: number;

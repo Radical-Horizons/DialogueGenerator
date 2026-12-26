@@ -1,6 +1,7 @@
 /**
  * API client pour les endpoints de gestion de graphes.
  */
+import { API_TIMEOUTS } from '../constants'
 import apiClient from './client'
 import { buildCostEstimateHeaders, type CostEstimateHeadersInput } from './costEstimateHeaders'
 import type {
@@ -78,13 +79,11 @@ export async function generateNode(
   request: GenerateNodeRequest,
   costEstimate?: CostEstimateHeadersInput
 ): Promise<GenerateNodeResponse> {
-  // Timeout adaptatif : 5 min pour batch ou TestNode (plusieurs appels LLM), 2 min pour single
-  const longTimeout = 300000
-  const shortTimeout = 120000
+  // Plusieurs appels du modèle pour un lot de réponses ou un test : tout ce que le proxy laisse.
   const timeout =
     request.generate_all_choices || isTestNodeGeneration(request.parent_node_id)
-      ? longTimeout
-      : shortTimeout
+      ? API_TIMEOUTS.LLM_GENERATION
+      : API_TIMEOUTS.MODEL_ANSWER
   const hdr = buildCostEstimateHeaders(costEstimate)
   const response = await apiClient.post<GenerateNodeResponse>(
     `/api/v1/unity-dialogues/graph/generate-node`,
@@ -129,7 +128,7 @@ export async function evaluateDialogueQuality(
   const response = await apiClient.post<EvaluateDialogueQualityResponse>(
     `/api/v1/unity-dialogues/graph/evaluate-dialogue-quality`,
     request,
-    { timeout: 120000 }
+    { timeout: API_TIMEOUTS.MODEL_ANSWER }
   )
   return response.data
 }

@@ -171,6 +171,7 @@ def test_ouverture_annoncee_au_cout_oppose_au_budget(
     assert announced.status_code == 200, announced.text
     assert refused.status_code == 429, refused.text
     opposed = budget_epuise.check_budget.call_args.kwargs["estimated_cost"]
+    assert announced.json()["estimated_cost_usd"] == opposed
     assert announced.json()["estimated_cost_eur"] == usd_to_eur(opposed) > 0
     aucun_client_llm.assert_not_called()
 

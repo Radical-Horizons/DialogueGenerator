@@ -303,8 +303,6 @@ def get_context_builder(request: Request) -> ContextBuilder:
     return container.get_context_builder()
 
 
-
-
 def get_cost_budget_repository() -> FileCostBudgetRepository:
     """Crée un repository de budgets LLM basé sur fichier JSON.
     

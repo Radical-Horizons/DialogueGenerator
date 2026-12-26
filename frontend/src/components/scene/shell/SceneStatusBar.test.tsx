@@ -149,6 +149,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
+      estimated_cost_usd: 0.01,
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
       completion_tokens: 480,
@@ -662,6 +663,7 @@ describe('SceneStatusBar — ambiance (story 20.20 lot A, board `Ambiance`)', ()
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
+      estimated_cost_usd: 0.01,
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
       completion_tokens: 480,
@@ -737,6 +739,7 @@ describe('SceneStatusBar — largeur et pointeur (README § 11 et 12)', () => {
   let viewport: ViewportMock | null = null
   beforeEach(() => {
     vi.mocked(graphAPI.estimateCost).mockReset().mockResolvedValue({
+      estimated_cost_usd: 0.01,
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
       completion_tokens: 480,
@@ -902,6 +905,7 @@ describe('SceneStatusBar — segment LOT (story 20.12 lot B)', () => {
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     vi.mocked(graphAPI.estimateCost).mockResolvedValue({
+      estimated_cost_usd: 0.01,
       estimated_cost_eur: 0.01,
       prompt_tokens: 12_000,
       completion_tokens: 480,
