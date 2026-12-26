@@ -8,7 +8,6 @@ import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { settingsHref } from '../../utils/settingsModel'
 import { useOpenSettings } from '../../hooks/useOpenSettings'
-import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { AccountMenu } from './AccountMenu'
 import { theme } from '../../theme'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
@@ -48,7 +47,7 @@ export function Header() {
     [
       {
         key: 'ctrl+k',
-        handler: openScenePaletteUnlessSelection,
+        handler: openPalette,
         description: 'Ouvrir la palette de commandes',
         enabled: isAuthenticated,
       },

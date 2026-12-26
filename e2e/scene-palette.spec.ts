@@ -106,7 +106,7 @@ test.describe('Palette CTRL+K (story 20.25)', () => {
       await expect(palette.getByTestId('scene-palette-input')).toBeFocused()
       await expect(palette.getByRole('group', { name: 'COMMANDES' }).getByRole('option').first()).toHaveText(/Toutes les scènes/)
       await page.keyboard.press('Enter')
-      await expect(page).toHaveURL(/\/scene$/)
+      await expect(page).toHaveURL(/\/scene(\?vue=graphe)?$/)
     }
   })
 })

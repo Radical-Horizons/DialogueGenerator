@@ -62,6 +62,7 @@ describe('PagePalette', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     act(() => {
       useCommandPaletteStore.setState({ isOpen: false, commandSources: {} })
       useAuthStore.setState({ user: session.user, isAuthenticated: session.isAuthenticated })
@@ -91,6 +92,13 @@ describe('PagePalette', () => {
     signInAs('guest')
     openPaletteOn('/admin')
     expect(commandLabels()).toEqual(['Toutes les scènes', 'Fiches du GDD', "Profils d'auteur"])
+  })
+
+  it('CTRL+K s’ouvre aussi quand du texte de la page est sélectionné', () => {
+    // Ces pages n'ont rien à réécrire : la réserve de la scène sur une sélection n'y a pas lieu.
+    vi.spyOn(window, 'getSelection').mockReturnValue({ isCollapsed: false, toString: () => '12,40 €' } as Selection)
+    openPaletteOn('/usage')
+    expect(screen.getByRole('dialog', { name: 'Chercher, aller à, demander' })).toBeInTheDocument()
   })
 
   it('« Toutes les scènes » mène à l’Accueil et ferme la palette', () => {
