@@ -48,7 +48,6 @@ const OVERSIZED_COMPONENTS = {
   'src/components/scene/script/ScriptView.tsx': 400,
   'src/components/graph/GraphEditor.tsx': 385,
   'src/components/scene/shell/SceneShell.tsx': 357,
-  'src/components/generation/VocabularyGuidesTab.tsx': 331,
   'src/components/admin/UserManagementPanel.tsx': 330,
   'src/components/scene/InSituLineField.tsx': 327,
   'src/components/generation/DialogueFlagsPanel.tsx': 323,
