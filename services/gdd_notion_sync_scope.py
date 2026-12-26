@@ -10,7 +10,7 @@ from services.gdd_notion_sync_status import GddNotionSyncResult
 from services.gdd_notion_sync_utils import category_file_matches_included
 
 #: ``(kind, notion_id, category_file, data_source_ids)`` d'une source à traiter.
-EligibleSource = Tuple[Any, str, str, Optional[List[str]]]
+EligibleSource = Tuple[str, str, str, Optional[List[str]]]
 
 
 @dataclass
@@ -80,15 +80,14 @@ def collect_eligible_sources(
     for src in sources:
         if not isinstance(src, dict):
             continue
-        kind = src.get("kind")
+        kind = str(src.get("kind") or "").strip().lower()
         nid = str(src.get("notion_id", "")).strip()
         cat_file = str(src.get("category_file", "")).strip()
         ds_ids = data_source_ids_from_settings_source(src)
         if not nid or not cat_file:
             partial_out.append("Source ignorée (notion_id ou category_file vide)")
             continue
-        kind_str = str(kind or "").strip().lower()
-        if kind_str == "page":
+        if kind == "page":
             if restrict_to_databases_only:
                 reason = (
                     "sync ciblée (category_file=…)"

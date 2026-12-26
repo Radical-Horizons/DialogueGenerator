@@ -12,9 +12,16 @@ from services.gdd_image_service import (
     GddImageService,
     default_gdd_images_root,
 )
+from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
 from services.gdd_notion_manifest import GddNotionManifest, content_digest
+from services.gdd_notion_sync_mapper import merge_records_by_nom
 from services.gdd_notion_sync_mirror import resolve_gdd_live_path_for_category_file
-from services.gdd_notion_sync_utils import notion_id_short, redact_notion_token_from_text
+from services.gdd_notion_sync_utils import (
+    category_stem_to_list_category_key,
+    notion_id_short,
+    redact_notion_token_from_text,
+)
+from services.gdd_shard_filenames import write_gdd_shard_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -121,21 +128,48 @@ class GddSyncWorkspace:
         return []
 
 
-def append_entity_history(
+def write_category_records(
+    root: Path,
     cat_file: str,
-    shard_list_key: Optional[str],
-    use_shards: bool,
-    written_page_records: List[Tuple[str, Dict[str, Any]]],
+    records: List[Tuple[str, Dict[str, Any]]],
+    *,
+    replace: bool = False,
+) -> List[str]:
+    """Écrit des fiches dans leur base : un fichier par fiche, ou le fichier de la base entière.
+
+    Args:
+        root: GDD servi à l'application, ou staging d'une sync complète.
+        cat_file: ``category_file`` de la base.
+        records: ``(page_id, enregistrement)`` des fiches lues.
+        replace: Le fichier de la base ne garde rien de ce qu'il contenait ; sinon chaque fiche
+            y remplace la sienne.
+
+    Returns:
+        Chemin de chaque fiche écrite, relatif à ``root``.
+    """
+    list_key = category_stem_to_list_category_key(Path(cat_file).stem)
+    if list_key is not None:
+        return [
+            f"{list_key}/{write_gdd_shard_atomic(root / list_key, record, page_id).name}"
+            for page_id, record in records
+        ]
+    path = root / cat_file
+    written = [record for _page_id, record in records]
+    if not replace:
+        existing = read_json_file(path, default=[])
+        written = merge_records_by_nom(existing if isinstance(existing, list) else [], written)
+    write_json_atomic(path, written)
+    return [cat_file] * len(records)
+
+
+def append_entity_history(
+    cat_file: str, written_page_records: List[Tuple[str, Dict[str, Any]]]
 ) -> None:
     """Enregistre un snapshot par entité après écriture disque (Story 3.9)."""
     from core.context.context_builder import PROJECT_ROOT_DIR
     from services.gdd_entity_history import record_entity_change
 
-    stem = (
-        shard_list_key
-        if use_shards and shard_list_key
-        else Path(cat_file).stem
-    )
+    stem = category_stem_to_list_category_key(Path(cat_file).stem) or Path(cat_file).stem
     for _pid, rec_out in written_page_records:
         nom = str(rec_out.get("Nom") or "").strip() or "unknown"
         try:

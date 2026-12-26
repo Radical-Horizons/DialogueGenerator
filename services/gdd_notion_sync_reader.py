@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from services.gdd_image_service import first_notion_image_url
 from services.gdd_notion_sync_errors import SYNC_RECOVERABLE_ERRORS, stop_if_token_refused
@@ -91,59 +91,43 @@ async def probe_database_body_sample(
     *,
     category_file: str,
     request_id: Optional[str],
-) -> Tuple[Dict[str, str], bool]:
-    """Échantillonne les premières lignes d'une base pour détecter l'absence de corps de page.
+) -> Dict[str, str]:
+    """Lit d'avance le corps des premières lignes d'une base, et dit au journal s'ils sont vides.
 
-    Les ``n`` premières lignes sont lues une fois et mises en cache (souvent vides pour
-    des stubs). Si l'échantillon est entièrement vide, un événement de log est émis ;
-    les lignes dont l'identifiant n'est **pas** dans le cache sont quand même lues via
-    ``get_page_content`` (les lignes suivantes peuvent avoir un corps non vide).
+    Un échantillon vide n'empêche rien : les lignes absentes du cache peuvent avoir un corps, et
+    sont lues comme les autres.
 
     Une ligne illisible met fin à l'échantillon sans nouvel essai : si elle est à mettre à
     jour, sa lecture ordinaire la reprend, avec ses reprises et son avertissement.
 
     Returns:
-        Tuple ``(cache page_id -> corps déjà lu, probed_sample_all_empty)``.
-
-        ``probed_sample_all_empty`` signale que les ``n`` premières lignes n'ont aucun
-        corps : utile pour les logs uniquement. **Ne doit pas** empêcher
-        ``get_page_content`` pour les IDs absents du cache (lignes non échantillonnées
-        peuvent avoir un corps non vide).
+        Corps déjà lus (``page_id`` -> texte).
     """
     cache: Dict[str, str] = {}
     n = NOTION_DATABASE_BODY_PROBE_ROW_COUNT
     if len(pages) < n:
-        return cache, False
-    ordered_ids: List[str] = []
+        return cache
     for p in pages[:n]:
         await progress.cooperative_point()
-        pid = p.get("id")
-        if not pid:
-            return cache, False
-        pid_key = str(pid).strip()
-        if not pid_key:
-            return cache, False
+        page_id = str(p.get("id") or "").strip()
+        if not page_id:
+            return cache
         try:
-            body = await client.get_page_content(pid_key)
+            body = await client.get_page_content(page_id)
         except SYNC_RECOVERABLE_ERRORS as exc:
             stop_if_token_refused(exc)
-            return cache, False
-        text = body if isinstance(body, str) else ""
-        cache[pid_key] = text
-        ordered_ids.append(pid_key)
-    if len(ordered_ids) < n:
-        return cache, False
-    if any(cache[k].strip() for k in ordered_ids):
-        return cache, False
-    log_sync_event(
-        (
-            f"{category_file} : les {n} premières lignes n'ont pas de corps de page "
-            f"(normal pour certaines bases) — lecture du corps conservée pour les lignes "
-            f"hors échantillon ; titre et colonnes inchangés."
-        ),
-        request_id=request_id,
-    )
-    return cache, True
+            return cache
+        cache[page_id] = body
+    if not any(body.strip() for body in cache.values()):
+        log_sync_event(
+            (
+                f"{category_file} : les {n} premières lignes n'ont pas de corps de page "
+                f"(normal pour certaines bases) — lecture du corps conservée pour les lignes "
+                f"hors échantillon ; titre et colonnes inchangés."
+            ),
+            request_id=request_id,
+        )
+    return cache
 
 
 async def fetch_record(
