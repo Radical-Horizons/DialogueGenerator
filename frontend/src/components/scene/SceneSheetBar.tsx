@@ -15,7 +15,7 @@
  * fiche de la distribution et du lieu dans la fiche dépliée : écrivain, quelle que soit l'ambiance.
  * Repliée : `SceneSheetBand`, au téléphone `SceneSheetPhoneBand` ; dépliée : `SceneSheetFields`.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSceneAmbiance } from '../../hooks/useSceneAmbiance'
 import { useScenePhone, useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
@@ -57,6 +57,18 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
   // Sans réplique, la fiche est dépliée tant que l'auteur n'en décide pas autrement.
   const [chosen, setChosen] = useState<boolean | null>(null)
   const expanded = chosen ?? isNewScene
+  // Pliée, dépliée et bandeau de téléphone n'ont pas le même bouton : le focus passe de l'un à l'autre.
+  const foldRef = useRef<HTMLButtonElement>(null)
+  const refocusFold = useRef(false)
+  const fold = (next: boolean) => {
+    refocusFold.current = true
+    setChosen(next)
+  }
+  useLayoutEffect(() => {
+    if (!refocusFold.current) return
+    refocusFold.current = false
+    foldRef.current?.focus({ preventScroll: true })
+  }, [expanded])
 
   const gddRevision = useGddRevisionStore((state) => state.revision)
   const loadCatalog = useSceneCatalogStore((state) => state.load)
@@ -93,9 +105,10 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         <span style={{ ...monoLabel, color: redesignAccent.text }}>{issueCount} à vérifier</span>
       ) : null}
       <button
+        ref={foldRef}
         type="button"
         aria-expanded={expanded}
-        onClick={() => setChosen(!expanded)}
+        onClick={() => fold(!expanded)}
         style={{ ...buttonStyle, minHeight: toggleHeight, border: 'none', padding: 0 }}
       >
         {expanded ? 'replier la fiche ▴' : 'déplier la fiche ▾'}
@@ -143,7 +156,8 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         <SceneSheetPhoneBand
           sheet={sheet}
           notice={issueCount > 0 ? `${issueCount} à vérifier` : isDeduced ? 'déduite, à vérifier' : null}
-          onUnfold={() => setChosen(true)}
+          buttonRef={foldRef}
+          onUnfold={() => fold(true)}
         />
       ) : expanded ? (
         <>

@@ -72,13 +72,15 @@ export const fieldStyle: CSSProperties = {
   fontSize: '13px',
 }
 
+export const CHIP_PADDING_X = 9
+
 export const chipStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 7,
   minHeight: 28,
   boxSizing: 'border-box',
-  padding: '0 9px',
+  padding: `0 ${CHIP_PADDING_X}px`,
   borderRadius: redesignRadius.chip,
   border: `1px solid ${redesignHairline.strong}`,
   fontSize: '13px',

@@ -83,8 +83,13 @@ export function SceneContextLine() {
       <span style={{ color: redesignText.label }}>Ce que le modèle saura</span>
       <span aria-hidden="true" style={{ width: 20, height: 1, background: redesignHairline.strong }} />
       <span>
-        {names.length} fiche{names.length > 1 ? 's' : ''} envoyée{names.length > 1 ? 's' : ''} :{' '}
-        <span style={{ color: redesignText.body }}>{names.join(' · ')}</span>
+        {names.length} fiche{names.length > 1 ? 's' : ''} envoyée{names.length > 1 ? 's' : ''}
+        {names.length > 0 ? (
+          <>
+            {' : '}
+            <span style={{ color: redesignText.body }}>{names.join(' · ')}</span>
+          </>
+        ) : null}
       </span>
       {extras.length > 0 ? (
         <>

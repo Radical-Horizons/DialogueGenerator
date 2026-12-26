@@ -1,5 +1,6 @@
 /** Ligne « Distribution » de la fiche dépliée : PNJ, PJ et lieu, avec l'ajout d'un personnage. */
 import { useState, type FormEvent } from 'react'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGraphStore } from '../../store/graphStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
 import { redesignHairline, redesignRadius, redesignSpacing, redesignText } from '../../theme/redesignTokens'
@@ -34,6 +35,8 @@ export function SceneSheetDistribution({
   const updateScene = useGraphStore((state) => state.updateScene)
   const characters = useSceneCatalogStore((state) => state.characters)
   const places = useSceneCatalogStore((state) => state.places)
+  const targetHeight = useSceneTargetHeight(28)
+  const actionStyle = { ...buttonStyle, minHeight: targetHeight }
   const [addingCharacter, setAddingCharacter] = useState(false)
   const [characterDraft, setCharacterDraft] = useState('')
 
@@ -129,7 +132,7 @@ export function SceneSheetDistribution({
               pc: name ? sceneRefFor(name, characters) : null,
             }))
           }}
-          style={{ ...fieldStyle, height: 28, borderRadius: redesignRadius.chip, padding: '0 9px' }}
+          style={{ ...fieldStyle, height: targetHeight, borderRadius: redesignRadius.chip, padding: '0 9px' }}
         >
           <option value="">à préciser</option>
           {currentPlayer && !playerOptions.some((name) => name === currentPlayer) ? (
@@ -166,7 +169,7 @@ export function SceneSheetDistribution({
         <GddImageButton entryId={sheet.place.entryId} name={sheet.place.name} />
       ) : null}
       {!readOnly && !addingCharacter ? (
-        <button type="button" onClick={() => setAddingCharacter(true)} style={buttonStyle}>
+        <button type="button" onClick={() => setAddingCharacter(true)} style={actionStyle}>
           + Personnage
         </button>
       ) : null}
@@ -182,7 +185,7 @@ export function SceneSheetDistribution({
               placeholder="Nom du PNJ"
             />
           </div>
-          <button type="submit" style={buttonStyle}>
+          <button type="submit" style={actionStyle}>
             Ajouter
           </button>
           <button
@@ -191,7 +194,7 @@ export function SceneSheetDistribution({
               setCharacterDraft('')
               setAddingCharacter(false)
             }}
-            style={buttonStyle}
+            style={actionStyle}
           >
             Annuler
           </button>

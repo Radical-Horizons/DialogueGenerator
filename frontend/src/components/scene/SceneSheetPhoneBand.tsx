@@ -2,7 +2,7 @@
  * Fiche de scène repliée au téléphone (board `Mobile`) : un bouton de 44 px, visages, distribution
  * et lieu, qui déplie la fiche. Le titre est déjà dans l'en-tête ; le reste se lit déplié.
  */
-import type { CSSProperties } from 'react'
+import type { CSSProperties, Ref } from 'react'
 import { SCENE_TOUCH_TARGET_PX } from '../../constants'
 import { redesignAccent, redesignFont, redesignRadius, redesignSurface, redesignText } from '../../theme/redesignTokens'
 import { entityInitials } from '../../utils/entityInitials'
@@ -42,11 +42,13 @@ function Face({ name, entryId, color, style }: { name: string; entryId: string |
 export function SceneSheetPhoneBand({
   sheet,
   notice,
+  buttonRef,
   onUnfold,
 }: {
   sheet: SceneSheet
   /** Ce qui attend l'auteur dans la fiche (« 2 à vérifier ») ; prend la place de « fiche de scène ». */
   notice: string | null
+  buttonRef: Ref<HTMLButtonElement>
   onUnfold: () => void
 }) {
   const [firstNpc, ...otherNpcs] = sheet.npcs
@@ -54,6 +56,7 @@ export function SceneSheetPhoneBand({
   const rest = [...otherNpcs.map((npc) => npc.name), sheet.pc?.name || 'PJ à préciser', placeName || 'lieu à préciser']
   return (
     <button
+      ref={buttonRef}
       type="button"
       data-testid="scene-sheet-phone-band"
       aria-expanded={false}
