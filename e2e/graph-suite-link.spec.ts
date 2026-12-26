@@ -1,7 +1,7 @@
 /**
- * E2E : changer la suite d'une réplique sans réponse. On tire « SUITE → » de START jusqu'au port
- * d'entrée d'une autre carte : l'arête START → cible est dans le store et `nextNode` est relu après
- * l'enregistrement. « Relier à… » : `scene-links.spec.ts`.
+ * E2E : changer la suite d'une réplique sans réponse. On tire « SUITE → » de START et on lâche
+ * n'importe où sur une autre carte : l'arête START → cible est dans le store et `nextNode` est relu
+ * après l'enregistrement. « Relier à… » : `scene-links.spec.ts`.
  */
 import { test, expect, type APIRequestContext, type Page, type Response } from '@playwright/test'
 
@@ -9,7 +9,6 @@ import { triggerGraphSave } from './trigger-graph-save'
 import {
   centerOf,
   dragPortTo,
-  entryPortOf,
   gotoSceneGraphAndWaitForDocument,
   nextPortOf,
   sceneCardOf,
@@ -103,7 +102,7 @@ test.describe('Graph — suite d’une réplique sans réponse', () => {
     await deleteFixture(request, uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo))
   })
 
-  test('« SUITE → » de START lâché sur une autre carte : arête START → cible, nextNode relu par GET', async ({
+  test('« SUITE → » de START lâché sur le corps d’une autre carte : arête START → cible, nextNode relu par GET', async ({
     page,
     request,
   }, testInfo) => {
@@ -116,7 +115,8 @@ test.describe('Graph — suite d’une réplique sans réponse', () => {
 
     const target = sceneCardOf(page, 'node-fin')
     await expect(target).toBeVisible()
-    await dragPortTo(page, nextPortOf(start), await centerOf(entryPortOf(target)))
+    // Au milieu de la carte, loin de son port d'entrée (rayon d'accroche : 48 px).
+    await dragPortTo(page, nextPortOf(start), await centerOf(target))
 
     await expect
       .poll(() => storeEdges(page), { timeout: E2E_MS.graphField })

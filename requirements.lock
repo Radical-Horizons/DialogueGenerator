@@ -69,9 +69,9 @@ bcrypt==5.1.0 \
     --hash=sha256:fccf7eba8e03af36a77895b9e321aaadac745b5b265fd1a6c571ab1c584819fe \
     --hash=sha256:ffa870f2f875386728501e8d3d3202c47bc99b8e6ce40f37adcb0e480db1cd37
     # via -r requirements.txt
-cachetools==6.2.6 \
-    --hash=sha256:16c33e1f276b9a9c0b49ab5782d901e3ad3de0dd6da9bf9bcd29ac5672f2f9e6 \
-    --hash=sha256:8c9717235b3c651603fff0076db52d6acbfd1b338b8ed50256092f7ce9c85bda
+cachetools==8.0.5 \
+    --hash=sha256:bfde872a3964b249d4d8ff61a426010e44b2fa95c1984685831f84ceb678dca6 \
+    --hash=sha256:cc2dbc2ee6c37e275b479eb2d3600582ac084a2018c19d2365be32f039264300
     # via -r requirements.txt
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f \

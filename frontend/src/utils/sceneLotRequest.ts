@@ -23,7 +23,7 @@ export function shownParent(parentId: string): Node | undefined {
 }
 
 /** Contexte, PNJ, PJ et brief d'un parent du lot : ceux de la fiche de scène. */
-export function sceneGenerationFor(parentId: string) {
+function sceneGenerationFor(parentId: string) {
   return openSceneGeneration(useGraphStore.getState(), parentId)
 }
 

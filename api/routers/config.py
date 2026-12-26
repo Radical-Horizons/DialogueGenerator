@@ -506,17 +506,7 @@ def get_template_file_paths(
         system_prompt_file = default_meta.get("file", "system_prompts/default.txt")
         system_prompt_path = str(CONFIG_DIR / system_prompt_file)
         
-        # Chemins des répertoires
-        scene_instructions_dir = str(CONFIG_DIR / "scene_instructions")
-        author_profiles_dir = str(CONFIG_DIR / "author_profiles")
-        config_dir = str(CONFIG_DIR)
-        
-        return TemplateFilePathsResponse(
-            system_prompt_path=system_prompt_path,
-            scene_instructions_dir=scene_instructions_dir,
-            author_profiles_dir=author_profiles_dir,
-            config_dir=config_dir
-        )
+        return TemplateFilePathsResponse(system_prompt_path=system_prompt_path, config_dir=str(CONFIG_DIR))
     except Exception as e:
         logger.exception(f"Erreur lors de la récupération des chemins de templates (request_id: {request_id})")
         raise InternalServerException(

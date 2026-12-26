@@ -148,7 +148,7 @@ class TestSink:
         sink.flush()
 
         received = [event["received_tokens"] for event in events]
-        assert len(received) == len(events) and received[0] > 0
+        assert len(received) == len(events) and received[0] == 0 < received[1]
         assert received == sorted(received)
         assert sink.received_tokens == sink.completion_tokens >= received[-1]
 

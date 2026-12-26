@@ -8,7 +8,8 @@ import { useEffect, useRef } from 'react'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore, type WriteSlotRequest } from '../../store/graphViewStore'
 import { useEditJournalStore } from '../../store/editJournalStore'
-import { freeOutcomesOf, isGroupTarget, useWriteSlotStore } from '../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../store/writeSlotStore'
+import { freeOutcomesOf, isGroupTarget } from '../../store/writeSlot/targets'
 import { openDialogueId } from '../../store/utils/dialogueOrigin'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
@@ -40,9 +41,14 @@ function normalized(request: SlotRequest): WriteSlotRequest {
 export function serveWriteSlotRequest(request: SlotRequest): boolean {
   if (isScenePhoneNow()) return false
   const { nodeId, choiceIndex, outcome } = normalized(request)
-  if (!useGraphStore.getState().nodes.some((node) => node.id === nodeId)) return false
+  const { nodes } = useGraphStore.getState()
+  if (!nodes.some((node) => node.id === nodeId)) return false
   // Barre de test dont les 4 issues sont écrites : le groupe n'aurait rien à lancer.
-  if (choiceIndex !== null && isGroupTarget({ parentNodeId: nodeId, choiceIndex, outcome }) && freeOutcomesOf(nodeId, choiceIndex).length === 0) {
+  if (
+    choiceIndex !== null &&
+    isGroupTarget(nodes, { parentNodeId: nodeId, choiceIndex, outcome }) &&
+    freeOutcomesOf(nodes, nodeId, choiceIndex).length === 0
+  ) {
     return false
   }
   const opened = choiceIndex === null ? openFirstOpenSlot(nodeId) : (openCardWriteSlot(nodeId, choiceIndex, outcome), true)

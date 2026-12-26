@@ -2,9 +2,9 @@
  * « Pourquoi ? » actif ou grisé (story 20.21) : une réplique a une génération rattachée si
  * l'historique d'usage du dialogue la cite (`breakdown[].node_id`, appel réussi, non supprimé, qui a
  * écrit le nœud : `node_generation`, faux pour une réécriture de sélection). Un `getDialogueCosts`
- * par scène, relu à chaque arrivée par l'emplacement ou un lot de scène (`writeSlotStore.arrivals`)
- * et, 500 ms après, quand le graphe gagne une réplique sans génération connue (lot de la sélection
- * multiple, anciennes voies de génération) : la réplique arrivée devient discutable sans recharger.
+ * par scène, relu à chaque texte posé ou option gardée (`writeSlotStore.arrivals`) et, 500 ms après,
+ * quand le graphe gagne une réplique sans génération connue (lot de la sélection multiple, anciennes
+ * voies de génération) : la réplique devient discutable sans recharger.
  * Une trace introuvable (404) vue pendant la session grise la réplique jusqu'au changement de dialogue.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -15,7 +15,7 @@ import { openDialogueId } from '../store/utils/dialogueOrigin'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { usageDialogueId } from '../utils/usageDialogueId'
 
-/** Délai avant de relire l'historique quand une réplique apparaît : un lot en pose plusieurs d'affilée. */
+/** Délai avant de relire l'historique : un lot pose plusieurs répliques d'affilée. */
 export const UNKNOWN_NODE_REFRESH_MS = 500
 
 export type DiscussionAvailability = 'available' | 'none' | 'lost'

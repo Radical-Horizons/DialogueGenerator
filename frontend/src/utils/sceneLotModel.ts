@@ -261,12 +261,6 @@ export function lotParentRows(job: SceneLotJob, phase: LotPhase): LotParentRow[]
   return rows
 }
 
-/** Tokens estimés pour la part déjà générée (même estimation que le total, au prorata). */
-export function spentTokens(job: SceneLotJob): number {
-  if (job.total <= 0) return 0
-  return Math.round(((job.prompt_tokens + job.completion_tokens) * okCount(job)) / job.total)
-}
-
 /** Ancre des portées `choice` et `node`. */
 export interface LotAnchor {
   parentNodeId: string

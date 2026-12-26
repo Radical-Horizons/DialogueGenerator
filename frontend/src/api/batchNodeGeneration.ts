@@ -28,6 +28,7 @@ export type BatchGenerateParentItem = {
   failed_choices_count?: number | null
   total_choices_count?: number | null
   context_gdd_content_fingerprint?: string | null
+  context_gdd_selections?: Record<string, unknown> | null
 }
 
 export type BatchGenerateReport = {

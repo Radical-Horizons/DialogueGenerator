@@ -12,6 +12,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
@@ -82,7 +83,7 @@ const endButton = () => screen.getByRole('button', { name: 'Terminer la scène s
 describe('TextCardNode — densité tactile (story 20.18 lot B)', () => {
   beforeEach(() => {
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [
         { id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: DATA },
         { id: 'n1', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'n1', line: 'x' } },
@@ -135,7 +136,7 @@ describe('TextCardNode — densité tactile (story 20.18 lot B)', () => {
 
   it('pied « à valider » : boutons et consigne de 44 px au doigt, 26 à la souris', () => {
     const pending = { ...DATA, status: 'pending' }
-    useGraphStore.setState({ documentId: 'forge', nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }] })
+    openScene({ documentId: 'forge', nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: pending }] })
     const names = ['Garder', 'Régénérer', 'Rejeter', 'Consigne']
     const heights = () => names.map((name) => screen.getByRole('button', { name }).style.height)
     stubPointer(true)
@@ -159,7 +160,7 @@ describe('TextCardNode — densité tactile (story 20.18 lot B)', () => {
 
   it('« SUITE → » d’une réplique sans réponse : 44 px au doigt', () => {
     stubPointer(true)
-    useGraphStore.setState({
+    openScene({
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...DATA, choices: [] } }],
     })
     renderCard()

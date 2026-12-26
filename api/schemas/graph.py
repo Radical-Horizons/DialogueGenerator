@@ -174,9 +174,12 @@ class GenerateNodeRequest(GraphGenerationSettings):
             "absente = toutes les issues vides. Issue déjà écrite ou choix sans test : 422."
         ),
     )
-    variant: bool = Field(
-        False,
-        description="Autre option d'une réplique déjà écrite (type « Variante » au suivi d'usage)",
+    variant_of: Optional[str] = Field(
+        None,
+        description=(
+            "Réplique déjà écrite dont on demande une autre option : l'appel lui est rattaché "
+            "(type « Variante » au suivi d'usage)"
+        ),
     )
     dialogue_id: Optional[str] = Field(None, description="ID du dialogue (pour annotation post-hoc des coûts)")
     template_id: Optional[str] = Field(
@@ -216,6 +219,10 @@ class GenerateNodeResponse(BaseModel):
     context_gdd_content_fingerprint: Optional[str] = Field(
         None,
         description="Empreinte SHA-256 du contexte GDD structuré au moment de la génération (Story 3.9)",
+    )
+    context_gdd_selections: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Fiches GDD à garder sur la réplique, celles de la recherche comprises : base de l'empreinte",
     )
     batch_count: Optional[int] = Field(None, description="Nombre total de nœuds générés en batch (si applicable)")
     generated_choices_count: Optional[int] = Field(

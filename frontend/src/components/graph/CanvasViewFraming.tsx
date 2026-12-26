@@ -27,36 +27,32 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
   const alreadyFitForDocumentIdRef = useRef<string | null>(null)
 
   /**
-   * Garde des ajustements automatiques (chargement, mesure des nœuds) : un ajustement différé ne
-   * se joue plus si la vue a bougé depuis le dernier ajustement automatique (zoom, recentrage,
-   * AJUSTER) ou si un recentrage (`focusNode`) a été servi pour ce document. Vécu en 18.6 : un
-   * `pendingFitView` repassait la vue au palier « lire » et démontait le champ en pleine frappe.
+   * Garde des ajustements automatiques (chargement, mesure des nœuds) : un ajustement ne se joue
+   * plus si la vue a bougé depuis l'ouverture ou depuis le dernier ajustement automatique (zoom,
+   * recentrage, AJUSTER), ni si un recentrage (`focusNode`) a été servi pour ce document. La vue
+   * de référence se relève à l'ouverture, jamais au moment de la demande : la mesure des nœuds
+   * arrive après le premier geste de l'auteur, et la demande prenait ce geste pour le départ.
    */
   const autoFitGuardRef = useRef<{ viewport: Viewport | null; focusServed: boolean }>({
     viewport: null,
     focusServed: false,
   })
   useEffect(() => {
-    autoFitGuardRef.current = { viewport: null, focusServed: false }
+    autoFitGuardRef.current.focusServed = false
   }, [documentId])
+  // Avant l'initialisation, React Flow annonce une vue à l'origine et non celle du canvas.
+  const { viewportInitialized } = reactFlowInstance
+  useEffect(() => {
+    if (viewportInitialized) autoFitGuardRef.current.viewport = instanceRef.current.getViewport()
+  }, [documentId, viewportInitialized])
 
-  /** `reference` : la vue au moment de la demande, tant qu'aucun ajustement automatique n'a eu lieu. */
-  const runAutoFit = useCallback((reference: Viewport | null) => {
-    const instance = instanceRef.current
-    if (!instance) return
+  const runAutoFit = useCallback(() => {
     const guard = autoFitGuardRef.current
-    if (guard.focusServed) return
-    const readViewport = typeof instance.getViewport === 'function' ? () => instance.getViewport() : null
-    const expected = guard.viewport ?? reference
-    if (readViewport && expected && !sameViewport(readViewport(), expected)) return
+    const { getViewport, fitView: fitWholeGraph } = instanceRef.current
+    if (guard.focusServed || !guard.viewport || !sameViewport(getViewport(), guard.viewport)) return
     // Durée 0 : la vue de référence se relève juste après, sans animation en cours.
-    instance.fitView({ padding: 0.2, duration: 0 })
-    if (readViewport) guard.viewport = readViewport()
-  }, [])
-
-  const currentViewport = useCallback((): Viewport | null => {
-    const instance = instanceRef.current
-    return instance && typeof instance.getViewport === 'function' ? instance.getViewport() : null
+    fitWholeGraph({ padding: 0.2, duration: 0 })
+    guard.viewport = getViewport()
   }, [])
 
   // Un ajustement par dialogue, à la fin de son chargement ; deux images laissent à React Flow le
@@ -68,16 +64,15 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
     // Affiché pour une réplique demandée (CTRL+CLIC du Script) : son centrage prime.
     if (useGraphViewStore.getState().focusQueue.length > 0) return
     const documentIdToFit = documentId
-    const reference = currentViewport()
     const runFitView = () => {
       if (useGraphStore.getState().documentId !== documentIdToFit) return
-      runAutoFit(reference)
+      runAutoFit()
     }
     requestAnimationFrame(() => {
       requestAnimationFrame(runFitView)
     })
     window.setTimeout(runFitView, 150)
-  }, [isGraphLoading, documentId, hidden, runAutoFit, currentViewport])
+  }, [isGraphLoading, documentId, hidden, runAutoFit])
 
   const focusHeadId = useGraphViewStore((s) => s.focusQueue[0] ?? null)
   const fitViewTimeoutRef = useRef<number | null>(null)
@@ -126,13 +121,12 @@ export const CanvasViewFraming = memo(function CanvasViewFraming({ hidden }: { h
   useEffect(() => {
     if (!pendingFitView || hidden) return
     useGraphViewStore.getState().clearFitView()
-    const reference = currentViewport()
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => runAutoFit(reference))
+      requestAnimationFrame(runAutoFit)
     })
-    const timeoutId = window.setTimeout(() => runAutoFit(reference), 120)
+    const timeoutId = window.setTimeout(runAutoFit, 120)
     return () => window.clearTimeout(timeoutId)
-  }, [pendingFitView, hidden, runAutoFit, currentViewport])
+  }, [pendingFitView, hidden, runAutoFit])
 
   return null
 })

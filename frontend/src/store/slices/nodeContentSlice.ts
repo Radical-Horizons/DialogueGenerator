@@ -56,10 +56,7 @@ export const createNodeContentSlice: StateCreator<GraphState, [], [], NodeConten
     if (!node) return
     const changed = changedFieldKeys(node, updates)
     if (changed.length === 0) return
-    const textField =
-      node.type === 'dialogueNode' && state.document != null
-        ? soleInSituTextField(changed)
-        : null
+    const textField = node.type === 'dialogueNode' ? soleInSituTextField(changed) : null
     const patch = textField
       ? patchTextFieldOnly(nodeId, textField, (updates.data as Record<string, unknown>)[textField], state)
       : computeNodeUpdate(node, updates, state)
@@ -87,15 +84,15 @@ export const createNodeContentSlice: StateCreator<GraphState, [], [], NodeConten
     if (!node || node.type !== 'dialogueNode') return
     const data: Record<string, unknown> = { ...(node.data as Record<string, unknown>), ...content }
     let base = state
-    if (Array.isArray(content.choices) && content.choices.length > 0) {
-      delete data.nextNode
-      // Le document n'écrit `nextNode` que s'il est défini : une réplique à réponses le perd ici.
-      if (state.document != null) {
-        const document = JSON.parse(JSON.stringify(state.document)) as { nodes?: Record<string, unknown>[] }
-        const docNode = document.nodes?.find((n) => n.id === nodeId)
-        if (docNode) delete docNode.nextNode
-        base = { ...state, document: document as GraphState['document'] }
-      }
+    const removed = Object.entries(content).filter(([, value]) => value === undefined).map(([field]) => field)
+    if (content.choices.length > 0) removed.push('nextNode')
+    if (removed.length > 0) {
+      for (const field of removed) delete data[field]
+      // Une mise à jour n'écrit au document que les champs définis : ceux que l'option n'a pas se retirent ici.
+      const document = JSON.parse(JSON.stringify(state.document)) as { nodes?: Record<string, unknown>[] }
+      const docNode = document.nodes?.find((n) => n.id === nodeId)
+      if (docNode) for (const field of removed) delete docNode[field]
+      base = { ...state, document: document as GraphState['document'] }
     }
     const patch = computeNodeUpdate(node, { data }, base)
     // Aucune étape d'undo : CTRL+Z retire la réplique entière, pas l'option affichée (20.11 lot C).

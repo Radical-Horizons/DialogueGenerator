@@ -16,3 +16,6 @@ export const secondaryText: CSSProperties = {
   lineHeight: 1.55,
   color: redesignText.secondary,
 }
+
+/** Marge de part et d'autre de l'Accueil, barres comprises. */
+export const homeGutter = (compact: boolean): number => (compact ? 14 : 40)

@@ -21,17 +21,16 @@
  */
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type Ref } from 'react'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
+import { useWriteSlotGeneration, useWriteSlotStore } from '../../../store/writeSlotStore'
 import {
   ACTIVE_STATUSES,
-  freeOutcomesOf,
   generatedCostLabel,
   openingSlotKey,
-  useWriteSlotGeneration,
-  useWriteSlotStore,
   writeSlotKey,
   type WriteSlotGeneration,
   type WriteSlotTarget,
-} from '../../../store/writeSlotStore'
+} from '../../../store/writeSlot/model'
+import { freeOutcomesOf } from '../../../store/writeSlot/targets'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
@@ -244,7 +243,7 @@ export function WriteSlot({
   const estimate = opening ? openingEstimate : graphEstimate
   const modelLabel = useSessionModelLabel()
   const groupSize = useGraphStore((state) =>
-    group && target.choiceIndex !== null && state.nodes ? freeOutcomesOf(target.parentNodeId, target.choiceIndex).length : 0,
+    group && target.choiceIndex !== null ? freeOutcomesOf(state.nodes, target.parentNodeId, target.choiceIndex).length : 0,
   )
 
   useEffect(() => {

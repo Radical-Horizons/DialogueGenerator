@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../../store/graphStore'
+import { openScene } from '../../testFixtures/openScene'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { useKeyboardShortcuts, type KeyboardShortcut } from '../../hooks/useKeyboardShortcuts'
 import { graphUndoRedoShortcuts } from '../../hooks/useGraphToolbar'
@@ -21,7 +22,8 @@ import { caretAfterRestore } from '../../utils/restoredCaret'
 import { IN_SITU_FIELD_HINT, InSituTextField } from './InSituTextField'
 import { OptionsNav } from './slot/OptionsBar'
 import { useEditJournalStore } from '../../store/editJournalStore'
-import { generatedKey, useWriteSlotStore, type ReplyOption } from '../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../store/writeSlotStore'
+import { generatedKey, type ReplyOption } from '../../store/writeSlot/model'
 
 vi.mock('../../api/editJournal', () => ({
   getEditJournal: vi.fn().mockResolvedValue({ journal: { entries: {} }, revision: 1 }),
@@ -82,7 +84,7 @@ function clickInSegment(kind: 'narration' | 'speech', offset: number) {
 
 beforeEach(() => {
   useGraphStore.getState().resetGraph()
-  useGraphStore.setState({
+  openScene({
     nodes: [dialogueNode(LINE)],
     edges: [],
     selectedNodeId: 'N1',
@@ -342,7 +344,7 @@ describe('DialogueLineField — états', () => {
   })
 
   it('réplique vide : placeholder cliquable en lecture, placeholder du champ en écriture', () => {
-    useGraphStore.setState({ nodes: [dialogueNode('')] })
+    openScene({ nodes: [dialogueNode('')] })
     renderField()
     fireEvent.click(screen.getByText('Écrire la réplique…'))
     expect(field()).toHaveAttribute('placeholder', DIALOGUE_LINE_FIELD_PLACEHOLDER)
@@ -350,14 +352,14 @@ describe('DialogueLineField — états', () => {
   })
 
   it('réplique faite d’espaces : même placeholder cliquable', () => {
-    useGraphStore.setState({ nodes: [dialogueNode('  ')] })
+    openScene({ nodes: [dialogueNode('  ')] })
     renderField()
     fireEvent.click(screen.getByText(DIALOGUE_LINE_READ_PLACEHOLDER))
     expect(field().value).toBe('  ')
   })
 
   it('réplique vide en lecture seule : « Réplique vide », sans champ', () => {
-    useGraphStore.setState({ nodes: [dialogueNode('')] })
+    openScene({ nodes: [dialogueNode('')] })
     renderField({ readOnly: true })
     fireEvent.click(screen.getByText(DIALOGUE_LINE_EMPTY_READONLY))
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -376,7 +378,7 @@ describe('DialogueLineField — états', () => {
   })
 
   it('changer de nœud ferme le champ : aucune frappe ne part vers l’autre nœud', () => {
-    useGraphStore.setState({ nodes: [dialogueNode(LINE), dialogueNode('Autre réplique.', 'N2')] })
+    openScene({ nodes: [dialogueNode(LINE), dialogueNode('Autre réplique.', 'N2')] })
     const { rerenderField } = renderField()
     clickInSegment('speech', 0)
     rerenderField({ nodeId: 'N2' })
@@ -453,7 +455,7 @@ describe('DialogueLineField — retouche au journal (story 20.17)', () => {
   }
 
   beforeEach(() => {
-    useGraphStore.setState({ documentId: SCENE, nodes: [dialogueNode('Option une.')] })
+    openScene({ documentId: SCENE, nodes: [dialogueNode('Option une.')] })
     useEditJournalStore.setState({
       dialogueId: SCENE,
       status: 'ready',

@@ -7,6 +7,7 @@ import * as batchOps from '../hooks/useBatchOperations'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { makeMockGraphToolbar } from '../testFixtures/graphToolbar'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 
 function mountGraphEditor() {
   vi.spyOn(dialogueLoader, 'useDialogueLoader').mockReturnValue({
@@ -42,7 +43,7 @@ describe('GraphEditor — éléments posés sur le graphe', () => {
 
   it('annonce un undo dans la région status montée par GraphEditor (story 18.4)', () => {
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [
         {
           id: 'START',

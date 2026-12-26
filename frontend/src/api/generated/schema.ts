@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : e172e2e7d9c61ef8
+// Schéma : 215f86a076f906d9
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -348,6 +348,7 @@ export interface components {
             failed_choices_count: number | null;
             total_choices_count: number | null;
             context_gdd_content_fingerprint: string | null;
+            context_gdd_selections: any | null;
         };
         BatchGenerateParentSpec: {
             parent_node_id: string;
@@ -949,6 +950,7 @@ export interface components {
             /** @default gpt-6-luna */
             llm_model_identifier?: string;
             max_completion_tokens?: number | null;
+            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             field_configs?: {
                 [key: string]: string[];
             } | null;
@@ -1541,8 +1543,7 @@ export interface components {
             /** @default false */
             generate_all_choices?: boolean;
             target_outcome?: ("critical-failure" | "failure" | "success" | "critical-success") | null;
-            /** @default false */
-            variant?: boolean;
+            variant_of?: string | null;
             dialogue_id?: string | null;
             template_id?: string | null;
             template_name?: string | null;
@@ -1555,6 +1556,7 @@ export interface components {
             suggested_connections: components["schemas"]["SuggestedConnection"][];
             parent_node_id: string;
             context_gdd_content_fingerprint: string | null;
+            context_gdd_selections: any | null;
             batch_count: number | null;
             generated_choices_count: number | null;
             connected_choices_count: number | null;
@@ -1999,6 +2001,7 @@ export interface components {
             /** @default gpt-6-luna */
             llm_model_identifier?: string;
             max_completion_tokens?: number | null;
+            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             field_configs?: {
                 [key: string]: string[];
             } | null;
@@ -2103,6 +2106,7 @@ export interface components {
             /** @default gpt-6-luna */
             llm_model_identifier?: string;
             max_completion_tokens?: number | null;
+            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             field_configs?: {
                 [key: string]: string[];
             } | null;
@@ -2337,6 +2341,8 @@ export interface components {
             /** @default 0 */
             estimated_cost_eur: number;
             /** @default 0 */
+            spent_tokens: number;
+            /** @default 0 */
             spent_cost_eur: number;
         };
         SceneLotListResponse: {
@@ -2416,6 +2422,8 @@ export interface components {
             call_id: string | null;
             /** @default 0 */
             cost_usd: number;
+            /** @default 0 */
+            spent_tokens: number;
             error: string | null;
             /** @default  */
             finished_at: string;
@@ -2813,8 +2821,6 @@ export interface components {
         };
         TemplateFilePathsResponse: {
             system_prompt_path: string;
-            scene_instructions_dir: string;
-            author_profiles_dir: string;
             config_dir: string;
         };
         TemplateHistoryEntry: {

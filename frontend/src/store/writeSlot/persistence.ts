@@ -5,6 +5,7 @@
 import type { GenerationDraft } from '../../api/graphGenerationJobs'
 import type { GenerateNodeResponse } from '../../types/graph'
 import { ACTIVE_STATUSES, holdsText, lostStream, type WriteSlotGeneration } from './model'
+import { omitKey, type WriteSlotData } from './state'
 
 /** Ce qu'il faut garder d'un job en cours pour rouvrir son flux après un rechargement. */
 export type PersistedJob = Pick<
@@ -164,4 +165,34 @@ export function writePersistedInstructions(instructions: Record<string, string>)
 export function areInstructionsKept(instructions: Record<string, string>): boolean {
   const kept = readPersistedInstructions()
   return Object.entries(instructions).every(([key, text]) => text.trim() === '' || kept[key] === text)
+}
+
+/**
+ * Recopie ce qui change : un job tant qu'il suit son flux, un texte payé tant qu'il attend, les
+ * consignes tapées. Seules les clés qui changent sont touchées : un état vide au chargement n'efface
+ * rien de ce qui attend sa reprise.
+ */
+export function persistSlots(state: WriteSlotData, previous: WriteSlotData): void {
+  if (state.instructions !== previous.instructions) writePersistedInstructions(state.instructions)
+  if (state.generations === previous.generations) return
+  let jobs: Record<string, PersistedJob> | null = null
+  let results: Record<string, PersistedResult> | null = null
+  for (const key of new Set([...Object.keys(state.generations), ...Object.keys(previous.generations)])) {
+    const before: WriteSlotGeneration | undefined = previous.generations[key]
+    const after: WriteSlotGeneration | undefined = state.generations[key]
+    if (before === after) continue
+    const jobBefore = before ? persistedJobOf(before) : null
+    const job = after ? persistedJobOf(after) : null
+    if (jobBefore?.jobId !== job?.jobId) {
+      jobs ??= readPersistedJobs()
+      jobs = job ? { ...jobs, [key]: job } : omitKey(jobs, key)
+    }
+    const result = after ? persistedResultOf(after) : null
+    if (result || (before && persistedResultOf(before))) {
+      results ??= readPersistedResults()
+      results = result ? { ...results, [key]: result } : omitKey(results, key)
+    }
+  }
+  if (jobs) writePersistedJobs(jobs)
+  if (results) writePersistedResults(results)
 }

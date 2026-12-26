@@ -1,0 +1,290 @@
+/**
+ * Vie d'un job payé, côté store : « Garder ce qui est écrit » pendant l'écriture, issue d'un groupe
+ * refusée seule, résultat de groupe gardé après coup, coupure rattrapée par le navigateur.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act } from '@testing-library/react'
+import { useGraphStore } from './graphStore'
+import { useReceivedTextsStore } from './receivedTexts'
+import { useWriteSlotStore } from './writeSlotStore'
+import { WRITE_SLOT_RECONNECT_GRACE_MS } from './writeSlot/jobStream'
+import { writeSlotKey, type WriteSlotTarget } from './writeSlot/model'
+import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'
+import { FakeEventSource, lastStream } from '../testFixtures/generationJobs'
+import { noteGraphEditorMounted, noteGraphEditorUnmounted } from './utils/dialogueOrigin'
+import { readPersistedResults } from './writeSlot/persistence'
+
+vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
+  createGenerateNodeJob: vi.fn(),
+  cancelGenerateNodeJob: vi.fn(),
+}))
+vi.mock('../api/costs', () => ({
+  getBudget: vi.fn().mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 }),
+}))
+vi.mock('../api/documents', () => ({
+  getDocument: vi.fn(),
+  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
+  putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
+  putDocumentKeepalive: vi.fn(),
+  putLayoutKeepalive: vi.fn(),
+}))
+vi.mock('../utils/graphJournal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../utils/graphJournal')>()),
+  writeJournalEntry: vi.fn().mockResolvedValue(undefined),
+  acknowledgeJournal: vi.fn().mockResolvedValue(undefined),
+  readJournalEntry: vi.fn().mockResolvedValue(null),
+  discardJournal: vi.fn().mockResolvedValue(undefined),
+}))
+
+const SCENE = 'forge'
+const docWith = (choice: Record<string, unknown>) => ({
+  schemaVersion: '1.1.0',
+  nodes: [{ id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [choice] }],
+})
+const DOC = docWith({ choiceId: 'c-a', text: 'Réparez.', targetNode: 'END' })
+const TESTED = docWith({ choiceId: 'c-t', text: 'Forcez.', test: 'Force+Athlétisme:8' })
+const TARGET: WriteSlotTarget = { parentNodeId: 'START', choiceIndex: 0, outcome: null, speaker: 'Grish' }
+const KEY = writeSlotKey(SCENE, TARGET)
+const outcomeKey = (outcome: WriteSlotTarget['outcome']) => writeSlotKey(SCENE, { ...TARGET, outcome })
+
+const graph = () => useGraphStore.getState()
+const slots = () => useWriteSlotStore.getState()
+const lines = () => graph().nodes.filter((n) => n.type === 'dialogueNode').map((n) => n.data?.line)
+const flush = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+async function load(document: unknown, id = SCENE) {
+  await act(async () => {
+    await graph().loadDialogueFromRawJson(JSON.stringify(document), id)
+  })
+}
+
+const generate = () => act(async () => void (await slots().generate(TARGET, { expectedTokens: 4000 })))
+
+const COMPLETE = {
+  type: 'complete',
+  cost_usd: 0.02,
+  result: {
+    node: { id: 'gen-1', speaker: 'Grish', line: 'Je pars, voilà.', choices: [] },
+    suggested_connections: [{ from: 'START', to: 'gen-1', via_choice_index: 0, connection_type: 'choice' }],
+    parent_node_id: 'START',
+  },
+}
+
+const outcomeResult = (outcome: string) => ({
+  type: 'complete',
+  cost_usd: 0.01,
+  call_id: `call-${outcome}`,
+  result: {
+    nodes: [{ id: `node-${outcome}`, speaker: 'Grish', line: `Issue ${outcome}.`, choices: [] }],
+    node: { id: `node-${outcome}`, speaker: 'Grish', line: `Issue ${outcome}.`, choices: [] },
+    suggested_connections: [
+      { from: 'test-node-START-choice-0', to: `node-${outcome}`, connection_type: `test-${outcome}` },
+    ],
+    parent_node_id: 'test-node-START-choice-0',
+  },
+})
+
+beforeEach(async () => {
+  FakeEventSource.instances = []
+  localStorage.clear()
+  sessionStorage.clear()
+  useReceivedTextsStore.getState().reload()
+  vi.stubGlobal('EventSource', FakeEventSource)
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+    callback()
+    return 1
+  })
+  vi.stubGlobal('cancelAnimationFrame', () => {})
+  let job = 0
+  vi.mocked(createGenerateNodeJob).mockReset()
+  vi.mocked(createGenerateNodeJob).mockImplementation(async () => {
+    job += 1
+    return { job_id: `job-${job}`, stream_url: `/jobs/job-${job}/stream`, status: 'running' }
+  })
+  vi.mocked(cancelGenerateNodeJob).mockReset()
+  slots().reset()
+  graph().resetGraph()
+  await load(DOC)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  slots().reset()
+  useGraphStore.setState({ pendingVersionOrigins: {} })
+  vi.unstubAllGlobals()
+})
+
+describe('« Garder ce qui est écrit » pendant l’écriture', () => {
+  const draft = { title: '', line: 'Je pars', choices: ['Adieu.'] }
+
+  it('le job s’arrête et son texte partiel devient la réplique', async () => {
+    await generate()
+    act(() => lastStream().emit({ type: 'draft', draft, cost_engaged_usd: 0.004 }))
+    vi.mocked(cancelGenerateNodeJob).mockResolvedValue({
+      success: true,
+      draft: { ...draft, line: 'Je pars sans' },
+      cost_engaged_usd: 0.005,
+    })
+    await act(async () => void (await slots().keepWritten(KEY)))
+    await flush()
+    expect(cancelGenerateNodeJob).toHaveBeenCalledWith('job-1')
+    expect(lines()).toEqual(['Bonjour.', 'Je pars sans'])
+    expect(slots().generations).toEqual({})
+    expect(Object.values(slots().generated)).toMatchObject([{ costUsd: 0.005 }])
+  })
+
+  it('appel déjà fini : le texte entier arrive et se pose, une seule fois', async () => {
+    await generate()
+    act(() => lastStream().emit({ type: 'draft', draft }))
+    vi.mocked(cancelGenerateNodeJob).mockResolvedValue({ success: false, draft, cost_engaged_usd: 0.01 })
+    await act(async () => void (await slots().keepWritten(KEY)))
+    expect(slots().generations[KEY]).toMatchObject({ status: 'streaming', keepOnStop: false })
+    await act(async () => {
+      lastStream().emit(COMPLETE)
+    })
+    await flush()
+    expect(lines()).toEqual(['Bonjour.', 'Je pars, voilà.'])
+  })
+})
+
+describe('« Garder ce qui est écrit » sur un texte en attente : la réplique seule, sans double aux textes sans place', () => {
+  const unplaced = () => useReceivedTextsStore.getState().texts
+
+  it('texte partiel d’une génération interrompue', async () => {
+    await generate()
+    vi.mocked(cancelGenerateNodeJob).mockResolvedValue({
+      success: true,
+      draft: { title: '', line: 'Je pars', choices: [] },
+      cost_engaged_usd: 0.005,
+    })
+    await act(async () => void (await slots().interrupt(KEY)))
+    await act(async () => void (await slots().keepWritten(KEY)))
+    expect(lines()).toEqual(['Bonjour.', 'Je pars'])
+    expect(unplaced()).toEqual([])
+  })
+
+  it('résultat entier arrivé scène fermée', async () => {
+    await generate()
+    await load(DOC, 'autre')
+    await act(async () => lastStream().emit(COMPLETE))
+    await flush()
+    await load(DOC)
+    await act(async () => void (await slots().keepWritten(KEY)))
+    expect(lines()).toEqual(['Bonjour.', 'Je pars, voilà.'])
+    expect(unplaced()).toEqual([])
+  })
+})
+
+describe('texte partiel qui ne peut pas se poser', () => {
+  const draft = { title: '', line: 'Je pars', choices: [] }
+  const stopped = { success: true, draft, cost_engaged_usd: 0.005 }
+
+  it('scène quittée avant l’arrêt : rien n’enregistrerait la réplique, le texte attend le retour', async () => {
+    await generate()
+    act(() => lastStream().emit({ type: 'draft', draft }))
+    let stop: (response: typeof stopped) => void = () => {}
+    vi.mocked(cancelGenerateNodeJob).mockReturnValue(new Promise((resolve) => (stop = resolve)))
+    let kept: Promise<unknown> = Promise.resolve()
+    act(() => void (kept = slots().keepWritten(KEY)))
+    noteGraphEditorUnmounted(graph())
+    try {
+      await act(async () => {
+        stop(stopped)
+        await kept
+      })
+      expect(lines()).toEqual(['Bonjour.'])
+      expect(slots().generations[KEY]).toMatchObject({ status: 'interrupted', draft: { line: 'Je pars' } })
+      expect(Object.keys(readPersistedResults())).toEqual([KEY])
+    } finally {
+      noteGraphEditorMounted()
+    }
+    await act(async () => void (await slots().keepWritten(KEY)))
+    expect(lines()).toEqual(['Bonjour.', 'Je pars'])
+  })
+
+  it('pose en échec : le texte va aux textes sans place', async () => {
+    await generate()
+    vi.mocked(cancelGenerateNodeJob).mockResolvedValue(stopped)
+    await act(async () => void (await slots().interrupt(KEY)))
+    const { createEmptyNode } = graph()
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    useGraphStore.setState({
+      createEmptyNode: () => {
+        throw new Error('pose refusée')
+      },
+    })
+    try {
+      await act(async () => void (await slots().keepWritten(KEY)))
+    } finally {
+      useGraphStore.setState({ createEmptyNode })
+      logged.mockRestore()
+    }
+    expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'request', line: 'Je pars', costUsd: 0.005 }])
+    expect(slots().generations).toEqual({})
+  })
+})
+
+describe('« 4 ISSUES »', () => {
+  it('une issue refusée (429) après le départ de la première : elle seule le dit, les autres s’écrivent', async () => {
+    await load(TESTED)
+    const accepted = vi.mocked(createGenerateNodeJob).getMockImplementation()!
+    vi.mocked(createGenerateNodeJob).mockImplementation((request) =>
+      request.target_outcome === 'success'
+        ? Promise.reject(
+            Object.assign(new Error('quota'), {
+              response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'Budget trop court.' } } },
+            }),
+          )
+        : accepted(request),
+    )
+    await generate()
+    const { generations, blocked } = slots()
+    expect(Object.keys(generations).sort()).toEqual(
+      [outcomeKey('critical-failure'), outcomeKey('failure'), outcomeKey('critical-success')].sort(),
+    )
+    expect(Object.values(generations).map((g) => g.status)).toEqual(['streaming', 'streaming', 'streaming'])
+    expect(blocked).toEqual({ [outcomeKey('success')]: expect.stringContaining('Budget trop court.') })
+
+    await act(async () => FakeEventSource.instances[1].emit(outcomeResult('failure')))
+    await flush()
+    expect(lines()).toContain('Issue failure.')
+  })
+
+  it('résultats arrivés scène fermée : chacun attend, et le premier gardé marque « Avant un lot »', async () => {
+    await load(TESTED)
+    await generate()
+    await load(DOC, 'autre')
+    await act(async () => FakeEventSource.instances[1].emit(outcomeResult('failure')))
+    await act(async () => FakeEventSource.instances[2].emit(outcomeResult('success')))
+    await flush()
+    await load(TESTED)
+    expect(slots().generations[outcomeKey('failure')]).toMatchObject({ status: 'ready', draft: { line: 'Issue failure.' } })
+    expect(graph().pendingVersionOrigins).toEqual({})
+
+    await act(async () => void (await slots().keepWritten(outcomeKey('failure'))))
+    expect(lines()).toContain('Issue failure.')
+    expect(graph().pendingVersionOrigins[SCENE]).toEqual({ origin: 'lot' })
+
+    useGraphStore.setState({ pendingVersionOrigins: {} })
+    await act(async () => void (await slots().keepWritten(outcomeKey('success'))))
+    expect(lines()).toContain('Issue success.')
+    expect(graph().pendingVersionOrigins).toEqual({})
+  })
+})
+
+describe('coupure que le navigateur rattrape', () => {
+  it('reconnecté avant le délai de grâce : la génération continue', async () => {
+    await generate()
+    vi.useFakeTimers()
+    act(() => lastStream().cut(FakeEventSource.CONNECTING))
+    act(() => void vi.advanceTimersByTime(WRITE_SLOT_RECONNECT_GRACE_MS - 1))
+    act(() => lastStream().onopen?.())
+    act(() => void vi.advanceTimersByTime(2_000))
+    expect(slots().generations[KEY].status).toBe('streaming')
+    act(() => lastStream().cut(FakeEventSource.CONNECTING))
+    act(() => void vi.advanceTimersByTime(WRITE_SLOT_RECONNECT_GRACE_MS + 1))
+    expect(slots().generations[KEY]).toMatchObject({ status: 'error', error: { code: 'network' } })
+  })
+})

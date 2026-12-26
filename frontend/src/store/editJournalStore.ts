@@ -37,7 +37,7 @@ import { useGraphStore } from './graphStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { openDialogueId } from './utils/dialogueOrigin'
 import { commitNodeText } from './utils/nodeTextField'
-import type { GeneratedProvenance, ReplyOption, ReplyOptions } from './writeSlotStore'
+import type { GeneratedProvenance, ReplyOption, ReplyOptions } from './writeSlot/model'
 
 /** Délai d'enregistrement après la dernière modification. */
 export const EDIT_JOURNAL_SAVE_DELAY_MS = 800

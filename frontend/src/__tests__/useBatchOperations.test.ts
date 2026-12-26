@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useBatchOperations } from '../hooks/useBatchOperations'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { toastManager, UNDO_TOAST_MS } from '../store/toastStore'
 
 const toastMock = vi.fn()
@@ -10,7 +11,7 @@ describe('useBatchOperations', () => {
   beforeEach(() => {
     toastMock.mockReset()
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [
         {
           id: 'n1',
