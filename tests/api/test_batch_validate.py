@@ -133,7 +133,7 @@ def test_sync_rejects_large_batch(
         "/api/v1/dialogues/batch-validate",
         json={"document_ids": [f"d{i}" for i in range(20)]},
     )
-    assert response.status_code in (400, 422)
+    assert response.status_code == 422
 
 
 def test_job_large_batch_returns_202(

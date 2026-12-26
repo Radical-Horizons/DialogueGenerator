@@ -207,7 +207,7 @@ def list_llm_models(
                 logger.warning(f"Modèle sans identifiant trouvé: {model.get('display_name', 'Unknown')}. Utilisation du display_name comme identifiant.")
                 identifier = model.get("display_name", "unknown").lower().replace(" ", "-").replace("(", "").replace(")", "")
             
-            params = model.get("parameters") if isinstance(model.get("parameters"), dict) else {}
+            params = model.get("parameters") or {}
             max_tokens = model.get("max_tokens")
             if max_tokens is None:
                 max_tokens = params.get("max_tokens")
@@ -247,7 +247,7 @@ def _safe_max_tokens(raw: Any, default: int = 4096) -> int:
 def _model_to_response(model: Dict[str, Any]) -> LLMModelResponse:
     """Convertit une entrée llm_config en LLMModelResponse."""
     identifier = model.get("api_identifier") or model.get("model_identifier") or "unknown"
-    params = model.get("parameters") if isinstance(model.get("parameters"), dict) else {}
+    params = model.get("parameters") or {}
     max_tokens = model.get("max_tokens")
     if max_tokens is None:
         max_tokens = params.get("max_tokens")
@@ -754,12 +754,6 @@ async def preview_context(
     """
     def _run() -> ContextPreviewResponse:
         """Corps synchrone déporté sur un thread (ContextBuilder est bloquant)."""
-        # Extraire _element_modes si présent (si selected_elements est un dict avec _element_modes)
-        element_modes = None
-        if isinstance(request_data.selected_elements, dict):
-            element_modes = request_data.selected_elements.pop("_element_modes", None)
-
-        # Construire le contexte JSON (obligatoire, plus de fallback)
         structured_context = context_builder.build_context_json(
             selected_elements=request_data.selected_elements,
             scene_instruction=request_data.scene_instruction or "",
@@ -767,7 +761,6 @@ async def preview_context(
             organization_mode=request_data.organization_mode or "default",
             max_tokens=request_data.max_tokens,
             include_dialogue_type=True,
-            element_modes=element_modes
         )
         # Sérialiser en texte pour compatibilité
         preview_text = context_builder.serialize_context_to_text(structured_context)

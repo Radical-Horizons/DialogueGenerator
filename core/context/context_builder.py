@@ -188,21 +188,15 @@ class ContextBuilder:
         
         # Configuration des chemins GDD via ConfigManager ou paramètres
         # Priorité : paramètre > ConfigManager > valeur par défaut
-        if gdd_categories_path is not None:
-            self._gdd_categories_path = gdd_categories_path
-        else:
+        if gdd_categories_path is None or gdd_import_path is None:
             from services.config_manager import get_config_manager
+
             config_manager = get_config_manager()
-            self._gdd_categories_path = config_manager.get_gdd_categories_path()
-            # Si toujours None, utilisera la valeur par défaut dans GDDLoader
-        
-        if gdd_import_path is not None:
-            self._gdd_import_path = gdd_import_path
-        else:
-            from services.config_manager import get_config_manager
-            config_manager = get_config_manager()
-            self._gdd_import_path = config_manager.get_gdd_import_path()
-            # Si toujours None, utilisera la valeur par défaut dans GDDLoader
+            gdd_categories_path = gdd_categories_path or config_manager.get_gdd_categories_path()
+            gdd_import_path = gdd_import_path or config_manager.get_gdd_import_path()
+        # None : le GDDLoader prend sa valeur par défaut.
+        self._gdd_categories_path = gdd_categories_path
+        self._gdd_import_path = gdd_import_path
 
         # GDDLoader
         if gdd_loader is None:
@@ -387,7 +381,9 @@ class ContextBuilder:
 
         if self._gdd_data is None:
             self.load_gdd_files()
-        return GddNameResolver(self._gdd_data, self._element_repository)
+        gdd_data = self._gdd_data
+        assert gdd_data is not None, "load_gdd_files() pose toujours les données"
+        return GddNameResolver(gdd_data, self._element_repository)
 
     # Propriétés pour compatibilité rétroactive (délèguent à GDDDataAccessor)
     @property
