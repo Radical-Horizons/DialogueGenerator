@@ -105,6 +105,7 @@ async function generate(target: WriteSlotTarget = GROUP, expectedTokens = 4000) 
   return launched
 }
 
+const nodes = () => useGraphStore.getState().nodes
 const jobRequests = () => vi.mocked(createGenerateNodeJob).mock.calls.map(([request]) => request)
 const persisted = () => JSON.parse(sessionStorage.getItem(JOBS_STORAGE_KEY) ?? '{}') as Record<string, { jobId: string; streamUrl: string }>
 
@@ -138,9 +139,9 @@ describe('writeSlotStore — 20.11 lot D', () => {
 
   describe('« 4 ISSUES » en groupe', () => {
     it('réponse testée sans issue nommée = groupe ; issue nommée ou réponse sans test non', () => {
-      expect(isGroupTarget(GROUP)).toBe(true)
-      expect(isGroupTarget({ ...GROUP, outcome: 'failure' })).toBe(false)
-      expect(freeOutcomesOf('START', 1)).toEqual(['critical-failure', 'failure', 'critical-success'])
+      expect(isGroupTarget(nodes(), GROUP)).toBe(true)
+      expect(isGroupTarget(nodes(), { ...GROUP, outcome: 'failure' })).toBe(false)
+      expect(freeOutcomesOf(nodes(), 'START', 1)).toEqual(['critical-failure', 'failure', 'critical-success'])
     })
 
     it('CTRL+↵ : un job par issue vide, chacun sur son issue, consigne commune, chacun dans son emplacement', async () => {
@@ -329,7 +330,7 @@ describe('writeSlotStore — 20.11 lot D', () => {
           TESTED_DOC.nodes[1],
         ],
       })
-      expect(isGroupTarget(GROUP)).toBe(true)
+      expect(isGroupTarget(nodes(), GROUP)).toBe(true)
       expect(await generate()).toBe(false)
       expect(createGenerateNodeJob).not.toHaveBeenCalled()
     })
@@ -343,23 +344,23 @@ describe('writeSlotStore — 20.11 lot D', () => {
 
     it('réponse sans suite d’abord, même après une réponse testée', async () => {
       await load(doc([{ choiceId: 'a', text: 'A', test: 'Force:8' }, { choiceId: 'b', text: 'B', targetNode: 'node-ok' }, { choiceId: 'c', text: 'C' }]))
-      expect(firstOpenTarget('START')).toMatchObject({ choiceIndex: 2, outcome: null })
+      expect(firstOpenTarget(nodes(), 'START')).toMatchObject({ choiceIndex: 2, outcome: null })
     })
 
     it('sinon une issue vide : le groupe si aucune n’est écrite, la première vide sinon', async () => {
       await load(doc([{ choiceId: 'a', text: 'A', test: 'Force:8' }]))
-      expect(firstOpenTarget('START')).toMatchObject({ choiceIndex: 0, outcome: null })
+      expect(firstOpenTarget(nodes(), 'START')).toMatchObject({ choiceIndex: 0, outcome: null })
       await load(doc([{ choiceId: 'a', text: 'A', test: 'Force:8', testCriticalFailureNode: 'node-ok' }]))
-      expect(firstOpenTarget('START')).toMatchObject({ choiceIndex: 0, outcome: 'failure' })
+      expect(firstOpenTarget(nodes(), 'START')).toMatchObject({ choiceIndex: 0, outcome: 'failure' })
     })
 
     it('sinon la SUITE d’une réplique sans réponse ; fin voulue et tout écrit : rien', async () => {
       await load(doc([]))
-      expect(firstOpenTarget('START')).toMatchObject({ choiceIndex: null, outcome: null })
+      expect(firstOpenTarget(nodes(), 'START')).toMatchObject({ choiceIndex: null, outcome: null })
       await load(doc([], { nextNode: 'node-ok' }))
-      expect(firstOpenTarget('START')).toBeNull()
+      expect(firstOpenTarget(nodes(), 'START')).toBeNull()
       await load(doc([{ choiceId: 'a', text: 'A', targetNode: 'END', intendedEnd: true }]))
-      expect(firstOpenTarget('START')).toBeNull()
+      expect(firstOpenTarget(nodes(), 'START')).toBeNull()
     })
   })
 

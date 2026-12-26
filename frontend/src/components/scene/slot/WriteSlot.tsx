@@ -244,7 +244,7 @@ export function WriteSlot({
   const estimate = opening ? openingEstimate : graphEstimate
   const modelLabel = useSessionModelLabel()
   const groupSize = useGraphStore((state) =>
-    group && target.choiceIndex !== null && state.nodes ? freeOutcomesOf(target.parentNodeId, target.choiceIndex).length : 0,
+    group && target.choiceIndex !== null ? freeOutcomesOf(state.nodes, target.parentNodeId, target.choiceIndex).length : 0,
   )
 
   useEffect(() => {

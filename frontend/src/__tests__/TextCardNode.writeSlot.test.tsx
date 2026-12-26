@@ -266,7 +266,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
     })
     renderCard()
     fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
-    const child = slotChildPosition({ parentNodeId: 'START', choiceIndex: 0 })
+    const child = slotChildPosition(useGraphStore.getState(), { parentNodeId: 'START', choiceIndex: 0 })
     expect(child).toBeDefined()
     const block = screen.getByTestId('card-write-slots')
     expect(block.style.left).toBe(`${child!.x - 100}px`)

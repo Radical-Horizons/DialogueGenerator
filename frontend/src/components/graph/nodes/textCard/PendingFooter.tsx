@@ -6,6 +6,7 @@ import {
   useReplyOptions,
   useWriteSlotStore,
 } from '../../../../store/writeSlotStore'
+import { useGraphStore } from '../../../../store/graphStore'
 import { redesignHairline } from '../../../../theme/redesignTokens'
 import { useTouchDensity } from '../../../scene/choiceRowGestures'
 import { chainStopProps } from '../../../scene/fieldChain'
@@ -34,7 +35,7 @@ function PendingRedoField({
   regenerate: (expectedTokens: number | null) => void
   onEditingChange: (field: string, editing: boolean) => void
 }) {
-  const estimate = useRedoEstimate(nodeId, sourceOfNode(nodeId), state.value ?? '', true)
+  const estimate = useRedoEstimate(nodeId, sourceOfNode(useGraphStore.getState().nodes, nodeId), state.value ?? '', true)
   return (
     <RedoInstructionsField
       state={state}

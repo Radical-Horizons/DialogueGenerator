@@ -116,7 +116,6 @@ import {
 } from './writeSlot/model'
 import {
   choicesOf,
-  currentDialogueId,
   freeOutcomesOf,
   isGroupTarget,
   lastInstructionsOf,
@@ -169,7 +168,6 @@ export type {
   WriteSlotTarget,
 } from './writeSlot/model'
 export {
-  currentDialogueId,
   firstOpenTarget,
   freeOutcomesOf,
   isGroupTarget,
@@ -418,7 +416,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     nodeId: string | null,
     meta: JobMeta,
   ) => {
-    const content = nodeId ? nodeContentOf(nodeId) : null
+    const content = nodeId ? nodeContentOf(useGraphStore.getState().nodes, nodeId) : null
     const model = generation.model ?? useLLMStore.getState().model
     const { graphSlot } = get()
     // Ouvert dans le Graphe : la vue suit la carte posée à droite (l'ouverture : la première carte).
@@ -499,14 +497,14 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     if (!reply) return 'gone'
     const model = generation.model ?? useLLMStore.getState().model
     const graph = useGraphStore.getState()
-    const current = nodeContentOf(nodeId)
+    const current = nodeContentOf(useGraphStore.getState().nodes, nodeId)
     if (!current) return 'gone'
     const content = receivedContent(nodeId, raw, takenChoiceKeys(nodeId, reply, current))
     const option: ReplyOption = { ...content, instructions: generation.instructions, ...meta, model, received: receivedOf(content) }
     const { source } = reply
     if (
       source.kind === 'continuation' &&
-      resolveTargetIndex(source.parentNodeId, source.choiceKey, source.outcome, nodeId) === undefined
+      resolveTargetIndex(useGraphStore.getState().nodes, source.parentNodeId, source.choiceKey, source.outcome, nodeId) === undefined
     ) {
       return 'target'
     }
@@ -521,7 +519,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     } else {
       return 'full'
     }
-    graph.showNodeContent(nodeId, restorableContent(option))
+    graph.showNodeContent(nodeId, restorableContent(useGraphStore.getState().nodes, option))
     useEditJournalStore.getState().recordVersion(
       generation.dialogueId,
       nodeId,
@@ -561,7 +559,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   const proposeWaitingOption = (generation: WriteSlotGeneration): 'applied' | UnappliedOutcome => {
     const nodeId = generation.nodeId as string
     const result = generation.result
-    const current = nodeContentOf(nodeId)
+    const current = nodeContentOf(useGraphStore.getState().nodes, nodeId)
     if (!result || !current || !seedReply(generation.dialogueId, nodeId)) return 'gone'
     const gk = generatedKey(generation.dialogueId, nodeId)
     const reply = get().replies[gk]
@@ -621,7 +619,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
    * option, une suite suit sa réponse déplacée, un texte dont la cible a disparu va aux sans place.
    */
   const settleWaiting = (): void => {
-    const dialogueId = currentDialogueId()
+    const dialogueId = openDialogueId(useGraphStore.getState())
     if (!dialogueId || isGraphLeft(useGraphStore.getState())) return
     const waiting = Object.entries(get().generations)
       .filter(([key, generation]) => generation.dialogueId === dialogueId && holdsText(generation) && !lostStream(generation) && !placing.has(key))
@@ -631,7 +629,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       if (generation.kind === 'variant') {
         // Texte partiel : il reste à « Garder ce qui est écrit », tant que la réplique est là.
         if (generation.status !== 'ready') {
-          if (!nodeContentOf(generation.nodeId as string)) unplace(key, generation, 'gone', generation.draft, meta)
+          if (!nodeContentOf(useGraphStore.getState().nodes, generation.nodeId as string)) unplace(key, generation, 'gone', generation.draft, meta)
           continue
         }
         const outcome = proposeWaitingOption(generation)
@@ -648,7 +646,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         continue
       }
       const { target } = generation
-      const index = resolveTargetIndex(target.parentNodeId, generation.choiceKey, target.outcome)
+      const index = resolveTargetIndex(useGraphStore.getState().nodes, target.parentNodeId, generation.choiceKey, target.outcome)
       if (index === undefined) {
         unplace(key, generation, 'target', generation.draft, meta)
         continue
@@ -687,7 +685,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       !group.kept &&
       !isGraphLeft(useGraphStore.getState()) &&
       isDialogueOpen({ documentId: generation.dialogueId, label: '' }, useGraphStore.getState()) &&
-      resolveTargetIndex(generation.target.parentNodeId, generation.choiceKey, generation.target.outcome) !== undefined
+      resolveTargetIndex(useGraphStore.getState().nodes, generation.target.parentNodeId, generation.choiceKey, generation.target.outcome) !== undefined
     ) {
       // Les issues arrivées ensemble attendent le même enregistrement ; la première posée marque.
       group.saving ??= savePendingEdits().finally(() => {
@@ -716,7 +714,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       return { outcome: 'applied', nodeId: OPENING_NODE_ID }
     }
     const { target } = generation
-    const index = resolveTargetIndex(target.parentNodeId, generation.choiceKey, target.outcome)
+    const index = resolveTargetIndex(useGraphStore.getState().nodes, target.parentNodeId, generation.choiceKey, target.outcome)
     groupOf.delete(generation.runId)
     if (index === undefined) return { outcome: 'target', nodeId: null }
     if (group && !group.kept) {
@@ -978,7 +976,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     const { target } = generation
     const choiceIndex =
       generation.kind === 'variant'
-        ? resolveTargetIndex(target.parentNodeId, generation.choiceKey, target.outcome, generation.nodeId)
+        ? resolveTargetIndex(useGraphStore.getState().nodes, target.parentNodeId, generation.choiceKey, target.outcome, generation.nodeId)
         : target.choiceIndex
     if (choiceIndex === undefined) return null
     const built = await buildGenerateNodeRequest(getGraph, target.parentNodeId, generation.instructions, {
@@ -1126,24 +1124,24 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
    * ou si la génération serait refusée de toute façon.
    */
   const detachQuestion = (nodeId: string, replaces: boolean): Promise<boolean> | null => {
-    const dialogueId = currentDialogueId()
+    const dialogueId = openDialogueId(useGraphStore.getState())
     if (!dialogueId || get().reachedBudget) return null
     const running = get().generations[variantKey(dialogueId, nodeId)]
     if (running && ACTIVE_STATUSES.has(running.status)) return null
     const reply = get().replies[generatedKey(dialogueId, nodeId)]
-    if (reply ? !replaces && reply.options.length >= MAX_REPLY_OPTIONS : !sourceOfNode(nodeId)) return null
-    const { count, reversible } = linkedContinuations(nodeId)
+    if (reply ? !replaces && reply.options.length >= MAX_REPLY_OPTIONS : !sourceOfNode(useGraphStore.getState().nodes, nodeId)) return null
+    const { count, reversible } = linkedContinuations(useGraphStore.getState().nodes, nodeId)
     if (count === 0) return null
     return useDetachWarningStore
       .getState()
       .ask({ count, reversible: reversible && !replaces })
-      .then((accepted) => accepted && currentDialogueId() === dialogueId)
+      .then((accepted) => accepted && openDialogueId(useGraphStore.getState()) === dialogueId)
   }
 
   /** Option affichée remplacée par `index` dans le nœud ; l'option quittée garde le nœud tel qu'il est. */
   const showIndex = (gk: string, reply: ReplyOptions, options: ReplyOption[], index: number) => {
     const option = options[index]
-    useGraphStore.getState().showNodeContent(reply.nodeId, restorableContent(option))
+    useGraphStore.getState().showNodeContent(reply.nodeId, restorableContent(useGraphStore.getState().nodes, option))
     if (!option.seed) {
       useEditJournalStore.getState().followShownOption(reply.dialogueId, reply.nodeId, {
         rank: index + 1,
@@ -1170,11 +1168,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 
   /** Réplique ouverte et ses options, recopiées avec le nœud dans l'option affichée. */
   const openReply = (nodeId: string): { gk: string; reply: ReplyOptions; options: ReplyOption[] } | null => {
-    const dialogueId = currentDialogueId()
+    const dialogueId = openDialogueId(useGraphStore.getState())
     if (!dialogueId) return null
     const gk = generatedKey(dialogueId, nodeId)
     const reply = get().replies[gk]
-    const current = nodeContentOf(nodeId)
+    const current = nodeContentOf(useGraphStore.getState().nodes, nodeId)
     if (!reply || !current) return null
     const options = reply.options.map((option, index) => (index === reply.shown ? { ...option, ...current } : option))
     return { gk, reply, options }
@@ -1213,11 +1211,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     if (!dialogueId || target.choiceIndex === null || get().reachedBudget) return false
     const groupKey = writeSlotKey(dialogueId, target)
     if (groupsInFlight.has(groupKey)) return false
-    const choice = choicesOf(target.parentNodeId)?.[target.choiceIndex]
+    const choice = choicesOf(useGraphStore.getState().nodes, target.parentNodeId)?.[target.choiceIndex]
     if (!choice) return false
     const choiceKey = choiceKeyOf(choice, target.choiceIndex)
     let refusal: string | null = null
-    const outcomes = freeOutcomesOf(target.parentNodeId, target.choiceIndex).filter((outcome) => {
+    const outcomes = freeOutcomesOf(useGraphStore.getState().nodes, target.parentNodeId, target.choiceIndex).filter((outcome) => {
       const reason = refusalOf(null, { dialogueId, parentNodeId: target.parentNodeId, choiceKey, outcome })
       refusal ??= reason
       return reason === null
@@ -1293,11 +1291,11 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   const seedReply = (dialogueId: string, nodeId: string): boolean => {
     const gk = generatedKey(dialogueId, nodeId)
     if (get().replies[gk]) return true
-    const source = sourceOfNode(nodeId)
-    const content = nodeContentOf(nodeId)
+    const source = sourceOfNode(useGraphStore.getState().nodes, nodeId)
+    const content = nodeContentOf(useGraphStore.getState().nodes, nodeId)
     if (!source || !content) return false
     const provenance = get().generated[gk]
-    const instructions = lastInstructionsOf(nodeId)
+    const instructions = lastInstructionsOf(useGraphStore.getState().nodes, nodeId)
     set((state) => ({
       replies: {
         ...state.replies,
@@ -1344,20 +1342,20 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       }),
 
     openRedoInstructions: (nodeId) => {
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       if (!dialogueId) return
       const reply = get().replies[generatedKey(dialogueId, nodeId)]
-      const kept = reply ? reply.options[reply.shown]?.instructions : lastInstructionsOf(nodeId)
+      const kept = reply ? reply.options[reply.shown]?.instructions : lastInstructionsOf(useGraphStore.getState().nodes, nodeId)
       get().setInstructions(variantKey(dialogueId, nodeId), writtenInstruction(kept))
     },
 
     closeRedoInstructions: (nodeId) => {
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       if (dialogueId) dropInstructions(variantKey(dialogueId, nodeId))
     },
 
     openGraphSlot: (target) => {
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       if (!dialogueId) return
       set({ graphSlot: { dialogueId, target } })
     },
@@ -1379,7 +1377,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     },
 
     generate: async (target, options = {}) => {
-      if (isGroupTarget(target)) return launchGroup(target, options.expectedTokens ?? null)
+      if (isGroupTarget(useGraphStore.getState().nodes, target)) return launchGroup(target, options.expectedTokens ?? null)
       const graph = useGraphStore.getState()
       const dialogueId = openDialogueId(graph)
       if (!dialogueId) return false
@@ -1394,7 +1392,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         return false
       }
       // Réponse partie ou déjà reliée : l'appel serait payé pour un texte sans place.
-      if (resolveTargetIndex(target.parentNodeId, choiceKey, target.outcome) === undefined) {
+      if (resolveTargetIndex(useGraphStore.getState().nodes, target.parentNodeId, choiceKey, target.outcome) === undefined) {
         blockSlot(key, TARGET_CHANGED_MESSAGE)
         return false
       }
@@ -1530,7 +1528,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         settleCreated(key, generation, OPENING_NODE_ID, meta)
         return OPENING_NODE_ID
       }
-      const index = resolveTargetIndex(generation.target.parentNodeId, generation.choiceKey, generation.target.outcome)
+      const index = resolveTargetIndex(useGraphStore.getState().nodes, generation.target.parentNodeId, generation.choiceKey, generation.target.outcome)
       if (index === undefined) {
         unplace(key, generation, 'target', draft, waitingMeta)
         return null
@@ -1540,7 +1538,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       placing.add(key)
       try {
         id = writeContinuation(toWriteTarget(target), {
-          position: slotChildPosition(target),
+          position: slotChildPosition(useGraphStore.getState(), target),
           data: (nodeId) => ({ ...receivedContent(nodeId, draftNode), status: 'pending' }),
         })
       } finally {
@@ -1596,13 +1594,13 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     retryOption: async (nodeId, options = {}) => {
       const question = detachQuestion(nodeId, true)
       if (question && !(await question)) return false
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       const reply = dialogueId ? get().replies[generatedKey(dialogueId, nodeId)] : undefined
       return reply ? startVariant(nodeId, reply.shown, options) : false
     },
 
     keepOption: async (nodeId) => {
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       const gk = dialogueId ? generatedKey(dialogueId, nodeId) : null
       const reply = gk ? get().replies[gk] : undefined
       const kept = reply?.options[reply.shown]
@@ -1633,7 +1631,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
 
     rejectOption: async (nodeId) => {
       const opened = openReply(nodeId)
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       if (opened && opened.options.length > 1) {
         const { gk, reply } = opened
         const removed = reply.shown
@@ -1676,7 +1674,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     },
 
     rejectReply: async (nodeId) => {
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       try {
         await useGraphStore.getState().rejectNode(nodeId)
       } catch (error) {
@@ -1692,19 +1690,19 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     },
 
     fold: (nodeId) => {
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       if (dialogueId) patchReply(generatedKey(dialogueId, nodeId), { folded: true })
     },
 
     unfold: (nodeId) => {
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       if (dialogueId) patchReply(generatedKey(dialogueId, nodeId), { folded: false })
     },
 
     regenerate: async (nodeId, options = {}) => {
       const question = detachQuestion(nodeId, false)
       if (question && !(await question)) return false
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       if (!dialogueId) return false
       const gk = generatedKey(dialogueId, nodeId)
       const created = !get().replies[gk]
@@ -1715,7 +1713,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     },
 
     forgetReply: (nodeId) => {
-      const dialogueId = currentDialogueId()
+      const dialogueId = openDialogueId(useGraphStore.getState())
       if (!dialogueId) return
       const gk = generatedKey(dialogueId, nodeId)
       get().closeRedoInstructions(nodeId)
@@ -1763,7 +1761,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         let target = job.target
         if (job.kind === 'continuation') {
           // Réponse déplacée depuis : l'emplacement s'affiche à son rang actuel.
-          const index = resolveTargetIndex(target.parentNodeId, job.choiceKey, target.outcome)
+          const index = resolveTargetIndex(useGraphStore.getState().nodes, target.parentNodeId, job.choiceKey, target.outcome)
           if (index !== undefined) target = { ...target, choiceIndex: index }
           key = writeSlotKey(dialogueId, target)
         }
@@ -1783,7 +1781,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         if (isGraphLeft(state) || !isDialogueOpen({ documentId: arrival.dialogueId, label: '' }, state)) return 'closed'
         if (!nodeId) return 'target'
         if (state.nodes.some((n) => n.id === nodeId)) return 'exists'
-        return resolveTargetIndex(arrival.parentNodeId, choiceKey, arrival.outcome) ?? 'target'
+        return resolveTargetIndex(useGraphStore.getState().nodes, arrival.parentNodeId, choiceKey, arrival.outcome) ?? 'target'
       }
       let index = place()
       if (typeof index === 'number' && arrival.onFirstPose) {
@@ -1894,7 +1892,7 @@ function rememberShownOptions(snapshot: object | undefined): void {
 
 /** Après CTRL+Z ou CTRL+Y : l'option affichée redevient celle dont le nœud porte le texte. */
 function followRestoredOptions(snapshot: object | undefined): void {
-  const dialogueId = currentDialogueId()
+  const dialogueId = openDialogueId(useGraphStore.getState())
   const recorded = snapshot ? shownAtSnapshot.get(snapshot) : undefined
   const { replies, generated, instructions } = useWriteSlotStore.getState()
   const nextReplies = { ...replies }
@@ -1903,7 +1901,7 @@ function followRestoredOptions(snapshot: object | undefined): void {
   let changed = false
   for (const [gk, reply] of Object.entries(replies)) {
     if (reply.dialogueId !== dialogueId) continue
-    const content = nodeContentOf(reply.nodeId)
+    const content = nodeContentOf(useGraphStore.getState().nodes, reply.nodeId)
     if (!content) continue
     let index = recorded?.has(gk) ? reply.options.findIndex((option) => (option.received ?? null) === recorded.get(gk)) : -1
     if (index < 0 && reply.options[reply.shown]?.line !== content.line) {
@@ -1947,7 +1945,7 @@ export function renameMechanicInOptions(
   target: string,
   snapshot: object | null,
 ): void {
-  const dialogueId = currentDialogueId()
+  const dialogueId = openDialogueId(useGraphStore.getState())
   const { replies } = useWriteSlotStore.getState()
   const next = { ...replies }
   const changes: OptionChoicesChange[] = []

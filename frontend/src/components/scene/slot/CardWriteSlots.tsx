@@ -107,7 +107,7 @@ export function CardWriteSlots({
       }}
     >
       {targets.map(({ key, target }) => {
-        const group = isGroupTarget(target)
+        const group = isGroupTarget(useGraphStore.getState().nodes, target)
         return (
         <WriteSlot
           key={key}
@@ -126,7 +126,7 @@ export function CardWriteSlots({
           }}
           onWrite={() => {
             if (group) return
-            const id = writeContinuation(toWriteTarget(target), { position: slotChildPosition(target) })
+            const id = writeContinuation(toWriteTarget(target), { position: slotChildPosition(useGraphStore.getState(), target) })
             if (!id) return
             useWriteSlotStore.getState().closeGraphSlot()
             enterTextCard(id, true)

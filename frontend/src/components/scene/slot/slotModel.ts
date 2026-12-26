@@ -3,13 +3,9 @@
  * le Graphe.
  */
 import { useGraphStore } from '../../../store/graphStore'
-import {
-  firstOpenTarget,
-  slotChildPosition,
-  useWriteSlotStore,
-  type WriteSlotGeneration,
-  type WriteSlotTarget,
-} from '../../../store/writeSlotStore'
+import type { WriteSlotGeneration, WriteSlotTarget } from '../../../store/writeSlot/model'
+import { firstOpenTarget, slotChildPosition } from '../../../store/writeSlot/targets'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
 import { TEXT_CARD_WIDTH, textCardWidth } from '../../../utils/textCardLayout'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../../utils/graphEdgeBuilders'
 import { bringCardSpanToWriteTier, bringCardToWriteTier } from '../../graph/enterTextCard'
@@ -45,7 +41,7 @@ export const NOTHING_TO_WRITE_MESSAGE = 'Rien à écrire sur cette réplique'
  * première cible ouverte ; faux s'il n'y en a aucune.
  */
 export function openFirstOpenSlot(nodeId: string): boolean {
-  const target = firstOpenTarget(nodeId)
+  const target = firstOpenTarget(useGraphStore.getState().nodes, nodeId)
   if (!target) return false
   openCardWriteSlot(nodeId, target.choiceIndex, target.outcome)
   return true
@@ -97,7 +93,7 @@ export function cardSlotOffset(
   parentWidth: number = TEXT_CARD_WIDTH,
 ): { left: number; top: number } {
   const first = [...targets].sort((a, b) => (a.choiceIndex ?? -1) - (b.choiceIndex ?? -1))[0]
-  const child = first ? slotChildPosition(first) : undefined
+  const child = first ? slotChildPosition(useGraphStore.getState(), first) : undefined
   if (!child || !parentPosition) return { left: parentWidth + CARD_SLOT_GAP_PX, top: 0 }
   return { left: child.x - parentPosition.x, top: child.y - parentPosition.y }
 }
