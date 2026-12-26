@@ -71,7 +71,7 @@ pwsh -File scripts/Invoke-DialogueApi.ps1 -Method GET -Path '/api/v1/context/cha
 | Tâche | Méthode + chemin |
 |-------|------------------|
 | Lire document | `GET /api/v1/documents/{id}` |
-| Preview FR94 | `POST /api/v1/documents/{id}/preview` |
+| Visibilité pour un état simulé | `POST /api/v1/documents/{id}/preview` |
 | Valider graphe | `POST /api/v1/unity-dialogues/graph/validate` |
 | Rendu Unity d'un dialogue et verdict du schéma | `GET /api/v1/dialogues/{id}/preview-export` |
 | Fichier Unity d'un dialogue (422 s'il est refusé) | `GET /api/v1/dialogues/{id}/download` |

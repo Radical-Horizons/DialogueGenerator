@@ -215,10 +215,6 @@ L'endpoint de preview d'un document borne la taille des payloads **authentifiés
 |--------|--------|------------------|
 | `MAX_PREVIEW_FLAG_STATES` | 512 | `POST /documents/{id}/preview` → `flag_states` |
 | `MAX_PREVIEW_REPUTATION_STATES` | 256 | `preview` → `reputation_states` |
-| `MAX_PREVIEW_GAME_SYSTEMS_ATTRIBUTES` | 64 | `preview` → `game_systems_state.attributes` |
-| `MAX_PREVIEW_GAME_SYSTEMS_SKILLS` | 128 | `preview` → `game_systems_state.skills` |
-| `MAX_PREVIEW_GAME_SYSTEMS_REPUTATION_VALUES` | 256 | `preview` → `game_systems_state.reputation_values` |
-| `MAX_PREVIEW_GAME_SYSTEMS_FACTION_TITLES` | 64 | `preview` → `game_systems_state.faction_titles` |
 
 Dépassement → `422` (validation Pydantic) avant exécution métier.
 

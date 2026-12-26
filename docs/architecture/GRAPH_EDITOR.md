@@ -123,8 +123,8 @@ qui n'écrit rien dans le document.
 | `G` | Ouvrir la réplique en cours dans le graphe |
 
 Le rail porte l'état éditable : scores du test, traits du PJ, respect et influence, flags (booléens,
-compteurs, énumérations), effort, réputation FR94, issue imposée aux tests à venir, synthèse de
-visibilité, limites de simulation, historique des effets effaçable et couverture (réponses non testées).
+compteurs, énumérations), effort, réputation, issue imposée aux tests à venir, synthèse de
+visibilité, historique des effets effaçable et couverture (réponses non testées).
 Au téléphone (< 768 px), pas de rail : choix épinglés en bas, cibles de 44 px.
 
 ## Raccourcis Clavier
@@ -220,7 +220,7 @@ Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/s
 
 ## API REST (graphe et validation)
 
-L’éditeur consomme l’API sous le préfixe **`/api/v1/unity-dialogues/graph`** (chargement, sauvegarde, validation structurelle, schéma Unity, lore explicite, simulation de flux, détection AI slop / **context dropping**, juge qualité LLM, génération de nœud, etc.). JWT obligatoire sur ces routes.
+L’éditeur consomme l’API sous le préfixe **`/api/v1/unity-dialogues/graph`** (chargement, validation structurelle, lore explicite, simulation de flux, détection AI slop / **context dropping**, juge qualité LLM, génération de nœud, etc.). JWT obligatoire sur ces routes.
 
 - **Contrat détaillé** : [`docs/api/api-contracts-api.md`](../api/api-contracts-api.md) (section *Graph Editor Endpoints* et *Validation rules — context dropping*).
 - **Règles anti-context-dropping persistées** : `GET` / `PUT` **`/api/v1/validation/rules/context-dropping`** → fichier `data/validation-rules/context-dropping.json` (voir `ContextDroppingRulesService`).

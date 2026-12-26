@@ -163,6 +163,43 @@ def test_saving_keeps_what_the_export_drops(client: TestClient, dialogue_dir: Pa
     assert stored["nodes"][0]["choices"][0]["intendedEnd"] is True
 
 
+def test_fields_the_app_does_not_read_survive_saving_and_export(client: TestClient) -> None:
+    """``skillCheck`` et ``*_fr94`` : au schéma Unity, lus par personne ici, jamais perdus."""
+    target = {"kind": "community", "id": "garde"}
+    conditions = {
+        "combinator": "AND",
+        "items": [
+            {
+                "kind": "reputation_fr94",
+                "heroineId": "H",
+                "target": target,
+                "axis": "Crainte",
+                "readMode": "raw_npc",
+                "operator": ">=",
+                "threshold": 3,
+            }
+        ],
+    }
+    choice = {
+        "choiceId": "c1",
+        "text": "Persuader.",
+        "targetNode": "END",
+        "skillCheck": {"attributeId": "Volonté", "skillId": "Persuasion", "dc": 8},
+        "visibilityConditions": conditions,
+        "choiceEffects": [
+            {"kind": "reputation_delta_fr94", "heroineId": "H", "target": target, "axis": "Crainte", "delta": 2}
+        ],
+    }
+    document = {
+        "schemaVersion": UNITY_SCHEMA_VERSION,
+        "nodes": [{"id": "START", "speaker": "Garde", "line": "Halte.", "choices": [choice]}],
+    }
+    saved = client.put(f"/api/v1/documents/{DOC_ID}", json={"revision": 1, "document": document})
+    assert saved.status_code == 200, saved.text
+    assert client.get(f"/api/v1/documents/{DOC_ID}").json()["document"]["nodes"][0]["choices"] == [choice]
+    assert json.loads(_download(client))["nodes"][0]["choices"] == [choice]
+
+
 def test_a_refused_dialogue_is_shown_with_its_errors(
     client: TestClient, dialogue_dir: Path
 ) -> None:

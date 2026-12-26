@@ -691,6 +691,32 @@ describe('graphToDocument', () => {
     expect(renormalized.nodes.filter((n) => n.type === 'testNode')).toHaveLength(1)
   })
 
+  it('garde les champs du schéma Unity que l’app ne lit pas (`skillCheck`, `*_fr94`)', () => {
+    const target = { kind: 'community', id: 'garde' }
+    const visibilityConditions = {
+      combinator: 'AND',
+      items: [
+        { kind: 'reputation_fr94', heroineId: 'H', target, axis: 'Crainte', readMode: 'raw_npc', operator: '>=', threshold: 3 },
+      ],
+    }
+    const choice = {
+      choiceId: 'c1',
+      text: 'Persuader.',
+      targetNode: 'END',
+      skillCheck: { attributeId: 'Volonté', skillId: 'Persuasion', dc: 8 },
+      visibilityConditions,
+      choiceEffects: [{ kind: 'reputation_delta_fr94', heroineId: 'H', target, axis: 'Crainte', delta: 2 }],
+    }
+    const document = {
+      schemaVersion: UNITY_SCHEMA_VERSION,
+      nodes: [{ id: 'START', line: 'Halte.', visibilityConditions, choices: [choice] }],
+    }
+    const { nodes, edges } = documentToGraph(document, null)
+    const [start] = graphToDocument(nodes, edges).nodes as Array<Record<string, unknown>>
+    expect(start.visibilityConditions).toEqual(visibilityConditions)
+    expect(start.choices).toEqual([choice])
+  })
+
   it('omits empty visibilityConditions blocks from nodes and choices', () => {
     const doc = graphToDocument(
       [

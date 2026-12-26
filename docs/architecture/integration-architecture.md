@@ -346,10 +346,10 @@ Deterministic evaluation of dialogue conditions and affordances — **not** LLM-
 PlayView (vue Jouer)
         │  previewGameSystemsState (graphViewStore)
         ▼
-frontend/src/utils/{skillChecks,effortPreview,visibilityConditions,previewSimulationLimits}.ts
+frontend/src/utils/{skillChecks,effortPreview,visibilityConditions,choiceEffects}.ts
 ```
 
-The view never calls the server. `POST /api/v1/documents/{id}/preview` (`services/dialogue_preview_service.py`) counts the lines and answers hidden by a simulated state and echoes `game_systems_state` with `simulation_limits`; no screen uses it today.
+The view never calls the server. `POST /api/v1/documents/{id}/preview` (`services/dialogue_preview_service.py`) counts the lines and answers hidden by a simulated state; no screen uses it today.
 
 **Catalogue UI:** `getGameSystemsIntegrationCatalog()` → `GET /mechanics/systems/integration`.
 

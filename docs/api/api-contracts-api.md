@@ -865,7 +865,7 @@ contenu d'une scène présente.
 présente (`SCENE_CONTENT_UNREADABLE`), sans rien modifier.
 
 ### POST `/documents/{document_id}/preview`
-Preview scénario avec état simulé (flags, réputation legacy, stats FR94).
+Visibilité des répliques et des réponses pour un état simulé (flags, réputation).
 
 **Request Body:** `DialoguePreviewRequest`
 
@@ -873,28 +873,11 @@ Preview scénario avec état simulé (flags, réputation legacy, stats FR94).
 {
   "revision": 3,
   "flag_states": {},
-  "reputation_states": {},
-  "game_systems_state": {
-    "attributes": { "sociabilite": 4 },
-    "skills": { "tromperie": 3 },
-    "effort_pool": 10,
-    "reputation_values": {
-      "fr94::HEROINE_A::community::garde::Admiration::community_calculated": 35
-    },
-    "faction_titles": { "garde": "garde_capitaine" }
-  }
+  "reputation_states": { "estime::forge": 4 }
 }
 ```
 
-**Response:** `DialoguePreviewResponse` — agrégats de masquage (`nodes_masked`, `choices_masked`, listes d'IDs), écho `game_systems_state`, `simulation_limits`, `visibility_warnings`.
-
-Exemple `simulation_limits` (agrégat communautaire) :
-
-```json
-[
-  "Agrégat communautaire simulé localement : témoins, propagation et poids PNJ restent responsabilité runtime."
-]
-```
+**Response:** `DialoguePreviewResponse` — agrégats de masquage (`nodes_masked`, `choices_masked`, listes d'IDs), `visibility_warnings`.
 
 **Guide utilisateur :** [`docs/guides/game-systems-integration.md`](../guides/game-systems-integration.md)
 
@@ -1122,7 +1105,7 @@ Nightly archives of every scene (story 10.3). Guests get `403` on every route. N
 
 ### POST `/documents/{document_id}/preview`
 
-Evaluate node/choice visibility for a simulated game state (Epic 9 — stories 9.4 / 9.6, FR92 / FR94). Reads the **persisted** document from disk (not an inline body).
+Evaluate node/choice visibility for a simulated game state (Epic 9 — story 9.4, FR92). Reads the **persisted** document from disk (not an inline body).
 
 **Request Body:** `DialoguePreviewRequest`
 
@@ -1130,14 +1113,7 @@ Evaluate node/choice visibility for a simulated game state (Epic 9 — stories 9
 {
   "revision": 3,
   "flag_states": { "quest_started": true },
-  "reputation_states": { "faction_a": 0.5 },
-  "game_systems_state": {
-    "attributes": {},
-    "skills": {},
-    "effort_pool": 10,
-    "reputation_values": {},
-    "faction_titles": {}
-  }
+  "reputation_states": { "estime::forge": 4 }
 }
 ```
 
@@ -1146,7 +1122,6 @@ Evaluate node/choice visibility for a simulated game state (Epic 9 — stories 9
 | `revision` | Optional optimistic check; must match stored revision or `409 revision_stale` |
 | `flag_states` | Simulated dialogue flags (max **512** keys) |
 | `reputation_states` | Simulated reputation values (max **256** keys) |
-| `game_systems_state` | FR94 stats overlay — attributes (64), skills (128), reputation_values (256), faction_titles (64) |
 
 Oversized maps return `422` validation error at parse time (`services/dialogue_preview_limits.py`).
 
@@ -1161,8 +1136,6 @@ Oversized maps return `422` validation error at parse time (`services/dialogue_p
   "choices_masked": 1,
   "masked_node_ids": ["node_3"],
   "masked_choice_refs": [{ "node_id": "node_1", "choice_id": "c2" }],
-  "game_systems_state": { "...": "echo of request" },
-  "simulation_limits": ["Agrégat communautaire simulé localement : ..."],
   "visibility_warnings": ["nodes[n1].visibilityConditions: ..."]
 }
 ```
@@ -1170,7 +1143,6 @@ Oversized maps return `422` validation error at parse time (`services/dialogue_p
 | Field | Role |
 |-------|------|
 | `masked_*` | Nodes/choices hidden by unsatisfied visibility conditions |
-| `simulation_limits` | Non-blocking FR94 caveats (e.g. community aggregate keys) |
 | `visibility_warnings` | Invalid visibility DSL treated as always visible in preview |
 
 **Errors:** `404` document missing; `409` if `revision` in body ≠ stored revision.

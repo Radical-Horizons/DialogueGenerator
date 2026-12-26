@@ -9,9 +9,9 @@ Frontend uses **TypeScript** interfaces and types for type safety.
 - `frontend/src/types/graph.ts`: Graph editor types
 - `frontend/src/types/flags.ts`: Game flags types
 - `frontend/src/types/gameSystemsIntegration.ts`: FR94 catalogue types
-- `frontend/src/types/visibilityConditions.ts`: Visibility conditions (incl. `reputation_fr94`, `faction_title`)
-- `frontend/src/types/choiceEffects.ts`: Choice effects (incl. `reputation_delta_fr94`)
-- `frontend/src/types/documents.ts`: Document API types (`PreviewGameSystemsState`, preview request/response)
+- `frontend/src/types/visibilityConditions.ts`: Visibility conditions
+- `frontend/src/types/choiceEffects.ts`: Choice effects
+- `frontend/src/types/documents.ts`: Document API types
 - `frontend/src/types/errors.ts`: Error types
 
 ## Core Types
@@ -52,14 +52,10 @@ Frontend uses **TypeScript** interfaces and types for type safety.
 - `RuntimeSourceState`: Runtime connection (`status`, `editing_blocked`, `message`)
 - `GameSystemsIntegrationCatalog`: Full catalogue response
 
-### Visibility & Effects (FR94)
-- `ReputationConditionFr94`, `FactionTitleCondition` in `visibilityConditions.ts`
-- `ReputationDeltaEffectFr94` in `choiceEffects.ts`
-- `SkillCheckDefinition`, `SkillCheckIssue` in `utils/skillChecks.ts` (choice JSON shape)
-
-### Document Preview (`documents.ts`)
-- `PreviewGameSystemsState`: Frontend preview state (camelCase: `effortPool`, `reputationValues`, `factionTitles`)
-- `DialoguePreviewRequest` / `DialoguePreviewResponse`: API preview contract incl. `simulation_limits`
+### Visibility & Effects
+- `ConditionAtom` (`flag_bool`, `flag_counter`, `flag_enum`, `reputation`) in `visibilityConditions.ts`
+- `ChoiceEffect` (`set_bool`, `adjust_counter`, `set_enum`, `reputation_delta`) in `choiceEffects.ts`
+- `SkillCheckDefinition`, `SkillCheckIssue` in `utils/skillChecks.ts` (parsed `Attribute+Skill:DC` test and its outcome)
 
 ### Prompt Structure (`prompt.ts`)
 - `PromptStructure`: Structured prompt with sections

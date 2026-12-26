@@ -175,7 +175,7 @@ DialogueGenerator/
 - `errors.ts`: Error types
 
 ### `frontend/src/utils/` (FR94 evaluators)
-- `skillChecks.ts`, `effortPreview.ts`, `visibilityConditions.ts`, `socialDiagnostics.ts`, `previewSimulationLimits.ts`: conditions, tests and effort are evaluated here; the social diagnostics and simulation limits mirror the backend
+- `skillChecks.ts`, `effortPreview.ts`, `visibilityConditions.ts`, `choiceEffects.ts`: conditions, tests, effort and effects are evaluated here, by the Play view only
 
 ### `frontend/src/components/graph/systems/`
 - `GameSystemsIntegrationPanel.tsx`: FR94 catalogue side panel

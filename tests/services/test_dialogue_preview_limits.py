@@ -6,7 +6,6 @@ import pytest
 from pydantic import ValidationError
 
 from api.schemas.dialogue_preview import DialoguePreviewRequest
-from api.schemas.game_systems import PreviewGameSystemsState
 from services.dialogue_preview_eval import parse_visibility_block
 from services.dialogue_preview_limits import MAX_PREVIEW_FLAG_STATES
 
@@ -15,13 +14,6 @@ def test_dialogue_preview_request_rejects_oversized_flag_states() -> None:
     with pytest.raises(ValidationError):
         DialoguePreviewRequest.model_validate(
             {"flag_states": {f"F{i}": False for i in range(MAX_PREVIEW_FLAG_STATES + 1)}}
-        )
-
-
-def test_preview_game_systems_state_rejects_oversized_attributes() -> None:
-    with pytest.raises(ValidationError):
-        PreviewGameSystemsState.model_validate(
-            {"attributes": {f"A{i}": 1.0 for i in range(65)}}
         )
 
 

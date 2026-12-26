@@ -102,7 +102,7 @@ The backend follows a **layered architecture** with clear separation of concerns
 - FR94 integration catalogue (`GET /mechanics/systems/integration`)
 
 **Documents** (`api/routers/documents.py`):
-- Canonical document CRUD, layout sidecar, scenario preview (`game_systems_state`), flag reference validation, social diagnostics on PUT
+- Canonical document CRUD, layout sidecar, visibility preview for a simulated state, flag reference validation, social diagnostics on PUT
 
 **Unity Dialogues** (`api/routers/unity_dialogues.py`):
 - Unity dialogue file management

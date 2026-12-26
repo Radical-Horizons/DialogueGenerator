@@ -35,11 +35,11 @@ Comportement livré — en cas d'écart avec un document, le **code et les tests
     *   **UI responsive + PWA** (Epic 17) : drawers tablette/mobile, toolbar graphe adaptative.
 *   **API documents** (`/api/v1/documents/*`) :
     *   Persistance dialogue canonique + layout sidecar, contrôle de révision.
-    *   Preview scénario (flags, réputation, **stats FR94** : attributs, Effort, skill checks).
+    *   Visibilité des répliques et des réponses pour un état simulé (flags, réputation).
     *   Validation références flags (FR93) et diagnostics sociaux (Influence/Respect vs Réputation).
 *   **Epic 9 — Variables & systèmes de jeu** :
     *   Flags catalogue, conditions de visibilité, effets de choix.
-    *   **FR94** : panneau « Systèmes de jeu », réputation v3, tests de compétence tentables, coûts Effort.
+    *   **FR94** : panneau « Systèmes de jeu », tests de compétence, coûts d'Effort, réputation.
 *   **GDD & contexte** :
     *   `ContextBuilder` charge `data/GDD_categories/` et `Vision.json`.
     *   Sync Notion optionnelle — voir `docs/guides/GDD_NOTION_SYNC.md`.

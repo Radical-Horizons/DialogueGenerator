@@ -16,7 +16,7 @@ import { resolveFlag } from '../../../utils/mechanicsCatalog'
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
 import { theme } from '../../../theme'
 import type { DialogueNodeData } from '../../../types/dialogueNode'
-import type { ConditionAtomForm } from '../../../types/visibilityConditions'
+import type { ConditionAtom } from '../../../types/visibilityConditions'
 import type { FlagDefinition } from '../../../types/flags'
 import type { CommunityResponse } from '../../../types/api'
 import {
@@ -38,7 +38,7 @@ export interface ConditionEditorProps {
   onRefusedChange?: (refused: boolean) => void
 }
 
-function defaultAtom(kind: ConditionAtomForm['kind']): ConditionAtomForm {
+function defaultAtom(kind: ConditionAtom['kind']): ConditionAtom {
   switch (kind) {
     case 'flag_bool':
       return { kind: 'flag_bool', flagId: '', equals: true }
@@ -151,7 +151,7 @@ export const ConditionEditor = memo(function ConditionEditor({
   const flagIdsUsed = useMemo(() => {
     const ids = new Set<string>()
     const items = watchBlock?.items || []
-    for (const it of items as ConditionAtomForm[]) {
+    for (const it of items as ConditionAtom[]) {
       if (!it) continue
       if ('flagId' in it && it.flagId) ids.add(it.flagId)
     }
@@ -161,7 +161,7 @@ export const ConditionEditor = memo(function ConditionEditor({
   const reputationKeys = useMemo(() => {
     const keys: { axisId: string; factionId: string }[] = []
     const items = watchBlock?.items || []
-    for (const it of items as ConditionAtomForm[]) {
+    for (const it of items as ConditionAtom[]) {
       if (it?.kind === 'reputation') {
         keys.push({ axisId: it.axisId, factionId: it.factionId })
       }
@@ -487,7 +487,7 @@ const ConditionRow = memo(function ConditionRow({
   const base = `${fieldName}.${index}` as const
   // Chemin construit dynamiquement : rattaché au chemin typé équivalent,
   // même convention que le `useFieldArray` plus haut.
-  const atom = watch(base as 'visibilityConditions.items.0') as ConditionAtomForm | undefined
+  const atom = watch(base as 'visibilityConditions.items.0') as ConditionAtom | undefined
   const kind = atom?.kind ?? 'flag_bool'
 
   return (
@@ -505,7 +505,7 @@ const ConditionRow = memo(function ConditionRow({
           aria-label={`Type condition ${index + 1}`}
           value={kind}
           onChange={(e) => {
-            const k = e.target.value as ConditionAtomForm['kind']
+            const k = e.target.value as ConditionAtom['kind']
             setValue(base as never, defaultAtom(k) as never)
           }}
           style={{ fontSize: '0.75rem', padding: '0.2rem', flex: '0 0 auto' }}

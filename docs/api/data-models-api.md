@@ -47,18 +47,17 @@ Game systems integration models (FR94):
 - `GameSystemFamily`: Catalogue family (`attributes_skills`, `effort`, `reputation`)
 - `RuntimeSourceStatus`: Runtime connection state (`connected` | `disconnected` | `unknown`)
 - `GameSystemsIntegrationCatalogResponse`: Catalogue + runtime source
-- `PreviewGameSystemsState`: Simulated preview state (`attributes`, `skills`, `effort_pool`, `reputation_values`, `faction_titles`) with map size limits
 
 ### `dialogue_preview.py`
 Document preview models:
-- `DialoguePreviewRequest`: `revision`, `flag_states`, `reputation_states`, `game_systems_state`
-- `DialoguePreviewResponse`: masking aggregates, `simulation_limits`, `visibility_warnings`
+- `DialoguePreviewRequest`: `revision`, `flag_states`, `reputation_states`
+- `DialoguePreviewResponse`: masking aggregates, `visibility_warnings`
 - `MaskedChoiceRef`: Stable reference for masked choices
 
 ### `visibility_conditions.py` / `choice_effects.py`
-Structured conditions and effects (Story 9.2/9.3 + FR94):
+Structured conditions and effects (Story 9.2/9.3):
 - Server models: `flag_bool`, `flag_counter`, `flag_enum`, `reputation` ; `set_bool`, `adjust_counter`, `set_enum`, `reputation_delta`
-- FR94 kinds (`reputation_fr94`, `reputation_delta_fr94`, `faction_title`) are typed and evaluated in the frontend only; the server keeps them untouched
+- The Unity schema also declares `skillCheck`, `reputation_fr94`, `reputation_delta_fr94` and `faction_title`: nothing writes or reads them, a document that carries them keeps them untouched
 
 ### Social diagnostics (validation report entries)
 Produced by `services/game_systems_social_diagnostics.py` on `PUT /documents/{id}`:

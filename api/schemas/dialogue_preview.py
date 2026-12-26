@@ -1,4 +1,4 @@
-"""Schémas POST preview document (Stories 9.4 / 9.6)."""
+"""Schémas POST preview document (Story 9.4)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ from typing import Any, Dict, List, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-from api.schemas.game_systems import PreviewGameSystemsState
 from services.dialogue_preview_limits import (
     MAX_PREVIEW_FLAG_STATES,
     MAX_PREVIEW_REPUTATION_STATES,
@@ -14,14 +13,13 @@ from services.dialogue_preview_limits import (
 
 
 class DialoguePreviewRequest(BaseModel):
-    """État simulé pour évaluation visibilité et stats FR94 côté serveur."""
+    """État simulé pour évaluer la visibilité côté serveur."""
 
     model_config = {"extra": "forbid"}
 
     revision: int | None = None
     flag_states: Dict[str, Any] = Field(default_factory=dict)
     reputation_states: Dict[str, float] = Field(default_factory=dict)
-    game_systems_state: PreviewGameSystemsState = Field(default_factory=PreviewGameSystemsState)
 
     @model_validator(mode="after")
     def _validate_state_map_sizes(self) -> Self:
@@ -58,8 +56,6 @@ class DialoguePreviewResponse(BaseModel):
     choices_masked: int
     masked_node_ids: List[str]
     masked_choice_refs: List[MaskedChoiceRef]
-    game_systems_state: PreviewGameSystemsState = Field(default_factory=PreviewGameSystemsState)
-    simulation_limits: List[str] = Field(default_factory=list)
     visibility_warnings: List[str] = Field(
         default_factory=list,
         description="Conditions de visibilité invalides traitées comme toujours visibles en preview.",

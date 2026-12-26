@@ -151,7 +151,7 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
 - `PUT /api/v1/documents/{document_id}` — Mise à jour avec contrôle de révision
 - `GET /api/v1/documents/{document_id}/layout` — Layout sidecar
 - `PUT /api/v1/documents/{document_id}/layout` — Persistance layout
-- `POST /api/v1/documents/{document_id}/preview` — Preview d'un document avec état simulé (`flag_states`, `reputation_states`) et, depuis **FR94**, `game_systems_state` pour caractéristiques, compétences, Effort, Réputation FR94 et titres. La réponse renvoie les agrégats de masquage, écho `game_systems_state`, et `simulation_limits` lorsque la preview locale ne peut pas reproduire les données runtime complètes (ex. agrégat communautaire Réputation).
+- `POST /api/v1/documents/{document_id}/preview` — Visibilité des répliques et des réponses pour un état simulé (`flag_states`, `reputation_states`) : agrégats de masquage et `visibility_warnings`.
 
 **FR93** — les références de flags (`visibilityConditions`, `choiceEffects`) sont vérifiées contre les `dialogueFlags` déclarés par `POST /api/v1/unity-dialogues/graph/validate` lorsque le client envoie `document` : types `dialogue_flag_undeclared` et `dialogue_flag_unused`, champs optionnels `referenced_flag_id` / `suggested_flag_id` sur les entrées d’erreur.
 
@@ -159,7 +159,7 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
 
 - `GET /api/v1/mechanics/systems/integration` — **FR94** : catalogue non bloquant des familles utilisables dans les dialogues (`Caractéristiques & Compétences`, `Gestion de l'Effort`, `Réputation`) et état de la source runtime externe (`Unity/API/fichier config`). En local, une source runtime absente renvoie `editing_blocked=false` pour permettre l'édition et la preview simulée.
 
-#### Exemple `POST /api/v1/documents/{document_id}/preview` (FR94)
+#### Exemple `POST /api/v1/documents/{document_id}/preview`
 
 **Requête :**
 
@@ -167,16 +167,7 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
 {
   "revision": 3,
   "flag_states": {},
-  "reputation_states": {},
-  "game_systems_state": {
-    "attributes": { "sociabilite": 4 },
-    "skills": { "tromperie": 3 },
-    "effort_pool": 10,
-    "reputation_values": {
-      "fr94::HEROINE_A::community::garde::Admiration::community_calculated": 35
-    },
-    "faction_titles": { "garde": "garde_capitaine" }
-  }
+  "reputation_states": { "estime::forge": 4 }
 }
 ```
 
@@ -191,10 +182,6 @@ Contrats complets : [`docs/api/api-contracts-api.md`](docs/api/api-contracts-api
   "choices_masked": 0,
   "masked_node_ids": [],
   "masked_choice_refs": [],
-  "game_systems_state": { "...": "écho de la requête" },
-  "simulation_limits": [
-    "Agrégat communautaire simulé localement : témoins, propagation et poids PNJ restent responsabilité runtime."
-  ],
   "visibility_warnings": []
 }
 ```

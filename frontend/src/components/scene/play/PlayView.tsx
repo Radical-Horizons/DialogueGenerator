@@ -34,7 +34,6 @@ import { parseAttributeSkillTest } from '../../../utils/attributeSkillTest'
 import { collectKeysFromGraphNodes } from '../../../utils/collectPreviewKeys'
 import { computeDialoguePreviewCounts } from '../../../utils/dialoguePreviewStats'
 import { classifyPlayFlag, counterBounds } from '../../../utils/playFlagKinds'
-import { collectPreviewSimulationLimits } from '../../../utils/previewSimulationLimits'
 import {
   computePlaythroughCoverage,
   listUntestedChoices,
@@ -702,10 +701,6 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript, onOpenInGraph
     () => (hasConditions ? computeDialoguePreviewCounts(nodes, replay.evalState, true) : null),
     [hasConditions, nodes, replay.evalState],
   )
-  const limits = useMemo(
-    () => collectPreviewSimulationLimits({ reputation_values: replay.gameSystemsState.reputationValues }),
-    [replay.gameSystemsState.reputationValues],
-  )
   const history = useMemo(() => {
     const clearedAt = game.historyClearedAt
     if (replay.effects.length === 0 && clearedAt === null) return null
@@ -1015,7 +1010,6 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript, onOpenInGraph
                 forcedIssue={game.forcedIssue}
                 onForcedIssue={setForcedIssue}
                 visibility={visibility}
-                limits={limits}
                 history={history}
                 onClearHistory={clearHistory}
                 coverage={coverage}
