@@ -1146,7 +1146,7 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `GET` | `/dialogues/{document_id}/metadata` | Métadonnées d'un dialogue lisible |
+| `GET` | `/dialogues/{document_id}/metadata` | Métadonnées d'un dialogue accessible ; `404` s'il n'existe pas, `422` si son fichier est illisible |
 | `POST` | `/dialogues/{document_id}/validate-schema` | Valide un document enregistré contre le schéma Unity |
 | `POST` | `/dialogues/batch-validate` | Valide un petit lot (moins de 20), dans la requête |
 | `POST` | `/dialogues/batch-validate/jobs` | Valide un lot de 20 ou plus, en tâche |

@@ -22,12 +22,13 @@ from api.middleware.active_requests import ActiveRequestsMiddleware
 from api.middleware.billable_user_context import BillableUserContextMiddleware
 from api.middleware.cost_governance import CostGovernanceMiddleware, budget_check_error_response
 from api.authz import deny_guest_by_default, require_admin_user
-from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE
+from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE, ValidationException
 from api.config.cors_resolution import resolve_production_cors_origins
 from api.middleware.rate_limiter import get_limiter, rate_limit_exception_handler
 from api.app_version import APP_VERSION
 from api.utils.timestamps import utc_now_iso
 from constants import current_environment, is_production_environment
+from services.dialogue_metadata_service import DialogueMetadataUnreadableError
 from services.repositories.cost_budget_repository import CostBudgetUnreadableError
 
 # Charger le fichier .env en dev (éviter sous pytest pour des tests déterministes)
@@ -315,6 +316,21 @@ async def api_exception_handler(request: Request, exc: APIException) -> JSONResp
 async def unreadable_budget_handler(request: Request, exc: CostBudgetUnreadableError) -> JSONResponse:
     """Budget illisible sur une route payante hors du pré-filtre : même refus que le middleware."""
     return budget_check_error_response(exc, getattr(request.state, "request_id", "unknown"))
+
+
+@app.exception_handler(DialogueMetadataUnreadableError)
+async def unreadable_scene_handler(
+    request: Request, exc: DialogueMetadataUnreadableError
+) -> JSONResponse:
+    """Scène présente au fichier abîmé : l'auteur ne doit pas la croire effacée."""
+    logger.warning("Scène illisible : %s (%s)", exc, exc.__cause__)
+    return await api_exception_handler(
+        request,
+        ValidationException(
+            message="Le fichier de cette scène est illisible.",
+            details={"document_id": str(exc)},
+        ),
+    )
 
 
 @app.exception_handler(Exception)
