@@ -418,6 +418,12 @@ class ServiceContainer:
         user = self.get_user_repository().find_by_id(user_id)
         return user["username"] if user is not None else None
 
+    def _release_dialogue_name(self, document_id: str, new_name: str, username: str | None) -> None:
+        self.get_llm_usage_service().repository.rename_dialogue(
+            document_id, new_name, except_account=username
+        )
+        self.get_export_log_service().rename_dialogue(document_id, new_name)
+
     def get_document_persistence_service(self) -> DocumentPersistenceService:
         """Retourne l'autorité injectée de persistance et d'accès dialogue."""
         with self._creation_lock:
@@ -430,6 +436,7 @@ class ServiceContainer:
                     scene_versions=SceneVersionService(
                         resolve_username=self._resolve_username
                     ),
+                    release_name=self._release_dialogue_name,
                 )
                 logger.info("DocumentPersistenceService initialisé dans le container.")
             return self._document_persistence_service

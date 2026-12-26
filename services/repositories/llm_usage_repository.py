@@ -147,6 +147,19 @@ class ILLMUsageRepository(Protocol):
         """
         ...
 
+    def rename_dialogue(self, dialogue_id: str, new_name: str, *, except_account: Optional[str]) -> int:
+        """Range sous un autre nom les appels d'un dialogue, sauf ceux d'un compte.
+
+        Args:
+            dialogue_id: Nom actuel.
+            new_name: Nom sous lequel les ranger.
+            except_account: Compte dont les appels gardent le nom actuel.
+
+        Returns:
+            Nombre d'appels renommés.
+        """
+        ...
+
     def update(self, record: LLMUsageRecord, fields: Optional[Collection[str]] = None) -> bool:
         """Met à jour un enregistrement existant (même call_id, même jour).
 
@@ -713,6 +726,17 @@ class FileLLMUsageRepository:
             for record in targets:
                 record.deleted = True
             return bool(self.update_many_written(targets))
+
+    def rename_dialogue(self, dialogue_id: str, new_name: str, *, except_account: Optional[str]) -> int:
+        """Range sous un autre nom les appels d'un dialogue, sauf ceux d'un compte."""
+        with self._lock:
+            targets = self._load_records_where(
+                lambda call: is_same_dialogue(call.dialogue_id, dialogue_id)
+                and call.billable_user_id != except_account
+            )
+            for record in targets:
+                record.dialogue_id = new_name
+            return self.update_many(targets, ("dialogue_id",))
 
     def get_cost_lines(
         self,

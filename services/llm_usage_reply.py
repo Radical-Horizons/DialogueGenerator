@@ -99,7 +99,7 @@ class UsageReplyResolver:
             return UsageReply(state="missing")
         node = scene.nodes[node_id]
         if not scene.readable:
-            return UsageReply(state="forbidden", scene_title=scene.label, node_title=_node_title(node))
+            return UsageReply(state="forbidden", scene_title=scene.title, node_title=_node_title(node))
         return UsageReply(
             state="present",
             dialogue_id=dialogue_id,

@@ -13,7 +13,7 @@ import json
 import logging
 from pathlib import Path
 import threading
-from typing import TYPE_CHECKING, Mapping
+from typing import TYPE_CHECKING, Callable, Mapping
 
 from services.atomic_io import unlink_with_retry
 from services.dialogue_access import (
@@ -104,11 +104,15 @@ class DocumentPersistenceService:
         audit_log_service: "AuditLogService | None" = None,
         dialogue_index_service: "DialogueIndexService | None" = None,
         scene_versions: SceneVersionService | None = None,
+        release_name: Callable[[str, str, str | None], None] | None = None,
     ) -> None:
         """Initialise le service avec l'index et les partages injectés.
 
-        Sans ``scene_versions``, aucune version de scène n'est gardée.
+        Sans ``scene_versions``, aucune version de scène n'est gardée. ``release_name`` range sous un
+        autre nom ce que d'autres comptes ont laissé (appels au modèle, exports) sous le nom d'une
+        scène supprimée ; reçoit ce nom, le nouveau, et le compte qui reprend le premier.
         """
+        self._release_name = release_name
         self._repository = repository
         self._shares_repository = shares_repository
         self._audit_log_service = audit_log_service
@@ -242,8 +246,10 @@ class DocumentPersistenceService:
         if scene is not None and not isinstance(scene, dict):
             raise ValueError("La fiche de scène doit être un objet")
         document = without_scene(document)
+        document_path = base_dir / f"{document_id}.json"
+        if not must_exist and client_revision == 1 and not is_guest(current_user):
+            self._release_reused_name(document_id, document_path, current_user)
         with self._lock:
-            document_path = base_dir / f"{document_id}.json"
             meta_path = base_dir / f"{document_id}.meta"
             scene_path = scene_sheet_path(base_dir, document_id)
             existed = document_path.exists()
@@ -459,6 +465,21 @@ class DocumentPersistenceService:
                 document_base_dir, document_id, snapshot[layout_path], layout, recorded
             )
             return new_revision
+
+    def _release_reused_name(
+        self, document_id: str, document_path: Path, current_user: Mapping[str, object]
+    ) -> None:
+        """Une scène naît sous un nom déjà porté : son auteur n'hérite pas des prompts de l'ancienne.
+
+        Hors du verrou des scènes : relire l'usage ne doit pas retenir un enregistrement.
+        """
+        if self._release_name is None or document_path.exists():
+            return
+        if self._repository.find_by_document_id(document_id) is not None:
+            return
+        username = str(current_user.get("username") or "") or None
+        new_name = f"{document_id} (avant le {datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S})"
+        self._release_name(document_id, new_name, username)
 
     def delete_document(
         self,

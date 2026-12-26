@@ -375,7 +375,7 @@ Download multiple export copies as ZIP. One refused document refuses the whole a
 ## Export logs (`/api/v1/exports`)
 
 ### GET `/exports/logs`
-List Unity export logs (FR54). JWT required.
+List Unity export logs (FR54). JWT required. Only scenes the caller can read ; counts follow.
 
 **Query:** `start_date`, `end_date` (default last 30 days), `status` (`success` \| `failure`).
 
@@ -1054,10 +1054,11 @@ Les mêmes appels, un par ligne.
 **Response:** `records`, `total`, `total_pages`. Chaque ligne porte `action`, `action_label`, `account_label`,
 `outcome` (`success`, `failure`, `interrupted`) et `reply` : `null` si l'appel n'a écrit aucune réplique, sinon
 `state` `present` (avec identifiants et titres), `missing` ou `forbidden` (scène non partagée : titre de la scène et de la
-réplique, sans identifiant ni extrait du texte).
+réplique s'ils en ont un, sans identifiant ni extrait du texte).
 Une option pas encore gardée mène à sa réplique, d'après le journal d'édition de la scène ; dès qu'une option plus
 récente de la même réplique est gardée, l'appel est `missing`, quels que soient la période et les filtres.
-Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`.
+Un appel coupé par l'arrêt du serveur est un `failure` avec sa raison dans `error_message`, champ réservé à l'auteur
+de l'appel et à l'administrateur (`null` pour les autres : il peut citer la réponse du modèle).
 
 ### GET `/llm-usage/export`
 Les mêmes appels en fichier CSV, du plus récent au plus ancien, sans pagination.
@@ -1149,7 +1150,7 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 | `GET` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/stream` | Flux SSE : brouillon, trace, coût engagé, résultat |
 | `POST` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/cancel` | Interrompt la génération |
 | `POST` | `/unity-dialogues/graph/scene-lots/preview` | Portées, emplacements et coût d'un lot, sans appel au modèle |
-| `POST` | `/unity-dialogues/graph/scene-lots` | Lance un lot, ou le reprend par `resume_job_id` |
+| `POST` | `/unity-dialogues/graph/scene-lots` | Lance un lot, ou le reprend par `resume_job_id` ; `409` si l'appelant en a un ouvert (`SCENE_LOT_EXISTS`) ou si celui d'un autre écrit (`SCENE_LOT_BUSY`) |
 | `GET` | `/unity-dialogues/graph/scene-lots` | Lot de l'appelant sur un dialogue |
 | `GET` | `/unity-dialogues/graph/scene-lots/{job_id}` | État du lot et résultats |
 | `POST` | `/unity-dialogues/graph/scene-lots/{job_id}/cancel` | Interrompt le lot, qui peut reprendre |
@@ -1183,7 +1184,7 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 | `POST` | `/templates/ab-test` | Lance un essai A/B (payant) |
 | `GET` | `/templates/ab-test/{test_id}` | État et résultats |
 | `PATCH` | `/templates/ab-test/{test_id}/feedback` | Avis sur une génération |
-| `POST` | `/templates/ab-test/{test_id}/rerun` | Relance un essai |
+| `POST` | `/templates/ab-test/{test_id}/rerun` | Relance un essai ; `404` si l'un des deux templates n'est plus lisible |
 | `GET` | `/author-profiles` | Profils visibles |
 | `POST` | `/author-profiles` | Crée un profil |
 | `GET` | `/author-profiles/prebuilt` | Voix fournies avec le projet |

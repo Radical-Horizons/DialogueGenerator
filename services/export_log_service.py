@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Callable, Dict, List, Literal, Optional
 
 from constants import resolve_logs_dir
 from services.atomic_io import write_text_atomic
@@ -138,11 +138,27 @@ class ExportLogService:
             entry.get("filename"),
         )
 
+    def rename_dialogue(self, dialogue_id: str, new_name: str) -> int:
+        """Range les exports d'une scène sous un autre nom ; rend le nombre d'entrées renommées."""
+        renamed = 0
+        with _WRITE_LOCK:
+            for log_file in sorted(self._logs_dir.glob("*.json")):
+                entries = _read_daily_entries(log_file)
+                targets = [e for e in entries if e.get("dialogue_id") == dialogue_id]
+                if not targets:
+                    continue
+                for entry in targets:
+                    entry["dialogue_id"] = new_name
+                write_text_atomic(log_file, json.dumps(entries, ensure_ascii=False, indent=2))
+                renamed += len(targets)
+        return renamed
+
     def list_exports(
         self,
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
         status: Optional[ExportStatus] = None,
+        is_shown: Optional[Callable[[str], bool]] = None,
     ) -> ExportLogListResult:
         """Liste les entrées export sur une plage de dates, tri récent → ancien.
 
@@ -150,6 +166,8 @@ class ExportLogService:
             start_date: Date début inclusive (défaut : 30 jours).
             end_date: Date fin inclusive (défaut : aujourd'hui).
             status: Filtre ``success`` ou ``failure`` (omit = tous).
+            is_shown: Dit si le lecteur voit les exports d'une scène ; interrogé une fois par scène
+                (omis = toutes).
 
         Returns:
             Entrées filtrées et compteurs agrégés.
@@ -171,6 +189,10 @@ class ExportLogService:
 
         if status is not None:
             collected = [e for e in collected if e.get("export_status") == status]
+
+        if is_shown is not None:
+            shown = {name for name in {str(e.get("dialogue_id")) for e in collected} if is_shown(name)}
+            collected = [e for e in collected if str(e.get("dialogue_id")) in shown]
 
         collected.sort(key=lambda e: str(e.get("timestamp", "")), reverse=True)
 

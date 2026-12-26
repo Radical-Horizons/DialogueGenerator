@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from api.services.in_memory_batch_job_manager import InMemoryBatchJobManager
+from api.services.in_memory_batch_job_manager import ACTIVE_STATUSES, InMemoryBatchJobManager
 
 # Résultats gardés une semaine : ils attendent la réouverture de la scène (le front les pose).
 SCENE_LOT_TTL_SECONDS = 7 * 24 * 3600
@@ -86,6 +86,15 @@ class SceneLotJobManager(InMemoryBatchJobManager):
         blocking = [job for job in candidates if job.get("status") in BLOCKING_STATUSES]
         pool = blocking or candidates
         return max(pool, key=lambda job: str(job.get("created_at") or ""))
+
+    def is_writing(self, dialogue_id: str) -> bool:
+        """Vrai si un lot écrit en ce moment dans ce dialogue, quel que soit son auteur."""
+        jobs = [self.get_job(job_id) for job_id in list(self._jobs)]
+        return any(
+            job.get("status") in ACTIVE_STATUSES or self.has_live_task(str(job["job_id"]))
+            for job in jobs
+            if job is not None and job.get("dialogue_id") == dialogue_id
+        )
 
     def set_progress(self, job_id: str, current: int, detail: str = "") -> None:
         """Met à jour la progression ; passe le job en ``running``."""

@@ -387,6 +387,11 @@ def _job_response(job: Mapping[str, Any], busy: bool = False) -> SceneLotJobResp
     )
 
 
+def _visible_lots_of(current_user: Mapping[str, object]) -> Optional[str]:
+    """Propriétaire dont l'appelant voit les lots ; ``None`` pour un administrateur, qui les voit tous."""
+    return None if current_user.get("role") == "admin" else job_owner_key(current_user)
+
+
 def _owned_job(
     job_manager: SceneLotJobManager,
     job_id: str,
@@ -421,11 +426,30 @@ def _refuse_if_lot_busy(
         )
 
 
-def _refuse_if_dialogue_has_lot(
+def _refuse_if_another_lot_writes(
     job_manager: SceneLotJobManager, dialogue_id: str, request_id: Optional[str]
 ) -> None:
-    """409 avec l'id du lot si le dialogue en a déjà un ouvert (à reprendre ou abandonner)."""
-    existing = job_manager.find_for_dialogue(dialogue_id)
+    """409 si le lot d'un autre auteur écrit en ce moment dans ce dialogue.
+
+    Arrêté, il n'arrête que lui : personne d'autre ne pourrait le reprendre ni l'abandonner.
+    """
+    if job_manager.is_writing(dialogue_id):
+        raise APIException(
+            status_code=409,
+            code="SCENE_LOT_BUSY",
+            message="Un autre auteur a un lot en cours sur cette scène : attendez qu'il finisse.",
+            request_id=request_id,
+        )
+
+
+def _refuse_if_dialogue_has_lot(
+    job_manager: SceneLotJobManager,
+    dialogue_id: str,
+    current_user: Mapping[str, object],
+    request_id: Optional[str],
+) -> None:
+    """409 avec l'id du lot si l'appelant en a déjà un ouvert ici (à reprendre ou abandonner)."""
+    existing = job_manager.find_for_dialogue(dialogue_id, _visible_lots_of(current_user))
     if existing is not None and existing.get("status") in BLOCKING_STATUSES:
         raise APIException(
             status_code=409,
@@ -434,6 +458,7 @@ def _refuse_if_dialogue_has_lot(
             details={"job_id": existing["job_id"], "status": existing.get("status")},
             request_id=request_id,
         )
+    _refuse_if_another_lot_writes(job_manager, dialogue_id, request_id)
 
 
 # --- exécution --------------------------------------------------------------------------
@@ -623,7 +648,7 @@ async def start_scene_lot(
     """Lance un lot (ou reprend ``resume_job_id``) : budget sur l'estimation, puis tâche en série.
 
     Refus avant tout appel : 403 (dialogue d'un autre auteur), 422 (emplacement fermé ou inconnu, parent sans requête, plafond),
-    409 (lot déjà ouvert sur le dialogue, lot abandonné ou en cours), 429 (budget).
+    409 (lot déjà ouvert par l'appelant, lot abandonné, lot en cours, le sien ou celui d'un autre), 429 (budget).
     """
     await require_generation_rights(
         persistence_service, _current_user, request_data.dialogue_id, request_id
@@ -649,6 +674,7 @@ async def start_scene_lot(
                 details={"job_id": job["job_id"], "dialogue_id": job.get("dialogue_id")},
                 request_id=request_id,
             )
+        _refuse_if_another_lot_writes(job_manager, request_data.dialogue_id, request_id)
         ok = {
             key
             for key, item in (job.get("items") or {}).items()
@@ -658,7 +684,7 @@ async def start_scene_lot(
         to_run, skipped = _match_remaining_slots(job, ok, request_data.dialogue_nodes, busy)
         done_count = len(ok)
     else:
-        _refuse_if_dialogue_has_lot(job_manager, request_data.dialogue_id, request_id)
+        _refuse_if_dialogue_has_lot(job_manager, request_data.dialogue_id, _current_user, request_id)
         keys = list(dict.fromkeys(request_data.slot_keys))
         if not keys:
             raise ValidationException(message="Aucun emplacement à écrire.", request_id=request_id)
@@ -744,6 +770,7 @@ async def start_scene_lot(
         _refuse_if_lot_busy(
             job_manager, _owned_job(job_manager, job_id, _current_user, request_id), request_id
         )
+        _refuse_if_another_lot_writes(job_manager, request_data.dialogue_id, request_id)
         job_manager.prepare_resume(job_id, [])
         for key, reason in skipped.items():
             job_manager.record_item(
@@ -760,7 +787,7 @@ async def start_scene_lot(
         logger.info("Reprise du lot %s : %d emplacement(s) restant(s)", job_id, len(to_run))
     else:
         # Revérifié après l'estimation (``to_thread``) : deux lancements simultanés.
-        _refuse_if_dialogue_has_lot(job_manager, request_data.dialogue_id, request_id)
+        _refuse_if_dialogue_has_lot(job_manager, request_data.dialogue_id, _current_user, request_id)
         job_id = job_manager.create_job(
             dialogue_id=request_data.dialogue_id,
             owner_username=owner,
@@ -800,8 +827,7 @@ async def get_scene_lot_for_dialogue(
     current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
 ) -> SceneLotListResponse:
     """Lot de l'appelant sur ce dialogue : l'ouvert, sinon le dernier (``job`` nul sinon)."""
-    owner = None if current_user.get("role") == "admin" else job_owner_key(current_user)
-    job = job_manager.find_for_dialogue(dialogue_id, owner)
+    job = job_manager.find_for_dialogue(dialogue_id, _visible_lots_of(current_user))
     return SceneLotListResponse(
         job=_job_response(job, busy=job_manager.has_live_task(str(job["job_id"]))) if job else None
     )

@@ -504,10 +504,13 @@ async def rerun_ab_test(
     prompt_context_factory: GraphPromptContextFactory = Depends(get_graph_prompt_context_factory),
     context_builder: ContextBuilder = Depends(get_context_builder),
     request_id: str = Depends(get_request_id),
+    template_service: TemplateService = Depends(get_template_service),
+    access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> ABTestCreateResponse:
     """Relance un test lié au parent (snapshots templates actuels).
 
-    Même garde que le lancement : une relance dépense autant qu'un run initial.
+    Mêmes gardes que le lancement : une relance dépense autant, et relit les deux templates tels
+    qu'ils sont aujourd'hui ; l'un a pu devenir privé depuis.
     """
     require_non_guest(current_user)
     with _ab_test_errors():
@@ -517,6 +520,8 @@ async def rerun_ab_test(
             owner_key=template_owner_key(current_user),
             is_admin=_ab_is_admin(current_user),
         )
+        for side in ("templateAId", "templateBId"):
+            _require_ab_side_readable(str(parent[side]), current_user, template_service, access_service)
         await asyncio.to_thread(
             _check_ab_budget,
             template_a_id=str(parent["templateAId"]),
