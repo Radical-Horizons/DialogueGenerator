@@ -821,8 +821,12 @@ class TestPutDocumentKeepsAuthoredChoices:
         persisted = json.loads(
             (tmp_path / f"authored-{mode}.json").read_text(encoding="utf-8")
         )
-        # Telles quelles : un targetNode « END » ajouté les ferait passer à l'export.
-        assert persisted["nodes"][0]["choices"] == document["nodes"][0]["choices"]
+        # Seuls les champs sans valeur s'en vont ; aucune cible inventée, un test se suit par ses issues.
+        blank = {"condition", "influenceDelta", "respectDelta"}
+        assert persisted["nodes"][0]["choices"] == [
+            {key: value for key, value in choice.items() if key not in blank}
+            for choice in document["nodes"][0]["choices"]
+        ]
 
     @pytest.mark.parametrize("condition", ["startState==1", "flag_rencontre"])
     def test_put_keeps_the_condition_as_typed(
@@ -929,10 +933,13 @@ class TestPutDocumentKeepsAuthoredChoices:
         assert persisted["nodes"][0]["choices"][0]["condition"] == condition
         assert [item["id"] for item in exported.json()["failed"]] == ["condition-draft"]
 
-    def test_exported_copy_still_drops_empty_tested_choices(
+    def test_exported_copy_still_drops_the_choices_nobody_wrote(
         self, client, mock_config_service, tmp_path
     ) -> None:
-        """Ce qui est nettoyé pour Unity l'est sur la copie exportée, pas sur le fichier."""
+        """Ce qui est nettoyé pour Unity l'est sur la copie exportée, pas sur le fichier.
+
+        La réponse sans texte dont une issue est écrite part : la retirer couperait cette issue.
+        """
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
         client.put(
             "/api/v1/documents/authored-export-copy",
@@ -944,10 +951,12 @@ class TestPutDocumentKeepsAuthoredChoices:
 
         assert response.status_code == 200
         exported = json.loads(response.json()["json_content"])
-        assert "choices" not in exported["nodes"][0]
+        assert [
+            (c["choiceId"], c["testSuccessNode"]) for c in exported["nodes"][0]["choices"]
+        ] == [("__idx_0", "node-suite")]
         assert (tmp_path / "authored-export-copy.json").read_bytes() == stored
 
-    def test_downloads_do_not_ship_empty_tested_choices(
+    def test_downloads_do_not_ship_the_choices_nobody_wrote(
         self, client, mock_config_service, tmp_path
     ) -> None:
         """« Télécharger » (fichier ou zip) livre une copie nettoyée, le fichier reste entier."""
@@ -973,7 +982,7 @@ class TestPutDocumentKeepsAuthoredChoices:
         with zipfile.ZipFile(io.BytesIO(bundle.content)) as archive:
             zipped = json.loads(archive.read("authored-download.json"))
         for downloaded in (single.json(), zipped):
-            assert [c["text"] for c in downloaded["nodes"][0]["choices"]] == ["Partir"]
+            assert [c["choiceId"] for c in downloaded["nodes"][0]["choices"]] == ["__idx_0", "__idx_4"]
         assert (tmp_path / "authored-download.json").read_bytes() == stored
 
 

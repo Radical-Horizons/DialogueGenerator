@@ -1,8 +1,8 @@
 """Normalisation des documents Unity avant validation/export (Epic 5 retro T1).
 
-Retire les emplacements de choix vides (``__idx_N``), les champs ``null`` rejetés
-par le schéma JSON et les chaînes legacy vides (``condition``, ``test``), ainsi que les
-champs d'éditeur (``EDITOR_ONLY_*_FIELDS``), qui ne partent pas dans le jeu.
+Retire les réponses où rien n'est écrit (``choice_is_unwritten``), les champs ``null``
+rejetés par le schéma JSON et les chaînes legacy vides (``condition``, ``test``), ainsi que
+les champs d'éditeur (``EDITOR_ONLY_*_FIELDS``), qui ne partent pas dans le jeu.
 Ajoute ``choiceId`` manquants et ``targetNode`` par défaut (``END``).
 
 Les retraits de choix et de champs d'éditeur, et la mise au format des conditions, valent
@@ -17,7 +17,7 @@ import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 from services.document_choice_id_service import ensure_document_choice_ids
-from services.graph_choice_slots import INTENDED_END_FIELD, choice_has_test
+from services.graph_choice_slots import INTENDED_END_FIELD, choice_has_test, choice_is_unwritten
 
 # Ce que l'éditeur écrit pour lui-même dans le dialogue enregistré : la seule liste des champs
 # qui ne partent pas dans le jeu. Un champ d'éditeur nouveau s'ajoute ici, et nulle part ailleurs.
@@ -35,7 +35,6 @@ EDITOR_ONLY_NODE_FIELDS = frozenset(
 )
 EDITOR_ONLY_CHOICE_FIELDS = frozenset({INTENDED_END_FIELD})
 
-_PLACEHOLDER_CHOICE_ID = re.compile(r"^__idx_\d+$")
 _NULLABLE_INT_FIELDS = ("influenceDelta", "respectDelta")
 _OPTIONAL_STRING_FIELDS = ("condition",)
 _UNITY_FLAG_TOKEN = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -112,21 +111,6 @@ def _normalize_consequences(consequences: Any) -> Any:
     return normalized
 
 
-def _is_placeholder_choice(choice: Dict[str, Any]) -> bool:
-    """True si le choix est un slot UI vide (ADR-008) : ni libellé, ni suite.
-
-    ``END`` n'est pas une suite : l'éditeur l'écrit sur toute réponse sans cible.
-    """
-    choice_id = choice.get("choiceId")
-    if not isinstance(choice_id, str) or not _PLACEHOLDER_CHOICE_ID.match(choice_id):
-        return False
-    text = choice.get("text", "")
-    if isinstance(text, str) and text.strip():
-        return False
-    target = choice.get("targetNode")
-    return not isinstance(target, str) or target.strip() in ("", "END")
-
-
 def _remove_empty_visibility_conditions(payload: Dict[str, Any]) -> None:
     """Supprime un bloc ``visibilityConditions`` vide."""
     visibility = payload.get("visibilityConditions")
@@ -184,17 +168,13 @@ def _clean_node(node: Dict[str, Any], *, keep_author_input: bool) -> Dict[str, A
         cleaned["consequences"] = _normalize_consequences(cleaned.get("consequences"))
     choices = cleaned.get("choices")
     if isinstance(choices, list):
-        filtered: List[Dict[str, Any]] = []
-        for choice in choices:
-            if not isinstance(choice, dict):
-                continue
-            if not _is_placeholder_choice(choice):
-                filtered.append(_clean_choice(choice, keep_author_input=keep_author_input))
-            elif keep_author_input:
-                # Tel quel : c'est à l'auteur de l'écrire ou de le retirer.
-                filtered.append(choice)
-        if filtered:
-            cleaned["choices"] = filtered
+        kept: List[Dict[str, Any]] = [
+            _clean_choice(choice, keep_author_input=keep_author_input)
+            for choice in choices
+            if isinstance(choice, dict) and (keep_author_input or not choice_is_unwritten(choice))
+        ]
+        if kept:
+            cleaned["choices"] = kept
         else:
             cleaned.pop("choices", None)
     return cleaned
@@ -211,9 +191,9 @@ def normalize_unity_export_document(
     Args:
         document: Document ``{ schemaVersion, nodes, … }``.
         in_place: Si True, modifie ``document`` directement.
-        keep_author_input: Si True (enregistrement), garde les choix encore sans
-            texte ni cible, même à test, que l'export retire, les champs d'éditeur, les
-            conditions telles que saisies, et n'écrit pas ``END`` sur une réponse testée.
+        keep_author_input: Si True (enregistrement, réplique reçue de l'IA), garde les
+            réponses où rien n'est encore écrit, que l'export retire, les champs d'éditeur,
+            les conditions telles que saisies, et n'écrit pas ``END`` sur une réponse testée.
 
     Returns:
         Document normalisé (copie profonde par défaut).

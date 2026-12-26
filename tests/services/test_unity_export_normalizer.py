@@ -17,6 +17,8 @@ from services.unity_export_normalizer import (
 )
 from services.unity_export_validation_service import validate_unity_export_document
 
+_TEST = "Raison+Rhétorique:8"
+
 _E2E_FIXTURE = {
     "schemaVersion": "1.1.0",
     "nodes": [
@@ -87,17 +89,37 @@ class TestUnityExportNormalizer:
         assert result.is_valid is True
         assert result.error_count == 0
 
-    def test_an_empty_choice_saved_by_the_editor_is_not_exported(self) -> None:
-        """Régression : l'éditeur écrit ``END`` sur un emplacement vide ; il partait en bouton vide."""
+    @pytest.mark.parametrize("choice_id", ["choice_node-root_1", "__idx_1"])
+    @pytest.mark.parametrize("fields", [{}, {"test": _TEST}, {"test": _TEST, "testSuccessNode": "END"}])
+    def test_a_choice_nobody_wrote_is_not_exported(self, choice_id: str, fields: dict) -> None:
+        """Régression : « + Réponse » laissée vide (id ``choice_…``, cible ``END``) partait en bouton vide."""
         document = copy.deepcopy(_E2E_FIXTURE)
-        empty = document["nodes"][0]["choices"][1]
-        empty["targetNode"] = "END"
+        empty = {"choiceId": choice_id, "text": "", "targetNode": "END", **fields}
+        document["nodes"][0]["choices"][1] = empty
 
         exported = normalize_unity_export_document(document)
         saved = normalize_unity_export_document(document, keep_author_input=True)
 
         assert [c["choiceId"] for c in exported["nodes"][0]["choices"]] == ["mobile_go_end"]
         assert saved["nodes"][0]["choices"][1] == empty
+
+    @pytest.mark.parametrize("choice_id", ["choice_node-root_1", "__idx_1"])
+    @pytest.mark.parametrize(
+        "written",
+        [
+            {"targetNode": "node-end"},
+            {"targetNode": "END", "test": _TEST, "testSuccessNode": "node-end"},
+        ],
+    )
+    def test_an_empty_choice_that_leads_somewhere_is_exported(self, choice_id: str, written: dict) -> None:
+        """Régression : l'issue écrite d'une réponse encore sans texte sortait du jeu sans rien dire."""
+        document = copy.deepcopy(_E2E_FIXTURE)
+        choice = {"choiceId": choice_id, "text": "", **written}
+        document["nodes"][0]["choices"][1] = choice
+
+        exported = normalize_unity_export_document(document)
+
+        assert exported["nodes"][0]["choices"][1] == choice
 
     def test_on_disk_e2e_mobile_fixture_when_present(self) -> None:
         path = (
@@ -359,7 +381,7 @@ def _tested_choice(**fields: object) -> dict:
                 "id": "START",
                 "line": "Bonjour",
                 "choices": [
-                    {"choiceId": "c1", "text": "Convaincre", "test": "Raison+Rhétorique:8", **fields}
+                    {"choiceId": "c1", "text": "Convaincre", "test": _TEST, **fields}
                 ],
             }
         ],

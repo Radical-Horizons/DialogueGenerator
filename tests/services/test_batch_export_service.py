@@ -171,15 +171,11 @@ class TestBatchExportKeepsAuthoredChoices:
 
     @staticmethod
     def _document() -> dict:
-        """Document avec une réponse à test encore sans texte et ses quatre issues."""
+        """Document avec une réponse à test où rien n'est encore écrit."""
         pending = {
-            "choiceId": "__idx_1",
+            "choiceId": "choice_pending",
             "text": "",
             "test": "Raison+Diplomatie:8",
-            "testCriticalFailureNode": _VALID_NODE_ID,
-            "testFailureNode": _VALID_NODE_ID,
-            "testSuccessNode": _VALID_NODE_ID,
-            "testCriticalSuccessNode": _VALID_NODE_ID,
         }
         node = _VALID_DOCUMENT["nodes"][0]
         return {

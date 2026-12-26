@@ -65,10 +65,12 @@ Voulu, figé tel quel :
 - **Choix testé et ciblé** : les 4 issues routent le choix, sa `targetNode` n'est qu'un
   champ requis par le schéma (`END`). La copie livrée garde la cible d'un fichier source
   jamais réédité : elle part du document tel quel.
-- **Choix vides `__idx_N` retirés même testés** : sans texte ni cible, ils feraient des
-  boutons vides dans Unity ; la Santé signale le nœud (« contenu vide »). `END`, que l'éditeur
-  pose à l'enregistrement sur une réponse sans suite, ne compte pas comme une cible.
+- **Réponses où rien n'est écrit retirées, même testées** : sans texte ni suite, elles feraient des
+  boutons vides dans Unity, quel que soit leur `choiceId` (`__idx_N` d'autrefois, `choice_…` de
+  l'éditeur). `END`, que l'éditeur pose sur une réponse sans suite, n'en est pas une.
   L'enregistrement garde ces réponses dans le fichier : seule la copie livrée les perd.
+- **Réponse sans texte mais reliée, livrée telle quelle** : la retirer couperait la réplique ou
+  l'issue de test écrite derrière, sans rien dire. Le Script la montre en « ▲ RÉPONSE VIDE ».
 - **Champs d'éditeur retirés** (`status`, `contextGddHash`, `lastGenerationInstructions`,
   `intendedEnd`… listes `EDITOR_ONLY_*_FIELDS` de `unity_export_normalizer.py`) : le document
   enregistré les garde, le jeu ne les voit jamais. Le schéma n'en exige aucun.

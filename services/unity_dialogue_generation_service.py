@@ -615,8 +615,10 @@ Instructions pour la suite:
         # Le validateur accepte "END" comme référence valide même sans nœud explicite.
         # Cela évite d'afficher un nœud "END" éditable dans l'interface, car ce n'est pas un vrai nœud.
         logger.info("Enrichissement terminé: nœud avec ID")
+        # Cette réplique va à l'auteur, pas au jeu : une réponse rendue sans texte lui revient à écrire.
         normalized = normalize_unity_export_document(
             {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [node_dict]},
+            keep_author_input=True,
         )
         return normalized["nodes"]
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Annotated, Optional
 
@@ -142,7 +143,8 @@ def _assert_export_document_valid(
     Returns:
         Avertissements non bloquants pour la réponse API.
     """
-    validation = validate_unity_export_document(document)
+    # Sur une copie : la validation retire ce qui ne part pas dans le jeu, l'arbre s'enregistre entier.
+    validation = validate_unity_export_document(deepcopy(document))
     if not validation.is_valid:
         raise ValidationException(
             message="Document généré invalide (schéma Unity)",
