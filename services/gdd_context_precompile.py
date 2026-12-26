@@ -328,7 +328,7 @@ def _compile_single_variant(
 
     from services.context_organizer import ContextOrganizer
 
-    organizer = ContextOrganizer(relation_index=construction._relation_index)
+    organizer = ContextOrganizer(relation_index=construction.relation_index)
     context_item = construction._build_context_item(
         element_data=element_data,
         element_type=element_type,
@@ -403,9 +403,7 @@ def compile_and_save_variant(
             f"(catégories supportées : {sorted(STEM_TO_CATEGORY_KEY)})"
         )
     nom = str(record.get("Nom") or "").strip() or "unknown"
-    construction = context_builder._context_construction_service
-    if construction is None:
-        raise RuntimeError("ContextConstructionService non initialisé")
+    construction = context_builder.construction_service
     effective_field_configs = None if fields_profile_id == _STANDARD_FIELDS_PROFILE else field_configs
     variant = _compile_single_variant(
         construction,
@@ -501,15 +499,14 @@ def precompile_entity(
 def _iter_category_records(
     gdd_data: "GDDData",
     stem: str,
-    cfg: Dict[str, Any],
+    attr: str,
     loader: Optional["GDDLoader"] = None,
 ) -> List[Dict[str, Any]]:
     """Liste les records d'une catégorie (mémoire ou repli shards disque)."""
-    attr = cfg["attr"]
     records: Any = getattr(gdd_data, attr, None) or []
     if isinstance(records, list) and records:
         return [r for r in records if isinstance(r, dict)]
-    if loader is not None and cfg.get("type") is list:
+    if loader is not None:
         shard_dir = loader._resolve_category_shard_directory(stem)
         if shard_dir is not None and shard_dir.is_dir():
             return loader.load_shard_json_records(shard_dir)
@@ -546,12 +543,10 @@ def precompile_all_entities(
 
     loader = getattr(context_builder, "_gdd_loader", None)
     entity_count = 0
-    for stem, cfg in GDDLoader.CATEGORIES_CONFIG.items():
+    for stem, attr in GDDLoader.CATEGORIES_CONFIG.items():
         if category_filter and stem != category_filter:
             continue
-        if cfg.get("type") is not list:
-            continue
-        records = _iter_category_records(gdd_data, stem, cfg, loader)
+        records = _iter_category_records(gdd_data, stem, attr, loader)
         for record in records:
             nom = str(record.get("Nom") or "").strip()
             if not nom:

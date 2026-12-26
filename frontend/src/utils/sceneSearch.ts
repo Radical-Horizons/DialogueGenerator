@@ -50,16 +50,6 @@ export function sentElements(elements: ElementsByType<SelectedElement>): Element
   return sent
 }
 
-/**
- * Sélection sans la recherche : ce qu'un nœud garde de son contexte. La recherche vit dans la fiche
- * de scène, jamais dans le document.
- */
-export function withoutGddSearch(selections: Record<string, unknown>): Record<string, unknown> {
-  const rest = { ...selections }
-  delete rest.gdd_search
-  return rest
-}
-
 /** La fiche était-elle dans la fiche de scène au lancement ? */
 export function isImposed(element: Pick<SentSelectedElement, 'justification'>): boolean {
   return element.justification.reason === 'hint_explicit'

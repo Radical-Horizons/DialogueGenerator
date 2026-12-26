@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 
 vi.mock('../api/graph', () => ({}))
 
@@ -29,7 +30,7 @@ describe('graphStore - coût en clones d\'une minute de frappe (story 18.4)', ()
     now = 1_000_000
     vi.spyOn(Date, 'now').mockImplementation(() => now)
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [structuredClone(N1)],
       edges: [],
       undoStack: [],

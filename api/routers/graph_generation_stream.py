@@ -5,10 +5,10 @@
     2. ``GET /generate-node/jobs/{id}/stream`` : flux SSE du journal du job, quelle que soit la demande.
     3. ``POST /generate-node/jobs/{id}/cancel`` : interruption, brouillon et coût engagé rendus.
 
-Événements, chacun avec ``cost_engaged_usd`` et ``received_tokens`` : ``draft`` (instantané complet du nœud en
-cours), ``trace`` (delta du résumé de raisonnement), puis un terminal : ``complete``
-(``result`` a la forme de la réponse de ``POST /generate-node``), ``cancelled`` ou ``error``. Le job tourne
-dans sa propre tâche : fermer le flux ne l'arrête pas, ``Last-Event-ID`` reprend la suite.
+Événements, chacun avec ``cost_engaged_usd`` et ``received_tokens`` : ``sent`` (prompt parti, son coût est
+engagé), ``draft`` (instantané complet du nœud en cours), ``trace`` (delta du résumé de raisonnement), puis un
+terminal : ``complete`` (``result`` a la forme de la réponse de ``POST /generate-node``), ``cancelled`` ou
+``error``. Le job tourne dans sa propre tâche : fermer le flux ne l'arrête pas, ``Last-Event-ID`` reprend la suite.
 
 Seules les demandes à un appel LLM passent ici : « tous les choix » et un choix testé
 sans issue choisie restent sur ``generate-node``.
@@ -47,7 +47,7 @@ from api.routers.graph_generation import (
     generation_action,
 )
 from api.routers.graph_router_helpers import require_generation_rights
-from api.schemas.dialogue import GenerateUnityDialogueRequest
+from services.opening_request import GenerateUnityDialogueRequest
 from api.schemas.generation_jobs import GenerationJobResponse
 from api.schemas.graph import (
     EstimateCostRequest,
@@ -71,7 +71,7 @@ from api.utils.sse_stream import (
     job_ownership_disabled,
     parse_last_event_id,
 )
-from constants import Defaults
+from constants import ModelNames
 from core.context.context_builder import ContextBuilder
 from core.llm.llm_client import ILLMClient
 from core.llm.usage_recording import INTERRUPTED_MESSAGE
@@ -238,7 +238,7 @@ async def run_graph_generation_job(
         services: Services de la génération.
     """
     manager = get_job_manager()
-    model_id = request_data.llm_model_identifier or Defaults.MODEL_ID
+    model_id = request_data.llm_model_identifier or ModelNames.STANDARD
     usage_endpoint = (
         OPENING_ENDPOINT
         if isinstance(request_data, GenerateUnityDialogueRequest)
@@ -369,6 +369,7 @@ async def create_generate_node_job(
             )
         ],
         request_data.llm_model_identifier,
+        config_service=services.config_service,
         token_service=services.token_service,
         prompt_context_factory=services.prompt_context_factory,
         context_builder=services.context_builder,
@@ -518,7 +519,7 @@ async def cancel_generate_node_job(
     job = manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="GenerateNodeJob",
+            resource_type="Génération",
             resource_id=job_id,
             request_id=request_id,
         )

@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { theme } from '../../theme'
 import {
   GRAPH_TOOLBAR_DROPDOWN_MAX_HEIGHT,
@@ -27,7 +27,7 @@ interface GraphActionsDropdownProps {
   fixedMenu?: boolean
 }
 
-export const GraphActionsDropdown = memo(function GraphActionsDropdown({
+export function GraphActionsDropdown({
   enabled,
   actionsDropdownRef,
   actionsDropdownBtnRef,
@@ -116,5 +116,4 @@ export const GraphActionsDropdown = memo(function GraphActionsDropdown({
       )}
     </div>
   )
-})
-
+}

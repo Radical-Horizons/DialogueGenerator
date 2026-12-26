@@ -10,12 +10,8 @@ from api.dependencies import (
     require_non_guest,
 )
 from api.routers.auth import get_current_user
-from api.schemas.author_profile import (
-    AuthorProfile,
-    AuthorProfileCreate,
-    AuthorProfileUpdate,
-    PrebuiltAuthorProfile,
-)
+from api.schemas.author_profile import AuthorProfileCreate, AuthorProfileUpdate
+from models.author_profile import AuthorProfile, PrebuiltAuthorProfile
 from api.utils.owned_item_errors import owned_item_errors
 from services.author_profile_service import AuthorProfileService
 from services.job_ownership import template_owner_key

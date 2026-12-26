@@ -8,15 +8,18 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-from api.schemas.dialogue import (
+from models.context_optimization import (
     ContextOptimizationRules,
-    ContextSelection,
     OptimizeContextChange,
     OptimizeContextEffectReport,
     OptimizeContextResponse,
 )
+from models.context_selection import ContextSelection
 from constants import Defaults
-from services.context_token_budget import compute_context_selection_token_metrics
+from services.context_token_budget import (
+    ContextSelectionTokenMetrics,
+    compute_context_selection_token_metrics,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -68,27 +71,6 @@ def _move_full_to_excerpt(work: ContextSelection, entity_type: str, name: str) -
     if name not in excerpt_list:
         excerpt_list.append(name)
     setattr(work, excerpt_key, excerpt_list)
-
-
-def _measure(
-    context_builder: Any,
-    *,
-    selection: ContextSelection,
-    user_instructions: str,
-    field_configs: Optional[Dict[str, List[str]]],
-    organization_mode: str,
-    measurement_max_tokens: int,
-) -> int:
-    m = compute_context_selection_token_metrics(
-        context_builder,
-        full_selection=selection,
-        user_instructions=user_instructions,
-        field_configs=field_configs,
-        organization_mode=organization_mode,
-        measurement_max_tokens=measurement_max_tokens,
-        include_breakdown=False,
-    )
-    return int(m.selection_tokens)
 
 
 def _tokens_by_entity_type(metrics_breakdown: List[Any]) -> Dict[str, int]:
@@ -161,23 +143,19 @@ def optimize_context_selection(
     order = _reduction_order(rules.strategy)
     pinned = _pin_set(rules)
 
-    tokens_before = _measure(
-        context_builder,
-        selection=work,
-        user_instructions=user_instructions,
-        field_configs=field_configs,
-        organization_mode=organization_mode,
-        measurement_max_tokens=measurement_max_tokens,
-    )
-    before_metrics_for_report = compute_context_selection_token_metrics(
-        context_builder,
-        full_selection=work,
-        user_instructions=user_instructions,
-        field_configs=field_configs,
-        organization_mode=organization_mode,
-        measurement_max_tokens=measurement_max_tokens,
-    )
+    def measured() -> ContextSelectionTokenMetrics:
+        """Mesure la sélection telle qu'elle est réduite à cet instant."""
+        return compute_context_selection_token_metrics(
+            context_builder,
+            full_selection=work,
+            user_instructions=user_instructions,
+            field_configs=field_configs,
+            organization_mode=organization_mode,
+            measurement_max_tokens=measurement_max_tokens,
+        )
 
+    before = after = measured()
+    tokens_before = before.selection_tokens
     if tokens_before <= budget_tokens:
         return OptimizeContextResponse(
             proposed_context_selections=work,
@@ -192,65 +170,32 @@ def optimize_context_selection(
             effect_report=_build_effect_report(
                 changes=[],
                 rules=rules,
-                before_breakdown=before_metrics_for_report.breakdown,
-                after_breakdown=before_metrics_for_report.breakdown,
+                before_breakdown=before.breakdown,
+                after_breakdown=before.breakdown,
             ),
         )
 
     changes: List[OptimizeContextChange] = []
-    max_steps = 512
-    step = 0
-
-    while step < max_steps:
-        current = _measure(
-            context_builder,
-            selection=work,
-            user_instructions=user_instructions,
-            field_configs=field_configs,
-            organization_mode=organization_mode,
-            measurement_max_tokens=measurement_max_tokens,
-        )
-        if current <= budget_tokens:
-            break
-        moved = False
-        for entity_type, name in _iter_candidate_moves(work, order, pinned):
-            _move_full_to_excerpt(work, entity_type, name)
-            changes.append(
-                OptimizeContextChange(
-                    entity_type=entity_type,
-                    entity_name=name,
-                    from_mode="full",
-                    to_mode="excerpt",
-                )
-            )
-            moved = True
-            break
-        if not moved:
+    while after.selection_tokens > budget_tokens:
+        move = next(iter(_iter_candidate_moves(work, order, pinned)), None)
+        if move is None:
             logger.warning(
                 "Optimisation contexte : budget %s non atteignable sans retirer des entités "
                 "épinglées ou déjà en extrait (tokens=%s).",
                 budget_tokens,
-                current,
+                after.selection_tokens,
             )
             break
-        step += 1
+        entity_type, name = move
+        _move_full_to_excerpt(work, entity_type, name)
+        changes.append(
+            OptimizeContextChange(
+                entity_type=entity_type, entity_name=name, from_mode="full", to_mode="excerpt"
+            )
+        )
+        after = measured()
 
-    tokens_after = _measure(
-        context_builder,
-        selection=work,
-        user_instructions=user_instructions,
-        field_configs=field_configs,
-        organization_mode=organization_mode,
-        measurement_max_tokens=measurement_max_tokens,
-    )
-    after_metrics_for_report = compute_context_selection_token_metrics(
-        context_builder,
-        full_selection=work,
-        user_instructions=user_instructions,
-        field_configs=field_configs,
-        organization_mode=organization_mode,
-        measurement_max_tokens=measurement_max_tokens,
-    )
+    tokens_after = after.selection_tokens
     tokens_saved = max(0, tokens_before - tokens_after)
     proxy = compute_pre_generation_fidelity_proxy_percent(tokens_before, tokens_after)
 
@@ -282,7 +227,7 @@ def optimize_context_selection(
         effect_report=_build_effect_report(
             changes=changes,
             rules=rules,
-            before_breakdown=before_metrics_for_report.breakdown,
-            after_breakdown=after_metrics_for_report.breakdown,
+            before_breakdown=before.breakdown,
+            after_breakdown=after.breakdown,
         ),
     )

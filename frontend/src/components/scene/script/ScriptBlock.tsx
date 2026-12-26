@@ -16,14 +16,8 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { DialogueLineField } from '../DialogueLineField'
 import { GeneratedTintContext } from '../../shared/generatedTint'
-import {
-  ACTIVE_STATUSES,
-  generatedCostLabel,
-  useGeneratedProvenance,
-  useReplyOptions,
-  useWriteSlotStore,
-  variantKey,
-} from '../../../store/writeSlotStore'
+import { useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
+import { ACTIVE_STATUSES, generatedCostLabel, variantKey } from '../../../store/writeSlot/model'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import { CompareLink, FoldedOptions, OptionsActions, OptionsLegend, OptionsNav } from '../slot/OptionsBar'
 import { OptionsCompareDialog } from '../slot/OptionsCompareDialog'

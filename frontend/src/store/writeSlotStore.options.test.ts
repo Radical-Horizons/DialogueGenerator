@@ -7,15 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useDetachWarningStore } from './detachWarningStore'
 import { useGraphStore } from './graphStore'
+import { useWriteSlotStore } from './writeSlotStore'
 import {
   generatedKey,
-  TARGET_CHANGED_MESSAGE,
-  MAX_REPLY_OPTIONS,
   openingSlotKey,
-  useWriteSlotStore,
+  TARGET_CHANGED_MESSAGE,
   variantKey,
+  writeSlotKey,
   type WriteSlotTarget,
-} from './writeSlotStore'
+} from './writeSlot/model'
+import { MAX_REPLY_OPTIONS } from '../utils/editJournalModel'
 import { cancelGenerateNodeJob, createGenerateNodeJob, createOpeningJob } from '../api/graphGenerationJobs'
 import { postOptionKept } from '../api/llmUsage'
 import { getBudget } from '../api/costs'
@@ -24,7 +25,7 @@ import { useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { useLLMStore } from './llmStore'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
-import { writeSlotKey } from './writeSlotStore'
+import { FakeEventSource } from '../testFixtures/generationJobs'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -64,27 +65,6 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-
-class FakeEventSource {
-  static readonly CONNECTING = 0
-  static readonly OPEN = 1
-  static readonly CLOSED = 2
-  static instances: FakeEventSource[] = []
-  readyState = 1
-  onopen: (() => void) | null = null
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeEventSource.instances.push(this)
-  }
-  addEventListener() {}
-  close() {
-    this.readyState = 2
-  }
-  emit(data: Record<string, unknown>) {
-    this.onmessage?.({ data: JSON.stringify(data) })
-  }
-}
 
 const SCENE = 'forge'
 const DOC = {
@@ -438,6 +418,39 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     await complete('Je ne répare rien.', 'call-r')
     await vi.waitFor(() => expect(reply().options).toHaveLength(2))
     expect(lineOf('gen-1')).toBe('Je ne répare rien.')
+  })
+
+  it('« GDD modifié » : le contexte noté suit l’option affichée, dans la carte et dans le document', async () => {
+    const noted = (n: number) => ({
+      context_gdd_content_fingerprint: `v2:${n}`,
+      context_gdd_selections: { characters_full: [`Fiche ${n}`] },
+    })
+    const notes = () => {
+      const saved = (useGraphStore.getState().document as { nodes: Record<string, unknown>[] }).nodes.find((n) => n.id === 'gen-1')
+      return [node('gen-1')?.data, saved].map((data) => [
+        data?.contextGddContentFingerprint,
+        (data?.gddContextSelectionsSnapshot as { characters_full?: string[] } | undefined)?.characters_full?.[0],
+      ])
+    }
+    const variant = async (line: string, extra: object) => {
+      await act(async () => {
+        await useWriteSlotStore.getState().variant('gen-1')
+      })
+      await act(async () => {
+        source().emit({ type: 'complete', result: { ...result(line), ...extra }, cost_usd: 0.02, call_id: line })
+      })
+    }
+    await firstReply()
+    expect(notes()).toEqual([[undefined, undefined], [undefined, undefined]])
+
+    await variant('Deux.', noted(2))
+    await variant('Trois.', noted(3))
+    expect(notes()).toEqual([['v2:3', 'Fiche 3'], ['v2:3', 'Fiche 3']])
+
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
+    expect(notes()).toEqual([['v2:2', 'Fiche 2'], ['v2:2', 'Fiche 2']])
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 0))
+    expect(notes()).toEqual([[undefined, undefined], [undefined, undefined]])
   })
 
   it('Garder pendant une variante : le job est annulé, la variante retirée', async () => {
@@ -990,6 +1003,28 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
     expect(useGraphStore.getState().nodes.filter((n) => n.type === 'dialogueNode')).toEqual([])
   })
 
+  it('« GDD modifié » : START note le contexte de sa génération', async () => {
+    await act(async () => {
+      await useWriteSlotStore.getState().generateOpening('Grish')
+    })
+    await act(async () => {
+      source().emit({
+        type: 'complete',
+        result: {
+          ...opened('Entrez.'),
+          context_gdd_content_fingerprint: 'v2:1',
+          context_gdd_selections: { characters_full: ['Grish'] },
+        },
+        cost_usd: 0.01,
+        call_id: 'call-1',
+      })
+    })
+    expect(node('START')?.data).toMatchObject({
+      contextGddContentFingerprint: 'v2:1',
+      gddContextSelectionsSnapshot: { characters_full: ['Grish'] },
+    })
+  })
+
   it('429 : plafond atteint, Générer la première réplique refusée ensuite', async () => {
     vi.mocked(createOpeningJob).mockRejectedValue(
       Object.assign(new Error('quota'), { response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'Budget atteint' } } } }),
@@ -1139,6 +1174,7 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
       await useWriteSlotStore.getState().keepWritten(OPENING_KEY)
     })
     expect(node('START')?.data).toMatchObject({ line: 'Qui va là ?', title: 'La porte' })
+    expect(useReceivedTextsStore.getState().texts).toEqual([])
   })
 
   it('Variante d’une ouverture : demande sans parent, deux options, START mis à jour', async () => {

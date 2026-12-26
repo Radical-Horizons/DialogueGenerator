@@ -31,7 +31,7 @@ from api.dependencies import (
     get_llm_usage_service,
     get_token_estimation_service,
 )
-from api.exceptions import INTERNAL_ERROR_MESSAGE
+from core.errors import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.routers.auth import get_current_user
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager

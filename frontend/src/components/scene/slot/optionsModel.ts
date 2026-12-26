@@ -4,15 +4,15 @@
  */
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
+import { useWriteSlotGeneration } from '../../../store/writeSlotStore'
 import {
   ACTIVE_STATUSES,
-  MAX_REPLY_OPTIONS,
-  useWriteSlotGeneration,
   variantKey,
   type ReplyContent,
   type ReplyOptions,
   type WriteSlotGeneration,
-} from '../../../store/writeSlotStore'
+} from '../../../store/writeSlot/model'
+import { MAX_REPLY_OPTIONS } from '../../../utils/editJournalModel'
 import { computeOptionDiagnostics, type OptionDiagnostics } from '../../../utils/generationOptionDiagnostics'
 import { speakerKey } from '../../../utils/sceneDramatis'
 import { sceneFicheNames, type SceneSheet } from '../../../utils/sceneSheet'

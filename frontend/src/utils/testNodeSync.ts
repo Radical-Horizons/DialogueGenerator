@@ -68,14 +68,15 @@ export function parseTestNodeId(
     return null
   }
 
-  const withoutPrefix = testNodeId.replace('test-node-', '')
-  const parts = withoutPrefix.split('-choice-')
-  if (parts.length !== 2) {
+  // Sur le dernier « -choice- » : l'id de la réplique peut en contenir un.
+  const parentAndIndex = testNodeId.slice('test-node-'.length)
+  const cut = parentAndIndex.lastIndexOf('-choice-')
+  if (cut <= 0) {
     return null
   }
 
-  const dialogueNodeId = parts[0]
-  const choiceIndex = parseInt(parts[1], 10)
+  const dialogueNodeId = parentAndIndex.slice(0, cut)
+  const choiceIndex = parseInt(parentAndIndex.slice(cut + '-choice-'.length), 10)
 
   if (isNaN(choiceIndex) || choiceIndex < 0) {
     return null

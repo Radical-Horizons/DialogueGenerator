@@ -24,7 +24,7 @@ from api.dependencies import (
     get_token_estimation_service,
     require_non_guest,
 )
-from api.exceptions import APIException, InternalServerException, ValidationException
+from api.exceptions import InternalServerException, ValidationException
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
@@ -43,6 +43,7 @@ from api.utils.document_paths import resolve_document_base
 from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
 from constants import PlayableCharacters
 from core.context.context_builder import ContextBuilder
+from core.errors import AuthorFacingError
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.graph_prompt_context import GraphPromptContextFactory
@@ -61,7 +62,7 @@ from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
-from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
+from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
 from services.unity_document_format import empty_document
 from services.unity_export_validation_service import validate_unity_export_document
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
@@ -116,12 +117,12 @@ def _estimate_tree_cost_usd(
         system_prompt_override=request_data.system_prompt_override,
         game_rules=request_data.game_rules,
     )
-    prompt_tokens, completion_tokens_per_node = token_service.estimate_tokens(
-        representative_prompt,
+    prompt_tokens, written_tokens = token_service.estimate_tokens(representative_prompt, model_id)
+    completion_tokens_per_node = expected_completion_tokens(
+        written_tokens,
         model_id,
-    )
-    completion_tokens_per_node = capped_completion_tokens(
-        completion_tokens_per_node, request_data.max_completion_tokens
+        reasoning_effort=request_data.reasoning_effort,
+        max_completion_tokens=request_data.max_completion_tokens,
     )
     total_calls = estimate_tree_llm_calls(request_data.max_depth, request_data.max_choices)
     return pricing_service.calculate_cost(
@@ -398,7 +399,7 @@ async def expand_tree(
             validation_warnings=validation_warnings,
         )
 
-    except (APIException, HTTPException):
+    except (AuthorFacingError, HTTPException):
         raise
     except Exception as exc:
         logger.exception("Erreur expand-tree (request_id: %s)", request_id)

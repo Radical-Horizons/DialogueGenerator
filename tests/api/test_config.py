@@ -42,7 +42,7 @@ def mock_context_builder():
     from core.context.context_builder import ContextBuilder
     mock_builder = MagicMock(spec=ContextBuilder)
     mock_builder.characters = [{"Nom": "Test Character"}]
-    mock_builder._count_tokens = MagicMock(return_value=100)
+    mock_builder.count_tokens = MagicMock(return_value=100)
     mock_builder.count_tokens = MagicMock(return_value=100)
     return mock_builder
 
@@ -152,7 +152,7 @@ class TestContextFields:
             ]
         })
         mock_context_builder.serialize_context_to_text = MagicMock(return_value="Test Character\nTest content for preview")
-        mock_context_builder._count_tokens = MagicMock(return_value=10)
+        mock_context_builder.count_tokens = MagicMock(return_value=10)
         mock_context_builder.count_tokens = MagicMock(return_value=10)
         
         request_data = {
@@ -199,8 +199,9 @@ class TestTemplates:
         
         assert response.status_code == 200
         data = response.json()
-        assert data["scene_instructions_dir"].endswith("scene_instructions")
-        assert data["author_profiles_dir"].endswith("author_profiles")
+        assert set(data) == {"system_prompt_path", "config_dir"}
+        assert Path(data["system_prompt_path"]).is_file()
+        assert Path(data["config_dir"]).is_dir()
 
 
 class TestDefaultSystemPrompt:

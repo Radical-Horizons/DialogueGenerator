@@ -11,7 +11,7 @@ from api.dependencies import (
     get_item_access_service,
     get_template_service,
 )
-from api.exceptions import INTERNAL_ERROR_MESSAGE
+from core.errors import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.routers.auth import get_current_user
 from services.owned_item_access import ItemAccessForbiddenError

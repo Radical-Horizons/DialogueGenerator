@@ -104,21 +104,25 @@ def _check_fingerprint(client: TestClient, selections: Dict[str, Any]) -> str:
     return response.json()["fingerprint"]
 
 
-def _generate(client: TestClient) -> str:
+def _generate(client: TestClient, selections: Dict[str, Any] = SELECTIONS) -> str:
     """Génère un nœud et renvoie l'empreinte stockée sur celui-ci."""
+    return _generated(client, selections)["context_gdd_content_fingerprint"]
+
+
+def _generated(client: TestClient, selections: Dict[str, Any]) -> Dict[str, Any]:
+    """Réponse de generate-node pour cette sélection."""
     response = client.post(
         "/api/v1/unity-dialogues/graph/generate-node",
         json={
             "parent_node_id": "parent-1",
             "parent_node_content": {"id": "parent-1", "speaker": "PNJ", "line": "Parent"},
             "user_instructions": "Suite",
-            "context_selections": SELECTIONS,
+            "context_selections": selections,
         },
     )
     assert response.status_code == 200
-    fingerprint = response.json()["context_gdd_content_fingerprint"]
-    assert fingerprint
-    return fingerprint
+    assert response.json()["context_gdd_content_fingerprint"]
+    return response.json()
 
 
 def test_fresh_node_is_not_stale(client: TestClient) -> None:
@@ -146,3 +150,22 @@ def test_node_stays_fresh_when_unselected_sheet_changes(
     clear_gdd_content_fingerprint_cache()
 
     assert stored == _check_fingerprint(client, SELECTIONS)
+
+
+def test_searched_fiche_counts_in_the_check(
+    client: TestClient, fake_builder: FakeGddBuilder
+) -> None:
+    """Le contrôle reprend ce que la réponse demande de garder : fiche de la recherche comprise."""
+    search = {"selected_elements": {"characters": {"Dorn": {
+        "id": "characters:Dorn", "mode": "excerpt", "section_filters": None,
+        "justification": {"reason": "deduction", "proof": None},
+    }}}}
+    generated = _generated(client, {**SELECTIONS, "gdd_search": search})
+    noted = generated["context_gdd_selections"]
+    assert "gdd_search" not in noted
+    assert generated["context_gdd_content_fingerprint"] == _check_fingerprint(client, noted)
+
+    fake_builder.sheets[("characters", "Dorn")]["sections"] = ["Fiche réécrite"]
+    clear_gdd_content_fingerprint_cache()
+
+    assert generated["context_gdd_content_fingerprint"] != _check_fingerprint(client, noted)

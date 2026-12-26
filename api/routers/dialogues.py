@@ -49,12 +49,8 @@ from api.dependencies import (
     get_llm_usage_service,
 )
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
-from api.exceptions import (
-    InternalServerException,
-    NotFoundException,
-    ValidationException,
-    public_error_message,
-)
+from api.exceptions import InternalServerException, NotFoundException, ValidationException
+from core.errors import AuthorFacingError, public_error_message
 from services.dialogue_generation_service import DialogueGenerationService
 from services.configuration_service import ConfigurationService
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
@@ -106,7 +102,7 @@ from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import (
     DEFAULT_COMPLETION_TOKENS_PER_NODE,
-    capped_completion_tokens,
+    expected_completion_tokens,
 )
 from constants import Defaults
 from services.context_token_budget import compute_context_selection_token_metrics
@@ -156,11 +152,11 @@ def _unity_export_errors(request_id: str, subject: str) -> Iterator[None]:
     """
     try:
         yield
-    except HTTPException:
+    except (AuthorFacingError, HTTPException):
         raise
     except FileNotFoundError as exc:
         raise NotFoundException(
-            resource_type="Document dialogue", resource_id=subject, request_id=request_id
+            resource_type="Scène", resource_id=subject, request_id=request_id
         ) from exc
     except UnityExportRefusedError as exc:
         raise ValidationException(
@@ -231,7 +227,7 @@ def get_dialogue_metadata(
         ValueError,
     ) as exc:
         raise NotFoundException(
-            resource_type="Dialogue",
+            resource_type="Scène",
             resource_id=document_id,
             request_id=request_id,
         ) from exc
@@ -425,8 +421,7 @@ async def preview_prompt(
 
     try:
         return await asyncio.to_thread(_run)
-    except ValidationException:
-        # Re-raise les ValidationException telles quelles
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur lors de la prévisualisation du prompt (request_id: {request_id}): {type(e).__name__}: {str(e)}")
@@ -520,8 +515,11 @@ async def estimate_tokens(
             except Exception as e:
                 logger.warning(f"Erreur lors de la conversion du structured_prompt en dict: {e}")
 
-        completion_tokens = capped_completion_tokens(
-            DEFAULT_COMPLETION_TOKENS_PER_NODE, request_data.max_completion_tokens
+        completion_tokens = expected_completion_tokens(
+            DEFAULT_COMPLETION_TOKENS_PER_NODE,
+            request_data.llm_model_identifier,
+            reasoning_effort=request_data.reasoning_effort,
+            max_completion_tokens=request_data.max_completion_tokens,
         )
         cost_usd = pricing_service.calculate_cost(
             request_data.llm_model_identifier,
@@ -545,8 +543,7 @@ async def estimate_tokens(
 
     try:
         return await asyncio.to_thread(_run)
-    except ValidationException:
-        # Re-raise les ValidationException telles quelles
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur lors de l'estimation de tokens (request_id: {request_id}): {type(e).__name__}: {str(e)}")
@@ -764,7 +761,7 @@ async def start_batch_validate_job(
         resume_job_id=request_data.resume_job_id,
         item_ids=document_ids,
         current_user=current_user,
-        resource_type="BatchValidateJob",
+        resource_type="Validation par lot",
         request_id=request_id,
     )
     done: dict[str, BatchValidationItemResponse] = {}
@@ -847,14 +844,14 @@ async def get_batch_validate_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchValidateJob",
+            resource_type="Validation par lot",
             resource_id=job_id,
             request_id=request_id,
         )
     owner = job_owner_key(current_user)
     if job.get("owner_username") != owner and current_user.get("role") != "admin":
         raise NotFoundException(
-            resource_type="BatchValidateJob",
+            resource_type="Validation par lot",
             resource_id=job_id,
             request_id=request_id,
         )
@@ -904,14 +901,14 @@ async def cancel_batch_validate_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchValidateJob",
+            resource_type="Validation par lot",
             resource_id=job_id,
             request_id=request_id,
         )
     owner = job_owner_key(current_user)
     if job.get("owner_username") != owner and current_user.get("role") != "admin":
         raise NotFoundException(
-            resource_type="BatchValidateJob",
+            resource_type="Validation par lot",
             resource_id=job_id,
             request_id=request_id,
         )

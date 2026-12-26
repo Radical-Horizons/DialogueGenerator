@@ -25,7 +25,8 @@ from api.dependencies import (
     get_token_estimation_service,
     require_non_guest,
 )
-from api.exceptions import APIException, public_error_message
+from api.exceptions import APIException
+from core.errors import public_error_message
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
 from models.preset import PresetValidationResult
@@ -33,13 +34,15 @@ from api.schemas.template import (
     ABTestCreateRequest,
     ABTestCreateResponse,
     ABTestFeedbackRequest,
-    PrebuiltTemplate,
-    Template,
     TemplateCreate,
     TemplateCreateResponse,
-    TemplateSuggestionItem,
     TemplateSuggestionRequest,
     TemplateUpdate,
+)
+from models.template import (
+    PrebuiltTemplate,
+    Template,
+    TemplateSuggestionItem,
     TemplateVersionSummary,
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
@@ -71,6 +74,7 @@ from services.owned_item_access import (
 from services.template_suggestion_service import TemplateSuggestionService
 from services.token_estimation_service import (
     DEFAULT_COMPLETION_TOKENS_PER_NODE,
+    expected_completion_tokens,
     TokenEstimationService,
 )
 
@@ -300,10 +304,11 @@ def _check_ab_budget(
     Chaque réplique d'un arbre porte les fiches de son template : le prompt compté est le leur.
     """
     judge_calls = 2 * generations_per_template
+    judge_model = LLMQualityJudgeService.resolve_default_model_id(config_service)
     estimated_cost = pricing_service.calculate_cost(
-        LLMQualityJudgeService.resolve_default_model_id(config_service),
+        judge_model,
         AB_TEST_JUDGE_PROMPT_TOKENS * judge_calls,
-        DEFAULT_COMPLETION_TOKENS_PER_NODE * judge_calls,
+        expected_completion_tokens(DEFAULT_COMPLETION_TOKENS_PER_NODE, judge_model) * judge_calls,
     )
     generation_calls = 0
     for template_id in (template_a_id, template_b_id):
@@ -319,7 +324,8 @@ def _check_ab_budget(
             model_id=ModelNames.ECONOMY,
             max_choices=max_choices,
         )
-        prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt, ModelNames.ECONOMY)
+        prompt_tokens, written_tokens = token_service.estimate_tokens(prompt, ModelNames.ECONOMY)
+        completion_tokens = expected_completion_tokens(written_tokens, ModelNames.ECONOMY)
         estimated_cost += pricing_service.calculate_cost(
             ModelNames.ECONOMY, prompt_tokens * calls, completion_tokens * calls
         )

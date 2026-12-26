@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from constants import Defaults
 from services.context_token_budget import compute_context_selection_token_metrics
 
@@ -56,7 +56,7 @@ def sample_character_with_data():
     
     # Compter les tokens bruts
     raw_json = json.dumps(char_data, ensure_ascii=False)
-    raw_tokens = cb._count_tokens(raw_json)
+    raw_tokens = cb.count_tokens(raw_json)
     
     return {
         "name": character_name,

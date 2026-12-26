@@ -20,7 +20,7 @@ from api.dependencies import (
     get_template_service,
     get_token_estimation_service,
 )
-from api.exceptions import INTERNAL_ERROR_MESSAGE
+from core.errors import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.routers.auth import get_current_user
 from models.dialogue_quality import (
@@ -28,6 +28,7 @@ from models.dialogue_quality import (
     EvaluateDialogueQualityResponse,
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
+from constants import ModelNames
 from core.llm.llm_client import ILLMClient
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 from services.dialogue_tree_expansion_service import (
@@ -43,6 +44,7 @@ from services.preset_service import PresetService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
 from services.template_ab_testing_service import AB_TEST_USAGE_ENDPOINT, TemplateABTestingService
 from services.template_service import TemplateService
+from services.token_estimation_service import expected_completion_tokens
 
 
 def _sample_create_payload(**overrides: Any) -> Dict[str, Any]:
@@ -347,7 +349,8 @@ def test_ab_test_budget_compte_les_fiches_de_chaque_template(ab_client: TestClie
         assert "char-alpha" in selection["characters_full"] and "loc-alpha" in selection["locations_full"]
     # Un niveau à 3 réponses = 4 appels par arbre, deux arbres par template.
     generations = [call.args[1:] for call in pricing.calculate_cost.call_args_list if call.args[1] == 40_000 * 8]
-    assert generations == [(320_000, 2_800)] * 2
+    completion_tokens = expected_completion_tokens(350, ModelNames.ECONOMY)
+    assert generations == [(320_000, 8 * completion_tokens)] * 2
 
 
 def test_ab_test_guest_is_refused(ab_client: TestClient) -> None:

@@ -76,7 +76,7 @@ def render_persisted_export(
 
     Raises:
         FileNotFoundError: Dialogue absent.
-        ValidationException: Chemin Unity non configuré.
+        AuthorFacingError: Chemin Unity non configuré.
         ValueError: Identifiant invalide, ou fichier qui n'est pas un dialogue.
     """
     doc_id = safe_document_id(document_id)

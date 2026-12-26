@@ -6,24 +6,20 @@ import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from services.element_repository import ElementCategory
 from services.gdd_category_entity_lookup import _find_shard_dir
 from services.gdd_loader import GDDLoader
 from services.gdd_name_resolver import GddNameResolver
-from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
 from services.gdd_notion_manifest import load_manifest, save_manifest
 from services.gdd_notion_sync_dates import record_synced
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
 from services.gdd_notion_sync_errors import SYNC_RECOVERABLE_ERRORS
 from services.gdd_notion_sync_log import log_sync_event
-from services.gdd_notion_sync_mapper import (
-    extract_page_title,
-    is_record_empty_for_sync,
-    merge_records_by_nom,
-)
+from services.gdd_notion_sync_mapper import extract_page_title, is_record_empty_for_sync
 from services.gdd_notion_sync_reader import (
+    FetchedRecord,
     fetch_pages,
     fetch_record,
     find_notion_query_row,
@@ -35,12 +31,12 @@ from services.gdd_notion_sync_utils import (
     category_stem_to_list_category_key,
     redact_notion_token_from_text,
 )
-from services.gdd_notion_sync_workspace import GddSyncWorkspace, append_entity_history
-from services.gdd_shard_filenames import (
-    build_gdd_shard_filename,
-    notion_page_id_from_shard_stem,
-    write_gdd_shard_atomic,
+from services.gdd_notion_sync_workspace import (
+    GddSyncWorkspace,
+    append_entity_history,
+    write_category_records,
 )
+from services.gdd_shard_filenames import build_gdd_shard_filename, notion_page_id_from_shard_stem
 from services.notion_api_client import NotionAPIClient
 
 logger = logging.getLogger(__name__)
@@ -68,6 +64,10 @@ class EntityPageResolution:
     notion_page_id: Optional[str]
     matched_from: Optional[str]
     gdd_relative_path: Optional[str] = None
+
+
+class EntityNotWrittenError(Exception):
+    """La fiche lue n'a pas pu être écrite sur le disque."""
 
 
 def category_stem_from_file(category_file: str) -> str:
@@ -250,6 +250,58 @@ def resolve_entity_page(
     )
 
 
+def _database_source(settings: Mapping[str, Any], cat_file: str) -> Optional[Dict[str, Any]]:
+    """Source ``database`` réglée pour ce ``category_file``, ou ``None``."""
+    for source in settings.get("sources") or []:
+        if (
+            isinstance(source, dict)
+            and str(source.get("category_file", "")).strip() == cat_file
+            and str(source.get("kind", "")).strip().lower() == "database"
+        ):
+            return source
+    return None
+
+
+def _write_entity(
+    workspace: GddSyncWorkspace,
+    cat_file: str,
+    page_id: str,
+    fetched: FetchedRecord,
+    *,
+    request_id: Optional[str],
+) -> Tuple[str, List[str]]:
+    """Écrit une fiche dans le GDD servi, puis met à jour ce qui en dépend.
+
+    Returns:
+        Chemin de la fiche relatif au GDD, et avertissements pour l'opérateur.
+
+    Raises:
+        EntityNotWrittenError: La fiche n'a pas pu être écrite ; rien d'autre n'a bougé.
+    """
+    manifest = load_manifest(workspace.manifest_path)
+    changed_outside_sync = workspace.category_changed_outside_sync(cat_file, manifest)
+    records = [(page_id, fetched.record)]
+    try:
+        [relative_path] = write_category_records(workspace.gdd_root, cat_file, records)
+    except SYNC_RECOVERABLE_ERRORS as exc:
+        raise EntityNotWrittenError(str(exc)) from exc
+
+    edited = fetched.page.get("last_edited_time")
+    if edited:
+        manifest.set_edited(page_id, str(edited))
+    if not changed_outside_sync:
+        # Sinon l'empreinte dirait à jour les autres fiches de la base, qui ne le sont pas.
+        workspace.record_category_digests([cat_file], manifest)
+    save_manifest(workspace.manifest_path, manifest)
+    record_synced(workspace.gdd_root, cat_file, [page_id])
+    append_entity_history(cat_file, records)
+    warnings = workspace.refresh_gdd_context()
+    if fetched.image_url:
+        for warning in workspace.copy_record_images([(page_id, fetched.image_url)]):
+            log_sync_event(f"Sync entité {cat_file}: {warning}", request_id=request_id)
+    return relative_path, warnings
+
+
 async def sync_entity(
     name: str,
     category_file: str,
@@ -277,91 +329,57 @@ async def sync_entity(
     query = (name or "").strip()
     cat_file = (category_file or "").strip()
 
-    def failed(
-        message: str,
-        *,
-        resolved_name: Optional[str] = None,
-        notion_page_id: Optional[str] = None,
-        gdd_relative_path: Optional[str] = None,
-        last_edited_time: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """Réponse d'échec, avec ce qui était déjà connu de la fiche."""
+    def answer(message: str, *, success: bool = False, **known: Any) -> Dict[str, Any]:
+        """Réponse, avec ce qui est déjà connu de la fiche."""
         return {
-            "success": False,
-            "message": message,
+            "success": success,
+            "message": redact_notion_token_from_text(message),
             "query_name": query,
-            "resolved_name": resolved_name,
-            "notion_page_id": notion_page_id,
-            "gdd_relative_path": gdd_relative_path,
-            "last_edited_time": last_edited_time,
+            "resolved_name": None,
+            "notion_page_id": None,
+            "gdd_relative_path": None,
+            "last_edited_time": None,
+            **known,
         }
 
     if not query:
-        return failed("Le paramètre name est requis.")
+        return answer("Le paramètre name est requis.")
     if not cat_file:
-        return failed("Le paramètre category_file est requis.")
-
+        return answer("Le paramètre category_file est requis.")
     token = config_store.read_token()
     if not token:
-        return failed(
-            "Token Notion absent : configurez notion_token.secret ou NOTION_API_KEY."
-        )
-
-    settings = config_store.load_settings()
-    sources = settings.get("sources") or []
-    source: Optional[Dict[str, Any]] = None
-    for src in sources:
-        if not isinstance(src, dict):
-            continue
-        if str(src.get("category_file", "")).strip() != cat_file:
-            continue
-        if str(src.get("kind", "")).strip().lower() != "database":
-            continue
-        source = src
-        break
+        return answer("Token Notion absent : configurez notion_token.secret ou NOTION_API_KEY.")
+    source = _database_source(config_store.load_settings(), cat_file)
     if source is None:
-        return failed(f"Aucune source Notion database pour category_file={cat_file!r}.")
+        return answer(f"Aucune source Notion database pour category_file={cat_file!r}.")
 
-    resolution = resolve_entity_page(
-        workspace.gdd_root,
-        cat_file,
-        query,
-    )
     client = client_factory(token)
     retry_policy = SyncBackoffPolicy()
     notion_id = str(source.get("notion_id", "")).strip()
-    ds_ids = data_source_ids_from_settings_source(source)
+    data_source_ids = data_source_ids_from_settings_source(source)
     pages: Sequence[Mapping[str, Any]] = []
-
+    resolution = resolve_entity_page(workspace.gdd_root, cat_file, query)
     if not resolution.notion_page_id:
+
+        async def _load_pages() -> Sequence[Mapping[str, Any]]:
+            return await fetch_pages(client, "database", notion_id, data_source_ids)
+
         try:
-
-            async def _load_pages() -> Sequence[Mapping[str, Any]]:
-                return await fetch_pages(client, "database", notion_id, ds_ids)
-
-            pages = await read_notion_with_retries(
-                _load_pages, retry_policy=retry_policy
-            )
+            pages = await read_notion_with_retries(_load_pages, retry_policy=retry_policy)
         except SYNC_RECOVERABLE_ERRORS as exc:
-            msg = redact_notion_token_from_text(str(exc))
-            return failed(
-                f"Impossible de lister Notion pour {cat_file}: {msg}",
+            return answer(
+                f"Impossible de lister Notion pour {cat_file}: {exc}",
                 resolved_name=resolution.resolved_name,
             )
         resolution = resolve_entity_page(
-            workspace.gdd_root,
-            cat_file,
-            query,
-            notion_pages=list(pages),
+            workspace.gdd_root, cat_file, query, notion_pages=list(pages)
         )
-
-    if not resolution.notion_page_id:
-        return failed(
-            f"Aucune fiche trouvée pour {query!r} dans {cat_file}.",
-            resolved_name=resolution.resolved_name,
-        )
-
     page_id = resolution.notion_page_id
+    known: Dict[str, Any] = {"resolved_name": resolution.resolved_name}
+    if not page_id:
+        return answer(f"Aucune fiche trouvée pour {query!r} dans {cat_file}.", **known)
+
+    known.update(notion_page_id=page_id, gdd_relative_path=resolution.gdd_relative_path)
     try:
         fetched = await fetch_record(
             client,
@@ -371,90 +389,21 @@ async def sync_entity(
             retry_policy=retry_policy,
         )
     except SYNC_RECOVERABLE_ERRORS as exc:
-        msg = redact_notion_token_from_text(str(exc))
-        return failed(
-            f"Échec lecture Notion pour {page_id}: {msg}",
-            resolved_name=resolution.resolved_name,
-            notion_page_id=page_id,
-            gdd_relative_path=resolution.gdd_relative_path,
-        )
+        return answer(f"Échec lecture Notion pour {page_id}: {exc}", **known)
 
-    rec_out = fetched.record
-    last_edited_time = fetched.page.get("last_edited_time")
-    if is_record_empty_for_sync(rec_out):
-        return failed(
-            "Fiche Notion vide (corps et colonnes absents).",
-            resolved_name=str(rec_out.get("Nom") or resolution.resolved_name),
-            notion_page_id=page_id,
-            gdd_relative_path=resolution.gdd_relative_path,
-            last_edited_time=last_edited_time,
-        )
-
-    shard_list_key = category_stem_to_list_category_key(Path(cat_file).stem)
-    use_shards = shard_list_key is not None
-    out_root = workspace.gdd_root
-    gdd_rel = resolution.gdd_relative_path
-    pid_str = str(page_id or "").strip()
-    manifest = await asyncio.to_thread(load_manifest, workspace.manifest_path)
-    changed_outside_sync = await asyncio.to_thread(
-        workspace.category_changed_outside_sync, cat_file, manifest
+    canonical = str(fetched.record.get("Nom") or resolution.resolved_name)
+    known.update(
+        resolved_name=canonical, last_edited_time=fetched.page.get("last_edited_time")
     )
+    if is_record_empty_for_sync(fetched.record):
+        return answer("Fiche Notion vide (corps et colonnes absents).", **known)
     try:
-        if use_shards and shard_list_key is not None:
-            shard_dir = out_root / shard_list_key
-            shard_dir.mkdir(parents=True, exist_ok=True)
-            shard_path = write_gdd_shard_atomic(shard_dir, rec_out, pid_str)
-            gdd_rel = f"{shard_list_key}/{shard_path.name}"
-        else:
-            out_path = out_root / cat_file
-            existing_raw = read_json_file(out_path, default=[])
-            existing = existing_raw if isinstance(existing_raw, list) else []
-            merged = merge_records_by_nom(existing, [rec_out])
-            write_json_atomic(out_path, merged)
-            gdd_rel = cat_file
-    except SYNC_RECOVERABLE_ERRORS as exc:
-        msg = redact_notion_token_from_text(str(exc))
-        return failed(
-            f"Échec écriture disque: {msg}",
-            resolved_name=str(rec_out.get("Nom") or resolution.resolved_name),
-            notion_page_id=page_id,
-            gdd_relative_path=gdd_rel,
-            last_edited_time=last_edited_time,
+        known["gdd_relative_path"], warnings = await asyncio.to_thread(
+            _write_entity, workspace, cat_file, page_id, fetched, request_id=request_id
         )
-
-    def _finalize() -> Dict[str, Any]:
-        """Manifeste + historique + rechargement GDD, déportés (bloquant via ContextBuilder.load_gdd_files)."""
-        edited = str(last_edited_time or "")
-        if edited:
-            manifest.set_edited(page_id, edited)
-        if not changed_outside_sync:
-            workspace.record_category_digests([cat_file], manifest)
-        save_manifest(workspace.manifest_path, manifest)
-        record_synced(workspace.gdd_root, cat_file, [page_id])
-
-        append_entity_history(
-            cat_file,
-            shard_list_key,
-            use_shards,
-            [(pid_str, rec_out)],
-        )
-        warnings = workspace.refresh_gdd_context()
-        canonical = str(rec_out.get("Nom") or resolution.resolved_name or query)
-        if fetched.image_url and pid_str:
-            for warning in workspace.copy_record_images([(pid_str, fetched.image_url)]):
-                log_sync_event(f"Sync entité {cat_file}: {warning}", request_id=request_id)
-        log_sync_event(
-            f"Sync entité {cat_file}: {canonical} ({page_id})",
-            request_id=request_id,
-        )
-        return {
-            "success": True,
-            "message": " ".join([f"{canonical} synchronisé depuis Notion.", *warnings]),
-            "query_name": query,
-            "resolved_name": canonical,
-            "notion_page_id": page_id,
-            "gdd_relative_path": gdd_rel,
-            "last_edited_time": last_edited_time,
-        }
-
-    return await asyncio.to_thread(_finalize)
+    except EntityNotWrittenError as exc:
+        return answer(f"Échec écriture disque: {exc}", **known)
+    log_sync_event(f"Sync entité {cat_file}: {canonical} ({page_id})", request_id=request_id)
+    return answer(
+        " ".join([f"{canonical} synchronisé depuis Notion.", *warnings]), success=True, **known
+    )

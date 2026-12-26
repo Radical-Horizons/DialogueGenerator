@@ -124,8 +124,7 @@ class TestPromptEngineInjection:
         assert "--- GUIDES NARRATIFS ---" in result[1]
         mock_guides_service.load_guides.assert_called_once()
         mock_guides_service.format_for_prompt.assert_called_once_with(
-            {"dialogue_guide": "Guide de dialogue", "narrative_guide": "Guide narratif"},
-            include_rules=True
+            {"dialogue_guide": "Guide de dialogue", "narrative_guide": "Guide narratif"}
         )
     
     def test_inject_narrative_guides_disabled(self, prompt_engine):

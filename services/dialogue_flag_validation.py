@@ -5,7 +5,7 @@ Logique pure, testable sans FastAPI ni I/O fichier.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, MutableMapping, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Sequence, Tuple
 
 
 def infer_semantic_type(csv_type: str, enum_values: List[str]) -> str:
@@ -43,7 +43,8 @@ def normalize_dialogue_flag_bindings(
 
     Args:
         dialogue_flags_raw: Liste de dicts ou liste vide attendue à la racine document.
-        definitions_by_id: Index ``flag_id -> définition catalogue enrichie``.
+        definitions_by_id: Index ``flag_id -> définition catalogue enrichie`` (``FlagCatalogService``,
+            qui donne toujours ses bornes à un compteur et ses valeurs à un enum).
 
     Returns:
         Liste normalisée ``[{flagId, type, initialValue}, ...]``.
@@ -55,106 +56,84 @@ def normalize_dialogue_flag_bindings(
         return []
     if not isinstance(dialogue_flags_raw, list):
         raise ValueError("dialogueFlags doit être une liste ou être omis.")
-    seen: set[str] = set()
-    normalized: List[Dict[str, Any]] = []
+    normalized: Dict[str, Dict[str, Any]] = {}
 
     for i, raw in enumerate(dialogue_flags_raw):
-        if not isinstance(raw, MutableMapping):
+        if not isinstance(raw, dict):
             raise ValueError(f"dialogueFlags[{i}] doit être un objet.")
-        flag_id = str(raw.get("flagId") or raw.get("flag_id") or "").strip()
+        flag_id = str(raw.get("flagId") or "").strip()
         if not flag_id:
             raise ValueError(f"dialogueFlags[{i}]: flagId requis.")
-        if flag_id in seen:
+        if flag_id in normalized:
             raise ValueError(f"Flag dupliqué dans dialogueFlags: {flag_id}")
-        seen.add(flag_id)
-
-        declared = raw.get("type")
-        declared_str = (
-            str(declared).strip().lower() if declared is not None else ""
-        )
-        initial = raw.get("initialValue") if "initialValue" in raw else raw.get("initial_value")
-
-        catalog = definitions_by_id.get(flag_id)
-        if catalog is None:
+        definition = definitions_by_id.get(flag_id)
+        if definition is None:
             raise ValueError(f"Flag inconnu dans le catalogue: {flag_id}")
+        semantic = _binding_type(flag_id, raw.get("type"), definition)
+        normalized[flag_id] = {
+            "flagId": flag_id,
+            "type": semantic,
+            "initialValue": _INITIAL_VALUE_READERS[semantic](flag_id, raw.get("initialValue"), definition),
+        }
 
-        semantic = str(catalog.get("semanticType") or "").strip().lower()
-        if semantic == "unsupported":
-            raise ValueError(
-                f"Le flag {flag_id} n'est pas utilisable comme liaison dialogue "
-                "(type catalogue non supporté pour FR89)."
-            )
+    return list(normalized.values())
 
-        csv_type = str(catalog.get("type") or "bool").strip().lower()
-        if declared_str and declared_str != semantic:
-            raise ValueError(
-                f"Type incohérent pour {flag_id}: document « {declared_str} », "
-                f"catalogue « {semantic} »."
-            )
 
-        if semantic == "bool":
-            if not isinstance(initial, bool):
-                raise ValueError(f"Valeur initiale bool attendue pour {flag_id}.")
-            normalized.append(
-                {"flagId": flag_id, "type": "bool", "initialValue": initial}
-            )
-            continue
+def _binding_type(flag_id: str, declared: Any, definition: Mapping[str, Any]) -> str:
+    """Type de la liaison, celui du catalogue ; le document peut le taire, pas le contredire."""
+    semantic = str(definition["semanticType"])
+    if semantic == "unsupported":
+        raise ValueError(
+            f"Le flag {flag_id} n'est pas utilisable comme liaison dialogue "
+            "(type catalogue non supporté pour FR89)."
+        )
+    declared_type = str(declared or "").strip().lower()
+    if declared_type and declared_type != semantic:
+        raise ValueError(
+            f"Type incohérent pour {flag_id}: document « {declared_type} », "
+            f"catalogue « {semantic} »."
+        )
+    return semantic
 
-        if semantic == "compteur":
-            lo = catalog.get("minValue")
-            hi = catalog.get("maxValue")
-            if lo is None or hi is None:
-                lo, hi = default_counter_bounds(csv_type)
-            if isinstance(initial, bool) or initial is None:
-                raise ValueError(f"Valeur initiale numérique attendue pour {flag_id}.")
-            try:
-                if csv_type == "float":
-                    val = float(initial)
-                    lo_f, hi_f = float(lo), float(hi)
-                    if val < lo_f or val > hi_f:
-                        raise ValueError(
-                            f"Valeur initiale hors bornes pour {flag_id} "
-                            f"([{lo_f}, {hi_f}])."
-                        )
-                    normalized.append(
-                        {"flagId": flag_id, "type": "compteur", "initialValue": val}
-                    )
-                else:
-                    val = int(initial)
-                    lo_i, hi_i = int(lo), int(hi)
-                    if val < lo_i or val > hi_i:
-                        raise ValueError(
-                            f"Valeur initiale hors bornes pour {flag_id} "
-                            f"([{lo_i}, {hi_i}])."
-                        )
-                    normalized.append(
-                        {"flagId": flag_id, "type": "compteur", "initialValue": val}
-                    )
-            except (TypeError, ValueError) as exc:
-                if isinstance(exc, ValueError) and "hors bornes" in str(exc):
-                    raise
-                raise ValueError(f"Valeur initiale numérique invalide pour {flag_id}.") from exc
-            continue
 
-        if semantic == "enum":
-            allowed = catalog.get("enumValues") or []
-            if not isinstance(allowed, list) or not allowed:
-                raise ValueError(f"Catalogue incomplet pour enum {flag_id}.")
-            allowed_str = [str(x) for x in allowed]
-            sval = str(initial) if initial is not None else ""
-            if sval not in allowed_str:
-                raise ValueError(
-                    f"Valeur enum initiale invalide pour {flag_id}: « {sval} » "
-                    f"(autorisé: {allowed_str})."
-                )
-            normalized.append(
-                {"flagId": flag_id, "type": "enum", "initialValue": sval}
-            )
-            continue
+def _initial_bool(flag_id: str, initial: Any, _definition: Mapping[str, Any]) -> bool:
+    """Valeur initiale d'un flag vrai ou faux."""
+    if not isinstance(initial, bool):
+        raise ValueError(f"Valeur initiale bool attendue pour {flag_id}.")
+    return initial
 
-        raise ValueError(f"Type sémantique non géré pour {flag_id}: {semantic}")
 
-    return normalized
+def _initial_counter(flag_id: str, initial: Any, definition: Mapping[str, Any]) -> int | float:
+    """Valeur initiale d'un compteur, dans le type et les bornes du catalogue."""
+    if isinstance(initial, bool) or initial is None:
+        raise ValueError(f"Valeur initiale numérique attendue pour {flag_id}.")
+    number = float if str(definition["type"]).strip().lower() == "float" else int
+    try:
+        value = number(initial)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Valeur initiale numérique invalide pour {flag_id}.") from exc
+    low, high = number(definition["minValue"]), number(definition["maxValue"])
+    if value < low or value > high:
+        raise ValueError(f"Valeur initiale hors bornes pour {flag_id} ([{low}, {high}]).")
+    return value
+
+
+def _initial_enum(flag_id: str, initial: Any, definition: Mapping[str, Any]) -> str:
+    """Valeur initiale d'un enum, parmi celles du catalogue."""
+    value = "" if initial is None else str(initial)
+    allowed = [str(option) for option in definition["enumValues"]]
+    if value not in allowed:
+        raise ValueError(
+            f"Valeur enum initiale invalide pour {flag_id}: « {value} » (autorisé: {allowed})."
+        )
+    return value
+
+
+_INITIAL_VALUE_READERS: Dict[str, Callable[[str, Any, Mapping[str, Any]], Any]] = {
+    "bool": _initial_bool,
+    "compteur": _initial_counter,
+    "enum": _initial_enum,
+}
 
 
 def threshold_warnings_for_bindings(

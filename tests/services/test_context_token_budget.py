@@ -4,9 +4,16 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextOptimizationRules, ContextSelection
+from models.context_optimization import ContextOptimizationRules
+from models.context_selection import ContextSelection
 from constants import Defaults
-from models.prompt_structure import PromptMetadata, PromptStructure
+from models.prompt_structure import (
+    ContextCategory,
+    ContextItem,
+    PromptMetadata,
+    PromptSection,
+    PromptStructure,
+)
 from services import context_token_budget
 from services.context_token_budget import (
     clear_context_metrics_cache,
@@ -26,13 +33,40 @@ def _clear_metrics_cache() -> None:
     clear_context_metrics_cache()
 
 
+def _built_context(*, selected_elements: dict, element_modes: dict, **_kwargs: object) -> PromptStructure:
+    """Contexte de 42 tokens, partagés entre les fiches demandées, comme le rend ``ContextBuilder``."""
+    categories = [
+        ContextCategory(
+            type=category,
+            title=category.upper(),
+            items=[
+                ContextItem(
+                    id=name,
+                    name=name,
+                    tokenCount=10,
+                    metadata={"mode": element_modes[category][name]},
+                )
+                for name in selected_elements[category]
+            ],
+        )
+        for category in ("characters", "locations")
+        if selected_elements.get(category)
+    ]
+    sections = [PromptSection(type="context", title="", content="", categories=categories)]
+    return PromptStructure(
+        sections=sections if categories else [],
+        metadata=PromptMetadata(
+            totalTokens=42, generatedAt="2026-01-01T00:00:00", organizationMode="narrative"
+        ),
+    )
+
+
 @pytest.fixture
 def mock_builder() -> MagicMock:
     b = MagicMock()
     b.gdd_revision = 1
-    b.build_context_json.return_value = {"mock": True}
+    b.build_context_json.side_effect = _built_context
     b.serialize_context_to_text.return_value = "context-text"
-    b._count_tokens.return_value = 42
     return b
 
 
@@ -83,9 +117,11 @@ def test_compute_selection_empty(mock_builder: MagicMock) -> None:
     assert metrics.breakdown == []
 
 
-def test_compute_selection_tokens_can_skip_breakdown(mock_builder: MagicMock) -> None:
-    """Mesure rapide → un seul build, sans lignes de breakdown."""
-    sel = ContextSelection(characters_full=["Alice"], locations_full=["Forest"])
+def test_one_build_gives_the_total_and_every_line(mock_builder: MagicMock) -> None:
+    """Plusieurs types et modes → un seul build, une ligne par type et mode."""
+    sel = ContextSelection(
+        characters_full=["Alice", "Bob"], characters_excerpt=["Carl"], locations_full=["Forest"]
+    )
 
     metrics = compute_context_selection_token_metrics(
         mock_builder,
@@ -94,12 +130,14 @@ def test_compute_selection_tokens_can_skip_breakdown(mock_builder: MagicMock) ->
         field_configs=None,
         organization_mode="narrative",
         measurement_max_tokens=Defaults.MAX_CONTEXT_TOKENS,
-        include_breakdown=False,
     )
 
     assert metrics.selection_tokens == 42
-    assert metrics.context_tokens == 42
-    assert metrics.breakdown == []
+    assert [(row.entity_type, row.mode, row.token_count) for row in metrics.breakdown] == [
+        ("characters", "full", 20),
+        ("characters", "excerpt", 10),
+        ("locations", "full", 10),
+    ]
     assert mock_builder.build_context_json.call_count == 1
 
 
@@ -184,35 +222,6 @@ def test_metrics_reuses_prebuilt_structure(mock_builder: MagicMock) -> None:
     )
     assert metrics.selection_tokens == 50
     assert mock_builder.build_context_json.call_count == 0
-
-
-def test_prebuilt_with_total_tokens_skips_second_reconcile(mock_builder: MagicMock) -> None:
-    """Structure déjà réconciliée → pas de second reconcile."""
-    from unittest.mock import patch
-
-    sel = ContextSelection(characters_full=["Alice"])
-    prebuilt = PromptStructure(
-        sections=[],
-        metadata=PromptMetadata(
-            totalTokens=99,
-            generatedAt="2026-01-01T00:00:00",
-            organizationMode="narrative",
-        ),
-    )
-    with patch(
-        "services.context_token_budget.reconcile_prompt_structure_token_counts"
-    ) as mock_reconcile:
-        metrics = compute_context_selection_token_metrics(
-            mock_builder,
-            full_selection=sel,
-            user_instructions=" ",
-            field_configs=None,
-            organization_mode="narrative",
-            measurement_max_tokens=Defaults.MAX_CONTEXT_TOKENS,
-            prebuilt_structure=prebuilt,
-        )
-    mock_reconcile.assert_not_called()
-    assert metrics.selection_tokens == 99
 
 
 @pytest.mark.parametrize("kept", [

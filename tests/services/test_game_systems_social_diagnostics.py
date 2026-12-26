@@ -55,3 +55,55 @@ def test_document_social_system_validation_reports_runtime_palier_and_reputation
         "reputation_palier_runtime_only",
         "social_system_confusion",
     ]
+
+
+def test_each_misused_axis_is_located_in_reading_order() -> None:
+    """Réplique, puis conditions et effets de chaque réponse ; un bloc illisible n'arrête rien."""
+
+    def asks(axis: str) -> dict[str, object]:
+        return {
+            "combinator": "AND",
+            "items": [
+                {"kind": "flag_bool", "flagId": "F", "equals": True},
+                {
+                    "kind": "reputation",
+                    "axisId": axis,
+                    "factionId": "garde",
+                    "operator": ">=",
+                    "threshold": 1,
+                },
+            ],
+        }
+
+    findings = validate_document_social_systems(
+        {
+            "nodes": [
+                {"visibilityConditions": {"combinator": "AND"}},
+                {
+                    "id": "N",
+                    "visibilityConditions": asks("Influence"),
+                    "choices": [
+                        {"visibilityConditions": asks("Crainte")},
+                        {
+                            "visibilityConditions": asks("Respect"),
+                            "choiceEffects": [
+                                {"kind": "inconnu"},
+                                {
+                                    "kind": "reputation_delta",
+                                    "axisId": "Influence",
+                                    "factionId": "garde",
+                                    "delta": 1,
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ]
+        }
+    )
+
+    assert [finding["path"] for finding in findings] == [
+        "nodes[1](N).visibilityConditions.items[1].axisId",
+        "nodes[1](N).choices[1].visibilityConditions.items[1].axisId",
+        "nodes[1](N).choices[1].choiceEffects[1].axisId",
+    ]

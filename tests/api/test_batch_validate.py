@@ -184,25 +184,6 @@ def test_cancel_job(
     assert cancel.json()["cancelled"] is True or cancel.json()["status"] == "cancelled"
 
 
-def test_service_lore_absent_is_warning(tmp_path: Path) -> None:
-    """Sans contexte lore : warning lore_not_applicable, pas d'échec lore seul."""
-    dialogue_dir = tmp_path / "Dialogues"
-    dialogue_dir.mkdir()
-    doc = {"schemaVersion": "1.1.0", "nodes": [{"id": "START", "line": "Bonjour", "speaker": "A"}]}
-    (dialogue_dir / "scene.json").write_text(json.dumps(doc), encoding="utf-8")
-    config = MagicMock()
-    config.get_unity_dialogues_path.return_value = dialogue_dir
-    service = BatchValidationService(config_service=config)
-    item = service.validate_one("scene", access_allowed=True)
-    lore_warnings = [
-        i for i in item.issues if i.type == "lore_not_applicable"
-    ]
-    assert lore_warnings
-    assert lore_warnings[0].severity == "warning"
-    # Pas d'erreur lore seule
-    assert not any(i.source == "lore" and i.severity == "error" for i in item.issues)
-
-
 def test_validate_batch_cancel_marks_remaining(tmp_path: Path) -> None:
     """should_cancel laisse un rapport partiel avec cancelled."""
     dialogue_dir = tmp_path / "Dialogues"
@@ -243,38 +224,6 @@ def test_service_denied(tmp_path: Path) -> None:
     service = BatchValidationService(config_service=config)
     item = service.validate_one("private", access_allowed=False)
     assert item.status == "denied"
-
-
-def test_service_lore_present_contradiction(tmp_path: Path) -> None:
-    """Avec faits lore contradictoires, une issue lore est signalée."""
-    dialogue_dir = tmp_path / "Dialogues"
-    dialogue_dir.mkdir()
-    doc = {
-        "schemaVersion": "1.1.0",
-        "nodes": [
-            {
-                "id": "START",
-                "line": "Marc est mort hier.",
-                "speaker": "Narrateur",
-            }
-        ],
-        "gdd_lore_facts": [
-            {
-                "entity_name": "Marc",
-                "category": "Personnages",
-                "gdd_path": "Personnages/Marc",
-                "vitality": "alive",
-            }
-        ],
-    }
-    (dialogue_dir / "lore.json").write_text(json.dumps(doc), encoding="utf-8")
-    config = MagicMock()
-    config.get_unity_dialogues_path.return_value = dialogue_dir
-    service = BatchValidationService(config_service=config)
-    item = service.validate_one("lore", access_allowed=True)
-    assert not any(i.type == "lore_not_applicable" for i in item.issues)
-    # Au minimum pas de crash ; la détection lore dépend des regex
-    assert item.status in ("valid", "invalid")
 
 
 def test_rbac_denied_via_access_callback(

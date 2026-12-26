@@ -37,7 +37,7 @@ def test_cap_context_preserves_npc_speaker_block() -> None:
 
 def test_character_order_npc_first_in_enrich() -> None:
     """PNJ speaker avant PJ dans la sélection fusionnée."""
-    from api.schemas.dialogue import ContextSelection
+    from models.context_selection import ContextSelection
     from constants import PlayableCharacters
     from services.scene_dramatis import (
         SceneDramatis,
@@ -61,3 +61,29 @@ def test_character_order_npc_first_in_enrich() -> None:
     assert chars[0] == "Voknir Esh'Maradel"
     assert modes.get("Voknir Esh'Maradel") == "full"
     assert modes.get(PlayableCharacters.URESAIR) == "excerpt"
+
+
+def test_the_cut_falls_after_the_protected_block() -> None:
+    """Fiche protégée d'abord, puis les autres personnages et les lieux jusqu'au plafond."""
+    text = _sample_gdd_text()
+    names = ["Voknir Esh'Maradel", "Uresaïr"]
+
+    protected_player = cap_context_text_to_budget(
+        text.replace("temps " * 5000, "temps " * 40),
+        115,
+        protect_entity_names=["Uresaïr"],
+        all_entity_names=names,
+    )
+    head, rest = protected_player.split("--- Uresaïr ---")
+    assert head.endswith("--- CHARACTERS ---\n")
+    assert rest.index("temps temps") < rest.index("--- Voknir Esh'Maradel ---")
+    assert protected_player.endswith("\n... (contexte tronqué)")
+
+    too_big = cap_context_text_to_budget(
+        text, 200, protect_entity_names=["Uresaïr"], all_entity_names=names
+    )
+    assert too_big == cap_context_text_to_budget(text, 200)
+    unknown = cap_context_text_to_budget(
+        text, 200, protect_entity_names=["Inconnue"], all_entity_names=names
+    )
+    assert unknown == cap_context_text_to_budget(text, 200)

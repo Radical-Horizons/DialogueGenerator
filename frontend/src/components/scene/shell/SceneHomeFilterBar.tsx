@@ -30,6 +30,7 @@ import {
   moreFiltersCount,
   type SceneHomeOption,
 } from '../../../utils/sceneHomeFilters'
+import { homeGutter } from './home/homeStyles'
 
 export const SCENE_HOME_SEARCH_PLACEHOLDER = 'Titre, personnage, réplique…'
 export const SCENE_HOME_NO_COLLECTION = 'aucune collection'
@@ -393,7 +394,7 @@ export function SceneHomeFilterBar({
     }
   }
   const characterName = characters.find((c) => c.value === filters.character)?.label
-  const gutter = compact ? 14 : 40
+  const gutter = homeGutter(compact)
 
   return (
     <div

@@ -45,22 +45,10 @@ const componentSize = (max) => ({
 
 /** Composants encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part. */
 const OVERSIZED_COMPONENTS = {
-  'src/components/scene/shell/SceneHome.tsx': 510,
-  'src/components/context/ContextOptimizeModal.tsx': 421,
   'src/components/scene/script/ScriptView.tsx': 400,
-  'src/components/generation/TemplateCatalog.tsx': 396,
-  'src/components/fiches/FicheArticle.tsx': 396,
-  'src/components/generation/TemplateCreatorModal.tsx': 395,
-  'src/components/graph/GraphEditor.tsx': 393,
-  'src/components/scene/shell/SceneHealthPopover.tsx': 359,
-  'src/components/scene/shell/SceneShell.tsx': 357,
-  'src/components/generation/VocabularyGuidesTab.tsx': 331,
-  'src/components/admin/UserManagementPanel.tsx': 330,
   'src/components/scene/InSituLineField.tsx': 327,
-  'src/components/generation/DialogueFlagsPanel.tsx': 323,
   'src/components/scene/SceneBriefField.tsx': 311,
   'src/components/scene/InSituTextField.tsx': 314,
-  'src/components/graph/useGraphToolbarMenuItems.tsx': 313,
 }
 
 const APP_SOURCES = ['src/**/*.{ts,tsx}']
@@ -117,4 +105,20 @@ export default tseslint.config(
       ],
     },
   },
+  { files: ['src/store/**/*.ts'], ignores: ['**/*.test.ts'], rules: storeSize(400) },
+  // Stores encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part.
+  ...Object.entries({
+    'src/store/slices/persistenceSlice.ts': 894,
+    'src/store/slices/generationSlice.ts': 770,
+    'src/store/sceneLotStore.ts': 546,
+    'src/store/editJournalStore.ts': 534,
+    'src/store/contextConfigStore.ts': 484,
+    'src/store/slices/edgeSlice.ts': 407,
+    'src/store/rewriteStore.ts': 403,
+  }).map(([file, max]) => ({ files: [file], rules: storeSize(max) })),
 )
+
+/** Lignes de code : ni commentaire ni ligne vide, pour ne jamais faire supprimer une explication. */
+function storeSize(max) {
+  return { 'max-lines': ['error', { max, skipComments: true, skipBlankLines: true }] }
+}

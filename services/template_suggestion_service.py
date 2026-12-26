@@ -6,11 +6,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Callable, List, Mapping, Optional, Sequence
 
-from api.schemas.template import (
-    PrebuiltTemplate,
-    Template,
-    TemplateSuggestionItem,
-)
+from models.template import PrebuiltTemplate, Template, TemplateSuggestionItem
 from services.job_ownership import template_owner_key
 from services.scene_instruction_loader import extract_rencontre_initiale
 from services.template_service import TemplateService
@@ -84,7 +80,7 @@ class TemplateSuggestionService:
         characters: List[str],
         locations: List[str],
     ) -> List[TemplateSuggestionItem]:
-        """Classe les templates visibles (accès + pré-built, dédup)."""
+        """Classe les templates visibles, puis les fiches livrées que rien de visible ne porte déjà."""
         query = SuggestionQuery(
             instructions=instructions or "",
             scene_type=_normalize_scene_type(scene_type),
@@ -111,7 +107,10 @@ class TemplateSuggestionService:
             if ranked is not None:
                 pending.append(ranked)
 
+        visible_names = {template.name.strip() for template in visible}
         for prebuilt in template_service.list_prebuilt_templates():
+            if prebuilt.name.strip() in visible_names:
+                continue
             ranked = self._score_prebuilt(prebuilt, query)
             if ranked is not None:
                 pending.append(ranked)

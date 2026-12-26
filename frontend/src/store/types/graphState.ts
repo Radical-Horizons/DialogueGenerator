@@ -10,6 +10,7 @@ import type { DocumentFieldError } from '../../utils/documentValidationFieldErro
 import type { SceneSheet } from '../../utils/sceneSheet'
 import type { MergeReport, RemoteChanges } from '../../utils/sceneMerge'
 import type { JournalEntry } from '../../utils/graphJournal'
+import type { GddContextNote } from '../../utils/gddContextNote'
 import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../../utils/textCardLayout'
 import type { SceneVersionContent } from '../../types/sceneVersions'
@@ -38,6 +39,27 @@ export type SentSave = Omit<StoredScene, 'layout'> & { saveId: string }
 
 export type SheetChange = (sheet: SceneSheet) => SceneSheet
 
+/** Réponses d'une option masquée, avant et après l'étape qui les a changées. */
+export interface HiddenChoicesChange {
+  /** Réplique, par `dialogue|nœud`. */
+  reply: string
+  /** Rang (à partir de 0) de l'option. */
+  option: number
+  before: Record<string, unknown>[]
+  after: Record<string, unknown>[]
+}
+
+/**
+ * Options des répliques générées, qui vivent hors du graphe. Changer d'option n'est pas une étape :
+ * chacune dit donc laquelle était affichée.
+ */
+export interface StepReplyOptions {
+  /** Texte reçu de l'option affichée (`null` : texte d'avant les options), par `dialogue|nœud`. */
+  shown: ReadonlyMap<string, object | null>
+  /** Options masquées changées avec l'étape (renommage d'une mécanique). */
+  rewritten: readonly HiddenChoicesChange[]
+}
+
 /** Story 2.14 FR35: snapshot du graphe pour undo/redo (incl. SoT document + layout). */
 export interface GraphSnapshot {
   nodes: Node[]
@@ -59,6 +81,7 @@ export interface GraphSnapshot {
   scene?: SceneSheet | null
   /** Posé par la seule restauration d'une version (10.5) : une étape ordinaire ne revient pas dessus. */
   header?: GraphSnapshotHeader
+  replyOptions: StepReplyOptions
 }
 
 /** Ce que le graphe ne porte pas et qu'une version de la scène remplace aussi. */
@@ -278,12 +301,12 @@ export interface GraphState {
    */
   endFieldEditBurst: () => void
   /**
-   * Option affichée d'une réplique générée (story 20.11 lot C) : titre, réplique et réponses
-   * remplacés sans étape d'undo, arêtes reprojetées, document marqué modifié.
+   * Option affichée d'une réplique générée (story 20.11 lot C) : titre, réplique, réponses et
+   * contexte noté remplacés sans étape d'undo, arêtes reprojetées, document marqué modifié.
    */
   showNodeContent: (
     nodeId: string,
-    content: { title: string; line: string; choices: Record<string, unknown>[] },
+    content: { title: string; line: string; choices: Record<string, unknown>[] } & GddContextNote,
   ) => void
   /**
    * Ajoute une réponse vide (story 18.6, lot B) : `choiceId` neuf (`newChoiceId`), cible `END`,
@@ -440,6 +463,7 @@ export interface GraphState {
       total_choices_count?: number | null
       batch_count?: number | null
       context_gdd_content_fingerprint?: string | null
+      context_gdd_selections?: Record<string, unknown> | null
       warnings?: string[] | null
     },
     options?: Record<string, unknown>
@@ -482,12 +506,16 @@ export interface GraphState {
   canRedo: () => boolean
   /**
    * `withScene` : l'étape reviendra aussi sur la fiche ; `withHeader` : sur le titre, la fiche, les
-   * flags et les cycles voulus.
+   * flags et les cycles voulus. `rewrittenOptions` : options masquées changées avec elle, qu'elle rendra.
    */
-  _pushUndoSnapshot: (options?: { withHeader?: boolean; withScene?: boolean }) => void
+  _pushUndoSnapshot: (options?: {
+    withHeader?: boolean
+    withScene?: boolean
+    rewrittenOptions?: readonly HiddenChoicesChange[]
+  }) => void
   clearUndoHistory: () => void
   /** Exécute plusieurs mutations synchrones comme une seule étape de Ctrl+Z. */
-  runAsSingleUndoStep: (action: () => void) => void
+  runAsSingleUndoStep: (action: () => void, rewrittenOptions?: readonly HiddenChoicesChange[]) => void
   /**
    * Exécute des mutations synchrones sans pousser d'étape d'undo : elles prolongent l'étape au
    * sommet de la pile (acceptation changement par changement d'une réécriture, story 20.13).
@@ -520,24 +548,46 @@ export interface GraphState {
   clearDocumentFieldErrors: () => void
 }
 
-export const initialState = {
-  nodes: [] as Node[],
-  edges: [] as Edge[],
+/** Ce qu'une scène ouverte ne garde pas de la précédente : gestes, sélection, messages, enregistrements en vol. */
+export const freshSceneSession = {
   selectedNodeId: null as string | null,
   selectedNodeIds: [] as string[],
+  isGenerating: false,
+  isLoading: false,
+  isSaving: false,
+  validationErrors: [] as ValidationErrorDetail[],
+  loreExplicitValidationSummary: null as string | null,
+  highlightedNodeIds: [] as string[],
+  highlightedCycleNodes: [] as string[],
+  hasUnsavedChanges: false,
+  lastSaveError: null as string | null,
+  documentFieldErrors: [] as DocumentFieldError[],
+  lastSavedAt: null as number | null,
+  syncStatus: 'synced' as const,
+  unansweredSaves: [] as SentSave[],
+  remoteChanges: [] as RemoteChanges[],
+  sheetArrivals: [] as SheetChange[],
+  sceneDirty: false,
+  titleDirty: false,
+  flagsDirty: false,
+  isDeletingDocument: false,
+  graphFilters: {} as GraphFilters,
+  undoStack: [] as GraphSnapshot[],
+  redoStack: [] as GraphSnapshot[],
+  historyAnnouncement: null as { message: string; seq: number } | null,
+  journalRecovery: null as JournalRecovery | null,
+}
+
+export const initialState = {
+  ...freshSceneSession,
+  nodes: [] as Node[],
+  edges: [] as Edge[],
   dialogueMetadata: {
     title: 'Nouveau Dialogue',
     node_count: 0,
     edge_count: 0,
   } as GraphMetadata,
-  isGenerating: false,
-  isLoading: false,
-  isSaving: false,
   activeSaveSeq: 0,
-  validationErrors: [] as ValidationErrorDetail[],
-  loreExplicitValidationSummary: null as string | null,
-  highlightedNodeIds: [] as string[],
-  highlightedCycleNodes: [] as string[],
   intentionalCycles: (() => {
     try {
       const stored = localStorage.getItem('graph_intentional_cycles')
@@ -546,13 +596,8 @@ export const initialState = {
       return [] as string[]
     }
   })(),
-  hasUnsavedChanges: false,
-  lastSaveError: null as string | null,
-  documentFieldErrors: [] as DocumentFieldError[],
-  lastSavedAt: null as number | null,
   clientSeq: 1,
   documentId: null as string | null,
-  syncStatus: 'synced' as const,
   activeLoadSeq: 0,
   document: null as Record<string, unknown> | null,
   layout: null as Record<string, unknown> | null,
@@ -560,24 +605,12 @@ export const initialState = {
   layoutRevision: null as number | null,
   acknowledgedLayout: null as Record<string, unknown> | null,
   acknowledgedScene: null as StoredScene | null,
-  unansweredSaves: [] as SentSave[],
-  remoteChanges: [] as RemoteChanges[],
-  sheetArrivals: [] as SheetChange[],
   documentPersisted: false,
   scene: null as SceneSheet | null,
-  sceneDirty: false,
   canEditDocument: true,
   canDeleteDocument: false,
   isDocumentOwner: false,
-  titleDirty: false,
-  flagsDirty: false,
-  isDeletingDocument: false,
   pendingVersionOrigins: {} as Record<string, VersionMark>,
   dialogueFlagBindings: [] as DialogueFlagBinding[],
-  graphFilters: {} as GraphFilters,
   layoutSpacingMode: 'normal' as GraphLayoutSpacingMode,
-  undoStack: [] as GraphSnapshot[],
-  redoStack: [] as GraphSnapshot[],
-  historyAnnouncement: null as { message: string; seq: number } | null,
-  journalRecovery: null as JournalRecovery | null,
 }

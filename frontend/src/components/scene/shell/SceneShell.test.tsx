@@ -598,6 +598,15 @@ describe('SceneShell (story 20.5, lot A)', () => {
     await waitFor(() => expect(location()).toBe('/scene?scene=forgeron&vue=graphe'))
   })
 
+  it('une demande d’édition que rien n’a servie tombe au clic suivant', async () => {
+    renderShell('/scene?scene=forgeron&vue=graphe')
+    await screen.findByTestId('graph-editor-stub')
+    act(() => useGraphViewStore.getState().requestNodeEdit('hors-ecran'))
+    expect(useGraphViewStore.getState().nodeEditRequest).toBe('hors-ecran')
+    fireEvent.pointerDown(document.body)
+    expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
+  })
+
   it('Script : CTRL+CLIC sur une réplique absente du graphe montre la vue Graphe seule', async () => {
     useGraphViewStore.getState().clearFocus()
     useGraphStore.setState({
@@ -1767,6 +1776,7 @@ describe('SceneShell — revue en série (story 20.12 lot C)', () => {
     prompt_tokens: 0,
     completion_tokens: 0,
     estimated_cost_eur: 0,
+    spent_tokens: 0,
     spent_cost_eur: 0,
   }
 

@@ -8,7 +8,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueRequest
+from models.context_selection import ContextSelection
+from services.opening_request import GenerateUnityDialogueRequest
 from core.llm.llm_client import ILLMClient
 from core.prompt.prompt_engine import PromptInput
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse

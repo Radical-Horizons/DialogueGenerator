@@ -142,6 +142,20 @@ describe('DialogueCostBreakdown', () => {
     })
   })
 
+  it('une réplique et ses variantes : une barre par appel, sans clé en double', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const [reply] = fullResponse.breakdown
+    mockGetDialogueCosts.mockResolvedValue({
+      ...fullResponse,
+      node_count: 1,
+      breakdown: [reply, { ...reply, node_generation: false, cost_eur: 0.02 }],
+    })
+    renderComponent('diag_full')
+    await waitFor(() => expect(screen.getByTestId('dcb-bar-1')).toBeInTheDocument())
+    expect(consoleError).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
   it('affiche le tooltip au clic sur une barre', async () => {
     mockGetDialogueCosts.mockResolvedValue(fullResponse)
     renderComponent('diag_full')

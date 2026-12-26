@@ -4,26 +4,15 @@
 import { theme } from '../../theme'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
-import type { ValidationErrorDetail } from '../../types/graph'
+import { useGraphStore } from '../../store/graphStore'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 
-export interface BatchValidationReportModalProps {
-  isOpen: boolean
-  onClose: () => void
-  validationErrors: ValidationErrorDetail[]
-  selectedNodeIds: string[]
-}
-
-export function BatchValidationReportModal({
-  isOpen,
-  onClose,
-  validationErrors,
-  selectedNodeIds,
-}: BatchValidationReportModalProps) {
+export function BatchValidationReportModal({ onClose }: { onClose: () => void }) {
   const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
   const typo = isNarrow ? modalTypography.narrow : modalTypography.comfortable
-  if (!isOpen) return null
+  const validationErrors = useGraphStore((s) => s.validationErrors)
+  const selectedNodeIds = useGraphStore((s) => s.selectedNodeIds)
 
   const selectedSet = new Set(selectedNodeIds)
   const filtered = validationErrors.filter(

@@ -702,6 +702,7 @@ describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
         prompt_tokens: 0,
         completion_tokens: 0,
         estimated_cost_eur: 0,
+        spent_tokens: 0,
         spent_cost_eur: 0,
       },
     })
@@ -750,6 +751,7 @@ describe('ScriptView au clavier et vers le graphe (story 20.6, lot B)', () => {
         prompt_tokens: 0,
         completion_tokens: 0,
         estimated_cost_eur: 0,
+        spent_tokens: 0,
         spent_cost_eur: 0,
       },
     })

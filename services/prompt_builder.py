@@ -12,8 +12,9 @@ from utils.xml_utils import clean_xml_text
 from services.dialogue_dramatic_progression import DIALOGUE_ORALITY_PROMPT_LINES
 from services.prompt_xml_parsers import build_narrative_guides_xml, build_vocabulary_xml
 from services.context_budget_allocator import BudgetAllocation, allocate_context_budget_with_cuts
-from services.context_truncator import ContextTruncator, cap_context_text_to_budget, get_shared_truncator
+from services.context_truncator import cap_context_text_to_budget, get_shared_truncator
 from services.context_serializer.text_serializer import TextSerializer
+from services.gdd_relation_resolver import resolve_scene_location_labels
 
 # Réserve tokens pour l’enveloppe XML plate (<context><gdd_context>) quand le XML hiérarchique dépasse le budget.
 _XML_CONTEXT_ENVELOPE_TOKEN_RESERVE = 96
@@ -50,6 +51,7 @@ SPEAKER_VOICE_TICS_RULE = (
 if TYPE_CHECKING:
     from core.prompt.prompt_engine import PromptInput
     from core.context.context_builder import ContextBuilder
+    from models.prompt_structure import ContextItem, PromptStructure
     from services.prompt_enricher import PromptEnricher
 
 logger = logging.getLogger(__name__)
@@ -185,15 +187,40 @@ class PromptBuilder:
         "Présence physique", "Registre", "Langage",
     )
 
-    def _item_section_text(self, item_section: Any) -> str:
-        """Texte d'une section de fiche (``content`` ou ``raw_content`` sérialisé)."""
-        content = (getattr(item_section, "content", None) or "").strip()
-        if content:
-            return content
-        raw_content = getattr(item_section, "raw_content", None)
-        if raw_content is None:
-            return ""
-        return TextSerializer._raw_content_to_text(raw_content).strip()
+    @staticmethod
+    def _speaker_sheet(structured_context: 'PromptStructure', npc_name: str) -> Optional['ContextItem']:
+        """Fiche du PNJ parmi les personnages du contexte, nommée en clair ou numérotée."""
+        from services.scene_dramatis import normalize_character_name
+
+        key = normalize_character_name(npc_name)
+        characters = (
+            item
+            for section in structured_context.sections
+            for category in section.categories or []
+            if category.type == "characters"
+            for item in category.items
+        )
+        return next(
+            (
+                item
+                for item in characters
+                if key in map(normalize_character_name, (item.name, (item.metadata or {}).get("real_name") or ""))
+            ),
+            None,
+        )
+
+    def _voice_text(self, sheet: 'ContextItem') -> str:
+        """Section de voix d'une fiche, sinon ses sections qui en parlent dès les premiers mots."""
+        titled: List[str] = []
+        mentions: List[str] = []
+        for section in sheet.sections:
+            text = section.content.strip() or TextSerializer._raw_content_to_text(section.raw_content).strip()
+            opening = text.lower()[:120]
+            if section.title.strip().upper() in self._VOICE_SECTION_TITLES:
+                titled.append(text)
+            elif any(keyword.lower() in opening for keyword in self._VOICE_FIELD_KEYWORDS):
+                mentions.append(text)
+        return "\n\n".join(filter(None, titled)) or "\n\n".join(mentions)
 
     def _build_speaker_voice_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Extrait les champs voix du NPC speaker depuis structured_context et les injecte.
@@ -208,64 +235,23 @@ class PromptBuilder:
         Returns:
             Élément XML ``<speaker_voice>`` ou None si aucun contenu trouvé.
         """
-        if not input.structured_context or not input.npc_speaker_id:
+        npc_name = (input.npc_speaker_id or "").strip()
+        if not input.structured_context or not npc_name:
+            return None
+        sheet = self._speaker_sheet(input.structured_context, npc_name)
+        voice = self._voice_text(sheet) if sheet else ""
+        if not voice:
             return None
 
-        npc_name = input.npc_speaker_id.strip()
-        voice_parts: List[str] = []
-
-        try:
-            from services.scene_dramatis import normalize_character_name
-
-            npc_key = normalize_character_name(npc_name)
-            for section in input.structured_context.sections:
-                cats = getattr(section, "categories", None) or []
-                for category in cats:
-                    if getattr(category, "type", "") != "characters":
-                        continue
-                    for item in getattr(category, "items", []):
-                        item_name = (getattr(item, "name", None) or "").strip()
-                        real_name = ((getattr(item, "metadata", None) or {}).get("real_name", "") or "").strip()
-                        if (
-                            normalize_character_name(item_name) != npc_key
-                            and normalize_character_name(real_name) != npc_key
-                        ):
-                            continue
-                        voice_section_content: List[str] = []
-                        other_voice_fields: List[str] = []
-                        for item_section in getattr(item, "sections", []):
-                            title = (getattr(item_section, "title", "") or "").strip().upper()
-                            content = self._item_section_text(item_section)
-                            if not content:
-                                continue
-                            if title in self._VOICE_SECTION_TITLES:
-                                voice_section_content.append(content)
-                            else:
-                                for kw in self._VOICE_FIELD_KEYWORDS:
-                                    if kw.lower() in content.lower()[:120]:
-                                        other_voice_fields.append(content)
-                                        break
-                        voice_parts.extend(voice_section_content or other_voice_fields)
-                        break
-                if voice_parts:
-                    break
-        except Exception:
-            logger.debug("_build_speaker_voice_section: erreur de lecture du structured_context", exc_info=True)
-            return None
-
-        if not voice_parts:
-            return None
-
-        raw_content = "\n\n".join(voice_parts)
         # Limiter à 400 tokens (≈ 1600 caractères) pour rester hors budget contexte
-        if len(raw_content) > 1600:
-            cut = raw_content[:1600]
+        if len(voice) > 1600:
+            cut = voice[:1600]
             last_nl = cut.rfind("\n")
-            raw_content = (cut[:last_nl] if last_nl > 1200 else cut) + "\n... (extrait)"
+            voice = (cut[:last_nl] if last_nl > 1200 else cut) + "\n... (extrait)"
 
         voice_elem = ET.Element("speaker_voice")
         voice_elem.text = clean_xml_text(
-            f"Voix du PNJ {npc_name} — à respecter dans toutes les répliques `line` :\n{raw_content}"
+            f"Voix du PNJ {npc_name} — à respecter dans toutes les répliques `line` :\n{voice}"
             f"\n\n{SPEAKER_VOICE_TICS_RULE}"
         )
         return voice_elem
@@ -414,134 +400,71 @@ class PromptBuilder:
         )
 
     def _build_context_section(self, input: 'PromptInput') -> Optional[ET.Element]:
-        """Construit la section <context> directement en XML.
+        """Construit la section <context> : fiches de la scène, sinon son lieu, flags in-game en tête.
         
         Args:
             input: Objet PromptInput contenant les paramètres.
             
         Returns:
             Élément XML <context> ou None si la section est vide.
+
+        Raises:
+            ValueError: Fiches impossibles à mettre en XML.
         """
-        # Si on a un contexte structuré, utiliser serialize_context_to_xml
         if input.structured_context:
-            try:
-                if self._context_builder is None:
-                    raise ValueError(
-                        "ContextBuilder non injecté dans PromptBuilder. "
-                        "Utilisez le ServiceContainer pour créer PromptBuilder avec ses dépendances."
-                    )
+            context_elem = self._build_gdd_context(input.structured_context, input)
+        elif input.scene_location:
+            context_elem = self._build_scene_location(input.scene_location)
+        else:
+            return None
+        flags_elem = self._build_in_game_flags_element(input.in_game_flags or [])
+        if flags_elem is not None:
+            context_elem.insert(0, flags_elem)
+        return context_elem
 
-                cb = self._context_builder
-                max_tok = input.max_context_tokens
-                structured_context = input.structured_context
-                if max_tok is not None and max_tok > 0:
-                    structured_context = fit_context_to_budget(
-                        structured_context,
-                        max_tok,
-                        npc_speaker_id=input.npc_speaker_id,
-                        player_character_id=input.player_character_id,
-                    ).context
-                context_root = cb._context_serializer.serialize_to_xml(structured_context)
+    def _build_gdd_context(self, structured_context: 'PromptStructure', input: 'PromptInput') -> ET.Element:
+        """Fiches de la scène, une balise par champ ; à plat si les balises dépassent le plafond."""
+        if self._context_builder is None:
+            raise ValueError(
+                "ContextBuilder non injecté dans PromptBuilder. "
+                "Utilisez le ServiceContainer pour créer PromptBuilder avec ses dépendances."
+            )
+        serializer = self._context_builder._context_serializer
+        budget = input.max_context_tokens
+        if not budget:
+            return serializer.serialize_to_xml(structured_context)
 
-                if context_root is None:
-                    raise ValueError("serialize_context_to_xml a retourné None")
+        structured_context = fit_context_to_budget(
+            structured_context,
+            budget,
+            npc_speaker_id=input.npc_speaker_id,
+            player_character_id=input.player_character_id,
+        ).context
+        text = self._context_builder.serialize_context_to_text(structured_context)
+        capped_text = self._cap_gdd_context_text(text, budget, input)
+        if capped_text == text:
+            context_elem = serializer.serialize_to_xml(structured_context)
+            if get_shared_truncator().count_tokens(ET.tostring(context_elem, encoding="unicode")) <= budget:
+                return context_elem
+            capped_text = self._cap_gdd_context_text(
+                text, max(1, budget - _XML_CONTEXT_ENVELOPE_TOKEN_RESERVE), input
+            )
+        logger.debug("Contexte prompt : forme plate, plafond de %s tokens", budget)
+        flat_elem = ET.Element("context")
+        ET.SubElement(flat_elem, "gdd_context").text = clean_xml_text(capped_text)
+        return flat_elem
 
-                if context_root.tag != "context":
-                    logger.warning(f"Élément XML inattendu: {context_root.tag}, attendu 'context'")
-                    raise ValueError(f"Tag XML inattendu: {context_root.tag}")
-
-                if max_tok is not None and max_tok > 0:
-                    text_ser = cb.serialize_context_to_text(structured_context)
-                    capped_text = self._cap_gdd_context_text(text_ser, max_tok, input)
-                    trunc = ContextTruncator()
-                    xml_tok = trunc.count_tokens(
-                        ET.tostring(context_root, encoding="unicode", method="xml")
-                    )
-                    text_was_truncated = capped_text != text_ser
-                    if text_was_truncated or xml_tok > max_tok:
-                        if text_was_truncated:
-                            body_text = capped_text
-                        else:
-                            inner_budget = max(1, max_tok - _XML_CONTEXT_ENVELOPE_TOKEN_RESERVE)
-                            body_text = self._cap_gdd_context_text(text_ser, inner_budget, input)
-                        flat_ctx = ET.Element("context")
-                        gdd_el = ET.SubElement(flat_ctx, "gdd_context")
-                        gdd_el.text = clean_xml_text(body_text)
-                        if input.in_game_flags and len(input.in_game_flags) > 0:
-                            flags_elem = self._build_in_game_flags_element(input.in_game_flags)
-                            if flags_elem is not None:
-                                flat_ctx.insert(0, flags_elem)
-                        logger.debug(
-                            "Contexte prompt: forme plate sous budget (text_trunc=%s xml_tok=%s max=%s)",
-                            text_was_truncated,
-                            xml_tok,
-                            max_tok,
-                        )
-                        return flat_ctx
-
-                if input.in_game_flags and len(input.in_game_flags) > 0:
-                    flags_elem = self._build_in_game_flags_element(input.in_game_flags)
-                    if flags_elem is not None:
-                        context_root.insert(0, flags_elem)
-
-                return context_root
-            except Exception as e:
-                logger.error(
-                    f"Erreur lors de la conversion du contexte structuré en XML: {e}. "
-                    f"Type d'erreur: {type(e).__name__}. "
-                    f"Le système nécessite structured_context pour fonctionner correctement.",
-                    exc_info=True
-                )
-                # Lever une exception claire plutôt que de fallback
-                raise ValueError(
-                    f"Impossible de sérialiser le contexte structuré en XML: {e}"
-                ) from e
-        
-        # Si pas de structured_context, vérifier si on a au moins un lieu de scène
-        # (certains cas peuvent ne pas nécessiter de contexte GDD)
-        if input.scene_location:
-            context_elem = ET.Element("context")
-            location_elem = ET.SubElement(context_elem, "location")
-            scene_loc = dict(input.scene_location)
-            if self._context_builder is not None:
-                from services.gdd_relation_resolver import resolve_scene_location_labels
-
-                scene_loc.update(
-                    resolve_scene_location_labels(
-                        scene_loc,
-                        self._context_builder.locations,
-                    )
-                )
-            lieu = scene_loc.get("lieu", "Non spécifié")
-            sous_lieu = scene_loc.get("sous_lieu")
-            location_text = f"Lieu : {lieu}"
-            if sous_lieu:
-                location_text += f"\nSous-Lieu : {sous_lieu}"
-            location_elem.text = clean_xml_text(location_text)
-            
-            # INJECTION DES FLAGS IN-GAME (si présents et pas de structured_context)
-            if input.in_game_flags and len(input.in_game_flags) > 0:
-                flags_elem = self._build_in_game_flags_element(input.in_game_flags)
-                if flags_elem is not None:
-                    context_elem.insert(0, flags_elem)
-            
-            return context_elem
-        
-        # Aucun contexte disponible
-        return None
-    
-    def _build_narrative_guides_xml(self, guides_text: str) -> ET.Element:
-        """Parse le texte des guides narratifs et crée une structure XML.
-        
-        Délègue à build_narrative_guides_xml() du module prompt_xml_parsers.
-        
-        Args:
-            guides_text: Texte formaté des guides (format Markdown simplifié).
-            
-        Returns:
-            Élément XML <narrative_guides> avec structure hiérarchique.
-        """
-        return build_narrative_guides_xml(guides_text)
+    def _build_scene_location(self, scene_location: Dict[str, str]) -> ET.Element:
+        """Lieu de la scène, seul contexte quand aucune fiche ne part."""
+        place = dict(scene_location)
+        if self._context_builder is not None:
+            place.update(resolve_scene_location_labels(place, self._context_builder.locations))
+        lines = [f"Lieu : {place.get('lieu', 'Non spécifié')}"]
+        if place.get("sous_lieu"):
+            lines.append(f"Sous-Lieu : {place['sous_lieu']}")
+        context_elem = ET.Element("context")
+        ET.SubElement(context_elem, "location").text = clean_xml_text("\n".join(lines))
+        return context_elem
     
     def _build_narrative_guides_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Construit la section <narrative_guides> directement en XML.
@@ -563,28 +486,12 @@ class PromptBuilder:
             guides_parts,
             input.include_narrative_guides,
             format_style="unity",
-            include_rules=False,
         )
         
         if not guides_parts:
             return None
         
-        # Utiliser la nouvelle méthode pour structurer en XML
-        guides_text = "\n".join(guides_parts)
-        return self._build_narrative_guides_xml(guides_text)
-    
-    def _build_vocabulary_xml(self, vocab_text: str) -> ET.Element:
-        """Parse le texte du vocabulaire et crée une structure XML.
-        
-        Délègue à build_vocabulary_xml() du module prompt_xml_parsers.
-        
-        Args:
-            vocab_text: Texte formaté du vocabulaire (format "Terme: Définition").
-            
-        Returns:
-            Élément XML <vocabulary> avec structure hiérarchique par niveau de popularité.
-        """
-        return build_vocabulary_xml(vocab_text)
+        return build_narrative_guides_xml("\n".join(guides_parts))
     
     def _build_vocabulary_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Construit la section <vocabulary> directement en XML.
@@ -607,9 +514,7 @@ class PromptBuilder:
         if not vocab_parts:
             return None
         
-        # Utiliser la nouvelle méthode pour structurer en XML
-        vocab_text = "\n".join(vocab_parts)
-        return self._build_vocabulary_xml(vocab_text)
+        return build_vocabulary_xml("\n".join(vocab_parts))
     
     def _build_scene_instructions_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Construit la section <scene_instructions> directement en XML.

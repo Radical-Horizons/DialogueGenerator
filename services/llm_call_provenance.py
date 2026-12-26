@@ -17,12 +17,22 @@ from __future__ import annotations
 import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Dict, Iterable, Iterator, List, Optional, Sequence
+from typing import Dict, Iterable, Iterator, List, NamedTuple, Optional, Sequence
 
 logger = logging.getLogger(__name__)
 
+
+
+class BilledCall(NamedTuple):
+    """Ce qu'un appel a coûté, réussi ou non."""
+
+    cost_usd: float
+    prompt_tokens: int
+    completion_tokens: int
+
+
 _call_sink: ContextVar[Optional[List[str]]] = ContextVar("llm_call_sink", default=None)
-_cost_sink: ContextVar[Optional[List[float]]] = ContextVar("llm_cost_sink", default=None)
+_cost_sink: ContextVar[Optional[List[BilledCall]]] = ContextVar("llm_cost_sink", default=None)
 _node_provenance: ContextVar[Optional[Dict[str, str]]] = ContextVar(
     "llm_node_provenance", default=None
 )
@@ -55,13 +65,13 @@ def report_llm_call(call_id: str) -> None:
 
 
 @contextmanager
-def capture_llm_cost() -> Iterator[List[float]]:
-    """Capture le coût, en dollars, de chaque appel facturé de la tâche courante, échecs compris.
+def capture_llm_cost() -> Iterator[List[BilledCall]]:
+    """Capture le coût et les tokens de chaque appel de la tâche courante, échecs compris.
 
     Yields:
         Liste remplie, dans l'ordre, par :func:`report_llm_cost`.
     """
-    costs: List[float] = []
+    costs: List[BilledCall] = []
     token = _cost_sink.set(costs)
     try:
         yield costs
@@ -69,11 +79,11 @@ def capture_llm_cost() -> Iterator[List[float]]:
         _cost_sink.reset(token)
 
 
-def report_llm_cost(cost_usd: float) -> None:
-    """Signale le coût d'un appel, réussi ou non, à la capture en cours (no-op hors capture)."""
+def report_llm_cost(call: BilledCall) -> None:
+    """Signale un appel, réussi ou non, à la capture en cours (no-op hors capture)."""
     sink = _cost_sink.get()
     if sink is not None:
-        sink.append(cost_usd)
+        sink.append(call)
 
 
 @contextmanager

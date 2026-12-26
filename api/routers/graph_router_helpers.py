@@ -20,6 +20,7 @@ from services.document_persistence_service import (
     DialogueAccessDeniedError,
     DocumentPersistenceService,
 )
+from services.gdd_context_fingerprint import NotedGddContext, note_gdd_context
 from services.llm_usage_service import LLMUsageService
 from services.scene_dramatis import (
     SceneDramatis,
@@ -156,21 +157,18 @@ def resolve_and_enrich_graph_context(
     return dramatis, enriched_dict
 
 
-def fingerprint_for_selections_safe(
+def note_gdd_context_safe(
     context_builder: ContextBuilder,
     selections: dict,
-) -> Optional[str]:
-    """Empreinte des fiches GDD sélectionnées ; None si vide ou erreur.
+) -> Optional[NotedGddContext]:
+    """Fiches GDD à noter sur une réplique et leur empreinte ; None si vide ou erreur.
 
-    Prend la sélection brute du front : c'est elle que le nœud garde en snapshot et que le
-    contrôle de péremption reprend, pas le contexte enrichi pour la génération.
+    Prend la sélection brute du front, pas le contexte enrichi pour la génération.
     """
     if not selections:
         return None
     try:
-        from services.gdd_context_fingerprint import compute_gdd_content_fingerprint
-
-        return compute_gdd_content_fingerprint(context_builder, selections)
+        return note_gdd_context(context_builder, selections)
     except Exception as exc:
         logger.warning("Empreinte contexte GDD omise: %s", exc)
         return None
@@ -252,6 +250,7 @@ def annotate_generated_nodes(
     *,
     template_id: Optional[str] = None,
     template_name: Optional[str] = None,
+    variant_of: Optional[str] = None,
     compute_relevance: bool = False,
 ) -> list[str]:
     """Annote le record LLM de chaque nœud renvoyé avec le dialogue et le nœud final.
@@ -276,6 +275,8 @@ def annotate_generated_nodes(
         dialogue_id: Dialogue auquel rattacher les records, tel que reçu par la route.
         template_id: Template appliqué, optionnel.
         template_name: Nom snapshoté du template, optionnel.
+        variant_of: Réplique dont ces nœuds sont une autre option : l'appel lui est rattaché, la
+            scène ne recevant jamais l'identifiant généré.
         compute_relevance: Calcule aussi la pertinence de contexte des appels annotés.
 
     Returns:
@@ -302,7 +303,7 @@ def annotate_generated_nodes(
             call_id = provenance.get(generated_id)
             if not call_id:
                 continue
-            annotations.append((call_id, generated_id))
+            annotations.append((call_id, variant_of or generated_id))
 
         annotated = usage_service.annotate_calls(
             annotations,

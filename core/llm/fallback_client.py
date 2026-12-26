@@ -9,7 +9,7 @@ from core.llm.answers import Answer
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
 from core.llm.tool_calling import ToolTurn
-from api.exceptions import AllLLMProvidersUnavailableError
+from core.llm.errors import AllLLMProvidersUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -232,6 +232,7 @@ class FallbackLLMClient(ILLMClient):
         # Un seul appel peut-être facturé et pas encore inscrit suffit pour compter l'ensemble.
         last.recorded = all(failure.refused or failure.recorded for failure in failures)
         last.refused = all(failure.refused for failure in failures)
+        logger.error("Chaîne de repli épuisée (request_id: %s) : %s", self._request_id or None, last)
         return AllLLMProvidersUnavailableError(
             message=str(last),
             request_id=self._request_id or None,

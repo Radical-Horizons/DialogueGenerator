@@ -6,7 +6,7 @@ import logging
 import os
 import sys
 import threading
-from typing import List, Optional, Dict, Any, TYPE_CHECKING
+from typing import List, Optional, Dict, Any, TYPE_CHECKING, TypeVar
 import time
 
 if TYPE_CHECKING:
@@ -116,6 +116,15 @@ def _load_context_config(config_file_path: Path) -> dict[str, Any]:
         return {}
     logger.info(f"Configuration de contexte chargée depuis {config_file_path}")
     return config
+
+
+_T = TypeVar("_T")
+
+
+def _loaded(part: Optional[_T]) -> _T:
+    if part is None:
+        raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
+    return part
 
 
 class ContextBuilder:
@@ -258,32 +267,9 @@ class ContextBuilder:
         # _bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md
         self._reload_lock = threading.RLock()
 
-    def _count_tokens(self, text: str) -> int:
-        """Compte le nombre de tokens dans un texte.
-        
-        Délègue le comptage à ContextTruncator.
-        
-        Args:
-            text: Le texte pour lequel compter les tokens.
-        
-        Returns:
-            Le nombre de tokens dans le texte.
-        """
-        return self._context_truncator.count_tokens(text)
-
     def count_tokens(self, text: str) -> int:
-        """Compte le nombre de tokens via l'API publique.
-
-        Cette méthode évite l'utilisation externe de ``_count_tokens`` qui est
-        une API interne de compatibilité.
-
-        Args:
-            text: Le texte à analyser.
-
-        Returns:
-            Le nombre de tokens estimé.
-        """
-        return self._count_tokens(text)
+        """Nombre de tokens d'un texte."""
+        return self._context_truncator.count_tokens(text)
 
     def load_gdd_files(self):
         """Charge les fichiers JSON du GDD depuis les chemins relatifs au projet.
@@ -499,34 +485,6 @@ class ContextBuilder:
         return self._gdd_data_accessor.scenes
     
     @property
-    def macro_structure(self) -> Optional[Dict[str, Any]]:
-        """Structure macro du GDD.
-        
-        Propriété de compatibilité qui délègue à GDDDataAccessor.
-        Retourne None si les données GDD ne sont pas chargées.
-        
-        Returns:
-            Dictionnaire représentant la structure macro, ou None.
-        """
-        if self._gdd_data_accessor is None:
-            return None
-        return self._gdd_data_accessor.macro_structure
-    
-    @property
-    def micro_structure(self) -> Optional[Dict[str, Any]]:
-        """Structure micro du GDD.
-        
-        Propriété de compatibilité qui délègue à GDDDataAccessor.
-        Retourne None si les données GDD ne sont pas chargées.
-        
-        Returns:
-            Dictionnaire représentant la structure micro, ou None.
-        """
-        if self._gdd_data_accessor is None:
-            return None
-        return self._gdd_data_accessor.micro_structure
-    
-    @property
     def dialogues_examples(self) -> List[Dict[str, Any]]:
         """Liste des exemples de dialogues du GDD.
         
@@ -634,11 +592,29 @@ class ContextBuilder:
         return self._element_resolver.resolve_element_data(category_key, name)
 
     @property
+    def is_loaded(self) -> bool:
+        """Vrai une fois le GDD chargé."""
+        return self._element_repository is not None
+
+    @property
+    def element_repository(self) -> 'ElementRepository':
+        """Dépôt de fiches, remplacé à chaque rechargement du GDD ; le GDD doit être chargé."""
+        return _loaded(self._element_repository)
+
+    @property
     def element_resolver(self) -> 'ElementResolver':
         """Résolveur de fiches ; le GDD doit être chargé."""
-        if self._element_resolver is None:
-            raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
-        return self._element_resolver
+        return _loaded(self._element_resolver)
+
+    @property
+    def field_manager(self) -> 'ContextFieldManager':
+        """Champs d'une fiche selon son mode ; le GDD doit être chargé."""
+        return _loaded(self._context_field_manager)
+
+    @property
+    def construction_service(self) -> 'ContextConstructionService':
+        """Construction du contexte ; le GDD doit être chargé."""
+        return _loaded(self._context_construction_service)
 
     @property
     def system_pages(self) -> 'GddSystemPagesReader':

@@ -12,9 +12,26 @@ from services.gdd_relation_resolver import (
     get_gdd_property,
     resolve_relation_field_to_names,
 )
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
+
+_CATEGORIES = ("characters", "locations", "items", "species", "communities", "quests")
+
+# Colonnes de la fiche qui nomment d'autres fiches, avec la catégorie des noms qu'elles portent.
+_CHARACTER_LINK_FIELDS = (
+    ("Détient", "items"),
+    ("Espèce", "species"),
+    ("Communautés", "communities"),
+    ("Lieux de vie", "locations"),
+)
+_LOCATION_LINK_FIELDS = (
+    ("Personnages présents", "characters"),
+    ("Communautés présentes", "communities"),
+    ("Faunes & Flores présentes", "species"),
+    ("Contient", "locations"),
+    ("Contenu par", "locations"),
+)
 
 
 def _is_region_location(location: Dict[str, Any]) -> bool:
@@ -26,6 +43,13 @@ def _is_region_location(location: Dict[str, Any]) -> bool:
     if not raw_type:
         return False
     return comparable_name(raw_type).startswith("region")
+
+
+def _relations_text(character: Dict[str, Any]) -> str:
+    """Relations d'un personnage, dans une sous-section de ``Background`` ou à même le champ."""
+    background = character.get("Background")
+    relations = background.get("Relations") if isinstance(background, dict) else background
+    return relations if isinstance(relations, str) else ""
 
 
 class ElementLinker:
@@ -199,26 +223,6 @@ class ElementLinker:
                 chunks.append(val)
         return "\n\n".join(chunks)
 
-    def _merge_mentions_from_narrative(
-        self,
-        narrative: str,
-        linked_elements: Dict[str, Set[str]],
-        name_bundles: Tuple[Tuple[str, List[str]], ...],
-    ) -> None:
-        """Détecte des noms GDD connus dans un bloc narratif (même heuristique que Relations)."""
-        if not narrative or not isinstance(narrative, str):
-            return
-        pairs: List[Tuple[str, str]] = []
-        for category, names in name_bundles:
-            for raw in names:
-                name = str(raw).strip()
-                if name:
-                    pairs.append((name, category))
-        pairs.sort(key=lambda x: len(x[0]), reverse=True)
-        for name, category in pairs:
-            if re.search(r"\b" + re.escape(name) + r"\b", narrative):
-                linked_elements[category].add(name)
-
     def find_related_names_in_text(self, text: str, known_character_names: List[str]) -> Set[str]:
         """Trouve les noms de personnages mentionnés dans un texte.
         
@@ -251,99 +255,31 @@ class ElementLinker:
         Returns:
             Dictionnaire avec les éléments liés par catégorie.
         """
-        linked_elements: Dict[str, Set[str]] = {
-            "characters": set(),
-            "locations": set(),
-            "items": set(),
-            "species": set(),
-            "communities": set(),
-            "quests": set()
-        }
-        
+        linked: Dict[str, Set[str]] = {category: set() for category in _CATEGORIES}
         if self._element_resolver is None:
-            return linked_elements
-        
-        # Récupérer toutes les listes de noms
-        all_char_names = self._element_resolver.get_names("characters")
-        all_loc_names = self._element_resolver.get_names("locations")
-        all_item_names = self._element_resolver.get_names("items")
-        all_species_names = self._element_resolver.get_names("species")
-        all_comm_names = self._element_resolver.get_names("communities")
-        all_quest_names = self._element_resolver.get_names("quests")
+            return linked
+        known_names = {category: self._element_resolver.get_names(category) for category in _CATEGORIES}
 
-        name_bundles: Tuple[Tuple[str, List[str]], ...] = (
-            ("characters", all_char_names),
-            ("locations", all_loc_names),
-            ("items", all_item_names),
-            ("species", all_species_names),
-            ("communities", all_comm_names),
-            ("quests", all_quest_names),
-        )
+        def link(fiche: Dict[str, Any], fields: Tuple[Tuple[str, str], ...]) -> None:
+            for field, category in fields:
+                linked[category] |= self.extract_linked_names(fiche.get(field), known_names[category])
+            narrative = self._sections_narrative_text(fiche)
+            for category, names in known_names.items():
+                linked[category] |= self.find_related_names_in_text(narrative, names)
 
-        # Traiter le personnage
         if character_name:
-            char_details = self._element_resolver.get_by_name("characters", character_name)
-            if char_details:
-                linked_elements["items"].update(
-                    self.extract_linked_names(char_details.get("Détient"), all_item_names)
+            character = self._element_resolver.get_by_name("characters", character_name)
+            if character:
+                link(character, _CHARACTER_LINK_FIELDS)
+                linked["characters"] |= self.find_related_names_in_text(
+                    _relations_text(character), known_names["characters"]
                 )
-                linked_elements["species"].update(
-                    self.extract_linked_names(char_details.get("Espèce"), all_species_names)
-                )
-                linked_elements["communities"].update(
-                    self.extract_linked_names(char_details.get("Communautés"), all_comm_names)
-                )
-                linked_elements["locations"].update(
-                    self.extract_linked_names(char_details.get("Lieux de vie"), all_loc_names)
-                )
-                
-                # Extraire les relations depuis Background.Relations
-                relations_text = None
-                background = char_details.get("Background")
-                if isinstance(background, dict):
-                    relations_text = background.get("Relations")
-                elif isinstance(background, str):
-                    relations_text = background
-                
-                if relations_text and isinstance(relations_text, str):
-                    for word_or_phrase in self.find_related_names_in_text(relations_text, all_char_names):
-                        if word_or_phrase != character_name:
-                            linked_elements["characters"].add(word_or_phrase)
+        for location_name in location_names or []:
+            location = self._element_resolver.get_by_name("locations", location_name)
+            if location:
+                link(location, _LOCATION_LINK_FIELDS)
 
-                narrative = self._sections_narrative_text(char_details)
-                if narrative:
-                    self._merge_mentions_from_narrative(narrative, linked_elements, name_bundles)
-
-        # Traiter les lieux
-        if location_names:
-            for loc_name in location_names:
-                loc_details = self._element_resolver.get_by_name("locations", loc_name)
-                if loc_details:
-                    linked_elements["characters"].update(
-                        self.extract_linked_names(loc_details.get("Personnages présents"), all_char_names)
-                    )
-                    linked_elements["communities"].update(
-                        self.extract_linked_names(loc_details.get("Communautés présentes"), all_comm_names)
-                    )
-                    linked_elements["species"].update(
-                        self.extract_linked_names(loc_details.get("Faunes & Flores présentes"), all_species_names)
-                    )
-                    linked_elements["locations"].update(
-                        self.extract_linked_names(loc_details.get("Contient"), all_loc_names)
-                    )
-                    linked_elements["locations"].update(
-                        self.extract_linked_names(loc_details.get("Contenu par"), all_loc_names)
-                    )
-
-                    loc_narrative = self._sections_narrative_text(loc_details)
-                    if loc_narrative:
-                        self._merge_mentions_from_narrative(loc_narrative, linked_elements, name_bundles)
-
-        # Exclure les éléments sources
         if character_name:
-            linked_elements["characters"].discard(character_name)
-        if location_names:
-            for loc_name in location_names:
-                linked_elements["locations"].discard(loc_name)
-        
-        return linked_elements
+            linked["characters"].discard(character_name)
+        linked["locations"].difference_update(location_names or [])
+        return linked

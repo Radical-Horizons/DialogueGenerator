@@ -6,7 +6,7 @@ import json
 import logging
 import os
 import time
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, AsyncGenerator, AsyncIterator, Callable, Dict, List, Optional, Tuple, Type, Union
 from pydantic import BaseModel
@@ -53,6 +53,44 @@ __all__ = [
     "STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX",
     "TRACKED_PROMPT_INPUT_MARKER",
 ]
+
+
+@dataclass
+class _StreamedVariant:
+    """Ce qu'un flux a livré d'une variante."""
+
+    response_model: Optional[Type[BaseModel]]
+    # Réponse finale, terminée ou non : c'est elle qui porte l'usage facturé.
+    response: Optional[Any] = None
+    cut_off: Optional[UnusableAnswer] = None
+    arguments: Optional[str] = None
+
+    def read(self, chunk: StreamChunk) -> None:
+        """Garde ce qu'un morceau apprend de la réponse.
+
+        Raises:
+            LLMProviderError: Le fournisseur déclare sa réponse en échec.
+        """
+        if chunk.event_type == StreamEventType.RESPONSE_COMPLETED:
+            self.response = chunk.data.get("response")
+        elif chunk.event_type == StreamEventType.RESPONSE_INCOMPLETE:
+            self.response = _billed(chunk.data.get("response"))
+            self.cut_off = OpenAIResponseParser.cut_off_answer(chunk.data.get("response"))
+        elif chunk.event_type == StreamEventType.RESPONSE_FAILED:
+            self.response = _billed(chunk.data.get("response"))
+            raise failed_response_error(chunk.data.get("error"), billed=self.response is not None)
+        elif chunk.event_type == StreamEventType.FUNCTION_CALL_ARGUMENTS_DONE:
+            self.arguments = chunk.data.get("arguments")
+
+    def answer(self) -> Answer:
+        """Réponse de la variante, le flux fini."""
+        if self.cut_off is not None:
+            return self.cut_off
+        if self.response is None:
+            return UnusableAnswer(UnusableReason.EMPTY, "Flux terminé sans réponse finale")
+        if self.arguments and self.response_model:
+            return read_structured_answer(self.arguments, self.response_model)
+        return OpenAIResponseParser.parse_response(self.response, self.response_model)
 
 
 class OpenAIClient(ILLMClient):
@@ -330,10 +368,7 @@ class OpenAIClient(ILLMClient):
             by_author = False
             emitted = False
             received_text: Optional[str] = None
-            # Réponse finale, terminée ou non : c'est elle qui porte l'usage facturé.
-            final_response: Optional[Any] = None
-            cut_off: Optional[UnusableAnswer] = None
-            arguments: Optional[str] = None
+            variant = _StreamedVariant(response_model)
             stream: Optional[Any] = None
             chunks: Optional[AsyncGenerator[StreamChunk, None]] = None
             stream_parser = OpenAIStreamParser()
@@ -346,34 +381,15 @@ class OpenAIClient(ILLMClient):
                 )
                 async for chunk in chunks:
                     # Avant le ``yield`` : l'appelant peut s'arrêter sur ce morceau.
-                    if chunk.event_type == StreamEventType.RESPONSE_COMPLETED:
-                        final_response = chunk.data.get("response")
-                    elif chunk.event_type == StreamEventType.RESPONSE_INCOMPLETE:
-                        final_response = _billed(chunk.data.get("response"))
-                        cut_off = OpenAIResponseParser.cut_off_answer(chunk.data.get("response"))
-                        failure = str(cut_off)
-                    elif chunk.event_type == StreamEventType.RESPONSE_FAILED:
-                        final_response = _billed(chunk.data.get("response"))
-                        raise failed_response_error(chunk.data.get("error"), billed=final_response is not None)
-                    elif chunk.event_type == StreamEventType.FUNCTION_CALL_ARGUMENTS_DONE:
-                        arguments = chunk.data.get("arguments")
-
+                    variant.read(chunk)
+                    if variant.cut_off is not None:
+                        failure = str(variant.cut_off)
                     emitted = True
                     yield chunk
 
-                answer: Answer
-                if cut_off is not None:
-                    answer = cut_off
-                elif final_response is None:
-                    answer = UnusableAnswer(UnusableReason.EMPTY, "Flux terminé sans réponse finale")
-                else:
-                    if arguments and response_model:
-                        answer = read_structured_answer(arguments, response_model)
-                    else:
-                        answer = OpenAIResponseParser.parse_response(final_response, response_model)
-                if final_response is None:
+                if variant.response is None:
                     received_text = stream_parser.received_text
-                answer = self._with_usage(answer, final_response)
+                answer = self._with_usage(variant.answer(), variant.response)
                 failure = str(answer) if isinstance(answer, UnusableAnswer) else None
                 yield answer
             except asyncio.CancelledError:
@@ -383,7 +399,7 @@ class OpenAIClient(ILLMClient):
                 failure = e.provider_detail
                 # Sans réponse finale, personne d'autre ne compte ce que le modèle a déjà facturé :
                 # tous les appelants n'ont pas de puits de diffusion.
-                if final_response is None and (e.timed_out or emitted):
+                if variant.response is None and (e.timed_out or emitted):
                     received_text = stream_parser.received_text
                     e.recorded = True
                 raise
@@ -396,11 +412,11 @@ class OpenAIClient(ILLMClient):
                 await _close_stream(chunks, stream)
                 # Flux quitté par l'appelant avant la réponse finale : c'est lui qui estime
                 # l'usage de ce qu'il a reçu (``record_interrupted_usage``).
-                if final_response is not None or received_text is not None:
+                if variant.response is not None or received_text is not None:
                     await record_off_loop(
                         partial(
                             self._track_variant,
-                            final_response,
+                            variant.response,
                             received_text=received_text,
                             prompt=tracked_prompt,
                             duration_ms=int((time.time() - start_time) * 1000),

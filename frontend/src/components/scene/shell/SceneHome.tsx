@@ -14,75 +14,39 @@
  * (`sceneCover`), mêmes gestes que la ligne ; carte REPRENDRE teintée du lieu. Au téléphone, la
  * reprise reste la ligne. Ambiance Aucune : cartes sans couverture, page sans lavis.
  *
- * Les blocs (ligne et carte d'une scène, reprise, distribution, cases) sont dans `home/`.
+ * Ici, l'assemblage. Dans `home/` : ce qui est affiché (`useShownScenes`), la reprise
+ * (`useSceneToResume`), le menu d'une scène (`useSceneMenu`), les couvertures (`useCoverContext`)
+ * et les blocs de l'écran.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { listCollections } from '../../../api/collections'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useToast } from '../../shared'
 import { useDialogueBatchActions } from '../../../hooks/useDialogueBatchActions'
 import { BatchExportSummaryBanner } from '../../unityDialogues/BatchExportSummaryBanner'
 import { DialogueBatchDialogs } from '../../unityDialogues/DialogueBatchDialogs'
 import { DialogueListContextMenu } from '../../unityDialogues/DialogueListContextMenu'
-import { searchUnityDialogues } from '../../../api/dialogueSearch'
 import { useSceneHomeStore } from '../../../store/sceneHomeStore'
-import { effectiveTheme, useAppearanceStore } from '../../../store/appearanceStore'
-import { useGddImageIndex } from '../../../store/gddImageStore'
-import { useAmbianceLevel } from '../../../hooks/useSceneAmbiance'
-import { useNarrowInlineSize } from '../../../hooks/useNarrowInlineSize'
-import { homeWashes, type HomeWashes } from '../../../utils/sceneAmbiance'
 import type { UnityDialogueMetadata } from '../../../types/api'
-import { compareDialogueListEntries, type DialogueSizeAccessor } from '../../../utils/dialogueListSort'
-import { dialogueDocumentId, getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
-import { readSceneResume, type SceneResume } from '../../../utils/sceneResume'
-import {
-  redesignControl,
-  redesignFont,
-  redesignHairline,
-  redesignSurface,
-  redesignText,
-} from '../../../theme/redesignTokens'
-import { isSameScene } from '../../../utils/sceneRoute'
+import { dialogueDocumentId, getDialogueDisplayTitle } from '../../../utils/formatDialogueTitle'
+import { sceneHomeShownLabel } from '../../../utils/sceneHomeFilters'
+import type { SceneResume } from '../../../utils/sceneResume'
+import { redesignHairline } from '../../../theme/redesignTokens'
 import { SceneHomeFilterBar, type SceneHomeCollectionActions } from './SceneHomeFilterBar'
 import { SceneHomeExportsMenu, SceneHomeSelectionBar } from './SceneHomeSelectionBar'
-import {
-  filterScenes,
-  hasActiveSceneFilters,
-  liftVanishedFilters,
-  sceneAuthorOptions,
-  sceneCharacterOptions,
-  sceneHomeShownLabel,
-  sceneStateCounts,
-} from '../../../utils/sceneHomeFilters'
 import { sceneHomeSummary } from './sceneHomeModel'
-import { sceneCover, sceneCoverWantsIndex } from './sceneCoverModel'
-import { ErrorLine } from './home/ErrorLine'
-import { HomeBackupAlert } from './home/HomeBackupAlert'
-import { secondaryText } from './home/homeStyles'
-import type { CoverContext, SceneMenuRequest } from './home/homeTypes'
-import { NewSceneButton } from './home/NewSceneButton'
+import { sceneCover } from './sceneCoverModel'
+import { EmptySceneHome } from './home/EmptySceneHome'
+import { homeGutter, secondaryText } from './home/homeStyles'
+import { NoSceneMatches } from './home/NoSceneMatches'
 import { ResumeCard } from './home/ResumeCard'
 import { ResumeLine } from './home/ResumeLine'
+import { SceneGrid } from './home/SceneGrid'
+import { SceneHomeHeader } from './home/SceneHomeHeader'
 import { SceneHomeViewToggle } from './home/SceneHomeViewToggle'
 import { SceneRow } from './home/SceneRow'
-
-export const SCENE_HOME_EMPTY_TITLE = "Aucune scène pour l'instant."
-export const SCENE_HOME_EMPTY_TEXT =
-  "Une scène réunit un PNJ, un PJ et ce qui doit se passer ; le dialogue s'écrit ensuite, à la main ou avec le modèle."
-export const SCENE_HOME_READ_ONLY = 'Lecture seule : la création de scènes demande un compte.'
-export const SCENE_HOME_NO_MATCH_TITLE = 'Aucune scène ne correspond.'
-export const SCENE_HOME_NO_MATCH_TEXT =
-  "Les scènes qui répondent à la recherche et aux filtres s'affichent ici. Retirer un filtre, ou créer une nouvelle scène."
-
-const SCENE_HOME_COLLECTIONS_QUERY_KEY = ['scene-home', 'collections'] as const
-/** Même anti-rebond que la recherche plein texte de la liste des dialogues. */
-export const SCENE_HOME_SEARCH_DEBOUNCE_MS = 300
-export const SCENE_HOME_SEARCHING = 'Recherche…'
-/** Vue Couvertures : trois cartes par rangée, deux sous cette largeur, une au téléphone. */
-export const SCENE_HOME_TWO_COLUMNS_BELOW = 1100
-
-/** « Plus longues / plus courtes » : les répliques que montre la ligne. */
-const sceneSize: DialogueSizeAccessor = (scene) => scene.reply_count ?? scene.node_count
+import { useCoverContext } from './home/useCoverContext'
+import { useSceneMenu } from './home/useSceneMenu'
+import { useSceneToResume } from './home/useSceneToResume'
+import { useShownScenes } from './home/useShownScenes'
 
 export interface SceneHomeProps {
   scenes: UnityDialogueMetadata[] | null
@@ -109,14 +73,6 @@ export interface SceneHomeProps {
   onOpenSceneAt?: (documentId: string, focusNodeId?: string) => void
 }
 
-function isInteractive(el: Element): boolean {
-  return (
-    el.closest(
-      'input, textarea, select, button, a[href], [contenteditable=""], [contenteditable="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"], [role="button"]',
-    ) !== null
-  )
-}
-
 export function SceneHome({
   scenes,
   isLoading,
@@ -135,101 +91,19 @@ export function SceneHome({
 }: SceneHomeProps) {
   const homeRef = useRef<HTMLElement>(null)
   const toast = useToast()
-  const queryClient = useQueryClient()
-  const filters = useSceneHomeStore((s) => s.filters)
-  const sort = useSceneHomeStore((s) => s.sort)
-  const setFilters = useSceneHomeStore((s) => s.setFilters)
-  const clearFilters = useSceneHomeStore((s) => s.clearFilters)
   const view = useSceneHomeStore((s) => s.view)
   const setView = useSceneHomeStore((s) => s.setView)
+  const setFilters = useSceneHomeStore((s) => s.setFilters)
   const hasList = Boolean(scenes && scenes.length > 0)
   const couvertures = view === 'couvertures'
 
-  const { level } = useAmbianceLevel()
-  const theme = useAppearanceStore((s) => effectiveTheme(s))
-  // Index des images : en Pleine seulement (le hook ne demande rien sinon), et s'il y a une fiche.
-  const wantsIndex = useMemo(() => couvertures && sceneCoverWantsIndex(scenes ?? []), [couvertures, scenes])
-  const imageIndex = useGddImageIndex(wantsIndex)
-  const coverContext = useMemo<CoverContext>(() => {
-    const cache = new Map<string, HomeWashes>()
-    return {
-      level,
-      index: imageIndex,
-      washesOf: (tint) => {
-        if (!tint || level === 'aucune') return null
-        let washes = cache.get(tint)
-        if (!washes) {
-          washes = homeWashes(tint, theme, redesignSurface.base)
-          cache.set(tint, washes)
-        }
-        return washes
-      },
-    }
-  }, [level, imageIndex, theme])
-  const { ref: gridRef, isNarrow: gridNarrow } = useNarrowInlineSize(SCENE_HOME_TWO_COLUMNS_BELOW)
+  const { shown, searchPending, collections, refreshCollections, filterOptions } = useShownScenes(scenes)
+  const covers = useCoverContext(scenes, couvertures)
+  const { resumeScene, offered } = useSceneToResume(scenes, homeRef, onResumeScene)
+  const { menu, openMenu, closeMenu, refocusOnNextList } = useSceneMenu(scenes, homeRef)
 
-  const collectionsQuery = useQuery({
-    queryKey: SCENE_HOME_COLLECTIONS_QUERY_KEY,
-    queryFn: listCollections,
-    enabled: hasList,
-    retry: false,
-  })
-  const collections = collectionsQuery.isError ? null : (collectionsQuery.data ?? null)
-
-  const trimmedQuery = filters.query.trim()
-  const [debouncedQuery, setDebouncedQuery] = useState(trimmedQuery)
-  useEffect(() => {
-    const handle = window.setTimeout(() => setDebouncedQuery(trimmedQuery), SCENE_HOME_SEARCH_DEBOUNCE_MS)
-    return () => window.clearTimeout(handle)
-  }, [trimmedQuery])
-  const searchQuery = useQuery({
-    queryKey: ['scene-home', 'search', debouncedQuery],
-    queryFn: () => searchUnityDialogues(debouncedQuery),
-    enabled: hasList && debouncedQuery !== '',
-    retry: false,
-  })
-  // En échec, ou pour une autre requête que celle tapée, le filtre local reste seul juge.
-  const searchIds = useMemo(
-    () =>
-      searchQuery.data && debouncedQuery === trimmedQuery
-        ? new Set(searchQuery.data.document_ids.map((id) => normalizeDialogueFilenameKey(id)))
-        : null,
-    [searchQuery.data, debouncedQuery, trimmedQuery],
-  )
-  const collectionMembers = useMemo(() => {
-    const active = collections?.find((c) => c.id === filters.collectionId)
-    return active ? new Set(active.dialogue_ids.map((id) => normalizeDialogueFilenameKey(id))) : null
-  }, [collections, filters.collectionId])
-
-  const characters = useMemo(() => (scenes ? sceneCharacterOptions(scenes) : []), [scenes])
-  const authors = useMemo(() => (scenes ? sceneAuthorOptions(scenes) : []), [scenes])
-  const counts = useMemo(() => sceneStateCounts(scenes ?? []), [scenes])
-  const visible = useMemo(
-    () =>
-      scenes
-        ? filterScenes(scenes, filters, { searchIds, collectionMembers }).sort(compareDialogueListEntries(sort, sceneSize))
-        : [],
-    [scenes, filters, searchIds, collectionMembers, sort],
-  )
-
-  // Collection supprimée ailleurs, personnage ou auteur disparu du listing : le filtre est levé.
-  const collectionsSettled = collectionsQuery.isSuccess || collectionsQuery.isError
-  useEffect(() => {
-    if (!scenes) return
-    const patch = liftVanishedFilters(useSceneHomeStore.getState().filters, {
-      collectionIds: collectionsSettled ? (collections ?? []).map((c) => c.id) : null,
-      characters: characters.map((c) => c.value),
-      authors: authors.map((a) => a.value),
-    })
-    if (patch) setFilters(patch)
-  }, [scenes, collections, collectionsSettled, characters, authors, setFilters])
-
-  const visibleIds = useMemo(() => visible.map((scene) => dialogueDocumentId(scene.filename)), [visible])
+  const shownIds = useMemo(() => shown.map((scene) => dialogueDocumentId(scene.filename)), [shown])
   const listedIds = useMemo(() => (scenes ?? []).map((scene) => dialogueDocumentId(scene.filename)), [scenes])
-  const refreshCollections = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: SCENE_HOME_COLLECTIONS_QUERY_KEY }),
-    [queryClient],
-  )
   const liftDeletedCollection = useCallback(
     (collectionId: string) => {
       if (useSceneHomeStore.getState().filters.collectionId === collectionId) setFilters({ collectionId: null })
@@ -237,63 +111,24 @@ export function SceneHome({
     [setFilters],
   )
   const openFromReport = useCallback(
-    (documentId: string, focusNodeId?: string) => {
-      if (onOpenSceneAt) {
-        onOpenSceneAt(documentId, focusNodeId)
-        return
-      }
-      const match = scenes?.find((scene) => dialogueDocumentId(scene.filename) === documentId)
-      if (match) onOpenScene(match)
-    },
-    [onOpenSceneAt, onOpenScene, scenes],
+    (documentId: string, focusNodeId?: string) => onOpenSceneAt?.(documentId, focusNodeId),
+    [onOpenSceneAt],
   )
-  const batchActions = useDialogueBatchActions({
+  const actions = useDialogueBatchActions({
     toast,
-    visibleDocumentIds: visibleIds,
+    visibleDocumentIds: shownIds,
     listedDocumentIds: listedIds,
     onOpenFromReport: openFromReport,
     refreshCollections,
     onCollectionDeleted: liftDeletedCollection,
   })
+  const { createCollection, updateCollection, deleteCollection } = actions
   const collectionActions = useMemo<SceneHomeCollectionActions | undefined>(
-    () =>
-      canWrite
-        ? {
-            create: batchActions.createCollection,
-            update: batchActions.updateCollection,
-            delete: batchActions.deleteCollection,
-          }
-        : undefined,
-    [canWrite, batchActions.createCollection, batchActions.updateCollection, batchActions.deleteCollection],
+    () => (canWrite ? { create: createCollection, update: updateCollection, delete: deleteCollection } : undefined),
+    [canWrite, createCollection, updateCollection, deleteCollection],
   )
-  const [menu, setMenu] = useState<SceneMenuRequest | null>(null)
-  const menuRef = useRef(menu)
-  menuRef.current = menu
-  const focusFirstScene = useCallback(() => {
-    homeRef.current?.querySelector<HTMLElement>('[data-testid="scene-home-item"]')?.focus()
-  }, [])
-  const closeMenu = useCallback(() => {
-    const returnFocus = menuRef.current?.returnFocus
-    setMenu(null)
-    if (!returnFocus) return
-    if (returnFocus.isConnected) returnFocus.focus()
-    else focusFirstScene()
-  }, [focusFirstScene])
-  // Scène supprimée : sa ligne peut disparaître après la fermeture du menu, et le focus avec elle.
-  // Le listing relu sans elle rend le focus à la liste plutôt qu'à la page (où ↵ reprendrait une
-  // scène) ; le drapeau ne vit que jusqu'à cette relecture.
-  const refocusAfterDeleteRef = useRef(false)
-  useEffect(() => {
-    if (!refocusAfterDeleteRef.current) return
-    refocusAfterDeleteRef.current = false
-    const el = document.activeElement
-    if (el && el !== document.body && el.isConnected) return
-    focusFirstScene()
-  }, [scenes, focusFirstScene])
 
-  // Recherche serveur en attente : son résultat peut encore ajouter des scènes.
-  const searchPending = trimmedQuery !== '' && (debouncedQuery !== trimmedQuery || searchQuery.isFetching)
-  const shownLabel = scenes && scenes.length > 0 ? sceneHomeShownLabel(visible.length, scenes.length) : null
+  const shownLabel = scenes && scenes.length > 0 ? sceneHomeShownLabel(shown.length, scenes.length) : null
   useEffect(() => {
     // Pendant l'attente, le pied garde son compte précédent plutôt qu'un compte trop bas.
     if (searchPending && shownLabel !== null) return
@@ -303,94 +138,22 @@ export function SceneHome({
     if (!onShownChange) return
     return () => onShownChange(null)
   }, [onShownChange])
-  // Lue après montage : la scène qu'on vient de quitter écrit sa reprise en se démontant.
-  const [resume, setResume] = useState<SceneResume | null>(null)
-  useEffect(() => {
-    setResume(readSceneResume())
-  }, [])
 
-  const resumeEntry = resume && scenes ? scenes.find((s) => isSameScene(s.filename, resume.sceneId)) : undefined
-  const resumable = resume && resumeEntry && onResumeScene ? resume : null
-  // Sous les filtres : dès qu'un filtre agit, les résultats viennent en premier.
-  const resumeShown = resumable !== null && !hasActiveSceneFilters(filters)
-
-  // ↵ hors champ et hors bouton : reprendre la dernière scène.
-  const resumeRef = useRef<(() => void) | null>(null)
-  resumeRef.current = resumeShown && resumable && onResumeScene ? () => onResumeScene(resumable) : null
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || event.repeat || event.isComposing || event.defaultPrevented) return
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      const run = resumeRef.current
-      if (!run) return
-      if (document.querySelector('[aria-modal="true"], [role="alertdialog"]')) return
-      const el = document.activeElement
-      const onHome = !el || el === document.body || (homeRef.current?.contains(el) && !isInteractive(el))
-      if (!onHome) return
-      event.preventDefault()
-      run()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-
-  const noticeLine = notice ? (
-    <p role="alert" style={{ ...secondaryText, fontSize: '13px' }}>
-      {notice}
-    </p>
-  ) : null
-  const gutter = compact ? 14 : 40
-
-  // Board `Etats` 06 : le premier écran dit ce qu'est une scène et ne propose qu'un geste.
   if (scenes && scenes.length === 0) {
     return (
-      <section
-        ref={homeRef}
-        data-testid="scene-home"
-        aria-label="Accueil"
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          padding: compact ? '20px 14px' : '20px 34px',
-        }}
-      >
-        {noticeLine}
-        <HomeBackupAlert compact={compact} />
-        <h1
-          style={{
-            margin: '0 0 9px',
-            fontFamily: redesignFont.serif,
-            fontWeight: 400,
-            fontSize: '26px',
-            lineHeight: 1.15,
-            color: redesignText.strong,
-          }}
-        >
-          {SCENE_HOME_EMPTY_TITLE}
-        </h1>
-        <p style={{ ...secondaryText, margin: '0 0 20px', maxWidth: 320 }}>{SCENE_HOME_EMPTY_TEXT}</p>
-        {onCreateScene ? (
-          <NewSceneButton onClick={onCreateScene} creating={creating} />
-        ) : (
-          <p style={secondaryText}>{SCENE_HOME_READ_ONLY}</p>
-        )}
-        {createError && (
-          <div style={{ marginTop: 9 }}>
-            <ErrorLine message={createError} />
-          </div>
-        )}
-      </section>
+      <EmptySceneHome
+        notice={notice}
+        onCreateScene={onCreateScene}
+        creating={creating}
+        createError={createError}
+        compact={compact}
+      />
     )
   }
 
-  const summary = scenes ? sceneHomeSummary(scenes) : null
-  const resumeTint =
-    couvertures && resumeEntry ? sceneCover(resumeEntry, { level, index: null }).tint : null
+  const resumeTint = couvertures && resumeScene ? sceneCover(resumeScene, { level: covers.level, index: null }).tint : null
   // Lavis de page de la vue Couvertures : la teinte de la scène à reprendre, sinon aucun.
-  const homeWash = coverContext.washesOf(resumeTint)?.home
+  const homeWash = covers.washesOf(resumeTint)?.home
 
   return (
     <section
@@ -408,110 +171,57 @@ export function SceneHome({
         ...(homeWash ? { background: homeWash } : {}),
       }}
     >
-      <div
-        style={{
-          flex: 'none',
-          padding: `26px ${gutter}px 20px`,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 20,
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 20,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 20, rowGap: 9, minWidth: 0 }}>
-            <h1
-              style={{
-                margin: 0,
-                fontFamily: redesignFont.serif,
-                fontWeight: 400,
-                fontSize: '34px',
-                lineHeight: 1,
-                color: redesignText.strong,
-              }}
-            >
-              Scènes
-            </h1>
-            {summary && (
-              <span
-                data-testid="scene-home-summary"
-                style={{
-                  fontFamily: redesignFont.mono,
-                  fontSize: '10px',
-                  letterSpacing: '0.08em',
-                  color: redesignText.label,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {summary}
-              </span>
-            )}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 20 }}>
-            {hasList && <SceneHomeViewToggle view={view} compact={compact} onChange={setView} />}
-            {hasList && (
+      <SceneHomeHeader
+        summary={scenes && sceneHomeSummary(scenes)}
+        tools={
+          hasList && (
+            <>
+              <SceneHomeViewToggle view={view} compact={compact} onChange={setView} />
               <SceneHomeExportsMenu
                 compact={compact}
-                onOpenLogs={canWrite ? () => batchActions.setShowExportLogsPanel(true) : undefined}
-                onOpenDownloadOptions={() => batchActions.setShowDownloadOptionsPanel(true)}
+                onOpenLogs={canWrite ? () => actions.setShowExportLogsPanel(true) : undefined}
+                onOpenDownloadOptions={() => actions.setShowDownloadOptionsPanel(true)}
               />
-            )}
-            {onCreateScene ? (
-              <NewSceneButton onClick={onCreateScene} creating={creating} />
-            ) : (
-              <p style={{ ...secondaryText, fontSize: '12.5px' }}>{SCENE_HOME_READ_ONLY}</p>
-            )}
-          </div>
-        </div>
-        {createError && <ErrorLine message={createError} />}
-        {noticeLine}
-        <HomeBackupAlert compact={compact} />
-      </div>
+            </>
+          )
+        }
+        notice={notice}
+        onCreateScene={onCreateScene}
+        creating={creating}
+        createError={createError}
+        compact={compact}
+      />
 
       {hasList ? (
-        <SceneHomeFilterBar
-          collections={collections}
-          characters={characters}
-          authors={authors}
-          counts={counts}
-          compact={compact}
-          collectionActions={collectionActions}
-        />
+        <SceneHomeFilterBar {...filterOptions} compact={compact} collectionActions={collectionActions} />
       ) : (
         <div aria-hidden="true" style={{ flex: 'none', borderTop: `1px solid ${redesignHairline.standard}` }} />
       )}
-      {canWrite && hasList && batchActions.checkedCount > 0 && (
+      {canWrite && hasList && actions.checkedCount > 0 && (
         <div style={compact ? { flex: 'none', position: 'sticky', top: 0, zIndex: 2 } : { flex: 'none' }}>
           <SceneHomeSelectionBar
-            count={batchActions.checkedCount}
-            allSelected={batchActions.allVisibleChecked}
+            count={actions.checkedCount}
+            allSelected={actions.allVisibleChecked}
             collections={collections}
-            busy={batchActions.batchValidation.isValidating || batchActions.batch.isBatchExporting}
-            addingToCollection={batchActions.isAddingToCollection}
+            busy={actions.batchValidation.isValidating || actions.batch.isBatchExporting}
+            addingToCollection={actions.isAddingToCollection}
             compact={compact}
-            onToggleSelectAll={batchActions.toggleSelectAll}
-            onValidate={batchActions.startValidate}
-            onPreview={() => void batchActions.startPreview()}
-            onExport={batchActions.startExport}
-            onAddToCollection={(collectionId) => void batchActions.addCheckedToCollection(collectionId)}
-            onClear={batchActions.clearSelection}
+            onToggleSelectAll={actions.toggleSelectAll}
+            onValidate={actions.startValidate}
+            onPreview={() => void actions.startPreview()}
+            onExport={actions.startExport}
+            onAddToCollection={(collectionId) => void actions.addCheckedToCollection(collectionId)}
+            onClear={actions.clearSelection}
           />
         </div>
       )}
-      {batchActions.batch.batchSummary && (
+      {actions.batch.batchSummary && (
         <BatchExportSummaryBanner
-          summary={batchActions.batch.batchSummary}
-          isDownloading={batchActions.isBatchDownloading}
-          onDismiss={batchActions.batch.dismissSummary}
-          onRetryFailed={() => void batchActions.batch.retryFailedExports()}
-          onDownloadAll={() => void batchActions.downloadAllExported()}
+          summary={actions.batch.batchSummary}
+          isDownloading={actions.isBatchDownloading}
+          onDismiss={actions.batch.dismissSummary}
+          onRetryFailed={() => void actions.batch.retryFailedExports()}
+          onDownloadAll={() => void actions.downloadAllExported()}
         />
       )}
       {/* Titre, filtres et sélection restent en place ; REPRENDRE défile avec la liste. Au téléphone,
@@ -520,23 +230,18 @@ export function SceneHome({
         data-testid="scene-home-scroll"
         style={{
           ...(compact ? { flex: 'none' } : { flex: 1, minHeight: 0, overflowY: 'auto' }),
-          padding: `0 ${gutter}px`,
+          padding: `0 ${homeGutter(compact)}px`,
         }}
       >
-        {resumeShown && resumeEntry && resumable && (
+        {offered && (
           <div style={{ paddingTop: 20 }}>
             {couvertures && !compact ? (
-              <ResumeCard
-                resume={resumable}
-                scene={resumeEntry}
-                cover={coverContext}
-                onResume={() => onResumeScene?.(resumable)}
-              />
+              <ResumeCard resume={offered.resume} scene={offered.scene} cover={covers} onResume={offered.run} />
             ) : (
               <ResumeLine
-                resume={resumable}
-                title={getDialogueDisplayTitle(resumeEntry)}
-                onResume={() => onResumeScene?.(resumable)}
+                resume={offered.resume}
+                title={getDialogueDisplayTitle(offered.scene)}
+                onResume={offered.run}
                 compact={compact}
               />
             )}
@@ -548,62 +253,10 @@ export function SceneHome({
             Les scènes n'ont pas pu être lues.
           </p>
         )}
-        {hasList && visible.length === 0 && searchPending && (
-          <p data-testid="scene-home-searching" role="status" style={{ ...secondaryText, padding: '34px 0' }}>
-            {SCENE_HOME_SEARCHING}
-          </p>
-        )}
-        {hasList && visible.length === 0 && !searchPending && (
-          <div
-            data-testid="scene-home-no-match"
-            style={{ padding: '34px 0', display: 'flex', flexDirection: 'column', gap: 9, maxWidth: 520 }}
-          >
-            <span style={{ fontFamily: redesignFont.serif, fontSize: '20px', color: redesignText.strong }}>
-              {SCENE_HOME_NO_MATCH_TITLE}
-            </span>
-            <p style={secondaryText}>{SCENE_HOME_NO_MATCH_TEXT}</p>
-            <button
-              type="button"
-              data-testid="scene-home-clear-filters"
-              onClick={clearFilters}
-              style={{
-                alignSelf: 'flex-start',
-                marginTop: 5,
-                height: compact ? 44 : 30,
-                padding: '0 12px',
-                borderRadius: 6,
-                border: `1px solid ${redesignControl.border}`,
-                background: 'transparent',
-                color: redesignText.body,
-                fontFamily: 'inherit',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-              }}
-            >
-              Retirer les filtres
-            </button>
-          </div>
-        )}
-        {visible.length > 0 && (
-          <div ref={gridRef}>
-          <ol
-            aria-label="Toutes les scènes"
-            data-view={view}
-            style={
-              couvertures
-                ? {
-                    listStyle: 'none',
-                    margin: 0,
-                    padding: '20px 0',
-                    display: 'grid',
-                    gridTemplateColumns: `repeat(${compact ? 1 : gridNarrow ? 2 : 3}, minmax(0, 1fr))`,
-                    gap: 18,
-                    alignItems: 'start',
-                  }
-                : { listStyle: 'none', margin: 0, padding: 0 }
-            }
-          >
-            {visible.map((scene) => {
+        {hasList && shown.length === 0 && <NoSceneMatches searchPending={searchPending} compact={compact} />}
+        {shown.length > 0 && (
+          <SceneGrid view={view} compact={compact}>
+            {shown.map((scene) => {
               const documentId = dialogueDocumentId(scene.filename)
               return (
                 <SceneRow
@@ -614,20 +267,19 @@ export function SceneHome({
                   selection={
                     canWrite
                       ? {
-                          checked: batchActions.isChecked(documentId),
-                          onChange: (checked) => batchActions.setChecked(documentId, checked),
+                          checked: actions.isChecked(documentId),
+                          onChange: (checked) => actions.setChecked(documentId, checked),
                         }
                       : undefined
                   }
                   menuOpen={menu?.scene.filename === scene.filename}
-                  onOpenMenu={setMenu}
+                  onOpenMenu={openMenu}
                   onCloseMenu={closeMenu}
-                  cover={couvertures ? coverContext : undefined}
+                  cover={couvertures ? covers : undefined}
                 />
               )
             })}
-          </ol>
-          </div>
+          </SceneGrid>
         )}
       </div>
       {menu && (
@@ -637,20 +289,16 @@ export function SceneHome({
           autoFocusFirstItem={menu.returnFocus !== null}
           onClose={closeMenu}
           onSelect={onOpenScene}
-          onValidateSchema={batchActions.validateDocumentSchema}
-          onDownload={(scene) => void batchActions.downloadDialogue(scene)}
-          onDeleted={
-            onScenesChanged
-              ? async () => {
-                  refocusAfterDeleteRef.current = true
-                  await onScenesChanged()
-                }
-              : undefined
-          }
+          onValidateSchema={actions.validateDocumentSchema}
+          onDownload={(scene) => void actions.downloadDialogue(scene)}
+          onDeleted={async () => {
+            refocusOnNextList()
+            await onScenesChanged?.()
+          }}
           onDeleteError={(message) => toast(`Suppression impossible : ${message}`, 'error')}
         />
       )}
-      <DialogueBatchDialogs actions={batchActions} />
+      <DialogueBatchDialogs actions={actions} />
     </section>
   )
 }

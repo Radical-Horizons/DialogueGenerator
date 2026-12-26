@@ -26,20 +26,18 @@ from api.dependencies import (
     get_token_estimation_service,
 )
 from api.exceptions import (
-    AllLLMProvidersUnavailableError,
-    APIException,
     InternalServerException,
     NotFoundException,
     ValidationException,
-    public_error_message,
 )
+from core.errors import AuthorFacingError, public_error_message
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
-    fingerprint_for_selections_safe,
+    note_gdd_context_safe,
     require_generation_rights,
     resolve_and_enrich_graph_context,
 )
@@ -51,7 +49,7 @@ from api.schemas.batch_node_generation import (
     BatchGenerateParentItemResponse,
     SuggestedConnectionPayload,
 )
-from api.schemas.dialogue import GenerateUnityDialogueRequest
+from services.opening_request import GenerateUnityDialogueRequest
 from api.schemas.graph import (
     EstimateCostRequest,
     GenerateNodeRequest,
@@ -78,6 +76,7 @@ from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory
+from services.gdd_context_fingerprint import NotedGddContext
 from services.generation_intention import intent_notes, resolve_intent_notes
 from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
@@ -126,6 +125,7 @@ def _report_to_response(report: BatchNodeGenerationReport) -> BatchGenerateFromN
                 failed_choices_count=item.failed_choices_count,
                 total_choices_count=item.total_choices_count,
                 context_gdd_content_fingerprint=item.context_gdd_content_fingerprint,
+                context_gdd_selections=item.context_gdd_selections,
             )
         )
     return BatchGenerateFromNodesReport(
@@ -181,7 +181,7 @@ def _assert_job_owner(
     owner = str(job.get("owner_username") or "")
     if owner != _owner_key(current_user) and current_user.get("role") != "admin":
         raise NotFoundException(
-            resource_type="BatchGenerateJob",
+            resource_type="Lot de génération",
             resource_id=job_id,
             request_id=request_id,
         )
@@ -193,9 +193,9 @@ GenerationRequest = Union[GenerateNodeRequest, GenerateUnityDialogueRequest]
 
 def generation_action(request_data: GenerationRequest) -> UsageAction:
     """Type d'action d'une génération de réplique au suivi d'usage."""
-    if request_data.variant:
-        return "variant"
-    return "opening" if isinstance(request_data, GenerateUnityDialogueRequest) else "continuation"
+    if isinstance(request_data, GenerateUnityDialogueRequest):
+        return "variant" if request_data.variant else "opening"
+    return "variant" if request_data.variant_of else "continuation"
 
 
 async def execute_generate_node(
@@ -246,8 +246,7 @@ async def execute_generate_node(
         configure_client(llm_client)
 
     intentions: Mapping[str, str] = {}
-    fingerprint: Optional[str] = None
-    template: Dict[str, Optional[str]] = {}
+    attachment: Dict[str, Optional[str]] = {}
     with collect_node_provenance() as provenance:
         if isinstance(request_data, GenerateUnityDialogueRequest):
             result = await orchestrator.generate_opening(request_data, llm_client)
@@ -258,15 +257,16 @@ async def execute_generate_node(
                 result = await _generate_continuation(
                     request_data, llm_client, orchestrator, context_builder
                 )
-            fingerprint = await asyncio.to_thread(
-                fingerprint_for_selections_safe, context_builder, request_data.context_selections
-            )
-            template = {
+            attachment = {
                 "template_id": request_data.template_id,
                 "template_name": request_data.template_name,
+                "variant_of": request_data.variant_of,
             }
     if provenance_out is not None:
         provenance_out.update(provenance)
+    noted = await asyncio.to_thread(
+        note_gdd_context_safe, context_builder, _sent_selections(request_data)
+    )
 
     logger.info(
         "Génération terminée: %d nœud(s), parent: %s (request_id: %s)",
@@ -285,7 +285,7 @@ async def execute_generate_node(
             result.nodes,
             request_data.dialogue_id,
             compute_relevance=True,
-            **template,
+            **attachment,
         )
 
     return GenerateNodeResponse(
@@ -298,10 +298,18 @@ async def execute_generate_node(
         connected_choices_count=result.connected_choices_count,
         failed_choices_count=result.failed_choices_count,
         total_choices_count=result.total_choices_count,
-        context_gdd_content_fingerprint=fingerprint,
+        context_gdd_content_fingerprint=noted.fingerprint if noted else None,
+        context_gdd_selections=noted.selections if noted else None,
         warnings=result.warnings or None,
         intentions=_intentions_of(result.nodes, intentions),
     )
+
+
+def _sent_selections(request_data: GenerationRequest) -> Dict[str, Any]:
+    """Sélection telle que le front l'a envoyée, pour une suite comme pour une ouverture."""
+    if isinstance(request_data, GenerateUnityDialogueRequest):
+        return request_data.context_selections.model_dump(mode="json", exclude_unset=True, exclude_none=True)
+    return request_data.context_selections
 
 
 async def _generate_continuation(
@@ -391,6 +399,7 @@ async def generate_node(
                 )
             ],
             request_data.llm_model_identifier,
+            config_service=config_service,
             token_service=token_service,
             prompt_context_factory=prompt_context_factory,
             context_builder=context_builder,
@@ -417,9 +426,7 @@ async def generate_node(
             message=str(e),
             request_id=request_id,
         )
-    except APIException:
-        raise
-    except AllLLMProvidersUnavailableError:
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception("Erreur lors de la génération de nœud (request_id: %s)", request_id)
@@ -484,7 +491,7 @@ async def start_batch_generate_from_nodes_job(
         resume_job_id=request_data.resume_job_id,
         item_ids=parent_ids,
         current_user=current_user,
-        resource_type="BatchGenerateJob",
+        resource_type="Lot de génération",
         request_id=request_id,
     )
     # Seuls les succès sont acquis : erreurs et skips repassent à la reprise.
@@ -526,10 +533,13 @@ async def start_batch_generate_from_nodes_job(
                     system_prompt_override=request_data.system_prompt_override,
                     game_rules=request_data.game_rules,
                     max_completion_tokens=request_data.max_completion_tokens,
+                    # Ce lot n'écrit jamais d'intention, même ouverte par défaut au serveur.
+                    intent_notes=False,
                 )
                 for p in parents
             ],
             request_data.llm_model_identifier,
+            config_service=config_service,
             token_service=token_service,
             prompt_context_factory=prompt_context_factory,
             context_builder=context_builder,
@@ -586,8 +596,8 @@ async def start_batch_generate_from_nodes_job(
                 )
                 return enriched
 
-            def fingerprint_for(selections: Dict[str, Any]) -> Optional[str]:
-                return fingerprint_for_selections_safe(context_builder, selections)
+            def note_context(selections: Dict[str, Any]) -> Optional[NotedGddContext]:
+                return note_gdd_context_safe(context_builder, selections)
 
             offset = len(done)
             # Posé dans la tâche du job (et non dans la requête qui l'a créée).
@@ -619,7 +629,7 @@ async def start_batch_generate_from_nodes_job(
                     max_choices=max_choices,
                     choices_mode=choices_mode,
                     enrich_context=enrich_context,
-                    fingerprint_for=fingerprint_for,
+                    note_context=note_context,
                     should_cancel=lambda: job_manager.is_cancelled(job_id),
                     on_progress=lambda current, _total, detail: job_manager.set_progress(
                         job_id, current + offset, detail
@@ -681,7 +691,7 @@ async def get_batch_generate_from_nodes_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchGenerateJob",
+            resource_type="Lot de génération",
             resource_id=job_id,
             request_id=request_id,
         )
@@ -726,7 +736,7 @@ async def cancel_batch_generate_from_nodes_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchGenerateJob",
+            resource_type="Lot de génération",
             resource_id=job_id,
             request_id=request_id,
         )

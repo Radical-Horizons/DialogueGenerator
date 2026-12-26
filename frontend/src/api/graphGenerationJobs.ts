@@ -38,6 +38,8 @@ interface EventBase {
 }
 
 export type GraphGenerationEvent =
+  /** Prompt parti : son coût est déjà engagé. */
+  | (EventBase & { type: 'sent' })
   | (EventBase & { type: 'draft'; draft: GenerationDraft })
   | (EventBase & { type: 'trace'; delta: string })
   | (EventBase & {

@@ -49,7 +49,8 @@ import { SCRIPT_MARGIN_INSET, scriptMargin, speakerEntryId } from './scriptMargi
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
 import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { redesignHairline } from '../../../theme/redesignTokens'
-import { useWriteSlotStore, type WriteSlotTarget } from '../../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import type { WriteSlotTarget } from '../../../store/writeSlot/model'
 import { TEST_RESULT_EDGE_CONFIG } from '../../../utils/graphEdgeBuilders'
 import { SceneLoading } from '../shell/SceneLoading'
 import {

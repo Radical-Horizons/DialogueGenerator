@@ -19,7 +19,6 @@ import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
-import logging
 
 # Adjust imports based on your project structure
 # Assuming pytest is run from the project root (Notion_Scrapper)
@@ -115,13 +114,6 @@ def mock_gdd_project_root(monkeypatch, temp_test_dir: Path):
     with open(temp_test_dir / "import" / "Bible_Narrative" / "Vision.json", "w") as f:
         json.dump({"Resume": "Vision du monde test."}, f)
     # Add more dummy files as needed for comprehensive tests
-
-    # Create empty structure files so they are found and logged with INFO by default
-    # if the specific test doesn't override them.
-    with open(temp_test_dir / "GDD" / "categories" / "structure_macro.json", "w") as f:
-        json.dump({}, f)
-    with open(temp_test_dir / "GDD" / "categories" / "structure_micro.json", "w") as f:
-        json.dump({}, f)
 
     return temp_test_dir
 
@@ -270,40 +262,6 @@ class TestContextBuilderGDDLoading:
         assert cb.communities == [] 
         assert f"Fichier GDD illisible, ses fiches manquent : {communities_file_path.name}" in caplog.text
 
-    def test_load_gdd_files_structure_macro_micro_as_dict(self, mock_gdd_project_root, dummy_context_config_file, caplog):
-        """Tests loading structure_macro.json and structure_micro.json when they are single dictionaries."""
-        macro_path = mock_gdd_project_root / "GDD" / "categories" / "structure_macro.json"
-        micro_path = mock_gdd_project_root / "GDD" / "categories" / "structure_micro.json"
-        
-        macro_data = {"titre_macro": "Le Grand Plan", "chapitres": []}
-        micro_data = {"titre_micro": "Détails Fins", "sections": []}
-
-        with open(macro_path, "w") as f:
-            json.dump(macro_data, f)
-        with open(micro_path, "w") as f:
-            json.dump(micro_data, f)
-
-        # Ensure caplog captures INFO level messages for this specific test
-        # Must be set BEFORE the code that generates the logs is run.
-        caplog.set_level(logging.INFO, logger="core.context.context_builder")
-
-        cb = ContextBuilder(
-            config_file_path=dummy_context_config_file,
-            gdd_categories_path=mock_gdd_project_root / "GDD" / "categories",
-            gdd_import_path=mock_gdd_project_root / "import" / "Bible_Narrative",
-        )
-        cb.load_gdd_files()
-
-        assert cb.macro_structure == macro_data
-        assert cb.micro_structure == micro_data
-
-        macro_message_part = f"Fichier {macro_path.name} chargé comme objet unique."
-        micro_message_part = f"Fichier {micro_path.name} chargé comme objet unique."
-        assert any(macro_message_part in record.message for record in caplog.records if record.levelname == 'INFO'), \
-               f"Expected info substring '{macro_message_part}' not found in infos: {caplog.text}"
-        assert any(micro_message_part in record.message for record in caplog.records if record.levelname == 'INFO'), \
-               f"Expected info substring '{micro_message_part}' not found in infos: {caplog.text}"
-
 # Placeholder for future tests
 @pytest.mark.unit
 class TestContextBuilderDataAccess:
@@ -423,30 +381,6 @@ class TestContextBuilderDataAccess:
         
         assert cb.items == []
         assert cb.get_item_details_by_name("Inexistant") is None
-
-    def test_get_macro_structure(self, mock_gdd_project_root, dummy_context_config_file):
-        macro_data = {"titre": "Macro Structure Test", "actes": ["Acte 1"]}
-        with open(mock_gdd_project_root / "GDD" / "categories" / "structure_macro.json", "w") as f:
-            json.dump(macro_data, f) # Saved as a single dict
-        cb = ContextBuilder(
-            config_file_path=dummy_context_config_file,
-            gdd_categories_path=mock_gdd_project_root / "GDD" / "categories",
-            gdd_import_path=mock_gdd_project_root / "import" / "Bible_Narrative",
-        )
-        cb.load_gdd_files()
-        assert cb.macro_structure == macro_data
-
-    def test_get_micro_structure(self, mock_gdd_project_root, dummy_context_config_file):
-        micro_data = {"titre": "Micro Structure Test", "séquences": ["Seq A"]}
-        with open(mock_gdd_project_root / "GDD" / "categories" / "structure_micro.json", "w") as f:
-            json.dump(micro_data, f) # Saved as a single dict
-        cb = ContextBuilder(
-            config_file_path=dummy_context_config_file,
-            gdd_categories_path=mock_gdd_project_root / "GDD" / "categories",
-            gdd_import_path=mock_gdd_project_root / "import" / "Bible_Narrative",
-        )
-        cb.load_gdd_files()
-        assert cb.micro_structure == micro_data
 
     def test_get_regions(self, cb_with_data: ContextBuilder):
         regions = cb_with_data.get_regions()
@@ -768,7 +702,7 @@ class TestContextBuilderTokenization:
         mock_truncator.count_tokens.return_value = 5
 
         cb = ContextBuilder(config_file_path=dummy_context_config_file)
-        assert cb._count_tokens("some text") == 5
+        assert cb.count_tokens("some text") == 5
         mock_truncator.count_tokens.assert_called_once_with("some text")
 
 

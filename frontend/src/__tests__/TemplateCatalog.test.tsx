@@ -305,6 +305,38 @@ describe('TemplateCatalog', () => {
     });
   });
 
+  describe('Statut', () => {
+    it('la pastille bascule le statut ; un template sans statut enregistré est partagé', async () => {
+      mockTemplateStore([
+        { ...mockTemplates[0], visibility: undefined },
+        { ...mockTemplates[1], visibility: 'private' },
+      ]);
+      render(<TemplateCatalog />);
+
+      const [salut, combat] = screen.getAllByTestId('template-visibility-toggle');
+      fireEvent.click(salut);
+      await waitFor(() => expect(mockUpdateTemplate).toHaveBeenLastCalledWith('tpl-1', { visibility: 'private' }));
+      fireEvent.click(combat);
+      await waitFor(() => expect(mockUpdateTemplate).toHaveBeenLastCalledWith('tpl-2', { visibility: 'shared' }));
+    });
+
+    it('le filtre de statut survit à un enregistrement de l’éditeur, les filtres de texte non', async () => {
+      mockTemplateStore([mockTemplates[0], { ...mockTemplates[1], visibility: 'private' }]);
+      render(<TemplateCatalog />);
+      fireEvent.change(screen.getByTestId('template-filter-visibility'), { target: { value: 'shared' } });
+      fireEvent.change(screen.getByTestId('template-filter-name'), { target: { value: 'Salut' } });
+      expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('template-item-edit-btn'));
+      fireEvent.change(screen.getByTestId('template-edit-name'), { target: { value: 'Salut A bis' } });
+      fireEvent.blur(screen.getByTestId('template-edit-name'));
+
+      await waitFor(() => expect(screen.getByTestId('template-filter-name')).toHaveValue(''));
+      expect(screen.getByTestId('template-filter-visibility')).toHaveValue('shared');
+      expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
+    });
+  });
+
   describe('Template filters', () => {
     it('filtre par nom (saisie partielle)', () => {
       render(<TemplateCatalog />);
@@ -354,6 +386,15 @@ describe('TemplateCatalog', () => {
       expect(screen.getByText('Salut C')).toBeInTheDocument();
       expect(screen.queryByText('Salut A')).not.toBeInTheDocument();
       expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
+    });
+
+    it('statut seul sans résultat : le rappel des filtres le nomme', () => {
+      mockTemplateStore(mockTemplates.map((template) => ({ ...template, visibility: 'shared' as const })));
+      render(<TemplateCatalog />);
+
+      fireEvent.change(screen.getByTestId('template-filter-visibility'), { target: { value: 'private' } });
+
+      expect(screen.getByTestId('template-catalog-active-filters')).toHaveTextContent('Filtres : statut « Privés »');
     });
 
     it('aucun match → liste vide dédiée, pas « Aucun template sauvegardé »', () => {

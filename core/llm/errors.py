@@ -7,11 +7,10 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from fastapi import HTTPException, status as http_status
 import httpx
 from openai import APIConnectionError, APIError, APITimeoutError
 
-from api.exceptions import AllLLMProvidersUnavailableError, APIException
+from core.errors import AuthorFacingError
 
 # Codes d'un échec annoncé dans un flux déjà ouvert, où il n'y a plus de statut HTTP à lire.
 _STATUS_OF_FAILURE_CODE = {"rate_limit_exceeded": 429, "server_error": 500, None: 500}
@@ -20,11 +19,11 @@ _STATUS_OF_FAILURE_CODE = {"rate_limit_exceeded": 429, "server_error": 500, None
 _MAX_RETRY_AFTER_SECONDS = 60.0
 
 
-class LLMProviderError(APIException):
+class LLMProviderError(AuthorFacingError):
     """Le fournisseur n'a pas rendu de réponse : refus, saturation, panne, délai ou connexion.
 
-    ``str(erreur)`` est une phrase générique à montrer à l'auteur. C'est une ``APIException`` :
-    une route qui la laisse passer répond 429 (saturation) ou 502.
+    ``str(erreur)`` est une phrase générique à montrer à l'auteur ; une route qui la
+    laisse passer répond 429 (saturation) ou 502.
 
     Attributes:
         status: Statut HTTP rendu par le fournisseur, ``None`` s'il n'a pas répondu.
@@ -54,17 +53,10 @@ class LLMProviderError(APIException):
         self.recorded = recorded
         self.provider_detail = provider_detail
         self.retry_after = retry_after
-        self.code = "LLM_PROVIDER_ERROR"
-        self.details = {}
-        self.request_id = None
-        # Pas ``APIException.__init__`` : il journalise et alerte, or une tentative en échec
-        # n'est pas encore une erreur. ``call_provider`` journalise l'échec définitif.
-        HTTPException.__init__(
-            self,
-            status_code=(
-                http_status.HTTP_429_TOO_MANY_REQUESTS if status == 429 else http_status.HTTP_502_BAD_GATEWAY
-            ),
-            detail=self._message(),
+        # Rien au journal ici : une tentative en échec n'est pas encore une erreur. ``call_provider``
+        # journalise l'échec définitif.
+        super().__init__(
+            self._message(), status_code=429 if status == 429 else 502, code="LLM_PROVIDER_ERROR"
         )
 
     def _message(self) -> str:
@@ -77,14 +69,24 @@ class LLMProviderError(APIException):
             return "Le service du modèle est indisponible pour le moment. Réessayez dans un instant."
         return "Le modèle a refusé la demande. Essayez un autre modèle dans les Réglages."
 
-    def __str__(self) -> str:
-        """Message pour l'auteur, sans le statut qu'ajoute ``HTTPException``."""
-        return str(self.detail)
-
     @property
     def event_code(self) -> str:
         """Code d'un événement ``error`` de génération diffusée, connu du front."""
         return "timeout" if self.timed_out else "api_error"
+
+
+class AllLLMProvidersUnavailableError(AuthorFacingError):
+    """Tous les modèles de la chaîne de repli ont échoué (story 1.16)."""
+
+    def __init__(
+        self,
+        message: str = "Tous les providers LLM sont indisponibles",
+        request_id: Optional[str] = None,
+    ) -> None:
+        """Garde le message du dernier échec."""
+        super().__init__(
+            message, status_code=503, code="ALL_LLM_PROVIDERS_UNAVAILABLE", request_id=request_id
+        )
 
 
 def provider_error_from(exc: BaseException) -> Optional[LLMProviderError]:

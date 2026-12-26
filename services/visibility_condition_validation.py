@@ -5,34 +5,37 @@ Couche pure + service injectable ; les routers restent minces.
 
 from __future__ import annotations
 
-from typing import Any, Mapping, MutableMapping, Union
+from typing import Any, Mapping, MutableMapping
 
 from models.visibility_conditions import (
-    FlagBoolCondition,
+    ConditionAtom,
     FlagCounterCondition,
     FlagEnumCondition,
     ReputationCondition,
     VisibilityConditionsBlock,
 )
-from services.dialogue_flag_validation import default_counter_bounds
-from services.flag_catalog_index import definitions_by_id_from_catalog
+from services.flag_catalog_index import (
+    counter_bounds,
+    definitions_by_id_from_catalog,
+    require_enum_value,
+    usable_definition,
+)
 from services.flag_catalog_service import FlagCatalogService
 
-_COUNT_OPS: frozenset[str] = frozenset({"=", "!=", ">=", "<=", ">", "<"})
-_ENUM_OPS: frozenset[str] = frozenset({"=", "!="})
+# Type du catalogue que chaque atome attend, et son nom dans le refus.
+_EXPECTED_TYPES: Mapping[str, tuple[str, str]] = {
+    "flag_bool": ("bool", "flag bool"),
+    "flag_counter": ("compteur", "compteur"),
+    "flag_enum": ("enum", "enum"),
+}
 
 
 def validate_atom_against_catalog(
-    atom: Union[
-        FlagBoolCondition,
-        FlagCounterCondition,
-        FlagEnumCondition,
-        ReputationCondition,
-    ],
+    atom: ConditionAtom,
     definitions_by_id: Mapping[str, Mapping[str, Any]],
     path: str,
 ) -> None:
-    """Valide un atome contre le catalogue flags (réputation : structure uniquement).
+    """Valide un atome contre le catalogue flags ; une réputation n'a que sa forme, déjà lue.
 
     Args:
         atom: Atome déjà parsé Pydantic.
@@ -43,64 +46,25 @@ def validate_atom_against_catalog(
         ValueError: incohérence type / borne / ID inconnu.
     """
     if isinstance(atom, ReputationCondition):
-        if atom.operator not in _COUNT_OPS:
-            raise ValueError(f"{path}: opérateur réputation invalide.")
         return
 
     flag_id = atom.flagId.strip()
-    meta = definitions_by_id.get(flag_id)
-    if meta is None:
-        raise ValueError(f"{path}: flag catalogue inconnu: {flag_id}")
-
-    semantic = str(meta.get("semanticType") or "").strip().lower()
-    if semantic == "unsupported":
-        raise ValueError(f"{path}: flag {flag_id} non utilisable (type catalogue unsupported).")
-
-    if isinstance(atom, FlagBoolCondition):
-        if semantic != "bool":
-            raise ValueError(
-                f"{path}: attendu flag bool catalogue pour {flag_id}, trouvé « {semantic} »."
-            )
-        return
-
-    csv_type = str(meta.get("type") or "bool").strip().lower()
+    definition = usable_definition(definitions_by_id, flag_id, path)
+    semantic = definition["semanticType"]
+    expected, expected_label = _EXPECTED_TYPES[atom.kind]
+    if semantic != expected:
+        raise ValueError(
+            f"{path}: attendu {expected_label} catalogue pour {flag_id}, trouvé « {semantic} »."
+        )
 
     if isinstance(atom, FlagCounterCondition):
-        if semantic != "compteur":
+        low, high = counter_bounds(definition)
+        if not low <= atom.value <= high:
             raise ValueError(
-                f"{path}: attendu compteur catalogue pour {flag_id}, trouvé « {semantic} »."
+                f"{path}: valeur compteur hors bornes pour {flag_id} ([{low}, {high}])."
             )
-        if atom.operator not in _COUNT_OPS:
-            raise ValueError(f"{path}: opérateur invalide pour compteur.")
-        lo = meta.get("minValue")
-        hi = meta.get("maxValue")
-        if lo is None or hi is None:
-            lo, hi = default_counter_bounds(csv_type)
-        lo_f, hi_f = float(lo), float(hi)
-        val = float(atom.value)
-        if val < lo_f or val > hi_f:
-            raise ValueError(
-                f"{path}: valeur compteur hors bornes pour {flag_id} ([{lo_f}, {hi_f}])."
-            )
-        return
-
-    if isinstance(atom, FlagEnumCondition):
-        if semantic != "enum":
-            raise ValueError(
-                f"{path}: attendu enum catalogue pour {flag_id}, trouvé « {semantic} »."
-            )
-        if atom.operator not in _ENUM_OPS:
-            raise ValueError(f"{path}: opérateur enum attendu = ou !=.")
-        allowed = meta.get("enumValues") or []
-        if not isinstance(allowed, list) or not allowed:
-            raise ValueError(f"{path}: catalogue enum incomplet pour {flag_id}.")
-        allowed_str = [str(x) for x in allowed]
-        if atom.value not in allowed_str:
-            raise ValueError(
-                f"{path}: valeur enum « {atom.value} » invalide pour {flag_id} "
-                f"(autorisé: {allowed_str})."
-            )
-        return
+    elif isinstance(atom, FlagEnumCondition):
+        require_enum_value(definition, flag_id, atom.value, path)
 
 
 def parse_and_validate_block(

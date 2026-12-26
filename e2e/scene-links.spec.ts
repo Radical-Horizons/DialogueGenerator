@@ -65,7 +65,7 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 async function clickWire(page: Page, targetId: string): Promise<void> {
   const point = await page.evaluate((target) => {
     const edges = [...document.querySelectorAll<SVGGElement>('.react-flow__edge')]
-    const edge = edges.find((group) => group.getAttribute('aria-label')?.endsWith(` to ${target}`))
+    const edge = edges.find((group) => group.getAttribute('aria-label')?.endsWith(` vers ${target}`))
     const path = edge?.querySelector<SVGPathElement>('path.react-flow__edge-path')
     if (!edge || !path) return null
     const length = path.getTotalLength()

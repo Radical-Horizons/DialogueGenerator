@@ -14,7 +14,7 @@ paths:
 
 ## Où vit quoi
 
-`GddNotionSyncService` (`gdd_notion_sync_service.py`) enchaîne les phases d'un run et tient le verrou ; chaque phase a son module (préfixe `gdd_notion` omis ci-après), qui reçoit ce dont il a besoin : périmètre `_sync_scope`, préparation et checkpoint `_sync_run_state`, une source `_sync_source`, promotion du staging `_sync_promotion`, lecture Notion `_sync_reader`, une fiche seule `gdd_notion_entity_sync.py`. Dossiers, empreintes et rechargement du contexte : `GddSyncWorkspace` (`_sync_workspace`) ; pause et annulation : `service.progress` (`_sync_progress`). Un test remplace un nom **dans le module qui l'utilise** (`gdd_notion_sync_source.write_gdd_shard_atomic`), jamais dans le service.
+`GddNotionSyncService` (`gdd_notion_sync_service.py`) enchaîne les phases d'un run et tient le verrou ; chaque phase a son module (préfixe `gdd_notion` omis ci-après), qui reçoit ce dont il a besoin : périmètre `_sync_scope`, préparation et checkpoint `_sync_run_state`, une source `_sync_source`, promotion du staging `_sync_promotion`, lecture Notion `_sync_reader`, une fiche seule `gdd_notion_entity_sync.py`. Dossiers, empreintes, écriture des fiches (`write_category_records`, seul chemin pour une base comme pour une fiche seule) et rechargement du contexte : `_sync_workspace` ; pause et annulation : `service.progress` (`_sync_progress`). Un test remplace un nom **dans le module qui l'utilise** (`gdd_notion_sync_workspace.write_gdd_shard_atomic`), jamais dans le service.
 
 À l'écran, `GddNotionSyncSection` ne fait que relier les hooks `hooks/useGddNotionSync*` aux encarts `components/generation/GddNotionSync*.tsx`, un fichier par encart.
 

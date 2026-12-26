@@ -13,7 +13,7 @@ class BatchValidationIssueResponse(BaseModel):
     type: str
     message: str
     severity: Literal["error", "warning"]
-    source: Literal["graph", "schema", "lore"]
+    source: Literal["graph", "schema"]
     node_id: Optional[str] = None
 
 

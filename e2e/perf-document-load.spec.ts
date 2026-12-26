@@ -78,7 +78,8 @@ test.describe('ADR-008 Perf (Story 16.6)', () => {
  * passages alternés avant / après (`PERF_BEFORE_DIST` = build de référence), `PERF_PASSES`
  * passages de chaque, charge consignée, témoin de 2 répliques joué avec le même geste, travail
  * du fil principal lu dans la trace. Le résumé retient la médiane des p95 par passage.
- * `PERF_STEPS` choisit les étapes.
+ * `PERF_STEPS` choisit les étapes. `PERF_RENVOIS=1` pose sur l'arbre les renvois de
+ * `perf-graph-500-renvois.json` : l'arbre seul n'a aucun lien lointain, donc aucun `GutterEdge`.
  */
 const PERF_500 = {
   loadMs: 3000,
@@ -111,6 +112,23 @@ function documentPath(documentId: string): string {
 }
 
 const CARD = '[data-testid="graph-node-content"][data-node-type="dialogue"]'
+const WITH_RENVOIS = process.env.PERF_RENVOIS === '1'
+
+const readFixture = (name: string): unknown =>
+  JSON.parse(fs.readFileSync(path.join('e2e', 'fixtures', name), 'utf-8'))
+
+/** Scène de 500 répliques : l'arbre des mesures, plus ses renvois quand on les demande. */
+function perfScene(): Record<string, unknown> {
+  const scene = readFixture('perf-graph-500.json') as {
+    nodes: Array<{ choices: Array<{ choiceId: string; targetNode?: string }> }>
+  }
+  if (!WITH_RENVOIS) return scene
+  const renvois = readFixture('perf-graph-500-renvois.json') as Record<string, string>
+  for (const choice of scene.nodes.flatMap((node) => node.choices)) {
+    choice.targetNode = renvois[choice.choiceId] ?? choice.targetNode
+  }
+  return scene
+}
 
 function stats(values: number[]) {
   const sorted = [...values].sort((a, b) => a - b)
@@ -635,9 +653,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
       const documentId = 'e2e-perf500'
       const witnessId = 'e2e-perf2'
       const runName = `${build}-${pass}`
-      const fixture = JSON.parse(
-        fs.readFileSync(path.join('e2e', 'fixtures', 'perf-graph-500.json'), 'utf-8')
-      ) as Record<string, unknown>
+      const fixture = perfScene()
       const documentUrl = `${API_BASE}/api/v1/documents/${documentId}`
       const target = process.env.PERF_TARGET === 'dev' ? 'dev' : 'prod'
       fs.mkdirSync(RUN_DIR, { recursive: true })
@@ -710,7 +726,7 @@ test.describe('Perf graphe 500 répliques (Story 20.2)', () => {
         machine: `${os.cpus()[0].model.trim()}, ${Math.round(os.totalmem() / 2 ** 30)} Go, ${os.release()}`,
         ...environment,
       }
-      Object.assign(results, { build, pass })
+      Object.assign(results, { build, pass, renvois: WITH_RENVOIS })
       const outFile = path.join(RUN_DIR, `${runName}-${target}.json`)
       const save = () => fs.writeFileSync(outFile, JSON.stringify(results, null, 2))
       const loads: Record<string, unknown> = {}

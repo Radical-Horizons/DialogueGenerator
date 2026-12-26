@@ -7,6 +7,7 @@ import type { GraphState } from '../types/graphState'
 import { normalizeTestBarsAfterLayout } from '../../utils/graphNormalizers'
 import { syncDocAndLayout } from '../../utils/syncDocLayout'
 import { relayoutTextCards, TEXT_CARDS_DIRECTION_KEY } from '../../utils/textCardLayout'
+import { useGraphViewStore } from '../graphViewStore'
 
 export type LayoutSlice = Pick<
   GraphState,
@@ -23,17 +24,19 @@ export const createLayoutSlice: StateCreator<GraphState, [], [], LayoutSlice> = 
     // De gauche à droite, ou de haut en bas dans l'ordre des frères du graphe d'avant (`nodesTB`) ;
     // la direction s'enregistre sous `nodesLRDirection`, que suivent les générations suivantes.
     const nodes = normalizeTestBarsAfterLayout(
-      relayoutTextCards(state.nodes, state.edges, state.layout, state.layoutSpacingMode, direction),
+      relayoutTextCards(state.nodes, state.edges, state.layout, {
+        spacingMode: state.layoutSpacingMode,
+        technical: useGraphViewStore.getState().sceneLens === 'technique',
+        direction,
+      }),
       state.edges
     ).nodes
-    const layout = state.layout && { ...state.layout, [TEXT_CARDS_DIRECTION_KEY]: direction }
+    const layout = { ...state.layout, [TEXT_CARDS_DIRECTION_KEY]: direction }
     set({
       nodes,
       // `layout` est la source des positions projetées : sans ce sync, le déplacement suivant
       // rejoue les anciennes positions et annule la disposition.
-      ...(state.document != null && layout != null
-        ? syncDocAndLayout(nodes, state.edges, layout, state.document as Record<string, unknown>)
-        : { layout }),
+      ...syncDocAndLayout(nodes, state.edges, layout, state.document),
     })
     get().markDirty()
   },

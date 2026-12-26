@@ -142,7 +142,7 @@ vides) se dérivent du document en une passe.
 | Point d'entrée | Endpoint | Existant ? |
 |---|---|---|
 | Emplacement à écrire (suite) | `POST /api/v1/unity-dialogues/graph/generate-node` | oui |
-| Régénérer une réplique, variante | `POST /api/v1/unity-dialogues/graph/generate-node/jobs` (`variant`) | oui |
+| Régénérer une réplique, variante | `POST /api/v1/unity-dialogues/graph/generate-node/jobs` (`variant_of`) | oui |
 | CTRL+K sur une sélection (réécrire un passage) | `POST /api/v1/unity-dialogues/graph/rewrite-span` (nouveau) | **non** — même `GraphPromptContextFactory`, sortie = un passage, pas un nœud |
 | Réplique d'ouverture d'une scène vide (premier emplacement, board `Fiche`) | `POST /api/v1/unity-dialogues/graph/opening/jobs` | oui : même job diffusé que `generate-node`, sans `parent_node_id` (story 20.11, chaîne unique depuis le 2026-12-26) |
 

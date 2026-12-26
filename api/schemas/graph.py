@@ -3,10 +3,11 @@ from datetime import datetime
 from typing import List, Dict, Any, Optional, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from api.schemas.dialogue import ContextSelection
 from api.schemas.graph_generation_settings import GraphGenerationSettings, GraphReasoningEffort
 from api.schemas.unity_export import SchemaValidationIssueDetail
 from constants import Defaults, ModelNames
+from models.context_selection import ContextSelection
+from models.graph_validation import FlowCoverageStats, ValidationErrorDetail
 from services.scene_dramatis import context_has_location
 
 
@@ -173,9 +174,12 @@ class GenerateNodeRequest(GraphGenerationSettings):
             "absente = toutes les issues vides. Issue déjà écrite ou choix sans test : 422."
         ),
     )
-    variant: bool = Field(
-        False,
-        description="Autre option d'une réplique déjà écrite (type « Variante » au suivi d'usage)",
+    variant_of: Optional[str] = Field(
+        None,
+        description=(
+            "Réplique déjà écrite dont on demande une autre option : l'appel lui est rattaché "
+            "(type « Variante » au suivi d'usage)"
+        ),
     )
     dialogue_id: Optional[str] = Field(None, description="ID du dialogue (pour annotation post-hoc des coûts)")
     template_id: Optional[str] = Field(
@@ -215,6 +219,10 @@ class GenerateNodeResponse(BaseModel):
     context_gdd_content_fingerprint: Optional[str] = Field(
         None,
         description="Empreinte SHA-256 du contexte GDD structuré au moment de la génération (Story 3.9)",
+    )
+    context_gdd_selections: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Fiches GDD à garder sur la réplique, celles de la recherche comprises : base de l'empreinte",
     )
     batch_count: Optional[int] = Field(None, description="Nombre total de nœuds générés en batch (si applicable)")
     generated_choices_count: Optional[int] = Field(
@@ -270,50 +278,6 @@ class ValidateGraphRequest(BaseModel):
     document: Optional[Dict[str, Any]] = Field(
         default=None,
         description="Document canonique (schemaVersion, dialogueFlags, nodes) pour FR93.",
-    )
-
-
-class LoreAmbiguityCandidatePayload(BaseModel):
-    """Candidat GDD pour une ambiguïté de mention vague (FR39)."""
-
-    name: str = Field(..., description="Nom affichable de l'entité")
-    category: str = Field(..., description="Catégorie GDD (ex. locations)")
-    gdd_path: str = Field(..., description="Chemin stable affichable (ex. Lieux › Nom)")
-
-
-class ValidationErrorDetail(BaseModel):
-    """Détail d'une erreur de validation."""
-    type: str = Field(..., description="Type d'erreur")
-    node_id: Optional[str] = Field(None, description="ID du nœud concerné")
-    message: str = Field(..., description="Message d'erreur")
-    severity: str = Field("error", description="Sévérité (error, warning)")
-    target: Optional[str] = Field(None, description="Cible de la référence (si applicable)")
-    cycle_path: Optional[str] = Field(None, description="Chemin complet du cycle (format: 'A → B → C → A')")
-    cycle_nodes: Optional[List[str]] = Field(None, description="Liste des nœuds dans le cycle")
-    cycle_id: Optional[str] = Field(None, description="ID stable du cycle (pour marquage intentionnel)")
-    gdd_reference: Optional[str] = Field(
-        None,
-        description="Référence entrée GDD (ex. catégorie › nom) pour erreurs lore (FR38)",
-    )
-    lore_subtype: Optional[str] = Field(
-        None,
-        description="Sous-type heuristique pour avertissements lore (FR39)",
-    )
-    lore_warning_key: Optional[str] = Field(
-        None,
-        description="Clé stable pour persistance état warning (FR39, ex. localStorage)",
-    )
-    ambiguity_candidates: Optional[List[LoreAmbiguityCandidatePayload]] = Field(
-        None,
-        description="Candidats GDD lorsque type=lore_potential_ambiguity (FR39)",
-    )
-    referenced_flag_id: Optional[str] = Field(
-        None,
-        description="Identifiant flag catalogue concerné (Story 9.5)",
-    )
-    suggested_flag_id: Optional[str] = Field(
-        None,
-        description="Suggestion de correction typo (Story 9.5)",
     )
 
 
@@ -400,20 +364,6 @@ class SimulateFlowRequest(BaseModel):
 
     nodes: List[Dict[str, Any]] = Field(..., description="Nœuds ReactFlow")
     edges: List[Dict[str, Any]] = Field(..., description="Arêtes ReactFlow")
-
-
-class FlowCoverageStats(BaseModel):
-    """Statistiques de couverture après simulation de flux (FR47).
-
-    Exclut ``endNode``/``testNode``/``startNode`` de ``total_nodes``.
-    ``coverage_percentage`` vaut 100.0 quand ``total_nodes == 0``.
-    """
-
-    total_nodes: int = Field(..., description="Nœuds contenu (hors END, testNode)")
-    accessible_count: int = Field(..., description="Nœuds contenu atteignables")
-    dead_end_count: int = Field(..., description="Nœuds inatteignables (dead ends)")
-    cul_de_sac_count: int = Field(..., description="Nœuds cul-de-sacs")
-    coverage_percentage: float = Field(..., description="Pourcentage de couverture (0–100, 1 décimale)")
 
 
 class SimulateFlowResponse(BaseModel):

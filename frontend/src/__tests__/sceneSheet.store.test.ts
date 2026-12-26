@@ -446,16 +446,26 @@ describe('générations du dialogue ouvert', () => {
   const generatedNode = () =>
     useGraphStore.getState().nodes.find((node) => node.id === 'node-gen')?.data
 
-  it('suite : le nœud écrit garde le contexte envoyé', async () => {
+  it('suite : le nœud écrit garde les fiches et l’empreinte que le serveur a notées', async () => {
+    const noted = { locations_full: ['Forge'], searched_fiches: { species: ['x'] } }
+    vi.mocked(graphAPI.generateNode).mockResolvedValue({
+      node: { id: 'node-gen', speaker: STRAIGHT, line: '« Bien. »' },
+      suggested_connections: [],
+      parent_node_id: 'START',
+      context_gdd_content_fingerprint: 'v2:abc',
+      context_gdd_selections: noted,
+    })
     await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Forge')))
 
     await useGraphStore.getState().generateFromNode('START', 'Suite', {})
 
-    const sent = vi.mocked(graphAPI.generateNode).mock.calls[0][0].context_selections
-    expect(generatedNode()?.gddContextSelectionsSnapshot).toEqual(sent)
+    expect(generatedNode()).toMatchObject({
+      contextGddContentFingerprint: 'v2:abc',
+      gddContextSelectionsSnapshot: noted,
+    })
   })
 
-  it('la recherche de la scène part avec la génération, jamais dans le nœud (15.4)', async () => {
+  it('la recherche de la scène part avec la génération (15.4)', async () => {
     const element = { id: 'x', mode: 'full', section_filters: null, justification: { reason: 'deduction', proof: null } }
     await open('a', documentOf([STRAIGHT], {
       ...sheetOf(STRAIGHT, 'Forge'),
@@ -471,9 +481,6 @@ describe('générations du dialogue ouvert', () => {
 
     const sent = vi.mocked(graphAPI.generateNode).mock.calls[0][0].context_selections
     expect(sent?.gdd_search).toEqual({ selected_elements: { species: { Moribandons: element } } })
-    const kept = generatedNode()?.gddContextSelectionsSnapshot
-    expect(kept).not.toHaveProperty('gdd_search')
-    expect({ ...kept, gdd_search: sent?.gdd_search }).toEqual(sent)
   })
 
   it('budget de la fiche et raisonnement de session partent avec la génération (20.25)', async () => {

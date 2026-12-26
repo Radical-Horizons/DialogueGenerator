@@ -4,8 +4,7 @@ import type { GraphState } from '../types/graphState'
 import type { Choice } from '../../types/dialogueNode'
 import { editChoiceList, keepSelectionOnSurvivors } from '../../utils/graphChoiceList'
 import { choiceHasNonemptyTest, isOpenTarget, type SlotChoice } from '../../utils/graphChoiceLabels'
-import { computeNodeUpdate } from '../../utils/graphNodeUpdate'
-import { patchChoiceTextOnly, withChoiceText } from '../../utils/graphTextPatches'
+import { patchChoiceTextOnly } from '../../utils/graphTextPatches'
 import { choiceKeyOf, maxChoicesOf, newChoiceId } from '../../utils/stableChoiceId'
 import { commitFieldEdit, endFieldEditBurst } from '../utils/fieldEditBurst'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
@@ -26,14 +25,7 @@ export const createNodeChoicesSlice: StateCreator<GraphState, [], [], NodeChoice
     const choices = (node.data?.choices ?? []) as Array<Choice & { choiceId?: string }>
     const index = choices.findIndex((c, i) => choiceKeyOf(c, i) === choiceKey)
     if (index < 0 || (choices[index].text ?? '') === text) return
-    const patch =
-      state.document != null
-        ? patchChoiceTextOnly(nodeId, index, choiceKey, text, state)
-        : computeNodeUpdate(
-            node,
-            { data: { ...node.data, choices: withChoiceText(choices, index, text) } },
-            state
-          )
+    const patch = patchChoiceTextOnly(nodeId, index, choiceKey, text, state)
     // Clé propre à la réponse : une autre réponse, ou la réplique, ouvre une autre étape d'undo.
     commitFieldEdit(get, set, `${nodeId}:choice:${choiceKey}:text`, patch, false)
   },

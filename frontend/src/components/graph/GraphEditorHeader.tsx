@@ -2,7 +2,6 @@
  * Barre du graphe d'une scène : outils, gestes de la sélection multiple et badge santé. ↶ ↷,
  * Actions ▾ et la lentille se rendent dans la barre de vue de l'enveloppe, par un portail.
  */
-import { useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { theme } from '../../theme'
@@ -80,20 +79,10 @@ export function GraphEditorHeader({
     setShowValidationToolsDropdown,
     showValidationPanel,
     setShowValidationPanel,
-    setShowQualityLlmPanel,
-    setShowAiSlopPanel,
-    setShowContextDroppingPanel,
-    setShowFlowSimulationPanel,
-    setShowGameSystemsIntegrationPanel,
-    setShowContextRulesModal,
-    handleToggleSchemaValidation,
-    setShowCostBreakdown,
     showShortcutsTooltip,
     setShowShortcutsTooltip,
     showSearchBar,
     setShowSearchBar,
-    setShowJumpToNodeModal,
-    setShowFiltersPanel,
     layoutDirection,
     layoutSpacingMode,
     setLayoutSpacingMode,
@@ -101,48 +90,27 @@ export function GraphEditorHeader({
     actionsDropdownRef,
     actionsDropdownBtnRef,
     validationToolsDropdownRef,
-    reactFlowInstance,
     handleAutoLayout,
-    handleOpenExportDialog,
-    handleExportUnity,
-    handlePreviewExport,
     undo,
     redo,
   } = toolbar
 
   const renameAllowed = useRenameMechanicStore((state) => state.allowed)
   const openRenameMechanic = useRenameMechanicStore((state) => state.openRename)
-  const openRename = useCallback(() => openRenameMechanic(), [openRenameMechanic])
   const versionsAllowed = useDrawerStore((state) => state.allowed.versions)
   const openDrawer = useDrawerStore((state) => state.openDrawer)
-  const openSceneVersions = useCallback(() => openDrawer({ kind: 'versions', nodeId: null }), [openDrawer])
 
   const { renderActionsMenuItems, renderQualityMenuItems } = useGraphToolbarMenuItems({
+    ...toolbar,
     hasActiveDialogue,
     canEditGraph: graphWritable,
     canvasHidden,
     revealCanvas,
-    onRenameMechanic: renameAllowed && graphWritable ? openRename : undefined,
-    onSceneVersions: versionsAllowed ? openSceneVersions : undefined,
+    onRenameMechanic: renameAllowed && graphWritable ? () => openRenameMechanic() : undefined,
+    onSceneVersions: versionsAllowed ? () => openDrawer({ kind: 'versions', nodeId: null }) : undefined,
     onOpenPlayView,
     hasNodes,
     selectedNodeId,
-    reactFlowInstance,
-    setShowActionsDropdown,
-    setShowJumpToNodeModal,
-    handleOpenExportDialog,
-    handleExportUnity,
-    handlePreviewExport,
-    setShowFiltersPanel,
-    setShowFlowSimulationPanel,
-    setShowGameSystemsIntegrationPanel,
-    setShowContextRulesModal,
-    setShowValidationToolsDropdown,
-    setShowQualityLlmPanel,
-    setShowAiSlopPanel,
-    setShowContextDroppingPanel,
-    handleToggleSchemaValidation,
-    setShowCostBreakdown,
   })
 
   return (

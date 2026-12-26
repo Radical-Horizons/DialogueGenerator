@@ -50,7 +50,7 @@ def mock_context_builder():
         "Thieves Guild": {"Nom": "Thieves Guild", "Description": "Guilde des voleurs"},
     }.get(name))
     mock_builder.get_regions = MagicMock(return_value=["Forest", "Desert", "Mountain"])
-    mock_builder._count_tokens = MagicMock(return_value=150)
+    mock_builder.count_tokens = MagicMock(return_value=150)
     # Mocks pour build_context_json et serialize_context_to_text (nouveaux)
     from unittest.mock import MagicMock as Mock
     mock_prompt_structure = Mock()

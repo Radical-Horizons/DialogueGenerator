@@ -100,7 +100,7 @@ def test_build_context_json_token_sum_equals_total(context_builder: ContextBuild
     )
 
     text = context_builder.serialize_context_to_text(result)
-    tiktoken_total = context_builder._count_tokens(text)
+    tiktoken_total = context_builder.count_tokens(text)
     assert result.metadata.totalTokens == tiktoken_total
 
     context_sections = [s for s in result.sections if s.categories]

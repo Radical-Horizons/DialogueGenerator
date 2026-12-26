@@ -2,6 +2,8 @@
  * Stories 20.2 et 20.7 : palier, dispositions gauche → droite et haut → bas (ordre d'avant),
  * positions des cartes séparées de celles du graphe d'avant.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Edge, Node } from 'reactflow'
 import fixture from '../../../e2e/fixtures/perf-graph-500.json'
@@ -157,8 +159,8 @@ describe('cartes de texte — layout', () => {
     const measuredTall = (nodes: Node[]) =>
       nodes.map((n) => ({ ...n, height: 1500, measured: { width: 360, height: 1500 } }) as Node)
     const positions = (nodes: Node[]) => Object.fromEntries(nodes.map((n) => [n.id, n.position]))
-    expect(positions(relayoutTextCards(measuredTall(graph.nodes), graph.edges, null, 'normal'))).toEqual(
-      positions(relayoutTextCards(graph.nodes, graph.edges, null, 'normal'))
+    expect(positions(relayoutTextCards(measuredTall(graph.nodes), graph.edges, null, { spacingMode: 'normal', technical: false }))).toEqual(
+      positions(relayoutTextCards(graph.nodes, graph.edges, null, { spacingMode: 'normal', technical: false }))
     )
 
     const parent: Node = { id: 'p', type: 'dialogueNode', position: { x: 100, y: 200 }, data: { line: 'Oui.' } }
@@ -209,14 +211,14 @@ describe('cartes de texte — layout', () => {
 
   it('la rangée « + Réponse » (30 px, board `Carte`) compte dans la hauteur, avec ou sans réponses', () => {
     expect(ADD_CHOICE_ROW_PX).toBe(30)
-    // En-tête 31 + marges de la réplique 38 + 1 ligne 22,72, puis « SUITE → » 28 ou une réponse
+    // Bordure 2 + en-tête 31 + marges de la réplique 38 + 1 ligne 22,72, puis « SUITE → » 28 ou une réponse
     // 20 + 20,25 et sa rangée de puces 29 (« + » seul, story 20.9 lot A).
     const suite = { data: { line: 'Oui.' } }
-    expect(estimateTextCardHeight(suite)).toBe(Math.ceil(31 + 38 + 22.72 + 28 + ADD_CHOICE_ROW_PX))
-    expect(estimateTextCardHeight(suite)).toBe(150)
+    expect(estimateTextCardHeight(suite)).toBe(Math.ceil(2 + 31 + 38 + 22.72 + 28 + ADD_CHOICE_ROW_PX))
+    expect(estimateTextCardHeight(suite)).toBe(152)
     const withChoice = { data: { line: 'Oui.', choices: [{ text: 'Bien.' }] } }
-    expect(estimateTextCardHeight(withChoice)).toBe(Math.ceil(31 + 38 + 22.72 + 20 + 20.25 + 29 + ADD_CHOICE_ROW_PX))
-    expect(estimateTextCardHeight(withChoice)).toBe(191)
+    expect(estimateTextCardHeight(withChoice)).toBe(Math.ceil(2 + 31 + 38 + 22.72 + 20 + 20.25 + 29 + ADD_CHOICE_ROW_PX))
+    expect(estimateTextCardHeight(withChoice)).toBe(193)
   })
 
   it('rangée de puces (story 20.9 lot A) : sur toute réponse non vide, jamais sur une réponse vide sans mécanique', () => {
@@ -234,15 +236,52 @@ describe('cartes de texte — layout', () => {
     expect(height({ ...legacy, respectDelta: 1 }) - height({ text: 'Bien.' })).toBe(29)
   })
 
+  it('ne sous-compte pas les cartes de vraies scènes, mesurées au navigateur dans les deux lentilles', () => {
+    // Hauteurs rendues le 2026-12-26 ; ce sont celles que l'estimation d'avant manquait le plus.
+    const measured: Array<[scene: string, id: string, technical: boolean, height: number]> = [
+      ['forgeron-itinerant', 'node-f33f926d6acb41fdb52aaa17b1b0c119', false, 938],
+      ['voknir-atelier-cartographe', 'node-cicatrices-douce', false, 724],
+      ['forgeron-itinerant', 'node-03473c45273a4a01a44889b9ed561e39', false, 1016],
+      ['passeur-du-gue', 'node-1f3a6c1d2b4e4f5a8c7d9e0b1a2c3d41', true, 270],
+      ['passeur-du-gue', 'node-2f3a6c1d2b4e4f5a8c7d9e0b1a2c3d42', true, 289],
+      ['forgeron-itinerant', 'manual-e23d929d-a045-49cb-88fb-bac225443304', true, 576],
+    ]
+    const scenes = resolve(process.cwd(), '..', 'tests/fixtures/unity_dialogues/expected/front-canonique')
+    for (const [scene, id, technical, height] of measured) {
+      const stored = JSON.parse(readFileSync(resolve(scenes, `${scene}.json`), 'utf8')) as UnityDocument
+      const node = documentToGraph(stored, null).nodes.find((candidate) => candidate.id === id)!
+      const estimated = estimateTextCardHeight(node, { technical })
+      expect(estimated).toBeGreaterThanOrEqual(height)
+      expect(estimated).toBeLessThan(height + 60)
+    }
+  })
+
+  it('« Disposer » en lentille Technique : la place des deux vues, sans élargir celle de la vue texte', () => {
+    const short = { type: 'dialogueNode', data: { line: 'Oui.', choices: [{ text: 'Bien.', targetNode: 'a' }] } }
+    const long = { type: 'dialogueNode', data: { line: 'Une phrase assez longue pour la carte. '.repeat(12) } }
+    const reserved = (node: typeof short | typeof long, technical: boolean) => textCardNodeSize(node, { technical }).height
+    expect(reserved(short, true)).toBe(estimateTextCardHeight(short, { technical: true }))
+    expect(reserved(short, true)).toBeGreaterThan(reserved(short, false) + 48)
+    expect(reserved(long, true)).toBe(reserved(long, false))
+
+    const nodes = ['a', 'b'].map((id) => ({ ...short, id, position: { x: 0, y: 0 } })) as Node[]
+    const gap = (technical: boolean) => {
+      const [a, b] = relayoutTextCards(nodes, [], null, { spacingMode: 'normal', technical })
+      return Math.abs(a.position.y - b.position.y)
+    }
+    expect(gap(true)).toBeGreaterThanOrEqual(estimateTextCardHeight(short, { technical: true }) + 48)
+    expect(gap(false)).toBeLessThan(estimateTextCardHeight(short, { technical: true }))
+  })
+
   it('issues d’un test, colonne à droite du texte : la réponse prend la plus haute des deux colonnes', () => {
     const height = (outcomes: Record<string, string>, text = 'Bien.') =>
       estimateTextCardHeight({ data: { line: 'Oui.', choices: [{ text, test: 'Force:12', ...outcomes }] } })
-    // Réponse simple sans puce 162 et sa rangée de puces 29 (texte + puces : 49,25 px).
+    // Réponse simple sans puce 164 et sa rangée de puces 29 (texte + puces : 49,25 px).
     // « 4 ISSUES · À ÉCRIRE » (1 + 18 px) tient à côté : aucune hauteur de plus.
-    expect(height({})).toBe(162 + 29)
-    expect(height({ testFailureNode: 'END' })).toBe(162 + 29)
+    expect(height({})).toBe(164 + 29)
+    expect(height({ testFailureNode: 'END' })).toBe(164 + 29)
     // 4 lignes (1 + 4 × 18 + 3 × 3 = 82 px) dépassent texte et puces de 32,75 px.
-    expect(height({ testSuccessNode: 'a' })).toBe(Math.ceil(31 + 38 + 22.72 + 20 + 82 + ADD_CHOICE_ROW_PX))
+    expect(height({ testSuccessNode: 'a' })).toBe(Math.ceil(2 + 31 + 38 + 22.72 + 20 + 82 + ADD_CHOICE_ROW_PX))
     // Une réponse longue (4 lignes + puces = 110 px) dépasse les issues : sa hauteur seule compte.
     const long = 'Une réponse assez longue pour tenir sur quatre lignes de la carte, sans plus. '.repeat(2)
     expect(height({ testSuccessNode: 'a' }, long)).toBe(

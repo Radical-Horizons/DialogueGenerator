@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from api.exceptions import ValidationException
+from core.errors import AuthorFacingError
 from services.configuration_service import ConfigurationService
 from services.unity_document_format import to_canonical_document
 
@@ -34,7 +34,7 @@ def resolve_unity_dir(
     config_service: ConfigurationService,
     request_id: Optional[str] = None,
 ) -> Path:
-    """Retourne le répertoire Unity dialogues ou lève ValidationException.
+    """Retourne le répertoire Unity dialogues ou lève une ``AuthorFacingError``.
 
     Args:
         config_service: Service de configuration.
@@ -44,12 +44,14 @@ def resolve_unity_dir(
         Chemin du répertoire Unity dialogues.
 
     Raises:
-        ValidationException: Si le chemin Unity n'est pas configuré.
+        AuthorFacingError: Si le chemin Unity n'est pas configuré.
     """
     unity_path = config_service.get_unity_dialogues_path()
     if not unity_path:
-        raise ValidationException(
-            message="Le chemin Unity dialogues n'est pas configuré.",
+        raise AuthorFacingError(
+            "Le chemin Unity dialogues n'est pas configuré.",
+            status_code=422,
+            code="VALIDATION_ERROR",
             details={"field": "unity_dialogues_path"},
             request_id=request_id,
         )

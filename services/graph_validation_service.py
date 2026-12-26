@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set
 
 if TYPE_CHECKING:
-    from api.schemas.graph import FlowCoverageStats
+    from models.graph_validation import FlowCoverageStats
 
 logger = logging.getLogger(__name__)
 
@@ -662,7 +662,7 @@ class GraphValidationService:
         Returns:
             :class:`FlowCoverageStats` avec les métriques de couverture.
         """
-        from api.schemas.graph import FlowCoverageStats
+        from models.graph_validation import FlowCoverageStats
 
         content_ids = {
             _node_id(n) for n in nodes
