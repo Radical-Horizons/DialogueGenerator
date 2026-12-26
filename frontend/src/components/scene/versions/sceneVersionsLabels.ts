@@ -18,7 +18,7 @@ export const SCENE_VERSIONS_LABELS = {
   replies: (count: number) => plural(count, 'RÉPLIQUE', 'RÉPLIQUES'),
   empty: 'Aucune version précédente',
   emptyHint:
-    'La première se garde toute seule à la prochaine modification de la scène, puis une toutes les 10 minutes d’écriture au plus, et avant chaque suppression, lot ou renommage.',
+    'La première se garde toute seule à la prochaine modification de la scène, puis une toutes les 10 minutes d’écriture au plus, et avant chaque suppression, lot, renommage ou conflit.',
   loading: 'CHARGEMENT DES VERSIONS…',
   loadingVersion: 'LECTURE DE LA VERSION…',
   unavailable: 'VERSIONS INDISPONIBLES',
@@ -63,6 +63,8 @@ export const SCENE_VERSION_ORIGIN_LABELS: Record<SceneVersionOrigin, string> = {
   lot: 'Avant un lot',
   rename: 'Avant un renommage',
   restore: 'Avant une restauration',
+  merge: 'Avant une fusion',
+  conflict: 'Avant un conflit',
   backup: 'Depuis une sauvegarde',
 }
 

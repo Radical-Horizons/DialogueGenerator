@@ -413,7 +413,7 @@ Storage: `data/logs/exports/YYYY-MM-DD.json` via `ExportLogService`.
 
 ## Graph Editor Endpoints (`/api/v1/unity-dialogues/graph`)
 
-JWT exigé partout. Schémas : `api/schemas/graph.py`, `api/schemas/dialogue_quality.py`. Les routes sont
+JWT exigé partout. Schémas : `api/schemas/graph.py`, `models/dialogue_quality.py`. Les routes sont
 réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.py`, `graph_validation.py`,
 `graph_quality.py`, `graph_flow.py`, `graph_node_history.py`. Client : `frontend/src/api/graph.ts`.
 
@@ -590,7 +590,7 @@ Persistance des **règles** utilisées par défaut lors d’un `POST .../detect-
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `GET` | `/validation/rules/context-dropping` | Lire les règles (défauts si fichier absent). JSON corrompu → `422` avec message explicite |
-| `PUT` | `/validation/rules/context-dropping` | Remplacer les règles (`ContextDroppingRulesSchema` dans `api/schemas/validation_rules.py`) |
+| `PUT` | `/validation/rules/context-dropping` | Remplacer les règles (`ContextDroppingRulesSchema` dans `models/validation_rules.py`) |
 
 **Corps `PUT` (champs principaux)** : `rules_profile` (`strict` \| `light`), `tolerance` optionnelle `[0,1]`, `mandatory_info` (liste de labels obligatoires dans le graphe), `dialogue_type_overrides`, `schema_version`.
 
@@ -779,16 +779,21 @@ d'écrire, `404` document absent, `409` avec l'état courant du serveur si la r�
 Charge le document JSON persisté et sa révision. Un ancien fichier est rendu à la forme
 canonique (version courante, `choiceId` partout) sans être réécrit.
 
-**Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `capabilities`
+**Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `saveId` (nom donné par le
+client à l'enregistrement qui a écrit cette révision, `null` sinon), `capabilities`
 (`can_read`, `can_edit`, `can_delete`, `is_owner`).
 
 ### PUT `/documents/{document_id}`
 Met à jour le document avec contrôle de révision optimiste (409 si conflit).
 
 **Request Body:** `PutDocumentRequest` — `revision`, `document`, `validationMode?`, `createOnly?`,
-`mustExist?` (refuse de créer un document absent), `versionOrigin?` (voir les versions, plus bas).
+`mustExist?` (refuse de créer un document absent), `versionOrigin?` (voir les versions, plus bas),
+`saveId?`, `afterSaveId?`.
 `validationMode` vaut `draft` (défaut, la validation n'empêche pas d'écrire) ou `export` (elle bloque) ;
 l'en-tête `X-Validation-Mode` l'emporte sur lui.
+`saveId` nomme l'enregistrement : au `409`, le client reconnaît un de ses envois dont la réponse s'est
+perdue. `afterSaveId` accompagne une révision devinée (page quittée pendant un envoi) : `409` si la
+révision en place n'a pas été écrite par l'enregistrement de ce nom.
 
 **Response:** `PutDocumentResponse` — `revision`, `validationReport` (schéma Unity, flags, effets, **diagnostics sociaux FR94**), `flagThresholdWarnings?`.
 
@@ -851,11 +856,14 @@ serveur si la révision est périmée (le front fusionne par id de version et re
 ### GET `/documents/{document_id}/versions`
 Versions de la scène entière (story 10.5), de la plus récente à la plus ancienne. Le serveur les garde
 lui-même pendant `PUT /documents/{document_id}` : aucune route n'en crée, n'en supprime ni n'en restaure.
-Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, facultatif) : l'état qu'il remplace est alors
-gardé sous cette origine. Jamais lu par l'export Unity.
+Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, `merge`, `conflict`, facultatif) : l'état qu'il
+remplace est alors gardé sous cette origine. `conflict` (même champ écrit des deux côtés) se garde à chaque
+fois, à la place d'un conflit récent du même auteur dont il porte tout le texte, 50 sans nom au plus ;
+`merge` (versions réunies sans collision) garde la première puis une par 10 minutes. Jamais lu par
+l'export Unity.
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
-name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|backup`
+name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|merge|conflict|backup`
 (`backup` : ajoutée depuis une archive). Lecture ouverte à qui peut lire
 le document. `404` si le document n'existe pas.
 

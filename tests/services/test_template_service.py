@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 
-from api.schemas.preset import PresetValidationResult
+from models.preset import PresetValidationResult
 from services.preset_service import PresetService
 from services.template_service import TemplateService
 
@@ -234,7 +234,7 @@ class TestTemplateServiceValidationReuse:
         sample_template_data: Dict[str, Any],
     ) -> None:
         """Given un alias GDD résolu, when create, then remap + llmProvider conservé."""
-        from api.schemas.preset import Preset
+        from models.preset import Preset
 
         sample_template_data["configuration"]["characters"] = ["char-alias"]
         mock_preset = Mock(spec=PresetService)

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { JournalRecoveryBanner } from './JournalRecoveryBanner'
+import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import type { JournalEntry } from '../../utils/graphJournal'
 
@@ -10,6 +11,7 @@ const { resumeJournal: realResume, discardJournalRecovery: realDiscard } = useGr
 const savedAt = new Date(2026, 11, 3, 11, 24).getTime()
 
 const entry: JournalEntry = {
+  userId: 'ana',
   documentId: 'scene-a',
   seq: 4,
   baseRevision: 3,
@@ -18,15 +20,18 @@ const entry: JournalEntry = {
   scene: null,
   layout: {},
   flagBindings: [],
-  dirty: { scene: false, title: false, flags: false },
 }
 
+const signIn = (id: string) =>
+  useAuthStore.setState({ user: { id, username: id, role: 'writer', is_active: true } })
+
 function propose(conflict: boolean, documentId = 'scene-a') {
+  signIn('ana')
   const resumeJournal = vi.fn()
   const discardJournalRecovery = vi.fn()
   useGraphStore.setState({
     documentId: 'scene-a',
-    journalRecovery: { documentId, entry, conflict },
+    journalRecovery: { documentId, entry, conflict, base: null },
     resumeJournal,
     discardJournalRecovery,
   })
@@ -42,6 +47,13 @@ afterEach(() => {
 describe('JournalRecoveryBanner', () => {
   it('rien à reprendre : rien affiché', () => {
     useGraphStore.setState({ documentId: 'scene-a', journalRecovery: null })
+    render(<JournalRecoveryBanner />)
+    expect(screen.queryByTestId('journal-recovery-banner')).toBeNull()
+  })
+
+  it('autre compte connecté sans recharger la page : la saisie du précédent ne lui est pas proposée', () => {
+    propose(false)
+    signIn('marc')
     render(<JournalRecoveryBanner />)
     expect(screen.queryByTestId('journal-recovery-banner')).toBeNull()
   })
@@ -85,7 +97,7 @@ describe('JournalRecoveryBanner', () => {
     propose(true)
     render(<JournalRecoveryBanner />)
     expect(screen.getByTestId('journal-recovery-conflict')).toHaveTextContent(
-      'MODIFIÉ AILLEURS DEPUIS · REPRENDRE REMPLACE CETTE VERSION',
+      'MODIFIÉ AILLEURS DEPUIS · REPRENDRE RÉUNIT LES DEUX',
     )
   })
 

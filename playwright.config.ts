@@ -1,8 +1,7 @@
 /**
  * Playwright E2E — environnement contrôlé :
  * - API : RELOAD=false, DISABLE_AUTH=true pour seeds `request.*` sans Bearer (aligné dev).
- *   Pour exécuter avec auth stricte : retirer DISABLE_AUTH ici et utiliser storageState sur
- *   APIRequestContext (même fichier que e2e/.auth/user.json) pour les PUT/GET documents/costs.
+ *   Jetons exigés comme en production : `npm run test:e2e:auth` (`E2E_STRICT_AUTH=1`), qui ne joue qu'`auth.spec.ts`.
  * - Frontend : VITE_API_BASE_URL vide → URLs relatives `/api` + proxy Vite → :4243 (évite .env local 4242/ngrok).
  */
 import os from 'node:os'
@@ -93,7 +92,7 @@ export default defineConfig({
         API_PORT,
         HEALTH_CHECK_LLM_PING: 'true',
         RELOAD: 'false',
-        DISABLE_AUTH: 'true',
+        DISABLE_AUTH: process.env.E2E_STRICT_AUTH === '1' ? 'false' : 'true',
         // Seed admin pour auth.setup / auth.spec (login réel après guest-first).
         ADMIN_PASSWORD: 'admin123',
         JWT_SECRET_KEY: process.env.JWT_SECRET_KEY || 'playwright-e2e-jwt-secret',

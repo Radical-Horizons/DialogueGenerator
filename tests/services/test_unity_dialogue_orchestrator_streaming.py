@@ -87,37 +87,31 @@ def mock_llm_client_with_streaming():
         # Chunks de texte
         yield StreamChunk(
             event_type="response.output_text.delta",
-            data={"text": "Hello", "type": "text"},
-            sequence=0
+            data={"text": "Hello", "type": "text"}
         )
         yield StreamChunk(
             event_type="response.output_text.delta",
-            data={"text": " World", "type": "text"},
-            sequence=1
+            data={"text": " World", "type": "text"}
         )
         
         # Chunks de function call (structured output)
         yield StreamChunk(
             event_type="response.function_call_arguments.delta",
-            data={"item_id": "item_123", "delta": '{"node": {"', "accumulated": '{"node": {"'},
-            sequence=2
+            data={"item_id": "item_123", "delta": '{"node": {"', "accumulated": '{"node": {"'}
         )
         yield StreamChunk(
             event_type="response.function_call_arguments.delta",
-            data={"item_id": "item_123", "delta": 'line": "Test"}}', "accumulated": '{"node": {"line": "Test"}}'},
-            sequence=3
+            data={"item_id": "item_123", "delta": 'line": "Test"}}', "accumulated": '{"node": {"line": "Test"}}'}
         )
         yield StreamChunk(
             event_type="response.function_call_arguments.done",
-            data={"item_id": "item_123", "arguments": '{"node": {"line": "Test"}}'},
-            sequence=4
+            data={"item_id": "item_123", "arguments": '{"node": {"line": "Test"}}'}
         )
         
         # Réponse complète
         yield StreamChunk(
             event_type="response.completed",
-            data={"response": MagicMock()},
-            sequence=5
+            data={"response": MagicMock()}
         )
         
         # Résultat final (Pydantic model)
@@ -166,13 +160,11 @@ async def test_orchestrator_uses_native_streaming_when_available(orchestrator, s
     async def mock_streaming(prompt, k=1, response_model=None, **kwargs):
         yield StreamChunk(
             event_type="response.output_text.delta",
-            data={"text": "Test", "type": "text"},
-            sequence=0
+            data={"text": "Test", "type": "text"}
         )
         yield StreamChunk(
             event_type="response.completed",
-            data={"response": MagicMock()},
-            sequence=1
+            data={"response": MagicMock()}
         )
         if response_model:
             # Inclure tous les champs requis pour UnityDialogueGenerationResponse
@@ -313,23 +305,19 @@ async def test_orchestrator_streaming_with_function_call_chunks(orchestrator, sa
         # Chunks de function call
         yield StreamChunk(
             event_type="response.function_call_arguments.delta",
-            data={"item_id": "item_123", "delta": '{"node": {"', "accumulated": '{"node": {"'},
-            sequence=0
+            data={"item_id": "item_123", "delta": '{"node": {"', "accumulated": '{"node": {"'}
         )
         yield StreamChunk(
             event_type="response.function_call_arguments.delta",
-            data={"item_id": "item_123", "delta": 'line": "Test"}}', "accumulated": '{"node": {"line": "Test"}}'},
-            sequence=1
+            data={"item_id": "item_123", "delta": 'line": "Test"}}', "accumulated": '{"node": {"line": "Test"}}'}
         )
         yield StreamChunk(
             event_type="response.function_call_arguments.done",
-            data={"item_id": "item_123", "arguments": '{"node": {"line": "Test"}}'},
-            sequence=2
+            data={"item_id": "item_123", "arguments": '{"node": {"line": "Test"}}'}
         )
         yield StreamChunk(
             event_type="response.completed",
-            data={"response": MagicMock()},
-            sequence=3
+            data={"response": MagicMock()}
         )
         
         if response_model:
@@ -400,13 +388,11 @@ async def test_orchestrator_streaming_cancellation(orchestrator, sample_request_
     async def mock_streaming(prompt, k=1, response_model=None, **kwargs):
         yield StreamChunk(
             event_type="response.output_text.delta",
-            data={"text": "Chunk 1", "type": "text"},
-            sequence=0
+            data={"text": "Chunk 1", "type": "text"}
         )
         yield StreamChunk(
             event_type="response.output_text.delta",
-            data={"text": "Chunk 2", "type": "text"},
-            sequence=1
+            data={"text": "Chunk 2", "type": "text"}
         )
         # Plus de chunks après (simule l'annulation)
     

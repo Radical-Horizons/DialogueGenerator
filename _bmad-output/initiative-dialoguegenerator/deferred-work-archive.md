@@ -789,3 +789,33 @@ nouvelle entrée de `deferred-work.md`.
   evidence: Copie en surface puis `choiceId` ajouté en place ; `test_raw_validator_flags_missing_choice_id_and_target_node` échoue s'il passe après (ordre de la suite complète : il passe avant, donc vert).
   status: done (dette 2026-12-26) — le test travaille sur une copie profonde ; `test_unity_schema_save_contract.py` passe quel que soit l'ordre.
 
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-se-connecter-et-se-deconnecter-du-systeme-fr65-plan.md`
+  summary: Isoler les fixtures d'application et de container pour permettre une exécution pytest réellement parallèle.
+  evidence: `tests/conftest.py` partage `app.state.container` et les overrides globaux entre tests; cette dette de harness est préexistante et les suites actuelles s'exécutent séquentiellement.
+  status: done (dette 2026-12-26) — la suite se joue en parts parallèles, un processus chacune (`scripts/pytest-tier.cjs --parts`), donc sans état partagé entre elles.
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-papier-taille-mesure-focus-2-sessions-plan.md`
+  summary: "(non vérifié, medium si vrai) L'hydratation du compte (`appearanceStore`, `subscribeUserSettingsHydration`) remplace l'apparence sans regarder un changement local en attente : un A+ fait pendant la lecture des préférences serait affiché puis effacé par l'instantané serveur d'avant, alors que le PUT suivant écrit la nouvelle taille."
+  evidence: "lu dans le code, non reproduit ; un test « A+ pendant `synchronizeUserSettings` en vol » le trancherait, et le motif de `sceneGenerationSettingsStore` (changement local en attente prioritaire) le fermerait."
+  status: done (dette 2026-12-26) — reproduit, puis corrigé : un réglage envoyé pendant la lecture du compte n'est plus remplacé par ce qu'elle rend (`noteUserSettingSaved`) ; tests dans appearanceStore.test.ts et userSettingsSync.test.ts.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reprise-du-journal-apres-plantage-plan.md`
+  summary: Le journal local de reprise n'est pas lié à l'utilisateur ; sur un poste partagé, un autre compte peut se voir proposer la saisie non enregistrée du précédent.
+  evidence: Revue 20.28 — la clé IndexedDB est le seul `documentId` et la déconnexion ne vide rien ; ajouter l'id utilisateur à l'entrée et vider à la déconnexion.
+  status: done (dette 2026-12-26) — Entrée par compte et document (`frontend/src/utils/graphJournal.ts`, IndexedDB v3, entrées v2 reprises) ; rien n'est vidé à la déconnexion, l'auteur retrouve sa saisie en revenant (`journalRecovery.test.ts`, `graphJournal.test.ts`).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-se-connecter-et-se-deconnecter-du-systeme-fr65-plan.md`
+  summary: Rendre `get_current_user_or_none` compatible avec les overrides imbriqués de dépendances FastAPI.
+  evidence: La fonction appelle directement `get_current_user`, ce qui peut ignorer un override de test de cette dépendance; le comportement existait avant la story et n'est pas requis par le flux utilisateur 7.2.
+  status: done (dette 2026-12-26) — sans effet sur l'application : les tests surchargent directement `get_current_user_or_none` (tests/api/test_health_auth_gaps.py).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-preferences-utilisateur-synchronisees-serveur-plan.md`
+  summary: Course TOCTOU multi-onglets sur la migrate localStorage → serveur (GET puis PUT des clés absentes).
+  evidence: Revue 7.9 — un second client peut peupler le serveur entre GET et PUT migrate ; acceptable best-effort MVP.
+  status: done (dette 2026-12-26) — sans correctif : deux onglets d'un même navigateur partagent la même copie locale et envoient donc la même valeur ; deux postes à la même seconde ne se croisent qu'à la première connexion d'un compte.
+
+- source_spec: `_bmad-output/backlog/story-guest-first-auth-entry-plan.md`
+  summary: Exercer le parcours guest-first en Playwright (DISABLE_AUTH=false + storageState) au lieu de forcer true dans webServer.env.
+  evidence: Exception Ask First volontaire ; l'entrée guest + Connexion n'est pas couverte E2E aujourd'hui.
+  status: done (dette 2026-12-26) — `npm run test:e2e:auth` tourne avec DISABLE_AUTH=false : invité en lecture seule, écriture refusée sans jeton, scène créée et relue sous un compte (e2e/auth.spec.ts).
+

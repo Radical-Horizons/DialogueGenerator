@@ -278,7 +278,6 @@ class FallbackLLMClient(ILLMClient):
         response_model: Optional[Type[BaseModel]] = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-        chunk_callback: Optional[Callable[..., Any]] = None,
     ) -> AsyncIterator[Any]:
         """Streaming: premier modèle qui répond, diffusé ou non.
 
@@ -319,7 +318,6 @@ class FallbackLLMClient(ILLMClient):
                             response_model=response_model,
                             previous_dialogue_context=previous_dialogue_context,
                             user_system_prompt_override=user_system_prompt_override,
-                            chunk_callback=chunk_callback,
                         )
                     ) as items:
                         async for item in items:

@@ -138,6 +138,7 @@ def get_document(
             schemaVersion=document["schemaVersion"],
             revision=revision,
             capabilities=_capabilities_response(persisted.capabilities),
+            saveId=persisted.save_id,
         )
     except DialogueAccessDeniedError:
         _raise_access_denied(document_id)
@@ -715,6 +716,8 @@ def put_document(
             create_only=body.createOnly,
             must_exist=body.mustExist,
             version_origin=body.versionOrigin,
+            save_id=body.saveId,
+            after_save_id=body.afterSaveId,
         )
 
         logger.info(f"PUT document {doc_id} revision={new_revision} mode={validation_mode} (request_id: {request_id})")
@@ -735,6 +738,7 @@ def put_document(
                     base_dir / f"{doc_id}.json",
                 )
             ),
+            saveId=exc.save_id,
         )
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,

@@ -23,7 +23,7 @@ import os
 from pathlib import Path
 import re
 import shutil
-from typing import Any, Callable, Iterable, Iterator, Literal, Mapping
+from typing import Any, Callable, Iterable, Iterator, Literal, Mapping, get_args
 from uuid import uuid4
 
 from services.atomic_io import unlink_with_retry, write_text_atomic
@@ -32,19 +32,22 @@ from services.unity_document_format import to_canonical_document
 
 logger = logging.getLogger(__name__)
 
-VersionOrigin = Literal["writing", "deletion", "lot", "rename", "restore", "backup"]
-RequestedOrigin = Literal["lot", "rename", "restore"]
+VersionOrigin = Literal[
+    "writing", "deletion", "lot", "rename", "restore", "merge", "conflict", "backup"
+]
+RequestedOrigin = Literal["lot", "rename", "restore", "merge", "conflict"]
 
 VERSIONS_DIRECTORY = "Versions"
 VERSIONS_SUFFIX = ".versions"
 VERSION_COALESCE = timedelta(minutes=10)
+# Les conflits ont le leur : écrire à deux ne chasse pas l'historique, ni l'inverse.
 MAX_UNNAMED_VERSIONS = 50
 VERSION_NAME_MAX_LENGTH = 120
 
 _INDEX_FILENAME = "index.json"
 _VERSION_ID = re.compile(r"\d{8}T\d{12}")
 _STAMP_FORMAT = "%Y%m%dT%H%M%S%f"
-_ORIGINS = frozenset({"writing", "deletion", "lot", "rename", "restore", "backup"})
+_ORIGINS = frozenset(get_args(VersionOrigin))
 _CHOICE_LINKS = (
     "targetNode",
     "testCriticalFailureNode",
@@ -221,6 +224,23 @@ def _contains_reply(document: dict[str, Any], removed: dict[str, Any]) -> bool:
     )
 
 
+def _typed_further(former: object, latest: object) -> bool:
+    """``latest`` est-il ``former`` où l'on a seulement continué d'écrire ?
+
+    Chaque texte n'a reçu qu'un ajout d'un seul tenant : ``former`` s'y lit encore en entier.
+    """
+    if isinstance(former, str) and isinstance(latest, str):
+        kept = len(os.path.commonprefix([former, latest]))
+        return len(former) <= len(latest) and latest.endswith(former[kept:])
+    if isinstance(former, dict) and isinstance(latest, dict):
+        return all(
+            key in latest and _typed_further(value, latest[key]) for key, value in former.items()
+        )
+    if isinstance(former, list) and isinstance(latest, list):
+        return len(former) <= len(latest) and all(map(_typed_further, former, latest))
+    return former == latest
+
+
 def _layout_loses_something(before: dict[str, Any], after: dict[str, Any]) -> bool:
     """Un layout qui ne fait que gagner une vue n'a rien remplacé."""
     return any(key not in after or after[key] != value for key, value in before.items())
@@ -282,7 +302,13 @@ class SceneVersionService:
         recorded: SceneStamp,
         origin: RequestedOrigin | None,
     ) -> None:
-        """Garde, si une règle le demande, l'état qu'un enregistrement du document remplace."""
+        """Garde, si une règle le demande, l'état qu'un enregistrement du document remplace.
+
+        Deux origines viennent d'un enregistrement parti d'une révision périmée : ``conflict``
+        (un même champ écrit des deux côtés, l'autre texte n'est plus que là) se garde toujours, à
+        la place du conflit d'avant s'il n'en était que le début (``_outgrown``) ; ``merge`` (rien
+        n'est perdu) se garde au premier, puis au rythme de l'écriture.
+        """
         directory = scene_versions_dir(base_dir, document_id)
         stamp = self._stamps.get(directory, recorded)
         self._restored_documents.discard(directory)
@@ -294,6 +320,8 @@ class SceneVersionService:
         self._stamps.pop(directory, None)
         versions = self._read_index(directory)
         chosen: VersionOrigin | None = origin
+        if chosen == "merge" and self._follows_merge(versions):
+            chosen = None
         if chosen is None and self._loses_reply(directory, versions, before.document, after_document):
             chosen = "deletion"
         if chosen is None and self._is_due(versions):
@@ -457,9 +485,21 @@ class SceneVersionService:
         """Dernière version gardée par un enregistrement ; celles d'une archive ne comptent pas."""
         return next((version for version in reversed(versions) if version.origin != "backup"), None)
 
+    @staticmethod
+    def _last_paced(versions: list[SceneVersion]) -> SceneVersion | None:
+        """Dernière version qui compte dans le rythme de l'écriture ; un conflit ne le retient pas."""
+        return next(
+            (v for v in reversed(versions) if v.origin not in ("backup", "conflict")), None
+        )
+
     def _is_due(self, versions: list[SceneVersion]) -> bool:
-        last = self._last_kept(versions)
+        last = self._last_paced(versions)
         return last is None or self._clock() - _parse(last.kept_at) > VERSION_COALESCE
+
+    def _follows_merge(self, versions: list[SceneVersion]) -> bool:
+        """Écriture à deux déjà gardée depuis peu : chaque pause de frappe y est une fusion."""
+        last = self._last_paced(versions)
+        return last is not None and last.origin == "merge" and not self._is_due(versions)
 
     def _loses_reply(
         self,
@@ -499,12 +539,44 @@ class SceneVersionService:
             self._write_index(directory, [again if v.id == last.id else v for v in versions])
             return
         version = self._new_version(versions, state, stamp, origin, None, fingerprint, now)
+        outgrown = self._outgrown(directory, versions, version, state)
+        others = [v for v in versions if v not in outgrown]
         directory.mkdir(parents=True, exist_ok=True)
         self._write_version(directory / f"{version.id}.json", version, state)
-        kept, dropped = self._prune([*versions, version])
+        kept, dropped = self._prune([*others, version])
         self._write_index(directory, kept)
-        for old in dropped:
+        for old in [*outgrown, *dropped]:
             unlink_with_retry(directory / f"{old.id}.json")
+
+    def _outgrown(
+        self,
+        directory: Path,
+        versions: list[SceneVersion],
+        latest: SceneVersion,
+        state: SceneState,
+    ) -> list[SceneVersion]:
+        """Conflits récents dont ``latest`` porte tout le texte : la même frappe, un peu plus loin.
+
+        À deux dans la même réplique, il y a un conflit par frappe : les garder tous noierait, puis
+        chasserait par le plafond, le seul qui tient le texte d'une autre réplique.
+        """
+        if latest.origin != "conflict":
+            return []
+        since = _parse(latest.kept_at) - VERSION_COALESCE
+
+        def is_outgrown(version: SceneVersion) -> bool:
+            if (version.origin, version.name, version.by) != ("conflict", None, latest.by):
+                return False
+            if _parse(version.kept_at) < since:
+                return False
+            payload = self._read_payload(directory / f"{version.id}.json")
+            return (
+                payload is not None
+                and _typed_further(payload[0].document, state.document)
+                and _typed_further(payload[0].scene, state.scene)
+            )
+
+        return [version for version in versions if is_outgrown(version)]
 
     def _new_version(
         self,
@@ -530,16 +602,12 @@ class SceneVersionService:
     @staticmethod
     def _prune(versions: list[SceneVersion]) -> tuple[list[SceneVersion], list[SceneVersion]]:
         """Les plus anciennes sans nom partent au-delà du plafond ; une version nommée reste."""
-        excess = sum(1 for version in versions if version.name is None) - MAX_UNNAMED_VERSIONS
-        kept: list[SceneVersion] = []
-        dropped: list[SceneVersion] = []
-        for version in versions:
-            if excess > 0 and version.name is None:
-                dropped.append(version)
-                excess -= 1
-            else:
-                kept.append(version)
-        return kept, dropped
+        unnamed = [version for version in versions if version.name is None]
+        conflicts = [version for version in unnamed if version.origin == "conflict"]
+        others = [version for version in unnamed if version.origin != "conflict"]
+        dropped = [*conflicts[:-MAX_UNNAMED_VERSIONS], *others[:-MAX_UNNAMED_VERSIONS]]
+        gone = {version.id for version in dropped}
+        return [version for version in versions if version.id not in gone], dropped
 
     @staticmethod
     def _next_id(versions: list[SceneVersion], now: datetime) -> str:

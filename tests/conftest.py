@@ -58,6 +58,10 @@ _REAL_SERVICE_CREDENTIALS: dict[str, str] = {
 
 from api.main import app
 
+# Avec un `frontend/dist` construit sur le poste, l'app sert l'interface sur `/` : un chemin d'API mal
+# formé y tombe et rend 405 au lieu de 404. La suite se joue sans, comme en CI.
+app.router.routes[:] = [route for route in app.router.routes if getattr(route, "name", "") != "static"]
+
 
 @pytest.fixture(scope="session", autouse=True)
 def disable_rate_limiting():

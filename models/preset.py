@@ -4,7 +4,7 @@ from typing import Optional, List, Dict
 from datetime import datetime
 from uuid import UUID
 
-from api.schemas.validation_rules import ContextDroppingRulesSchema
+from models.validation_rules import ContextDroppingRulesSchema
 
 
 class PresetMetadata(BaseModel):

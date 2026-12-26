@@ -18,12 +18,11 @@ import pytest
 from core.llm.openai.stream_parser import StreamChunk
 
 
-def _delta(text: str, sequence: int) -> StreamChunk:
+def _delta(text: str) -> StreamChunk:
     """Delta de texte du fournisseur."""
     return StreamChunk(
         event_type="response.output_text.delta",
         data={"text": text, "type": "text"},
-        sequence=sequence,
     )
 
 
@@ -42,7 +41,7 @@ class _Probe:
             for chunk in self.chunks:
                 self.started = True
                 yield chunk
-            yield _delta("jamais lu", 99)
+            yield _delta("jamais lu")
         finally:
             self.closed = True
 
@@ -53,7 +52,7 @@ async def test_generate_streamed_closes_provider_stream_on_failure() -> None:
     from services.generation_stream import GenerationStreamSink
     from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 
-    probe = _Probe([_delta("Bon", 0)])
+    probe = _Probe([_delta("Bon")])
     sink = Mock(spec=GenerationStreamSink)
     sink.feed.side_effect = RuntimeError("boom")
     service = UnityDialogueGenerationService()
@@ -69,7 +68,7 @@ async def test_fallback_client_closes_inner_stream_when_consumer_leaves() -> Non
     """Fermer la chaîne de repli referme le flux du client qui répondait."""
     from core.llm.fallback_client import FallbackLLMClient
 
-    probe = _Probe([_delta("a", 0), _delta("b", 1)])
+    probe = _Probe([_delta("a"), _delta("b")])
     inner = Mock()
     inner.generate_variants_streaming = probe.stream
     client = FallbackLLMClient(
@@ -153,7 +152,7 @@ async def test_orchestrator_closes_provider_stream_when_cancelled() -> None:
     services["prompt_engine"].build_prompt = Mock(return_value=_Built())
     orchestrator = UnityDialogueOrchestrator(request_id="req", **services)
 
-    probe = _Probe([_delta("a", 0), _delta("b", 1)])
+    probe = _Probe([_delta("a"), _delta("b")])
     llm_client = Mock()
     llm_client.model_name = "gpt-5.6-terra"
     llm_client.max_tokens = 32000

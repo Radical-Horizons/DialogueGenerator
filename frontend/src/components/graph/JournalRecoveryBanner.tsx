@@ -3,6 +3,7 @@
  * le journal local. Carte `raised` ancrée en bas du graphe (board `Etats` 04) ; l'auteur choisit,
  * rien ne change avant.
  */
+import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useViewportMode } from '../../hooks/useViewportMode'
 import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
@@ -42,11 +43,14 @@ const buttonBase = {
 export function JournalRecoveryBanner() {
   const recovery = useGraphStore((s) => s.journalRecovery)
   const documentId = useGraphStore((s) => s.documentId)
+  const userId = useAuthStore((s) => s.user?.id)
   const resumeJournal = useGraphStore((s) => s.resumeJournal)
   const discardJournalRecovery = useGraphStore((s) => s.discardJournalRecovery)
   const buttonHeight =
     useViewportMode() === 'desktop' ? DESKTOP_BUTTON_HEIGHT_PX : SCENE_TOUCH_TARGET_PX
   if (!recovery || recovery.documentId !== documentId) return null
+  // Déconnexion puis autre compte sans recharger : la scène restée ouverte tient encore l'entrée du précédent.
+  if (recovery.entry.userId !== userId) return null
 
   const clock = formatSaveClock(recovery.entry.savedAt)
   return (
@@ -89,7 +93,7 @@ export function JournalRecoveryBanner() {
           <>
             <br />
             <span data-testid="journal-recovery-conflict" style={{ color: redesignText.secondary }}>
-              MODIFIÉ AILLEURS DEPUIS · REPRENDRE REMPLACE CETTE VERSION
+              MODIFIÉ AILLEURS DEPUIS · REPRENDRE RÉUNIT LES DEUX
             </span>
           </>
         ) : null}

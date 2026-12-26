@@ -152,7 +152,7 @@ describe('lecture et enregistrement de la fiche', () => {
     expect(useGraphStore.getState().scene?.place?.name).toBe('Lieu serveur')
   })
 
-  it('409, fiche changée ici : la nôtre est renvoyée', async () => {
+  it('409, fiche changée des deux côtés : chaque champ garde celui qui l’a écrit', async () => {
     await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Ancien lieu')))
     vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce({
       response: {
@@ -164,8 +164,9 @@ describe('lecture et enregistrement de la fiche', () => {
     useGraphStore.getState().updateScene((sheet) => ({ ...sheet, brief: 'Ici' }))
     await useGraphStore.getState().saveDialogue()
 
-    expect(putBody(1).document.scene).toMatchObject({ brief: 'Ici', tones: ['conservé'] })
-    expect(useGraphStore.getState().scene?.place?.name).toBe('Ancien lieu')
+    const merged = { brief: 'Ici', place: { name: 'Lieu serveur' }, tones: ['conservé'] }
+    expect(putBody(1).document.scene).toMatchObject(merged)
+    expect(useGraphStore.getState().scene).toMatchObject(merged)
   })
 
   it('sans droit d’écriture ou en invité, la fiche ne change pas', async () => {
@@ -231,7 +232,7 @@ describe('écritures concurrentes', () => {
     expect(useGraphStore.getState().sceneDirty).toBe(false)
   })
 
-  it('409 après une retouche faite pendant le PUT : la fiche locale est gardée', async () => {
+  it('409 après une retouche faite pendant le PUT : elle part avec la fiche du serveur', async () => {
     await open('a', documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Ancien lieu')))
     useGraphStore.getState().markDirty()
     const put = heldPut()
@@ -242,11 +243,10 @@ describe('écritures concurrentes', () => {
     put.conflict(documentOf([STRAIGHT], sheetOf(STRAIGHT, 'Lieu serveur')))
     await saving
 
-    expect(useGraphStore.getState().scene).toMatchObject({
-      brief: 'Écrit pendant le PUT',
-      place: { name: 'Ancien lieu' },
-    })
-    expect(useGraphStore.getState().sceneDirty).toBe(true)
+    const merged = { brief: 'Écrit pendant le PUT', place: { name: 'Lieu serveur' } }
+    expect(putBody(1).document.scene).toMatchObject(merged)
+    expect(useGraphStore.getState().scene).toMatchObject(merged)
+    expect(useGraphStore.getState().sceneDirty).toBe(false)
   })
 
   it('409 d’un dialogue quitté : sa fiche serveur ne se pose pas sur le nouveau', async () => {

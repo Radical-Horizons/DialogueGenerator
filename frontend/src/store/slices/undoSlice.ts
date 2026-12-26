@@ -8,6 +8,7 @@ import type { GraphState, GraphSnapshot, GraphSnapshotHeader } from '../types/gr
 import { openDialogueId } from '../utils/dialogueOrigin'
 import { cloneJson } from '../../utils/cloneJson'
 import { describeHistoryChange } from '../../utils/historyAnnouncement'
+import { rebaseSnapshot } from '../../utils/sceneRebase'
 
 const MAX_UNDO_SNAPSHOTS = 50
 
@@ -32,8 +33,10 @@ function cloneSnapshot(state: {
   edges: Edge[]
   document: Record<string, unknown> | null
   layout: Record<string, unknown> | null
+  remoteChanges: GraphState['remoteChanges']
 }): GraphSnapshot {
   return {
+    remoteSeen: state.remoteChanges.length,
     nodes: state.nodes.map((n) => ({ ...n, data: cloneJson(n.data) })),
     edges: state.edges.map((e) => ({ ...e })),
     document: state.document ? cloneJson(state.document) : null,
@@ -113,7 +116,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
   undo: () => {
     const state = get()
     if (state.undoStack.length === 0) return
-    const snapshot = state.undoStack[state.undoStack.length - 1]
+    const snapshot = rebaseSnapshot(state.undoStack[state.undoStack.length - 1], state)
     const redoSnapshot = withHeader(withFlagBindings(cloneSnapshot(state), snapshot, state), snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({
       ...n,
@@ -144,7 +147,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
   redo: () => {
     const state = get()
     if (state.redoStack.length === 0) return
-    const snapshot = state.redoStack[state.redoStack.length - 1]
+    const snapshot = rebaseSnapshot(state.redoStack[state.redoStack.length - 1], state)
     const undoSnapshot = withHeader(withFlagBindings(cloneSnapshot(state), snapshot, state), snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({
       ...n,

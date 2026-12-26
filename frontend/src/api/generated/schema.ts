@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 0fe6ae37f9c4c28d
+// Schéma : 576a8ad6348c9116
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -866,6 +866,7 @@ export interface components {
             schemaVersion: string;
             revision: number;
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
+            saveId: string | null;
         };
         EditJournalContent: {
             entries?: {
@@ -2200,7 +2201,9 @@ export interface components {
             createOnly?: boolean;
             /** @default false */
             mustExist?: boolean;
-            versionOrigin?: ("lot" | "rename" | "restore") | null;
+            versionOrigin?: ("lot" | "rename" | "restore" | "merge" | "conflict") | null;
+            saveId?: string | null;
+            afterSaveId?: string | null;
         };
         PutDocumentResponse: {
             revision: number;
@@ -2544,7 +2547,7 @@ export interface components {
             by: string | null;
             id: string;
             /** @enum {string} */
-            origin: "writing" | "deletion" | "lot" | "rename" | "restore" | "backup";
+            origin: "writing" | "deletion" | "lot" | "rename" | "restore" | "merge" | "conflict" | "backup";
             name: string | null;
             replyCount: number;
         };

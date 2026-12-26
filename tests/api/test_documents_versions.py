@@ -99,7 +99,7 @@ def test_deleted_line_is_found_again(scene_client: Storage) -> None:
     assert (content["scene"], content["layout"]) == (None, None)
 
 
-@pytest.mark.parametrize("origin", ["lot", "rename", "restore"])
+@pytest.mark.parametrize("origin", ["lot", "rename", "restore", "merge", "conflict"])
 def test_put_carries_the_origin(scene_client: Storage, origin: str) -> None:
     """``versionOrigin`` donne son libellé à l'état remplacé."""
     client, _ = scene_client
@@ -243,3 +243,31 @@ def test_renaming_a_mechanic_keeps_a_version_of_each_other_scene(scene_client: S
     assert versions[0]["origin"] == "rename"
     content = client.get(f"{URL}/versions/{versions[0]['id']}").json()
     assert "Empatique" in json.dumps(content["document"], ensure_ascii=False)
+
+
+def test_the_answer_names_the_save_that_wrote_the_revision(scene_client: Storage) -> None:
+    """Réponse perdue : au 409, le client reconnaît son propre envoi à son ``saveId``."""
+    client, _ = scene_client
+    _put(client, _document("Un."), 1, saveId="envoi-1")
+    assert client.get(URL).json()["saveId"] == "envoi-1"
+
+    conflict = client.put(URL, json={"document": _document("Un !"), "revision": 1})
+    assert conflict.status_code == 409
+    assert (conflict.json()["saveId"], conflict.json()["revision"]) == ("envoi-1", 2)
+
+    _put(client, _document("Un, ailleurs."), 2)
+    assert client.get(URL).json()["saveId"] is None
+
+
+def test_a_guessed_revision_written_by_someone_else_is_a_conflict(scene_client: Storage) -> None:
+    """Page quittée pendant un envoi refusé : la révision devinée est la bonne, pas son auteur."""
+    client, _ = scene_client
+    _put(client, _document("Un, ailleurs."), 1, saveId="ailleurs")
+    leaving = {"document": _document("Un, ici."), "revision": 2, "saveId": "ici-2"}
+
+    refused = client.put(URL, json={**leaving, "afterSaveId": "ici-1"})
+    assert refused.status_code == 409
+    assert refused.json()["document"]["nodes"][0]["line"] == "Un, ailleurs."
+
+    accepted = client.put(URL, json={**leaving, "afterSaveId": "ailleurs"})
+    assert (accepted.status_code, accepted.json()["revision"]) == (200, 3)

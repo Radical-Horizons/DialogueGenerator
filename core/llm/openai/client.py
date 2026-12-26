@@ -8,7 +8,7 @@ import os
 import time
 from dataclasses import replace
 from functools import partial
-from typing import Any, AsyncGenerator, AsyncIterator, Callable, Coroutine, Dict, List, Optional, Tuple, Type, Union
+from typing import Any, AsyncGenerator, AsyncIterator, Callable, Dict, List, Optional, Tuple, Type, Union
 from pydantic import BaseModel
 from openai import AsyncOpenAI
 
@@ -37,7 +37,6 @@ from core.llm.usage_recording import (
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
 from core.llm.openai.prompt_cache import build_user_message
 from core.llm.openai.response_parser import OpenAIResponseParser
-from core.llm.openai.reasoning_extractor import OpenAIReasoningExtractor
 from core.llm.openai.usage_tracker import OpenAIUsageTracker
 from core.llm.openai.stream_parser import OpenAIStreamParser, StreamChunk, StreamEventType
 from core.llm.tool_calling import ToolCall, ToolTurn, ToolTurnError
@@ -60,8 +59,7 @@ class OpenAIClient(ILLMClient):
     """Client OpenAI utilisant Responses API uniquement (Chat Completions dépréciée pour GPT-5).
     
     Cette classe orchestre les appels à l'API OpenAI en utilisant des classes dédiées
-    pour la construction des paramètres, le parsing des réponses, l'extraction du reasoning,
-    et le tracking des métriques.
+    pour la construction des paramètres, le parsing des réponses et le tracking des métriques.
     """
 
     def __init__(
@@ -71,7 +69,6 @@ class OpenAIClient(ILLMClient):
         usage_service: Optional[Any] = None,
         request_id: Optional[str] = None,
         endpoint: Optional[str] = None,
-        reasoning_callback: Optional[Callable[[Dict[str, Any]], Coroutine[Any, Any, None]]] = None,
     ):
         """Initialise le client OpenAI.
         
@@ -81,7 +78,6 @@ class OpenAIClient(ILLMClient):
             usage_service: Service de tracking d'utilisation (optionnel).
             request_id: ID de requête pour le tracking (optionnel).
             endpoint: Endpoint pour le tracking (optionnel).
-            reasoning_callback: Callback pour streaming du reasoning trace (optionnel).
         """
         if api_key is None:
             api_key = os.getenv("OPENAI_API_KEY")
@@ -111,9 +107,6 @@ class OpenAIClient(ILLMClient):
         self.usage_service = usage_service
         self.request_id = request_id or "unknown"
         self.endpoint = endpoint or "unknown"
-        
-        # Callback pour streaming du reasoning trace (optionnel)
-        self.reasoning_callback = reasoning_callback
         
         logger.info(
             f"OpenAIClient initialisé avec le modèle: {self.model_name}, "
@@ -194,9 +187,6 @@ class OpenAIClient(ILLMClient):
             response = await self._make_api_call_with_protection(params)
             if response.status == "failed":
                 raise failed_response_error(response.error, billed=bool(response.usage))
-            self.reasoning_trace = await OpenAIReasoningExtractor.extract_and_notify_reasoning(
-                response, rank, self.reasoning_callback, self.model_name
-            )
             answer = self._with_usage(OpenAIResponseParser.parse_response(response, response_model), response)
             failure = str(answer) if isinstance(answer, UnusableAnswer) else None
             return answer
@@ -314,7 +304,6 @@ class OpenAIClient(ILLMClient):
         response_model: Optional[Type[BaseModel]] = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-        chunk_callback: Optional[Callable[[StreamChunk], Coroutine[Any, Any, None]]] = None,
     ) -> AsyncIterator[Union[StreamChunk, Answer]]:
         """Demande ``k`` variantes et rend leurs morceaux à mesure qu'ils arrivent.
 
@@ -324,7 +313,6 @@ class OpenAIClient(ILLMClient):
             response_model: Schéma demandé, ``None`` pour un texte libre.
             previous_dialogue_context: Messages précédents de la conversation.
             user_system_prompt_override: Remplace les instructions système du client.
-            chunk_callback: Appelé pour chaque morceau (déprécié : lire les morceaux rendus).
 
         Yields:
             Les ``StreamChunk`` d'une variante, puis sa réponse (inutilisable, elle est déjà inscrite à l'usage).
@@ -348,7 +336,7 @@ class OpenAIClient(ILLMClient):
             arguments: Optional[str] = None
             stream: Optional[Any] = None
             chunks: Optional[AsyncGenerator[StreamChunk, None]] = None
-            stream_parser = OpenAIStreamParser(reasoning_callback=self.reasoning_callback)
+            stream_parser = OpenAIStreamParser()
 
             try:
                 deadline = call_deadline()
@@ -358,26 +346,20 @@ class OpenAIClient(ILLMClient):
                 )
                 async for chunk in chunks:
                     # Avant le ``yield`` : l'appelant peut s'arrêter sur ce morceau.
-                    if chunk.event_type == StreamEventType.RESPONSE_COMPLETED.value:
+                    if chunk.event_type == StreamEventType.RESPONSE_COMPLETED:
                         final_response = chunk.data.get("response")
-                    elif chunk.event_type == StreamEventType.RESPONSE_INCOMPLETE.value:
+                    elif chunk.event_type == StreamEventType.RESPONSE_INCOMPLETE:
                         final_response = _billed(chunk.data.get("response"))
                         cut_off = OpenAIResponseParser.cut_off_answer(chunk.data.get("response"))
                         failure = str(cut_off)
-                    elif chunk.event_type == StreamEventType.RESPONSE_FAILED.value:
+                    elif chunk.event_type == StreamEventType.RESPONSE_FAILED:
                         final_response = _billed(chunk.data.get("response"))
                         raise failed_response_error(chunk.data.get("error"), billed=final_response is not None)
-                    elif chunk.event_type == StreamEventType.FUNCTION_CALL_ARGUMENTS_DONE.value:
+                    elif chunk.event_type == StreamEventType.FUNCTION_CALL_ARGUMENTS_DONE:
                         arguments = chunk.data.get("arguments")
 
                     emitted = True
                     yield chunk
-
-                    if chunk_callback:
-                        try:
-                            await chunk_callback(chunk)
-                        except Exception as e:
-                            logger.warning(f"Erreur dans chunk_callback: {e}")
 
                 answer: Answer
                 if cut_off is not None:
@@ -385,9 +367,6 @@ class OpenAIClient(ILLMClient):
                 elif final_response is None:
                     answer = UnusableAnswer(UnusableReason.EMPTY, "Flux terminé sans réponse finale")
                 else:
-                    self.reasoning_trace = await OpenAIReasoningExtractor.extract_and_notify_reasoning(
-                        final_response, rank, self.reasoning_callback, self.model_name
-                    )
                     if arguments and response_model:
                         answer = read_structured_answer(arguments, response_model)
                     else:

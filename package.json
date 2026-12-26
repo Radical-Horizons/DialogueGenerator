@@ -47,7 +47,7 @@
     "test:frontend:vitest:summary:full": "node scripts/vitest-report-summary.js tmp/vitest-report-full.json",
     "test:e2e": "playwright test",
     "test:e2e:verify": "node scripts/playwright-verify.cjs",
-    "test:e2e:auth": "playwright test e2e/auth.spec.ts --project=chromium-auth-spec --reporter=list --workers=1",
+    "test:e2e:auth": "node scripts/e2e-strict-auth.cjs",
     "test:e2e:paid-text": "node scripts/e2e-dummy-llm.cjs e2e/scene-paid-text.spec.ts",
     "test:e2e:scene": "node scripts/e2e-dummy-llm.cjs",
     "api:contract": "node frontend/scripts/generate-api-contract.mjs",
