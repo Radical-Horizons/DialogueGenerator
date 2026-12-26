@@ -4,6 +4,8 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
+import { estimateTextCardHeight } from '../utils/textCardLayout'
 import type { Node } from 'reactflow'
 
 vi.mock('../api/graph', () => ({
@@ -99,6 +101,24 @@ describe('graphStore - Auto-layout (Story 2.13 FR34)', () => {
       expect(grandchild).toBeDefined()
       expect(child!.position.y - root!.position.y).toBeGreaterThanOrEqual(300)
       expect(grandchild!.position.y - child!.position.y).toBeGreaterThanOrEqual(300)
+    })
+
+    it('fait place aux cartes de la lentille à l’écran, plus hautes en Technique', () => {
+      addDialogueNode('n1', { x: 0, y: 0 })
+      addDialogueNode('n2', { x: 0, y: 0 })
+      const gapIn = (lens: 'texte' | 'technique') => {
+        useGraphViewStore.setState({ sceneLens: lens })
+        useGraphStore.getState().applyAutoLayout('LR')
+        const [first, second] = useGraphStore.getState().nodes
+        return Math.abs(first.position.y - second.position.y)
+      }
+      try {
+        const technicalHeight = estimateTextCardHeight(useGraphStore.getState().nodes[0], { technical: true })
+        expect(gapIn('texte')).toBeLessThan(technicalHeight)
+        expect(gapIn('technique')).toBeGreaterThan(technicalHeight)
+      } finally {
+        useGraphViewStore.setState({ sceneLens: 'texte' })
+      }
     })
 
     it('adapts spacing when switching between compact and large modes', () => {

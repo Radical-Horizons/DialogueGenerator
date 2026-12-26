@@ -31,22 +31,36 @@ export const CARD_KEYS_HELP_ID = 'text-card-keys-help'
 export const TEXT_CARD_MAX_LINES = 12
 export const TEXT_CARD_LINE_PX = 22.72
 const HEADER_PX = 31
+/** Filet du haut et du bas de la carte. */
+const CARD_BORDERS_PX = 2
 /** 12 + 13 px autour de la réplique, plus la boîte du champ (marge -4, 8 + 9 px : 13 px, story 18.5b). */
 const LINE_BLOCK_PADDING_PX = 38
-const CHARS_PER_LINE = 42
+/**
+ * Signes d'une ligne, mots entiers, dans la réplique et dans une réponse. Réglés au navigateur le
+ * 2026-12-26 sur 267 cartes, dont 87 de vraies scènes : aucune ligne oubliée.
+ */
+const CHARS_PER_LINE = 46
+const CHOICE_CHARS_PER_LINE = 44
 const CHOICE_PADDING_PX = 20
 const CHOICE_LINE_PX = 20.25
-const CHOICE_CHARS_PER_LINE = 44
 const CHIP_ROW_PX = 29
 const CHIP_ROW_CHARS = 34
+/** Ce que prennent, en signes, les bords d'une puce et l'écart avec la suivante. */
+const CHIP_GAP_CHARS = 5
 const NEXT_FOOTER_PX = 28
+/** Lentille Technique : rangée d'id, réplique bornée à 2 lignes, réponses sur une ligne, pied ENTRÉE / POSE. */
+const TECH_ID_ROW_PX = 31
+const TECH_LINE_BLOCK_PADDING_PX = 19
+const TECH_LINE_PX = 19
+const TECH_MAX_LINES = 2
+const TECH_FOOTER_PX = 70
 /**
  * Densité tactile (story 20.18 lot B) : le texte d'une réponse perd la colonne du × (44 + 9 px sur
  * 297), les puces et « ■ Fin » passent à 44 px, 8 px entre elles et 9 au-dessus.
  */
 const TOUCH_CHOICE_CHARS_PER_LINE = 36
 const TOUCH_CHIP_ROW_CHARS = 24
-const TOUCH_CHIP_SEPARATOR = ' '.repeat(7)
+const TOUCH_CHIP_GAP_CHARS = 7
 const TOUCH_CHIP_ROW_TOP_PX = 9
 const INTENDED_END_BUTTON_LABEL = '■ Fin'
 
@@ -194,8 +208,8 @@ export function mechanicChipItems(choice: TextCardChoice, options: { technical?:
 }
 
 /** Puces mécaniques d'une réponse (board `Carte`, zone 5), puis « ■ FIN » d'une fin voulue (board `Graphe`). */
-export function textCardChips(choice: TextCardChoice): string[] {
-  const chips = mechanicChipItems(choice).map((item) => item.label)
+export function textCardChips(choice: TextCardChoice, options: { technical?: boolean } = {}): string[] {
+  const chips = mechanicChipItems(choice, options).map((item) => item.label)
   if (isIntendedEnd(choice)) chips.push(INTENDED_END_LABEL)
   return chips
 }
@@ -207,10 +221,26 @@ export const displayedChoiceText = (choice: Pick<TextCardChoice, 'text'>): strin
 /** « + » au bout de la rangée de puces (story 20.9 lot A) : il compte comme une puce de plus. */
 const ADD_MECHANIC_CHIP = '+'
 
+/** Rangées qu'occupent des mots ou des puces : celui qui ne tient plus passe à la suivante. */
+function packedRows(lengths: number[], rowLength: number, gap: number): number {
+  let rows = 0
+  let used = 0
+  for (const length of lengths) {
+    if (rows > 0 && used + gap + length <= rowLength) {
+      used += gap + length
+      continue
+    }
+    const ownRows = Math.max(1, Math.ceil(length / rowLength))
+    rows += ownRows
+    used = length - (ownRows - 1) * rowLength
+  }
+  return rows
+}
+
 function wrappedLines(text: string, charsPerLine: number): number {
   return text
     .split('\n')
-    .reduce((total, part) => total + Math.max(1, Math.ceil(part.length / charsPerLine)), 0)
+    .reduce((total, part) => total + packedRows(part.split(' ').map((word) => word.length), charsPerLine, 1), 0)
 }
 
 /** Lignes estimées de la réplique à 360 px, avant la borne des 12 lignes. */
@@ -256,35 +286,46 @@ export function textCardTouchDensity(): boolean {
 const touchOffersIntendedEnd = (choice: TextCardChoice): boolean =>
   !choiceHasNonemptyTest(choice) && !isIntendedEnd(choice) && !choice.targetNode
 
-function choiceChipColumnHeight(choice: TextCardChoice, touch: boolean): number {
+function choiceChipColumnHeight(choice: TextCardChoice, { touch, technical }: TextCardDensity): number {
   // Toute réponse non vide porte une rangée : ses puces, puis « + » (story 20.9 lot A).
-  const chips = [...textCardChips(choice), ...(displayedChoiceText(choice) ? [ADD_MECHANIC_CHIP] : [])]
-  if (!touch) return chips.length === 0 ? 0 : Math.ceil(chips.join('     ').length / CHIP_ROW_CHARS) * CHIP_ROW_PX
-  if (touchOffersIntendedEnd(choice)) chips.push(INTENDED_END_BUTTON_LABEL)
+  const chips = [...textCardChips(choice, { technical }), ...(displayedChoiceText(choice) ? [ADD_MECHANIC_CHIP] : [])]
+  if (touch && touchOffersIntendedEnd(choice)) chips.push(INTENDED_END_BUTTON_LABEL)
   if (chips.length === 0) return 0
-  const rows = Math.ceil(chips.join(TOUCH_CHIP_SEPARATOR).length / TOUCH_CHIP_ROW_CHARS)
+  const lengths = chips.map((chip) => chip.length)
+  if (!touch) return packedRows(lengths, CHIP_ROW_CHARS, CHIP_GAP_CHARS) * CHIP_ROW_PX
+  const rows = packedRows(lengths, TOUCH_CHIP_ROW_CHARS, TOUCH_CHIP_GAP_CHARS)
   return TOUCH_CHIP_ROW_TOP_PX + rows * SCENE_TOUCH_TARGET_PX + (rows - 1) * SCENE_TOUCH_TARGET_GAP_PX
 }
 
+interface TextCardDensity {
+  touch: boolean
+  technical: boolean
+}
+
+/** Hauteur d'une carte au palier « écrire », en vue texte sauf demande contraire. */
 export function estimateTextCardHeight(
   node: Pick<Node, 'data'>,
-  { touch = textCardTouchDensity() }: { touch?: boolean } = {}
+  { touch = textCardTouchDensity(), technical = false }: Partial<TextCardDensity> = {}
 ): number {
   const data = (node.data ?? {}) as { line?: string; choices?: TextCardChoice[]; status?: string }
-  const textLines = estimateTextCardLineCount(data.line ?? '')
-  const lineHeight = Math.min(TEXT_CARD_MAX_LINES, Math.max(1, textLines)) * TEXT_CARD_LINE_PX
+  const textLines = Math.max(1, estimateTextCardLineCount(data.line ?? ''))
+  const lineBlockHeight = technical
+    ? TECH_LINE_BLOCK_PADDING_PX + Math.min(TECH_MAX_LINES, textLines) * TECH_LINE_PX
+    : LINE_BLOCK_PADDING_PX + Math.min(TEXT_CARD_MAX_LINES, textLines) * TEXT_CARD_LINE_PX
   const choices = data.choices ?? []
   const charsPerLine = touch ? TOUCH_CHOICE_CHARS_PER_LINE : CHOICE_CHARS_PER_LINE
   const choicesHeight = choices.reduce((total, choice) => {
     // Texte et puces à gauche, issues à droite depuis la première ligne : la plus haute des deux.
     const textColumn =
-      wrappedLines(choice.text ?? '', charsPerLine) * CHOICE_LINE_PX + choiceChipColumnHeight(choice, touch)
+      (technical ? 1 : wrappedLines(choice.text ?? '', charsPerLine)) * CHOICE_LINE_PX +
+      choiceChipColumnHeight(choice, { touch, technical })
     return total + CHOICE_PADDING_PX + Math.max(textColumn, outcomeColumnHeight(choice))
   }, 0)
   return Math.ceil(
-    HEADER_PX +
-      LINE_BLOCK_PADDING_PX +
-      lineHeight +
+    CARD_BORDERS_PX +
+      HEADER_PX +
+      (technical ? TECH_ID_ROW_PX + TECH_FOOTER_PX : 0) +
+      lineBlockHeight +
       (choices.length > 0 ? choicesHeight : touch ? SCENE_TOUCH_TARGET_PX : NEXT_FOOTER_PX) +
       (touch ? SCENE_TOUCH_TARGET_PX : ADD_CHOICE_ROW_PX) +
       (data.status === 'pending' ? TEXT_CARD_PENDING_FOOTER_PX + (touch ? TOUCH_PENDING_FOOTER_EXTRA_PX : 0) : 0)
@@ -376,10 +417,20 @@ export function toTextCardEdges(edges: Edge[], options: { neutralOutcomes?: bool
   })
 }
 
-/** Boîte d'un nœud du canvas des cartes (fin, carte au palier « écrire »). */
-export function textCardNodeSize(node: Pick<Node, 'type' | 'data'>): { width: number; height: number } {
+/**
+ * Boîte d'un nœud du canvas des cartes (fin, carte au palier « écrire »). `technical` : la place des
+ * deux vues, car une carte à courte réplique est plus haute en lentille Technique.
+ */
+export function textCardNodeSize(
+  node: Pick<Node, 'type' | 'data'>,
+  { technical = false }: { technical?: boolean } = {}
+): { width: number; height: number } {
   if (node.type === 'endNode') return { width: 200, height: 80 }
-  return { width: textCardWidth(node), height: estimateTextCardHeight(node) }
+  const textHeight = estimateTextCardHeight(node)
+  return {
+    width: textCardWidth(node),
+    height: technical ? Math.max(textHeight, estimateTextCardHeight(node, { technical })) : textHeight,
+  }
 }
 
 /**
@@ -410,9 +461,11 @@ export function calculateTextCardLayout(
     spacingMode: GraphLayoutSpacingMode
     direction?: TextCardLayoutDirection
     previousPositions?: Record<string, { x: number; y: number }>
+    /** Disposer en lentille Technique : place pour les cartes telles qu'elles y sont. */
+    technical?: boolean
   }
 ): Node[] {
-  const { spacingMode, direction = 'LR', previousPositions } = options
+  const { spacingMode, direction = 'LR', previousPositions, technical } = options
   const scale = SPACING_SCALE[spacingMode]
   const ordered = direction === 'TB' && previousPositions
   const { nodes: cards, edges: cardEdges } = projectTextCardGraph(nodes, edges)
@@ -431,7 +484,7 @@ export function calculateTextCardLayout(
         x: (direction === 'TB' && farEdgeIds.size > 0 ? TEXT_CARD_SPACING.y : TEXT_CARD_SPACING.x) * scale,
         y: TEXT_CARD_SPACING.y * scale,
       },
-      nodeSize: textCardNodeSize,
+      nodeSize: (node) => textCardNodeSize(node, { technical }),
     }
   )
   const positions = new Map(laidOut.map((node) => [node.id, node.position]))
@@ -449,20 +502,16 @@ export function relayoutTextCards(
   nodes: Node[],
   edges: Edge[],
   layout: Record<string, unknown> | null | undefined,
-  spacingMode: GraphLayoutSpacingMode,
-  direction: TextCardLayoutDirection = textCardsDirection(layout)
+  options: { spacingMode: GraphLayoutSpacingMode; technical: boolean; direction?: TextCardLayoutDirection }
 ): Node[] {
-  return calculateTextCardLayout(
-    nodes,
-    edges,
-    direction === 'TB'
-      ? {
-          spacingMode,
-          direction,
-          previousPositions: (layout?.nodesTB ?? {}) as Record<string, { x: number; y: number }>,
-        }
-      : { spacingMode, direction }
-  )
+  const { direction = textCardsDirection(layout), ...rest } = options
+  return calculateTextCardLayout(nodes, edges, {
+    ...rest,
+    direction,
+    ...(direction === 'TB' && {
+      previousPositions: (layout?.nodesTB ?? {}) as Record<string, { x: number; y: number }>,
+    }),
+  })
 }
 
 /** Marge laissée au-dessus d'une carte ramenée en vue. */

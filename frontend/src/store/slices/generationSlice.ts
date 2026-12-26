@@ -22,6 +22,7 @@ import {
   withCallMaxChoices,
 } from '../../utils/graphGenerationSettings'
 import { choiceHasNonemptyTest, isTestOutcomeName } from '../../utils/graphChoiceLabels'
+import { useGraphViewStore } from '../graphViewStore'
 import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
 import { markNodeDeleted } from '../../api/llmUsage'
@@ -663,7 +664,10 @@ export const createGenerationSlice: StateCreator<
             normalized.nodes,
             normalized.edges,
             stateAfterConnections.layout,
-            stateAfterConnections.layoutSpacingMode
+            {
+              spacingMode: stateAfterConnections.layoutSpacingMode,
+              technical: useGraphViewStore.getState().sceneLens === 'technique',
+            }
           )
           const anchoredNodes = translateNodesToAnchor(
             layoutedNodes,
