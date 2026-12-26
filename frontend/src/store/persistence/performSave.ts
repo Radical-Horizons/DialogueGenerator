@@ -17,6 +17,7 @@ import { putDocument } from './documentPut'
 import { freeJournalKeyOf, journalEntryOf } from './journalEntry'
 import { isLayoutAcknowledged, saveLayout, watchLayoutPuts } from './layoutPut'
 import { MAX_CONFLICTS_PER_SAVE, startSave, type OngoingSave } from './ongoingSave'
+import { settleRejectedReplies } from './rejectedReplies'
 import type { ExpectedRevisions } from './revisionsInFlight'
 import { draftFieldErrors, reportSaveError } from './saveErrors'
 import { settleVersionMark } from './sceneVersions'
@@ -100,6 +101,7 @@ export async function performSave(
       }
     }
     settleVersionMark(store, save)
+    settleRejectedReplies(store, save)
     if (save.versionMark) {
       announceServerVersion(save.versionMark, {
         documentId,

@@ -181,7 +181,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       )
     })
 
-    it('coût marqué une fois le rejet enregistré, pas avant ; jamais si l’enregistrement échoue', async () => {
+    it('coût marqué une fois le rejet enregistré, pas avant ; après un échec, par l’envoi suivant', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       const pending = (id: string): Node => ({
         id,
@@ -207,6 +207,10 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       await useGraphStore.getState().rejectNode('node-2')
       expect(useGraphStore.getState()).toMatchObject({ nodes: [], hasUnsavedChanges: true, lastSaveError: 'panne' })
       expect(markNodeDeleted).toHaveBeenCalledOnce()
+
+      await useGraphStore.getState().saveDialogue()
+      expect(markNodeDeleted).toHaveBeenCalledTimes(2)
+      expect(markNodeDeleted).toHaveBeenLastCalledWith('node-2', 'test-dialogue.json')
       error.mockRestore()
     })
 

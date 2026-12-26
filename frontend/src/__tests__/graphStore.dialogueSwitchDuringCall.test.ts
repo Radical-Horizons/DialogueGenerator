@@ -117,6 +117,7 @@ describe('dialogue changé pendant un appel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useGraphStore.getState().resetGraph()
+    useGraphStore.setState({ rejectedNodeIds: {} })
     useTemplateSessionStore.getState().setContextDroppingRulesOverlay(null)
     vi.mocked(graphAPI.validateGraph).mockResolvedValue({ errors: [], warnings: [], valid: true })
     openDialogue('dialogue-a', 'A')
@@ -185,7 +186,7 @@ describe('dialogue changé pendant un appel', () => {
       expect(markNodeDeleted).toHaveBeenCalledExactlyOnceWith('REPONSE', 'dialogue-a')
     })
 
-    it("scène quittée avant que l'envoi ne parte : aucun coût marqué", async () => {
+    it("scène quittée avant que l'envoi ne parte : aucun coût marqué tant qu'elle n'est pas enregistrée", async () => {
       const call = holdSave()
       const inFlight = useGraphStore.getState().saveDialogue()
       const pending = useGraphStore.getState().rejectNode('REPONSE')

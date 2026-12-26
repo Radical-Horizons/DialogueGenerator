@@ -1,7 +1,5 @@
 /** Réplique reçue À VALIDER : la garder ou la rejeter est un geste local, que l'enregistrement suit. */
 import type { StateCreator } from 'zustand'
-import { markNodeDeleted } from '../../api/llmUsage'
-import type { SaveOutcome } from '../../types/graph'
 import { toastManager } from '../toastStore'
 import type { GraphState } from '../types/graphState'
 import { captureDialogueOrigin, isOriginStillOpen, openDialogueId } from '../utils/dialogueOrigin'
@@ -52,20 +50,21 @@ export const createPendingReplySlice: StateCreator<GraphState, [], [], PendingRe
       const dialogueId = openDialogueId(get())
       // `deleteNode` défait aussi les liens, dans la même étape : CTRL+Z rend la réplique reliée.
       get().deleteNode(nodeId)
+      if (dialogueId) {
+        set(({ rejectedNodeIds }) => ({
+          rejectedNodeIds: {
+            ...rejectedNodeIds,
+            [dialogueId]: [...new Set([...(rejectedNodeIds[dialogueId] ?? []), nodeId])],
+          },
+        }))
+      }
       toastManager.show('Nœud rejeté', 'info', 3000)
-      let saved: SaveOutcome
       try {
-        saved = await get().saveDialogue()
+        await get().saveDialogue()
       } catch (err) {
         // Comme toute suppression : l'indicateur dit l'échec, l'autosave relance.
         console.error('Rejet encore à enregistrer :', err)
-        return
       }
-      // Derrière un envoi en cours, l'enregistrement part à son tour : une autre scène a pu s'ouvrir avant.
-      if (saved.filename !== dialogueId) return
-      markNodeDeleted(nodeId, dialogueId).catch((err) => {
-        console.warn('Coût de la réplique rejetée non marqué :', err)
-      })
     },
   }
 }

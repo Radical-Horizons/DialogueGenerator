@@ -230,6 +230,11 @@ export interface GraphState {
    * elle survit à un échec et à un changement de dialogue. Un objet par marque, comparé par identité.
    */
   pendingVersionOrigins: Record<string, VersionMark>
+  /**
+   * Répliques rejetées dont le coût reste à marquer, par dialogue. L'enregistrement qui porte la
+   * scène sans elles s'en charge, même relancé par l'autosave ou parti en quittant la scène.
+   */
+  rejectedNodeIds: Record<string, string[]>
   /** Le prochain enregistrement du dialogue ouvert remplace un état à garder comme version. */
   markVersionOrigin: (origin: VersionOrigin) => void
   /**
@@ -620,6 +625,7 @@ export const initialState = {
   canDeleteDocument: false,
   isDocumentOwner: false,
   pendingVersionOrigins: {} as Record<string, VersionMark>,
+  rejectedNodeIds: {} as Record<string, string[]>,
   dialogueFlagBindings: [] as DialogueFlagBinding[],
   layoutSpacingMode: 'normal' as GraphLayoutSpacingMode,
 }
