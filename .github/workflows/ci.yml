@@ -7,19 +7,22 @@ on:
   pull_request:
     branches: [main]
     # Une PR qui ne touche QUE de la doc ou des données GDD synchronisées depuis
-    # Notion n'a rien à faire tourner. `paths-ignore` déclenche dès qu'un seul
-    # fichier sort de cette liste : une PR mixte code+GDD lance bien la CI.
+    # Notion n'a rien à faire tourner ici : `docs.yml` contrôle la doc. `paths-ignore`
+    # déclenche dès qu'un seul fichier sort de cette liste : une PR mixte code+GDD lance
+    # bien la CI.
+    #
+    # `docs/**/*.md` et NON `docs/**` : le schéma des dialogues (`docs/resources/`) et la
+    # configuration Gunicorn (`docs/deployment/`) sont lus par le code ou par des tests.
     #
     # `*.md` et NON `**/*.md` : dans les filtres GitHub, `**` traverse les `/`,
     # donc `**/*.md` matcherait tout le harnais `.claude/` (agents, commandes,
     # règles), qui est intégralement en markdown. Une PR ne touchant que des
     # prompts d'agents ne déclencherait alors aucun run.
-    #
-    # `_bmad-output/**` : arbre de tickets, plans, archives v6 — aucun test de la CI ne les lit.
     paths-ignore:
       - "data/GDD_categories/**"
       - "data/Vision.json"
-      - "docs/**"
+      - "docs/**/*.md"
+      - "docs/design/**"
       - "_bmad-output/**"
       - "*.md"
   push:

@@ -75,7 +75,7 @@ description: Workflow — commandes essentielles, tests, déploiement, venv
 - **Version produit (semver)** : règle **`.claude/rules/app_versioning.md`** — PR epic = mineure, main direct = patch ; tags `vX.Y.Z` · `docs/releases/semver-and-tags.md` · rétro BMAD = section **Version livrée**. Procédure prod + canvas : `/prod-release`.
 
 - **Avant commit / PR** — une seule branche longue, `main` ; détail dans `.claude/rules/branching.md` :
-  - **PR vers `main`** : **T2 obligatoire avant d'ouvrir** (`npm run test:premerge`, ~7 min sur le poste Windows, mesuré le 2026-09-30), plus typecheck si le frontend bouge et preuve UI si c'est visible. La CI de PR rejoue T2 et ajoute les deux suites e2e : second filet, pas premier. Fusion quand elle est verte. Commande : **`/pr`**.
+  - **PR vers `main`** : **T2 obligatoire avant d'ouvrir** (`npm run test:premerge`, ~7 min sur le poste Windows, mesuré le 2026-09-30), plus typecheck si le frontend bouge et preuve UI si c'est visible. La CI de PR rejoue T2 et ajoute les suites e2e : second filet, pas premier. Fusion quand elle est verte. Commande : **`/pr`**.
   - **Déploiement** : **T3** complet — `.claude/rules/ci_before_push.md`.
 
 - **Push direct vers `main`** : à éviter, tout passe par PR par convention (la branche n'est pas protégée sur GitHub). S'il le faut : suite CI T3 complète avant — voir **`.claude/rules/ci_before_push.md`**.

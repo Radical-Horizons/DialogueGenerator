@@ -20,7 +20,7 @@ La CI est déclenchée sur **pull request** vers `main`, sur **push** vers `main
 | **PR** (tier T2) | `pytest tests/ -m "not slow"` | `npx vitest run` (sans `VITEST_FULL`) |
 | **Push main** (tier T3) | `pytest tests/` (suite complète) | `VITEST_FULL=1 npx vitest run` |
 
-Référence locale : `.claude/commands/test-tiers.md`, `npm run test:premerge` (T2).
+Référence locale : `.claude/commands/test-tiers.md`, `npm run test:premerge` (T2), `npm run test:ci:local` (T3, tous les jobs).
 
 Les steps de test sont conditionnés par `github.event_name != 'push'` pour le tier T2 (pas uniquement `pull_request`), afin que les runs relancés via `workflow_dispatch` exécutent bien les tests.
 
@@ -49,16 +49,18 @@ Ne pas retirer le déclencheur `workflow_dispatch` de `ci.yml` ni ces relais —
 La CI est **ignorée** quand une PR ne modifie **que** :
 
 - `data/GDD_categories/**`, `data/Vision.json`
-- `docs/**`
+- les pages de `docs/` et les maquettes de `docs/design/` (pas le schéma de `docs/resources/` ni les
+  exemples de configuration, lus par le code ou par des tests)
 - `_bmad-output/**` (arbre de tickets BMAD 7, plans, archives v6)
 - `*.md` à la racine (pas `**/*.md` — évite d’ignorer `.claude/**/*.md`)
 
-Une PR mixte code + doc lance bien la CI. `main` n'est pas protégée : aucun contrôle n'est requis pour fusionner, c'est à celui qui fusionne de lire `gh pr checks`.
+Hors GDD, `docs.yml` contrôle alors les liens, les pages citées et les règles du harnais. Une PR mixte code + doc lance bien la CI. `main` n'est pas protégée : aucun contrôle n'est requis pour fusionner, c'est à celui qui fusionne de lire `gh pr checks`.
 
 ## Autres workflows PR
 
 | Workflow | Déclencheur | Rôle |
 |----------|-------------|------|
+| `docs.yml` | PR vers `main` qui touche la documentation | `tests/test_docs_links.py` et `tests/test_claude_rules_frontmatter.py`, sans charger l'application |
 | `pr-merge-main-prefer-head-data.yml` | Push sur PR vers `main` | Ne pousse qu'en cas de conflit `data/` avec `main` (arbitré pour la PR), puis relance la CI |
 | `pr-diff-gdd-split.yml` | Ouverture / push d'une PR qui touche le GDD | Commente le diff séparé GDD vs code |
 

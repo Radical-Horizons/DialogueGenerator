@@ -46,3 +46,11 @@ def test_la_suite_locale_joue_tout_ce_que_joue_la_ci() -> None:
 
     assert set(EQUIVALENTS.values()) < controles
     assert controles - set(scripts["test:ci:local"].split(" && ")) == set()
+
+
+def test_la_documentation_que_la_ci_ignore_a_son_controle() -> None:
+    """Une PR de documentation seule ne lance pas `ci.yml` : `docs.yml` doit prendre le relais."""
+    ignores = _workflow("ci.yml")[True]["pull_request"]["paths-ignore"]
+    controles = _workflow("docs.yml")[True]["pull_request"]["paths"]
+
+    assert [motif for motif in ignores if not motif.startswith("data/")] == controles

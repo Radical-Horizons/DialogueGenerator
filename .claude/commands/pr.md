@@ -27,8 +27,8 @@ Une seule branche longue, `main` : tout y entre par PR, par convention — voir
 2. Si le diff touche `frontend/` : `npm --prefix frontend run typecheck` (absent de `test:premerge`).
 3. Preuve UI si le changement est visible (`.claude/rules/workflow.md`).
 
-Seule dérogation : diff limité à `.claude/**`, `CLAUDE.md`, `AGENTS.md`, `docs/**`,
-`_bmad-output/**`, `README*`. Lancer alors seulement
+Seule dérogation : diff limité à `.claude/**`, `CLAUDE.md`, `AGENTS.md`, `README*`, aux pages de
+`docs/` ou à `_bmad-output/**`. Lancer alors seulement
 `node scripts/getPythonPath.js -m pytest tests/test_docs_links.py tests/test_claude_rules_frontmatter.py`.
 
 ## Étapes
@@ -47,11 +47,11 @@ Seule dérogation : diff limité à `.claude/**`, `CLAUDE.md`, `AGENTS.md`, `doc
 
 ## Ce que la CI couvre déjà
 
-Sur une PR vers `main`, `ci.yml` lance **cinq jobs en parallèle** : lint + typecheck,
-pytest T2 (`not slow`), Vitest T2, PWA e2e, auth e2e. Environ 4 min de bout en bout. Après
-la fusion, le push `main` rejoue T3.
+Sur une PR vers `main`, `ci.yml` lance en parallèle : lint + typecheck, pytest T2 (`not slow`),
+Vitest T2, PWA et poids du premier écran, auth e2e, scène e2e. Après la fusion, le push `main` rejoue
+T3. Une PR de documentation seule ne lance que `docs.yml` (liens et règles).
 
-C'est le **second** filet : elle ajoute les deux suites e2e, absentes de `test:premerge`.
+C'est le **second** filet : elle ajoute les suites e2e, absentes de `test:premerge`.
 Une CI rouge sur une PR qui n'a pas passé T2 en local, c'est un aller-retour évitable.
 
 ## `data/` GDD

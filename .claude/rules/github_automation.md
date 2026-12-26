@@ -4,12 +4,13 @@ paths:
 ---
 # Automatisation GitHub (PR)
 
-Trois workflows, tous déterministes. **Aucune clé API payante en CI** — voir la note en fin
+Quatre workflows, tous déterministes. **Aucune clé API payante en CI** — voir la note en fin
 de fichier.
 
 | Déclencheur | Workflow | Effet |
 |---|---|---|
 | PR vers `main`, push sur `main`, `workflow_dispatch` | `ci.yml` | Backend pytest, Vitest, ESLint, `tsc --noEmit`. T2 sur PR, T3 sur push `main`. |
+| PR vers `main` qui touche une page de `docs/`, `_bmad-output/**` ou un `*.md` racine | `docs.yml` | Liens, pages citées et règles du harnais (deux fichiers pytest). Seul contrôle d'une PR de documentation. |
 | Push sur une PR vers `main` | `pr-merge-main-prefer-head-data.yml` | Ne pousse que si fusionner `main` crée un conflit `data/`, arbitré en faveur de la PR. |
 | Ouverture / push d'une PR qui touche `data/GDD_categories/**` ou `data/Vision.json` | `pr-diff-gdd-split.yml` | Commente le diff séparé GDD vs code (les autres PR n'ont pas de commentaire). **Informatif** : ni correctif ni réponse attendus — lire la colonne « hors GDD », ignorer l'autre (`.claude/rules/git_commit.md`). |
 
@@ -50,10 +51,13 @@ traverse les `/`, donc `**/*.md` exclurait tout `.claude/` (agents, commandes, r
 est intégralement en markdown — une PR ne touchant que des prompts ne déclencherait aucun
 run.
 
-⚠️ **Corollaire à vérifier en protection de branche** : une PR qui ne touche que `docs/**` ou
-un `*.md` racine ne produit **aucun** run. Si `Backend (pytest)` / `Frontend (Vitest)` /
-`Frontend lint (ESLint)` sont des checks requis, ces PR restent bloquées en « Waiting for
-status ».
+De même `docs/**/*.md` et non `docs/**` : l'API charge `docs/resources/dialogue-format.schema.json`,
+un test lit `docs/deployment/gunicorn.conf.example`. Ce que `ci.yml` ignore, hors GDD, `docs.yml` le
+prend : un motif changé d'un côté se change de l'autre (`tests/test_ci_workflows.py`).
+
+⚠️ **Corollaire à vérifier en protection de branche** : une PR de documentation seule n'a que le run
+de `docs.yml`. Si `Backend (pytest)` / `Frontend (Vitest)` / `Frontend lint (ESLint)` étaient des
+checks requis, elle resterait bloquée en « Waiting for status ».
 
 ## Garde fork
 
