@@ -84,6 +84,20 @@ interface Box {
   maxY: number
 }
 
+/**
+ * Par contenu de carte : un glisser refait les cadres à chaque image et ne change que des positions,
+ * alors qu'estimer la hauteur de 500 cartes prend une vingtaine de millisecondes.
+ */
+const sizeByData = new WeakMap<object, { width: number; height: number }>()
+
+function cardSize(node: Pick<Node, 'type' | 'data'>): { width: number; height: number } {
+  const known = sizeByData.get(node.data)
+  if (known) return known
+  const size = textCardNodeSize(node)
+  sizeByData.set(node.data, size)
+  return size
+}
+
 /** Espace que les cartes hors du paquet laissent au-dessus et au-dessous de sa boîte. */
 function roomAround(box: Box, others: readonly Box[]): Pick<UnreachedFrameData, 'roomAbove' | 'roomBelow'> {
   const room = { roomAbove: Infinity, roomBelow: Infinity }
@@ -108,7 +122,7 @@ export function unreachedFrameNodes(
   groups.forEach((group, index) => group.forEach((id) => groupOf.set(id, index)))
   const boxes: Box[] = groups.map(() => ({ minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }))
   const cards = canvasNodes.map((node) => {
-    const size = textCardNodeSize(node)
+    const size = cardSize(node)
     const { x, y } = node.position
     return { group: groupOf.get(node.id), minX: x, minY: y, maxX: x + size.width, maxY: y + size.height }
   })

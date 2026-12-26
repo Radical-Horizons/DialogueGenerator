@@ -118,6 +118,25 @@ describe('unreachedFrameNodes', () => {
     expect(roomOf([card('START', -600, 1000 - height - 10)])).toEqual([Infinity, Infinity])
   })
 
+  it('déplacer une carte n’estime à nouveau la hauteur d’aucune : le glisser refait les cadres à chaque image', () => {
+    let reads = 0
+    const data = {
+      choices: [],
+      get line() {
+        reads += 1
+        return 'Personne ne vient ici.'
+      },
+    }
+    const at = (y: number): Node => ({ id: 'a1', type: 'dialogueNode', position: { x: 0, y }, data })
+    const [before] = unreachedFrameNodes([['a1']], [at(0)])
+    expect(reads).toBeGreaterThan(0)
+    reads = 0
+    const [after] = unreachedFrameNodes([['a1']], [at(120)])
+    expect(reads).toBe(0)
+    expect(after.position).toEqual({ x: 0, y: 120 })
+    expect(after.style).toEqual(before.style)
+  })
+
   it('paquet sans carte sur le canvas (filtré) : pas de cadre', () => {
     expect(unreachedFrameNodes([['ghost']], [card('START', 0, 0)])).toEqual([])
     expect(unreachedFrameNodes([], [card('START', 0, 0)])).toEqual([])
