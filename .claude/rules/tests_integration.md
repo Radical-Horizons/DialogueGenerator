@@ -20,7 +20,7 @@ Quand un test d'intégration utilise les vraies données GDD (marqué `@pytest.m
 ```python
 def test_extraction_without_field_configs(real_client):
     """Test l'extraction complète sans field_configs (générique)."""
-    from context_builder import ContextBuilder
+    from core.context.context_builder import ContextBuilder
     cb = ContextBuilder()
     cb.load_gdd_files()
     all_characters = cb.get_characters_names()

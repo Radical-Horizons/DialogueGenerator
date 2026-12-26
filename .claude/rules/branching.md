@@ -42,8 +42,10 @@ PR ne déploie rien ; le déploiement est une action à part, à la demande de l
 | Après la fusion | `ci.yml` rejoue **T3** sur le push `main` |
 | Avant un déploiement | **T3** local complet — `.claude/rules/ci_before_push.md` et `/prod-release` |
 
-Seule dérogation au T2 local : un diff **sans aucune surface de test** — uniquement
-`.claude/**`, `CLAUDE.md`, `AGENTS.md`, `docs/**` ou `_bmad-output/**`.
+Seule dérogation au T2 local : un diff limité à `.claude/**`, `CLAUDE.md`, `AGENTS.md`, `README*`,
+`docs/**` ou `_bmad-output/**`. La CI d'une PR ne se déclenche pas pour de la documentation seule :
+lancer alors `pytest tests/test_docs_links.py tests/test_claude_rules_frontmatter.py` (quelques
+secondes), qui refusent un lien mort ou une règle inerte.
 
 ### Pourquoi T2 avant d'ouvrir la PR
 

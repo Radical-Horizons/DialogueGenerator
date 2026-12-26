@@ -28,7 +28,8 @@ Une seule branche longue, `main` : tout y entre par PR, par convention — voir
 3. Preuve UI si le changement est visible (`.claude/rules/workflow.md`).
 
 Seule dérogation : diff limité à `.claude/**`, `CLAUDE.md`, `AGENTS.md`, `docs/**`,
-`_bmad-output/**` — aucune surface de test.
+`_bmad-output/**`, `README*`. Lancer alors seulement
+`node scripts/getPythonPath.js -m pytest tests/test_docs_links.py tests/test_claude_rules_frontmatter.py`.
 
 ## Étapes
 
