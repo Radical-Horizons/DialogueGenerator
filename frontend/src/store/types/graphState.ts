@@ -288,7 +288,7 @@ export interface GraphState {
     failed: Array<{ id: string; reason?: string }>
   }
   /** Story 2.11 FR32: applique un tag à tous les nœuds ; appelle markDirty une fois. */
-  batchTagNodes: (nodeIds: string[], tag: string) => void
+  batchTagNodes: (nodeIds: string[], tag: string) => number
   connectNodes: (
     sourceId: string,
     targetId: string,

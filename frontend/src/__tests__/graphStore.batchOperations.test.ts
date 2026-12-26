@@ -111,5 +111,31 @@ describe('graphStore - Batch operations (Story 2.11)', () => {
 
       expect(markDirtySpy).not.toHaveBeenCalled()
     })
+
+    it('scène ouverte : le tag part dans le document enregistré, en une étape d’undo, et rend le compte réel', () => {
+      useGraphStore.setState({
+        document: { schemaVersion: '1.2.0', nodes: [{ id: 'n1', line: 'A', choices: [] }, { id: 'n2', line: 'B', tag: 'Fait', choices: [] }] },
+        layout: { nodes: { n1: { x: 0, y: 0 }, n2: { x: 0, y: 200 } } },
+        nodes: [
+          { id: 'n1', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'n1', line: 'A', choices: [] } },
+          { id: 'n2', type: 'dialogueNode', position: { x: 0, y: 200 }, data: { id: 'n2', line: 'B', tag: 'Fait', choices: [] } },
+        ],
+        edges: [],
+        hasUnsavedChanges: false,
+      })
+      useGraphStore.getState().clearUndoHistory()
+
+      expect(useGraphStore.getState().batchTagNodes(['n1', 'n2'], 'Fait')).toBe(1)
+
+      const tagsOf = () =>
+        (useGraphStore.getState().document as { nodes: Array<{ id: string; tag?: string }> }).nodes.map((n) => n.tag)
+      expect(tagsOf()).toEqual(['Fait', 'Fait'])
+      expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
+      expect(useGraphStore.getState().undoStack).toHaveLength(1)
+      expect(useGraphStore.getState().batchTagNodes(['n1', 'n2'], 'Fait')).toBe(0)
+
+      useGraphStore.getState().undo()
+      expect(tagsOf()).toEqual([undefined, 'Fait'])
+    })
   })
 })

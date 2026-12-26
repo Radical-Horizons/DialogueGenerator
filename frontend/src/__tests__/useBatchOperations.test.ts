@@ -157,6 +157,7 @@ describe('useBatchOperations', () => {
 
     act(() => result.current.handleBatchTagSelection('À réviser'))
 
+    expect(toastMock).toHaveBeenLastCalledWith('Tag « À réviser » déjà posé sur la sélection', 'info', 3000)
     const state = useGraphStore.getState()
     expect(state.undoStack).toHaveLength(0)
     expect(state.redoStack).toHaveLength(1)
