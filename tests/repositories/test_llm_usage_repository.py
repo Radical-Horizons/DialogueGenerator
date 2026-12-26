@@ -292,19 +292,21 @@ def test_mark_node_deleted_reports_real_write(
     """mark_node_deleted rend True quand l'écriture a lieu, False quand la cible est ambiguë."""
     copies = sample_record.model_copy()
     copies.node_id = "NODE_COPIES"
+    copies.dialogue_id = "D"
     repository.save(copies)
     repository.save(copies.model_copy())
-    assert repository.mark_node_deleted("NODE_COPIES") is True
+    assert repository.mark_node_deleted("NODE_COPIES", "D") is True
     assert all(r.deleted for r in repository.get_all())
 
     ambiguous_a = sample_record.model_copy()
     ambiguous_a.request_id = "req_ambiguous"
     ambiguous_a.node_id = "NODE_AMBIGUOUS"
+    ambiguous_a.dialogue_id = "D"
     ambiguous_b = ambiguous_a.model_copy()
     ambiguous_b.prompt = "différent"
     repository.save(ambiguous_a)
     repository.save(ambiguous_b)
-    assert repository.mark_node_deleted("NODE_AMBIGUOUS") is False
+    assert repository.mark_node_deleted("NODE_AMBIGUOUS", "D") is False
 
 
 def test_update_many_loads_and_saves_each_daily_file_once(

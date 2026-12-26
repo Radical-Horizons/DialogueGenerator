@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import subprocess
 import sys
@@ -17,6 +17,7 @@ from services.repositories.sqlite.bootstrap import initialize_database
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import DialoguesIndexRepository
 from services.repositories.sqlite.user_repository import UserRepository
+from services.scene_backup_archive import write_archive
 from services.scene_backup_remote import SceneBackupRemote
 from services.scene_backup_service import SceneBackupService
 from services.scene_version_service import SceneVersionService
@@ -145,9 +146,7 @@ def test_archive_of_scenes_alone_changes_nothing(
     library: SceneLibrary, new_server: AuthorData, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Ni archive d'avant, ni fichier abîmé, ni chemin faux ne vident le serveur."""
-    archive = library.service.create()
-    with library.service.outside_copy(archive.id, author_data=False) as copy:
-        (tmp_path / "scenes.zip").write_bytes(copy.read())
+    write_archive(tmp_path / "scenes.zip", datetime(2026, 12, 1, tzinfo=timezone.utc), [])
     (tmp_path / "abimee.zip").write_bytes(b"PK")
     for name in ("scenes.zip", "abimee.zip", "absente.zip"):
         assert restore_author_data.main(["donnees", str(tmp_path / name)]) == 1, name

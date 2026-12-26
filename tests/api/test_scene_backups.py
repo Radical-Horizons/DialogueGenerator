@@ -13,18 +13,26 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.routers.auth import get_current_user
+from api.routers.auth import get_current_user, get_current_user_or_none
 from services.author_data_backup import DATABASE_PATH, AuthorData, default_author_data_root
 from services.configuration_service import ConfigurationService
 from services.repositories.sqlite.connection import DatabaseConnection
-from tests.fixtures.author_data_library import FILES, USERNAME, fill_database, write_author_files
+from tests.fixtures.author_data_library import (
+    FILES,
+    PASSWORD,
+    USERNAME,
+    fill_database,
+    write_author_files,
+)
 from tests.fixtures.scene_backup_library import GUEST, LEA, MARC, SceneLibrary, document
 
 BASE = "/api/v1/scene-backups"
+ADMIN: dict[str, object] = {**MARC, "role": "admin"}
 
 
 def _as(user: dict[str, object]) -> None:
     app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_current_user_or_none] = lambda: user
 
 
 @pytest.fixture
@@ -115,19 +123,18 @@ def _downloaded(client: TestClient, archive_id: str) -> bytes:
 
 
 def test_download_never_gives_an_account(client: TestClient, library: SceneLibrary) -> None:
-    """Un écrivain a les scènes ; l'administrateur, aussi les données d'auteur, sans les comptes."""
+    """L'administrateur seul télécharge, scènes et données d'auteur, sans les comptes."""
     library.write("forgeron", document("Bonjour."))
     hashed = fill_database(library.database)
     write_author_files(AuthorData(default_author_data_root(), library.database.database_path))
     archive_id = _create(client)["id"]
 
-    with zipfile.ZipFile(io.BytesIO(_downloaded(client, archive_id))) as bundle:
-        assert set(bundle.namelist()) == {"manifest.json", *library.files()}
+    assert client.get(f"{BASE}/{archive_id}/download").status_code == 403
 
-    _as({**MARC, "role": "admin"})
+    _as(ADMIN)
     content = _downloaded(client, archive_id)
     with zipfile.ZipFile(io.BytesIO(content)) as bundle:
-        assert {DATABASE_PATH, *FILES} <= set(bundle.namelist())
+        assert {DATABASE_PATH, *FILES, *library.files()} <= set(bundle.namelist())
         for secret in (hashed, USERNAME):
             assert not [name for name in bundle.namelist() if secret.encode() in bundle.read(name)]
     # Remise dans le dossier des sauvegardes, elle se lit comme une autre ; rien d'autre n'y traîne.
@@ -136,6 +143,19 @@ def test_download_never_gives_an_account(client: TestClient, library: SceneLibra
     assert sorted(path.name for path in library.backups.iterdir()) == [
         f"{archive_id}.zip", "state.json", "telechargee.zip",
     ]
+
+
+def test_writer_session_cannot_download(client: TestClient, library: SceneLibrary) -> None:
+    """Vrai jeton d'écrivain : la liste s'ouvre, l'archive de tous les auteurs non."""
+    library.write("forgeron", document("Bonjour."))
+    fill_database(library.database)
+    archive_id = _create(client)["id"]
+    app.dependency_overrides.clear()
+    login = client.post("/api/v1/auth/login", json={"username": USERNAME, "password": PASSWORD})
+    session = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    assert client.get(BASE, headers=session).status_code == 200
+    assert client.get(f"{BASE}/{archive_id}/download", headers=session).status_code == 403
 
 
 def test_guest_is_refused_everywhere(client: TestClient, library: SceneLibrary) -> None:
@@ -160,6 +180,7 @@ def test_unknown_archive_is_not_found(client: TestClient, library: SceneLibrary)
     library.write("forgeron", document("Bonjour."))
     archive_id = _create(client)["id"]
     (library.backups.parent / "dehors.zip").write_bytes(b"PK")
+    _as(ADMIN)
     for bad in ("inconnue", "..%5Cdehors", "..%2Fdehors", "state.json"):
         assert client.get(f"{BASE}/{bad}/scenes").status_code == 404, bad
         assert client.get(f"{BASE}/{bad}/download").status_code == 404, bad
@@ -182,6 +203,7 @@ def test_damaged_archive_answers_422_and_changes_nothing(
     assert client.get(BASE).json()["archives"][0]["readable"] is False
     scenes = client.get(f"{BASE}/{archive_id}/scenes")
     recover = client.post(f"{BASE}/{archive_id}/scenes/forgeron/recover")
+    _as(ADMIN)
     download = client.get(f"{BASE}/{archive_id}/download")
     for response in (scenes, recover, download):
         assert response.status_code == 422

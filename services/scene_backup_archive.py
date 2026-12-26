@@ -197,12 +197,11 @@ def read_author_data(path: Path) -> dict[str, bytes]:
     return data
 
 
-def read_outside_tree(path: Path, *, author_data: bool = True) -> dict[str, bytes]:
+def read_outside_tree(path: Path) -> dict[str, bytes]:
     """Fichiers d'une archive vérifiée, par chemin, tels qu'ils peuvent quitter le serveur.
 
     Args:
         path: Archive complète.
-        author_data: Faux : les scènes seules, pour qui n'administre pas le serveur.
 
     Raises:
         SceneArchiveUnreadableError: Archive abîmée ou suspecte.
@@ -215,10 +214,9 @@ def read_outside_tree(path: Path, *, author_data: bool = True) -> dict[str, byte
             tree.update(files)
         described: list[ArchivedFile] = []
         for relative, content in whole(_verified_files(bundle, manifest.author_files)):
-            if author_data:
-                parts = in_parts(relative, without_accounts(relative, content))
-                tree.update(parts)
-                described += [_described_file(path, part) for path, part in parts.items()]
+            parts = in_parts(relative, without_accounts(relative, content))
+            tree.update(parts)
+            described += [_described_file(path, part) for path, part in parts.items()]
         tree[MANIFEST_NAME] = _manifest_bytes(replace(manifest, author_files=tuple(described)))
 
     _read(path, visit)

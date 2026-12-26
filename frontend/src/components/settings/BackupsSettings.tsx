@@ -18,6 +18,7 @@ import {
   type SceneArchive,
 } from '../../api/sceneBackups'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { useAuthStore } from '../../store/authStore'
 import {
   redesignAccent,
   redesignControl,
@@ -242,6 +243,8 @@ function ArchiveRow({ archive, open, onToggle, stacked }: ArchiveRowProps) {
   const date = archiveDate(archive.created_at)
   const tag = archiveTag(archive)
   const button = buttonStyle(stacked)
+  // Une archive porte les scènes de tous les auteurs : le serveur ne la donne qu'à l'administrateur.
+  const canDownload = useAuthStore(({ user }) => user?.role === 'admin' && user.is_active)
   const download = useMutation({
     mutationFn: () => downloadSceneArchive(archive.id),
     onSuccess: (blob) => triggerBlobDownload({ blob, filename: `${archive.id}.zip` }),
@@ -298,15 +301,17 @@ function ArchiveRow({ archive, open, onToggle, stacked }: ArchiveRowProps) {
         >
           {archive.readable && (
             <>
-              <button
-                type="button"
-                aria-label={`Télécharger l’archive du ${date.toLowerCase()}`}
-                disabled={download.isPending}
-                onClick={() => download.mutate()}
-                style={button}
-              >
-                {download.isPending ? 'Téléchargement…' : 'Télécharger'}
-              </button>
+              {canDownload && (
+                <button
+                  type="button"
+                  aria-label={`Télécharger l’archive du ${date.toLowerCase()}`}
+                  disabled={download.isPending}
+                  onClick={() => download.mutate()}
+                  style={button}
+                >
+                  {download.isPending ? 'Téléchargement…' : 'Télécharger'}
+                </button>
+              )}
               <button
                 type="button"
                 aria-expanded={open}

@@ -876,7 +876,7 @@ contenu d'une scène présente.
   demandes. `507` disque plein, `500` autre échec (`SCENE_BACKUP_FAILED`), sans archive partielle.
 - **GET `/scene-backups/{archive_id}/scenes`** → `{ scenes: [{ document_id, title, reply_count, version_count,
   readable, updated_at, on_server }] }`.
-- **GET `/scene-backups/{archive_id}/download`** → le fichier zip.
+- **GET `/scene-backups/{archive_id}/download`** → le fichier zip, sans compte ni mot de passe. Administrateur seulement, sinon `403`.
 - **POST `/scene-backups/{archive_id}/scenes/{document_id}/recover`** → `{ outcome, version_name, owner_kept,
   can_open }`, `outcome` ∈ `recreated|version_added`, décidé au moment de l'écriture. `owner_kept: false` :
   propriétaire inconnu du serveur, la scène va au compte qui récupère.

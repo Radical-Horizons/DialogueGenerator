@@ -380,12 +380,11 @@ class SceneBackupService:
 
     # --- Sortir du serveur ---------------------------------------------------------------------
 
-    def outside_copy(self, archive_id: str, *, author_data: bool) -> IO[bytes]:
+    def outside_copy(self, archive_id: str) -> IO[bytes]:
         """Zip téléchargeable d'une archive : jamais de compte ni de mot de passe.
 
         Args:
             archive_id: Archive voulue.
-            author_data: Faux : les scènes seules.
 
         Returns:
             Fichier sans nom, au début ; sa fermeture l'efface.
@@ -396,7 +395,7 @@ class SceneBackupService:
         """
         archive = self.find(archive_id)
         try:
-            tree = read_outside_tree(archive.path, author_data=author_data)
+            tree = read_outside_tree(archive.path)
         except FileNotFoundError as exc:
             raise SceneArchiveNotFoundError(archive_id) from exc
         except SceneArchiveUnreadableError:
