@@ -204,6 +204,21 @@ describe('réouverture après plantage', () => {
     expect(state().journalRecovery).toBeNull()
   })
 
+  it('journal d’avant une montée de version, déjà enregistré : pas de faux conflit, entrée effacée', async () => {
+    await crashWhileSaving()
+    const written = vi.mocked(journal.writeJournalEntry).mock.calls.at(-1)![0]
+    await journal.writeJournalEntry({
+      ...written,
+      document: { ...written.document, schemaVersion: '1.1.0' },
+    })
+    // Le PUT était passé ; seule sa réponse s'est perdue avec l'onglet.
+    serve(written.document, 4)
+    await open()
+
+    await vi.waitFor(async () => expect(await journal.readJournalEntry(DOC_ID)).toBeNull())
+    expect(state().journalRecovery).toBeNull()
+  })
+
   it('invité : rien écrit à l’enregistrement, rien proposé à l’ouverture', async () => {
     await crashWhileSaving()
     useAuthStore.setState({ user: { id: 'g', username: 'g', role: 'guest' } as never })

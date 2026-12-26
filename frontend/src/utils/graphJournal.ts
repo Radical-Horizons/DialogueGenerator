@@ -9,6 +9,7 @@
 import { create } from 'zustand'
 import type { SceneSheet } from './sceneSheet'
 import type { DialogueFlagBinding } from '../types/dialogueFlags'
+import { UNITY_SCHEMA_VERSION } from './unitySchemaVersion'
 
 const DB_NAME = 'DialogueGenerator_GraphJournal'
 // v2 : l'entrée n'a plus rien de commun avec l'ancien couple snapshot/pending, jamais relu.
@@ -118,6 +119,14 @@ function enqueue<T>(work: () => Promise<T>): Promise<T> {
   return next
 }
 
+/**
+ * Une entrée écrite avant une montée de version porte la version de format de l'époque : comparée
+ * telle quelle, une saisie déjà enregistrée passerait pour différente de celle du serveur.
+ */
+function atCurrentFormat(entry: JournalEntry): JournalEntry {
+  return { ...entry, document: { ...entry.document, schemaVersion: UNITY_SCHEMA_VERSION } }
+}
+
 /** Rien n'est relayé en erreur : un échec coupe le journal et se lit dans `useJournalAvailability`. */
 export function writeJournalEntry(entry: JournalEntry): Promise<void> {
   if (!useJournalAvailability.getState().available) return Promise.resolve()
@@ -152,7 +161,7 @@ export function readJournalEntry(documentId: string): Promise<JournalEntry | nul
   }).catch((error: unknown) => {
     markUnavailable(error)
     return null
-  })
+  }).then((entry) => entry && atCurrentFormat(entry))
 }
 
 export function discardJournal(documentId: string): Promise<void> {

@@ -7,7 +7,7 @@ paths:
   - "api/schemas/unity_export.py"
   - "frontend/src/hooks/{useUnityExport,useBatchExportPreview,useBatchUnityExport,useSchemaValidationPanel}*.ts"
   - "frontend/src/store/utils/savedDialogueRender.ts"
-  - "frontend/src/utils/unityExport*.ts"
+  - "frontend/src/utils/unity{Export*,SchemaVersion}.ts"
   - "tests/fixtures/unity_dialogues/**"
   - "e2e/graph-small-dialogue-unity-export.spec.ts"
 ---
@@ -18,5 +18,5 @@ paths:
 - **Dans l'app** : `store/utils/savedDialogueRender.ts` enregistre ce qui attend, puis demande le rendu ou le verdict (« Export Unity », « Prévisualiser export », « Valider le schéma », « Vérifier l'export » de la Santé). « Exporter » de l'aperçu livre le texte montré, sans second rendu. Invité et lecture seule : même rendu, rien n'est écrit. À l'Accueil, le dialogue ouvert est enregistré d'abord s'il est du lot, sans avertissement.
 - **Champs d'éditeur** : `EDITOR_ONLY_DOCUMENT_FIELDS`, `EDITOR_ONLY_NODE_FIELDS`, `EDITOR_ONLY_CHOICE_FIELDS` (`services/unity_export_normalizer.py`), seule liste de ce qui reste dans le document enregistré et ne part jamais au jeu. Un nouveau champ qui n'est pas pour Unity s'y ajoute ; un test vérifie que le schéma n'en exige aucun.
 - **Réponses où rien n'est écrit** (`choice_is_unwritten`, `services/graph_choice_slots.py` : ni texte, ni suite, ni issue de test ; `END` n'est pas une suite, l'éditeur le pose partout) : ôtées de la copie livrée, quel que soit leur `choiceId`. Sans texte mais reliée, une réponse part : la retirer couperait ce qui est écrit derrière. L'enregistrement et la génération gardent tout (`keep_author_input`).
-- **Version du format** : `UNITY_SCHEMA_VERSION`, une constante par langage (`services/unity_document_format.py`, `frontend/src/utils/unitySchemaVersion.ts`), qu'un test compare. Un ancien document est amené à la forme canonique **à la lecture** ; le stock n'est jamais réécrit d'un coup.
+- **Version du format** : `UNITY_SCHEMA_VERSION`, une constante par langage (`services/unity_document_format.py`, `frontend/src/utils/unitySchemaVersion.ts`), qu'un test compare. Un ancien document est amené à la forme canonique **à la lecture** ; le stock n'est jamais réécrit d'un coup. Le journal local garde des entrées de l'ancienne version : `readJournalEntry` les rend à la version courante, sinon chaque montée ouvrirait de faux conflits.
 - Golden : `tests/fixtures/unity_dialogues/README.md`. Ids `NODE_…` de l'ancien générateur acceptés par le schéma, jamais réécrits.
