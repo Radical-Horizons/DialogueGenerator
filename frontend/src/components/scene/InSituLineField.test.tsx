@@ -376,6 +376,26 @@ describe('DialogueTitleField', () => {
     }
   })
 
+  it('appui commencé sur la lecture puis sorti d’elle : aucun clic rejoué au relâchement', () => {
+    vi.useFakeTimers()
+    try {
+      const clicks = vi.fn()
+      render(
+        <div className="react-flow__node" onClick={clicks}>
+          <DialogueTitleField nodeId="N1" readOnly={false} />
+        </div>
+      )
+      fireEvent.pointerDown(titleRead(), { button: 0 })
+      fireEvent.pointerLeave(titleRead())
+      fireEvent.pointerUp(titleRead(), { button: 0 })
+      act(() => void vi.runAllTimers())
+      expect(clicks).not.toHaveBeenCalled()
+      expect(input()).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('au clavier : ENTRÉE ouvre, curseur en fin, nom et aide accessibles', () => {
     renderTitle()
     expect(titleRead()).toHaveAccessibleName('Titre : Le pacte, Entrée pour écrire')
