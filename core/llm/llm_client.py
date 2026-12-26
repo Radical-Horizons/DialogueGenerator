@@ -293,7 +293,6 @@ class DummyLLMClient(ILLMClient):
         response_model: Optional[Type[BaseModel]] = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-        chunk_callback: Optional[Any] = None,
     ) -> AsyncIterator[Any]:
         """Diffuse comme le client OpenAI : trace factice (si demandée), JSON en morceaux, résultat.
 
@@ -326,7 +325,7 @@ class DummyLLMClient(ILLMClient):
                 chunks.append(
                     StreamChunk(
                         event_type="response.reasoning_summary_text.done",
-                        data={"item_id": f"dummy-reasoning-{i}", "text": "".join(DUMMY_TRACE_PIECES), "simulated": True},
+                        data={"item_id": f"dummy-reasoning-{i}", "simulated": True},
                     )
                 )
             event_type = (
@@ -340,8 +339,6 @@ class DummyLLMClient(ILLMClient):
             pause = self.delay_seconds / len(chunks) if chunks else 0.0
             for chunk in chunks:
                 await asyncio.sleep(pause)
-                if chunk_callback is not None:
-                    await chunk_callback(chunk)
                 yield chunk
             yield variant
 

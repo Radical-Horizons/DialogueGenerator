@@ -140,8 +140,7 @@ async def test_orchestrator_generate_with_events_sequence(orchestrator, sample_r
         # Simuler quelques chunks de streaming
         yield StreamChunk(
             event_type="response.output_text.delta",
-            data={"text": "Test"},
-            sequence=0
+            data={"text": "Test"}
         )
         # Puis le résultat final
         yield UnityDialogueGenerationResponse(
