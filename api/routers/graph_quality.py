@@ -49,7 +49,7 @@ from services.context_dropping_rules_service import ContextDroppingRulesService
 from services.llm_pricing_service import LLMPricingService
 from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
-from services.token_estimation_service import TokenEstimationService
+from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
 from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
 
 logger = logging.getLogger(__name__)
@@ -282,13 +282,15 @@ async def evaluate_dialogue_quality(
 
     try:
         # Le juge reçoit tout le graphe : sa taille en JSON borne celle du prompt.
-        prompt_tokens, completion_tokens = token_service.estimate_tokens(
+        prompt_tokens, written_tokens = token_service.estimate_tokens(
             json.dumps([request_data.nodes, request_data.edges], ensure_ascii=False),
             primary_model,
         )
         raise_if_over_budget(
             cost_service,
-            pricing_service.calculate_cost(primary_model, prompt_tokens, completion_tokens),
+            pricing_service.calculate_cost(
+                primary_model, prompt_tokens, expected_completion_tokens(written_tokens, primary_model)
+            ),
             request_id,
         )
         # Le client inscrit lui-même son appel, raté ou non : un second ``track_usage`` ici

@@ -66,7 +66,7 @@ from services.scene_review import (
     review_fields,
     slop_notes,
 )
-from services.token_estimation_service import TokenEstimationService
+from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -105,13 +105,12 @@ class _ReviewPrompt:
 def _build_review_prompt(
     body: SceneReviewRequest,
     *,
-    config_service: ConfigurationService,
     token_service: TokenEstimationService,
     prompt_context_factory: GraphPromptContextFactory,
     context_builder: ContextBuilder,
 ) -> _ReviewPrompt:
     """Construit le prompt envoyé et l'estime (bloquant : contexte GDD, comptage)."""
-    model_id, _provider = resolve_model_and_provider(body.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(body.llm_model_identifier)
     dramatis, enriched = resolve_and_enrich_graph_context(
         body.context_selections or {},
         player_character_id=body.player_character_id,
@@ -139,7 +138,9 @@ def _build_review_prompt(
     prompt_tokens, _default_completion = token_service.estimate_tokens(f"{system_prompt}\n\n{prompt}", model_id)
     # La « longueur maximale » des réglages borne une réplique, pas une passe de 30 notes : la
     # relecture garde sa propre réponse, sinon le JSON tronqué tournait en 502.
-    completion_tokens = REVIEW_COMPLETION_TOKENS
+    completion_tokens = expected_completion_tokens(
+        REVIEW_COMPLETION_TOKENS, model_id, reasoning_effort=body.reasoning_effort
+    )
     return _ReviewPrompt(
         system_prompt=system_prompt,
         prompt=prompt,
@@ -169,7 +170,6 @@ def _cost_usd(pricing_service: LLMPricingService, built: _ReviewPrompt) -> float
 async def estimate_scene_review(
     current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     body: SceneReviewRequest,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -185,7 +185,6 @@ async def estimate_scene_review(
     built = await asyncio.to_thread(
         _build_review_prompt,
         body,
-        config_service=config_service,
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
@@ -226,7 +225,6 @@ async def review_scene(
     built = await asyncio.to_thread(
         _build_review_prompt,
         body,
-        config_service=config_service,
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,

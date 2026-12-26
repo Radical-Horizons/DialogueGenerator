@@ -20,9 +20,12 @@ import api.routers.context_select as context_select
 from api.dependencies import get_config_service
 from api.main import app
 from api.routers.auth import get_current_user
+from api.routers.graph_cost import _prompt_cache
 from api.utils.route_table import api_routes
+from constants import ModelNames
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
 from services.gdd_passage_selector import GddPassageSelector
+from services.token_estimation_service import expected_completion_tokens
 from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION
 from tests.fixtures.scene_search import ARCHIVES, COTE, build_scene_gdd, chosen, scene_search, scene_selections
 
@@ -134,6 +137,7 @@ def prompts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[List[Tu
     monkeypatch.setenv("GDD_DISK_CACHE", "false")
     monkeypatch.setenv("DUMMY_LLM_DELAY_SECONDS", "0")
     app.state.container._context_builder = build_scene_gdd(tmp_path / "gdd")
+    _prompt_cache.clear()
     built: List[Tuple[PromptInput, BuiltPrompt]] = []
     real: Callable[..., BuiltPrompt] = PromptEngine.build_prompt
 
@@ -339,7 +343,11 @@ def test_preview_names_the_cuts_without_search(
     assert set(tight["abridged_fiches"]) == set(ARCHIVES)
 
 
-@pytest.mark.parametrize(("asked", "counted"), [(None, 350), (128_000, 350), (200, 200)])
+FREE_REPLY = expected_completion_tokens(350, ModelNames.STANDARD)
+"""Réponse attendue d'une réplique : son texte et le raisonnement du modèle par défaut."""
+
+
+@pytest.mark.parametrize(("asked", "counted"), [(None, FREE_REPLY), (128_000, FREE_REPLY), (200, 200)])
 def test_the_longest_reply_only_caps_the_estimate(
     client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]], asked: Any, counted: int
 ) -> None:

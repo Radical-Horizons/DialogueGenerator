@@ -163,6 +163,15 @@ class BasePromptRequest(BaseModel):
         default=ModelNames.GPT_5_MINI,
         description="Identifiant du modèle LLM (estimation tokens / coût / comptage prompt)",
     )
+    reasoning_effort: Optional[
+        Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+    ] = Field(
+        None,
+        description=(
+            "Niveau de raisonnement GPT-5.6 (none=rapide, max=exploration maximale). "
+            "« minimal » reste accepté pour compatibilité UI."
+        ),
+    )
     # Plafond API — doit couvrir le slider UI (COMPLETION_TOKENS_LIMITS.MAX) ; voir .claude/rules/api_validation_errors.md
     max_completion_tokens: Optional[int] = Field(
         default=None,
@@ -391,15 +400,6 @@ class PreviewPromptResponse(BaseModel):
 
 class GenerateUnityDialogueRequest(BasePromptRequest):
     """Demande de la première réplique d'une scène (sans parent)."""
-    reasoning_effort: Optional[
-        Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
-    ] = Field(
-        None,
-        description=(
-            "Niveau de raisonnement GPT-5.6 (none=rapide, max=exploration maximale). "
-            "« minimal » reste accepté pour compatibilité UI."
-        ),
-    )
     dialogue_id: Optional[str] = Field(
         None,
         description=(

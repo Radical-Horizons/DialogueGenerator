@@ -14,11 +14,12 @@ from typing import Any, Iterable, List, Optional, Union
 from api.routers.graph_router_helpers import raise_if_over_budget, resolve_and_enrich_graph_context
 from api.schemas.dialogue import GenerateUnityDialogueRequest
 from api.schemas.graph import EstimateCostRequest
-from constants import Defaults, PlayableCharacters
+from constants import Defaults, ModelNames, PlayableCharacters
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import BuiltPrompt
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
+from services.generation_intention import resolve_intent_notes
 from services.graph_choice_slots import count_generation_calls, split_test_node_id
 from services.graph_prompt_context import (
     GraphPromptContext,
@@ -27,7 +28,7 @@ from services.graph_prompt_context import (
 )
 from services.llm_pricing_service import LLMPricingService
 from services.scene_dramatis import SceneDramatis, resolve_scene_dramatis
-from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
+from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
 
 
 @dataclass(frozen=True)
@@ -157,23 +158,9 @@ def representative_prompt_for_estimate(
     ).full_prompt
 
 
-def resolve_model_and_provider(
-    llm_model_identifier: Optional[str],
-    config_service: ConfigurationService,
-) -> tuple[str, str]:
-    """Retourne (model_id, provider) pour l'estimation (défaut si besoin)."""
-    if llm_model_identifier and llm_model_identifier.strip():
-        model_id = llm_model_identifier.strip()
-    else:
-        models = config_service.get_available_llm_models()
-        if models:
-            model_id = (
-                models[0].get("api_identifier")
-                or models[0].get("model_identifier")
-                or "gpt-4o"
-            )
-        else:
-            model_id = "gpt-4o"
+def resolve_model_and_provider(llm_model_identifier: Optional[str]) -> tuple[str, str]:
+    """(modèle, fournisseur) d'une demande ; sans modèle, celui que ``generate-node`` appelle."""
+    model_id = (llm_model_identifier or "").strip() or ModelNames.STANDARD
     provider = "mistral" if "mistral" in model_id.lower() else "openai"
     return (model_id, provider)
 
@@ -229,17 +216,37 @@ def build_request_prompt(
     )
 
 
+def request_tokens(
+    prompt: GraphEstimatePrompt,
+    request_data: EstimateCostRequest,
+    model_id: str,
+    *,
+    config_service: ConfigurationService,
+    token_service: TokenEstimationService,
+) -> tuple[int, int]:
+    """Tokens (prompt, réponse) d'un nœud de cette requête, raisonnement et note d'intention compris."""
+    prompt_tokens, written_tokens = token_service.estimate_tokens(prompt.full_prompt, model_id)
+    return prompt_tokens, expected_completion_tokens(
+        written_tokens,
+        model_id,
+        reasoning_effort=request_data.reasoning_effort,
+        max_completion_tokens=request_data.max_completion_tokens,
+        intent_notes=resolve_intent_notes(request_data.intent_notes, config_service),
+    )
+
+
 def estimate_tokens_per_node(
     request_data: EstimateCostRequest,
     model_id: str,
     *,
+    config_service: ConfigurationService,
     token_service: TokenEstimationService,
     prompt_context_factory: Union[GraphPromptContextFactory, MemoizedPromptContextFactory],
     context_builder: ContextBuilder,
 ) -> tuple[int, int]:
     """Tokens (prompt, réponse) d'un nœud de cette requête, sans appel LLM (bloquant).
 
-    Estimation commune à ``estimate-cost`` (montrée à l'auteur) et au contrôle de budget.
+    Même calcul que ``estimate-cost``, montré à l'auteur : contrôle de budget et lot de scène.
     """
     prompt = build_request_prompt(
         request_data,
@@ -247,14 +254,16 @@ def estimate_tokens_per_node(
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
     )
-    prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt.full_prompt, model_id)
-    return prompt_tokens, capped_completion_tokens(completion_tokens, request_data.max_completion_tokens)
+    return request_tokens(
+        prompt, request_data, model_id, config_service=config_service, token_service=token_service
+    )
 
 
 def estimate_requests_tokens(
     requests: Iterable[EstimateCostRequest],
     model_id: str,
     *,
+    config_service: ConfigurationService,
     token_service: TokenEstimationService,
     prompt_context_factory: GraphPromptContextFactory,
     context_builder: ContextBuilder,
@@ -272,6 +281,7 @@ def estimate_requests_tokens(
         prompt_tokens, completion_tokens = estimate_tokens_per_node(
             request_data,
             model_id,
+            config_service=config_service,
             token_service=token_service,
             prompt_context_factory=factory,
             context_builder=context_builder,
@@ -286,6 +296,7 @@ async def raise_if_requests_over_budget(
     requests: List[EstimateCostRequest],
     model_id: Optional[str],
     *,
+    config_service: ConfigurationService,
     token_service: TokenEstimationService,
     prompt_context_factory: GraphPromptContextFactory,
     context_builder: ContextBuilder,
@@ -299,10 +310,12 @@ async def raise_if_requests_over_budget(
     nœuds à écrire × (prompt complet + réponse). Il fait autorité sur le pré-check
     forfaitaire du middleware (``CostGovernanceMiddleware``), qui ne lit pas le body.
     """
+    called_model, _provider = resolve_model_and_provider(model_id)
     prompt_tokens, completion_tokens, call_count = await asyncio.to_thread(
         estimate_requests_tokens,
         requests,
-        model_id or Defaults.MODEL_ID,
+        called_model,
+        config_service=config_service,
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
@@ -310,7 +323,7 @@ async def raise_if_requests_over_budget(
     if not call_count:
         return
     estimated_cost = pricing_service.calculate_cost(
-        model_name=model_id or Defaults.MODEL_ID,
+        model_name=called_model,
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
     )
@@ -345,14 +358,17 @@ async def raise_if_opening_over_budget(
             "system_prompt_template", ""
         )
         prompt = prompt_context_factory.build_opening(request_data).raw_prompt
-        prompt_tokens, completion_tokens = token_service.estimate_tokens(
+        prompt_tokens, written_tokens = token_service.estimate_tokens(
             f"{system_prompt}\n\n{prompt}", model_id
         )
         estimated_cost = pricing_service.calculate_cost(
             model_name=model_id,
             prompt_tokens=prompt_tokens,
-            completion_tokens=capped_completion_tokens(
-                completion_tokens, request_data.max_completion_tokens
+            completion_tokens=expected_completion_tokens(
+                written_tokens,
+                model_id,
+                reasoning_effort=request_data.reasoning_effort,
+                max_completion_tokens=request_data.max_completion_tokens,
             ),
         )
         raise_if_over_budget(cost_service, estimated_cost, request_id)

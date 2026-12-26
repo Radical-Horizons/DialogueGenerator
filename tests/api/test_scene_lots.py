@@ -29,14 +29,18 @@ from api.dependencies import (
 from api.main import app
 from api.routers.auth import get_current_user
 from api.services.scene_lot_job_manager import SceneLotJobManager
+from constants import ModelNames
 from services.generation_intention import intent_notes_enabled
 from services.graph_node_orchestrator import GenerationResult
 from services.llm_usage_action import action_for_new_call
 from services.scene_slots import enumerate_scene_slots
+from services.token_estimation_service import INTENT_NOTE_COMPLETION_TOKENS, expected_completion_tokens
 
 BASE = "/api/v1/unity-dialogues/graph/scene-lots"
 PROMPT_TOKENS = 12_500
-COMPLETION_TOKENS = 800
+WRITTEN_TOKENS = 800
+# Le modèle par défaut raisonne : son raisonnement est facturé avec la réponse.
+COMPLETION_TOKENS = expected_completion_tokens(WRITTEN_TOKENS, ModelNames.STANDARD)
 DIALOGUE_ID = "scene-forge"
 
 # START : réponse libre, réponse testée (RÉUSSITE écrite), réponse reliée à A ; A : une réponse.
@@ -124,7 +128,7 @@ async def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[
     factory.default_system_prompt.return_value = "système"
     factory.build.return_value.render.return_value = "prompt"
     tokens = MagicMock()
-    tokens.estimate_tokens.return_value = (PROMPT_TOKENS, COMPLETION_TOKENS)
+    tokens.estimate_tokens.return_value = (PROMPT_TOKENS, WRITTEN_TOKENS)
     pricing = MagicMock()
     pricing.calculate_cost.side_effect = lambda model, prompt, completion: (prompt + completion) / 1_000_000
     cost = MagicMock()
@@ -219,6 +223,14 @@ async def test_apercu_scene_comptes_et_cout_sans_appel_llm(api: Dict[str, Any]) 
     assert api["tokens"].estimate_tokens.call_count == 2
     assert api["orchestrator"].calls == []
     assert {s["scope"] for s in data["scopes"]} == {"level", "scene"}
+
+
+async def test_apercu_compte_les_notes_d_intention(api: Dict[str, Any]) -> None:
+    """Chaque suite du lot écrit sa note : l'aperçu la compte."""
+    response = await api["http"].post(f"{BASE}/preview", json=_body(intent_notes=True))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["completion_tokens"] == 5 * (COMPLETION_TOKENS + INTENT_NOTE_COMPLETION_TOKENS)
 
 
 async def test_apercu_portee_reponse_testee(api: Dict[str, Any]) -> None:

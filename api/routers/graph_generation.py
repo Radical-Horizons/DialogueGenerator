@@ -391,6 +391,7 @@ async def generate_node(
                 )
             ],
             request_data.llm_model_identifier,
+            config_service=config_service,
             token_service=token_service,
             prompt_context_factory=prompt_context_factory,
             context_builder=context_builder,
@@ -526,10 +527,13 @@ async def start_batch_generate_from_nodes_job(
                     system_prompt_override=request_data.system_prompt_override,
                     game_rules=request_data.game_rules,
                     max_completion_tokens=request_data.max_completion_tokens,
+                    # Ce lot n'écrit jamais d'intention, même ouverte par défaut au serveur.
+                    intent_notes=False,
                 )
                 for p in parents
             ],
             request_data.llm_model_identifier,
+            config_service=config_service,
             token_service=token_service,
             prompt_context_factory=prompt_context_factory,
             context_builder=context_builder,

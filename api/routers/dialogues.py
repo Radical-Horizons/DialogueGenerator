@@ -106,7 +106,7 @@ from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import (
     DEFAULT_COMPLETION_TOKENS_PER_NODE,
-    capped_completion_tokens,
+    expected_completion_tokens,
 )
 from constants import Defaults
 from services.context_token_budget import compute_context_selection_token_metrics
@@ -520,8 +520,11 @@ async def estimate_tokens(
             except Exception as e:
                 logger.warning(f"Erreur lors de la conversion du structured_prompt en dict: {e}")
 
-        completion_tokens = capped_completion_tokens(
-            DEFAULT_COMPLETION_TOKENS_PER_NODE, request_data.max_completion_tokens
+        completion_tokens = expected_completion_tokens(
+            DEFAULT_COMPLETION_TOKENS_PER_NODE,
+            request_data.llm_model_identifier,
+            reasoning_effort=request_data.reasoning_effort,
+            max_completion_tokens=request_data.max_completion_tokens,
         )
         cost_usd = pricing_service.calculate_cost(
             request_data.llm_model_identifier,

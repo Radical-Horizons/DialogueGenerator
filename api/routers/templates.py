@@ -68,6 +68,7 @@ from services.owned_item_access import (
 from services.template_suggestion_service import TemplateSuggestionService
 from services.token_estimation_service import (
     DEFAULT_COMPLETION_TOKENS_PER_NODE,
+    expected_completion_tokens,
     TokenEstimationService,
 )
 
@@ -362,10 +363,11 @@ def _check_ab_budget(
     Chaque réplique d'un arbre porte les fiches de son template : le prompt compté est le leur.
     """
     judge_calls = 2 * generations_per_template
+    judge_model = LLMQualityJudgeService.resolve_default_model_id(config_service)
     estimated_cost = pricing_service.calculate_cost(
-        LLMQualityJudgeService.resolve_default_model_id(config_service),
+        judge_model,
         AB_TEST_JUDGE_PROMPT_TOKENS * judge_calls,
-        DEFAULT_COMPLETION_TOKENS_PER_NODE * judge_calls,
+        expected_completion_tokens(DEFAULT_COMPLETION_TOKENS_PER_NODE, judge_model) * judge_calls,
     )
     generation_calls = 0
     for template_id in (template_a_id, template_b_id):
@@ -381,7 +383,8 @@ def _check_ab_budget(
             model_id=ModelNames.ECONOMY,
             max_choices=max_choices,
         )
-        prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt, ModelNames.ECONOMY)
+        prompt_tokens, written_tokens = token_service.estimate_tokens(prompt, ModelNames.ECONOMY)
+        completion_tokens = expected_completion_tokens(written_tokens, ModelNames.ECONOMY)
         estimated_cost += pricing_service.calculate_cost(
             ModelNames.ECONOMY, prompt_tokens * calls, completion_tokens * calls
         )

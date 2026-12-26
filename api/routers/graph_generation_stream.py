@@ -71,7 +71,7 @@ from api.utils.sse_stream import (
     job_ownership_disabled,
     parse_last_event_id,
 )
-from constants import Defaults
+from constants import ModelNames
 from core.context.context_builder import ContextBuilder
 from core.llm.llm_client import ILLMClient
 from core.llm.usage_recording import INTERRUPTED_MESSAGE
@@ -238,7 +238,7 @@ async def run_graph_generation_job(
         services: Services de la génération.
     """
     manager = get_job_manager()
-    model_id = request_data.llm_model_identifier or Defaults.MODEL_ID
+    model_id = request_data.llm_model_identifier or ModelNames.STANDARD
     usage_endpoint = (
         OPENING_ENDPOINT
         if isinstance(request_data, GenerateUnityDialogueRequest)
@@ -369,6 +369,7 @@ async def create_generate_node_job(
             )
         ],
         request_data.llm_model_identifier,
+        config_service=services.config_service,
         token_service=services.token_service,
         prompt_context_factory=services.prompt_context_factory,
         context_builder=services.context_builder,

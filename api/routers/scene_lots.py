@@ -277,6 +277,7 @@ def _estimate_slots(
     slots: Sequence[SceneSlot],
     model_id: str,
     *,
+    config_service: ConfigurationService,
     token_service: TokenEstimationService,
     prompt_context_factory: GraphPromptContextFactory,
     context_builder: ContextBuilder,
@@ -304,6 +305,7 @@ def _estimate_slots(
         prompt_tokens, completion_tokens = estimate_tokens_per_node(
             estimate_request,
             model_id,
+            config_service=config_service,
             token_service=token_service,
             prompt_context_factory=factory,
             context_builder=context_builder,
@@ -567,12 +569,13 @@ async def preview_scene_lot(
         if scope == request_data.scope:
             selected = selection
     assert selected is not None
-    model_id, _provider = resolve_model_and_provider(request_data.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(request_data.llm_model_identifier)
     estimates = await asyncio.to_thread(
         _estimate_slots,
         request_data,
         selected.slots,
         model_id,
+        config_service=config_service,
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
@@ -691,7 +694,7 @@ async def start_scene_lot(
             )
         specs[parent_id] = spec
 
-    model_id, _provider = resolve_model_and_provider(request_data.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(request_data.llm_model_identifier)
     prompt_tokens = completion_tokens = 0
     estimated_cost = 0.0
     if to_run:
@@ -700,6 +703,7 @@ async def start_scene_lot(
             request_data,
             to_run,
             model_id,
+            config_service=config_service,
             token_service=token_service,
             prompt_context_factory=prompt_context_factory,
             context_builder=context_builder,
