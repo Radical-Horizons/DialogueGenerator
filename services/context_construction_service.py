@@ -1,7 +1,7 @@
 """Service de construction du contexte GDD pour les prompts."""
 import logging
-from typing import Dict, List, Mapping, Optional, Any, Tuple, TypeVar, TYPE_CHECKING
-from dataclasses import dataclass, field
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple, TypeVar, TYPE_CHECKING
+from dataclasses import dataclass
 from datetime import datetime
 
 from services.context_field_manager import has_section_filters, list_field_paths
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from services.element_resolver import ElementResolver
     from services.context_field_manager import ContextFieldManager
     from services.context_organizer import ContextOrganizer
-    from models.prompt_structure import PromptStructure
+    from models.prompt_structure import ContextCategory, ContextItem, PromptStructure
 
 logger = logging.getLogger(__name__)
 
@@ -42,31 +42,16 @@ def _canonical_name(element_data: Mapping[str, Any], requested: str) -> str:
     return requested
 
 
-@dataclass
-class ElementBuildResult:
-    """Résultat de construction d'un élément."""
-    name: str
-    element_data: Dict[str, Any]
-    element_mode: str
-    context_item: Any  # ContextItem
-    token_count: int = 0
+@dataclass(frozen=True)
+class _RenderSettings:
+    """Ce que la demande impose à toutes ses fiches."""
 
-
-@dataclass
-class CategoryBuildResult:
-    """Résultat de construction d'une catégorie."""
-    category_key: str
-    category_title: str
-    element_type: str
-    element_label: str
-    items: List[ElementBuildResult] = field(default_factory=list)
-
-
-@dataclass
-class ContextBuildResult:
-    """Résultat intermédiaire de la construction de contexte."""
-    categories: List[CategoryBuildResult] = field(default_factory=list)
-    total_tokens: int = 0
+    field_configs: Optional[Dict[str, List[str]]]
+    organization_mode: str
+    include_dialogue_type: bool
+    element_modes: Optional[Dict[str, Dict[str, str]]]
+    section_filters: Optional[SectionFiltersByElement]
+    organizer: 'ContextOrganizer'
 
 
 class ContextConstructionService:
@@ -223,210 +208,161 @@ class ContextConstructionService:
         
         return context_item
     
-    def build_context_core(
-        self,
-        selected_elements: dict[str, list[str]],
-        scene_instruction: str,
-        field_configs: Optional[Dict[str, List[str]]] = None,
-        organization_mode: str = "default",
-        max_tokens: int = 70000,
-        include_dialogue_type: bool = True,
-        element_modes: Optional[Dict[str, Dict[str, str]]] = None,
-        section_filters: Optional[SectionFiltersByElement] = None,
-    ) -> ContextBuildResult:
-        """Résout les fiches choisies et rend chacune en ``ContextItem``, catégorie par catégorie.
-        
-        Args:
-            selected_elements: Éléments sélectionnés par type.
-            scene_instruction: Instruction de scène (non utilisée, conservée pour compatibilité).
-            field_configs: Configuration des champs par type d'élément.
-            organization_mode: Mode d'organisation ("default", "narrative", "minimal").
-            max_tokens: Nombre maximum de tokens (non utilisé, conservé pour compatibilité).
-            include_dialogue_type: Inclure le type de dialogue.
-            element_modes: Modes par élément (ex: {"characters": {"PNJ 1": "full"}}).
-            section_filters: Champs gardés ou retirés par élément
-                (ex: {"characters": {"PNJ 1": SectionFilters(include=["sections.histoire"])}}).
-            
-        Returns:
-            Les catégories, leurs fiches rendues et le total de tokens.
-        """
-        from services.context_organizer import ContextOrganizer
-        
-        organizer = ContextOrganizer(relation_index=self._relation_index)
-        
-        # Informations sur le GDD avec champs personnalisés
-        selected_elements, element_modes = self._with_scene_protagonists_as_characters(
-            selected_elements,
-            element_modes,
-        )
-        prioritized_elements_for_context = (
-            self._element_resolver.prioritize_elements(selected_elements)
-            if self._element_resolver
-            else selected_elements
-        )
-        
-        categories = []
-        total_tokens = 0
-        
-        for category_key, names_list in prioritized_elements_for_context.items():
-            if not isinstance(names_list, list) or not names_list:
+    def _build_categories(
+        self, selected_elements: Dict[str, Any], settings: _RenderSettings
+    ) -> List['ContextCategory']:
+        """Rend les fiches choisies, catégorie par catégorie ; une catégorie sans fiche n'y est pas."""
+        from models.prompt_structure import ContextCategory
+
+        resolver = self._element_resolver
+        if resolver is None:
+            return []
+        categories: List[ContextCategory] = []
+        for category_key, names in resolver.prioritize_elements(selected_elements).items():
+            if not isinstance(names, list):
                 continue
-            
-            category_title = category_key.replace('_', ' ').capitalize()
-            # Utiliser ElementResolver pour obtenir type et label
-            element_type = (
-                self._element_resolver.get_element_type(category_key)
-                if self._element_resolver
-                else category_key
-            )
-            element_label = (
-                self._element_resolver.get_element_label(category_key)
-                if self._element_resolver
-                else category_key.upper()
-            )
-            
-            # Récupérer la configuration de champs pour ce type
-            fields_to_include = None
-            if field_configs and element_type in field_configs:
-                fields_to_include = field_configs[element_type]
-            
-            items: List[Any] = []
-            seen_names: set[str] = set()
-            seen_page_ids: set[str] = set()
-            for name in names_list:
-                # Résoudre les données de l'élément via ElementResolver
-                element_data = (
-                    self._element_resolver.resolve_element_data(category_key, name)
-                    if self._element_resolver
-                    else None
+            items: List[ContextItem] = []
+            for name, canonical_name, record in self._chosen_records(resolver, category_key, names):
+                item = self._render_item(
+                    resolver, category_key, name, canonical_name, record, len(items) + 1, settings
                 )
-                
-                if not element_data:
-                    missing_key = f"{category_key}:{name}"
-                    if missing_key not in ContextConstructionService._logged_missing_elements:
-                        ContextConstructionService._logged_missing_elements.add(missing_key)
-                        logger.warning(
-                            f"Aucune donnée trouvée pour l'élément '{name}' dans la catégorie '{category_key}'."
-                        )
-                    continue
-                canonical_name = _canonical_name(element_data, name)
-                page_id = str(element_data.get("notion_page_id") or "")
-                # Un homonyme demandé par son id est une autre fiche ; par nom, un nom ne sort qu'une fois.
-                asked_by_id = bool(page_id) and looks_like_notion_uuid(name)
-                if (page_id and page_id in seen_page_ids) or (not asked_by_id and canonical_name in seen_names):
-                    continue
-                seen_page_ids.add(page_id)
-                if not asked_by_id:
-                    seen_names.add(canonical_name)
-                
-                # Déterminer le mode de cet élément
-                element_mode = _setting_for_element(element_modes, category_key, name, canonical_name) or "full"
-                element_filters = _setting_for_element(section_filters, category_key, name, canonical_name)
-                is_filtered = has_section_filters(element_filters)
-                element_data = self._get_field_manager().chosen_record(
-                    element_data, element_filters, self._relation_index
-                )
-                
-                # Champs partagés avec le cache précompilé
-                filtered_fields, field_labels_map = self.resolve_render_fields(
-                    element_type,
-                    element_data,
-                    element_mode,
-                    fields_to_include,
-                    include_dialogue_type=include_dialogue_type,
-                    section_filters=element_filters,
-                )
-                if filtered_fields is not None and not filtered_fields:
-                    continue
-                
-                context_item = None
-                idx = len(items) + 1
-                # Les variantes précompilées sont sans filtre, et compilées avec le type de dialogue.
-                use_precompiled = (
-                    self._context_builder is not None
-                    and not is_filtered
-                    and include_dialogue_type
-                )
-                if use_precompiled:
-                    try:
-                        from services.gdd_context_precompile import try_load_cached_context_item
-
-                        context_item = try_load_cached_context_item(
-                            category_key=category_key,
-                            canonical_name=canonical_name,
-                            element_data=element_data,
-                            organization_mode=organization_mode,
-                            element_mode=element_mode,
-                            field_configs=field_configs,
-                            element_label=element_label,
-                            idx=idx,
-                        )
-                    except (ImportError, OSError, TypeError, ValueError) as cache_exc:
-                        logger.debug(
-                            "Cache précompile non utilisé pour %s/%s: %s",
-                            category_key,
-                            canonical_name,
-                            cache_exc,
-                        )
-                if context_item is None:
-                    # « minimal » ne garde que les champs essentiels du type : il retirerait des
-                    # sections choisies une à une.
-                    item_organization_mode = (
-                        "default"
-                        if organization_mode == "minimal"
-                        and element_filters is not None
-                        and element_filters.include
-                        else organization_mode
-                    )
-                    context_item = self._build_context_item(
-                        element_data=element_data,
-                        element_type=element_type,
-                        element_label=element_label,
-                        idx=idx,
-                        name=canonical_name,
-                        filtered_fields=filtered_fields,
-                        field_labels_map=field_labels_map,
-                        organization_mode=item_organization_mode,
-                        element_mode=element_mode,
-                        organizer=organizer,
-                    )
-                    if context_item and use_precompiled and self._context_builder is not None:
-                        from services.gdd_context_precompile import persist_context_item_variant
-
-                        persist_context_item_variant(
-                            self._context_builder,
-                            category_key=category_key,
-                            record=element_data,
-                            organization_mode=organization_mode,
-                            element_mode=element_mode,
-                            field_configs=field_configs,
-                        )
-                if not context_item:
-                    continue
-                token_count = int(context_item.tokenCount or 0)
-                items.append(ElementBuildResult(
-                    name=canonical_name,
-                    element_data=element_data,
-                    element_mode=element_mode,
-                    context_item=context_item,
-                    token_count=token_count,
-                ))
-                total_tokens += token_count
-            
+                if item is not None:
+                    items.append(item)
             if items:
-                categories.append(CategoryBuildResult(
-                    category_key=category_key,
-                    category_title=category_title,
-                    element_type=element_type,
-                    element_label=element_label,
-                    items=items
+                categories.append(ContextCategory(
+                    type=category_key,
+                    title=category_key.replace('_', ' ').upper(),
+                    items=items,
+                    tokenCount=sum(item.tokenCount or 0 for item in items),
                 ))
-        
-        return ContextBuildResult(
-            categories=categories,
-            total_tokens=total_tokens
+        return categories
+
+    @classmethod
+    def _chosen_records(
+        cls, resolver: 'ElementResolver', category_key: str, names: List[str]
+    ) -> Iterator[Tuple[str, str, Dict[str, Any]]]:
+        """Fiches demandées, une fois chacune : nom demandé, nom affiché, données."""
+        seen_names: set[str] = set()
+        seen_page_ids: set[str] = set()
+        for name in names:
+            record = resolver.resolve_element_data(category_key, name)
+            if not record:
+                missing_key = f"{category_key}:{name}"
+                if missing_key not in cls._logged_missing_elements:
+                    cls._logged_missing_elements.add(missing_key)
+                    logger.warning(
+                        f"Aucune donnée trouvée pour l'élément '{name}' dans la catégorie '{category_key}'."
+                    )
+                continue
+            canonical_name = _canonical_name(record, name)
+            page_id = str(record.get("notion_page_id") or "")
+            # Un homonyme demandé par son id est une autre fiche ; par nom, un nom ne sort qu'une fois.
+            asked_by_id = bool(page_id) and looks_like_notion_uuid(name)
+            if (page_id and page_id in seen_page_ids) or (not asked_by_id and canonical_name in seen_names):
+                continue
+            seen_page_ids.add(page_id)
+            if not asked_by_id:
+                seen_names.add(canonical_name)
+            yield name, canonical_name, record
+
+    def _render_item(
+        self,
+        resolver: 'ElementResolver',
+        category_key: str,
+        name: str,
+        canonical_name: str,
+        record: Dict[str, Any],
+        rank: int,
+        settings: _RenderSettings,
+    ) -> Optional['ContextItem']:
+        """Rend une fiche, depuis le cache précompilé s'il l'a ; ``None`` si elle n'a rien à dire."""
+        element_type = resolver.get_element_type(category_key)
+        element_label = resolver.get_element_label(category_key)
+        element_mode = _setting_for_element(settings.element_modes, category_key, name, canonical_name) or "full"
+        filters = _setting_for_element(settings.section_filters, category_key, name, canonical_name)
+        record = self._get_field_manager().chosen_record(record, filters, self._relation_index)
+        fields, field_labels_map = self.resolve_render_fields(
+            element_type,
+            record,
+            element_mode,
+            (settings.field_configs or {}).get(element_type),
+            include_dialogue_type=settings.include_dialogue_type,
+            section_filters=filters,
         )
-    
+        if fields is not None and not fields:
+            return None
+
+        # Les variantes précompilées sont sans filtre, et compilées avec le type de dialogue.
+        precompiled = settings.include_dialogue_type and not has_section_filters(filters)
+        if precompiled and self._context_builder is not None:
+            cached = self._load_precompiled_item(
+                category_key, canonical_name, record, element_mode, element_label, rank, settings
+            )
+            if cached is not None:
+                return cached
+
+        # « minimal » ne garde que les champs essentiels du type : il retirerait des sections
+        # choisies une à une.
+        chosen_sections = filters is not None and filters.include
+        item = self._build_context_item(
+            element_data=record,
+            element_type=element_type,
+            element_label=element_label,
+            idx=rank,
+            name=canonical_name,
+            filtered_fields=fields,
+            field_labels_map=field_labels_map,
+            organization_mode=(
+                "default"
+                if settings.organization_mode == "minimal" and chosen_sections
+                else settings.organization_mode
+            ),
+            element_mode=element_mode,
+            organizer=settings.organizer,
+        )
+        if item is not None and precompiled and self._context_builder is not None:
+            from services.gdd_context_precompile import persist_context_item_variant
+
+            persist_context_item_variant(
+                self._context_builder,
+                category_key=category_key,
+                record=record,
+                organization_mode=settings.organization_mode,
+                element_mode=element_mode,
+                field_configs=settings.field_configs,
+            )
+        return item
+
+    @staticmethod
+    def _load_precompiled_item(
+        category_key: str,
+        canonical_name: str,
+        record: Dict[str, Any],
+        element_mode: str,
+        element_label: str,
+        rank: int,
+        settings: _RenderSettings,
+    ) -> Optional['ContextItem']:
+        """Variante du cache disque ; illisible, elle se recompile comme une absente."""
+        from services.gdd_context_precompile import try_load_cached_context_item
+
+        try:
+            return try_load_cached_context_item(
+                category_key=category_key,
+                canonical_name=canonical_name,
+                element_data=record,
+                organization_mode=settings.organization_mode,
+                element_mode=element_mode,
+                field_configs=settings.field_configs,
+                element_label=element_label,
+                idx=rank,
+            )
+        except (OSError, TypeError, ValueError) as cache_exc:
+            logger.debug(
+                "Cache précompile non utilisé pour %s/%s: %s", category_key, canonical_name, cache_exc
+            )
+            return None
+
     def resolve_render_fields(
         self,
         element_type: str,
@@ -484,10 +420,10 @@ class ContextConstructionService:
         
         Args:
             selected_elements: Éléments sélectionnés par type.
-            scene_instruction: Instruction de scène.
+            scene_instruction: Non lue ici, comme ``max_tokens`` : le budget se tient au prompt.
             field_configs: Configuration des champs par type d'élément.
             organization_mode: Mode d'organisation ("default", "narrative", "minimal").
-            max_tokens: Nombre maximum de tokens.
+            max_tokens: Voir ``scene_instruction``.
             include_dialogue_type: Inclure le type de dialogue.
             element_modes: Modes par élément (ex: {"characters": {"PNJ 1": "full"}}).
             section_filters: Champs gardés ou retirés par élément, dans la même forme ; une fiche
@@ -496,45 +432,31 @@ class ContextConstructionService:
         Returns:
             PromptStructure avec sections et catégories organisées.
         """
-        from models.prompt_structure import (
-            PromptStructure, PromptSection, ContextCategory, PromptMetadata
+        from models.prompt_structure import PromptMetadata, PromptSection, PromptStructure
+        from services.context_organizer import ContextOrganizer
+
+        selected_elements, element_modes = self._with_scene_protagonists_as_characters(
+            selected_elements, element_modes
         )
-        
-        build_result = self.build_context_core(
-            selected_elements=selected_elements,
-            scene_instruction=scene_instruction,
-            field_configs=field_configs,
-            organization_mode=organization_mode,
-            max_tokens=max_tokens,
-            include_dialogue_type=include_dialogue_type,
-            element_modes=element_modes,
-            section_filters=section_filters,
+        categories = self._build_categories(
+            selected_elements,
+            _RenderSettings(
+                field_configs=field_configs,
+                organization_mode=organization_mode,
+                include_dialogue_type=include_dialogue_type,
+                element_modes=element_modes,
+                section_filters=section_filters,
+                organizer=ContextOrganizer(relation_index=self._relation_index),
+            ),
         )
-        
+
         sections = []
-        
-        # Construire les catégories JSON
-        categories = []
-        for category in build_result.categories:
-            items = [item.context_item for item in category.items]
-            
-            if items:
-                category_token_count = sum(item.tokenCount or 0 for item in items)
-                categories.append(ContextCategory(
-                    type=category.category_key,
-                    title=category.category_title.upper(),
-                    items=items,
-                    tokenCount=category_token_count
-                ))
-        
-        # Créer la section de contexte
         if categories:
-            context_token_count = sum(cat.tokenCount or 0 for cat in categories)
             sections.append(PromptSection(
                 type="context",
                 title="CONTEXTE GÉNÉRAL DE LA SCÈNE",
                 content="",  # Le contenu sera généré par sérialisation
-                tokenCount=context_token_count,
+                tokenCount=sum(category.tokenCount or 0 for category in categories),
                 categories=categories
             ))
         
