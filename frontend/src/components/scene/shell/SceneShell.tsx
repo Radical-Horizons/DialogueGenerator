@@ -57,6 +57,7 @@ import { SceneFicheStatusChecker } from './SceneFicheStatusChecker'
 import { SceneResumeRecorder } from './SceneResumeRecorder'
 import { SceneToastRegion } from './SceneToastRegion'
 import { useDiscussionAvailabilityLoader } from '../../../hooks/useDiscussionAvailability'
+import { useDropStaleEditRequest } from '../../../hooks/useDropStaleEditRequest'
 import { RenameMechanicHost } from '../mechanics/RenameMechanicHost'
 import { ReplyComparisonHost } from '../compare/ReplyComparisonHost'
 import { sceneAskScreen } from '../../../utils/askScreens'
@@ -181,6 +182,7 @@ export function SceneShell() {
 
   const sceneOpen = canOpenScene && storeHoldsScene
   useSceneShortcuts({ view, switchView, sceneOpen, isGuest, openSettings })
+  useDropStaleEditRequest()
 
   // Droits, par sorte de tiroir. Au téléphone et sans scène chargée : aucun. Un invité et un lecteur
   // lisent les Versions et voient la Discussion verrouillée ; ils ne règlent ni le Contexte ni le Lot.
