@@ -222,7 +222,7 @@ def _note(passage: SceneReviewPassage, kind: str, title: str, comment: str, rela
     return SceneReviewNote(
         **passage.model_dump(),
         id=note_id(passage, kind),
-        kind=kind,  # type: ignore[arg-type]
+        kind=kind,
         title=title.strip() or "Note de relecture",
         comment=comment.strip(),
         related=related,

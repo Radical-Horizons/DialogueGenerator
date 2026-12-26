@@ -113,7 +113,8 @@ def test_new_month_keeps_the_chosen_quota(file_repository, quota, percentage):
 
     Avant, le quota retombait à 10 USD chaque mois, « sans plafond » (0) compris.
     """
-    file_repository.update_budget("user_1", "2025-12", 90.0, quota)
+    file_repository.set_quota("user_1", "2025-12", quota)
+    file_repository.add_cost("user_1", "2025-12", 90.0, quota)
     service = CostGovernanceService(repository=file_repository)
 
     result = service.check_budget(user_id="user_1", estimated_cost=10.0)
@@ -131,7 +132,8 @@ def test_new_month_keeps_the_chosen_quota(file_repository, quota, percentage):
 
 def test_update_quota_in_a_new_month_forgets_last_month_spending(file_repository):
     """Changer son quota en début de mois ne ramène pas la dépense du mois passé."""
-    file_repository.update_budget("user_1", "2025-12", 90.0, 100.0)
+    file_repository.set_quota("user_1", "2025-12", 100.0)
+    file_repository.add_cost("user_1", "2025-12", 90.0, 100.0)
     service = CostGovernanceService(repository=file_repository)
 
     service.update_quota("user_1", 50.0)
@@ -186,30 +188,26 @@ def test_get_budget_status(cost_governance_service, mock_budget_repository):
     assert status["remaining"] == pytest.approx(25.0, rel=1e-2)
 
 
-def test_update_budget(cost_governance_service, mock_budget_repository):
-    """Teste update_budget."""
-    current_month = datetime.now().strftime("%Y-%m")
-    
-    # Setup: budget existant avec 50€ dépensés sur 100€
-    mock_budget_repository.get_stored_budget.return_value = {
-        "month": current_month,
-        "amount": 50.0,
-        "quota": 100.0,
-        "updated_at": datetime.now().isoformat()
-    }
-    
-    cost_governance_service.update_budget(
-        user_id="user_1",
-        cost=15.0
+def test_spending_is_recorded_once(cost_governance_service, mock_budget_repository):
+    """Une dépense part en une seule écriture atomique, sans relecture du budget."""
+    mock_budget_repository.add_cost.return_value = 65.0
+
+    cost_governance_service.update_budget(user_id="user_1", cost=15.0)
+
+    mock_budget_repository.add_cost.assert_called_once_with(
+        "user_1", datetime.now().strftime("%Y-%m"), 15.0, quota=Defaults.DEFAULT_MONTHLY_LLM_QUOTA_USD
     )
-    
-    # Vérifier que update_budget a été appelé avec les bons paramètres
-    mock_budget_repository.update_budget.assert_called_once()
-    call_args = mock_budget_repository.update_budget.call_args
-    assert call_args[0][0] == "user_1"  # user_id
-    assert call_args[0][1] == current_month  # month
-    assert call_args[0][2] == 65.0  # amount (50 + 15 = 65)
-    assert call_args[0][3] == 100.0  # quota (préservé)
+    assert [call[0] for call in mock_budget_repository.method_calls] == ["add_cost"]
+
+
+def test_spending_that_cannot_be_recorded_is_not_retried(cost_governance_service, mock_budget_repository):
+    """Un échec d'écriture remonte : un second essai pourrait compter la dépense deux fois."""
+    mock_budget_repository.add_cost.side_effect = OSError("disque plein")
+
+    with pytest.raises(OSError, match="disque plein"):
+        cost_governance_service.update_budget(user_id="user_1", cost=15.0)
+
+    assert mock_budget_repository.add_cost.call_count == 1
 
 
 def test_check_budget_quota_zero_means_unlimited(cost_governance_service, mock_budget_repository):

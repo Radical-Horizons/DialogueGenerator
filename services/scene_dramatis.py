@@ -296,18 +296,24 @@ def _add_scene_place(
         region = _scene_region(place, npc_speaker_id, context_builder, catalog)
         if region:
             place["lieu"] = region
-            if region not in data.locations_full and region not in data.locations_excerpt:
+            if not _is_chosen_place(data, region):
                 data.locations_full = [*data.locations_full, region]
     data.scene_location = place
 
     name = place.get("sous_lieu") or place.get("lieu")
     if not isinstance(name, str) or not name.strip():
         return
-    if name in data.locations_full or name in data.locations_excerpt:
+    if _is_chosen_place(data, name):
         return
     fiche = resolve_canonical_name_from_catalog(name, catalog) if catalog else name
-    if fiche not in data.locations_full and (not catalog or fiche in catalog):
+    if not catalog or fiche in catalog:
         data.locations_full = [*data.locations_full, fiche]
+
+
+def _is_chosen_place(data: ContextSelection, name: str) -> bool:
+    """Vrai si la fiche du lieu est déjà dans la sélection, en entier ou en extrait, accents et casse ignorés."""
+    key = normalize_character_name(name)
+    return any(normalize_character_name(chosen) == key for chosen in [*data.locations_full, *data.locations_excerpt])
 
 
 def _scene_region(
@@ -330,7 +336,8 @@ def _with_region_excerpt(context_selections: Dict[str, Any], region: str) -> Dic
     """
     full = context_selections.get("locations_full") or []
     excerpt = context_selections.get("locations_excerpt") or []
-    if region in full or region in excerpt:
+    key = normalize_character_name(region)
+    if any(normalize_character_name(str(name)) == key for name in [*full, *excerpt]):
         return context_selections
     placed = {**context_selections, "locations_excerpt": [*excerpt, region]}
     if isinstance(placed.get("gdd_search"), dict):

@@ -4,14 +4,7 @@ import json
 import logging
 from typing import Dict, Any, List, Optional, Type
 from pydantic import BaseModel
-from openai import NOT_GIVEN
-
-try:
-    from openai._types import NotGiven  # type: ignore
-except Exception:  # pragma: no cover
-    class NotGiven:  # type: ignore
-        """Fallback type used when openai._types.NotGiven is unavailable."""
-        pass
+from openai import NOT_GIVEN, NotGiven
 
 from constants import ModelNames
 from core.llm.tracking_format import STRUCTURED_TOOL_NAME

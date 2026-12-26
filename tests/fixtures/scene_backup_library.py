@@ -157,3 +157,26 @@ class SceneLibrary:
         """Texte de la première réplique."""
         content = json.loads((self.base_dir / f"{scene_id}.json").read_text(encoding="utf-8"))
         return content["nodes"][0]["line"]
+
+
+def assert_recovered(before: dict[str, bytes], after: dict[str, bytes]) -> None:
+    """Une scène récupérée revient à l'octet ; seuls ses ``.meta`` changent, d'une révision nouvelle.
+
+    Args:
+        before: Fichiers de la scène à la sauvegarde (``SceneLibrary.files``).
+        after: Ses fichiers après la récupération.
+    """
+    metas = {name for name in before if name.endswith(".meta")}
+    assert metas
+    assert {name: content for name, content in after.items() if name not in metas} == {
+        name: content for name, content in before.items() if name not in metas
+    }
+    for name in metas:
+        archived, recovered = json.loads(before[name]), json.loads(after[name])
+        assert recovered == {
+            **archived,
+            "revision": recovered["recovered_revision"],
+            "recovered_revision": recovered["recovered_revision"],
+            "recovered_from_revision": archived["revision"],
+        }
+        assert recovered["revision"] > archived["revision"]

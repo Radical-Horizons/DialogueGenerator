@@ -14,6 +14,7 @@ from services.gdd_context_fingerprint import NotedGddContext
 from services.generation_stream import describe_generation_error
 from services.graph_choice_slots import count_open_slots
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
+from services.unity_node_validation_service import ChoicesMode
 
 logger = logging.getLogger(__name__)
 
@@ -169,7 +170,7 @@ class BatchNodeGenerationService:
         dialogue_nodes: Optional[List[Dict[str, Any]]] = None,
         system_prompt_override: Optional[str] = None,
         max_choices: Optional[int] = None,
-        choices_mode: Optional[str] = None,
+        choices_mode: Optional[ChoicesMode] = None,
         enrich_context: Optional[EnrichContextFn] = None,
         note_context: Optional[
             Callable[[Dict[str, Any]], Optional[NotedGddContext]]
@@ -261,7 +262,7 @@ class BatchNodeGenerationService:
                     generate_all_choices=True,
                     dialogue_nodes=dialogue_nodes,
                     player_character_id=parent.player_character_id,
-                    choices_mode=choices_mode,  # type: ignore[arg-type]
+                    choices_mode=choices_mode,
                     progress_callback=_choice_progress if on_progress else None,
                     narrative_tags=narrative_tags,
                     author_profile=author_profile,

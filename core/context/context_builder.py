@@ -677,7 +677,7 @@ class ContextBuilder:
         include_dialogue_type: bool = True,
         element_modes: Optional[Dict[str, Dict[str, str]]] = None,
         section_filters: Optional['SectionFiltersByElement'] = None,
-    ) -> 'PromptStructure':  # type: ignore
+    ) -> 'PromptStructure':
         """Construit un contexte structuré en JSON (délègue à ContextConstructionService).
 
         ``section_filters`` reprend la forme d'``element_modes`` : catégorie → nom de fiche → champs

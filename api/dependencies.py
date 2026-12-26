@@ -485,7 +485,6 @@ def get_llm_catalog_service(
     return LLMCatalogService(config_service, pricing_service)
 
 
-# Variables globales _vocab_service et _guides_service supprimées - utilisez ServiceContainer
 
 
 def get_vocabulary_service(request: Request) -> VocabularyService:
