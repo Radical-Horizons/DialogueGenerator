@@ -3,7 +3,7 @@
 **Statut** : livré (FR118–121, stories 17.1–17.8).  
 **Source de vérité code** : `frontend/src/theme/responsiveChrome.ts`, hooks sous `frontend/src/hooks/`, shell dans `frontend/src/components/scene/shell/` et `components/layout/`.
 
-Ce document décrit l’architecture responsive du frontend React. Pour le suivi produit détaillé, voir `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` et les artifacts `17-*` dans `_bmad-output/implementation-artifacts/`.
+Ce document décrit l’architecture responsive du frontend React. Pour le suivi produit détaillé, voir `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-17.md` et les plans de `_bmad-output/initiative-dialoguegenerator/tickets/epic-experience-mobile-et-responsive-web/`.
 
 ---
 

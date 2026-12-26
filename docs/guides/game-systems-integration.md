@@ -233,7 +233,7 @@ effets (effaçable) et la couverture (réponses accessibles non testées, `listU
 **Tests :** `scenarioPlaythroughEngine.test.ts`, `playthroughReplay.test.ts`, `playStore.test.ts`,
 `PlayView.test.tsx`, `e2e/scene-play.spec.ts`.
 
-Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDITOR.md#vue-jouer-de-la-scène-ancien--preview-scénario-).
+Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDITOR.md#la-vue-jouer).
 
 ---
 

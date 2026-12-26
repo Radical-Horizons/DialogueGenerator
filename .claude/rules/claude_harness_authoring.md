@@ -122,7 +122,7 @@ ou répertoire.
 1. Le fichier est au bon endroit pour son mode de chargement.
 2. Une règle **conditionnelle** porte `paths:` (pas `globs:`, inerte). Une règle sans `paths` sera chargée à chaque session — s'en assurer délibérément, c'est du contexte payé en permanence.
 3. Aucune extension `.mdc` résiduelle, et aucun `.cursor/` utilisé comme **source de harnais** (voir ci-dessous).
-4. Les chemins cités existent réellement — `pytest tests/test_claude_rules_frontmatter.py` le vérifie, et `tests/test_docs_links.py` pour les liens relatifs des règles et de `docs/`.
+4. Les chemins cités existent réellement — `pytest tests/test_claude_rules_frontmatter.py` le vérifie, et `tests/test_docs_links.py` pour les liens, les ancres et les pages de `docs/` ou `_bmad-output/` citées entre accents graves.
 
 ## `.cursor/` : archive externe, pas source de harnais
 
