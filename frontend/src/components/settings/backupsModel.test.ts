@@ -8,6 +8,7 @@ import {
   archivedSceneState,
   backupAlert,
   filterArchivedScenes,
+  homeBackupAlert,
   remoteStatus,
   serverStatus,
   statusDate,
@@ -99,6 +100,24 @@ describe('alerte et états', () => {
     const broken = archive({ id: 'abîmée', readable: false, scene_count: null })
     const before = archive({ id: 'avant', created_at: '2026-12-23T03:00:00Z' })
     expect(serverStatus(backups({ archives: [broken, before] }), false, NOW).label).toBe('HIER, 04:00')
+  })
+
+  it('Accueil : retard et envoi en échec, jamais une installation neuve', () => {
+    expect(homeBackupAlert(backups())).toBeNull()
+    expect(homeBackupAlert(backups({ archives: [], late: true, late_days: null }))).toBeNull()
+    expect(homeBackupAlert(backups({ archives: [], late: true, late_days: null, failure: 'disque du serveur plein' }))).toEqual({
+      title: 'Aucune sauvegarde',
+      text: 'Dernier essai en échec : disque du serveur plein.',
+    })
+    expect(homeBackupAlert(backups({ late: true, late_days: 3 }))).toEqual({
+      title: 'Dernière sauvegarde il y a 3 jours',
+      text: 'Rien n’a été gardé depuis.',
+    })
+    const failed = { status: 'failed', at: null, reason: 'Accès refusé' } as const
+    expect(homeBackupAlert(backups({ remote: failed }))).toEqual({
+      title: 'La copie hors du serveur ne part plus',
+      text: 'Accès refusé. Les archives restent sur le serveur seulement.',
+    })
   })
 
   it('copie hors du serveur : tous les états', () => {

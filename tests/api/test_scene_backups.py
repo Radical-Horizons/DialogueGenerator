@@ -40,6 +40,7 @@ def library(
     config.get_scene_backup_dir.return_value = scenes.backups
     config.get_scene_backup_git_url.return_value = None
     config.get_scene_backup_git_ssh_key.return_value = None
+    config.get_scene_backup_heartbeat_url.return_value = None
     monkeypatch.setattr(app.state.container, "_config_service", config)
     _as(MARC)
     yield scenes

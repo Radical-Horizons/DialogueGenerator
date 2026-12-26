@@ -157,6 +157,7 @@ def isolated_local_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setenv("SCENE_BACKUP_DIR", str(tmp_path / ".pytest-scene-backups"))
     monkeypatch.delenv("SCENE_BACKUP_GIT_URL", raising=False)
     monkeypatch.delenv("SCENE_BACKUP_GIT_SSH_KEY", raising=False)
+    monkeypatch.delenv("SCENE_BACKUP_HEARTBEAT_URL", raising=False)
 
 
 @pytest.fixture

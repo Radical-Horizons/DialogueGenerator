@@ -49,6 +49,7 @@ from services.repositories.sqlite import (
     UserSettingsRepository,
 )
 from services.audit_log_service import AuditLogService
+from services.scene_backup_heartbeat import SceneBackupHeartbeat
 from services.scene_backup_remote import SceneBackupRemote
 from services.scene_backup_service import SceneBackupService
 from services.scene_version_service import SceneVersionService
@@ -447,6 +448,7 @@ class ServiceContainer:
                 config = self.get_config_service()
                 directory = config.get_scene_backup_dir()
                 url = config.get_scene_backup_git_url()
+                heartbeat_url = config.get_scene_backup_heartbeat_url()
                 self._scene_backup_service = SceneBackupService(
                     self.get_document_persistence_service(),
                     config.get_unity_dialogues_path,
@@ -457,6 +459,7 @@ class ServiceContainer:
                     SceneBackupRemote(directory, url, config.get_scene_backup_git_ssh_key())
                     if url
                     else None,
+                    SceneBackupHeartbeat(heartbeat_url) if heartbeat_url else None,
                 )
                 logger.info("SceneBackupService initialisé dans le container.")
             return self._scene_backup_service

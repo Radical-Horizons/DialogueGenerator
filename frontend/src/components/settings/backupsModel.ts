@@ -88,6 +88,25 @@ export function backupAlert(backups: SceneBackups): BackupAlert | null {
       }
 }
 
+/**
+ * Pour l'Accueil : aussi la copie hors du serveur en échec, et sans parler d'un bouton absent là-bas.
+ * Une installation neuve n'a pas encore d'archive : ce n'est une panne que si un essai a échoué.
+ */
+export function homeBackupAlert(backups: SceneBackups): BackupAlert | null {
+  const late = backups.late_days !== null || backups.failure ? backupAlert(backups) : null
+  if (late) {
+    return {
+      title: late.title,
+      text: backups.failure ? `Dernier essai en échec : ${backups.failure}.` : 'Rien n’a été gardé depuis.',
+    }
+  }
+  if (backups.remote.status !== 'failed') return null
+  return {
+    title: 'La copie hors du serveur ne part plus',
+    text: `${backups.remote.reason ?? 'Envoi impossible'}. Les archives restent sur le serveur seulement.`,
+  }
+}
+
 export function serverStatus(backups: SceneBackups, busy: boolean, now = new Date()): BackupStatus {
   if (busy) {
     return { mark: '●', tone: 'accent', label: 'SAUVEGARDE EN COURS…', text: 'L’écriture continue normalement.' }

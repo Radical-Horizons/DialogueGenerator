@@ -46,6 +46,7 @@ import {
   type BackupStatus,
   type BackupTone,
 } from './backupsModel'
+import { BackupAlertBlock } from './BackupAlertBlock'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from './settingsStyles'
 
 const POLL_MS = 2_000
@@ -104,25 +105,8 @@ export function BackupsSettings({ stacked }: BackupsSettingsProps) {
   return (
     <div data-testid="settings-backups" style={{ paddingBottom: 20 }}>
       {alert && (
-        <div
-          role="alert"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 3,
-            marginBottom: 14,
-            padding: '9px 14px',
-            background: redesignState.pendingBg,
-            boxShadow: `inset 2px 0 0 ${redesignState.pending}`,
-          }}
-        >
-          <span style={{ fontSize: '13.5px', fontWeight: 500, color: redesignText.strong }}>
-            <span aria-hidden="true" style={{ color: redesignState.pending }}>
-              ▲
-            </span>{' '}
-            {alert.title}
-          </span>
-          <span style={{ fontSize: '12.5px', lineHeight: 1.5, color: redesignText.body }}>{alert.text}</span>
+        <div style={{ marginBottom: 14 }}>
+          <BackupAlertBlock alert={alert} />
         </div>
       )}
 

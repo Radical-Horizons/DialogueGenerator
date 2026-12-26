@@ -14,6 +14,7 @@ from services.document_persistence_service import (
 )
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import DialoguesIndexRepository
+from services.scene_backup_heartbeat import SceneBackupHeartbeat
 from services.scene_backup_remote import SceneBackupRemote
 from services.scene_backup_service import SceneBackupService
 from services.scene_version_service import SceneVersionService, scene_versions_dir
@@ -71,7 +72,11 @@ class SceneLibrary:
         self.persistence = DocumentPersistenceService(self.index, scene_versions=self.versions)
         self.service = self.backup_service()
 
-    def backup_service(self, remote: SceneBackupRemote | None = None) -> SceneBackupService:
+    def backup_service(
+        self,
+        remote: SceneBackupRemote | None = None,
+        heartbeat: SceneBackupHeartbeat | None = None,
+    ) -> SceneBackupService:
         """Service sans mémoire : ce que voit un serveur redémarré."""
         return SceneBackupService(
             self.persistence,
@@ -79,6 +84,7 @@ class SceneLibrary:
             self.author_data,
             self.backups,
             remote,
+            heartbeat,
             clock=self.clock,
         )
 

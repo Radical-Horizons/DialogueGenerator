@@ -39,6 +39,7 @@ Les versions d'une scène contiennent déjà le nom affiché de leur auteur : il
 | `SCENE_BACKUP_DIR` | Dossier des archives | `~/DialogueGenerator-sauvegardes` en production (celui du compte qui lance le service), `data/scene_backups/` ailleurs |
 | `SCENE_BACKUP_GIT_URL` | Dépôt privé qui reçoit chaque archive | vide : aucun envoi |
 | `SCENE_BACKUP_GIT_SSH_KEY` | Chemin de la clé SSH privée de ce dépôt | vide |
+| `SCENE_BACKUP_HEARTBEAT_URL` | Adresse appelée après chaque sauvegarde en sûreté | vide : aucun appel |
 
 Place à prévoir : une vingtaine de fois le poids des scènes et des images (les images ne se compressent pas).
 
@@ -78,6 +79,24 @@ L'envoi fait un commit par archive et n'est jamais forcé. Un échec ne touche p
 | Git absent du serveur | `sudo apt install git openssh-client` |
 
 ⚠️ L'historique Git garde pour toujours les scènes et les conversations supprimées. Le dépôt doit rester privé.
+
+## Être prévenu d'une panne
+
+- **Dans l'application** : une sauvegarde manquée ou un envoi en échec s'affiche à l'administrateur sur l'Accueil des scènes, et part au journal en `ERROR`.
+- **Hors de l'application** : un surveillant extérieur, seul moyen d'apprendre que le serveur entier est tombé. L'application appelle `SCENE_BACKUP_HEARTBEAT_URL` une fois par archive, quand elle est gardée et, si un dépôt est réglé, envoyée. C'est l'absence d'appel qui prévient.
+
+Exemple avec healthchecks.io (n'importe quel service du même genre convient) :
+
+1. Créer un « check », période **1 jour**, délai de grâce **6 heures**, et y régler son adresse de courriel.
+2. Copier son adresse (`https://hc-ping.com/…`) dans le `.env` du serveur, puis redémarrer :
+
+   ```bash
+   SCENE_BACKUP_HEARTBEAT_URL=https://hc-ping.com/<identifiant>
+   ```
+
+3. Réglages › Sauvegardes, « Sauvegarder maintenant » : le « check » passe au vert dans les deux minutes.
+
+L'appel ne porte aucune donnée. L'adresse est à garder secrète : qui la connaît peut faire croire que tout va bien.
 
 ## Récupérer une scène
 

@@ -343,6 +343,10 @@ class ConfigurationService:
         configured = os.getenv("SCENE_BACKUP_GIT_SSH_KEY", "").strip()
         return Path(configured).expanduser() if configured else None
 
+    def get_scene_backup_heartbeat_url(self) -> Optional[str]:
+        """Adresse appelée après chaque sauvegarde réussie ; absente : aucun appel."""
+        return os.getenv("SCENE_BACKUP_HEARTBEAT_URL", "").strip() or None
+
     def set_unity_dialogues_path(self, new_path_str: Union[str, Path]) -> bool:
         """Sets and saves the new Unity dialogues path after validation.
         

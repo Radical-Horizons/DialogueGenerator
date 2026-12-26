@@ -41,6 +41,7 @@ from services.scene_backup_archive import (
     write_archive,
     write_tree,
 )
+from services.scene_backup_heartbeat import SceneBackupHeartbeat
 from services.scene_backup_remote import (
     SEND_FAILED,
     SceneBackupRemote,
@@ -160,6 +161,7 @@ class SceneBackupService:
         author_data: AuthorData,
         directory: Path,
         remote: SceneBackupRemote | None = None,
+        heartbeat: SceneBackupHeartbeat | None = None,
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
     ) -> None:
@@ -171,6 +173,7 @@ class SceneBackupService:
             author_data: Comptes, conversations, templates, profils, images et réglages locaux.
             directory: Dossier des archives, hors de celui de l'application en production.
             remote: Dépôt privé ; ``None`` si aucun n'est réglé.
+            heartbeat: Surveillant extérieur ; ``None`` si aucun n'est réglé.
             clock: Heure courante, avec fuseau.
         """
         self._persistence = persistence
@@ -178,6 +181,7 @@ class SceneBackupService:
         self._author_data = author_data
         self._directory = directory
         self._remote = remote
+        self._heartbeat = heartbeat
         self._clock = clock
         self._lock = threading.Lock()
         self._creation: Future[SceneArchive] | None = None
@@ -411,16 +415,11 @@ class SceneBackupService:
         """Vrai si une archive n'est pas encore dans le dépôt, hors attente d'un échec."""
         if self._remote is None:
             return False
-        latest = next((archive for archive in self._scan() if archive.own and archive.manifest), None)
+        latest = self._latest_own()
         if latest is None:
             return False
         sent = self._sending_state(self._state())
-        if sent.get("until") and datetime.fromisoformat(sent["until"]) >= latest.created_at:
-            return False
-        failed_at = sent.get("failed_at")
-        return failed_at is None or (
-            self._clock() - datetime.fromisoformat(failed_at) >= RETRY_DELAY
-        )
+        return not _covers(sent, latest) and self._may_retry(sent)
 
     def start_sending(self) -> None:
         """Lance l'envoi en arrière-plan ; pendant un envoi, en demande un autre à la suite."""
@@ -470,6 +469,7 @@ class SceneBackupService:
             self._remote.send(archives)
         except SceneBackupRemoteError as exc:
             reason = exc.reason
+            logger.error("Envoi des sauvegardes impossible : %s", reason)
         except Exception as exc:
             # Sans la trace : elle citerait l'adresse ou un chemin.
             logger.error("Envoi des sauvegardes impossible : %s", type(exc).__name__)
@@ -486,6 +486,42 @@ class SceneBackupService:
             return
         failed = {"key": self._remote.key, "failed_at": self._clock().isoformat(), "reason": reason}
         self._note(remote={**previous, **failed})
+
+    # --- Prévenir le surveillant -----------------------------------------------------------------
+
+    def signal_is_due(self) -> bool:
+        """Vrai si la dernière archive est en sûreté et que le surveillant ne le sait pas encore."""
+        latest = self._latest_own()
+        if self._heartbeat is None or latest is None:
+            return False
+        state = self._state()
+        if self._remote is not None and not _covers(self._sending_state(state), latest):
+            return False
+        signal = state.get("signal") or {}
+        return not _covers(signal, latest) and self._may_retry(signal)
+
+    def signal(self) -> None:
+        """Appelle le surveillant ; un échec est journalisé et retenté plus tard."""
+        latest = self._latest_own()
+        if self._heartbeat is None or latest is None:
+            return
+        try:
+            self._heartbeat.ping()
+        except Exception as exc:
+            # Sans le message : il citerait l'adresse.
+            logger.error("Surveillant des sauvegardes injoignable : %s", type(exc).__name__)
+            self._note(signal={"failed_at": self._clock().isoformat()})
+        else:
+            self._note(signal={"until": latest.created_at.isoformat()})
+
+    def _latest_own(self) -> SceneArchive | None:
+        return next((archive for archive in self._scan() if archive.own and archive.manifest), None)
+
+    def _may_retry(self, attempt: Mapping[str, Any]) -> bool:
+        failed_at = attempt.get("failed_at")
+        return failed_at is None or (
+            self._clock() - datetime.fromisoformat(failed_at) >= RETRY_DELAY
+        )
 
     def _sending_state(self, state: Mapping[str, Any]) -> dict[str, Any]:
         """État d'envoi du dépôt réglé aujourd'hui ; celui d'un autre dépôt ne compte pas."""
@@ -654,6 +690,12 @@ class SceneBackupService:
                     temporary.unlink(missing_ok=True)
                 except OSError:
                     pass
+
+
+def _covers(attempt: Mapping[str, Any], archive: SceneArchive) -> bool:
+    """Vrai si un envoi ou un signal réussi vaut déjà pour cette archive."""
+    until = attempt.get("until")
+    return until is not None and datetime.fromisoformat(until) >= archive.created_at
 
 
 def _date_of_name(match: re.Match[str] | None) -> datetime | None:
