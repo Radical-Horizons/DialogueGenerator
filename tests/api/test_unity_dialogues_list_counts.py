@@ -390,7 +390,7 @@ def test_listing_sort_quand_une_fiche_personnage_disparait(
     def vanished(_gdd_root: Path) -> list[tuple[str, str]]:
         raise FileNotFoundError("personnages/uresair.json")
 
-    monkeypatch.setattr("api.routers.unity_dialogues.character_index", vanished)
+    monkeypatch.setattr("services.dialogue_listing_service.character_index", vanished)
 
     row = _listed("forgeron.json")
     assert row["speakers"]
