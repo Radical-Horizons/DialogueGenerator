@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : e172e2e7d9c61ef8
+// Schéma : 377ce4edf8faff0b
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -2813,8 +2813,6 @@ export interface components {
         };
         TemplateFilePathsResponse: {
             system_prompt_path: string;
-            scene_instructions_dir: string;
-            author_profiles_dir: string;
             config_dir: string;
         };
         TemplateHistoryEntry: {

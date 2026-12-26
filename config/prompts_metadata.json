@@ -6,28 +6,6 @@
       "description": "Prompt système par défaut pour la génération de dialogues"
     }
   },
-  "author_profiles": {
-    "default": {
-      "file": "author_profiles/default.txt",
-      "name": "Neutre (Par défaut)",
-      "description": "Style équilibré et accessible, privilégiant la clarté et l'efficacité narrative sans contraintes stylistiques particulières"
-    },
-    "literary": {
-      "file": "author_profiles/literary.txt",
-      "name": "Littéraire",
-      "description": "Écriture dense, incarnée, exigeante. Le dialogue est un acte social, politique et symbolique. Position esthétique assumée."
-    },
-    "minimal": {
-      "file": "author_profiles/minimal.txt",
-      "name": "Sec & Minimal",
-      "description": "Style direct, concis et percutant. Chaque mot compte. L'efficacité narrative prime sur l'ornementation."
-    },
-    "humorous": {
-      "file": "author_profiles/humorous.txt",
-      "name": "Humour",
-      "description": "Style avec une touche d'humour et de légèreté. L'ironie, le sous-entendu et la comédie de situation sont des ressources narratives."
-    }
-  },
   "scene_instructions": {
     "first_meeting": {
       "file": "scene_instructions/first_meeting.txt",
@@ -61,4 +39,3 @@
     }
   }
 }
-

@@ -1,7 +1,7 @@
 /**
- * Onglet pour gérer les fichiers de prompts (system prompt, author profiles, scene instructions).
+ * Onglet qui montre où vivent le prompt système et la configuration, chemins à copier.
  */
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import * as configAPI from '../../api/config'
 import { useToast } from '../shared'
 import { theme } from '../../theme'
@@ -63,117 +63,53 @@ export function PromptsTab() {
 
       {paths && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', color: theme.text.primary, fontWeight: 600 }}>
-              System Prompt (défaut)
-            </label>
-            <button
-              onClick={() => openPath(paths.system_prompt_path)}
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                textAlign: 'left',
-                backgroundColor: theme.button.default.background,
-                color: theme.button.default.color,
-                border: `1px solid ${theme.border.primary}`,
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontFamily: 'monospace',
-                fontSize: '0.85rem',
-                wordBreak: 'break-all',
-              }}
-              title="Cliquer pour copier le chemin"
-            >
-              {paths.system_prompt_path}
-            </button>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', color: theme.text.primary, fontWeight: 600 }}>
-              Instructions de Scène
-            </label>
-            <button
-              onClick={() => openPath(paths.scene_instructions_dir)}
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                textAlign: 'left',
-                backgroundColor: theme.button.default.background,
-                color: theme.button.default.color,
-                border: `1px solid ${theme.border.primary}`,
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontFamily: 'monospace',
-                fontSize: '0.85rem',
-                wordBreak: 'break-all',
-              }}
-              title="Cliquer pour copier le chemin"
-            >
-              {paths.scene_instructions_dir}
-            </button>
-            <p style={{ fontSize: '0.8rem', color: theme.text.secondary, marginTop: '0.25rem', marginBottom: 0 }}>
-              Répertoire contenant : conversation.txt, action_scene.txt, intimate_moment.txt, revelation.txt, humor.txt, confrontation.txt
-            </p>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', color: theme.text.primary, fontWeight: 600 }}>
-              Profils d'Auteur
-            </label>
-            <button
-              onClick={() => openPath(paths.author_profiles_dir)}
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                textAlign: 'left',
-                backgroundColor: theme.button.default.background,
-                color: theme.button.default.color,
-                border: `1px solid ${theme.border.primary}`,
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontFamily: 'monospace',
-                fontSize: '0.85rem',
-                wordBreak: 'break-all',
-              }}
-              title="Cliquer pour copier le chemin"
-            >
-              {paths.author_profiles_dir}
-            </button>
-            <p style={{ fontSize: '0.8rem', color: theme.text.secondary, marginTop: '0.25rem', marginBottom: 0 }}>
-              Répertoire contenant : default.txt, literary.txt, minimal.txt, humorous.txt
-            </p>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', color: theme.text.primary, fontWeight: 600 }}>
-              Répertoire de Configuration
-            </label>
-            <button
-              onClick={() => openPath(paths.config_dir)}
-              style={{
-                width: '100%',
-                padding: '0.5rem',
-                textAlign: 'left',
-                backgroundColor: theme.button.default.background,
-                color: theme.button.default.color,
-                border: `1px solid ${theme.border.primary}`,
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontFamily: 'monospace',
-                fontSize: '0.85rem',
-                wordBreak: 'break-all',
-              }}
-              title="Cliquer pour copier le chemin"
-            >
-              {paths.config_dir}
-            </button>
-            <p style={{ fontSize: '0.8rem', color: theme.text.secondary, marginTop: '0.25rem', marginBottom: 0 }}>
-              Répertoire principal contenant tous les fichiers de configuration
-            </p>
-          </div>
+          <CopyablePath label="System Prompt (défaut)" path={paths.system_prompt_path} onCopy={openPath} />
+          <CopyablePath label="Répertoire de Configuration" path={paths.config_dir} onCopy={openPath}>
+            Répertoire principal contenant tous les fichiers de configuration
+          </CopyablePath>
         </div>
       )}
     </div>
   )
 }
 
+interface CopyablePathProps {
+  label: string
+  path: string
+  onCopy: (path: string) => void
+  children?: ReactNode
+}
+
+function CopyablePath({ label, path, onCopy, children }: CopyablePathProps) {
+  return (
+    <div>
+      <div style={{ marginBottom: '0.5rem', color: theme.text.primary, fontWeight: 600 }}>{label}</div>
+      <button
+        type="button"
+        onClick={() => onCopy(path)}
+        aria-label={`${label} : copier ${path}`}
+        style={{
+          width: '100%',
+          padding: '0.5rem',
+          textAlign: 'left',
+          backgroundColor: theme.button.default.background,
+          color: theme.button.default.color,
+          border: `1px solid ${theme.border.primary}`,
+          borderRadius: '4px',
+          cursor: 'pointer',
+          fontFamily: 'monospace',
+          fontSize: '0.85rem',
+          wordBreak: 'break-all',
+        }}
+        title="Cliquer pour copier le chemin"
+      >
+        {path}
+      </button>
+      {children && (
+        <p style={{ fontSize: '0.8rem', color: theme.text.secondary, marginTop: '0.25rem', marginBottom: 0 }}>
+          {children}
+        </p>
+      )}
+    </div>
+  )
+}

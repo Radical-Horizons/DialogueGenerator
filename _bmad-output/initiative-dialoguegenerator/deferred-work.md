@@ -142,9 +142,6 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
   evidence: "`POST /context/gdd-content-fingerprint` ne lit que les listes de `context_selections` ; `gdd_search` en est retiré avant l'enregistrement dans le nœud (`withoutGddSearch`). Exclu de 15.6 ; inventorié dans `tests/api/test_scene_search_inventory.py`."
 
 - source_spec: `dette 2026-12-26, lot complexité`
-  summary: "Réglages › Modèles et budget › Fichiers de Prompts montre à l'auteur deux dossiers que plus rien ne lit : `config/scene_instructions/` et `config/author_profiles/` (avec leurs sections de `config/prompts_metadata.json`) ; `config/scene_instruction_templates.json` n'a pas de lecteur non plus. Les modifier ne change aucune génération."
-  evidence: "Les profils et templates viennent de `config/author_profile_templates.json` et `config/prebuilt_templates.json` ; le dernier lecteur des consignes de scène était `scripts/generate_dialogue_tree.py`, retiré. À faire ensemble : retirer les deux chemins de `PromptsTab.tsx` et de `GET /config/template-file-paths`, puis les fichiers."
+  summary: "Six consignes de scène (`config/scene_instructions/*.txt`) et trois modèles de `config/scene_instruction_templates.json` (première rencontre, révélation, confrontation) sont des textes de l'auteur que plus aucune génération ne lit, et qui n'existent nulle part ailleurs."
+  evidence: "Comparés mot pour mot à `config/prebuilt_templates.json` le 2026-12-26 : absents. À l'auteur de dire s'ils deviennent des templates ou s'ils partent. L'écran Réglages › Fichiers de Prompts ne les présente plus comme actifs ; les quatre profils de `config/author_profiles/`, copies exactes de `config/author_profile_templates.json`, sont retirés."
 
-- source_spec: `dette 2026-12-26, lot complexité`
-  summary: "L'interface sait encore redécouper une fiche dont tout le texte tient dans `sections._general` (`splitSectionsGeneral.ts`, `ContextDetail.tsx`, `gddSummary.ts`), format qu'aucune fiche ne porte plus. Le serveur ne le lit plus."
-  evidence: "0 fiche sur 3 870 dans `data/GDD_categories` ; la synchro écrit `sections.<slug>` (`markdown_body_to_sync_sections`). À retirer avec les tests de ces trois fichiers. Garder `sections._general.<slug>`, qui reste le nom d'une section dans le sélecteur de champs."
