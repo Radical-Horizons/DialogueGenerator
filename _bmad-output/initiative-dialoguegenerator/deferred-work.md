@@ -19,10 +19,6 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
   summary: Lignes de diagnostic qualitatives (« ton demandé : tenu », « mensonge possible », « répétition détectée ») — voir la proposition ci-dessus, dont elles sont la brique 2.
   evidence: Les lignes calculables sont livrées (longueur vs cible, réponses mécaniques, flags, fiches citées / envoyées inutilement). Les jugements demandent une évaluation par modèle — le service existe (`LLMQualityJudgeService`), il n'est simplement pas branché sur les variantes de génération. Coût N× à arbitrer, et vocabulaire à trancher : « variante » est aujourd'hui le libellé d'une **action** (relancer une option seule), pas de l'objet.
 
-- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-configurer-templates-anti-context-dropping-plan.md`
-  summary: Toast GraphEditor du warning post-detect non couvert par un test de montage GraphEditor.
-  evidence: Revue 6.5 — le store et generationSlice sont testés ; monter GraphEditor pour l’effet toast est hors budget T1.
-
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: En lot par job, le contexte noté sur les nœuds créés est recalculé à l'application du rapport, pas celui envoyé au lancement.
   evidence: `contextForParent` (`useBatchGenerateFromNodes.ts`) relit la fiche à l'application ; une fiche modifiée entre-temps fausse `gddContextSelectionsSnapshot` et l'indicateur « GDD périmé ». Le même recalcul existait avec la colonne globale.
@@ -144,8 +140,4 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-rlm-context-selector-selection/tickets/story-savoir-quand-refaire-la-recherche-plan.md`
   summary: "L'alerte « GDD modifié » d'une réplique déjà écrite ne regarde pas les fiches choisies par la recherche ni les fiches gardées : l'une d'elles modifiée après la génération ne déclenche rien."
   evidence: "`POST /context/gdd-content-fingerprint` ne lit que les listes de `context_selections` ; `gdd_search` en est retiré avant l'enregistrement dans le nœud (`withoutGddSearch`). Exclu de 15.6 ; inventorié dans `tests/api/test_scene_search_inventory.py`."
-
-- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-monitoring-et-analytics/tickets/story-voir-l-evolution-des-durees-des-echecs-et-des-couts-plan.md`
-  summary: "Ajouter à `CLAUDE.md`, après « Durées et issue des appels LLM », le fait technique de la 13.2 (jours locaux, `days` et `previous`, export). Ce fichier d'instructions n'a pas été modifié sans accord direct de l'auteur."
-  evidence: "Texte proposé : **Évolution et export de l'usage** (story 13.2, `components/usage/UsageEvolution.tsx`, `UsagePlot.tsx`, calculs purs `evolutionModel.ts`) : tout l'écran et l'export comptent en jours locaux (`timezone` IANA envoyé par `usageParams`, `usage_zone` côté serveur, 422 si inconnu, UTC par défaut) ; budget et fichiers d'usage restent en UTC. `/statistics` porte `days` (jours avec appel seulement, le front complète) et `previous` (même nombre de jours juste avant, mêmes filtres, `null` si impossible), d'une seule lecture. Toute lecture d'usage part de `get_period_calls` + `filter_calls`, sinon les totaux divergent. `GET /llm-usage/export` : même CSV pour tous les comptes, titres seuls (`UsageReplyResolver.titles`), jamais identifiant, extrait, prompt ni erreur ; cellules par `services/csv_cells.py`. Couleurs : famille `chart` de `tokenValues.ts`. E2E : `e2e/usage-evolution.spec.ts`."
 

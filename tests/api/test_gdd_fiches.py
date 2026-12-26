@@ -516,6 +516,34 @@ def test_search_cache_follows_file_changes(client: TestClient, search_root: Path
     assert [r["name"] for r in _search(client, "zorglub")["results"]] == ["Zorglub"]
 
 
+@pytest.mark.parametrize(
+    ("held", "url", "seen"),
+    [
+        # Index des noms.
+        ("Atelier_Test", f"personnages/{NPC_ID}", "Atelier Test"),
+        # Corpus de la recherche.
+        ("Forgeron_Test", "search?q=forgeron", NPC_ID),
+    ],
+)
+def test_an_index_built_without_a_held_file_is_not_kept(
+    client: TestClient, search_root: Path, monkeypatch: pytest.MonkeyPatch,
+    held: str, url: str, seen: str,
+) -> None:
+    """Fichier tenu un instant par un autre processus : la demande suivante le retrouve."""
+    read_text = Path.read_text
+
+    def read(path: Path, *args: Any, **kwargs: Any) -> str:
+        if path.name.startswith(held):
+            raise PermissionError(13, "Fichier tenu par un autre processus")
+        return read_text(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", read)
+        assert seen not in client.get(f"/api/v1/gdd-fiches/{url}").text
+
+    assert seen in client.get(f"/api/v1/gdd-fiches/{url}").text
+
+
 def test_guest_searches_fiches(client: TestClient, search_root: Path, as_guest: None) -> None:
     """L'invité cherche dans les fiches (lecture seule)."""
     assert _search(client, "cicat")["total"] == 4
@@ -531,7 +559,7 @@ def test_guest_searches_fiches(client: TestClient, search_root: Path, as_guest: 
 )
 def test_fold_search_text_drops_accents_and_keeps_length(text: str, folded: str) -> None:
     """Le surligneur du front réutilise les positions : la longueur ne bouge jamais."""
-    from services.text_folding import fold_search_text
+    from utils.text_folding import fold_search_text
 
     assert fold_search_text(text) == folded
     assert len(fold_search_text(text)) == len(text)
@@ -540,7 +568,7 @@ def test_fold_search_text_drops_accents_and_keeps_length(text: str, folded: str)
 def test_search_excerpt_cuts_at_a_word_with_ellipses() -> None:
     """L'extrait commence sur un mot entier et porte « … » à chaque coupe."""
     from services.gdd_fiches_service import search_excerpt
-    from services.text_folding import fold_search_text
+    from utils.text_folding import fold_search_text
 
     text = (
         "Un très long préambule qui ne sert à rien du tout avant le mot Zéphyrite, "
@@ -555,7 +583,7 @@ def test_search_excerpt_cuts_at_a_word_with_ellipses() -> None:
 
 def test_search_excerpt_keeps_short_text_whole() -> None:
     from services.gdd_fiches_service import search_excerpt
-    from services.text_folding import fold_search_text
+    from utils.text_folding import fold_search_text
 
     assert search_excerpt("Une lame d’Éther", fold_search_text("Une lame d’Éther"), "d'ether") == "Une lame d’Éther"
 

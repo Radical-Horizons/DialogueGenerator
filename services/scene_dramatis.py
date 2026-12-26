@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from constants import PlayableCharacters
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 
 PLAYABLE_CHARACTERS: Tuple[str, ...] = PlayableCharacters.NAMES
 NPC_FORBIDDEN_NAMES: Tuple[str, ...] = (PlayableCharacters.ETHEEREE,)
@@ -253,7 +253,7 @@ def enrich_context_selections_for_scene(
     Une scène qui porte une recherche (``gdd_search``) reçoit la région de son lieu dans toutes les
     générations, ouverture comprise.
     """
-    from api.schemas.dialogue import ContextSelection
+    from models.context_selection import ContextSelection
 
     if isinstance(context, ContextSelection):
         data = context.model_copy(deep=True)

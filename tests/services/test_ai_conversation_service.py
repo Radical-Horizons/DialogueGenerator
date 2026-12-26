@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, MagicMock
 from mistralai.models import ChatCompletionResponse
 import pytest
 
-from api.exceptions import AllLLMProvidersUnavailableError
+from core.llm.errors import AllLLMProvidersUnavailableError
 from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import DummyLLMClient, ILLMClient

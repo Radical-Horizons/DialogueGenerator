@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, List, Optional, Union
 
 from api.routers.graph_router_helpers import raise_if_over_budget, resolve_and_enrich_graph_context
-from api.schemas.dialogue import GenerateUnityDialogueRequest
+from services.opening_request import GenerateUnityDialogueRequest
 from api.schemas.graph import EstimateCostRequest
 from constants import Defaults, PlayableCharacters
 from core.context.context_builder import ContextBuilder

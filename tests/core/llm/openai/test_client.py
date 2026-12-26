@@ -8,18 +8,10 @@ from core.llm.openai.client import OpenAIClient
 from core.llm.llm_client import ILLMClient
 
 
-class TestClientModel(BaseModel):
+class ClientModel(BaseModel):
     """Modèle de test pour structured output."""
     title: str = Field(description="Titre")
     content: str = Field(description="Contenu")
-    
-    class Config:
-        """Configuration Pydantic."""
-        pass
-    
-    def __init__(self, **data):
-        """Initialise le modèle de test."""
-        super().__init__(**data)
 
 
 class TestOpenAIClient:
@@ -107,10 +99,10 @@ class TestOpenAIClient:
         with patch.object(client.client.responses, 'create', new_callable=AsyncMock) as mock_create:
             mock_create.return_value = mock_response
             
-            results = await client.generate_variants("Test prompt", k=1, response_model=TestClientModel)
+            results = await client.generate_variants("Test prompt", k=1, response_model=ClientModel)
             
             assert len(results) == 1
-            assert isinstance(results[0], TestClientModel)
+            assert isinstance(results[0], ClientModel)
             assert results[0].title == "Test"
             mock_create.assert_called_once()
 
@@ -235,7 +227,7 @@ class TestOpenAIClient:
             async for item in client.generate_variants_streaming(
                 "Test prompt", 
                 k=1, 
-                response_model=TestClientModel
+                response_model=ClientModel
             ):
                 if isinstance(item, StreamChunk):
                     chunks.append(item)
@@ -248,7 +240,7 @@ class TestOpenAIClient:
             
             # Vérifier le résultat final (Pydantic model)
             assert len(results) == 1
-            assert isinstance(results[0], TestClientModel)
+            assert isinstance(results[0], ClientModel)
             assert results[0].title == "Test"
             assert results[0].content == "Content"
     

@@ -4,7 +4,8 @@ import logging
 from typing import Annotated
 from fastapi import APIRouter, Depends, Request, status
 from api.routers.auth import get_current_user
-from api.schemas.dialogue import OptimizeContextRequest, OptimizeContextResponse
+from api.schemas.dialogue import OptimizeContextRequest
+from models.context_optimization import OptimizeContextResponse
 from services.context_selection_optimizer import optimize_context_selection
 from api.dependencies import get_context_builder, get_request_id
 from api.exceptions import InternalServerException

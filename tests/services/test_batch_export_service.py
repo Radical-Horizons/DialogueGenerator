@@ -258,7 +258,7 @@ class TestBatchExportMissingDocument:
 
         assert result.exported == ["doc_a.json"]
         assert [(item.id, item.errors) for item in result.failed] == [
-            ("missing_doc", ["Document missing_doc non trouvé"])
+            ("missing_doc", ["Scène missing_doc introuvable"])
         ]
 
 

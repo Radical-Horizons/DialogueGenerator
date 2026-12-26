@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from constants import PlayableCharacters
 from services.scene_dramatis import (
     enrich_context_selections_for_scene,

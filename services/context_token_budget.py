@@ -12,7 +12,8 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-from api.schemas.dialogue import ContextSelection, ContextTokenBreakdownRow
+from models.context_optimization import ContextTokenBreakdownRow
+from models.context_selection import ContextSelection
 from services.context_truncator import cap_context_text_to_budget
 from services.context_token_reconciler import reconcile_prompt_structure_token_counts
 from services.scene_search_context import build_scene_context

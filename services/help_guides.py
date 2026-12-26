@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from services.text_folding import strip_accents
+from utils.text_folding import strip_accents
 
 logger = logging.getLogger(__name__)
 

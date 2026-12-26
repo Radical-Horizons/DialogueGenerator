@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
 from services.context_token_budget import compute_context_selection_token_metrics

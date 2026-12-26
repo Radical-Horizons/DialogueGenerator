@@ -26,7 +26,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from core.context.context_builder import (
     _GDD_RELOAD_LOCK_READ_TIMEOUT_SECONDS,
     ContextBuilder,

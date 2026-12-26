@@ -17,7 +17,7 @@ from typing import Any, Callable, Iterable, Mapping
 
 from services.document_persistence_service import scene_sheet_path
 from services.gdd_notion_sync_dates import SYNC_DATES_FILE, SyncDates, read_sync_dates, synced_at
-from services.text_folding import fold_search_text
+from utils.text_folding import fold_search_text
 from services.unity_dialogue_search_fields import count_replies, extract_explicit_title
 
 logger = logging.getLogger(__name__)
@@ -244,12 +244,33 @@ def _read_json(path: Path) -> Any:
         return None
 
 
+class _OpenFailures:
+    """Ouvertures refusées depuis le démarrage.
+
+    Un index construit pendant que ce nombre a bougé est incomplet : il sert une fois, sans être
+    gardé, sinon une fiche tenue un instant par un autre processus y manquerait jusqu'à la
+    prochaine modification du GDD.
+    """
+
+    def __init__(self) -> None:
+        """Part de zéro."""
+        self.count = 0
+
+    def note(self, path: Path) -> None:
+        """Compte et journalise un fichier impossible à ouvrir."""
+        self.count += 1
+        logger.warning("Fichier impossible à ouvrir, ignoré : %s", path, exc_info=True)
+
+
+_OPEN_FAILURES = _OpenFailures()
+
+
 def _read_json_or_none(path: Path) -> Any:
     """Comme ``_read_json``, ``None`` aussi pour un fichier impossible à ouvrir."""
     try:
         return _read_json(path)
     except OSError:
-        logger.warning("Fichier impossible à ouvrir, ignoré : %s", path, exc_info=True)
+        _OPEN_FAILURES.note(path)
         return None
 
 
@@ -279,7 +300,7 @@ class _ParsedFiles:
         except FileNotFoundError:
             return None
         except OSError:
-            logger.warning("Fichier impossible à ouvrir, ignoré : %s", path, exc_info=True)
+            _OPEN_FAILURES.note(path)
             return None
         self._entries[path] = (stamp, value)
         return value
@@ -408,13 +429,12 @@ class _NameIndexCache:
         if not root.is_dir():
             return {}
         files = self._files(root)
-        fingerprint = tuple(
-            (str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files
-        )
+        fingerprint = _gdd_fingerprint(files)
         with self._lock:
             cached = self._entries.get(root)
             if cached and cached[0] == fingerprint:
                 return cached[1]
+        failures = _OPEN_FAILURES.count
         index: dict[str, str] = {}
         for path in files:
             payload = _read_json_or_none(path)
@@ -432,8 +452,9 @@ class _NameIndexCache:
                 name = str(record.get("Nom") or "").strip()
                 if page_id and name:
                     index.setdefault(page_id, name)
-        with self._lock:
-            self._entries[root] = (fingerprint, index)
+        if _OPEN_FAILURES.count == failures:
+            with self._lock:
+                self._entries[root] = (fingerprint, index)
         return index
 
 
@@ -515,9 +536,11 @@ class _SearchCorpusCache:
             cached = self._entries.get(root)
             if cached and cached[0] == fingerprint:
                 return cached[1]
+        failures = _OPEN_FAILURES.count
         corpus = build()
-        with self._lock:
-            self._entries[root] = (fingerprint, corpus)
+        if _OPEN_FAILURES.count == failures:
+            with self._lock:
+                self._entries[root] = (fingerprint, corpus)
         return corpus
 
 

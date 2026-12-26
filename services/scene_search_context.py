@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 from models.context_selection import GddSearch, SectionFilters, SelectedElement, SelectedElements
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import PromptMetadata, PromptSection, PromptStructure
 from services.context_token_reconciler import reconcile_prompt_structure_token_counts

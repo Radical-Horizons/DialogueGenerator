@@ -7,6 +7,7 @@ paths:
   - "frontend/src/store/{sceneGenerationSettingsStore,sceneProfileStore,templateStore}.ts"
   - "frontend/src/api/{templates,authorProfiles}.ts"
   - "api/schemas/{graph_generation_settings,template}.py"
+  - "models/{template,author_profile}.py"
   - "services/template_*.py"
   - "services/author_profile_service.py"
   - "api/routers/{templates,author_profiles}.py"

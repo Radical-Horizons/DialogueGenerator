@@ -19,7 +19,7 @@ qui partagent le même modèle de possession et de visibilité.
 | | Template | Profil d'auteur |
 |---|---|---|
 | Sur disque | `data/templates/custom/{uuid}.json` | `data/author_profiles/{uuid}.json` |
-| Schéma | `api/schemas/template.py` | `api/schemas/author_profile.py` |
+| Schéma | `models/template.py`, `api/schemas/template.py` | `models/author_profile.py`, `api/schemas/author_profile.py` |
 | Service | `services/template_service.py` | `services/author_profile_service.py` |
 
 Les deux répertoires `data/` sont **gitignorés** (avec un `.gitkeep`) : ce sont des données
