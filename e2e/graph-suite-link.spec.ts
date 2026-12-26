@@ -9,7 +9,6 @@ import { triggerGraphSave } from './trigger-graph-save'
 import {
   centerOf,
   dragPortTo,
-  entryPortOf,
   gotoSceneGraphAndWaitForDocument,
   nextPortOf,
   sceneCardOf,
@@ -103,7 +102,7 @@ test.describe('Graph — suite d’une réplique sans réponse', () => {
     await deleteFixture(request, uniqueE2EDocumentId(FIXTURE_PREFIX, testInfo))
   })
 
-  test('« SUITE → » de START lâché sur une autre carte : arête START → cible, nextNode relu par GET', async ({
+  test('« SUITE → » de START lâché sur le corps d’une autre carte : arête START → cible, nextNode relu par GET', async ({
     page,
     request,
   }, testInfo) => {
@@ -116,7 +115,8 @@ test.describe('Graph — suite d’une réplique sans réponse', () => {
 
     const target = sceneCardOf(page, 'node-fin')
     await expect(target).toBeVisible()
-    await dragPortTo(page, nextPortOf(start), await centerOf(entryPortOf(target)))
+    // Au milieu de la carte, loin de son port d'entrée (rayon d'accroche : 48 px).
+    await dragPortTo(page, nextPortOf(start), await centerOf(target))
 
     await expect
       .poll(() => storeEdges(page), { timeout: E2E_MS.graphField })

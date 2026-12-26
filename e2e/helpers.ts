@@ -204,8 +204,3 @@ export async function dragPortTo(page: Page, port: Locator, target: CardPoint): 
 export function nextPortOf(card: Locator): Locator {
   return card.getByTestId('text-card-next').locator('.react-flow__handle.source')
 }
-
-/** Port d'entrée d'une carte : on y lâche un lien de suite (pas de repli « lâché sur la carte »). */
-export function entryPortOf(card: Locator): Locator {
-  return card.locator('.react-flow__handle.target').first()
-}

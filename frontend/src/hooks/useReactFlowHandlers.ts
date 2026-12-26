@@ -2,7 +2,7 @@
  * Gestes de React Flow sur les cartes : sélection, glisser, connexions, suppression au clavier.
  */
 import { useRef, useCallback, useEffect, type RefObject } from 'react'
-import type { Connection, Edge, Node, NodeChange } from 'reactflow'
+import type { Connection, Edge, Node, NodeChange, OnConnectStartParams } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 import { getChoiceIndexFromSourceHandle, parseChoicePort } from '../utils/choiceHandleIndex'
 import { choiceHasNonemptyTest, type SlotChoice } from '../utils/graphChoiceLabels'
@@ -15,17 +15,18 @@ import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 
 type DragGroupMode = 'multi' | 'with-children' | null
 
-export interface PendingChoiceConnection {
+export interface PendingConnection {
   sourceNodeId: string
+  /** Port d'une réponse ou d'une issue ; vide pour « SUITE → », qui n'a pas d'id. */
   sourceHandleId: string
 }
 
 export interface UseReactFlowHandlersOptions {
   getFlowPosition: (event: MouseEvent | TouchEvent) => { x: number; y: number }
-  onChoiceDropOnPane: (position: { x: number; y: number }, pending: PendingChoiceConnection) => void
+  onChoiceDropOnPane: (position: { x: number; y: number }, pending: PendingConnection) => void
   /** Lien tiré du port d'une réponse testée entière vers une carte, il manque l'issue. */
   onOutcomeNeeded?: (pending: { sourceNodeId: string; choiceIndex: number }, targetNodeId: string) => void
-  /** Wrapper du graphe : pour rattacher un choix lâché sur le corps d'un nœud (hors rayon de la poignée). */
+  /** Wrapper du graphe : pour relier un port lâché sur le corps d'un nœud (hors rayon de la poignée). */
   flowContainerRef?: RefObject<HTMLElement>
 }
 
@@ -35,7 +36,7 @@ export interface UseReactFlowHandlersReturn {
   onNodeDoubleClick: (event: React.MouseEvent, node: Node) => void
   onPaneClick: () => void
   onConnect: (connection: Connection) => void
-  onConnectStart: (event: React.MouseEvent | React.TouchEvent, params: { nodeId: string | null; handleId: string | null }) => void
+  onConnectStart: (event: React.MouseEvent | React.TouchEvent, params: OnConnectStartParams) => void
   onConnectEnd: (event: MouseEvent | TouchEvent) => void
   isValidConnection: (connection: Connection) => boolean
   onNodeDragStart: (event: React.MouseEvent, node: Node) => void
@@ -72,7 +73,7 @@ export function useReactFlowHandlers(
   fitViewRequestedAfterDimensionsRef: React.MutableRefObject<boolean>,
   options?: UseReactFlowHandlersOptions
 ): UseReactFlowHandlersReturn {
-  const pendingChoiceConnectionRef = useRef<PendingChoiceConnection | null>(null)
+  const pendingConnectionRef = useRef<PendingConnection | null>(null)
   const dragStartPositionsRef = useRef<Record<string, { x: number; y: number }> | null>(null)
   const dragGroupModeRef = useRef<DragGroupMode>(null)
   /** Multi-sélection : nœud saisi et barres de test emportées sans être sélectionnées. */
@@ -233,7 +234,7 @@ export function useReactFlowHandlers(
   const onOutcomeNeeded = options?.onOutcomeNeeded
   const onConnect = useCallback(
     (connection: Connection) => {
-      pendingChoiceConnectionRef.current = null
+      pendingConnectionRef.current = null
       if (!connection.source || !connection.target) return
       const sourceHandle = connection.sourceHandle || ''
       // Les issues partent de la réponse, sa barre de test n'est pas à l'écran.
@@ -270,24 +271,20 @@ export function useReactFlowHandlers(
   )
 
   const onConnectStart = useCallback(
-    (_event: React.MouseEvent | React.TouchEvent, params: { nodeId: string | null; handleId: string | null }) => {
-      if (!params.nodeId || !isChoiceHandle(params.handleId)) {
-        pendingChoiceConnectionRef.current = null
-        return
-      }
-      pendingChoiceConnectionRef.current = {
-        sourceNodeId: params.nodeId,
-        sourceHandleId: params.handleId as string,
-      }
+    (_event: React.MouseEvent | React.TouchEvent, { nodeId, handleId, handleType }: OnConnectStartParams) => {
+      // Un fil tiré du port d'entrée ne part pas de la carte : il ne se complète pas.
+      const fromCard = handleType === 'source' && (!handleId || isChoiceHandle(handleId))
+      pendingConnectionRef.current =
+        nodeId && fromCard ? { sourceNodeId: nodeId, sourceHandleId: handleId ?? '' } : null
     },
     []
   )
 
   const onConnectEnd = useCallback(
     (event: MouseEvent | TouchEvent) => {
-      const pending = pendingChoiceConnectionRef.current
-      pendingChoiceConnectionRef.current = null
-      if (!pending || !options?.getFlowPosition || !options?.onChoiceDropOnPane) return
+      const pending = pendingConnectionRef.current
+      pendingConnectionRef.current = null
+      if (!pending || !options) return
 
       // Si onConnect n'a pas été appelé (curseur hors rayon de la poignée cible) mais que
       // l'utilisateur a lâché au-dessus d'un nœud, on complète la connexion comme onConnect.
@@ -306,6 +303,8 @@ export function useReactFlowHandlers(
         return
       }
 
+      // Dans le vide, seule une réponse ouvre un menu.
+      if (!pending.sourceHandleId) return
       const position = options.getFlowPosition(event)
       options.onChoiceDropOnPane(position, pending)
     },

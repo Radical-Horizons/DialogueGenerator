@@ -36,7 +36,7 @@ interface CapturedProps {
   onMove: (event: unknown, viewport: Viewport) => void
   onMoveEnd?: (event: unknown, viewport: Viewport) => void
   onConnect: (connection: Connection) => void
-  onConnectStart: (event: unknown, params: { nodeId: string; handleId: string }) => void
+  onConnectStart: (event: unknown, params: { nodeId: string; handleId: string; handleType: 'source' }) => void
   onConnectEnd: (event: unknown) => void
 }
 
@@ -248,7 +248,7 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
     const drop = (handleId: string) => {
       // jsdom ne sait pas dire ce qui est sous le pointeur : ici, le vide.
       window.document.elementFromPoint = () => null
-      act(() => captured.onConnectStart({}, { nodeId: 'START', handleId }))
+      act(() => captured.onConnectStart({}, { nodeId: 'START', handleId, handleType: 'source' }))
       act(() => captured.onConnectEnd(new MouseEvent('mouseup', { clientX: 5, clientY: 5 })))
     }
 
