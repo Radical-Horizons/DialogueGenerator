@@ -763,3 +763,13 @@ nouvelle entrée de `deferred-work.md`.
   evidence: Copie en surface puis `choiceId` ajouté en place ; `test_raw_validator_flags_missing_choice_id_and_target_node` échoue s'il passe après (ordre de la suite complète : il passe avant, donc vert).
   status: done (dette 2026-12-26) — le test travaille sur une copie profonde ; `test_unity_schema_save_contract.py` passe quel que soit l'ordre.
 
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-se-connecter-et-se-deconnecter-du-systeme-fr65-plan.md`
+  summary: Isoler les fixtures d'application et de container pour permettre une exécution pytest réellement parallèle.
+  evidence: `tests/conftest.py` partage `app.state.container` et les overrides globaux entre tests; cette dette de harness est préexistante et les suites actuelles s'exécutent séquentiellement.
+  status: done (dette 2026-12-26) — la suite se joue en parts parallèles, un processus chacune (`scripts/pytest-tier.cjs --parts`), donc sans état partagé entre elles.
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-papier-taille-mesure-focus-2-sessions-plan.md`
+  summary: "(non vérifié, medium si vrai) L'hydratation du compte (`appearanceStore`, `subscribeUserSettingsHydration`) remplace l'apparence sans regarder un changement local en attente : un A+ fait pendant la lecture des préférences serait affiché puis effacé par l'instantané serveur d'avant, alors que le PUT suivant écrit la nouvelle taille."
+  evidence: "lu dans le code, non reproduit ; un test « A+ pendant `synchronizeUserSettings` en vol » le trancherait, et le motif de `sceneGenerationSettingsStore` (changement local en attente prioritaire) le fermerait."
+  status: done (dette 2026-12-26) — reproduit, puis corrigé : un réglage envoyé pendant la lecture du compte n'est plus remplacé par ce qu'elle rend (`noteUserSettingSaved`) ; tests dans appearanceStore.test.ts et userSettingsSync.test.ts.
+
