@@ -388,6 +388,15 @@ describe('TemplateCatalog', () => {
       expect(screen.queryByText('Combat B')).not.toBeInTheDocument();
     });
 
+    it('statut seul sans résultat : le rappel des filtres le nomme', () => {
+      mockTemplateStore(mockTemplates.map((template) => ({ ...template, visibility: 'shared' as const })));
+      render(<TemplateCatalog />);
+
+      fireEvent.change(screen.getByTestId('template-filter-visibility'), { target: { value: 'private' } });
+
+      expect(screen.getByTestId('template-catalog-active-filters')).toHaveTextContent('Filtres : statut « Privés »');
+    });
+
     it('aucun match → liste vide dédiée, pas « Aucun template sauvegardé »', () => {
       render(<TemplateCatalog />);
 

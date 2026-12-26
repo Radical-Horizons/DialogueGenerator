@@ -1,9 +1,10 @@
 import { theme } from '../../../theme';
 import { useCatalogChrome } from './catalogChrome';
-import type { CatalogueFilters } from './useCatalogueFilters';
+import { VISIBILITY_LABELS, type CatalogueFilters } from './useCatalogueFilters';
 
-function describeFilters({ name, category, context }: CatalogueFilters): string {
+function describeFilters({ visibility, name, category, context }: CatalogueFilters): string {
   const parts = [
+    visibility !== 'tous' && `statut « ${VISIBILITY_LABELS[visibility]} »`,
     name.trim() && `nom « ${name.trim()} »`,
     category.trim() && `catégorie « ${category.trim()} »`,
     context.trim() && `contexte « ${context.trim()} »`,

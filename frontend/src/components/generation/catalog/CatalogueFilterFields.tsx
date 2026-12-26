@@ -3,13 +3,7 @@ import { TOUCH_TARGET_MIN_PX } from '../../../constants';
 import { theme } from '../../../theme';
 import { redesignRadius } from '../../../theme/redesignTokens';
 import { useCatalogChrome } from './catalogChrome';
-import type { CatalogueFilters } from './useCatalogueFilters';
-
-const VISIBILITY_OPTIONS: Array<{ value: CatalogueFilters['visibility']; label: string }> = [
-  { value: 'tous', label: 'Tous' },
-  { value: 'shared', label: 'Partagés' },
-  { value: 'private', label: 'Privés' },
-];
+import { VISIBILITY_LABELS, type CatalogueFilters } from './useCatalogueFilters';
 
 /** Statut, nom, catégorie et contexte ; en colonne au téléphone. */
 export function CatalogueFilterFields({
@@ -62,9 +56,9 @@ export function CatalogueFilterFields({
           aria-label="Filtrer par statut"
           style={fieldStyle}
         >
-          {VISIBILITY_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
+          {Object.entries(VISIBILITY_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
             </option>
           ))}
         </select>,

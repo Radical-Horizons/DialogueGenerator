@@ -10,6 +10,12 @@ import { templateCategoryKey } from '../../../utils/templateGroups';
 
 export type CatalogueFilters = Required<CatalogueFilter>;
 
+export const VISIBILITY_LABELS: Record<CatalogueFilters['visibility'], string> = {
+  tous: 'Tous',
+  shared: 'Partagés',
+  private: 'Privés',
+};
+
 /** Filtres du catalogue (combinés en ET) et liste qui en reste, groupée par catégorie. */
 export function useCatalogueFilters(templates: Template[]) {
   const [filters, setFilters] = useState<CatalogueFilters>({
