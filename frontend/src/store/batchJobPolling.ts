@@ -18,9 +18,13 @@ export function isTransientPollError(err: unknown): boolean {
   return status === undefined || status >= 500
 }
 
+/** Le serveur ne connaît plus ce lot : toute autre erreur laisse le lot à reprendre. */
+export function isLotForgotten(err: unknown): boolean {
+  return (err as { response?: { status?: number } })?.response?.status === 404
+}
+
 export function pollErrorMessage(err: unknown, fallback: string): string {
-  const status = (err as { response?: { status?: number } })?.response?.status
-  if (status === 404) {
+  if (isLotForgotten(err)) {
     return 'Lot introuvable : expiré ou supprimé côté serveur'
   }
   return getErrorMessage(err, fallback)
