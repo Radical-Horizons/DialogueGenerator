@@ -3,7 +3,8 @@
  * `InSituLineField` (locuteur, titre).
  *
  * - **Il s'ouvre** par `open` : clic dans la lecture (curseur au point cliqué), ENTRÉE, ESPACE ou F2
- *   sur elle, TAB de la chaîne de l'hôte (`openAtEnd`). L'hôte peut refuser (`canStartEditing`).
+ *   sur elle, TAB de la chaîne de l'hôte, demande d'édition (`openAtEnd`). `canStartEditing` peut
+ *   refuser, quel que soit le geste.
  * - **Il s'enregistre** à chaque frappe et à chaque collage, par `write`, sans brouillon : rien ne
  *   reste à enregistrer en sortant. Le champ n'est pas contrôlé, le curseur survit donc à la frappe ;
  *   seul un changement venu du store (undo, redo, fusion) y remplace le texte.
@@ -46,8 +47,6 @@ export interface InSituFieldOptions {
   canStartEditing?: () => boolean
   /** Arrêt de la chaîne de l'hôte, si ce n'est pas la lecture elle-même. */
   chainStopRef?: RefObject<HTMLElement>
-  /** Vrai : ni clic ni touche n'ouvre le champ depuis la lecture (réécriture en cours). */
-  readBlocked?: boolean
   /** Ce qu'un clic dans la lecture choisit dans le texte brut. */
   selectionAtClick: (event: MouseEvent<HTMLElement>) => FieldSelection
   /** Texte collé, tel que ce champ peut le garder. */
@@ -69,7 +68,6 @@ export function useInSituField<Read extends HTMLElement, Field extends HTMLInput
   onEditingChange,
   canStartEditing,
   chainStopRef,
-  readBlocked = false,
   selectionAtClick,
   cleanPaste,
   onOpen,
@@ -147,19 +145,18 @@ export function useInSituField<Read extends HTMLElement, Field extends HTMLInput
 
   const openByClick = (event: MouseEvent<HTMLElement>) => {
     // MAJ (multi-sélection) et CTRL (ouvrir dans le graphe) restent à l'hôte.
-    if (readOnly || readBlocked || event.shiftKey || event.ctrlKey || event.metaKey) return
+    if (readOnly || event.shiftKey || event.ctrlKey || event.metaKey) return
     open(selectionAtClick(event))
   }
 
-  /** ENTRÉE, ESPACE ou F2 sur la lecture ; vrai si le champ s'ouvre. Refusée, la touche va à l'hôte. */
-  const openByKey = (event: KeyboardEvent<HTMLElement>): boolean => {
-    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'F2') return false
+  /** ENTRÉE, ESPACE ou F2 sur la lecture. Refusée, la touche va à l'hôte. */
+  const openByKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'F2') return
     // ENTRÉE tenue en sortant du champ : sa répétition arrive ici, elle ne doit pas le rouvrir.
     const held = event.repeat && event.key !== 'F2'
-    if (!held && (readBlocked || !openAtEnd())) return false
+    if (!held && !openAtEnd()) return
     event.preventDefault()
     event.stopPropagation()
-    return !held
   }
 
   return {

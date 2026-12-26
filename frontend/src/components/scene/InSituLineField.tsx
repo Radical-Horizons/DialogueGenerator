@@ -257,7 +257,7 @@ export function InSituLineField({
         replayedClick.onClickReceived()
         field.openByClick(event)
       }}
-      onKeyDown={readOnly ? undefined : (event) => void field.openByKey(event)}
+      onKeyDown={readOnly ? undefined : field.openByKey}
       style={{
         ...boxStyle,
         ...style,

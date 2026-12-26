@@ -144,13 +144,13 @@ export function InSituTextField({
     targetKey,
     readOnly,
     onEditingChange,
-    canStartEditing,
+    canStartEditing: () => !busy && (canStartEditing?.() ?? true),
     chainStopRef: containerRef,
-    readBlocked: busy,
     selectionAtClick: (event) => projectedSelection(event.currentTarget, value),
     cleanPaste: toUnixLines,
     onOpen: (read) => {
       scrollRef.current = read?.scrollTop ?? 0
+      dismissDone()
     },
   })
   const { active, readRef, fieldRef } = field
@@ -253,16 +253,11 @@ export function InSituTextField({
           aria-label={readOnly ? undefined : `${label}, Entrée pour écrire`}
           aria-describedby={describedBy}
           onClick={(event) => {
+            // Même sans ouvrir (MAJ+clic qui sélectionne) : tant que le pied est là, ÉCHAP et CTRL+Z sont à lui.
             if (!readOnly) dismissDone()
             field.openByClick(event)
           }}
-          onKeyDown={
-            readOnly
-              ? undefined
-              : (event) => {
-                  if (field.openByKey(event)) dismissDone()
-                }
-          }
+          onKeyDown={readOnly ? undefined : field.openByKey}
           style={{
             ...boxStyle,
             cursor: readOnly ? 'default' : 'text',
