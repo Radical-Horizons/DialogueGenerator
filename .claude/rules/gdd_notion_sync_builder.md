@@ -16,6 +16,8 @@ paths:
 
 `GddNotionSyncService` (`gdd_notion_sync_service.py`) enchaîne les phases d'un run et tient le verrou ; chaque phase a son module (préfixe `gdd_notion` omis ci-après), qui reçoit ce dont il a besoin : périmètre `_sync_scope`, préparation et checkpoint `_sync_run_state`, une source `_sync_source`, promotion du staging `_sync_promotion`, lecture Notion `_sync_reader`, une fiche seule `gdd_notion_entity_sync.py`. Dossiers, empreintes et rechargement du contexte : `GddSyncWorkspace` (`_sync_workspace`) ; pause et annulation : `service.progress` (`_sync_progress`). Un test remplace un nom **dans le module qui l'utilise** (`gdd_notion_sync_source.write_gdd_shard_atomic`), jamais dans le service.
 
+À l'écran, `GddNotionSyncSection` ne fait que relier les hooks `hooks/useGddNotionSync*` aux encarts `components/generation/GddNotionSync*.tsx`, un fichier par encart.
+
 ## Sync complète + historique
 
 - **Sync complète** (`POST .../sync?full=true`) : archive automatique de l’état courant, écriture sous `.staging/<run>/`, promotion miroir vers le live (cibles des sources) si aucune erreur bloquante ; `archive_retention_count` limite le nombre de dossiers sous `.archive/`. Le paramètre query `mirror_rebuild` est déprécié (sans effet). La clé JSON `mirror_rebuild_on_full_sync` est tolérée mais n’influence plus le comportement.

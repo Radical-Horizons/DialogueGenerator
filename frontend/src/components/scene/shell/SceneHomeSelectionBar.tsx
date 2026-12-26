@@ -6,6 +6,7 @@
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { DialogueCollection } from '../../../api/collections'
+import { layer } from '../../../theme/layers'
 import { lastInteractionWasKeyboard } from '../../../utils/inputModality'
 import {
   redesignControl,
@@ -335,7 +336,7 @@ export function SceneHomeExportsMenu({
             position: 'absolute',
             top: 'calc(100% + 5px)',
             right: 0,
-            zIndex: 20,
+            zIndex: layer.inlinePopover,
             minWidth: 220,
             boxSizing: 'border-box',
             display: 'flex',

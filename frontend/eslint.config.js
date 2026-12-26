@@ -4,6 +4,69 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
+const WHOLE_GRAPH_STORE = {
+  selector: 'CallExpression[callee.name="useGraphStore"][arguments.length=0]',
+  message:
+    'Abonne à tout le store : le composant se redessine à chaque frappe. Prendre des champs par sélecteur (`useShallow` à plusieurs) ; dans un geste, lire `useGraphStore.getState()`.',
+}
+
+const HOVER_CLASSES =
+  '`dg-menu-item`, `dg-list-row`, `dg-tinted-row`, `dg-label-btn`, `dg-segment`, `dg-btn-primary`, `dg-btn-danger`, ou le `<button>` nu'
+
+const HOVER_IN_JS = [
+  // Le style de l'élément de l'événement, quelle que soit l'écriture : affectation, `setProperty`, `Object.assign`.
+  'MemberExpression[property.name="style"] MemberExpression[property.name=/^(currentTarget|target)$/]',
+  'JSXAttribute[name.name=/^on(Mouse(Enter|Leave|Over|Out)|Pointer(Enter|Leave)|Focus|Blur)$/] :matches(AssignmentExpression > MemberExpression.left, CallExpression > MemberExpression.callee[property.name=/^(set|remove)Property$/]) > MemberExpression.object[property.name="style"]',
+].map((selector) => ({
+  selector,
+  message: `Survol ou focus écrit en JavaScript : la valeur reste collée après un rendu. Poser une classe de \`src/interactions.css\` (${HOVER_CLASSES}).`,
+}))
+
+const NO_FOCUS_RING = {
+  selector: 'Property[key.name="outline"] :matches(Literal[value="none"], Literal[value=0])',
+  message:
+    "Retire l'anneau de focus du clavier. Un panneau en `tabIndex={-1}` prend `dg-focus-panel`, un champ dont la boîte dit le focus `dg-bare-field`, une recherche `dg-search-field` (`src/interactions.css`).",
+}
+
+const RAW_LAYER = {
+  // Descendants, pas enfants directs : la valeur se cache aussi dans une condition, un repli ou un défaut de prop.
+  selector:
+    ':matches(Property[key.name="zIndex"], JSXAttribute[name.name="zIndex"], VariableDeclarator[id.name=/zIndex|_Z(_|$)/i], AssignmentExpression[left.property.name="zIndex"]) Literal[value>=10]',
+  message:
+    'Couche écrite en nombre : prendre `layer.<nom>` (`src/theme/layers.ts`), la seule échelle. Un ordre local à un bloc reste sous 10.',
+}
+
+const MAX_COMPONENT_LINES = 300
+
+const componentSize = (max) => ({
+  // Lignes de code : ni commentaire ni ligne vide, pour ne jamais faire supprimer une explication.
+  'max-lines-per-function': ['error', { max, skipComments: true, skipBlankLines: true }],
+})
+
+/** Composants encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part. */
+const OVERSIZED_COMPONENTS = {
+  'src/components/scene/shell/SceneHome.tsx': 510,
+  'src/components/context/ContextOptimizeModal.tsx': 421,
+  'src/components/scene/script/ScriptView.tsx': 400,
+  'src/components/generation/TemplateCatalog.tsx': 396,
+  'src/components/fiches/FicheArticle.tsx': 396,
+  'src/components/generation/TemplateCreatorModal.tsx': 395,
+  'src/components/graph/GraphEditor.tsx': 393,
+  'src/components/scene/shell/SceneHealthPopover.tsx': 359,
+  'src/components/scene/shell/SceneShell.tsx': 357,
+  'src/components/generation/VocabularyGuidesTab.tsx': 331,
+  'src/components/admin/UserManagementPanel.tsx': 330,
+  'src/components/scene/InSituLineField.tsx': 327,
+  'src/components/generation/DialogueFlagsPanel.tsx': 323,
+  'src/components/scene/SceneBriefField.tsx': 315,
+  'src/components/scene/InSituTextField.tsx': 314,
+  'src/components/graph/useGraphToolbarMenuItems.tsx': 313,
+  'src/components/scene/play/PlayRail.tsx': 308,
+}
+
+const APP_SOURCES = ['src/**/*.{ts,tsx}']
+const TEST_SOURCES = ['**/*.test.{ts,tsx}', 'src/__tests__/**']
+
 export default tseslint.config(
   // Écrit par `npm run api:contract`, vérifié par `tsc`.
   { ignores: ['dist', 'node_modules', 'src/api/generated'] },
@@ -28,19 +91,14 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}', 'src/__tests__/**'],
+    files: APP_SOURCES,
+    ignores: TEST_SOURCES,
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'CallExpression[callee.name="useGraphStore"][arguments.length=0]',
-          message:
-            'Abonne à tout le store : le composant se redessine à chaque frappe. Prendre des champs par sélecteur (`useShallow` à plusieurs) ; dans un geste, lire `useGraphStore.getState()`.',
-        },
-      ],
+      'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING, RAW_LAYER],
     },
   },
+  { files: ['src/**/*.tsx'], ignores: TEST_SOURCES, rules: componentSize(MAX_COMPONENT_LINES) },
+  ...Object.entries(OVERSIZED_COMPONENTS).map(([file, max]) => ({ files: [file], rules: componentSize(max) })),
   {
     // Une seule direction : les composants lisent les stores, les hooks et les utilitaires.
     files: ['src/{store,hooks,utils,api,types,theme}/**/*.{ts,tsx}'],

@@ -9,6 +9,7 @@ import type {
 } from '../../api/batchValidation'
 import type { BatchValidationProgress } from '../../hooks/useBatchDialogueValidation'
 import { redesignBackdrop } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 
 export interface BatchValidationModalProps {
@@ -121,7 +122,7 @@ export function BatchValidationModal({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 1900,
+          zIndex: layer.batchDialog,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

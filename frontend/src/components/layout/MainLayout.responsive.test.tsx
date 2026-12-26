@@ -6,16 +6,8 @@ vi.mock('./Header', () => ({
   Header: () => <div data-testid="header" />,
 }))
 
-vi.mock('../shared/CommandPalette', () => ({
-  CommandPalette: () => null,
-}))
-
-vi.mock('../../hooks/useCommandPalette', () => ({
-  useCommandPalette: () => ({
-    isOpen: false,
-    close: vi.fn(),
-    open: vi.fn(),
-  }),
+vi.mock('./PagePalette', () => ({
+  PagePalette: () => null,
 }))
 
 describe('MainLayout responsive shell', () => {
