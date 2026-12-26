@@ -1,7 +1,7 @@
 /**
- * E2E : changer la suite d'une réplique sans réponse. On tire « SUITE → » de START jusqu'au port
- * d'entrée d'une autre carte : l'arête START → cible est dans le store et `nextNode` est relu après
- * l'enregistrement. « Relier à… » : `scene-links.spec.ts`.
+ * E2E : changer la suite d'une réplique sans réponse. On tire « SUITE → » de START et on lâche
+ * n'importe où sur une autre carte : l'arête START → cible est dans le store et `nextNode` est relu
+ * après l'enregistrement. « Relier à… » : `scene-links.spec.ts`.
  */
 import { test, expect, type APIRequestContext, type Page, type Response } from '@playwright/test'
 

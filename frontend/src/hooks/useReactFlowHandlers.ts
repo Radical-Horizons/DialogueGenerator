@@ -83,8 +83,8 @@ export function useReactFlowHandlers(
   /**
    * Vrai seulement entre `onNodeDragStart` et `onNodeDragStop` : pendant le glisser, les positions
    * restent hors du store du graphe (`graphViewStore.dragPositions`, écart à ADR-007 confirmé en
-   * 20.7), qui les reçoit en une fois au lâcher. Tout autre déplacement (rectangle de sélection,
-   * flèches) écrit le store aussitôt.
+   * 20.7), qui les reçoit en une fois au lâcher. Tout autre déplacement (rectangle de sélection)
+   * écrit le store aussitôt.
    */
   const overlayDragRef = useRef(false)
 
