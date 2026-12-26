@@ -6,14 +6,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
-import {
-  CONNECTION_LOST_MESSAGE,
-  WRITE_SLOT_RECONNECT_GRACE_MS,
-  useWriteSlotStore,
-  writeSlotKey,
-  generatedKey,
-  type WriteSlotTarget,
-} from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { WRITE_SLOT_RECONNECT_GRACE_MS } from './writeSlot/jobStream'
+import { CONNECTION_LOST_MESSAGE } from './writeSlot/jobs'
+import { writeSlotKey, generatedKey, type WriteSlotTarget } from './writeSlot/model'
 import { useGraphViewStore } from './graphViewStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'

@@ -7,15 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useDetachWarningStore } from './detachWarningStore'
 import { useGraphStore } from './graphStore'
+import { useWriteSlotStore } from './writeSlotStore'
 import {
   generatedKey,
-  TARGET_CHANGED_MESSAGE,
-  MAX_REPLY_OPTIONS,
   openingSlotKey,
-  useWriteSlotStore,
+  TARGET_CHANGED_MESSAGE,
   variantKey,
+  writeSlotKey,
   type WriteSlotTarget,
-} from './writeSlotStore'
+} from './writeSlot/model'
+import { MAX_REPLY_OPTIONS } from '../utils/editJournalModel'
 import { cancelGenerateNodeJob, createGenerateNodeJob, createOpeningJob } from '../api/graphGenerationJobs'
 import { postOptionKept } from '../api/llmUsage'
 import { getBudget } from '../api/costs'
@@ -24,7 +25,6 @@ import { useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { useLLMStore } from './llmStore'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
-import { writeSlotKey } from './writeSlotStore'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),

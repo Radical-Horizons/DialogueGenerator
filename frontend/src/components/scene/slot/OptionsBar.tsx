@@ -12,13 +12,8 @@
  * aussi sous un pointeur grossier, à toute largeur.
  */
 import { useMemo, type CSSProperties } from 'react'
-import {
-  ACTIVE_STATUSES,
-  generatedCostLabel,
-  useWriteSlotStore,
-  variantKey,
-  type ReplyOptions,
-} from '../../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import { ACTIVE_STATUSES, generatedCostLabel, variantKey, type ReplyOptions } from '../../../store/writeSlot/model'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
 import {

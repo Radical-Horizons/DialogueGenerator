@@ -16,7 +16,8 @@ import {
   restoreLineVersion,
   useEditJournalStore,
 } from './editJournalStore'
-import { generatedKey, useWriteSlotStore } from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { generatedKey } from './writeSlot/model'
 import { getEditJournal, putEditJournal, putEditJournalKeepalive } from '../api/editJournal'
 import { commitNodeText } from './utils/nodeTextField'
 import type { EditJournal } from '../types/editJournal'

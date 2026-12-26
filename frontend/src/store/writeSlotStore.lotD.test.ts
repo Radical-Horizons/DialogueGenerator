@@ -7,14 +7,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
-import {
-  firstOpenTarget,
-  freeOutcomesOf,
-  isGroupTarget,
-  useWriteSlotStore,
-  writeSlotKey,
-  type WriteSlotTarget,
-} from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { writeSlotKey, type WriteSlotTarget } from './writeSlot/model'
+import { firstOpenTarget, freeOutcomesOf, isGroupTarget } from './writeSlot/targets'
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { getBudget } from '../api/costs'

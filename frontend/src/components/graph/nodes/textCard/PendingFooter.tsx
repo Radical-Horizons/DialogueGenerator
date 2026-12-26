@@ -1,11 +1,7 @@
 import { useState, type CSSProperties, type MouseEvent } from 'react'
-import {
-  generatedCostLabel,
-  sourceOfNode,
-  useGeneratedProvenance,
-  useReplyOptions,
-  useWriteSlotStore,
-} from '../../../../store/writeSlotStore'
+import { useGeneratedProvenance, useReplyOptions, useWriteSlotStore } from '../../../../store/writeSlotStore'
+import { generatedCostLabel } from '../../../../store/writeSlot/model'
+import { sourceOfNode } from '../../../../store/writeSlot/targets'
 import { useGraphStore } from '../../../../store/graphStore'
 import { redesignHairline } from '../../../../theme/redesignTokens'
 import { useTouchDensity } from '../../../scene/choiceRowGestures'

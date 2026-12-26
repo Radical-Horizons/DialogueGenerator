@@ -24,7 +24,7 @@ import { CollectionFormDialog } from '../components/unityDialogues/CollectionDia
 import { ExportPreviewModal } from '../components/unityDialogues/ExportPreviewModal'
 import { DialogueCostBreakdown } from '../components/usage/DialogueCostBreakdown'
 import { useGraphStore } from '../store/graphStore'
-import type { ReplyOptions } from '../store/writeSlotStore'
+import type { ReplyOptions } from '../store/writeSlot/model'
 import type { Template } from '../types/template'
 
 vi.mock('../api/templates', async (importOriginal) => ({

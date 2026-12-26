@@ -10,14 +10,9 @@
 import type { KeyboardEvent } from 'react'
 import { useGraphStore } from '../../../store/graphStore'
 import { openDialogueId } from '../../../store/utils/dialogueOrigin'
-import {
-  isGroupTarget,
-  slotChildPosition,
-  toWriteTarget,
-  useWriteSlotStore,
-  writeSlotKey,
-  type WriteSlotTarget,
-} from '../../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import { writeSlotKey, type WriteSlotTarget } from '../../../store/writeSlot/model'
+import { isGroupTarget, slotChildPosition, toWriteTarget } from '../../../store/writeSlot/targets'
 import { redesignText } from '../../../theme/redesignTokens'
 import { enterTextCard } from '../../graph/enterTextCard'
 import { writeContinuation } from '../../../store/writeSlot/documentWrites'

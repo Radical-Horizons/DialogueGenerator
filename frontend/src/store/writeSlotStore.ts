@@ -35,46 +35,6 @@ import { createReplyOptions } from './writeSlot/replyOptions'
 import { createSlotRuntime, type LotSlotGuard } from './writeSlot/runtime'
 import { emptySlots, omitKey, type WriteSlotState } from './writeSlot/state'
 
-export {
-  ACTIVE_STATUSES,
-  generatedCostLabel,
-  generatedKey,
-  intentionForNode,
-  OPENING_DEFAULT_INSTRUCTION,
-  openingSlotKey,
-  SLOT_BUSY_MESSAGE,
-  TARGET_CHANGED_MESSAGE,
-  variantKey,
-  writeSlotKey,
-} from './writeSlot/model'
-export type {
-  GeneratedProvenance,
-  LotArrival,
-  LotArrivalOutcome,
-  RedoOptions,
-  ReplyContent,
-  ReplyOption,
-  ReplyOptions,
-  ReplySource,
-  SlotIdentity,
-  WriteSlotGeneration,
-  WriteSlotTarget,
-} from './writeSlot/model'
-export {
-  firstOpenTarget,
-  freeOutcomesOf,
-  isGroupTarget,
-  resolveTargetIndex,
-  slotChildPosition,
-  sourceOfNode,
-  toWriteTarget,
-} from './writeSlot/targets'
-export { buildOpeningRequest } from './writeSlot/openingRequest'
-
-export { MAX_REPLY_OPTIONS } from '../utils/editJournalModel'
-export { WRITE_SLOT_RECONNECT_GRACE_MS } from './writeSlot/jobStream'
-export { CONNECTION_LOST_MESSAGE } from './writeSlot/jobs'
-
 const runtime = createSlotRuntime()
 
 export const useWriteSlotStore = create<WriteSlotState>((set, _get, store) => {

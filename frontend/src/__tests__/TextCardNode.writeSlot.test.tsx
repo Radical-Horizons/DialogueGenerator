@@ -14,7 +14,9 @@ import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
-import { generatedKey, slotChildPosition, useWriteSlotStore, writeSlotKey } from '../store/writeSlotStore'
+import { useWriteSlotStore } from '../store/writeSlotStore'
+import { generatedKey, writeSlotKey } from '../store/writeSlot/model'
+import { slotChildPosition } from '../store/writeSlot/targets'
 import { EMPTY_GENERATION_DRAFT } from '../api/graphGenerationJobs'
 
 vi.mock('../api/costs', () => ({
