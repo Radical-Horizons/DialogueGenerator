@@ -78,8 +78,8 @@ class ChatToolsClient(ILLMClient):
         self.client = sdk_client
         self.model_name = settings.get("default_model", self.default_model)
         self.temperature = settings.get("temperature", 0.7)
-        self.max_tokens = settings.get("max_tokens", 32000)
-        self.system_prompt_template = settings.get("system_prompt_template", DEFAULT_SYSTEM_PROMPT)
+        self.max_tokens: int = settings.get("max_tokens", 32000)
+        self.system_prompt_template: str = settings.get("system_prompt_template", DEFAULT_SYSTEM_PROMPT)
         self.usage_service = usage_service
         self.request_id = request_id or "unknown"
         self.endpoint = endpoint or "unknown"

@@ -1,6 +1,7 @@
 """Tests unitaires pour OpenAIParameterBuilder."""
 
 import pytest
+from openai import NOT_GIVEN
 from pydantic import BaseModel, Field
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
 
@@ -34,11 +35,20 @@ class TestOpenAIParameterBuilder:
         assert "title" in tool_def["parameters"]["properties"]
         assert "content" in tool_def["parameters"]["properties"]
 
-    def test_build_tool_definition_without_model(self):
-        """Test construction tool_definition sans response_model."""
-        tool_def = OpenAIParameterBuilder.build_tool_definition(None)
-        
-        assert tool_def is None
+    def test_request_without_model_sends_no_tool(self):
+        """Une génération en texte libre n'impose aucun outil."""
+        params = OpenAIParameterBuilder.build_responses_params(
+            model_name="gpt-6.1-terra",
+            messages=[{"role": "user", "content": "Bonjour"}],
+            response_model=None,
+            max_tokens=100,
+            temperature=0.7,
+            reasoning_effort=None,
+            reasoning_summary=None,
+        )
+
+        assert params["tools"] is NOT_GIVEN
+        assert "tool_choice" not in params
 
     def test_build_tool_choice(self):
         """Test construction tool_choice."""

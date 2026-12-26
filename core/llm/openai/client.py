@@ -98,11 +98,11 @@ class OpenAIClient(ILLMClient):
         self.temperature = self.llm_config.get("temperature", 0.7)
         # Recommandation OpenAI: 25000 tokens minimum pour reasoning summary
         # Utiliser 32000 par défaut pour avoir une marge de sécurité
-        self.max_tokens = self.llm_config.get("max_tokens", 32000)
+        self.max_tokens: int = self.llm_config.get("max_tokens", 32000)
         self.reasoning_effort = self.llm_config.get("reasoning_effort", None)
         self.reasoning_summary = self.llm_config.get("reasoning_summary", None)
         
-        self.system_prompt_template = self.llm_config.get(
+        self.system_prompt_template: str = self.llm_config.get(
             "system_prompt_template",
             "Tu es un assistant expert en écriture de dialogues pour jeux de rôle (RPG)."
         )

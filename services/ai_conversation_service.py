@@ -508,7 +508,8 @@ class DialogueNodeSubjectResolver:
         ) as exc:
             logger.debug("Nœud %s de %s non joint à la graine : %s", node_id, dialogue_id, exc)
             return None
-        for node in persisted.document.get("nodes") or []:
+        nodes = persisted.document.get("nodes")
+        for node in nodes if isinstance(nodes, list) else []:
             if isinstance(node, dict) and str(node.get("id")) == node_id:
                 return node
         logger.debug("Nœud %s absent du dialogue %s : non joint à la graine", node_id, dialogue_id)

@@ -88,14 +88,14 @@ class ElementLinker:
         if not locations:
             return []
         legacy_regions = [
-            loc.get("Nom")
+            loc["Nom"]
             for loc in locations
             if isinstance(loc, dict) and loc.get("Nom") and loc.get("Catégorie") == "Région"
         ]
         if legacy_regions:
             return sorted(set(legacy_regions), key=lambda n: str(n).casefold())
         names = [
-            loc.get("Nom")
+            loc["Nom"]
             for loc in locations
             if isinstance(loc, dict) and loc.get("Nom")
         ]
@@ -176,7 +176,7 @@ class ElementLinker:
         Returns:
             Ensemble des noms trouvés dans le champ texte.
         """
-        linked_found = set()
+        linked_found: Set[str] = set()
         if not text_field or not isinstance(text_field, str):
             return linked_found
         potential_names = [name.strip() for name in text_field.split(',') if name.strip()]

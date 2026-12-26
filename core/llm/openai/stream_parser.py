@@ -1,7 +1,7 @@
 """Parser pour les événements streaming de l'API OpenAI Responses."""
 
 import logging
-from typing import Dict, Any, Optional, Callable, Coroutine, AsyncIterator
+from typing import Any, AsyncGenerator, AsyncIterator, Callable, Coroutine, Dict, Optional
 from enum import Enum
 
 logger = logging.getLogger(__name__)
@@ -80,7 +80,7 @@ class OpenAIStreamParser:
     async def parse_stream(
         self,
         stream: AsyncIterator[Any]
-    ) -> AsyncIterator[StreamChunk]:
+    ) -> AsyncGenerator[StreamChunk, None]:
         """Parse un stream d'événements Responses API.
         
         Args:

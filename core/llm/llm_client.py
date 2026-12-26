@@ -279,7 +279,7 @@ class DummyLLMClient(ILLMClient):
     ) -> List[Answer]:
         """Rend ``k`` variantes factices, après le délai réglé pour chacune."""
         logger.info(f"DummyLLMClient (délai={self.delay_seconds}s): Début de la génération de {k} variante(s). response_model: {response_model.__name__ if response_model else 'None'}")
-        variants = []
+        variants: List[Answer] = []
         for i in range(k):
             if self.delay_seconds > 0:
                 await asyncio.sleep(self.delay_seconds)

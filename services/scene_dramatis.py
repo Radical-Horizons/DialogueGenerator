@@ -371,7 +371,7 @@ def place_scene_selections(context_selections: Dict[str, Any], context_builder: 
         Les sélections, inchangées si le lieu n'a rien à ranger.
     """
     place = split_scene_place(context_selections.get("scene_location"), context_builder)
-    if place is context_selections.get("scene_location"):
+    if place is None or place is context_selections.get("scene_location"):
         return context_selections
     return _with_region_excerpt({**context_selections, "scene_location": place}, place["lieu"])
 

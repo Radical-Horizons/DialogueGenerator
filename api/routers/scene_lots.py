@@ -786,9 +786,9 @@ async def start_scene_lot(
         )
     )
     job_manager.register_task(job_id, task)
-    job = job_manager.get_job(job_id)
-    assert job is not None
-    return _job_response(job, busy=job_manager.has_live_task(job_id))
+    started = job_manager.get_job(job_id)
+    assert started is not None
+    return _job_response(started, busy=job_manager.has_live_task(job_id))
 
 
 @router.get("", response_model=SceneLotListResponse)
