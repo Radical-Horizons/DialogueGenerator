@@ -26,12 +26,12 @@ main (`.\scripts\activate-venv.ps1`, ou `source .venv/bin/activate`).
 
 ### `.env`
 
-Tout est commenté dans `.env.example`. En développement, deux lignes suffisent :
+`.env.example` explique chaque variable. En développement, deux lignes à décommenter suffisent :
 
 | Variable | Effet |
 |---|---|
 | `ADMIN_PASSWORD` | crée le compte `admin` au premier démarrage ; sans elle, seule la session invité (lecture seule) est possible |
-| `OPENAI_API_KEY` | vraies générations ; sans elle, un modèle factice répond |
+| `OPENAI_API_KEY` | vraies générations ; tant qu'elle reste commentée, un modèle factice répond |
 
 - Une variable déjà définie dans l'environnement l'emporte sur `.env`, sans avertir.
 - Un worktree sans `.env` lit celui du dépôt parent, donc sa vraie clé. Pour ne rien facturer,

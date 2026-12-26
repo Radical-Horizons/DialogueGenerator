@@ -21,8 +21,8 @@ cp .env.example .env     # mettre ADMIN_PASSWORD pour avoir un compte admin
 npm run dev              # http://localhost:3000
 ```
 
-Sans clé `OPENAI_API_KEY`, un modèle factice répond : tout se teste sans rien payer. Linux, macOS,
-options et pannes : [guide de développement](docs/guides/DEVELOPMENT.md).
+Tant que `OPENAI_API_KEY` reste commentée dans `.env`, un modèle factice répond : tout se teste sans
+rien payer. Linux, macOS, options et pannes : [guide de développement](docs/guides/DEVELOPMENT.md).
 
 ## Où est quoi
 

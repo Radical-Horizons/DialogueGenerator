@@ -1,6 +1,10 @@
 """Tests unitaires pour LLMClientFactory."""
+import json
 import os
+from pathlib import Path
+
 import pytest
+from dotenv import dotenv_values
 from unittest.mock import patch, MagicMock
 from factories.llm_factory import (
     LLMClientFactory,
@@ -8,6 +12,22 @@ from factories.llm_factory import (
     create_llm_client_with_configured_fallback,
 )
 from core.llm.llm_client import DummyLLMClient
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_env_example_copie_tel_quel_ne_donne_aucune_cle() -> None:
+    """`cp .env.example .env` mène au modèle factice : un texte d'exemple passerait pour une clé."""
+    config = json.loads((ROOT / "config" / "llm_config.json").read_text(encoding="utf-8"))
+    exemple = {k: v for k, v in dotenv_values(ROOT / ".env.example").items() if v is not None}
+
+    with patch.dict(os.environ, exemple):
+        client = LLMClientFactory.create_client(
+            config["default_model"], config, config["available_models"]
+        )
+
+    assert isinstance(client, DummyLLMClient)
+    assert not [nom for cle, nom in config.items() if cle.endswith("api_key_env_var") and exemple.get(nom)]
 
 
 class TestLLMClientFactory:
