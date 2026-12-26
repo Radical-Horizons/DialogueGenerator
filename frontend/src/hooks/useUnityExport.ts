@@ -119,7 +119,7 @@ export function useUnityExport(
       if (state.documentId) {
         const { jsonContent, filename } = await exportPersistedUnityDocument(
           state.documentId,
-          state.dialogueMetadata.filename,
+          state.dialogueMetadata.filename ?? undefined,
         )
         registerSuccessfulExport(jsonContent, filename)
         if (isGuest) {

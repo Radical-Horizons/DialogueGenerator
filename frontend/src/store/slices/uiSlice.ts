@@ -127,7 +127,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
           label: e.label,
           data: e.data,
         })),
-        context_selections: scene.contextSelections as unknown as Record<string, unknown>,
+        context_selections: scene.contextSelections,
         scene_instruction: scene.brief,
         gdd_lore_facts: [],
       })

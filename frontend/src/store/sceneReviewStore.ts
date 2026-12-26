@@ -130,7 +130,7 @@ async function buildRequest(dialogueId: string, store = false): Promise<SceneRev
     ...currentGraphGenerationSettings(generation.maxContextTokens, model),
     dialogue_id: dialogueId,
     dialogue_nodes: reviewNodes(),
-    context_selections: generation.contextSelections as unknown as Record<string, unknown>,
+    context_selections: generation.contextSelections,
     npc_speaker_id: generation.npcSpeakerId,
     player_character_id: generation.playerCharacterId,
     narrative_tags: generation.narrativeTags,

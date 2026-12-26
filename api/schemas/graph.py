@@ -4,7 +4,7 @@ from typing import List, Dict, Any, Optional, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from api.schemas.dialogue import ContextSelection
-from api.schemas.graph_generation_settings import GraphGenerationSettings
+from api.schemas.graph_generation_settings import GraphGenerationSettings, GraphReasoningEffort
 from constants import Defaults, ModelNames
 from services.scene_dramatis import context_has_location
 
@@ -164,7 +164,7 @@ class PromptPreviewResponse(BaseModel):
     model_id: str
     max_context_tokens: int = Field(..., description="Plafond du bloc contexte appliqué")
     context_budget_auto: bool = Field(..., description="Budget AUTO (plafond serveur)")
-    reasoning_effort: Optional[str] = Field(None, description="Raisonnement envoyé, None = défaut")
+    reasoning_effort: Optional[GraphReasoningEffort] = Field(None, description="Raisonnement envoyé, None = défaut")
     raw_prompt: str = Field(..., description="Prompt complet (system prompt compris)")
     structured_prompt: Optional[Dict[str, Any]] = Field(
         None, description="Structure du prompt pour StructuredPromptView"

@@ -56,22 +56,6 @@ Le store `graphViewStore.previewGameSystemsState` (et la vue Jouer, qui en part)
 | `reputationValues` | `{}` | Clés FR94 → valeur numérique |
 | `factionTitles` | `{}` | Titres de faction simulés |
 
-`POST /api/v1/documents/{document_id}/preview` accepte le même état dans `game_systems_state` (snake_case côté API). La réponse échoe cet état et peut inclure `simulation_limits`.
-
-### Exemple `game_systems_state` (API)
-
-```json
-{
-  "attributes": { "sociabilite": 4 },
-  "skills": { "tromperie": 3 },
-  "effort_pool": 10,
-  "reputation_values": {
-    "fr94::HEROINE_A::community::garde::Admiration::community_calculated": 35
-  },
-  "faction_titles": { "garde": "garde_capitaine" }
-}
-```
-
 ### Clés de réputation FR94
 
 Format stable (voir `frontend/src/utils/visibilityConditions.ts`) :
@@ -86,9 +70,9 @@ fr94::{heroineId}::{targetKind}::{targetId}::{axis}::{readMode}
 
 Le format legacy `axisId::factionId` reste supporté pour la réputation Story 9.2/9.4 (`reputation_states`).
 
-### `simulation_limits`
+### Limites de la simulation
 
-Quand la preview locale ne peut pas reproduire le runtime (ex. agrégat communautaire avec témoins/propagation), la réponse inclut des messages explicites. Exemple actuel :
+Quand la vue Jouer ne peut pas reproduire le jeu (agrégat communautaire avec témoins et propagation), elle le dit (`frontend/src/utils/previewSimulationLimits.ts`) :
 
 > Agrégat communautaire simulé localement : témoins, propagation et poids PNJ restent responsabilité runtime.
 
@@ -250,8 +234,7 @@ Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDI
 | API catalogue | `api/routers/mechanics_systems.py`, `services/game_systems_integration_service.py`, `services/skill_catalog_service.py` |
 | Playthrough VN | `frontend/src/components/scene/play/*`, `frontend/src/utils/scenarioPlaythroughEngine.ts` |
 | Éditeur tests | `frontend/src/components/graph/AttributeSkillTestEditor.tsx` |
-| API preview | `api/routers/documents.py`, `api/schemas/dialogue_preview.py`, `api/schemas/game_systems.py` |
 | UI | `GameSystemsIntegrationPanel.tsx`, `scene/play/PlaySimulation.tsx`, `scene/mechanics/MechanicChips.tsx` |
-| Tests | `tests/api/test_mechanics_systems_integration.py`, `tests/api/test_documents_preview_game_systems.py`, `tests/services/test_game_systems_*.py` |
+| Tests | `tests/api/test_mechanics_systems_integration.py`, `tests/services/test_game_systems_*.py` |
 
 Contrats HTTP détaillés : [`docs/api/api-contracts-api.md`](../api/api-contracts-api.md).

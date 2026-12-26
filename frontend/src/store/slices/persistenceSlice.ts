@@ -4,7 +4,7 @@
  */
 import type { StateCreator } from 'zustand'
 import type { GraphState } from '../types/graphState'
-import type { SaveGraphResponse } from '../../types/graph'
+import type { SaveOutcome } from '../../types/graph'
 import * as documentsAPI from '../../api/documents'
 import { documentToGraph } from '../../utils/documentToGraph'
 import { createQuietTask, QUIET_WORK_DELAY_MS } from '../../utils/quietWork'
@@ -587,7 +587,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
   saveDialogue: (options) => {
     const performSave = async (
       expectedRevisions?: { document: number; layout: number },
-    ): Promise<SaveGraphResponse> => {
+    ): Promise<SaveOutcome> => {
       let saveOperationSeq = 0
       set((current) => {
         saveOperationSeq = current.activeSaveSeq + 1
@@ -752,7 +752,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         const { result: docRes, conflicted: replacedNewerVersion } = await documentPut
         settleVersionMark()
         if (!isActiveSave()) {
-          return { success: true, filename: documentId } as SaveGraphResponse
+          return { success: true, filename: documentId } as SaveOutcome
         }
         set({
           ...settledHeader(),
@@ -770,7 +770,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         // Document et layout acquittés : l'entrée de cet enregistrement n'a plus lieu d'être.
         if (journaled) void acknowledgeJournal(documentId, snap.clientSeq)
         if (!isActiveSave()) {
-          return { success: true, filename: documentId } as SaveGraphResponse
+          return { success: true, filename: documentId } as SaveOutcome
         }
         const hasNewerChanges = get().clientSeq !== snap.clientSeq
         const { fieldErrors: draftFieldErrors } = extractValidationIssuesFromApiError(
@@ -815,7 +815,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           filename: documentId,
           replacedNewerVersion,
           titleChanged: snap.titleDirty,
-        } as SaveGraphResponse
+        } as SaveOutcome
       } catch (error) {
         if (!isActiveSave()) {
           throw error
@@ -843,7 +843,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       }
     }
     const previousQueue = saveQueue
-    let saveOperation: Promise<SaveGraphResponse>
+    let saveOperation: Promise<SaveOutcome>
     if (options?.keepalive && previousQueue) {
       // En quittant la page, rien ne s'exécutera après la sauvegarde en vol : on part tout de suite,
       // sur les révisions qu'elle produira.

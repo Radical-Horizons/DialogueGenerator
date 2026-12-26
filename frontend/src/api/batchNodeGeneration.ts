@@ -1,6 +1,7 @@
 /** Client API génération batch multi-parents FR88. */
+import type { ContextSelection } from '../types/api'
 import apiClient from './client'
-import type { GenerateNodeRequest, GraphGenerationSettings } from '../types/graph'
+import type { GraphGenerationSettings, UnityDialogueNodeSnapshot } from '../types/graph'
 
 export const BATCH_GENERATE_JOB_MIN = 10
 
@@ -54,7 +55,7 @@ export type BatchGenerateJobStatus = {
 export type BatchGenerateParentSpec = {
   parent_node_id: string
   parent_node_content: Record<string, unknown>
-  context_selections: Record<string, unknown>
+  context_selections: ContextSelection
   user_instructions?: string
   npc_speaker_id?: string
   player_character_id?: string
@@ -63,7 +64,7 @@ export type BatchGenerateParentSpec = {
 export type StartBatchGenerateJobRequest = GraphGenerationSettings & {
   document_id?: string
   parents: BatchGenerateParentSpec[]
-  dialogue_nodes?: GenerateNodeRequest['dialogue_nodes']
+  dialogue_nodes?: UnityDialogueNodeSnapshot[]
   /** Tons et profil d'auteur de la scène, communs à tous les parents. */
   narrative_tags?: string[]
   author_profile?: string

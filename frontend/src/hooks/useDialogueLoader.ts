@@ -10,7 +10,7 @@ import { useTemplateSessionStore } from '../store/templateSessionStore'
 import * as unityDialoguesAPI from '../api/unityDialogues'
 import { getErrorMessage } from '../types/errors'
 import { API_TIMEOUTS } from '../constants'
-import type { SaveGraphResponse } from '../types/graph'
+import type { SaveOutcome } from '../types/graph'
 import type { UseToastFn } from '../store/toastStore'
 import { toastManager } from '../store/toastStore'
 import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
@@ -174,7 +174,7 @@ export function useDialogueLoader(
   const hasActiveDialogue = !!activeDialogueFilename || hasNodes
 
   const notifySaveOutcome = useCallback(
-    (response: SaveGraphResponse | undefined) => {
+    (response: SaveOutcome | undefined) => {
       if (response?.replacedNewerVersion) {
         // Sans région montée (enregistrement résolu après la sortie de la scène), un toast ordinaire.
         if (toastManager.hasSceneRegion()) {

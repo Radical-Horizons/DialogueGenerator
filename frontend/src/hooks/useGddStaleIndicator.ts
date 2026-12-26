@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { postGddContentFingerprint } from '../api/gddContextStale'
+import type { ContextSelection } from '../types/api'
 
 const FINGERPRINT_DEBOUNCE_MS = 280
 
@@ -54,7 +55,7 @@ export function useGddStaleIndicator(nodeData: GddStaleNodeDataRef): {
       void (async () => {
         try {
           const { fingerprint } = await postGddContentFingerprint({
-            context_selections: snap as Record<string, unknown>,
+            context_selections: snap as ContextSelection,
           })
           if (!cancelled) {
             setStale(isStaleFingerprint(fp, fingerprint))

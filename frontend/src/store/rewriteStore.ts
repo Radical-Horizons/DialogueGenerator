@@ -204,13 +204,13 @@ async function buildRequest(rewrite: ActiveRewrite): Promise<RewriteSpanRequest>
     start: rewrite.start,
     end: rewrite.end,
     instruction: rewrite.instruction,
-    context_selections: generation.contextSelections as unknown as Record<string, unknown>,
+    context_selections: generation.contextSelections,
     npc_speaker_id: generation.npcSpeakerId,
     player_character_id: generation.playerCharacterId,
     narrative_tags: generation.narrativeTags,
     author_profile: authorProfile,
     llm_model_identifier: model,
-    dialogue_nodes: serializeDialogueNodesForApi(state.nodes) as unknown as Array<Record<string, unknown>>,
+    dialogue_nodes: serializeDialogueNodesForApi(state.nodes),
   }
 }
 

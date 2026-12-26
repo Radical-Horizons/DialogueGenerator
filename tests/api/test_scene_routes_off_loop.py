@@ -78,7 +78,6 @@ def calls_on_loop(dialogues_dir: Path) -> Iterator[list[bool]]:
         ("GET", "/documents/forgeron", None),
         ("PUT", "/documents/forgeron", {"document": DOCUMENT, "revision": 1}),
         ("DELETE", "/documents/forgeron", None),
-        ("POST", "/documents/forgeron/preview", {}),
         ("GET", "/documents/forgeron/layout", None),
         ("PUT", "/documents/forgeron/layout", {"layout": {"nodes": {}}, "revision": 1}),
         ("GET", "/documents/forgeron/journal", None),

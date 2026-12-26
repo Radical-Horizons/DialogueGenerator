@@ -194,7 +194,7 @@ function ItemRow({
             type="button"
             style={drawerLinkStyle}
             aria-label={`Retirer ${item.name}`}
-            onClick={() => updateScene((sheet) => removeLinkedEntry(sheet, item.category ?? '', item.name, item.fiche_id))}
+            onClick={() => updateScene((sheet) => removeLinkedEntry(sheet, item.category ?? '', item.name, item.fiche_id ?? undefined))}
           >
             retirer
           </button>
