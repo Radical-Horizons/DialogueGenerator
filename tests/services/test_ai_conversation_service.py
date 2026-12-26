@@ -22,17 +22,18 @@ from core.llm.llm_client import DummyLLMClient, ILLMClient
 from core.llm.mistral_client import MistralClient
 from core.llm.openai.client import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
 from models.llm_usage import LLMUsageRecord
+from services.ai_conversation_contract import InvalidSubjectError, SubjectAccessDeniedError
+from services.ai_conversation_node_subject import (
+    DialogueNodeSubjectResolver,
+    dialogue_node_subject_key,
+)
 from services.ai_conversation_service import (
     AIConversationNotFoundError,
     AIConversationService,
     ConversationBudgetExceededError,
     ConversationFullError,
     ConversationLLMError,
-    DialogueNodeSubjectResolver,
-    InvalidSubjectError,
-    SubjectAccessDeniedError,
     UnknownModelError,
-    dialogue_node_subject_key,
 )
 from services.configuration_service import ConfigurationService
 from services.dialogue_access import DialogueAccessDeniedError

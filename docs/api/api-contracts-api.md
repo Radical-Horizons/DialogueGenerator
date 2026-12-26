@@ -454,7 +454,8 @@ sans intention. Même champ sur le job diffusé
 
 Discuter avec l'IA qui a produit un nœud (« pourquoi ce choix ? »). Back-end générique à
 **sujets enfichables** ; premier sujet : `dialogue_node`. Étude et architecture :
-`docs/architecture/conversations-ia.md` ; logique : `services/ai_conversation_service.py` ;
+`docs/architecture/conversations-ia.md` ; logique : `services/ai_conversation_service.py`,
+sujet « réplique » : `services/ai_conversation_node_subject.py` ;
 schémas : `api/schemas/ai_conversations.py`. JWT requis.
 
 **Règles** : une conversation est **privée** à son auteur (celle d'un autre ⇒ `404`).

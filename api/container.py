@@ -52,9 +52,9 @@ from services.scene_backup_remote import SceneBackupRemote
 from services.scene_backup_service import SceneBackupService
 from services.scene_version_service import SceneVersionService
 from services.collection_service import CollectionService
+from services.ai_conversation_node_subject import DialogueNodeSubjectResolver
 from services.ai_conversation_service import (
     AIConversationService,
-    DialogueNodeSubjectResolver,
     build_default_llm_client_factory,
 )
 from services.ai_conversation_subjects import (

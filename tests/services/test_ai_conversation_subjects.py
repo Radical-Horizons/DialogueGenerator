@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from services.ai_conversation_service import InvalidSubjectError
+from services.ai_conversation_contract import InvalidSubjectError
 from services.ai_conversation_subjects import (
     GDD_QUERY_INSTRUCTIONS,
     GddQuerySubjectResolver,

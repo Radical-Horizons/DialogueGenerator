@@ -1,12 +1,9 @@
-"""Conversations avec l'IA, sur des sujets enfichables.
+"""Conversations avec l'IA, sur des sujets enfichables : le déroulé d'un tour.
 
-Une conversation part d'un **sujet** (``kind`` + identifiants) qu'un résolveur transforme en
-**graine** : les instructions et le contexte que le modèle recevra à chaque tour, plus un
-instantané affichable. Premier sujet : ``dialogue_node``, l'IA qui a produit un nœud de
-dialogue. Sa graine rejoue la génération en texte (instructions d'origine sans la consigne
-d'appel de fonction, messages d'origine, sortie exacte en message assistant, note de
-l'application), ce qui marche quel que soit le fournisseur. Voir
-``docs/architecture/conversations-ia.md``.
+Une conversation part d'un **sujet** (``kind`` + identifiants) qu'un résolveur
+(``ai_conversation_contract``) transforme en **graine** : les instructions et le contexte que le
+modèle recevra à chaque tour, plus un instantané affichable. Ce qu'on en montre est dans
+``ai_conversation_views``. Voir ``docs/architecture/conversations-ia.md``.
 
 La graine est copiée à la création : une régénération du nœud ou la rotation des journaux
 d'usage ne change pas une conversation existante.
@@ -22,9 +19,8 @@ import asyncio
 import json
 import logging
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import (
     Any,
     AsyncIterator,
@@ -34,7 +30,6 @@ from typing import (
     List,
     Mapping,
     Optional,
-    Protocol,
 )
 from uuid import uuid4
 
@@ -43,25 +38,30 @@ from constants import ModelNames
 from core.llm.llm_client import ILLMClient
 from core.llm.provider_call import REQUEST_DEADLINE_SECONDS
 from models.llm_usage import AI_CONVERSATION_ENDPOINT
+from services.ai_conversation_contract import (
+    AIConversationSubjectResolver,
+    InvalidSubjectError,
+    SubjectAccessDeniedError,
+)
+from services.ai_conversation_views import (
+    AIConversationExchange,
+    AIConversationPreview,
+    AIConversationSummary,
+    AIConversationView,
+    TurnEstimate,
+    message_view,
+    seed_sources,
+    with_output_line,
+)
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
-from services.document_id_validation import validate_document_id
-from services.dialogue_access import DialogueAccessDeniedError
-from services.document_persistence_service import DocumentPersistenceService
-from services.scene_files import DialogueNotFoundError
 from services.generation_stream import describe_generation_error, unusable_answer_message
-from services.generation_trace import (
-    GenerationTrace,
-    GenerationTraceUnavailableError,
-    extract_reasoning_summary,
-    parse_generation_trace,
-)
+from services.generation_trace import extract_reasoning_summary
 from services.llm_call_provenance import capture_llm_calls
 from services.llm_usage_service import LLMUsageService
 from services.repositories.sqlite.ai_conversations_repository import (
     AIConversationCapacityError,
     AIConversationEntry,
-    AIConversationMessageEntry,
     AIConversationMissingError,
     AIConversationsRepository,
     NewAIConversationMessage,
@@ -70,22 +70,12 @@ from services.repositories.sqlite.ai_conversations_repository import (
 logger = logging.getLogger(__name__)
 
 MAX_CONVERSATION_MESSAGES = 40
-DIALOGUE_NODE_SUBJECT_KIND = "dialogue_node"
-_TITLE_MAX_LENGTH = 120
 # Estimation pour le contrôle budget avant appel (le coût réel est relevé après).
 _ESTIMATED_COMPLETION_TOKENS = 1000
 _CHARS_PER_TOKEN = 4
-_CURRENT_NODE_HEADER = (
-    "Le nœud tel qu'il est aujourd'hui dans le dialogue (l'auteur a pu le retoucher) :"
-)
 
 LLMClientFactoryFn = Callable[[str, str], ILLMClient]
 """Fabrique ``(model_id, request_id) -> client`` ; le client suit son usage."""
-
-
-# ---------------------------------------------------------------------------
-# Erreurs de domaine
-# ---------------------------------------------------------------------------
 
 
 class AIConversationNotFoundError(LookupError):
@@ -96,30 +86,10 @@ class UnknownSubjectKindError(ValueError):
     """Aucun résolveur n'est enregistré pour ce type de sujet."""
 
 
-class InvalidSubjectError(ValueError):
-    """Les paramètres de la conversation (sujet, modèle) sont invalides."""
-
-    code: Optional[str] = None
-
-
 class UnknownModelError(InvalidSubjectError):
     """Le modèle demandé ne figure pas dans la configuration."""
 
     code = "unknown_model"
-
-
-class SubjectAccessDeniedError(PermissionError):
-    """L'utilisateur n'a plus accès à l'objet sur lequel porte la conversation."""
-
-    def __init__(self, code: str, message: str) -> None:
-        """Mémorise le code d'erreur exposé par l'API.
-
-        Args:
-            code: Code stable (ex. ``dialogue_access_denied``).
-            message: Message lisible.
-        """
-        super().__init__(message)
-        self.code = code
 
 
 class ConversationFullError(Exception):
@@ -146,99 +116,6 @@ class ConversationLLMError(RuntimeError):
     """Le modèle n'a pas produit de réponse exploitable ; le message s'adresse à l'auteur."""
 
 
-# ---------------------------------------------------------------------------
-# Graine et vues
-# ---------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class ConversationSeed:
-    """Ce qu'un résolveur fournit pour ouvrir une conversation."""
-
-    subject: Dict[str, Any]
-    subject_key: str
-    title: str
-    instructions: str
-    context_messages: List[Dict[str, str]]
-    generation: Dict[str, Any]
-    origin_model_name: Optional[str] = None
-
-
-@dataclass(frozen=True)
-class AIConversationMessageView:
-    """Message d'une conversation, prêt pour l'API."""
-
-    id: str
-    position: int
-    role: str
-    content: str
-    reasoning_summary: Optional[str]
-    llm_call_id: Optional[str]
-    model_name: Optional[str]
-    cost_usd: Optional[float]
-    created_at: str
-    # Sources citées par une réponse (sujets « Demander », story 20.22) : calculées à la
-    # lecture depuis la graine, jamais stockées ; la ligne « SOURCES : … » est alors retirée.
-    sources: List[Dict[str, Any]] = field(default_factory=list)
-
-
-@dataclass(frozen=True)
-class AIConversationSummary:
-    """Conversation sans ses messages (listes)."""
-
-    id: str
-    subject_kind: str
-    subject: Dict[str, Any]
-    title: str
-    model_name: str
-    message_count: int
-    created_at: str
-    updated_at: str
-
-
-@dataclass(frozen=True)
-class AIConversationView:
-    """Conversation complète : instantané de génération et messages."""
-
-    id: str
-    subject_kind: str
-    subject: Dict[str, Any]
-    title: str
-    model_name: str
-    generation: Dict[str, Any]
-    created_at: str
-    updated_at: str
-    messages: List[AIConversationMessageView] = field(default_factory=list)
-    max_messages: int = MAX_CONVERSATION_MESSAGES
-
-
-@dataclass(frozen=True)
-class TurnEstimate:
-    """Coût estimé d'un tour, avant tout appel (même calcul que le contrôle budget)."""
-
-    model_name: str
-    prompt_tokens: int
-    completion_tokens: int
-    estimated_cost_usd: float
-
-
-@dataclass(frozen=True)
-class AIConversationPreview:
-    """Ce qu'une conversation reprendrait, sans rien créer ni appeler : trace et coût du premier tour."""
-
-    generation: Dict[str, Any]
-    estimate: TurnEstimate
-    max_messages: int
-
-
-@dataclass(frozen=True)
-class AIConversationExchange:
-    """Question posée et réponse obtenue lors d'un tour."""
-
-    user_message: AIConversationMessageView
-    assistant_message: AIConversationMessageView
-
-
 @dataclass(frozen=True)
 class _PreparedTurn:
     """Ce qu'un tour envoie au modèle (préparé hors de la boucle d'événements)."""
@@ -248,334 +125,6 @@ class _PreparedTurn:
     context: List[Dict[str, str]]
     # Sources numérotées de la graine (``None`` : sujet sans sources).
     sources: Optional[List[Dict[str, Any]]] = None
-
-
-class AIConversationSubjectResolver(Protocol):
-    """Transforme un sujet en graine et contrôle l'accès à l'objet visé."""
-
-    kind: str
-
-    def resolve(
-        self,
-        subject: Mapping[str, Any],
-        current_user: Mapping[str, object],
-    ) -> ConversationSeed:
-        """Vérifie l'accès et construit la graine.
-
-        Raises:
-            InvalidSubjectError: Identifiants invalides.
-            SubjectAccessDeniedError: Accès refusé à l'objet.
-            GenerationTraceUnavailableError: Rien à rejouer pour ce sujet.
-        """
-        ...
-
-    def check_access(
-        self,
-        subject: Mapping[str, Any],
-        current_user: Mapping[str, object],
-    ) -> None:
-        """Revérifie l'accès à l'objet (à chaque lecture et à chaque message).
-
-        Raises:
-            InvalidSubjectError: Identifiants invalides.
-            SubjectAccessDeniedError: Accès refusé à l'objet.
-        """
-        ...
-
-
-# ---------------------------------------------------------------------------
-# Sujet « dialogue_node »
-# ---------------------------------------------------------------------------
-
-
-def dialogue_node_subject_key(dialogue_id: str, node_id: Optional[str] = None) -> str:
-    """Clé de sujet d'un nœud de dialogue, ou préfixe commun aux nœuds d'un dialogue.
-
-    Args:
-        dialogue_id: Identifiant du dialogue (sans ``.json``).
-        node_id: Identifiant du nœud ; absent, la fonction rend le préfixe du dialogue.
-    """
-    prefix = f"{DIALOGUE_NODE_SUBJECT_KIND}:{dialogue_id}:"
-    return prefix if node_id is None else f"{prefix}{node_id}"
-
-
-def build_application_note(
-    node_id: str,
-    reasoning_summary: Optional[str],
-    current_node: Optional[Mapping[str, Any]] = None,
-) -> str:
-    """Note qui ouvre la discussion après la génération rejouée.
-
-    Elle dit au modèle ce qu'il retrouve (contexte, réponse, résumé de réflexion s'il
-    existe) et ce qu'il ne retrouve pas (son raisonnement interne), pour qu'il distingue
-    ce qu'il relit de ce qu'il reconstruit. Quand le nœud est lisible dans le dialogue,
-    son état actuel est joint : l'auteur a pu le retoucher depuis la génération.
-
-    Args:
-        node_id: Nœud devenu la réponse du modèle.
-        reasoning_summary: Résumé lisible du raisonnement de la génération, s'il existe.
-        current_node: Le nœud tel qu'il est aujourd'hui dans le dialogue, s'il a été lu.
-    """
-    available = (
-        "du contexte exact, de ta réponse exacte et du résumé de ta réflexion ci-dessous"
-        if reasoning_summary
-        else "du contexte exact et de ta réponse exacte"
-    )
-    lines = [
-        "[Note de l'application] La génération est terminée : ta réponse ci-dessus est "
-        f"devenue le nœud {node_id}.",
-        "L'auteur du jeu ouvre une discussion avec toi sur ce nœud. Réponds en français, "
-        "en texte libre, sans JSON ni appel de fonction. Ton raisonnement interne de la "
-        f"génération n'a pas été conservé ; tu disposes {available}. Distingue ce que tu "
-        "retrouves dans ces éléments de ce que tu reconstruis après coup ; n'invente pas "
-        "de souvenir.",
-    ]
-    if reasoning_summary:
-        lines.append(f"Résumé de ta réflexion pendant la génération :\n{reasoning_summary}")
-    if current_node is not None:
-        lines.append(
-            f"{_CURRENT_NODE_HEADER}\n{json.dumps(dict(current_node), ensure_ascii=False)}"
-        )
-    return "\n".join(lines)
-
-
-def generated_line(output_text: Optional[str]) -> Optional[str]:
-    """Réplique écrite par la génération : ``node.line`` des arguments ``{title, node}``.
-
-    Lue à chaque lecture de l'instantané, donc valable aussi pour les conversations ouvertes
-    avant que la route ne la renvoie.
-
-    Args:
-        output_text: Sortie exacte de la génération (JSON des arguments de l'appel de fonction).
-
-    Returns:
-        Le texte brut de la réplique, ou ``None`` si la sortie n'en porte pas.
-    """
-    if not output_text:
-        return None
-    try:
-        payload = json.loads(output_text)
-    except (json.JSONDecodeError, TypeError):
-        return None
-    if not isinstance(payload, dict):
-        return None
-    node = payload.get("node")
-    line = node.get("line") if isinstance(node, dict) else payload.get("line")
-    return line if isinstance(line, str) else None
-
-
-def generated_intention(output_text: Optional[str]) -> Optional[str]:
-    """Intention déclarée à la génération : ``intention`` des arguments (story 20.23).
-
-    Lue dans la sortie exacte de l'appel, à chaque lecture : une conversation ouverte avant
-    la route la montre aussi. Une génération sans intention (interrupteur coupé, ancienne
-    génération) n'en a pas.
-
-    Args:
-        output_text: Sortie exacte de la génération (JSON des arguments de l'appel de fonction).
-
-    Returns:
-        Le texte de l'intention, ou ``None`` si la sortie n'en porte pas (ou une vide).
-    """
-    if not output_text:
-        return None
-    try:
-        payload = json.loads(output_text)
-    except (json.JSONDecodeError, TypeError):
-        return None
-    if not isinstance(payload, dict):
-        return None
-    intention = payload.get("intention")
-    if not isinstance(intention, str) or not intention.strip():
-        return None
-    return intention.strip()
-
-
-def _with_output_line(generation: Mapping[str, Any]) -> Dict[str, Any]:
-    """Instantané complété de la réplique (``output_line``) et de l'intention générées."""
-    view = dict(generation)
-    view["output_line"] = generated_line(view.get("output_text"))
-    view["intention"] = generated_intention(view.get("output_text"))
-    return view
-
-
-def _node_title(output_text: str, node_id: str) -> str:
-    """Titre lisible : nom affiché du nœud généré s'il est lisible, sinon son id."""
-    try:
-        payload = json.loads(output_text)
-    except (json.JSONDecodeError, TypeError):
-        payload = None
-    if isinstance(payload, dict):
-        node = payload.get("node")
-        candidates = [
-            node.get("displayName") if isinstance(node, dict) else None,
-            payload.get("title"),
-        ]
-        for candidate in candidates:
-            if isinstance(candidate, str) and candidate.strip():
-                return candidate.strip()[:_TITLE_MAX_LENGTH]
-    return f"Nœud {node_id}"[:_TITLE_MAX_LENGTH]
-
-
-def _aware(moment: datetime) -> datetime:
-    """Rend comparables les horodatages anciens (naïfs) et récents (UTC)."""
-    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
-
-
-class DialogueNodeSubjectResolver:
-    """Sujet ``dialogue_node`` : discuter avec l'IA qui a produit un nœud."""
-
-    kind = DIALOGUE_NODE_SUBJECT_KIND
-
-    def __init__(
-        self,
-        persistence_service: DocumentPersistenceService,
-        usage_service: LLMUsageService,
-        config_service: Optional[ConfigurationService] = None,
-    ) -> None:
-        """Injecte l'autorité d'accès aux dialogues, le suivi d'usage et la configuration.
-
-        Args:
-            persistence_service: Contrôle d'accès et lecture des dialogues.
-            usage_service: Historique des appels LLM (traces de génération).
-            config_service: Donne le dossier des dialogues, pour joindre l'état actuel du
-                nœud ; absent, la note ne contient que la génération.
-        """
-        self._persistence = persistence_service
-        self._usage = usage_service
-        self._config = config_service
-
-    @staticmethod
-    def _normalize(subject: Mapping[str, Any]) -> tuple[str, str]:
-        """Valide et normalise ``(dialogue_id, node_id)`` (``.json`` retiré)."""
-        try:
-            dialogue_id = validate_document_id(str(subject.get("dialogue_id") or ""))
-        except ValueError as exc:
-            raise InvalidSubjectError(str(exc)) from exc
-        node_id = str(subject.get("node_id") or "").strip()
-        if not node_id:
-            raise InvalidSubjectError("L'identifiant du nœud est vide.")
-        return dialogue_id, node_id
-
-    def _require_access(self, dialogue_id: str, current_user: Mapping[str, object]) -> None:
-        """Traduit le refus d'accès au dialogue en erreur de sujet."""
-        try:
-            self._persistence.access.require_access(dialogue_id, current_user)
-        except DialogueAccessDeniedError as exc:
-            raise SubjectAccessDeniedError("dialogue_access_denied", str(exc)) from exc
-
-    def _require_edit(self, dialogue_id: str, current_user: Mapping[str, object]) -> None:
-        """Droit d'édition, traduit en erreur de sujet.
-
-        Ouvrir une conversation copie dans la graine le prompt de la génération : ses
-        instructions et le contexte GDD envoyés par l'auteur. Un simple lecteur d'un
-        dialogue partagé n'y a pas accès, comme pour l'annotation des nœuds générés.
-        """
-        try:
-            self._persistence.access.require_edit(dialogue_id, current_user)
-        except DialogueAccessDeniedError as exc:
-            raise SubjectAccessDeniedError("dialogue_access_denied", str(exc)) from exc
-
-    def check_access(
-        self,
-        subject: Mapping[str, Any],
-        current_user: Mapping[str, object],
-    ) -> None:
-        """Revérifie la lecture du dialogue (un partage a pu être révoqué)."""
-        dialogue_id, _ = self._normalize(subject)
-        self._require_access(dialogue_id, current_user)
-
-    def _read_current_node(
-        self,
-        dialogue_id: str,
-        node_id: str,
-        current_user: Mapping[str, object],
-    ) -> Optional[Dict[str, Any]]:
-        """Le nœud tel qu'il est enregistré dans le dialogue, ou None s'il est illisible."""
-        if self._config is None:
-            return None
-        try:
-            base_dir = self._config.get_unity_dialogues_path()
-            if not base_dir:
-                return None
-            persisted = self._persistence.read_document(Path(base_dir), dialogue_id, current_user)
-        except (
-            DialogueNotFoundError,
-            DialogueAccessDeniedError,
-            ValueError,
-            TypeError,
-            OSError,
-        ) as exc:
-            logger.debug("Nœud %s de %s non joint à la graine : %s", node_id, dialogue_id, exc)
-            return None
-        nodes = persisted.document.get("nodes")
-        for node in nodes if isinstance(nodes, list) else []:
-            if isinstance(node, dict) and str(node.get("id")) == node_id:
-                return node
-        logger.debug("Nœud %s absent du dialogue %s : non joint à la graine", node_id, dialogue_id)
-        return None
-
-    def resolve(
-        self,
-        subject: Mapping[str, Any],
-        current_user: Mapping[str, object],
-    ) -> ConversationSeed:
-        """Graine : la génération du nœud rejouée en texte, plus la note de l'application."""
-        dialogue_id, node_id = self._normalize(subject)
-        self._require_edit(dialogue_id, current_user)
-        lookup = self._usage.find_node_generation_record(
-            (dialogue_id, f"{dialogue_id}.json"), node_id
-        )
-        if lookup.record is None:
-            raise GenerationTraceUnavailableError(
-                "Aucune génération IA n'est enregistrée pour ce nœud."
-            )
-        if lookup.legacy_ambiguous:
-            raise GenerationTraceUnavailableError(
-                "La génération de ce nœud date d'avant le suivi par appel et sa requête en a "
-                "produit d'autres : le lien nœud → génération n'est pas fiable."
-            )
-        record = lookup.record
-        trace: GenerationTrace = parse_generation_trace(record)
-        current_node = self._read_current_node(dialogue_id, node_id, current_user)
-        context_messages = [
-            *trace.input_messages,
-            {"role": "assistant", "content": trace.output_text},
-            {
-                "role": "user",
-                "content": build_application_note(
-                    node_id, trace.reasoning_summary, current_node
-                ),
-            },
-        ]
-        return ConversationSeed(
-            subject={
-                "kind": self.kind,
-                "dialogue_id": dialogue_id,
-                "node_id": node_id,
-            },
-            subject_key=dialogue_node_subject_key(dialogue_id, node_id),
-            title=_node_title(trace.output_text, node_id),
-            instructions=trace.instructions,
-            context_messages=context_messages,
-            generation={
-                "output_text": trace.output_text,
-                "reasoning_summary": trace.reasoning_summary,
-                "model_name": trace.model_name,
-                "generated_at": _aware(trace.generated_at).isoformat(),
-                "request_id": trace.request_id,
-                "call_id": trace.call_id,
-                # Option gardée parmi celles de la réplique (`option-kept`), copiée à la création.
-                "option_rank": record.option_rank,
-                "option_count": record.option_count,
-            },
-            origin_model_name=trace.model_name,
-        )
-
-
-# ---------------------------------------------------------------------------
-# Service
-# ---------------------------------------------------------------------------
 
 
 def _utc_now_iso() -> str:
@@ -589,44 +138,6 @@ def _owner_id(current_user: Mapping[str, object]) -> str:
     if not isinstance(user_id, str) or not user_id:
         raise ValueError("Identifiant utilisateur manquant")
     return user_id
-
-
-def _seed_sources(seed: Mapping[str, Any]) -> Optional[List[Dict[str, Any]]]:
-    """Sources numérotées d'une graine (``generation.sources``), ``None`` si le sujet n'en a pas."""
-    generation = seed.get("generation")
-    sources = generation.get("sources") if isinstance(generation, Mapping) else None
-    return [s for s in sources if isinstance(s, dict)] if isinstance(sources, list) else None
-
-
-def _message_view(
-    entry: AIConversationMessageEntry,
-    known_sources: Optional[List[Dict[str, Any]]] = None,
-) -> AIConversationMessageView:
-    """Mappe une ligne persistée vers sa vue.
-
-    Avec ``known_sources`` (sujet à sources), une réponse perd sa ligne ``SOURCES : …`` et
-    porte les sources citées connues de la graine. Le texte stocké reste complet : le modèle
-    relit sa convention dans l'historique.
-    """
-    content = entry.content
-    sources: List[Dict[str, Any]] = []
-    if known_sources is not None and entry.role == "assistant":
-        # Import local : le module des sujets importe ce service.
-        from services.ai_conversation_subjects import split_cited_sources
-
-        content, sources = split_cited_sources(entry.content, known_sources)
-    return AIConversationMessageView(
-        id=entry.id,
-        position=entry.position,
-        role=entry.role,
-        content=content,
-        reasoning_summary=entry.reasoning_summary,
-        llm_call_id=entry.llm_call_id,
-        model_name=entry.model_name,
-        cost_usd=entry.cost_usd,
-        created_at=entry.created_at,
-        sources=sources,
-    )
 
 
 def build_default_llm_client_factory(
@@ -757,15 +268,15 @@ class AIConversationService:
     def _to_view(self, entry: AIConversationEntry) -> AIConversationView:
         """Vue complète d'une conversation."""
         seed = json.loads(entry.seed_json)
-        known_sources = _seed_sources(seed)
-        messages = [_message_view(m, known_sources) for m in self._repository.list_messages(entry.id)]
+        known_sources = seed_sources(seed)
+        messages = [message_view(m, known_sources) for m in self._repository.list_messages(entry.id)]
         return AIConversationView(
             id=entry.id,
             subject_kind=entry.subject_kind,
             subject=json.loads(entry.subject_json),
             title=entry.title,
             model_name=entry.model_name,
-            generation=_with_output_line(seed.get("generation") or {}),
+            generation=with_output_line(seed.get("generation") or {}),
             created_at=entry.created_at,
             updated_at=entry.updated_at,
             messages=messages,
@@ -845,7 +356,7 @@ class AIConversationService:
         seed = resolver.resolve(subject, current_user)
         chosen_model = self._choose_model(model_name, seed.origin_model_name)
         return AIConversationPreview(
-            generation=_with_output_line(seed.generation),
+            generation=with_output_line(seed.generation),
             estimate=self._estimate_turn(
                 chosen_model, seed.instructions, list(seed.context_messages), content
             ),
@@ -996,7 +507,7 @@ class AIConversationService:
 
         instructions, context = self._turn_context(entry)
         model_id = self._model_for_turn(entry.model_name)
-        sources = _seed_sources(json.loads(entry.seed_json))
+        sources = seed_sources(json.loads(entry.seed_json))
 
         estimated_cost = self._estimate_turn_cost(model_id, instructions, context, content)
         budget = self._cost_governance.check_budget(
@@ -1105,8 +616,8 @@ class AIConversationService:
         except AIConversationMissingError as exc:
             raise AIConversationNotFoundError("Conversation introuvable") from exc
         return AIConversationExchange(
-            user_message=_message_view(user_entry, sources),
-            assistant_message=_message_view(assistant_entry, sources),
+            user_message=message_view(user_entry, sources),
+            assistant_message=message_view(assistant_entry, sources),
         )
 
     async def post_message(
