@@ -171,7 +171,8 @@ async function placeCardAtFullZoom(page: Page, nodeId: string): Promise<void> {
 
 /** Coin haut gauche de la carte à 100 % : palier « écrire ». */
 export async function showCardAtFullZoom(page: Page, nodeId: string): Promise<Locator> {
-  // Le premier ajustement du canvas peut passer après le nôtre : on le repose jusqu'à ce qu'il tienne.
+  // `setViewport` ne bouge la vue qu'à l'image suivante : un ajustement automatique déjà demandé
+  // peut le couper avant. On le repose jusqu'à ce qu'il tienne.
   await expect(async () => {
     await placeCardAtFullZoom(page, nodeId)
     await page.waitForTimeout(E2E_MS.viewSettle)

@@ -94,6 +94,16 @@ describe('GraphCanvas — garde des ajustements automatiques', () => {
     expect(viewport).toEqual({ x: -300, y: 80, zoom: 1 })
   })
 
+  it('zoom posé avant le tout premier ajustement : la mesure des nœuds ne le reprend pas', async () => {
+    renderCanvas()
+    viewport = { x: -300, y: 80, zoom: 1 }
+    await act(async () => useGraphViewStore.getState().requestFitView())
+    await settle()
+
+    expect(wholeGraphFits()).toBe(0)
+    expect(viewport).toEqual({ x: -300, y: 80, zoom: 1 })
+  })
+
   it('régression : recentrage puis dimensions mesurées → pas d’ajustement d’ensemble', async () => {
     renderCanvas()
     await settle()
