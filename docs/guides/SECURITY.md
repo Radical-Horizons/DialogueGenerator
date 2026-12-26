@@ -144,7 +144,7 @@ Contrats détaillés : [`docs/api/api-contracts-api.md`](../api/api-contracts-ap
 
 ### Journal d'audit (FR71)
 
-Les mutations sensibles (création/utilisateur, sauvegarde/suppression dialogue, partages) sont journalisées en append-only dans SQLite. Consultation admin :
+Les mutations sensibles (création/utilisateur, sauvegarde/suppression dialogue, partages) sont journalisées en append-only dans SQLite : des déclencheurs y refusent `UPDATE` et `DELETE`. L'enregistrement automatique d'une scène y laisse une ligne par auteur et par tranche de dix minutes. Consultation admin :
 
 - `GET /api/v1/audit-logs` — pagination, filtres `user_id`, `action`, dates
 - `GET /api/v1/audit-logs/export` — export JSON/CSV (plafond 10 000 lignes)

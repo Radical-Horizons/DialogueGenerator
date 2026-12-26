@@ -157,6 +157,9 @@ Invalid range (`start_date` > `end_date`) → `422`.
 
 MVP actions: `user.created`, `user.role_status.updated`, `dialogue.saved`,
 `dialogue.deleted`, `dialogue.share.granted`, `dialogue.share.revoked`.
+Autosave writes `dialogue.saved` once per author, scene and ten-minute window (a creation is always
+logged). Deleting a scene logs one `dialogue.share.revoked` per co-editor, with
+`metadata.reason = "dialogue_deleted"`.
 
 ### GET `/audit-logs/export` (Story 7.8 / FR71)
 Same filters as list. Query `format=json|csv` (default `json`). Returns a
