@@ -561,6 +561,10 @@ def interrupted_usage_estimate(sink: GenerationStreamSink) -> Optional[Tuple[int
     return sink.prompt_tokens, sink.completion_tokens
 
 
+INTERRUPTED_MESSAGE = "Génération interrompue par l'auteur"
+SERVER_STOPPED_MESSAGE = "Génération interrompue par l'arrêt du serveur"
+
+
 def record_interrupted_usage(
     sink: Optional[GenerationStreamSink],
     usage_service: Optional[Any],

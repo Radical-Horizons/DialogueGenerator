@@ -10,7 +10,7 @@ def test_parse_positive_int_header_accepts_valid_value() -> None:
         "type": "http",
         "asgi": {"version": "3.0"},
         "method": "POST",
-        "path": "/api/v1/dialogues/generate/jobs",
+        "path": "/api/v1/unity-dialogues/graph/generate-node",
         "raw_path": b"/",
         "root_path": "",
         "scheme": "http",

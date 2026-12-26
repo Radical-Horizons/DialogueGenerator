@@ -40,6 +40,7 @@ from api.dependencies import (
     get_request_id,
     get_prompt_engine,
     get_config_service,
+    get_cost_governance_service,
     get_llm_pricing_service,
     get_skill_catalog_service,
     get_trait_catalog_service,
@@ -50,6 +51,7 @@ from api.dependencies import (
     get_batch_validation_service,
     get_batch_validation_job_manager,
     get_llm_usage_service,
+    get_token_estimation_service,
     require_non_guest,
 )
 from api.routers.graph_router_helpers import annotate_opening_nodes
@@ -104,12 +106,15 @@ from services.unity_export_preview_service import (
     preview_batch_documents,
     preview_persisted_document,
 )
+from api.utils.opening_estimation import raise_if_opening_over_budget
 from api.utils.validate_schema_api import validate_schema_response_from_result
 from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
+from services.cost_governance_service import CostGovernanceService
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import (
     DEFAULT_COMPLETION_TOKENS_PER_NODE,
+    TokenEstimationService,
     capped_completion_tokens,
 )
 from constants import Defaults
@@ -553,6 +558,9 @@ async def generate_unity_dialogue(
     persistence_service: Annotated[
         DocumentPersistenceService, Depends(get_document_persistence_service)
     ],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
 ) -> GenerateUnityDialogueResponse:
     """Génère un nœud de dialogue au format Unity JSON.
     
@@ -560,6 +568,14 @@ async def generate_unity_dialogue(
     avec le streaming SSE. Avec ``dialogue_id``, le nœud créé est rattaché à son appel.
     """
     require_non_guest(current_user)
+    await raise_if_opening_over_budget(
+        request_data,
+        orchestrator=orchestrator,
+        token_service=token_service,
+        pricing_service=pricing_service,
+        cost_service=cost_service,
+        request_id=request_id,
+    )
     try:
         # Appel simple sans streaming (usage REST)
         with collect_node_provenance() as provenance:

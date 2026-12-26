@@ -75,6 +75,8 @@ from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
 from services.generation_stream import (
+    INTERRUPTED_MESSAGE,
+    SERVER_STOPPED_MESSAGE,
     GenerationStreamSink,
     describe_generation_error,
     empty_draft,
@@ -108,8 +110,6 @@ MULTI_CALL_TESTED_CHOICE = (
     "Un choix testé sans issue choisie écrit plusieurs issues : choisissez l'issue à écrire "
     "(target_outcome) ou passez par generate-node."
 )
-INTERRUPTED_MESSAGE = "Génération interrompue par l'auteur"
-SERVER_STOPPED_MESSAGE = "Génération interrompue par l'arrêt du serveur"
 
 
 def _targets_tested_choice(request_data: GenerateNodeRequest) -> bool:

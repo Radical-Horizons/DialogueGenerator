@@ -35,8 +35,12 @@ from api.services.auth_service import AuthService
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 from api.dependencies import (
     get_auth_service,
+    get_cost_governance_service,
     get_document_persistence_service,
+    get_llm_pricing_service,
     get_llm_usage_service,
+    get_request_id,
+    get_token_estimation_service,
     get_unity_dialogue_orchestrator,
     require_non_guest,
 )
@@ -44,6 +48,7 @@ from services.document_persistence_service import DocumentPersistenceService
 from models.llm_usage import OPENING_ENDPOINT
 from services.llm_usage_service import LLMUsageService
 from api.exceptions import public_error_message
+from api.utils.opening_estimation import raise_if_opening_over_budget
 from api.utils.sse_job_token import create_sse_job_token
 from api.utils.sse_stream import (
     CANCEL_TIMEOUT_SECONDS,
@@ -59,13 +64,18 @@ from api.utils.sse_stream import (
 from api.middleware.billable_user_context import push_billable_user_id, reset_billable_user_id
 from api.utils.job_ownership import job_owner_key
 from services.generation_stream import (
+    INTERRUPTED_MESSAGE,
+    SERVER_STOPPED_MESSAGE,
     GenerationStreamSink,
     empty_draft,
     record_interrupted_usage,
     stream_generation_to,
 )
+from services.cost_governance_service import CostGovernanceService
 from services.llm_call_provenance import collect_node_provenance
+from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import usage_action
+from services.token_estimation_service import TokenEstimationService
 
 logger = logging.getLogger(__name__)
 
@@ -251,12 +261,13 @@ async def run_generation(job_id: str, orchestrator: UnityDialogueOrchestrator) -
         duration_seconds = _calculate_duration(job)
         now = datetime.now(timezone.utc)
 
-        _record_interrupted(job_id, orchestrator, "Génération annulée")
-        job_manager.update_status(job_id, "cancelled", error="Génération annulée")
-        job_manager.append_event(job_id, {**CANCELLED_EVENT, **_sink_state(job)})
+        message = INTERRUPTED_MESSAGE if job_manager.is_cancelled(job_id) else SERVER_STOPPED_MESSAGE
+        _record_interrupted(job_id, orchestrator, message)
+        job_manager.update_status(job_id, "cancelled", error=message)
+        job_manager.append_event(job_id, {**CANCELLED_EVENT, "message": message, **_sink_state(job)})
 
         logger.info(
-            f"Génération annulée par utilisateur - job_id: {job_id}, durée: {duration_seconds:.2f}s, "
+            f"{message} - job_id: {job_id}, durée: {duration_seconds:.2f}s, "
             f"étape: {job.get('current_step') or 'unknown'}, timestamp: {now.isoformat()}",
             extra={
                 'job_id': job_id,
@@ -472,8 +483,13 @@ async def create_generation_job(
     persistence_service: Annotated[
         DocumentPersistenceService, Depends(get_document_persistence_service)
     ],
+    orchestrator: Annotated[UnityDialogueOrchestrator, Depends(get_unity_dialogue_orchestrator)],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> GenerationJobResponse:
-    """Crée un nouveau job de génération Unity Dialogue.
+    """Crée un job de génération Unity Dialogue, une fois ses droits et son budget vérifiés.
     
     Args:
         job_data: Paramètres de génération (identiques à l'endpoint REST).
@@ -482,6 +498,11 @@ async def create_generation_job(
         auth_service: Émission du jeton SSE.
         usage_service: Annotation du nœud créé (``dialogue_id``).
         persistence_service: Droit d'édition du dialogue nommé.
+        orchestrator: Construction du prompt estimé, la même que celle du job.
+        token_service: Compte des tokens du prompt.
+        pricing_service: Tarif du modèle demandé.
+        cost_service: Budget mensuel de l'auteur.
+        request_id: Identifiant de la requête.
         
     Returns:
         Job créé avec job_id et stream_url.
@@ -491,6 +512,14 @@ async def create_generation_job(
     require_non_guest(current_user)
     await require_generation_rights(
         persistence_service, current_user, job_data.dialogue_id, None
+    )
+    await raise_if_opening_over_budget(
+        job_data,
+        orchestrator=orchestrator,
+        token_service=token_service,
+        pricing_service=pricing_service,
+        cost_service=cost_service,
+        request_id=request_id,
     )
     job_manager = get_job_manager()
 

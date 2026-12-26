@@ -242,6 +242,17 @@ class UnityDialogueOrchestrator:
         
         return self.prompt_engine.build_prompt(prompt_input)
 
+    def full_prompt(self, request_data: GenerateUnityDialogueRequest) -> str:
+        """Prompt système et prompt que la génération enverra, sans appel au modèle (bloquant).
+
+        Raises:
+            ValidationException: Aucun personnage n'est sélectionné.
+        """
+        system_prompt = request_data.system_prompt_override or self.config_service.get_llm_config().get(
+            "system_prompt_template", ""
+        )
+        return f"{system_prompt}\n\n{self._build_prompt(request_data).raw_prompt}"
+
     async def generate_with_events(
         self,
         request_data: GenerateUnityDialogueRequest,
