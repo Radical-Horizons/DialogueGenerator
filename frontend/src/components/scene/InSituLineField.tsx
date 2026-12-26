@@ -1,41 +1,23 @@
 /**
- * Champ d'écriture d'une ligne sur place (story 18.7) : mêmes règles qu'`InSituTextField` (un clic
- * pose le curseur au point cliqué, chaque frappe part au store, ÉCHAP sort), ENTRÉE sort aussi et
- * un collage perd ses retours à la ligne. La typographie est celle de l'hôte, en lecture comme en
- * écriture. Deux enveloppes : `DialogueSpeakerField` et `DialogueTitleField`.
+ * Champ d'écriture d'une ligne sur place (story 18.7) : locuteur et titre. Ouverture, écriture,
+ * sortie et focus sont ceux de tout champ écrit sur place (`useInSituField`). Propre à celui-ci :
+ * ENTRÉE sort aussi, un collage perd ses retours à la ligne, des suggestions peuvent s'offrir
+ * (`useLineSuggestions`) et la typographie est celle de l'hôte, en lecture comme en écriture. Deux
+ * enveloppes : `DialogueSpeakerField` et `DialogueTitleField`.
  *
- * La lecture ne porte pas `nodrag` : dans l'en-tête d'une carte, elle reste la zone qui se glisse.
+ * La lecture ne porte pas `nodrag` : dans l'en-tête d'une carte, elle reste la zone qui se glisse,
+ * d'où le clic rejoué (`useReplayedClick`).
  */
-import {
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type CSSProperties,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-} from 'react'
-import {
-  redesignAccent,
-  redesignHairline,
-  redesignSurface,
-  redesignText,
-} from '../../theme/redesignTokens'
-import { placeCaretAfterRestore } from '../../utils/restoredCaret'
-import { lastInteractionWasKeyboard, lastInteractionWasTouch } from '../../utils/inputModality'
-import {
-  IN_SITU_FIELD_CLASS,
-  IN_SITU_READ_CLASS,
-  IN_SITU_TOUCH_SELECTABLE_STYLE,
-  useCoarsePointerMatch,
-} from '../../hooks/useGraphContextMenuLongPress'
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { redesignAccent, redesignSurface, redesignText } from '../../theme/redesignTokens'
+import { IN_SITU_READ_CLASS } from '../../hooks/useGraphContextMenuLongPress'
 import { InSituDoneButton } from './InSituDoneButton'
 import { useKeepFieldAboveKeyboard } from './useKeepFieldAboveKeyboard'
-import { chainStopProps, focusOpenedField, useChainLeave, useChainOpen, useFieldChainHost } from './fieldChain'
+import { useChainLeave, useFieldChainHost } from './fieldChain'
 import { InSituSuggestionList } from './InSituSuggestionList'
-import { useCloseOnBlur, useInSituEditing } from './useInSituEditing'
+import { useInSituField, useInSituFocus } from './useInSituField'
+import { useLineSuggestions, type SuggestionSearch } from './useLineSuggestions'
+import { useReplayedClick } from './useReplayedClick'
 
 export const IN_SITU_LINE_FIELD_HINT = 'Entrée ou Échap pour sortir'
 
@@ -64,7 +46,7 @@ export interface InSituLineFieldProps {
   /** Lu au clic : faux, le clic ne monte pas le champ (plusieurs cartes sélectionnées). */
   canStartEditing?: () => boolean
   /** Appelé à l'ouverture : la recherche rendue garde les suggestions de cet instant. */
-  openSuggestions?: () => (typed: string) => string[]
+  openSuggestions?: () => SuggestionSearch
 }
 
 // Même boîte en lecture et en écriture ; la marge négative compense le padding, rien ne bouge.
@@ -122,208 +104,63 @@ export function InSituLineField({
   canStartEditing,
   openSuggestions,
 }: InSituLineFieldProps) {
-  const [hovered, setHovered] = useState(false)
-  const { active, open, close } = useInSituEditing(targetKey, readOnly, onEditingChange)
-  const host = useFieldChainHost()
-  const inChain = host.chain && !readOnly
-  /** Ouvert au clavier : seul cas où le champ porte l'anneau de focus (story 18.9). */
-  const [keyboardRing, setKeyboardRing] = useState(false)
-  /** Ouvert au doigt (story 20.18 lot B) : « Terminé » sous le champ, gardé au-dessus du clavier. */
-  const [touchOpened, setTouchOpened] = useState(false)
-  const doneRef = useRef<HTMLSpanElement>(null)
-  const lastReadPointerRef = useRef('')
-  const readRef = useRef<HTMLSpanElement>(null)
-  const activeRef = useRef<HTMLSpanElement>(null)
-  const fieldRef = useRef<HTMLInputElement>(null)
-  const pendingCaretRef = useRef<number | null>(null)
-  const focusReadRef = useRef(false)
-  const pressedRef = useRef(false)
-  const replayRef = useRef<number | undefined>(undefined)
-  /** Dernière écriture du champ : son retour par `value` n'est pas un changement venu du store. */
-  const committedRef = useRef<string | null>(null)
-  const [draft, setDraft] = useState('')
-  const [suggest, setSuggest] = useState<((typed: string) => string[]) | null>(null)
-  const [typed, setTyped] = useState('')
-  const [activeIndex, setActiveIndex] = useState(-1)
-  const hintId = useId()
-  const listId = useId()
-  const optionId = (index: number) => `${listId}-option-${index}`
-
   const shown = value.trim() ? value : fallbackText
-  const options = active && suggest ? suggest(typed).filter((option) => option !== value) : []
-  const expanded = options.length > 0
+  const { onExit } = useFieldChainHost()
+  const hintId = useId()
+  const writingRef = useRef<HTMLSpanElement>(null)
+  const doneRef = useRef<HTMLSpanElement>(null)
+  /** Texte du champ ouvert, qui lui donne sa largeur. */
+  const [draft, setDraft] = useState('')
+  const suggestions = useLineSuggestions(value)
+  const replayedClick = useReplayedClick()
 
-  const startEditing = (caret: number) => {
-    if (readOnly) return
-    pendingCaretRef.current = caret
-    committedRef.current = null
-    const matcher = openSuggestions?.() ?? null
-    setSuggest(() => matcher)
-    setTyped('')
-    setActiveIndex(-1)
-    setDraft(shown)
-    setHovered(false)
-    setKeyboardRing(lastInteractionWasKeyboard())
-    setTouchOpened(lastInteractionWasTouch())
-    open()
-  }
-
-  const touchEditing = active && touchOpened
-  const coarsePointer = useCoarsePointerMatch()
-  useKeepFieldAboveKeyboard(doneRef, touchEditing)
-
-  // Atteint par TAB dans la chaîne de l'hôte : curseur en fin (story 18.9).
-  useChainOpen(readRef, inChain && !active, () => {
-    if (canStartEditing && !canStartEditing()) return
-    startEditing(shown.length)
+  const field = useInSituField<HTMLSpanElement, HTMLInputElement>({
+    value,
+    shown,
+    onCommit,
+    targetKey,
+    readOnly,
+    onEditingChange,
+    canStartEditing,
+    selectionAtClick: (event) => {
+      const caret = shown ? caretAt(event.currentTarget, event.clientX) : 0
+      return [caret, caret]
+    },
+    cleanPaste: toSingleLine,
+    onOpen: () => suggestions.start(openSuggestions?.() ?? null),
+    onFieldText: (text, typed) => {
+      setDraft(text)
+      suggestions.filter(typed ? text : '')
+    },
   })
+  useInSituFocus(field)
+  useKeepFieldAboveKeyboard(doneRef, field.openedByTouch)
+
+  const takeHighlighted = () => {
+    if (suggestions.highlighted !== undefined) field.write(suggestions.highlighted)
+  }
+  // TAB vers l'arrêt suivant : la suggestion surlignée est prise, comme avec ENTRÉE.
+  useChainLeave(writingRef, field.inChain && field.active, takeHighlighted)
 
   /** ENTRÉE ou ÉCHAP : le focus revient à l'hôte (la carte) s'il le demande, sinon à la lecture. */
   const leave = () => {
-    if (host.onExit) {
-      close()
-      host.onExit()
-      return
-    }
-    focusReadRef.current = true
-    close()
+    if (!onExit) return field.closeToRead()
+    field.close()
+    onExit()
   }
-
-  const commit = (text: string) => {
-    committedRef.current = text
-    setDraft(text)
-    setTyped(text)
-    setActiveIndex(-1)
-    onCommit(text)
-  }
-
-  // TAB vers l'arrêt suivant : la suggestion surlignée est prise, comme avec ENTRÉE.
-  useChainLeave(activeRef, inChain && active, () => {
-    const option = options[activeIndex]
-    if (option !== undefined) commit(option)
-  })
-
-  // Non contrôlé, comme `InSituTextField` : seul un changement venu du store (undo, redo) remplace
-  // le texte affiché. Vidé par l'auteur, le champ reste vide au lieu de reprendre le repli.
-  const shownRef = useRef(shown)
-  shownRef.current = shown
-  useLayoutEffect(() => {
-    const field = fieldRef.current
-    if (!field || committedRef.current === value) return
-    committedRef.current = null
-    const previous = field.value
-    if (previous === shownRef.current) return
-    field.value = shownRef.current
-    setDraft(shownRef.current)
-    setTyped('')
-    setActiveIndex(-1)
-    if (document.activeElement === field) placeCaretAfterRestore(field, previous)
-  }, [value, active])
-
-  useLayoutEffect(() => {
-    if (!active) {
-      if (focusReadRef.current) readRef.current?.focus({ preventScroll: true })
-      focusReadRef.current = false
-      return
-    }
-    const field = fieldRef.current
-    const caret = pendingCaretRef.current
-    if (!field || caret === null) return
-    pendingCaretRef.current = null
-    field.setSelectionRange(caret, caret)
-    focusOpenedField(field)
-  }, [active])
-
-  const onBlur = useCloseOnBlur(active, fieldRef, close)
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return
-    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && expanded) {
-      event.preventDefault()
-      event.stopPropagation()
-      // Un tour de liste repasse par la saisie (-1).
-      const size = options.length + 1
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      setActiveIndex((index) => ((index + 1 + step + size) % size) - 1)
-      return
-    }
+    if (event.nativeEvent.isComposing || suggestions.onArrowKey(event)) return
     if (event.key !== 'Enter' && event.key !== 'Escape') return
     event.preventDefault()
     event.stopPropagation()
-    const option = options[activeIndex]
-    if (event.key === 'Enter' && option !== undefined) commit(option)
+    if (event.key === 'Enter') takeHighlighted()
     leave()
   }
 
-  const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const field = event.currentTarget
-    const text = toSingleLine(event.clipboardData.getData('text/plain'))
-    event.preventDefault()
-    if (!text) return
-    field.setRangeText(text, field.selectionStart ?? 0, field.selectionEnd ?? 0, 'end')
-    commit(field.value)
-  }
-
-  /**
-   * Dans l'en-tête d'une carte, d3-drag avale le `click` dès un pixel de mouvement, bien avant le
-   * seuil où React Flow commence un glisser (classe `dragging`) : sans glisser, le clic est rejoué,
-   * pour le champ comme pour la sélection de la carte.
-   */
-  const onReadPointerUp = (event: PointerEvent<HTMLSpanElement>) => {
-    const pressedHere = pressedRef.current
-    pressedRef.current = false
-    const element = event.currentTarget
-    if (!pressedHere || event.button !== 0 || element.closest('.react-flow__node.dragging')) return
-    const { clientX, clientY, shiftKey, ctrlKey, metaKey, altKey } = event
-    const replay = () => {
-      if (!element.isConnected) return
-      element.dispatchEvent(
-        new window.MouseEvent('click', {
-          bubbles: true,
-          cancelable: true,
-          clientX,
-          clientY,
-          shiftKey,
-          ctrlKey,
-          metaKey,
-          altKey,
-        })
-      )
-    }
-    // Deux tours : d3 ne lève son blocage du `click` que par un minuteur posé au `mouseup`, après celui-ci.
-    window.clearTimeout(replayRef.current)
-    replayRef.current = window.setTimeout(() => {
-      replayRef.current = window.setTimeout(replay, 0)
-    }, 0)
-  }
-
-  const onReadClick = (event: MouseEvent<HTMLSpanElement>) => {
-    window.clearTimeout(replayRef.current)
-    if (readOnly) return
-    // MAJ (multi-sélection) et CTRL (ouvrir dans le graphe) restent à l'hôte.
-    if (event.shiftKey || event.ctrlKey || event.metaKey) return
-    if (canStartEditing && !canStartEditing()) return
-    startEditing(shown ? caretAt(event.currentTarget, event.clientX) : 0)
-  }
-
-  const onReadKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
-    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'F2') return
-    // ENTRÉE tenue en sortant du champ : sa répétition arrive ici, elle ne doit pas le rouvrir.
-    if (event.key !== 'F2' && event.repeat) {
-      event.preventDefault()
-      event.stopPropagation()
-      return
-    }
-    if (canStartEditing && !canStartEditing()) return
-    event.preventDefault()
-    event.stopPropagation()
-    startEditing(shown.length)
-  }
-
-  const stopEvent = (event: { stopPropagation: () => void }) => event.stopPropagation()
   const textTransform = uppercase ? 'uppercase' : 'none'
 
-  if (active) {
+  if (field.active) {
     const textStyle: CSSProperties = {
       gridArea: '1 / 1',
       minWidth: 0,
@@ -333,10 +170,10 @@ export function InSituLineField({
     }
     return (
       <span
-        ref={activeRef}
+        ref={writingRef}
         data-testid={`${testIdPrefix}-field`}
         data-editing="true"
-        {...(inChain ? chainStopProps : {})}
+        {...field.chainProps}
         style={{
           ...boxStyle,
           ...style,
@@ -352,35 +189,16 @@ export function InSituLineField({
           {`${draft || placeholder} `}
         </span>
         <input
-          ref={fieldRef}
+          {...field.fieldProps}
+          {...suggestions.inputProps}
           type="text"
-          data-store-undo
-          data-focus-ring={keyboardRing ? '' : undefined}
-          className={`nodrag nopan ${IN_SITU_FIELD_CLASS}`}
           aria-label={label}
           aria-describedby={hintId}
-          {...(suggest
-            ? {
-                role: 'combobox',
-                'aria-autocomplete': 'list' as const,
-                'aria-expanded': expanded,
-                'aria-controls': expanded ? listId : undefined,
-                'aria-activedescendant':
-                  expanded && activeIndex >= 0 ? optionId(activeIndex) : undefined,
-              }
-            : {})}
           autoComplete="off"
           // Clavier logiciel : ENTRÉE sort du champ, la touche le dit.
           enterKeyHint="done"
-          spellCheck={false}
           placeholder={placeholder}
-          defaultValue={shown}
-          onChange={(event) => commit(event.target.value)}
           onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          onBlur={onBlur}
-          onDoubleClick={stopEvent}
-          onContextMenu={stopEvent}
           style={{
             ...textStyle,
             width: '100%',
@@ -395,26 +213,23 @@ export function InSituLineField({
         <span id={hintId} style={visuallyHidden}>
           {IN_SITU_LINE_FIELD_HINT}
         </span>
-        {touchEditing && (
+        {field.openedByTouch && (
           // Sous le champ, par-dessus ce qui suit : l'en-tête garde sa hauteur.
           <span ref={doneRef} style={{ position: 'absolute', top: 'calc(100% + 5px)', right: -4, zIndex: 3 }}>
             <InSituDoneButton
-              fieldRef={fieldRef}
+              fieldRef={field.fieldRef}
               testId={`${testIdPrefix}-done`}
               style={{ background: redesignSurface.panel }}
             />
           </span>
         )}
-        {expanded && (
+        {suggestions.expanded && (
           <InSituSuggestionList
-            id={listId}
+            {...suggestions.listProps}
             label={`${label} : suggestions`}
-            anchorRef={fieldRef}
-            options={options}
-            activeIndex={activeIndex}
-            optionId={optionId}
+            anchorRef={field.fieldRef}
             onTake={(option) => {
-              commit(option)
+              field.write(option)
               leave()
             }}
           />
@@ -426,34 +241,23 @@ export function InSituLineField({
   if (readOnly && !shown && !emptyReadOnly) return null
   return (
     <span
-      ref={readRef}
+      {...field.readProps}
+      {...field.chainProps}
       data-testid={`${testIdPrefix}-read`}
       className={IN_SITU_READ_CLASS}
-      {...(inChain ? chainStopProps : {})}
-      role={readOnly ? undefined : 'button'}
-      tabIndex={readOnly ? undefined : host.tabbable ? 0 : -1}
       aria-label={readOnly ? undefined : `${label} : ${shown || placeholder}, Entrée pour écrire`}
       title={shown || undefined}
       onPointerDown={(event) => {
-        lastReadPointerRef.current = event.pointerType
-        if (!readOnly) pressedRef.current = true
+        field.readProps.onPointerDown(event)
+        replayedClick.onPointerDown()
       }}
-      // Appui long au doigt : ni menu de la carte ni ouverture ; le clic droit garde le menu.
-      onContextMenu={(event) => {
-        if (lastReadPointerRef.current === 'touch' || lastReadPointerRef.current === 'pen') event.stopPropagation()
+      onPointerUp={readOnly ? undefined : replayedClick.onPointerUp}
+      onPointerLeave={replayedClick.onPointerLeave}
+      onClick={(event) => {
+        replayedClick.onClickReceived()
+        field.openByClick(event)
       }}
-      onPointerUp={readOnly ? undefined : onReadPointerUp}
-      onPointerLeave={
-        readOnly
-          ? undefined
-          : () => {
-              pressedRef.current = false
-            }
-      }
-      onClick={onReadClick}
-      onKeyDown={readOnly ? undefined : onReadKeyDown}
-      onMouseEnter={readOnly ? undefined : () => setHovered(true)}
-      onMouseLeave={readOnly ? undefined : () => setHovered(false)}
+      onKeyDown={readOnly ? undefined : (event) => void field.openByKey(event)}
       style={{
         ...boxStyle,
         ...style,
@@ -463,8 +267,7 @@ export function InSituLineField({
         textTransform,
         ...(shown ? {} : { color: redesignText.muted }),
         cursor: readOnly ? undefined : 'text',
-        boxShadow: hovered && !readOnly ? `inset 0 0 0 1px ${redesignHairline.strong}` : undefined,
-        ...(coarsePointer ? IN_SITU_TOUCH_SELECTABLE_STYLE : null),
+        ...field.readStyle,
       }}
     >
       {shown || (readOnly ? emptyReadOnly : placeholder)}

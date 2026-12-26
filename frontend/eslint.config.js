@@ -47,9 +47,7 @@ const componentSize = (max) => ({
 const OVERSIZED_COMPONENTS = {
   'src/components/scene/script/ScriptView.tsx': 400,
   'src/components/scene/shell/SceneShell.tsx': 357,
-  'src/components/scene/InSituLineField.tsx': 327,
   'src/components/scene/SceneBriefField.tsx': 315,
-  'src/components/scene/InSituTextField.tsx': 314,
   'src/components/scene/play/PlayRail.tsx': 308,
 }
 
