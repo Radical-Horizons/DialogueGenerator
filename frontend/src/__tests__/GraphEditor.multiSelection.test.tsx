@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { GraphState } from '../store/graphStore'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { toastManager, UNDO_TOAST_MS } from '../store/toastStore'
 
@@ -89,7 +90,7 @@ describe('GraphEditor multi-selection toolbar (Story 2.10)', () => {
   beforeEach(() => {
     toastMock.mockReset()
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [
         {
           id: 'n1',

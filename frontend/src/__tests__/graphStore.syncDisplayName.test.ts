@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 
 function dialogueNode(id: string, data: Record<string, unknown>): Node {
   return { id, type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id, ...data } }
@@ -8,7 +9,7 @@ function dialogueNode(id: string, data: Record<string, unknown>): Node {
 
 describe('graphStore - syncMissingDisplayNames', () => {
   beforeEach(() => {
-    useGraphStore.setState({
+    openScene({
       nodes: [],
       edges: [],
       hasUnsavedChanges: false,
@@ -17,7 +18,7 @@ describe('graphStore - syncMissingDisplayNames', () => {
   })
 
   it('remplit displayName depuis la première ligne de line', () => {
-    useGraphStore.setState({
+    openScene({
       nodes: [dialogueNode('n1', { line: 'Bonjour\nsuite' })],
     })
     useGraphStore.getState().syncMissingDisplayNames(['n1'])
@@ -27,7 +28,7 @@ describe('graphStore - syncMissingDisplayNames', () => {
   })
 
   it('retombe sur l’id si line est vide', () => {
-    useGraphStore.setState({
+    openScene({
       nodes: [dialogueNode('fallback-id', { line: '' })],
     })
     useGraphStore.getState().syncMissingDisplayNames(['fallback-id'])
@@ -36,7 +37,7 @@ describe('graphStore - syncMissingDisplayNames', () => {
   })
 
   it('ne modifie pas un nœud qui a déjà un title', () => {
-    useGraphStore.setState({
+    openScene({
       nodes: [dialogueNode('n1', { title: 'Titre', line: 'Ligne' })],
     })
     useGraphStore.getState().syncMissingDisplayNames(['n1'])
@@ -46,7 +47,7 @@ describe('graphStore - syncMissingDisplayNames', () => {
   })
 
   it('syncMissingDisplayNames met à jour plusieurs nœuds en un lot', () => {
-    useGraphStore.setState({
+    openScene({
       nodes: [
         dialogueNode('n1', { line: 'A' }),
         dialogueNode('n2', { line: 'B' }),

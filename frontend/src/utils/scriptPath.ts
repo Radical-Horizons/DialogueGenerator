@@ -72,7 +72,8 @@ const hasText = (value: unknown): boolean => typeof value === 'string' && value.
 
 /**
  * La réponse se suit par ses issues : un test et pas de `targetNode` (un choix testé n'en a
- * jamais ; s'il en garde un, c'est lui la suite, comme pour le comptage des emplacements).
+ * jamais ; s'il en garde un, c'est lui la suite, comme pour le comptage des emplacements, sauf
+ * s'il désigne une réplique absente : `readPathNodes`).
  */
 export function choiceIsTested(choice: ScriptChoice): boolean {
   return choiceHasNonemptyTest(choice) && isOpenTarget(choice.targetNode)
@@ -144,6 +145,27 @@ export function readNodes(raw: unknown): ScriptNode[] {
   )
 }
 
+/**
+ * Nœuds dont se lisent chemins et emplacements. Une réponse testée n'y garde pas une cible absente :
+ * elle se suit par ses issues, celles qu'écrit une génération (miroir : `_script_nodes` du serveur).
+ */
+function readPathNodes(raw: unknown): ScriptNode[] {
+  const nodes = readNodes(raw)
+  const ids = new Set(nodes.map((node) => node.id))
+  const keepsAbsentTarget = (choice: ScriptChoice | null): boolean =>
+    choice !== null && !!choice.targetNode && choiceHasNonemptyTest(choice) && !ids.has(choice.targetNode)
+  return nodes.map((node) =>
+    Array.isArray(node.choices) && node.choices.some(keepsAbsentTarget)
+      ? {
+          ...node,
+          choices: node.choices.map((choice) =>
+            keepsAbsentTarget(choice) ? { ...choice, targetNode: undefined } : choice,
+          ),
+        }
+      : node,
+  )
+}
+
 function choicesOf(node: ScriptNode): ScriptChoice[] {
   return Array.isArray(node.choices) ? node.choices.filter((c) => c && typeof c === 'object') : []
 }
@@ -209,7 +231,7 @@ export function stepLink(step: ScriptStep): string {
  * étape gardée devenue invalide tronque le chemin gardé là (la suite reprend par défaut).
  */
 export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[] = []): ScriptReading {
-  const nodes = readNodes(rawNodes)
+  const nodes = readPathNodes(rawNodes)
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const start = byId.get(OPENING_NODE_ID) ?? nodes[0]
   const blocks: ScriptBlock[] = []
@@ -411,7 +433,7 @@ export function endingSlotKey(ending: ScriptEnding): string | null {
  * réplique n'est jamais atteinte.
  */
 export function shortestScriptPaths(rawNodes: unknown): Map<string, ScriptStep[]> {
-  const nodes = readNodes(rawNodes)
+  const nodes = readPathNodes(rawNodes)
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const start = byId.get(OPENING_NODE_ID) ?? nodes[0]
   const paths = new Map<string, ScriptStep[]>()
@@ -453,7 +475,7 @@ export function shortestScriptPaths(rawNodes: unknown): Map<string, ScriptStep[]
  * réponse en fin voulue.
  */
 export function listOpenSlots(rawNodes: unknown): ScriptOpenSlot[] {
-  const nodes = readNodes(rawNodes)
+  const nodes = readPathNodes(rawNodes)
   const byId = new Map(nodes.map((node) => [node.id, node]))
   const leadsSomewhere = (targetId: unknown): boolean =>
     typeof targetId === 'string' && !isOpenTarget(targetId) && byId.has(targetId)

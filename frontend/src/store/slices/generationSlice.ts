@@ -21,6 +21,7 @@ import {
   withCallMaxChoices,
 } from '../../utils/graphGenerationSettings'
 import { choiceHasNonemptyTest, isTestOutcomeName } from '../../utils/graphChoiceLabels'
+import { useGraphViewStore } from '../graphViewStore'
 import { resolveSceneAuthorProfile } from '../sceneProfileStore'
 import * as graphAPI from '../../api/graph'
 import { markNodeDeleted } from '../../api/llmUsage'
@@ -636,7 +637,10 @@ export const createGenerationSlice: StateCreator<
             normalized.nodes,
             normalized.edges,
             stateAfterConnections.layout,
-            stateAfterConnections.layoutSpacingMode
+            {
+              spacingMode: stateAfterConnections.layoutSpacingMode,
+              technical: useGraphViewStore.getState().sceneLens === 'technique',
+            }
           )
           const anchoredNodes = translateNodesToAnchor(
             layoutedNodes,
@@ -645,16 +649,6 @@ export const createGenerationSlice: StateCreator<
           )
           normalized = normalizeTestBarsAfterLayout(anchoredNodes, normalized.edges)
         }
-        const isDocumentSoT =
-          stateAfterConnections.document != null && stateAfterConnections.layout != null
-        const docAndLayout = isDocumentSoT
-          ? syncDocAndLayout(
-              normalized.nodes,
-              normalized.edges,
-              stateAfterConnections.layout as Record<string, unknown>,
-              stateAfterConnections.document as Record<string, unknown>
-            )
-          : null
         set({
           nodes: normalized.nodes,
           edges: normalized.edges,
@@ -663,10 +657,12 @@ export const createGenerationSlice: StateCreator<
             node_count: normalized.nodes.length,
             edge_count: normalized.edges.length,
           },
-          ...(docAndLayout != null && {
-            document: docAndLayout.document,
-            layout: docAndLayout.layout,
-          }),
+          ...syncDocAndLayout(
+            normalized.nodes,
+            normalized.edges,
+            stateAfterConnections.layout,
+            stateAfterConnections.document
+          ),
         })
       })
 
@@ -729,18 +725,9 @@ export const createGenerationSlice: StateCreator<
       const nextNodes = currentState.nodes.map((n) =>
         n.id === nodeId ? { ...n, data: { ...n.data, status: 'accepted' as const } } : n
       )
-      const synced =
-        currentState.document != null && currentState.layout != null
-          ? syncDocAndLayout(
-              nextNodes,
-              currentState.edges,
-              currentState.layout as Record<string, unknown>,
-              currentState.document as Record<string, unknown>
-            )
-          : null
       return {
         nodes: nextNodes,
-        ...(synced && { document: synced.document, layout: synced.layout }),
+        ...syncDocAndLayout(nextNodes, currentState.edges, currentState.layout, currentState.document),
       }
     })
 
@@ -769,18 +756,9 @@ export const createGenerationSlice: StateCreator<
         const nextNodes = currentState.nodes.map((n) =>
           n.id === nodeId ? { ...n, data: { ...n.data, status: 'pending' as const } } : n
         )
-        const synced =
-          currentState.document != null && currentState.layout != null
-            ? syncDocAndLayout(
-              nextNodes,
-              currentState.edges,
-              currentState.layout as Record<string, unknown>,
-              currentState.document as Record<string, unknown>
-            )
-            : null
         return {
           nodes: nextNodes,
-          ...(synced && { document: synced.document, layout: synced.layout }),
+          ...syncDocAndLayout(nextNodes, currentState.edges, currentState.layout, currentState.document),
         }
       })
       toastManager.show(

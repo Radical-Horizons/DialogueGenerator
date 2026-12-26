@@ -86,10 +86,29 @@ function mentionKey(name: string): string {
   return words.reduce((longest, w) => (w.length > longest.length ? w : longest), '')
 }
 
-function countMentions(haystack: string, key: string): number {
-  if (!key) return 0
-  const pattern = new RegExp(`(^|[^a-z0-9])${key}(?=[^a-z0-9]|$)`, 'g')
-  return haystack.match(pattern)?.length ?? 0
+const PLAYABLE_MENTIONS = PLAYABLE_CHARACTERS.map(
+  (name) => new RegExp(`(^|[^a-z0-9])${mentionKey(name)}(?=[^a-z0-9]|$)`, 'g'),
+)
+
+/**
+ * Par contenu de carte : à 500 répliques, relire toute la scène à chaque touche coûtait la moitié
+ * de la frappe. Seule la carte écrite change de `data`.
+ */
+const mentionsByData = new WeakMap<object, number[]>()
+
+/** Mentions de chaque personnage jouable dans une réplique et ses réponses, dans l'ordre de `PLAYABLE_CHARACTERS`. */
+function playableMentions(node: DramatisGraphNode): number[] {
+  const data = node.data ?? {}
+  const known = mentionsByData.get(data)
+  if (known) return known
+  const text = comparableText(
+    [data.line, ...choicesOf(node).map((choice) => choice?.text)]
+      .filter((part) => typeof part === 'string')
+      .join('\n'),
+  )
+  const counts = PLAYABLE_MENTIONS.map((pattern) => text.match(pattern)?.length ?? 0)
+  mentionsByData.set(data, counts)
+  return counts
 }
 
 /** Clé de comparaison d'un locuteur : casse, accents, apostrophes et espaces neutralisés. */
@@ -138,22 +157,15 @@ export function readDialogueDramatis(options: {
     }
   }
 
-  const corpus = comparableText(
-    dialogueNodes
-      .flatMap((node) => [
-        typeof node.data?.line === 'string' ? node.data.line : '',
-        ...choicesOf(node).map((c) => (typeof c?.text === 'string' ? c.text : '')),
-      ])
-      .join('\n'),
-  )
   const excluded = new Set([npc, ...(options.notPlayer ?? [])].map(speakerKey))
+  const mentions = dialogueNodes.map(playableMentions)
   let player: string | null = null
   let bestMentions = 0
-  for (const candidate of PLAYABLE_CHARACTERS) {
+  for (const [index, candidate] of PLAYABLE_CHARACTERS.entries()) {
     if (excluded.has(speakerKey(candidate))) continue
-    const mentions = countMentions(corpus, mentionKey(candidate))
-    if (mentions > bestMentions) {
-      bestMentions = mentions
+    const total = mentions.reduce((sum, counts) => sum + counts[index], 0)
+    if (total > bestMentions) {
+      bestMentions = total
       player = candidate
     }
   }

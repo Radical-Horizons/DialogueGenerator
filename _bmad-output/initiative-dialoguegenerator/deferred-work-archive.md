@@ -1017,3 +1017,68 @@ nouvelle entrée de `deferred-work.md`.
   evidence: "`execute_generate_node` (`api/routers/graph_generation.py`) n'appelle `note_gdd_context_safe` que pour une suite, et `writeOpening` (`store/writeSlot/documentWrites.ts`) n'écrit que le texte reçu. À faire : noter le contexte pour l'ouverture aussi, puis recopier les deux champs de la réponse sur `START`."
   status: done (dette 2026-12-26) — `execute_generate_node` note le contexte d'une ouverture comme d'une suite, la pose le recopie sur `START` ; `test_result_notes_the_context_it_was_sent`, `writeSlotStore.options.test.ts` (« START note le contexte »).
 
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
+  summary: (non vérifié, medium si vrai) Une réouverture de la scène de 500 répliques sur environ 200 n'a pas affiché le graphe en 90 s (chrome de la scène présent, aucun viewport React Flow), même symptôme que l'échec intermittent noté en 20.2.
+  evidence: un passage du harnais de perf sous charge, non reproduit au passage complet suivant ; à établir en relançant `PERF_STEPS=load` plusieurs fois et en capturant la console et l'état du store au moment de l'échec.
+  status: done (dette 2026-12-26) — non reproduit : 355 ouvertures de suite sur le build de production, machine chargée (charge 10 à 14 pour 4 cœurs), toutes affichées, médiane 4,4 à 5 s, la plus lente 11 s ; seule une lecture du document ou de sa disposition restée sans réponse du serveur garde l'écran vide 90 s, le temps que sa requête expire (120 s).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
+  summary: Au palier « situer », la marge haute du cadre « ▲ JAMAIS ATTEINTES » (42 px écran, donc ~120 px de canvas à 34 %) recouvre une carte atteinte placée juste au-dessus du groupe : le cadre passe sur le bas de cette carte.
+  evidence: capture headless du 2026-12-09 (5 répliques, 2 orphelines, 34 %) : le haut du cadre coupe la carte « Le marteau ». Sans redisposition (exigence du lot B), piste : borner la marge haute à l'espace libre au-dessus du groupe, ou poser le libellé dans le cadre.
+  status: done (dette 2026-12-26) — avéré au navigateur (cadre 4 px au-dessus du bas de la carte à 34 %, 19 px à 21 %, libellé coupé) ; marges haute et basse bornées à l'espace libre, cadre 10 à 16 px sous la carte après (`UnreachedFrameNode.test.tsx`, `unreachedGroups.test.ts`).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
+  summary: `CHARS_PER_LINE` (estimation de hauteur des cartes) n'a pas été recalé sur la largeur de texte du champ (326 px au lieu de 332 px) : l'estimation peut sous-compter d'une ligne sur les répliques longues.
+  evidence: `LINE_BLOCK_PADDING_PX` a pris les +13 px de la boîte du champ ; la largeur utile a perdu 6 px (marges négatives et padding du board `Carte`). À mesurer sur Voknir avant de toucher la constante.
+  status: done (dette 2026-12-26) — mesuré sur 267 cartes au navigateur (dont 87 de vraies scènes) : 2 à 31 px sous-comptés (bordures, mots insécables), plus aucun ; `textCards.layout.test.ts` tient l'estimation au-dessus de hauteurs mesurées.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
+  summary: Une demande d'édition jamais servie (carte hors écran ou aux paliers « lire »/« situer ») n'expire pas : elle ouvre le champ et prend le focus dès que la carte repasse au palier « écrire », parfois bien plus tard, après un zoom sans rapport.
+  evidence: `graphViewStore.nodeEditRequest` n'est vidé que par le champ qui la sert ; ni changement de sélection ni délai ne l'efface. À trancher avec 20.9 (indice « Zoomez pour écrire », zoom automatique ou expiration au changement de sélection).
+  status: done (dette 2026-12-26) — elle tombe au clic ou à la molette suivants, au changement de scène, ou quand une touche sélectionne une autre carte (`useDropStaleEditRequest.test.ts` ; les gestes qui la posent restent servis : `e2e/scene-graph.spec.ts`).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: Une réponse testée prend jusqu'à 88 px de plus sur sa carte ; dans une scène déjà disposée, une carte peut donc recouvrir celle du dessous jusqu'au prochain « Disposer ».
+  evidence: `outcomesHeight` (7 + 4 × 18 + 3 × 3) contre 48 px d'écart vertical (36 en compact), et la spec interdit de déplacer à l'ouverture une carte déjà placée. Relevé en revue à la lecture, non mesuré sur les scènes réelles.
+  status: done (dette 2026-12-26) — les issues sont une colonne à droite du texte depuis le 2026-12-17 : une réponse testée ajoute au plus 33 px de haut, sous l'écart de 36 à 48 px, et 40 cartes testées mesurées tiennent toutes dans leur place ; plusieurs tests ajoutés après coup à la même carte se rangent par « Disposer ».
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: Le graphe de mesure à 500 répliques n'a aucun lien lointain : le coût de `GutterEdge` et de `gutterKey` n'est pas mesuré.
+  evidence: `scripts/generate-perf-graph.mjs` construit un arbre strict. Ajouter des renvois dans une fixture à part, pour garder comparables les chiffres de 20.2.
+  status: done (dette 2026-12-26) — `perf-graph-500-renvois.json` (120 renvois, `PERF_RENVOIS=1`), l'arbre reste inchangé ; mesuré sur le build : `gutterKey` coûtait 10,7 ms par touche, 3,8 après tri des seules cartes sources, et 2 à 5 ms par glisser ; `GutterEdge` 0,3 ms.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: Une issue reliée depuis une carte dont l'id contient `-choice-` n'est pas enregistrée.
+  evidence: `parseTestNodeId` (`testNodeSync.ts`, figé par la spec) découpe sur `-choice-` et refuse plus de deux morceaux ; l'ancien `graphToDocument` relisait l'arête. Aucun id de ce genre dans les 63 dialogues du dépôt le 2026-12-10. Correctif : découper sur le dernier `-choice-`.
+  status: done (dette 2026-12-26) — `parseTestNodeId` et son pendant serveur `split_test_node_id` coupent sur le dernier `-choice-` ; `graphStore.linkTestOutcome.test.ts` relie et relit l'issue d'une carte `node-choice-porte`.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-8a-issues-de-test-en-sorties-de-la-reponse.md`
+  summary: (préexistant) Juste après l'ouverture d'une scène, l'ajustement automatique peut reprendre un zoom posé entre-temps ; `e2e/graph-authoring-journey.spec.ts` en devient instable.
+  evidence: page à « 53 % · LIRE » après un zoom à 100 %, 1 échec sur 4 passages sur `2494f89e9` et 1 sur 7 avec la story. Cause probable, non prouvée : `runAutoFit` (`GraphCanvas`) relève sa vue de référence après le zoom, donc ne voit aucun mouvement.
+  status: done (dette 2026-12-26) — cause établie : la vue de référence se relevait à la demande, donc après le premier geste. Elle se relève à l'ouverture (`CanvasViewFraming`). Au navigateur, images ralenties : zoom repris 4 fois sur 4 avant, tenu 4 fois sur 4 après ; `GraphCanvas.loadFit.test.tsx`.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-clavier-pattern-composite-focus-visible-curseur-a-plan.md`
+  summary: Les cartes focalisables gardent l’annonce anglaise par défaut de React Flow (« Press enter or space to select a node… arrow keys to move ») et les flèches déplacent la carte sélectionnée, alors qu’ENTRÉE ouvre la réplique en scène.
+  evidence: NodeWrapper de `@reactflow/core` 11.11.4 pose `aria-describedby` et traite les flèches dès que `nodesFocusable` ; aucune `ariaLabel` par carte ni `disableKeyboardA11y` en scène (préexistant depuis 18.9 lot A).
+  status: done (dette 2026-12-26) — `disableKeyboardA11y` : au navigateur, trois flèches poussaient la carte de 45 px, elles ne déplacent plus que la vue ; description et liens en français (`GraphCanvas.textCards.test.tsx`).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9b-lentille-technique.md`
+  summary: `useGddStaleIndicator` envoie un POST d'empreinte à chaque montage de carte en lentille Technique (déplacement, passage de palier, bascule de lentille), sans cache.
+  evidence: le hook n'a aucune mémoïsation (déjà vrai pour `DialogueNode`) ; avec `onlyRenderVisibleElements`, les cartes se remontent souvent. Piste : cache module par instantané sérialisé, à courte durée de vie.
+  status: done (dette 2026-12-26) — une requête par sélection de fiches, partagée entre cartes et gardée une minute par React Query (`useGddStaleIndicator.test.tsx` : trois montages, un POST).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9b-lentille-technique.md`
+  summary: Non vérifié — une carte en lentille Technique (rangée d'id + pied ENTRÉE/POSE, ~84 px de plus ; réplique bornée à 2 lignes) peut dépasser la hauteur estimée en vue texte et chevaucher la carte suivante de sa colonne, la redisposition étant exclue.
+  evidence: gravité medium si avéré ; à trancher en mesurant le pire cas (réplique courte, plusieurs réponses) sur la scène de démonstration au palier « écrire », lentille Technique.
+  status: done (dette 2026-12-26) — avéré au navigateur : jusqu'à 79 px de plus pour une réplique courte, 31 px de recouvrement une fois disposée ; « Disposer » en lentille Technique réserve désormais la place des deux vues (plus aucun recouvrement sur `passeur-du-gue`), basculer ne déplace rien.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-lentille-technique-et-popovers-ancres-plan.md`
+  summary: Lâcher « SUITE → » sur le corps d'une carte ne relie rien, alors que les ports de réponse le peuvent ; il faut viser le port d'entrée.
+  evidence: `onConnectStart` (`useReactFlowHandlers.ts`) ne retient que les poignées de réponse (`isChoiceHandle`), donc `onConnectEnd` ne complète pas un lâcher hors poignée pour le port sans id ; l'e2e `graph-connection-target-dropdown` vise `entryPortOf` pour cette raison.
+  status: done (dette 2026-12-26) — `onConnectStart` retient aussi le port sans id : lâché au milieu d'une carte, il la relie (`useReactFlowHandlers.test.tsx`, `e2e/graph-suite-link.spec.ts` vise maintenant le corps).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-remplir-et-revoir-en-serie-5-sessions-estimation-plan.md`
+  summary: "(cas limite) Une réponse testée qui garde un `targetNode` vers un nœud absent compte, comme `listOpenSlots`, un emplacement de réponse (`parent|i|-`) ; l'orchestrateur, voyant le test, écrit alors toutes ses issues vides en un passage au lieu d'une seule réplique."
+  evidence: "aucun cas dans le corpus (`tests/fixtures/unity_dialogues/inputs`) ; `_open_target_copy` (`api/routers/scene_lots.py`) vide la cible absente. À trancher si un import en produit."
+  status: done (dette 2026-12-26) — elle se suit désormais par ses issues des deux côtés (`readPathNodes` du front, `_script_nodes` du serveur) : un emplacement par issue vide, donc un appel par emplacement ; cas ajouté au miroir `scene_slot_cases.json`.
+

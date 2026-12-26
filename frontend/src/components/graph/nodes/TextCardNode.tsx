@@ -26,6 +26,7 @@ import {
   useContext,
   useMemo,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -60,7 +61,7 @@ import type { ZoomTier } from '../../../utils/zoomTiers'
 import { TextCardCanvasHiddenContext, TextCardCanvasReadOnlyContext } from './textCardCanvasContext'
 import { moveFocusFromCard, placeCardFocus } from '../cardTabOrder'
 import { formatVisibilityConditionsSummary } from '../../../utils/visibilityConditions'
-import { textCardWidth } from '../../../utils/textCardLayout'
+import { CARD_KEYS_HELP_ID, textCardWidth } from '../../../utils/textCardLayout'
 import { CardHeader } from './textCard/CardHeader'
 import { hasWrittenFollowUp, type TextCardData } from './textCard/cardModel'
 import { EntryPort } from './textCard/EntryPort'
@@ -149,6 +150,10 @@ export const TextCardNode = memo(function TextCardNode({
   const focusCard = useCallback(() => {
     const wrapper = articleRef.current?.closest<HTMLElement>('.react-flow__node')
     if (wrapper) placeCardFocus(wrapper)
+  }, [])
+  // Le nœud React Flow porte le focus de la carte, mais il ne laisse pas choisir sa description.
+  useLayoutEffect(() => {
+    articleRef.current?.closest('.react-flow__node')?.setAttribute('aria-describedby', CARD_KEYS_HELP_ID)
   }, [])
   // Aucun champ pendant une multi-sélection (lasso, MAJ+clic) : le focus revient à la carte, comme à
   // la sortie d'un champ (story 18.9), et le champ se ferme par son `blur`. Abonnement tenu seulement

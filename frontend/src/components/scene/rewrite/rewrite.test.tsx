@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../../../store/graphStore'
+import { openScene } from '../../../testFixtures/openScene'
 import { useRewriteStore } from '../../../store/rewriteStore'
 import { DialogueLineField } from '../DialogueLineField'
 import { DialogueChoiceField } from '../DialogueChoiceField'
@@ -73,7 +74,7 @@ describe('Réécrire une sélection — champ (story 20.13)', () => {
     media.tablet = true
     rewriteSpan.mockReset()
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [dialogueNode()],
       edges: [],
       undoStack: [],

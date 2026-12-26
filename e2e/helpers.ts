@@ -171,7 +171,8 @@ async function placeCardAtFullZoom(page: Page, nodeId: string): Promise<void> {
 
 /** Coin haut gauche de la carte à 100 % : palier « écrire ». */
 export async function showCardAtFullZoom(page: Page, nodeId: string): Promise<Locator> {
-  // Le premier ajustement du canvas peut passer après le nôtre : on le repose jusqu'à ce qu'il tienne.
+  // `setViewport` ne bouge la vue qu'à l'image suivante : un ajustement automatique déjà demandé
+  // peut le couper avant. On le repose jusqu'à ce qu'il tienne.
   await expect(async () => {
     await placeCardAtFullZoom(page, nodeId)
     await page.waitForTimeout(E2E_MS.viewSettle)
@@ -202,9 +203,4 @@ export async function dragPortTo(page: Page, port: Locator, target: CardPoint): 
 /** Port de suite d'une carte sans réponse (« SUITE → », sans id de poignée). */
 export function nextPortOf(card: Locator): Locator {
   return card.getByTestId('text-card-next').locator('.react-flow__handle.source')
-}
-
-/** Port d'entrée d'une carte : on y lâche un lien de suite (pas de repli « lâché sur la carte »). */
-export function entryPortOf(card: Locator): Locator {
-  return card.locator('.react-flow__handle.target').first()
 }

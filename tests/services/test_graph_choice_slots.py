@@ -12,6 +12,7 @@ from services.graph_choice_slots import (
     is_intended_end,
     outcome_already_written,
     requested_test_outcomes,
+    split_test_node_id,
 )
 
 _TEST = "Raison+Rhétorique:8"
@@ -88,3 +89,18 @@ def test_intended_end_ignored_on_tested_choice_and_default_end() -> None:
 def test_outcome_already_written_names_outcome() -> None:
     """Le refus nomme l'issue avec le libellé du board."""
     assert "É. CRIT" in outcome_already_written("critical-failure")
+
+
+@pytest.mark.parametrize(
+    ("node_id", "expected"),
+    [
+        ("test-node-NODE_P-choice-0", ("NODE_P", 0)),
+        ("test-node-node-choice-porte-choice-1", ("node-choice-porte", 1)),
+        ("test-node-NODE_P", None),
+        ("test-node-NODE_P-choice--1", None),
+        ("NODE_P-choice-0", None),
+    ],
+)
+def test_split_test_node_id_cuts_on_last_separator(node_id: str, expected: Any) -> None:
+    """L'id du nœud de dialogue peut contenir ``-choice-`` : seul le dernier sépare l'index."""
+    assert split_test_node_id(node_id) == expected
