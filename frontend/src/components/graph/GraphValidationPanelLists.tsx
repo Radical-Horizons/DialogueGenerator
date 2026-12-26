@@ -297,7 +297,7 @@ export function ValidationWarningsByType({
             const handleClick = () => {
               navigateToValidationWarningTarget(warn, {
                 isCycle: Boolean(isCycle),
-                cycleNodeIds: warn.cycle_nodes,
+                cycleNodeIds: warn.cycle_nodes ?? undefined,
                 setSelectedNode,
               })
             }

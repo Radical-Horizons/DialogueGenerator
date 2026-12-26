@@ -720,12 +720,3 @@ def get_dialogue_flag_reference_validation_service(flags: Annotated[FlagCatalogS
     )
 
     return DialogueFlagReferenceValidationService(flags)
-
-
-def get_dialogue_preview_service(request: Request):
-    """Retourne DialoguePreviewService (Story 9.4, preview état masque visibilité)."""
-    from services.dialogue_preview_service import DialoguePreviewService
-
-    container = get_service_container(request)
-    svc: DialoguePreviewService = container.get_dialogue_preview_service()
-    return svc

@@ -14,7 +14,7 @@ export interface DocumentGetResponse {
   document: Record<string, unknown>
   schemaVersion: string
   revision: number
-  capabilities?: DialogueCapabilities
+  capabilities?: DialogueCapabilities | null
 }
 
 export interface PutDocumentRequest {

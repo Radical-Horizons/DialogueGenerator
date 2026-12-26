@@ -105,7 +105,7 @@ export interface ContextSelection {
   scene_location?: Record<string, unknown>
   generation_settings?: Record<string, unknown>
   /** Fiches de la recherche et fiches gardées ; clé absente sans l'une ni l'autre, jamais `null`. */
-  gdd_search?: GddSearchSelection
+  gdd_search?: GddSearchSelection | null
 }
 
 /**
@@ -222,9 +222,9 @@ export interface CharacterResponse {
 export interface CharacterListResponse {
   characters: CharacterResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface LocationResponse {
@@ -235,9 +235,9 @@ export interface LocationResponse {
 export interface LocationListResponse {
   locations: LocationResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface ItemResponse {
@@ -248,9 +248,9 @@ export interface ItemResponse {
 export interface ItemListResponse {
   items: ItemResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface SpeciesResponse {
@@ -261,9 +261,9 @@ export interface SpeciesResponse {
 export interface SpeciesListResponse {
   species: SpeciesResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface CommunityResponse {
@@ -274,9 +274,9 @@ export interface CommunityResponse {
 export interface CommunityListResponse {
   communities: CommunityResponse[]
   total: number
-  page?: number
-  page_size?: number
-  total_pages?: number
+  page?: number | null
+  page_size?: number | null
+  total_pages?: number | null
 }
 
 export interface NarrativeContextResponse {
@@ -310,7 +310,7 @@ export interface SuggestionItem {
 }
 
 export interface SuggestionsRequest {
-  trigger_type: string
+  trigger_type: EntityTypeStr
   trigger_name: string
   already_selected?: ContextSelection | null
   dialogue_type?: string | null
@@ -393,7 +393,6 @@ export interface GenerateUnityDialogueRequest extends BasePromptRequest {
   llm_model_identifier: string
   max_completion_tokens?: number | null
   reasoning_effort?: ReasoningEffort | null
-  field_configs?: Record<string, string[]>
   organization_mode?: string
   /** Aligné Pydantic ``reasoning_summary`` (ex. ``"auto"``). */
   reasoning_summary?: 'auto' | null
@@ -412,7 +411,7 @@ export interface ReasoningTrace {
 
 export interface GenerateUnityDialogueResponse {
   json_content: string
-  title?: string
+  title?: string | null
   reasoning_trace?: ReasoningTrace | null
   raw_prompt: RawPrompt
   prompt_hash: string
@@ -478,26 +477,26 @@ export interface UnityDialogueMetadata {
   size_bytes: number
   modified_time: string
   /** Date de création (ISO) : index SQLite si indexé, sinon repli fichier. */
-  created_at?: string
-  title?: string
+  created_at?: string | null
+  title?: string | null
   /** Personnages (`speaker`) uniques du dialogue, pour la recherche (FR81). */
-  speakers?: string[]
+  speakers?: string[] | null
   /** Texte cherchable minuscule (répliques concaténées, borné) pour FR81. */
-  search_text?: string
+  search_text?: string | null
   /** Identifiant propriétaire (index SQLite) — filtre auteur FR82. */
-  owner_id?: string
+  owner_id?: string | null
   /** Username du propriétaire résolu, si indexé. */
-  owner_username?: string
+  owner_username?: string | null
   /** Coût LLM agrégé en euros ; absent si aucun usage connu. */
   total_cost_eur?: number | null
   /** Identifiant du dernier éditeur indexé. */
-  last_modified_by?: string
+  last_modified_by?: string | null
   /** Username du dernier éditeur indexé. */
-  last_modified_by_username?: string
+  last_modified_by_username?: string | null
   share_count?: number
   /** Présent côté UI / listes enrichies ; optionnel selon l’endpoint. */
-  node_count?: number
-  edge_count?: number
+  node_count?: number | null
+  edge_count?: number | null
   /** Répliques écrites (nœuds dont `line` n'est pas vide) — « N RÉPLIQUES » du classeur. */
   reply_count?: number | null
   /** Réplique d'ouverture, 280 caractères au plus (Accueil, story 20.26). */
@@ -525,7 +524,7 @@ export interface UnityDialogueMetadata {
     can_edit: boolean
     can_delete: boolean
     is_owner: boolean
-  }
+  } | null
 }
 
 export interface SceneCastMember {
@@ -549,10 +548,10 @@ export interface UnityDialogueListResponse {
 export interface UnityDialogueReadResponse {
   filename: string
   json_content: string
-  title?: string
+  title?: string | null
   size_bytes: number
   modified_time: string
-  capabilities?: UnityDialogueMetadata['capabilities']
+  capabilities?: UnityDialogueMetadata['capabilities'] | null
 }
 
 // FR42 — types juge qualité (canoniques dans graph.ts).

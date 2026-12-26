@@ -519,7 +519,7 @@ export function useGraphToolbar(
     }
     const { nodes } = useGraphStore.getState()
     const unityIndexMap = buildUnityNodeIndexToIdMap(nodes)
-    const graphNodeId = resolveGraphNodeIdFromUnityPath(issue.path, unityIndexMap)
+    const graphNodeId = resolveGraphNodeIdFromUnityPath(issue.path ?? undefined, unityIndexMap)
     if (graphNodeId) {
       useGraphViewStore.getState().focusNode(graphNodeId)
       return

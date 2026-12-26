@@ -20,7 +20,6 @@ from api.dependencies import (
     get_choice_effect_validation_service,
     get_config_service,
     get_dialogue_flags_service,
-    get_dialogue_preview_service,
     get_document_persistence_service,
     get_request_id,
     get_visibility_condition_validation_service,
@@ -28,7 +27,6 @@ from api.dependencies import (
 )
 from api.routers.auth import get_current_user
 from api.exceptions import APIException, NotFoundException, ValidationException, InternalServerException
-from api.schemas.dialogue_preview import DialoguePreviewRequest, DialoguePreviewResponse
 from api.schemas.documents import (
     CheckMigrationResponse,
     DocumentGetResponse,
@@ -256,64 +254,6 @@ def get_document(
         logger.exception(f"Erreur GET document {document_id} (request_id: {request_id})")
         raise InternalServerException(
             message="Erreur lors de la lecture du document",
-            details={"error": str(e)},
-            request_id=request_id,
-        )
-
-
-@router.post(
-    "/{document_id}/preview",
-    response_model=DialoguePreviewResponse,
-    status_code=status.HTTP_200_OK,
-)
-def post_document_preview(
-    document_id: str,
-    body: DialoguePreviewRequest,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)],
-    preview_service: Annotated[Any, Depends(get_dialogue_preview_service)],
-    persistence_service: Annotated[
-        DocumentPersistenceService,
-        Depends(get_document_persistence_service),
-    ],
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-) -> DialoguePreviewResponse:
-    """Évalue la visibilité nœuds/choix pour un état simulé (Story 9.4).
-
-    409 si ``revision`` dans le corps ne correspond pas à la révision persistée.
-    """
-    try:
-        base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
-        persisted = persistence_service.read_document(base_dir, doc_id, current_user)
-        document = persisted.document
-        revision = persisted.revision
-        try:
-            return preview_service.preview_document(document, body, stored_revision=revision)
-        except ValueError as exc:
-            if str(exc) == "revision_stale":
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail={
-                        "code": "revision_stale",
-                        "expected_revision": revision,
-                        "request_id": request_id,
-                    },
-                ) from exc
-            raise
-    except DialogueAccessDeniedError:
-        _raise_access_denied(document_id)
-    except (FileNotFoundError, DialogueNotFoundError):
-        raise NotFoundException(
-            resource_type="Document",
-            resource_id=document_id,
-            request_id=request_id,
-        )
-    except (ValidationException, NotFoundException, HTTPException):
-        raise
-    except Exception as e:
-        logger.exception(f"Erreur POST preview document {document_id} (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors du preview document",
             details={"error": str(e)},
             request_id=request_id,
         )

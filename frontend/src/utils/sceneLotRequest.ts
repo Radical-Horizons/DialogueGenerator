@@ -5,7 +5,7 @@
  */
 import type { Node } from 'reactflow'
 import type { BatchGenerateParentSpec } from '../api/batchNodeGeneration'
-import type { GenerateNodeRequest, GraphGenerationSettings } from '../types/graph'
+import type { GraphGenerationSettings, UnityDialogueNodeSnapshot } from '../types/graph'
 import { useGraphStore } from '../store/graphStore'
 import { useLLMStore } from '../store/llmStore'
 import { effectiveSceneSheet, openSceneGeneration } from '../store/slices/sceneSlice'
@@ -35,7 +35,7 @@ export function buildParentSpec(parentId: string): BatchGenerateParentSpec | nul
   return {
     parent_node_id: parentId,
     parent_node_content: { ...(node.data as Record<string, unknown>) },
-    context_selections: generation.contextSelections as unknown as Record<string, unknown>,
+    context_selections: generation.contextSelections,
     user_instructions: composeSceneInstructions(generation.brief, ''),
     npc_speaker_id: generation.npcSpeakerId,
     player_character_id: generation.playerCharacterId,
@@ -45,7 +45,7 @@ export function buildParentSpec(parentId: string): BatchGenerateParentSpec | nul
 export type SceneBatchCommonBody = GraphGenerationSettings & {
   narrative_tags?: string[]
   author_profile?: string
-  dialogue_nodes: GenerateNodeRequest['dialogue_nodes']
+  dialogue_nodes: UnityDialogueNodeSnapshot[]
   llm_model_identifier: string
 }
 
@@ -75,7 +75,7 @@ export async function buildSceneBatchCommonBody(firstParentId: string | null): P
  * `choiceId` aussi : le serveur en tire la `choice_key` qui retrouve la réponse à l'arrivée ; sans lui,
  * aucun résultat payé ne se pose.
  */
-export function serializeSceneLotNodes(nodes: Node[]): GenerateNodeRequest['dialogue_nodes'] {
+export function serializeSceneLotNodes(nodes: Node[]): UnityDialogueNodeSnapshot[] {
   const byId = new Map(nodes.map((node) => [node.id, node]))
   return serializeDialogueNodesForApi(nodes).map((snapshot) => {
     const data = (byId.get(snapshot.id)?.data ?? {}) as { choices?: unknown }

@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
-    from services.dialogue_preview_service import DialoguePreviewService
     from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
     from services.gdd_notion_sync_service import GddNotionSyncService
     from services.graph_node_orchestrator import GraphNodeOrchestrator
@@ -146,7 +145,6 @@ class ServiceContainer:
         self._context_rule_service: Optional[ContextRuleService] = None
         self._cd_rules_service: Optional[ContextDroppingRulesService] = None
         self._gdd_notion_sync_service: Optional["GddNotionSyncService"] = None
-        self._dialogue_preview_service: Optional["DialoguePreviewService"] = None
         self._global_relation_index: Optional[Dict[str, str]] = None
         self._gdd_system_pages: Optional[GddSystemPagesReader] = None
         self._flag_catalog: Optional[FlagCatalogService] = None
@@ -908,20 +906,6 @@ class ServiceContainer:
         root = Path(__file__).resolve().parent.parent
         return resolve_gdd_categories_path(root)
 
-    @_created_once
-    def get_dialogue_preview_service(self) -> "DialoguePreviewService":
-        """Retourne le service preview document (Story 9.4).
-
-        Returns:
-            Instance singleton de DialoguePreviewService.
-        """
-        if self._dialogue_preview_service is None:
-            from services.dialogue_preview_service import DialoguePreviewService
-
-            self._dialogue_preview_service = DialoguePreviewService()
-            logger.info("DialoguePreviewService initialisé dans le container.")
-        return self._dialogue_preview_service
-    
     def get_unity_dialogue_orchestrator(self, request_id: str):
         """Crée un orchestrateur Unity Dialogue avec toutes les dépendances.
         
@@ -1003,7 +987,6 @@ class ServiceContainer:
         self._context_rule_service = None
         self._cd_rules_service = None
         self._gdd_notion_sync_service = None
-        self._dialogue_preview_service = None
         self._gdd_system_pages = None
         self._flag_catalog = None
         self.close()

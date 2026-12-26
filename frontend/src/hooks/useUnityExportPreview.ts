@@ -201,7 +201,7 @@ export function useUnityExportPreview(
       // Un dialogue enregistré passe par le même chemin qu'« Export Unity » :
       // save-and-write le refuserait en 409 canonical_revision_required.
       const { jsonContent, filename } = payload.document_id
-        ? await exportPersistedUnityDocument(payload.document_id, payload.metadata?.filename)
+        ? await exportPersistedUnityDocument(payload.document_id, payload.metadata?.filename ?? undefined)
         : await graphAPI.saveGraphAndWrite(payload).then((r) => ({
             jsonContent: r.json_content,
             filename: r.filename,

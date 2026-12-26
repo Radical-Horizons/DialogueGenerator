@@ -19,12 +19,12 @@ class RuleCondition(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     entity_type: EntityTypeStr = Field(
-        validation_alias=AliasChoices("entity_type", "entityType"),
+        validation_alias=AliasChoices("entityType", "entity_type"),
         serialization_alias="entityType",
     )
     entity_name: Optional[str] = Field(
         default=None,
-        validation_alias=AliasChoices("entity_name", "entityName"),
+        validation_alias=AliasChoices("entityName", "entity_name"),
         serialization_alias="entityName",
     )
 
@@ -39,17 +39,17 @@ class CreateRuleRequest(BaseModel):
     priority: Optional[int] = Field(None, ge=1)
     condition_operator: Literal["AND", "OR"] = Field(
         default="OR",
-        validation_alias=AliasChoices("condition_operator", "conditionOperator"),
+        validation_alias=AliasChoices("conditionOperator", "condition_operator"),
     )
     conditions: list[RuleCondition] = Field(..., min_length=1)
     suggested_types: list[EntityTypeStr] = Field(
         ...,
         min_length=1,
-        validation_alias=AliasChoices("suggested_types", "suggestedTypes"),
+        validation_alias=AliasChoices("suggestedTypes", "suggested_types"),
     )
     dialogue_type: Optional[DialogueTypeStr] = Field(
         default=None,
-        validation_alias=AliasChoices("dialogue_type", "dialogueType"),
+        validation_alias=AliasChoices("dialogueType", "dialogue_type"),
     )
 
 
@@ -63,17 +63,17 @@ class UpdateRuleRequest(BaseModel):
     priority: Optional[int] = Field(None, ge=1)
     condition_operator: Optional[Literal["AND", "OR"]] = Field(
         default=None,
-        validation_alias=AliasChoices("condition_operator", "conditionOperator"),
+        validation_alias=AliasChoices("conditionOperator", "condition_operator"),
     )
     conditions: Optional[list[RuleCondition]] = Field(None, min_length=1)
     suggested_types: Optional[list[EntityTypeStr]] = Field(
         default=None,
         min_length=1,
-        validation_alias=AliasChoices("suggested_types", "suggestedTypes"),
+        validation_alias=AliasChoices("suggestedTypes", "suggested_types"),
     )
     dialogue_type: Optional[DialogueTypeStr] = Field(
         default=None,
-        validation_alias=AliasChoices("dialogue_type", "dialogueType"),
+        validation_alias=AliasChoices("dialogueType", "dialogue_type"),
     )
 
 
@@ -87,25 +87,25 @@ class ContextRule(BaseModel):
     enabled: bool
     priority: int
     condition_operator: Literal["AND", "OR"] = Field(
-        validation_alias=AliasChoices("condition_operator", "conditionOperator"),
+        validation_alias=AliasChoices("conditionOperator", "condition_operator"),
         serialization_alias="conditionOperator",
     )
     conditions: list[RuleCondition]
     suggested_types: list[EntityTypeStr] = Field(
-        validation_alias=AliasChoices("suggested_types", "suggestedTypes"),
+        validation_alias=AliasChoices("suggestedTypes", "suggested_types"),
         serialization_alias="suggestedTypes",
     )
     dialogue_type: Optional[DialogueTypeStr] = Field(
         default=None,
-        validation_alias=AliasChoices("dialogue_type", "dialogueType"),
+        validation_alias=AliasChoices("dialogueType", "dialogue_type"),
         serialization_alias="dialogueType",
     )
     created_at: str = Field(
-        validation_alias=AliasChoices("created_at", "createdAt"),
+        validation_alias=AliasChoices("createdAt", "created_at"),
         serialization_alias="createdAt",
     )
     updated_at: str = Field(
-        validation_alias=AliasChoices("updated_at", "updatedAt"),
+        validation_alias=AliasChoices("updatedAt", "updated_at"),
         serialization_alias="updatedAt",
     )
 
@@ -116,7 +116,7 @@ class DialogueTypeRulesResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     dialogue_type: DialogueTypeStr = Field(
-        validation_alias=AliasChoices("dialogue_type", "dialogueType"),
+        validation_alias=AliasChoices("dialogueType", "dialogue_type"),
         serialization_alias="dialogueType",
     )
     source: Literal["specific", "fallback_global"]

@@ -2,7 +2,7 @@
  * Types TypeScript pour les templates custom de génération (alignés sur api/schemas/template.py).
  */
 
-import type { ContextSelection, ReasoningEffort } from './api'
+import type { ContextSelection } from './api'
 import type { ContextDroppingRules } from './graph'
 
 export interface TemplateMetadata {
@@ -18,18 +18,18 @@ export interface TemplateConfiguration {
   characters: string[]
   locations: string[]
   region: string
-  subLocation?: string
+  subLocation?: string | null
   sceneType: string
   instructions: string
-  fieldConfigs?: Record<string, string[]>
+  fieldConfigs?: Record<string, string[]> | null
   contextSelections?: ContextSelection
   selectedRegion?: string | null
-  selectedSubLocations?: string[]
+  selectedSubLocations?: string[] | null
   topP?: number | null
-  reasoningEffort?: ReasoningEffort | null
+  reasoningEffort?: string | null
   maxCompletionTokens?: number | null
   maxChoices?: number | null
-  llmModel?: string
+  llmModel?: string | null
   llmProvider?: string | null
   temperature?: number | null
   /** Règles d'abandon de contexte propres au template ; absentes : celles du serveur. */

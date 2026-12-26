@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Node, Edge } from 'reactflow'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { useGraphStore, type GraphState } from '../store/graphStore'
-import type { SaveGraphResponse } from '../types/graph'
+import type { SaveOutcome } from '../types/graph'
 
 function makeQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -106,7 +106,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
   it('déclenche saveDialogue automatiquement quand hasUnsavedChanges=true et dialogue ouvert', async () => {
     const saveDialogueMock: GraphState['saveDialogue'] = vi
       .fn()
-      .mockResolvedValue({ success: true, filename: 'doc' } as SaveGraphResponse)
+      .mockResolvedValue({ success: true, filename: 'doc' } as SaveOutcome)
     const validateGraphMock: GraphState['validateGraph'] = vi.fn().mockResolvedValue(undefined)
 
     useGraphStore.setState({
@@ -182,7 +182,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
   it('un dialogue sans nœud s’enregistre quand sa fiche de scène change, et seulement alors', async () => {
     const saveDialogueMock: GraphState['saveDialogue'] = vi
       .fn()
-      .mockResolvedValue({ success: true, filename: 'doc' } as SaveGraphResponse)
+      .mockResolvedValue({ success: true, filename: 'doc' } as SaveOutcome)
     useGraphStore.setState({
       saveDialogue: saveDialogueMock,
       validateGraph: vi.fn().mockResolvedValue(undefined),

@@ -2,11 +2,13 @@
  * Types TypeScript pour l'API Graph Editor.
  */
 
+import type { ContextSelection, ReasoningEffort } from './api'
+
 export interface GraphMetadata {
   title: string
   node_count: number
   edge_count: number
-  filename?: string
+  filename?: string | null
 }
 
 export interface GraphNodePayload {
@@ -47,8 +49,12 @@ export interface SaveGraphResponse {
   success: boolean
   filename: string
   json_content: string
-  ack_seq?: number
-  last_seq?: number
+  ack_seq?: number | null
+  last_seq?: number | null
+}
+
+/** Ce qu'un enregistrement de la scène rend à l'écran. */
+export interface SaveOutcome extends SaveGraphResponse {
   /** Un 409 a été écrasé : une version serveur plus récente a été remplacée par le graphe. */
   replacedNewerVersion?: boolean
   /** Cet enregistrement portait un nouveau titre : la bibliothèque est à rafraîchir. */
@@ -68,30 +74,56 @@ export interface ExportPreviewResponse {
 }
 
 /**
- * Réglages d'une génération du graphe : budget de la fiche de scène et raisonnement de session
- * (story 20.25), puis règles du jeu, prompt système, nombre de réponses et longueur maximale de
- * Réglages › Modèles et budget (story 20.27 lot C). Absents = défauts du serveur et du modèle.
+ * Réglages d'un appel du graphe : budget de la fiche de scène et raisonnement de session (story
+ * 20.25), puis règles du jeu, prompt système et longueur maximale de Réglages › Modèles et budget
+ * (story 20.27 lot C). Absents = défauts du serveur et du modèle.
  */
-export interface GraphGenerationSettings {
+export interface GraphCallSettings {
   max_context_tokens?: number
-  reasoning_effort?: string
+  reasoning_effort?: ReasoningEffort
   game_rules?: string
   system_prompt_override?: string
-  max_choices?: number | null
-  choices_mode?: 'free' | 'capped'
   max_completion_tokens?: number
   /** Note d'intention par nœud (story 20.23) ; absent = défaut du serveur. */
   intent_notes?: boolean
 }
 
+/** Mêmes réglages, pour un appel qui écrit des réponses. */
+export interface GraphGenerationSettings extends GraphCallSettings {
+  max_choices?: number | null
+  choices_mode?: 'free' | 'capped'
+}
+
 /** Issue d'un test (miroir de `TestOutcome` dans `api/schemas/graph.py`). */
 export type TestOutcomeName = 'critical-failure' | 'failure' | 'success' | 'critical-success'
+
+export interface UnityDialogueChoiceSnapshot {
+  text: string
+  targetNode?: string
+  test?: string
+  testSuccessNode?: string
+  testCriticalSuccessNode?: string
+  testFailureNode?: string
+  testCriticalFailureNode?: string
+  /** Fin voulue par l'auteur : aucune suite à écrire. */
+  intendedEnd?: boolean
+}
+
+/** Réplique du dialogue ouvert, telle qu'une génération la reçoit. */
+export interface UnityDialogueNodeSnapshot {
+  id: string
+  speaker: string
+  line: string
+  /** Suite directe (« SUITE »), sans réponse du joueur. */
+  nextNode?: string
+  choices: UnityDialogueChoiceSnapshot[]
+}
 
 export interface GenerateNodeRequest extends GraphGenerationSettings {
   parent_node_id: string
   parent_node_content: Record<string, unknown>
   user_instructions: string
-  context_selections: Record<string, unknown>
+  context_selections: ContextSelection
   max_choices?: number | null
   npc_speaker_id?: string
   player_character_id?: string
@@ -112,20 +144,15 @@ export interface GenerateNodeRequest extends GraphGenerationSettings {
   dialogue_id?: string
   template_id?: string
   template_name?: string
-  dialogue_nodes?: Array<{
-    id: string
-    speaker: string
-    line: string
-    choices: Array<{ text: string; targetNode?: string }>
-  }>
+  dialogue_nodes?: UnityDialogueNodeSnapshot[]
 }
 
 /** Requête pour estimer le coût avant génération (même structure que GenerateNodeRequest). */
-export interface EstimateCostRequest extends GraphGenerationSettings {
+export interface EstimateCostRequest extends GraphCallSettings {
   parent_node_id: string
   parent_node_content: Record<string, unknown>
   user_instructions: string
-  context_selections: Record<string, unknown>
+  context_selections: ContextSelection
   max_choices?: number | null
   npc_speaker_id?: string
   player_character_id?: string
@@ -140,7 +167,7 @@ export interface EstimateCostRequest extends GraphGenerationSettings {
    */
   target_outcome?: TestOutcomeName | null
   generate_all_choices?: boolean
-  dialogue_nodes?: GenerateNodeRequest['dialogue_nodes']
+  dialogue_nodes?: UnityDialogueNodeSnapshot[]
 }
 
 /** Ligne d'une section de l'aperçu : fiche liée ou étape du chemin. */
@@ -152,9 +179,9 @@ export interface PromptPreviewItem {
   mode?: 'full' | 'excerpt' | null
   tag?: string | null
   /** Fiche ajoutée par la recherche de la scène, ou gardée par l'auteur. */
-  chosen?: boolean
+  chosen?: boolean | null
   /** Id Notion, sous une recherche ou des fiches gardées (homonymes). */
-  fiche_id?: string
+  fiche_id?: string | null
 }
 
 export type PromptPreviewSectionKey = 'scene' | 'linked' | 'path' | 'author_profile' | 'technical'
@@ -175,16 +202,16 @@ export interface PromptPreviewResponse {
   model_id: string
   max_context_tokens: number
   context_budget_auto: boolean
-  reasoning_effort?: string | null
+  reasoning_effort?: ReasoningEffort | null
   raw_prompt: string
   structured_prompt?: Record<string, unknown> | null
   /** Fiches coupées par le budget, nommées. */
-  abridged_fiches?: string[]
-  removed_fiches?: string[]
+  abridged_fiches?: string[] | null
+  removed_fiches?: string[] | null
 }
 
 export interface EstimateCostPerNodeBreakdown {
-  choice_index?: number
+  choice_index?: number | null
   prompt_tokens: number
   completion_tokens: number
   estimated_cost_eur: number
@@ -196,14 +223,14 @@ export interface EstimateCostResponse {
   completion_tokens: number
   model_id: string
   provider: string
-  batch_count?: number
-  per_node_breakdown?: EstimateCostPerNodeBreakdown[]
+  batch_count?: number | null
+  per_node_breakdown?: EstimateCostPerNodeBreakdown[] | null
   /** AC #3 — comparaison inter-providers */
-  alternative_provider?: string
-  alternative_model_id?: string
-  alternative_cost_eur?: number
+  alternative_provider?: string | null
+  alternative_model_id?: string | null
+  alternative_cost_eur?: number | null
   /** Différence en % vs provider actuel (négatif = alternatif moins cher) */
-  cost_difference_pct?: number
+  cost_difference_pct?: number | null
 }
 
 /** Entrée d'historique de régénération (Story 1.10 - AC#3). */
@@ -218,20 +245,20 @@ export interface RegenerationEntry {
 export interface SuggestedConnection {
   from: string
   to: string
-  via_choice_index?: number
+  via_choice_index?: number | null
   connection_type: string
 }
 
 export interface GenerateNodeResponse {
   node?: GraphNodePayload // Pour backward compatibility
-  nodes?: GraphNodePayload[] // Liste de nœuds générés (pour génération batch)
+  nodes?: GraphNodePayload[] | null // Liste de nœuds générés (pour génération batch)
   suggested_connections: SuggestedConnection[]
   parent_node_id: string
-  batch_count?: number // Nombre total de nœuds générés en batch (si applicable)
-  generated_choices_count?: number
-  connected_choices_count?: number
-  failed_choices_count?: number
-  total_choices_count?: number
+  batch_count?: number | null // Nombre total de nœuds générés en batch (si applicable)
+  generated_choices_count?: number | null
+  connected_choices_count?: number | null
+  failed_choices_count?: number | null
+  total_choices_count?: number | null
   /** Empreinte SHA-256 du contexte GDD au moment de la génération (Story 3.9). */
   context_gdd_content_fingerprint?: string | null
   /** Avertissements non bloquants (ex. test hors catalogue caractéristiques/compétences). */
@@ -268,25 +295,25 @@ export interface LoreAmbiguityCandidate {
 
 export interface ValidationErrorDetail {
   type: string
-  node_id?: string
+  node_id?: string | null
   message: string
   severity: string
   /** Story 9.5 — flag catalogue concerné */
-  referenced_flag_id?: string
+  referenced_flag_id?: string | null
   /** Story 9.5 — suggestion typo */
-  suggested_flag_id?: string
-  target?: string
-  cycle_path?: string
-  cycle_nodes?: string[]
-  cycle_id?: string
+  suggested_flag_id?: string | null
+  target?: string | null
+  cycle_path?: string | null
+  cycle_nodes?: string[] | null
+  cycle_id?: string | null
   /** Référence GDD (FR38 lore) */
-  gdd_reference?: string
+  gdd_reference?: string | null
   /** FR39 — sous-type heuristique */
-  lore_subtype?: string
+  lore_subtype?: string | null
   /** FR39 — clé stable pour persistance UI */
-  lore_warning_key?: string
+  lore_warning_key?: string | null
   /** FR39 — candidats GDD (ambiguïté) */
-  ambiguity_candidates?: LoreAmbiguityCandidate[]
+  ambiguity_candidates?: LoreAmbiguityCandidate[] | null
 }
 
 /** Fait GDD pour validation lore explicite (aligné Pydantic `GddLoreFactPayload`). */
@@ -300,7 +327,7 @@ export interface GddLoreFactPayload {
 export interface ValidateLoreExplicitRequest {
   nodes: unknown[]
   edges: unknown[]
-  context_selections?: Record<string, unknown>
+  context_selections?: ContextSelection
   scene_instruction?: string
   gdd_lore_facts?: GddLoreFactPayload[]
 }
@@ -413,15 +440,15 @@ export interface DetectContextDroppingOptionsState {
   tolerance?: number
   mandatory_info?: string[]
   dialogue_type?: string
-  dialogue_type_overrides?: Record<string, { rules_profile?: 'strict' | 'light'; tolerance?: number }>
+  dialogue_type_overrides?: Record<string, DialogueTypeRuleOverride>
 }
 
 export type ContextDroppingCaseKind = 'context_dropping' | 'too_subtle' | 'mandatory_missing'
 
 /** Surcharge de règles pour un type de dialogue (Story 4.10). */
 export interface DialogueTypeRuleOverride {
-  rules_profile?: 'strict' | 'light'
-  tolerance?: number
+  rules_profile?: 'strict' | 'light' | null
+  tolerance?: number | null
 }
 
 /** Règles anti-context-dropping persistées (Story 4.10). */
@@ -446,7 +473,7 @@ export interface ContextDroppingCaseItem {
 export interface DetectContextDroppingRequest {
   nodes: GraphNodePayload[]
   edges: GraphEdgePayload[]
-  context_selections: Record<string, unknown>
+  context_selections: ContextSelection
   scene_instruction?: string
   context_text?: string | null
   options?: DetectContextDroppingOptionsState
@@ -475,8 +502,8 @@ export interface ValidateSchemaRequest {
 export interface SchemaValidationIssue {
   code: string
   message: string
-  path?: string
-  node_id?: string
+  path?: string | null
+  node_id?: string | null
 }
 
 /** Réponse validation schéma JSON Unity (FR48 / Story 4.13, FR51). */
@@ -522,13 +549,13 @@ export interface FlowCoverageStats {
 export interface SimulateFlowResponse {
   dead_ends: ValidationErrorDetail[]
   cul_de_sacs: ValidationErrorDetail[]
-  coverage?: FlowCoverageStats
+  coverage?: FlowCoverageStats | null
 }
 
 /** Réécrire une sélection (story 20.13) : miroir de `api/schemas/graph_rewrite.py`. */
 export type RewriteSpanField = 'line' | 'choice'
 
-export interface RewriteSpanRequest extends GraphGenerationSettings {
+export interface RewriteSpanRequest extends GraphCallSettings {
   dialogue_id: string
   node_id: string
   field: RewriteSpanField
@@ -541,13 +568,13 @@ export interface RewriteSpanRequest extends GraphGenerationSettings {
   end: number
   /** Vide = consigne par défaut du serveur. */
   instruction: string
-  context_selections: Record<string, unknown>
+  context_selections: ContextSelection
   npc_speaker_id?: string
   player_character_id?: string
   narrative_tags?: string[]
   author_profile?: string
   llm_model_identifier?: string
-  dialogue_nodes?: Array<Record<string, unknown>>
+  dialogue_nodes?: UnityDialogueNodeSnapshot[]
 }
 
 export interface RewriteSpanEstimate {

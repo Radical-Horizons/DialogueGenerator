@@ -898,53 +898,6 @@ contenu d'une scène présente.
 `404` archive ou scène inconnue ; `422` archive abîmée (`SCENE_BACKUP_UNREADABLE`) ou état illisible d'une scène
 présente (`SCENE_CONTENT_UNREADABLE`), sans rien modifier.
 
-### POST `/documents/{document_id}/preview`
-Répliques et réponses visibles pour un état de jeu simulé (flags, réputation, stats FR94). Lit le
-document **enregistré**, pas un corps envoyé.
-
-**Request Body:** `DialoguePreviewRequest`
-
-```json
-{
-  "revision": 3,
-  "flag_states": {},
-  "reputation_states": {},
-  "game_systems_state": {
-    "attributes": { "sociabilite": 4 },
-    "skills": { "tromperie": 3 },
-    "effort_pool": 10,
-    "reputation_values": {
-      "fr94::HEROINE_A::community::garde::Admiration::community_calculated": 35
-    },
-    "faction_titles": { "garde": "garde_capitaine" }
-  }
-}
-```
-
-`revision` est facultatif : fourni et périmé, il donne `409` (`revision_stale`, avec `expected_revision`). Tailles maximales, au-delà `422`
-(`services/dialogue_preview_limits.py`) : 512 flags, 256 réputations, 64 attributs, 128 compétences,
-256 valeurs de réputation FR94, 64 titres.
-
-**Response:** `DialoguePreviewResponse`
-
-| Champ | Sens |
-|-------|------|
-| `nodes_total`, `nodes_masked`, `choices_total`, `choices_masked` | Comptes |
-| `masked_node_ids`, `masked_choice_refs` (`{ node_id, choice_id }`) | Ce que les conditions de visibilité cachent |
-| `game_systems_state` | Écho de la requête |
-| `simulation_limits` | Ce que la simulation locale ne sait pas reproduire |
-| `visibility_warnings` | Conditions illisibles, traitées comme toujours visibles |
-
-Exemple `simulation_limits` (agrégat communautaire) :
-
-```json
-[
-  "Agrégat communautaire simulé localement : témoins, propagation et poids PNJ restent responsabilité runtime."
-]
-```
-
-**Guide utilisateur :** [`docs/guides/game-systems-integration.md`](../guides/game-systems-integration.md)
-
 ---
 
 ## Configuration Endpoints (`/api/v1/config`)
