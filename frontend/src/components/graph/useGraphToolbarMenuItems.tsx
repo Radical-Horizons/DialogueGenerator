@@ -1,44 +1,95 @@
 /**
- * Items des menus Actions et Qualités de la toolbar graphe (Story 17.9).
+ * Entrées d'« Actions ▾ » et de « Qualités ▾ » (Story 17.9). Une commande s'ajoute à `sceneActions`
+ * ou à `qualityTools` ; celles d'Actions ▾ se publient aussi dans la palette CTRL+K (story 20.25).
  */
-import { useCallback, useMemo } from 'react'
-import type { ReactFlowInstance } from 'reactflow'
-import { useGraphStore } from '../../store/graphStore'
-import { useGraphViewStore } from '../../store/graphViewStore'
+import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
-import { manualNodePositionInView } from '../../utils/manualNodePlacement'
 import type { PaletteCommand } from '../../store/commandPaletteStore'
-import { graphToolbarChrome } from '../../theme/responsiveChrome'
+import { useGraphStore } from '../../store/graphStore'
+import { useGraphViewStore } from '../../store/graphViewStore'
+import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
+import { manualNodePositionInView } from '../../utils/manualNodePlacement'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
 import { SCENE_VERSIONS_LABELS } from '../scene/versions/sceneVersionsLabels'
-import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
+import { GraphMenuItems, type GraphMenuItem } from './GraphMenuItems'
 import { enterTextCard } from './enterTextCard'
 
-/**
- * Une commande d'« Actions ▾ » : une seule description rend le menu et se publie dans la palette
- * CTRL+K (story 20.25, lot C).
- */
-export interface GraphActionDescriptor {
-  id: string
-  /** Libellé du menu. */
-  label: string
+/** Une commande d'« Actions ▾ », du menu et de la palette ; indisponible, elle est absente de la palette. */
+interface SceneAction extends GraphMenuItem {
   /** Libellé de la palette, s'il diffère (board `Palette`). */
   paletteLabel?: string
   /** Clé de `generalShortcuts.ts`. */
   shortcut?: string
-  /** Utilisable maintenant ; sinon grisée dans le menu et absente de la palette. */
-  enabled: boolean
-  testId?: string
-  title?: string
-  ariaLabel?: string
-  run: () => void
+  /**
+   * Canvas masqué (vue Script ou Jouer) : `stay` agit sans quitter la vue, `omit` photographie le
+   * canvas et n'est pas proposée ; sans mention, la commande montre d'abord le graphe.
+   */
+  whenCanvasHidden?: 'stay' | 'omit'
 }
 
 export const GRAPH_ACTIONS_PALETTE_SOURCE = 'graph-actions'
 
-/** Commandes disponibles d'« Actions ▾ », telles que la palette les liste. */
-export function graphActionsToPaletteCommands(actions: readonly GraphActionDescriptor[]): PaletteCommand[] {
+export interface GraphToolbarMenuItemsParams
+  extends Pick<
+    UseGraphToolbarReturn,
+    | 'reactFlowInstance'
+    | 'setShowActionsDropdown'
+    | 'setShowJumpToNodeModal'
+    | 'handleOpenExportDialog'
+    | 'handleExportUnity'
+    | 'handlePreviewExport'
+    | 'setShowFiltersPanel'
+    | 'setShowFlowSimulationPanel'
+    | 'setShowGameSystemsIntegrationPanel'
+    | 'setShowContextRulesModal'
+    | 'setShowValidationToolsDropdown'
+    | 'setShowQualityLlmPanel'
+    | 'setShowAiSlopPanel'
+    | 'setShowContextDroppingPanel'
+    | 'handleToggleSchemaValidation'
+    | 'setShowCostBreakdown'
+  > {
+  hasActiveDialogue: boolean
+  /** Écriture possible (pas invité, dialogue chargé, pas au téléphone). */
+  canEditGraph: boolean
+  canvasHidden: boolean
+  /** Montre la vue Graphe. */
+  revealCanvas: () => void
+  onOpenPlayView: () => void
+  hasNodes: boolean
+  selectedNodeId: string | null
+  /**
+   * Fenêtre « Renommer une mécanique… » (story 20.19 lot B) ; absente (invité, lecture seule,
+   * téléphone), l'entrée n'est pas proposée.
+   */
+  onRenameMechanic?: () => void
+  /** Tiroir « Versions de la scène » (story 10.5) ; absent au téléphone. */
+  onSceneVersions?: () => void
+}
+
+export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
+  const isGuest = useAuthStore(selectIsGuest)
+  const actions = params.canvasHidden
+    ? withCanvasHidden(sceneActions(params), params.revealCanvas)
+    : sceneActions(params)
+
+  usePublishPaletteCommands(GRAPH_ACTIONS_PALETTE_SOURCE, paletteCommands(actions))
+
+  return {
+    renderActionsMenuItems: () => (
+      <GraphMenuItems items={actions} closeMenu={() => params.setShowActionsDropdown(false)} />
+    ),
+    renderQualityMenuItems: () => (
+      <GraphMenuItems
+        items={qualityTools(params, isGuest)}
+        closeMenu={() => params.setShowValidationToolsDropdown(false)}
+      />
+    ),
+  }
+}
+
+function paletteCommands(actions: readonly SceneAction[]): PaletteCommand[] {
   return actions
     .filter((action) => action.enabled)
     .map((action) => ({
@@ -49,370 +100,186 @@ export function graphActionsToPaletteCommands(actions: readonly GraphActionDescr
     }))
 }
 
-export interface GraphToolbarMenuItemsParams {
-  hasActiveDialogue: boolean
-  /** Écriture possible (pas invité, dialogue chargé) : sinon « Nouveau nœud » et « Générer nœud » sont grisés. */
-  canEditGraph: boolean
-  /**
-   * Canvas masqué (vue Script ou Jouer) : pas d'export PNG/SVG, qui photographie le canvas ;
-   * les autres commandes s'ouvrent dans le graphe, qu'on montre d'abord (`revealCanvas`).
-   */
-  canvasHidden: boolean
-  revealCanvas: () => void
-  onOpenPlayView: () => void
-  hasNodes: boolean
-  selectedNodeId: string | null
-  reactFlowInstance: ReactFlowInstance | null
-  setShowActionsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
-  setShowJumpToNodeModal: (next: boolean | ((v: boolean) => boolean)) => void
-  handleOpenExportDialog: () => void
-  handleExportUnity: () => void | Promise<void>
-  handlePreviewExport: () => void | Promise<void>
-  setShowFiltersPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  setShowFlowSimulationPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  setShowGameSystemsIntegrationPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  setShowContextRulesModal: (next: boolean | ((v: boolean) => boolean)) => void
-  /**
-   * Fenêtre « Renommer une mécanique… » (story 20.19 lot B) ; absente (invité, lecture seule,
-   * téléphone), l'entrée n'est pas proposée.
-   */
-  onRenameMechanic?: () => void
-  /** Tiroir « Versions de la scène » (story 10.5) ; absent au téléphone. */
-  onSceneVersions?: () => void
-  setShowValidationToolsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
-  setShowQualityLlmPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  setShowAiSlopPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  setShowContextDroppingPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  handleToggleSchemaValidation: () => void
-  setShowCostBreakdown: (next: boolean | ((v: boolean) => boolean)) => void
+function withCanvasHidden(actions: readonly SceneAction[], revealCanvas: () => void): SceneAction[] {
+  return actions
+    .filter((action) => action.whenCanvasHidden !== 'omit')
+    .map((action) =>
+      action.whenCanvasHidden === 'stay'
+        ? action
+        : {
+            ...action,
+            run: () => {
+              revealCanvas()
+              // Le canvas mesure encore 0×0 dans ce tick : l'action attend son affichage.
+              requestAnimationFrame(() => action.run())
+            },
+          },
+    )
 }
 
-const DROPDOWN_ITEM_SIZE = {
-  padding: graphToolbarChrome.dropdownItemPadding,
-  fontSize: `${graphToolbarChrome.dropdownItemFontSizeRem}rem`,
-} as const
-
-/** Callbacks menu Actions + Qualités pour GraphActionsDropdown. */
-export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
-  const {
-    hasActiveDialogue,
-    canEditGraph,
-    canvasHidden,
-    revealCanvas,
-    onRenameMechanic,
-    onSceneVersions,
-    onOpenPlayView,
-    hasNodes,
-    selectedNodeId,
+function addManualNode(reactFlowInstance: GraphToolbarMenuItemsParams['reactFlowInstance']): void {
+  const { nodes, createEmptyNode, addNode } = useGraphStore.getState()
+  const position = manualNodePositionInView(
     reactFlowInstance,
-    setShowActionsDropdown,
-    setShowJumpToNodeModal,
-    handleOpenExportDialog,
-    handleExportUnity,
-    handlePreviewExport,
-    setShowFiltersPanel,
-    setShowFlowSimulationPanel,
-    setShowGameSystemsIntegrationPanel,
-    setShowContextRulesModal,
-    setShowValidationToolsDropdown,
-    setShowQualityLlmPanel,
-    setShowAiSlopPanel,
-    setShowContextDroppingPanel,
-    handleToggleSchemaValidation,
-    setShowCostBreakdown,
-  } = params
+    useGraphViewStore.getState().canvasElement,
+    nodes.filter((n) => n.type === 'dialogueNode').length,
+  )
+  const node = createEmptyNode(position)
+  addNode(node)
+  enterTextCard(node.id, true)
+}
 
-  const isGuest = useAuthStore(selectIsGuest)
-  const toggleToolPanel = useCallback(
-    (setFloatingOpen: (next: (v: boolean) => boolean) => void) => {
-      setShowValidationToolsDropdown(false)
-      setFloatingOpen((v) => !v)
+function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
+  const actions: SceneAction[] = [
+    {
+      id: 'new-node',
+      label: 'Nouveau nœud',
+      testId: 'btn-new-manual-node',
+      enabled: p.canEditGraph,
+      run: () => addManualNode(p.reactFlowInstance),
     },
-    [setShowValidationToolsDropdown]
-  )
+    {
+      id: 'generate-node',
+      label: 'Générer nœud',
+      enabled: p.canEditGraph && Boolean(p.selectedNodeId),
+      run: () => {
+        if (p.selectedNodeId) useGraphViewStore.getState().requestWriteSlot(p.selectedNodeId)
+      },
+    },
+    {
+      id: 'jump-to-node',
+      label: 'Aller à un nœud (Ctrl+J)',
+      paletteLabel: 'Aller à une réplique',
+      shortcut: GRAPH_SHORTCUT_KEYS.jumpToNode,
+      enabled: true,
+      run: () => p.setShowJumpToNodeModal(true),
+    },
+    {
+      id: 'export-image',
+      label: 'Exporter en image (PNG/SVG)',
+      title: 'Exporter le graphe en image (PNG ou SVG)',
+      enabled: Boolean(p.reactFlowInstance),
+      whenCanvasHidden: 'omit',
+      run: p.handleOpenExportDialog,
+    },
+    {
+      id: 'export-unity',
+      label: 'Export Unity',
+      testId: 'btn-export-unity',
+      title: 'Exporter le dialogue au format Unity JSON',
+      ariaLabel: 'Export Unity',
+      enabled: p.hasNodes,
+      whenCanvasHidden: 'stay',
+      run: () => void p.handleExportUnity(),
+    },
+    {
+      id: 'preview-export',
+      label: 'Prévisualiser export',
+      testId: 'btn-preview-export',
+      title: "Prévisualiser l'export Unity avant téléchargement",
+      ariaLabel: 'Prévisualiser export',
+      enabled: p.hasNodes,
+      run: () => void p.handlePreviewExport(),
+    },
+    {
+      id: 'filters',
+      label: 'Filtres',
+      testId: 'btn-filters-panel',
+      enabled: p.hasActiveDialogue,
+      run: () => p.setShowFiltersPanel((v) => !v),
+    },
+    {
+      id: 'flow-simulation',
+      label: 'Simulation flow',
+      enabled: p.hasActiveDialogue,
+      run: () => p.setShowFlowSimulationPanel((v) => !v),
+    },
+    {
+      id: 'game-systems',
+      label: 'Systèmes de jeu',
+      testId: 'btn-game-systems-integration-panel',
+      title: 'Afficher les systèmes de jeu utilisables dans les dialogues (FR94)',
+      enabled: p.hasActiveDialogue,
+      run: () => p.setShowGameSystemsIntegrationPanel((v) => !v),
+    },
+    {
+      id: 'context-rules',
+      label: 'Règles de contexte',
+      testId: 'btn-context-rules',
+      title: 'Règles de sélection du contexte GDD (fenêtre)',
+      // L'éditeur écrit les règles : jamais pour l'invité (lecture seule).
+      enabled: p.canEditGraph,
+      whenCanvasHidden: 'stay',
+      run: () => p.setShowContextRulesModal(true),
+    },
+  ]
+  if (p.onRenameMechanic) {
+    actions.push({
+      id: 'rename-mechanic',
+      label: 'Renommer une mécanique…',
+      testId: 'btn-rename-mechanic',
+      title: 'Renommer un trait, une compétence ou un flag, dans cette scène ou dans toutes',
+      enabled: p.canEditGraph && p.hasActiveDialogue,
+      whenCanvasHidden: 'stay',
+      run: p.onRenameMechanic,
+    })
+  }
+  if (p.onSceneVersions) {
+    actions.push({
+      id: 'scene-versions',
+      label: SCENE_VERSIONS_LABELS.title,
+      testId: 'btn-scene-versions',
+      title: 'Relire, nommer ou restaurer un état précédent de la scène entière',
+      enabled: p.hasActiveDialogue,
+      whenCanvasHidden: 'stay',
+      run: p.onSceneVersions,
+    })
+  }
+  return actions
+}
 
-  const allActionDescriptors = useMemo<GraphActionDescriptor[]>(
-    () => [
-      {
-        id: 'new-node',
-        label: 'Nouveau nœud',
-        testId: 'btn-new-manual-node',
-        enabled: canEditGraph,
-        run: () => {
-          const { nodes, createEmptyNode, addNode } = useGraphStore.getState()
-          const count = nodes.filter((n) => n.type === 'dialogueNode').length
-          const position = manualNodePositionInView(
-            reactFlowInstance,
-            useGraphViewStore.getState().canvasElement,
-            count
-          )
-          const node = createEmptyNode(position)
-          addNode(node)
-          enterTextCard(node.id, true)
-        },
-      },
-      {
-        id: 'generate-node',
-        label: 'Générer nœud',
-        enabled: canEditGraph && Boolean(selectedNodeId),
-        run: () => {
-          if (selectedNodeId) useGraphViewStore.getState().requestWriteSlot(selectedNodeId)
-        },
-      },
-      {
-        id: 'jump-to-node',
-        label: 'Aller à un nœud (Ctrl+J)',
-        paletteLabel: 'Aller à une réplique',
-        shortcut: GRAPH_SHORTCUT_KEYS.jumpToNode,
-        enabled: true,
-        run: () => setShowJumpToNodeModal(true),
-      },
-      {
-        id: 'export-image',
-        label: 'Exporter en image (PNG/SVG)',
-        title: 'Exporter le graphe en image (PNG ou SVG)',
-        enabled: Boolean(reactFlowInstance),
-        run: handleOpenExportDialog,
-      },
-      {
-        id: 'export-unity',
-        label: 'Export Unity',
-        testId: 'btn-export-unity',
-        title: 'Exporter le dialogue au format Unity JSON',
-        ariaLabel: 'Export Unity',
-        enabled: hasNodes,
-        run: () => void handleExportUnity(),
-      },
-      {
-        id: 'preview-export',
-        label: 'Prévisualiser export',
-        testId: 'btn-preview-export',
-        title: "Prévisualiser l'export Unity avant téléchargement",
-        ariaLabel: 'Prévisualiser export',
-        enabled: hasNodes,
-        run: () => void handlePreviewExport(),
-      },
-      {
-        id: 'filters',
-        label: 'Filtres',
-        testId: 'btn-filters-panel',
-        enabled: hasActiveDialogue,
-        run: () => setShowFiltersPanel((v) => !v),
-      },
-      {
-        id: 'flow-simulation',
-        label: 'Simulation flow',
-        enabled: hasActiveDialogue,
-        run: () => setShowFlowSimulationPanel((v) => !v),
-      },
-      {
-        id: 'game-systems',
-        label: 'Systèmes de jeu',
-        testId: 'btn-game-systems-integration-panel',
-        title: 'Afficher les systèmes de jeu utilisables dans les dialogues (FR94)',
-        enabled: hasActiveDialogue,
-        run: () => setShowGameSystemsIntegrationPanel((v) => !v),
-      },
-      {
-        id: 'context-rules',
-        label: 'Règles de contexte',
-        testId: 'btn-context-rules',
-        title: 'Règles de sélection du contexte GDD (fenêtre)',
-        // L'éditeur écrit les règles : jamais pour l'invité (lecture seule).
-        enabled: canEditGraph,
-        run: () => setShowContextRulesModal(true),
-      },
-      ...(onRenameMechanic
-        ? [
-            {
-              id: 'rename-mechanic',
-              label: 'Renommer une mécanique…',
-              testId: 'btn-rename-mechanic',
-              title: 'Renommer un trait, une compétence ou un flag, dans cette scène ou dans toutes',
-              enabled: canEditGraph && hasActiveDialogue,
-              run: onRenameMechanic,
-            },
-          ]
-        : []),
-      ...(onSceneVersions
-        ? [
-            {
-              id: 'scene-versions',
-              label: SCENE_VERSIONS_LABELS.title,
-              testId: 'btn-scene-versions',
-              title: 'Relire, nommer ou restaurer un état précédent de la scène entière',
-              enabled: hasActiveDialogue,
-              run: onSceneVersions,
-            },
-          ]
-        : []),
-    ],
-    [
-      onRenameMechanic,
-      onSceneVersions,
-      canEditGraph,
-      handleExportUnity,
-      handlePreviewExport,
-      handleOpenExportDialog,
-      hasActiveDialogue,
-      hasNodes,
-      reactFlowInstance,
-      selectedNodeId,
-      setShowFiltersPanel,
-      setShowFlowSimulationPanel,
-      setShowContextRulesModal,
-      setShowGameSystemsIntegrationPanel,
-      setShowJumpToNodeModal,
-    ]
-  )
-
-  const actionDescriptors = useMemo<GraphActionDescriptor[]>(() => {
-    if (!canvasHidden) return allActionDescriptors
-    return allActionDescriptors
-      .filter((action) => action.id !== 'export-image')
-      .map((action) =>
-        // Ces commandes ne regardent pas le canvas : rien à montrer.
-        action.id === 'export-unity' ||
-        action.id === 'context-rules' ||
-        action.id === 'rename-mechanic' ||
-        action.id === 'scene-versions'
-          ? action
-          : {
-              ...action,
-              run: () => {
-                revealCanvas()
-                // Le canvas mesure encore 0×0 dans ce tick : l'action attend son affichage.
-                requestAnimationFrame(() => action.run())
-              },
-            },
-      )
-  }, [allActionDescriptors, canvasHidden, revealCanvas])
-
-  usePublishPaletteCommands(
-    GRAPH_ACTIONS_PALETTE_SOURCE,
-    graphActionsToPaletteCommands(actionDescriptors)
-  )
-
-  const renderActionsMenuItems = useCallback(() => {
-    return (
-      <>
-        {actionDescriptors.map((action) => (
-          <button
-            key={action.id}
-            data-testid={action.testId}
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setShowActionsDropdown(false)
-              action.run()
-            }}
-            disabled={!action.enabled}
-            className="dg-menu-item"
-            style={DROPDOWN_ITEM_SIZE}
-            title={action.title}
-            aria-label={action.ariaLabel}
-          >
-            {action.label}
-          </button>
-        ))}
-      </>
-    )
-  }, [actionDescriptors, setShowActionsDropdown])
-
-  const renderQualityMenuItems = useCallback(() => {
-    return (
-      <>
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="btn-quality-llm"
-          onClick={() => toggleToolPanel(setShowQualityLlmPanel)}
-          disabled={!hasActiveDialogue}
-          className="dg-menu-item"
-          style={DROPDOWN_ITEM_SIZE}
-        >
-          Qualité LLM
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="btn-ai-slop"
-          onClick={() => toggleToolPanel(setShowAiSlopPanel)}
-          disabled={!hasActiveDialogue}
-          className="dg-menu-item"
-          style={DROPDOWN_ITEM_SIZE}
-        >
-          Anti-slop IA
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            setShowValidationToolsDropdown(false)
-            setShowContextDroppingPanel((v) => !v)
-          }}
-          disabled={!hasActiveDialogue}
-          className="dg-menu-item"
-          style={DROPDOWN_ITEM_SIZE}
-        >
-          Contexte tronqué
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            setShowValidationToolsDropdown(false)
-            handleToggleSchemaValidation()
-          }}
-          disabled={!hasActiveDialogue}
-          className="dg-menu-item"
-          style={DROPDOWN_ITEM_SIZE}
-        >
-          Validation schéma
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="btn-dialogue-preview"
-          onClick={() => {
-            setShowValidationToolsDropdown(false)
-            onOpenPlayView()
-          }}
-          disabled={!hasActiveDialogue}
-          className="dg-menu-item"
-          style={DROPDOWN_ITEM_SIZE}
-          title="Preview scénario — ouvre la vue Jouer de la scène (P)"
-        >
-          Preview scénario
-        </button>
-        {!isGuest && (
-          <button
-            type="button"
-            role="menuitem"
-            data-testid="btn-cost-breakdown"
-            onClick={() => toggleToolPanel(setShowCostBreakdown)}
-            disabled={!hasActiveDialogue}
-            className="dg-menu-item"
-            style={DROPDOWN_ITEM_SIZE}
-            title="Afficher le breakdown des coûts LLM pour ce dialogue"
-          >
-            Coûts
-          </button>
-        )}
-      </>
-    )
-  }, [
-    handleToggleSchemaValidation,
-    hasActiveDialogue,
-    isGuest,
-    onOpenPlayView,
-    toggleToolPanel,
-    setShowAiSlopPanel,
-    setShowContextDroppingPanel,
-    setShowCostBreakdown,
-    setShowQualityLlmPanel,
-    setShowValidationToolsDropdown,
-  ])
-
-  return { renderActionsMenuItems, renderQualityMenuItems }
+function qualityTools(p: GraphToolbarMenuItemsParams, isGuest: boolean): GraphMenuItem[] {
+  const enabled = p.hasActiveDialogue
+  const tools: GraphMenuItem[] = [
+    {
+      id: 'quality-llm',
+      label: 'Qualité LLM',
+      testId: 'btn-quality-llm',
+      enabled,
+      run: () => p.setShowQualityLlmPanel((v) => !v),
+    },
+    {
+      id: 'ai-slop',
+      label: 'Anti-slop IA',
+      testId: 'btn-ai-slop',
+      enabled,
+      run: () => p.setShowAiSlopPanel((v) => !v),
+    },
+    {
+      id: 'context-dropping',
+      label: 'Contexte tronqué',
+      enabled,
+      run: () => p.setShowContextDroppingPanel((v) => !v),
+    },
+    { id: 'schema', label: 'Validation schéma', enabled, run: p.handleToggleSchemaValidation },
+    {
+      id: 'play',
+      label: 'Preview scénario',
+      testId: 'btn-dialogue-preview',
+      title: 'Preview scénario — ouvre la vue Jouer de la scène (P)',
+      enabled,
+      run: p.onOpenPlayView,
+    },
+  ]
+  if (!isGuest) {
+    tools.push({
+      id: 'costs',
+      label: 'Coûts',
+      testId: 'btn-cost-breakdown',
+      title: 'Afficher le breakdown des coûts LLM pour ce dialogue',
+      enabled,
+      run: () => p.setShowCostBreakdown((v) => !v),
+    })
+  }
+  return tools
 }
