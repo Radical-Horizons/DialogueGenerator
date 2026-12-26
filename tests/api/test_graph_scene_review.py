@@ -35,6 +35,7 @@ from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.scene_review import REVIEW_COMPLETION_TOKENS, SceneReviewLLMResponse
+from services.token_estimation_service import expected_completion_tokens
 
 GRAPH = "/api/v1/unity-dialogues/graph"
 SECRET = "sk-test-SECRET-123"
@@ -305,7 +306,9 @@ def test_max_completion_tokens_does_not_cap_the_review(api: Dict[str, Any]) -> N
     """La longueur maximale d'une réplique ne borne ni l'estimation ni l'appel de la passe."""
     estimate = api["client"].post(f"{GRAPH}/scene-review/estimate", json=_body(max_completion_tokens=200))
     assert estimate.status_code == 200, estimate.text
-    assert estimate.json()["completion_tokens"] == REVIEW_COMPLETION_TOKENS
+    assert estimate.json()["completion_tokens"] == expected_completion_tokens(
+        REVIEW_COMPLETION_TOKENS, estimate.json()["model_id"]
+    )
     assert api["client"].post(f"{GRAPH}/scene-review", json=_body(max_completion_tokens=200)).status_code == 200
     assert getattr(api["state"]["clients"][0], "max_tokens", None) == FakeReviewClient.max_tokens
 

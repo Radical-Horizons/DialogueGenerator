@@ -28,7 +28,7 @@ from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
 from core.llm.usage_recording import interruptible_calls
 from services.context_truncator import ContextTruncator
-from services.llm_call_provenance import capture_llm_cost
+from services.llm_call_provenance import BilledCall, capture_llm_cost
 from services.token_estimation_service import count_prompt_tokens_for_model
 
 logger = logging.getLogger(__name__)
@@ -280,7 +280,7 @@ class GenerationStreamSink:
 
     Args:
         model_name: Modèle facturé (prix de ``LLMPricingService``).
-        publish: Reçoit chaque événement ``draft`` / ``trace`` (``None`` : rien n'est publié).
+        publish: Reçoit chaque événement ``sent`` / ``draft`` / ``trace`` (``None`` : rien n'est publié).
         stopped_by_author: Dit si l'auteur a demandé l'arrêt (sinon : panne, délai, arrêt du serveur).
         pricing_service: Service de prix (``calculate_cost``) ; absent = coût 0.
         draft_interval_seconds: Écart minimal entre deux brouillons publiés.
@@ -307,7 +307,7 @@ class GenerationStreamSink:
         self.started = False
         self.simulated = False
         self.completed = False
-        self.billed_costs: List[float] = []
+        self.billed_costs: List[BilledCall] = []
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self.json_text = ""
@@ -342,7 +342,7 @@ class GenerationStreamSink:
         beaucoup dès que le prompt sort du cache du fournisseur.
         """
         if self.completed and self.billed_costs:
-            return sum(self.billed_costs)
+            return sum(call.cost_usd for call in self.billed_costs)
         if not self.started or self.simulated or self._pricing_service is None:
             return 0.0
         try:
@@ -380,7 +380,10 @@ class GenerationStreamSink:
         *,
         simulated: bool = False,
     ) -> None:
-        """Le prompt part : ses tokens sont engagés dès maintenant.
+        """Le prompt part : ses tokens sont engagés dès maintenant, et l'auteur le voit.
+
+        Le premier morceau peut tarder (raisonnement muet) ou ne jamais venir (modèle qui rend sa
+        réponse d'un bloc) : sans cet événement, le coût affiché resterait à 0 jusqu'à la fin.
 
         Args:
             prompt: Prompt utilisateur envoyé.
@@ -392,6 +395,7 @@ class GenerationStreamSink:
         if self._started_at is None:
             self._started_at = self._clock()
         self.prompt_tokens += self._count(prompt or "") + self._count(system_prompt or "")
+        self._emit({"type": "sent"})
 
     def feed(self, chunk: StreamChunk) -> None:
         """Reçoit un morceau du flux et publie ce qui a changé.

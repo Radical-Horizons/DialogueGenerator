@@ -45,7 +45,10 @@ function seedUsage(sceneId: string) {
   const records = [
     ...Array.from({ length: 59 }, (_, index) => call(index)),
     call(59, { duration_ms: LONGEST_MS, dialogue_id: sceneId, node_id: 'N1' }),
-    call(60, { duration_ms: LONGEST_MS - 500, action: 'variant', dialogue_id: sceneId, node_id: 'N2' }),
+    // Variante gardée : sans rang, elle passerait pour une option écartée, absente de la scène.
+    call(60, {
+      duration_ms: LONGEST_MS - 500, action: 'variant', dialogue_id: sceneId, node_id: 'N2', option_rank: 2, option_count: 2,
+    }),
     call(61, { duration_ms: 400, action: 'lot', success: false, interrupted: true }),
     call(62, { duration_ms: 300, action: null, success: false, error_message: 'délai dépassé' }),
   ]

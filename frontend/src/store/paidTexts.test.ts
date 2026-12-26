@@ -174,6 +174,7 @@ function lot(overrides: Partial<SceneLotJob> = {}): SceneLotJob {
     prompt_tokens: 1,
     completion_tokens: 1,
     estimated_cost_eur: 0,
+    spent_tokens: 0,
     spent_cost_eur: 0,
     ...overrides,
   } as SceneLotJob
@@ -353,11 +354,11 @@ describe('options (F5, F6)', () => {
     expect(slots().replies[GK].options[slots().replies[GK].shown].line).toBe(lineOf('gen-1'))
   })
 
-  it('le serveur sait si l’appel écrit une suite ou une variante (story 13.1)', async () => {
+  it('le serveur sait si l’appel écrit une suite, ou une variante de quelle réplique (story 13.1)', async () => {
     await firstReply()
     await variant('Texte deux.', 'call-2')
-    const requests = vi.mocked(createGenerateNodeJob).mock.calls.map(([request]) => request.variant)
-    expect(requests).toEqual([undefined, true])
+    const requests = vi.mocked(createGenerateNodeJob).mock.calls.map(([request]) => request.variant_of)
+    expect(requests).toEqual([undefined, 'gen-1'])
   })
 
   it('variante, CTRL+Z, ‹ puis › : l’option affichée est celle du nœud et chacune garde son texte', async () => {

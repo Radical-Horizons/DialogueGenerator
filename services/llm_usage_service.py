@@ -5,13 +5,17 @@ from datetime import date, datetime, tzinfo, UTC
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
-from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
-from services.llm_call_provenance import report_llm_call, report_llm_cost
+from models.llm_usage import LLMUsageRecord
+from services.llm_call_provenance import BilledCall, report_llm_call, report_llm_cost
 from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import action_for_new_call
 from services.llm_usage_stats import UsageCall, aware, calls_in_period, group_calls
-from services.repositories.llm_usage_repository import ILLMUsageRepository, LLMUsageCostLine
+from services.repositories.llm_usage_repository import (
+    ILLMUsageRepository,
+    LLMUsageCostLine,
+    wrote_its_node,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +25,7 @@ def _count_generated_nodes(lines: Iterable[LLMUsageCostLine]) -> int:
 
     Un appel réussi jamais rattaché à sa réplique (anciens relevés) compte pour une.
     """
-    generations = [
-        line for line in lines if line.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
-    ]
+    generations = [line for line in lines if wrote_its_node(line)]
     named = {line.node_id for line in generations if line.node_id}
     return len(named) + sum(1 for line in generations if not line.node_id and line.success)
 
@@ -177,7 +179,7 @@ class LLMUsageService:
             self.repository.save(record)
             if success:
                 report_llm_call(call_id)
-            report_llm_cost(estimated_cost)
+            report_llm_cost(BilledCall(estimated_cost, prompt_tokens, completion_tokens))
             
             # Mettre à jour le budget dès que l'appel a été facturé : une réponse reçue mais
             # inexploitable (refus, tronquée, mal formée) coûte autant qu'une réussie.
@@ -342,7 +344,7 @@ class LLMUsageService:
             if r.dialogue_id in accepted
             and r.node_id == node_id
             and not r.deleted
-            and r.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
+            and wrote_its_node(r)
         ]
         if not candidates:
             return NodeGenerationLookup(record=None)
@@ -455,7 +457,7 @@ class LLMUsageService:
                 "cost_eur": round(r.estimated_cost * USD_TO_EUR_RATE, 8),
                 "success": r.success,
                 "deleted": r.deleted,
-                "node_generation": r.endpoint not in NOT_NODE_GENERATION_ENDPOINTS,
+                "node_generation": wrote_its_node(r),
                 "fallback_from": r.fallback_from,
                 "fallback_reason": r.fallback_reason,
             }

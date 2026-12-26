@@ -20,9 +20,12 @@ import api.routers.context_select as context_select
 from api.dependencies import get_config_service
 from api.main import app
 from api.routers.auth import get_current_user
+from api.routers.graph_cost import _prompt_cache
 from api.utils.route_table import api_routes
+from constants import ModelNames
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine, PromptInput
 from services.gdd_passage_selector import GddPassageSelector
+from services.token_estimation_service import expected_completion_tokens
 from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION
 from tests.fixtures.scene_search import ARCHIVES, COTE, build_scene_gdd, chosen, scene_search, scene_selections
 
@@ -89,7 +92,7 @@ OTHER_ROUTES = {
     f"{GRAPH}/detect-context-dropping": "noms lus sans contexte : tests/services/test_scene_search_context.py",
     "/api/v1/context/optimize": "OPTIMISER, inactif sous une recherche ; fiches gardées comptées : tests/services/test_context_token_budget.py",
     "/api/v1/context/suggestions": "le front exclut les fiches choisies par leur nom",
-    "/api/v1/context/gdd-content-fingerprint": "« GDD modifié » d'une réplique déjà écrite : les fiches de la recherche n'y comptent pas encore (deferred-work.md)",
+    "/api/v1/context/gdd-content-fingerprint": "reçoit la sélection notée sur la réplique (`searched_fiches`), pas la recherche : tests/api/test_gdd_fingerprint_generation_parity.py",
 }
 
 
@@ -133,6 +136,7 @@ def prompts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[List[Tu
     monkeypatch.setenv("GDD_DISK_CACHE", "false")
     monkeypatch.setenv("DUMMY_LLM_DELAY_SECONDS", "0")
     app.state.container._context_builder = build_scene_gdd(tmp_path / "gdd")
+    _prompt_cache.clear()
     built: List[Tuple[PromptInput, BuiltPrompt]] = []
     real: Callable[..., BuiltPrompt] = PromptEngine.build_prompt
 
@@ -338,7 +342,11 @@ def test_preview_names_the_cuts_without_search(
     assert set(tight["abridged_fiches"]) == set(ARCHIVES)
 
 
-@pytest.mark.parametrize(("asked", "counted"), [(None, 350), (128_000, 350), (200, 200)])
+FREE_REPLY = expected_completion_tokens(350, ModelNames.STANDARD)
+"""Réponse attendue d'une réplique : son texte et le raisonnement du modèle par défaut."""
+
+
+@pytest.mark.parametrize(("asked", "counted"), [(None, FREE_REPLY), (128_000, FREE_REPLY), (200, 200)])
 def test_the_longest_reply_only_caps_the_estimate(
     client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]], asked: Any, counted: int
 ) -> None:

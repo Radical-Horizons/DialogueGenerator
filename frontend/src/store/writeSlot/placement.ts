@@ -4,6 +4,7 @@
  * aux textes sans place (réponse disparue ou reliée ailleurs, `receivedTexts.ts`).
  */
 import type { GenerateNodeResponse } from '../../types/graph'
+import { gddNoteOf } from '../../utils/gddContextNote'
 import { OPENING_NODE_ID } from '../../utils/scriptPath'
 import { useEditJournalStore } from '../editJournalStore'
 import { useGraphStore } from '../graphStore'
@@ -221,7 +222,7 @@ export function createPlacement(store: SlotStore, runtime: SlotRuntime, options:
 
   const placeOpening = (key: string, generation: WriteSlotGeneration, raw: Record<string, unknown> | null, meta: JobMeta): Placed => {
     const speaker = typeof raw?.speaker === 'string' && raw.speaker.trim() ? raw.speaker : generation.target.speaker
-    writeOpening(speaker, { ...receivedContent(OPENING_NODE_ID, raw), status: 'pending' })
+    writeOpening(speaker, { ...receivedContent(OPENING_NODE_ID, raw), ...gddNoteOf(meta), status: 'pending' })
     settleCreated(key, generation, OPENING_NODE_ID, meta)
     return { outcome: 'applied', nodeId: OPENING_NODE_ID }
   }

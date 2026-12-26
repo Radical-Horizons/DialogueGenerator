@@ -52,6 +52,16 @@ class LLMUsageCostLine:
         return cls(**{field.name: getattr(record, field.name) for field in fields(cls)})
 
 
+def is_unkept_option(call: Union[LLMUsageRecord, LLMUsageCostLine]) -> bool:
+    """Autre option d'une réplique déjà écrite, que l'auteur n'a pas gardée (ou pas encore)."""
+    return call.action == "variant" and call.option_rank is None
+
+
+def wrote_its_node(call: Union[LLMUsageRecord, LLMUsageCostLine]) -> bool:
+    """Vrai si l'appel a écrit la réplique à laquelle il est rattaché, au lieu de s'y ajouter."""
+    return call.endpoint not in NOT_NODE_GENERATION_ENDPOINTS and not is_unkept_option(call)
+
+
 class ILLMUsageRepository(Protocol):
     """Interface pour le repository d'utilisation LLM."""
     
@@ -656,8 +666,8 @@ class FileLLMUsageRepository:
     ) -> Optional[LLMUsageRecord]:
         """Récupère l'enregistrement associé à un dialogue et un nœud (Story 1.14/1.15).
 
-        Le plus récent, sauf si l'auteur a gardé une option : toutes celles d'une ouverture sont
-        rangées sous le même nœud, la gardée l'emporte sur celles qu'elle a écartées.
+        Le plus récent de ceux qui ont écrit la réplique ; l'option gardée l'emporte. Une autre
+        option non gardée, rangée sous le même nœud, n'est jamais rendue.
 
         Args:
             dialogue_id: ID du dialogue.
@@ -670,7 +680,7 @@ class FileLLMUsageRepository:
             lambda record: record.dialogue_id == dialogue_id
             and record.node_id == node_id
             and not record.deleted
-            and record.endpoint not in NOT_NODE_GENERATION_ENDPOINTS
+            and wrote_its_node(record)
         )
         kept = [record for record in generations if record.option_rank is not None]
         return next(reversed(kept or generations), None)

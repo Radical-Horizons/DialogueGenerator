@@ -16,6 +16,7 @@ import {
   isTransientPollError,
   pollErrorMessage,
 } from './batchJobPolling'
+import type { ContextSelection } from '../types/api'
 import type { DialogueRef } from './utils/dialogueOrigin'
 
 function sleep(ms: number): Promise<void> {
@@ -40,7 +41,14 @@ export interface BatchNodeGenerationJobState {
   pendingApplyReport: BatchGenerateReport | null
   /** Clés des réponses de chaque réplique au départ du lot : à l'arrivée, une réponse a pu changer de rang. */
   choiceKeys: Record<string, string[]>
-  startPolling: (jobId: string, dialogue: DialogueRef, choiceKeys?: Record<string, string[]>) => void
+  /** Contexte envoyé pour chaque réplique : celui à noter sur ses suites, même si la fiche a changé depuis. */
+  contexts: Record<string, ContextSelection>
+  startPolling: (
+    jobId: string,
+    dialogue: DialogueRef,
+    choiceKeys: Record<string, string[]>,
+    contexts: Record<string, ContextSelection>
+  ) => void
   cancelActiveJob: () => void
   clearPendingApply: () => void
   dismissReport: () => void
@@ -64,6 +72,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
     cancelRequested: false,
     pendingApplyReport: null,
     choiceKeys: {},
+    contexts: {},
 
     clearPendingApply: () => set({ pendingApplyReport: null }),
 
@@ -80,7 +89,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
       })
     },
 
-    startPolling: (jobId, dialogue, choiceKeys = {}) => {
+    startPolling: (jobId, dialogue, choiceKeys, contexts) => {
       pollGeneration += 1
       const generation = pollGeneration
       set({
@@ -96,6 +105,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
         cancelRequested: false,
         pendingApplyReport: null,
         choiceKeys,
+        contexts,
       })
 
       void (async () => {

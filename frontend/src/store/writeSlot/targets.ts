@@ -8,6 +8,7 @@ import type { GraphState } from '../types/graphState'
 import type { SceneLotSlotRef } from '../../api/sceneLots'
 import { choiceHasNonemptyTest, isIntendedEnd, isOpenTarget } from '../../utils/graphChoiceLabels'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
+import { gddNoteOf, type GddContextNote } from '../../utils/gddContextNote'
 import { choiceKeyOf, stableChoiceId } from '../../utils/stableChoiceId'
 import { estimateTextCardHeight, textCardChildPosition, textCardsDirection } from '../../utils/textCardLayout'
 import type { WriteTarget } from './documentWrites'
@@ -49,22 +50,23 @@ export function slotChildPosition(
   })
 }
 
-/** Titre, réplique et réponses du nœud, copiés (une option quittée garde ses retouches et liens). */
+/** Titre, réplique, réponses et contexte noté du nœud, copiés (une option quittée garde ses retouches et liens). */
 export function nodeContentOf(nodes: Nodes, nodeId: string): ReplyContent | null {
   const node = nodes.find((n) => n.id === nodeId)
   if (!node || node.type !== 'dialogueNode') return null
-  const data = (node.data ?? {}) as { title?: unknown; line?: unknown; choices?: unknown }
+  const data = (node.data ?? {}) as { title?: unknown; line?: unknown; choices?: unknown } & GddContextNote
   return {
     title: typeof data.title === 'string' ? data.title : '',
     line: typeof data.line === 'string' ? data.line : '',
     choices: Array.isArray(data.choices)
       ? (JSON.parse(JSON.stringify(data.choices)) as Record<string, unknown>[])
       : [],
+    ...gddNoteOf(data),
   }
 }
 
 /**
- * Ce qu'une option remet dans le nœud : titre, réplique et réponses seulement ; une suite ou une
+ * Ce qu'une option remet dans le nœud : titre, réplique, réponses et contexte noté ; une suite ou une
  * issue retirée depuis que l'option a été quittée ne se relie plus (suite → `END`, issue vidée).
  */
 export function restorableContent(nodes: Nodes, option: ReplyContent): ReplyContent {
@@ -79,6 +81,7 @@ export function restorableContent(nodes: Nodes, option: ReplyContent): ReplyCont
       for (const { field } of TEST_RESULT_EDGE_CONFIG) if (gone(next[field])) delete next[field]
       return next
     }),
+    ...gddNoteOf(option),
   }
 }
 

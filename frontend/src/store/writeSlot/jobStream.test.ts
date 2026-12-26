@@ -44,6 +44,16 @@ describe('openJobStream', () => {
     ])
   })
 
+  it('un événement d’avancement sans texte (« sent », ou un que cette version ignore) ne ferme pas le flux', () => {
+    const { onProgress, onEnd, source } = open()
+    source.emit({ type: 'sent', cost_engaged_usd: 0.004, received_tokens: 0 })
+    source.emit({ type: 'à venir' })
+    nextFrame()
+    expect(onProgress).toHaveBeenCalledWith({ trace: '', costEngagedUsd: 0.004, receivedTokens: 0 })
+    source.emit({ type: 'complete', result: {} })
+    expect(onEnd.mock.calls).toEqual([[{ type: 'complete', result: {} }]])
+  })
+
   it('fin : ce qui attendait l’image passe d’abord, puis le flux est refermé et muet', () => {
     const { onProgress, onEnd, onLost, source } = open()
     source.emit({ type: 'draft', draft: draft('Je pars.') })

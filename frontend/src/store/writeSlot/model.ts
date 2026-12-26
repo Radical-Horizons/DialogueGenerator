@@ -5,6 +5,7 @@
 import type { GenerationDraft } from '../../api/graphGenerationJobs'
 import type { GenerateNodeResponse } from '../../types/graph'
 import { formatCost } from '../../utils/formatCurrency'
+import { receivedGddNote, type GddContextNote } from '../../utils/gddContextNote'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import { choiceKeyOf, stableChoiceId } from '../../utils/stableChoiceId'
@@ -81,8 +82,8 @@ export interface GeneratedProvenance {
 
 export const ACTIVE_STATUSES: ReadonlySet<WriteSlotStatus> = new Set(['starting', 'streaming', 'interrupting'])
 
-/** Durée, coût réel et appel d'une génération finie. */
-export interface JobMeta {
+/** Durée, coût réel, appel et contexte noté d'une génération finie. */
+export interface JobMeta extends GddContextNote {
   durationMs: number
   costUsd: number
   callId: string | null
@@ -90,8 +91,8 @@ export interface JobMeta {
   intention?: string
 }
 
-/** Titre, réplique et réponses d'une réplique : ce qu'une option remplace dans le nœud. */
-export interface ReplyContent {
+/** Titre, réplique, réponses et contexte noté : ce qu'une option remplace dans le nœud. */
+export interface ReplyContent extends GddContextNote {
   title: string
   line: string
   choices: Record<string, unknown>[]
@@ -289,9 +290,9 @@ export type FinishedGeneration = WriteSlotGeneration & { result: NonNullable<Wri
 export const isFinished = (generation: WriteSlotGeneration): generation is FinishedGeneration =>
   generation.status === 'ready' && generation.result !== null
 
-/** Durée, coût et intention d'un résultat gardé. */
+/** Durée, coût, intention et contexte noté d'un résultat gardé. */
 export function metaOfResult({ response, durationMs, costUsd, callId }: FinishedGeneration['result']): JobMeta {
-  return { durationMs, costUsd, callId, ...resultIntention(response) }
+  return { durationMs, costUsd, callId, ...resultIntention(response), ...receivedGddNote(response) }
 }
 
 /** Flux perdu, job peut-être fini et payé : il se rouvre au lieu de se relancer. */

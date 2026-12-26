@@ -161,6 +161,12 @@ class ModelNames:
         normalized = cls.normalize_model_id(model_name).lower()
         return normalized.startswith(("gpt-5.6", "gpt-6"))
 
+    @classmethod
+    def sent_reasoning_effort(cls, model_name: str, effort: str) -> str:
+        """Effort réellement envoyé : « minimal » (ancien) et un « none » que le modèle refuse valent « low »."""
+        refused = effort == "none" and cls.normalize_model_id(model_name) in cls.MODELS_WITHOUT_REASONING_NONE
+        return "low" if effort == "minimal" or refused else effort
+
 class PlayableCharacters:
     """PJ jouables Alteir — source de vérité partagée backend/frontend."""
 

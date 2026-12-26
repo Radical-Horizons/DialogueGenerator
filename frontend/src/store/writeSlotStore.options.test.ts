@@ -420,6 +420,39 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     expect(lineOf('gen-1')).toBe('Je ne répare rien.')
   })
 
+  it('« GDD modifié » : le contexte noté suit l’option affichée, dans la carte et dans le document', async () => {
+    const noted = (n: number) => ({
+      context_gdd_content_fingerprint: `v2:${n}`,
+      context_gdd_selections: { characters_full: [`Fiche ${n}`] },
+    })
+    const notes = () => {
+      const saved = (useGraphStore.getState().document as { nodes: Record<string, unknown>[] }).nodes.find((n) => n.id === 'gen-1')
+      return [node('gen-1')?.data, saved].map((data) => [
+        data?.contextGddContentFingerprint,
+        (data?.gddContextSelectionsSnapshot as { characters_full?: string[] } | undefined)?.characters_full?.[0],
+      ])
+    }
+    const variant = async (line: string, extra: object) => {
+      await act(async () => {
+        await useWriteSlotStore.getState().variant('gen-1')
+      })
+      await act(async () => {
+        source().emit({ type: 'complete', result: { ...result(line), ...extra }, cost_usd: 0.02, call_id: line })
+      })
+    }
+    await firstReply()
+    expect(notes()).toEqual([[undefined, undefined], [undefined, undefined]])
+
+    await variant('Deux.', noted(2))
+    await variant('Trois.', noted(3))
+    expect(notes()).toEqual([['v2:3', 'Fiche 3'], ['v2:3', 'Fiche 3']])
+
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
+    expect(notes()).toEqual([['v2:2', 'Fiche 2'], ['v2:2', 'Fiche 2']])
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 0))
+    expect(notes()).toEqual([[undefined, undefined], [undefined, undefined]])
+  })
+
   it('Garder pendant une variante : le job est annulé, la variante retirée', async () => {
     vi.mocked(cancelGenerateNodeJob).mockResolvedValue({ success: true } as never)
     await firstReply()
@@ -968,6 +1001,28 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
 
     act(() => useGraphStore.getState().undo())
     expect(useGraphStore.getState().nodes.filter((n) => n.type === 'dialogueNode')).toEqual([])
+  })
+
+  it('« GDD modifié » : START note le contexte de sa génération', async () => {
+    await act(async () => {
+      await useWriteSlotStore.getState().generateOpening('Grish')
+    })
+    await act(async () => {
+      source().emit({
+        type: 'complete',
+        result: {
+          ...opened('Entrez.'),
+          context_gdd_content_fingerprint: 'v2:1',
+          context_gdd_selections: { characters_full: ['Grish'] },
+        },
+        cost_usd: 0.01,
+        call_id: 'call-1',
+      })
+    })
+    expect(node('START')?.data).toMatchObject({
+      contextGddContentFingerprint: 'v2:1',
+      gddContextSelectionsSnapshot: { characters_full: ['Grish'] },
+    })
   })
 
   it('429 : plafond atteint, Générer la première réplique refusée ensuite', async () => {

@@ -22,7 +22,11 @@ export interface JobProgress {
   receivedTokens?: number
 }
 
-export type JobEnd = Exclude<GraphGenerationEvent, { type: 'draft' | 'trace' }>
+export type JobEnd = Extract<GraphGenerationEvent, { type: 'complete' | 'error' | 'cancelled' }>
+
+/** Seules ces fins ferment le flux : un événement d'avancement de plus au serveur ne coupe rien. */
+const JOB_ENDS: ReadonlySet<string> = new Set<JobEnd['type']>(['complete', 'error', 'cancelled'])
+const isJobEnd = (event: GraphGenerationEvent): event is JobEnd => JOB_ENDS.has(event.type)
 
 export interface JobStreamHandlers {
   onProgress: (progress: JobProgress) => void
@@ -99,9 +103,9 @@ export function openJobStream(url: string, handlers: JobStreamHandlers): JobStre
     pending ??= { trace: '' }
     if (typeof event.cost_engaged_usd === 'number') pending.costEngagedUsd = event.cost_engaged_usd
     if (typeof event.received_tokens === 'number') pending.receivedTokens = event.received_tokens
-    if (event.type === 'draft' || event.type === 'trace') {
+    if (!isJobEnd(event)) {
       if (event.type === 'draft') pending.draft = readGenerationDraft(event.draft) ?? pending.draft
-      else if (typeof event.delta === 'string') pending.trace += event.delta
+      else if (event.type === 'trace' && typeof event.delta === 'string') pending.trace += event.delta
       cancelFrame ??= onNextFrame(flush)
       return
     }

@@ -10,6 +10,7 @@ import type { DocumentFieldError } from '../../utils/documentValidationFieldErro
 import type { SceneSheet } from '../../utils/sceneSheet'
 import type { MergeReport, RemoteChanges } from '../../utils/sceneMerge'
 import type { JournalEntry } from '../../utils/graphJournal'
+import type { GddContextNote } from '../../utils/gddContextNote'
 import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../../utils/textCardLayout'
 import type { SceneVersionContent } from '../../types/sceneVersions'
@@ -284,12 +285,12 @@ export interface GraphState {
    */
   endFieldEditBurst: () => void
   /**
-   * Option affichée d'une réplique générée (story 20.11 lot C) : titre, réplique et réponses
-   * remplacés sans étape d'undo, arêtes reprojetées, document marqué modifié.
+   * Option affichée d'une réplique générée (story 20.11 lot C) : titre, réplique, réponses et
+   * contexte noté remplacés sans étape d'undo, arêtes reprojetées, document marqué modifié.
    */
   showNodeContent: (
     nodeId: string,
-    content: { title: string; line: string; choices: Record<string, unknown>[] },
+    content: { title: string; line: string; choices: Record<string, unknown>[] } & GddContextNote,
   ) => void
   /**
    * Ajoute une réponse vide (story 18.6, lot B) : `choiceId` neuf (`newChoiceId`), cible `END`,
@@ -446,6 +447,7 @@ export interface GraphState {
       total_choices_count?: number | null
       batch_count?: number | null
       context_gdd_content_fingerprint?: string | null
+      context_gdd_selections?: Record<string, unknown> | null
       warnings?: string[] | null
     },
     options?: Record<string, unknown>

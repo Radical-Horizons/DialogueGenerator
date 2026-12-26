@@ -176,6 +176,13 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
     expect(slot()).toMatchObject({ draft: { line: 'Je pars' }, trace: 'Il hésite. ', costEngagedUsd: 0.002, receivedTokens: 9 })
   })
 
+  it('prompt parti : son coût s’affiche avant tout texte, même d’un modèle qui répond d’un bloc', async () => {
+    await generate()
+    source().emit({ type: 'sent', cost_engaged_usd: 0.004, received_tokens: 0 })
+    flushFrames()
+    expect(slot()).toMatchObject({ status: 'streaming', costEngagedUsd: 0.004, receivedTokens: 0, trace: '' })
+  })
+
   it('complete : réplique posée par le front, reliée à la réponse, À VALIDER, teinte et coût gardés', async () => {
     useWriteSlotStore.getState().setInstructions(KEY, 'Il refuse.')
     await generate()

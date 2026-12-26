@@ -40,7 +40,6 @@ export type DialogueNodeData = {
   nextNode?: string
   lastGenerationInstructions?: string
   regenerationHistory?: RegenerationEntry[]
-  contextGddHash?: string
   contextGddContentFingerprint?: string
   gddContextSelectionsSnapshot?: Record<string, unknown>
 }

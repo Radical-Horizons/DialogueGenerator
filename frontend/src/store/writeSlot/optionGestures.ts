@@ -227,6 +227,8 @@ export function createOptionGestures(store: SlotStore, received: ReplyOptionsMod
           option_rank: reply.shown + 1,
           option_count: reply.options.length,
         })
+        // Au suivi d'usage, l'option n'écrit la réplique qu'à partir d'ici.
+        store.setState((state) => ({ arrivals: state.arrivals + 1 }))
       } catch (error) {
         // Le suivi d'usage ne doit jamais gêner l'auteur : la réplique est validée.
         console.warn('Option gardée non inscrite au suivi d’usage :', error)

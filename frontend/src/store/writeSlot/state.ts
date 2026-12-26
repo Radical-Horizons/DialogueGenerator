@@ -32,7 +32,7 @@ export interface WriteSlotData {
   generated: Record<string, GeneratedProvenance>
   /** Options d'une réplique générée, par `dialogue|nœud`. */
   replies: Record<string, ReplyOptions>
-  /** Résultats posés depuis le chargement : les coûts affichés se relisent à chaque arrivée. */
+  /** Résultats posés et options gardées depuis le chargement : l'historique d'usage se relit à chacun. */
   arrivals: number
 }
 
