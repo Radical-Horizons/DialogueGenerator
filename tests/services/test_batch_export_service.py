@@ -9,14 +9,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from services.batch_export_service import (
-    batch_export_documents,
-    export_persisted_document,
-)
-from services.unity_dialogue_download_service import (
-    build_batch_download_zip,
-    read_document_download_payload,
-)
+from services.batch_export_service import batch_export_documents
+from services.unity_dialogue_download_service import build_batch_download_zip
+from services.unity_export_rendering import render_deliverable_export, render_persisted_export
 
 _VALID_NODE_ID = "node-a1b2c3d4e5f6789012345678abcdef01"
 
@@ -74,7 +69,6 @@ class TestBatchExportServiceSuccess:
         result = batch_export_documents(
             mock_config,
             ["doc_a", "doc_b", "doc_c"],
-            skip_validation=False,
         )
 
         assert len(result.exported) == 3
@@ -98,7 +92,6 @@ class TestBatchExportContinuesAfterValidationFailure:
         result = batch_export_documents(
             mock_config,
             ["valid_one", "invalid_one", "valid_two"],
-            skip_validation=False,
         )
 
         assert len(result.exported) == 2
@@ -121,23 +114,6 @@ class TestBatchExportUnityPathNull:
         assert "unity_dialogues_path" in str(exc_info.value).lower() or getattr(
             exc_info.value, "details", {}
         ).get("field") == "unity_dialogues_path"
-
-
-@pytest.mark.unit
-class TestBatchExportSkipValidation:
-    """AC #4 — option skip_validation : exporté malgré un schéma invalide."""
-
-    def test_skip_validation_accepts_invalid_document(self, mock_config, tmp_path: Path):
-        _write_doc(tmp_path, "invalid_doc", _INVALID_DOCUMENT)
-
-        result = batch_export_documents(
-            mock_config,
-            ["invalid_doc"],
-            skip_validation=True,
-        )
-
-        assert len(result.exported) == 1
-        assert result.failed == []
 
 
 def _zip_entries(config: MagicMock, filenames: list[str], strategy: str) -> dict:
@@ -218,17 +194,12 @@ class TestBatchExportKeepsAuthoredChoices:
             ],
         }
 
-    @pytest.mark.parametrize("skip_validation", [False, True])
-    def test_source_file_is_left_untouched(
-        self, mock_config, tmp_path: Path, skip_validation: bool
-    ):
+    def test_source_file_is_left_untouched(self, mock_config, tmp_path: Path):
         """Le fichier du dialogue reste identique à l'octet."""
         _write_doc(tmp_path, "doc_pending", self._document())
         before = (tmp_path / "doc_pending.json").read_bytes()
 
-        result = batch_export_documents(
-            mock_config, ["doc_pending"], skip_validation=skip_validation
-        )
+        result = batch_export_documents(mock_config, ["doc_pending"])
 
         assert result.exported == ["doc_pending.json"]
         assert (tmp_path / "doc_pending.json").read_bytes() == before
@@ -238,7 +209,7 @@ class TestBatchExportKeepsAuthoredChoices:
         _write_doc(tmp_path, "doc_pending", self._document())
         before = (tmp_path / "doc_pending.json").read_bytes()
 
-        single, _name = read_document_download_payload(mock_config, "doc_pending")
+        single = render_deliverable_export(mock_config, "doc_pending").json_content
         zipped = _zip_entries(mock_config, ["doc_pending.json"], "preserve")
 
         for copy in (json.loads(single), zipped["doc_pending.json"]):
@@ -254,29 +225,25 @@ class TestBatchExportKeepsAuthoredChoices:
 class TestBatchExportDiskErrors:
     """AC #2 — erreur disque sur un item n'arrête pas le batch."""
 
-    def test_batch_export_continues_after_oserror_on_write(
+    def test_batch_export_continues_after_oserror_on_read(
         self, mock_config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
         _write_doc(tmp_path, "doc_a", _VALID_DOCUMENT)
         _write_doc(tmp_path, "doc_b", _VALID_DOCUMENT)
         _write_doc(tmp_path, "doc_c", _VALID_DOCUMENT)
 
-        original_export = export_persisted_document
-
-        def flaky_export(config, doc_id, **kwargs):
+        def flaky_render(config, doc_id, request_id=None):
             if doc_id == "doc_b":
-                raise OSError("disque plein")
-            return original_export(config, doc_id, **kwargs)
+                raise OSError("disque débranché")
+            return render_persisted_export(config, doc_id, request_id)
 
         monkeypatch.setattr(
-            "services.batch_export_service.export_persisted_document",
-            flaky_export,
+            "services.batch_export_service.render_persisted_export", flaky_render
         )
 
         result = batch_export_documents(
             mock_config,
             ["doc_a", "doc_b", "doc_c"],
-            skip_validation=False,
         )
 
         assert len(result.exported) == 2
@@ -285,9 +252,32 @@ class TestBatchExportDiskErrors:
 
 
 @pytest.mark.unit
-class TestExportPersistedDocumentMissing:
-    """Document absent → échec item."""
+class TestBatchExportMissingDocument:
+    """Document absent → échec de cet item."""
 
-    def test_export_missing_document_raises_not_found(self, mock_config, tmp_path: Path):
-        with pytest.raises(FileNotFoundError):
-            export_persisted_document(mock_config, "missing_doc")
+    def test_missing_document_is_reported_and_the_others_leave(self, mock_config, tmp_path: Path):
+        _write_doc(tmp_path, "doc_a", _VALID_DOCUMENT)
+
+        result = batch_export_documents(mock_config, ["missing_doc", "doc_a"])
+
+        assert result.exported == ["doc_a.json"]
+        assert [(item.id, item.errors) for item in result.failed] == [
+            ("missing_doc", ["Document missing_doc non trouvé"])
+        ]
+
+
+@pytest.mark.unit
+class TestBatchExportWarnings:
+    """AC #5 — des avertissements seuls ne retiennent pas un dialogue."""
+
+    def test_batch_export_accepts_a_document_with_only_warnings(self, mock_config, tmp_path: Path):
+        flags = [
+            {"flagId": f"flag_conv_{i}", "type": "bool", "initialValue": False}
+            for i in range(11)
+        ]
+        _write_doc(tmp_path, "warn_doc", {**_VALID_DOCUMENT, "dialogueFlags": flags})
+
+        result = batch_export_documents(mock_config, ["warn_doc"])
+
+        assert render_persisted_export(mock_config, "warn_doc").validation.warnings
+        assert result.exported == ["warn_doc.json"]

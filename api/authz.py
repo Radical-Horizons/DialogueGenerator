@@ -34,8 +34,6 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("POST", "/api/v1/auth/logout"),
         ("POST", "/api/v1/logs/frontend"),
         ("POST", f"{_GRAPH}/load"),
-        ("POST", f"{_GRAPH}/validate-schema"),
-        ("POST", f"{_GRAPH}/preview-export"),
         ("POST", f"{_GRAPH}/validate"),
         ("POST", f"{_GRAPH}/validate-lore-explicit"),
         ("POST", f"{_GRAPH}/simulate-flow"),

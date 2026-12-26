@@ -143,8 +143,8 @@ PUT /api/v1/users/me/settings/{namespace}
 ```
 POST /api/v1/unity-dialogues/graph/validate
 POST /api/v1/unity-dialogues/graph/calculate-layout
-POST /api/v1/unity-dialogues/graph/preview-export
-POST /api/v1/unity-dialogues/graph/save-and-write
+PUT /api/v1/documents/{document_id}
+GET /api/v1/dialogues/{document_id}/preview-export
 ```
 
 **Graph Operations:**

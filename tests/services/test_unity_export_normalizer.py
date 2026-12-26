@@ -14,7 +14,6 @@ from services.unity_export_normalizer import (
     EDITOR_ONLY_DOCUMENT_FIELDS,
     EDITOR_ONLY_NODE_FIELDS,
     normalize_unity_export_document,
-    prepare_unity_export_document,
 )
 from services.unity_export_validation_service import validate_unity_export_document
 
@@ -88,11 +87,17 @@ class TestUnityExportNormalizer:
         assert result.is_valid is True
         assert result.error_count == 0
 
-    def test_prepare_legacy_list(self) -> None:
-        nodes = _E2E_FIXTURE["nodes"]
-        prepared = prepare_unity_export_document(nodes)
-        assert prepared["schemaVersion"] == UNITY_SCHEMA_VERSION
-        assert len(prepared["nodes"][0]["choices"]) == 1
+    def test_an_empty_choice_saved_by_the_editor_is_not_exported(self) -> None:
+        """Régression : l'éditeur écrit ``END`` sur un emplacement vide ; il partait en bouton vide."""
+        document = copy.deepcopy(_E2E_FIXTURE)
+        empty = document["nodes"][0]["choices"][1]
+        empty["targetNode"] = "END"
+
+        exported = normalize_unity_export_document(document)
+        saved = normalize_unity_export_document(document, keep_author_input=True)
+
+        assert [c["choiceId"] for c in exported["nodes"][0]["choices"]] == ["mobile_go_end"]
+        assert saved["nodes"][0]["choices"][1] == empty
 
     def test_on_disk_e2e_mobile_fixture_when_present(self) -> None:
         path = (

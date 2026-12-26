@@ -18,7 +18,7 @@ from api.dependencies import get_auth_service, get_llm_usage_service
 from api.main import app
 from api.middleware.billable_user_context import get_billable_user_id
 from api.middleware.rate_limiter import rate_limit_exception_handler
-from api.routers import auth, graph_io, llm_usage, logs
+from api.routers import auth, dialogues, graph_io, llm_usage, logs
 
 
 @pytest.mark.parametrize(
@@ -26,9 +26,13 @@ from api.routers import auth, graph_io, llm_usage, logs
     [
         auth.login,
         auth.change_own_password,
+        dialogues.batch_download_unity_dialogues,
+        dialogues.batch_export_unity_dialogues,
+        dialogues.batch_preview_unity_dialogue_export,
+        dialogues.download_unity_dialogue,
+        dialogues.preview_unity_dialogue_export,
+        dialogues.validate_document_schema,
         graph_io.load_graph,
-        graph_io.preview_graph_export_route,
-        graph_io.save_graph_and_write,
         llm_usage.export_usage,
         llm_usage.get_all_dialogues_costs,
         llm_usage.get_dialogue_context_relevance_history,

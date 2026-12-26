@@ -16,8 +16,8 @@ from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
-from services.unity_dialogue_download_service import read_document_download_payload
 from services.unity_export_normalizer import normalize_unity_export_document
+from services.unity_export_rendering import render_persisted_export
 
 SHEET: dict[str, object] = {
     "npcs": [{"entryId": "id-npc", "name": "PNJ de test"}],
@@ -235,14 +235,14 @@ def test_export_normalizer_drops_the_sheet_without_touching_the_source() -> None
     assert source["scene"] == SHEET
 
 
-def test_download_never_serves_a_sheet(dialogue_dir: Path) -> None:
-    """Même un fichier posé à la main avec ``scene`` est téléchargé sans elle."""
+def test_export_never_carries_a_sheet(dialogue_dir: Path) -> None:
+    """Même un fichier posé à la main avec ``scene`` est livré sans elle."""
     (dialogue_dir / "hand.json").write_text(
         json.dumps(_document(scene=SHEET)), encoding="utf-8"
     )
     config = MagicMock()
     config.get_unity_dialogues_path.return_value = str(dialogue_dir)
 
-    content, _filename = read_document_download_payload(config, "hand")
+    export = render_persisted_export(config, "hand")
 
-    assert "scene" not in json.loads(content)
+    assert "scene" not in json.loads(export.json_content)

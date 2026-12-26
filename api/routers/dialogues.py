@@ -1,6 +1,8 @@
 """Router pour la génération de dialogues."""
 import asyncio
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -21,8 +23,6 @@ from api.schemas.dialogue import (
     BatchExportFailedItemResponse,
     BatchDownloadRequest,
     BatchExportPreviewRequest,
-    BatchExportPreviewResponse,
-    BatchExportPreviewItemResponse,
     DialogueMetadataResponse,
 )
 from api.schemas.batch_validation import (
@@ -93,19 +93,22 @@ from services.dialogue_metadata_service import (
     DialogueMetadataNotFoundError,
     DialogueMetadataService,
 )
-from services.unity_export_validation_service import validate_persisted_document
 from services.unity_dialogue_download_service import (
     build_batch_download_zip,
     content_disposition_attachment,
-    read_document_download_payload,
     safe_export_filename,
 )
-from services.unity_export_preview_service import (
-    preview_batch_documents,
-    preview_persisted_document,
+from services.unity_export_rendering import (
+    UnityExportRefusedError,
+    render_deliverable_export,
+    render_persisted_export,
 )
-from api.utils.validate_schema_api import validate_schema_response_from_result
-from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
+from api.schemas.unity_export import (
+    BatchExportPreviewItemResponse,
+    BatchExportPreviewResponse,
+    ExportPreviewResponse,
+    ValidateSchemaResponse,
+)
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import (
@@ -120,6 +123,9 @@ from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
+
+#: Un lot en compte jusqu'à 100 : l'aperçu d'un dialogue long y est coupé.
+BATCH_PREVIEW_MAX_BYTES = 32 * 1024
 
 
 def _require_dialogue_access(
@@ -145,6 +151,39 @@ def _require_dialogue_access(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "dialogue_access_denied"},
+        ) from exc
+
+
+@contextmanager
+def _unity_export_errors(request_id: str, subject: str) -> Iterator[None]:
+    """Traduit en réponses HTTP ce qu'un rendu d'export peut lever.
+
+    Args:
+        request_id: ID de la requête.
+        subject: Dialogue ou lot demandé, nommé dans la réponse et le journal.
+    """
+    try:
+        yield
+    except HTTPException:
+        raise
+    except FileNotFoundError as exc:
+        raise NotFoundException(
+            resource_type="Document dialogue", resource_id=subject, request_id=request_id
+        ) from exc
+    except UnityExportRefusedError as exc:
+        raise ValidationException(
+            message=str(exc),
+            details={"validation_errors": exc.errors},
+            request_id=request_id,
+        ) from exc
+    except ValueError as exc:
+        raise ValidationException(
+            message=str(exc), details={"document_id": subject}, request_id=request_id
+        ) from exc
+    except Exception as exc:
+        logger.exception("Erreur export Unity %s (request_id: %s)", subject, request_id)
+        raise InternalServerException(
+            message="Erreur lors de l'export Unity", request_id=request_id
         ) from exc
 
 
@@ -589,7 +628,7 @@ async def generate_unity_dialogue(
     response_model=BatchExportResponse,
     status_code=status.HTTP_200_OK,
 )
-async def batch_export_unity_dialogues(
+def batch_export_unity_dialogues(
     request_data: BatchExportRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     export_log_service: Annotated[ExportLogService, Depends(get_export_log_service)],
@@ -601,8 +640,8 @@ async def batch_export_unity_dialogues(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> BatchExportResponse:
-    """Valide des dialogues persistés avant téléchargement, sans les réécrire (FR50)."""
-    try:
+    """Contrôle des dialogues persistés avant téléchargement, sans les réécrire (FR50)."""
+    with _unity_export_errors(request_id, "lot"):
         for document_id in request_data.document_ids:
             _require_dialogue_access(
                 document_id,
@@ -613,30 +652,19 @@ async def batch_export_unity_dialogues(
         result = batch_export_documents(
             config_service,
             request_data.document_ids,
-            skip_validation=request_data.skip_validation,
             request_id=request_id,
             export_log_service=export_log_service,
             llm_usage_service=llm_usage_service,
         )
-        return BatchExportResponse(
-            exported=result.exported,
-            failed=[
-                BatchExportFailedItemResponse(id=item.id, errors=item.errors)
-                for item in result.failed
-            ],
-            cancelled=result.cancelled,
-            success=len(result.exported) > 0 or len(result.failed) == 0,
-        )
-    except HTTPException:
-        raise
-    except ValidationException:
-        raise
-    except Exception:
-        logger.exception("Erreur batch export Unity (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors de l'export batch Unity JSON",
-            request_id=request_id,
-        )
+    return BatchExportResponse(
+        exported=result.exported,
+        failed=[
+            BatchExportFailedItemResponse(id=item.id, errors=item.errors)
+            for item in result.failed
+        ],
+        cancelled=result.cancelled,
+        success=len(result.exported) > 0 or len(result.failed) == 0,
+    )
 
 
 def _batch_item_to_response(item: BatchValidationItem) -> BatchValidationItemResponse:
@@ -949,7 +977,7 @@ async def cancel_batch_validate_job(
 
 
 @router.get("/{document_id}/preview-export", response_model=ExportPreviewResponse)
-async def preview_unity_dialogue_export(
+def preview_unity_dialogue_export(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -959,51 +987,26 @@ async def preview_unity_dialogue_export(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> ExportPreviewResponse:
-    """Preview export bibliothèque sans téléchargement (Story 5.5 / FR53)."""
-    try:
+    """Copie d'export et verdict du schéma : ce que l'app montre avant de livrer (FR53)."""
+    with _unity_export_errors(request_id, document_id):
         _require_dialogue_access(
             document_id,
             persistence_service,
             current_user,
             config_service,
         )
-        result = preview_persisted_document(config_service, document_id, request_id)
-        return ExportPreviewResponse(
-            json_content=result.json_content,
-            size_bytes=result.size_bytes,
-            node_count=result.node_count,
-            filename=result.filename,
-            schema_valid=result.schema_valid,
-            errors=result.errors,
-        )
-    except HTTPException:
-        raise
-    except FileNotFoundError:
-        raise NotFoundException(
-            resource_type="Document dialogue",
-            resource_id=document_id,
-            request_id=request_id,
-        )
-    except ValidationException:
-        raise
-    except ValueError as exc:
-        raise ValidationException(
-            message=str(exc),
-            details={"document_id": document_id},
-            request_id=request_id,
-        )
-    except Exception:
-        logger.exception(
-            "Erreur preview-export document %s (request_id: %s)", document_id, request_id
-        )
-        raise InternalServerException(
-            message="Erreur lors de la prévisualisation export",
-            request_id=request_id,
-        )
+        export = render_persisted_export(config_service, document_id, request_id)
+    return ExportPreviewResponse(
+        json_content=export.json_content,
+        size_bytes=export.size_bytes,
+        node_count=export.node_count,
+        filename=export.filename,
+        validation=ValidateSchemaResponse.from_result(export.validation),
+    )
 
 
 @router.get("/{document_id}/download")
-async def download_unity_dialogue(
+def download_unity_dialogue(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -1013,42 +1016,33 @@ async def download_unity_dialogue(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> Response:
-    """Télécharge un dialogue Unity exporté sur disque (Story 5.4 / FR52)."""
-    try:
+    """Livre la copie d'export d'un dialogue (FR52) ; 422 avec les erreurs si le schéma la refuse."""
+    with _unity_export_errors(request_id, document_id):
         _require_dialogue_access(
             document_id,
             persistence_service,
             current_user,
             config_service,
         )
-        content, filename = read_document_download_payload(
-            config_service, document_id, request_id
-        )
-    except HTTPException:
-        raise
-    except FileNotFoundError:
-        raise NotFoundException(
-            resource_type="Document dialogue",
-            resource_id=document_id,
-            request_id=request_id,
-        )
-    except ValidationException:
-        raise
-    except ValueError as exc:
-        raise ValidationException(
-            message=str(exc),
-            details={"document_id": document_id},
-            request_id=request_id,
-        )
+        export = render_deliverable_export(config_service, document_id, request_id)
     return Response(
-        content=content.encode("utf-8"),
+        content=export.json_content.encode("utf-8"),
         media_type="application/json;charset=utf-8",
-        headers={"Content-Disposition": content_disposition_attachment(filename)},
+        headers={"Content-Disposition": content_disposition_attachment(export.filename)},
     )
 
 
+def _truncated_preview(json_content: str) -> tuple[str, bool]:
+    """Aperçu coupé à ``BATCH_PREVIEW_MAX_BYTES``, et s'il l'a été."""
+    encoded = json_content.encode("utf-8")
+    if len(encoded) <= BATCH_PREVIEW_MAX_BYTES:
+        return json_content, False
+    kept = encoded[:BATCH_PREVIEW_MAX_BYTES].decode("utf-8", errors="ignore")
+    return f"{kept}\n… (aperçu tronqué)", True
+
+
 @router.post("/batch-preview-export", response_model=BatchExportPreviewResponse)
-async def batch_preview_unity_dialogue_export(
+def batch_preview_unity_dialogue_export(
     request_data: BatchExportPreviewRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -1058,56 +1052,38 @@ async def batch_preview_unity_dialogue_export(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> BatchExportPreviewResponse:
-    """Preview export batch bibliothèque (Story 5.5 / FR53)."""
-    try:
-        for document_id in request_data.document_ids:
+    """Copies d'export d'un lot, chacune avec son verdict (Story 5.5 / FR53)."""
+    items: list[BatchExportPreviewItemResponse] = []
+    for document_id in request_data.document_ids:
+        with _unity_export_errors(request_id, document_id):
             _require_dialogue_access(
                 document_id,
                 persistence_service,
                 current_user,
                 config_service,
             )
-        result = preview_batch_documents(
-            config_service, request_data.document_ids, request_id
+            export = render_persisted_export(config_service, document_id, request_id)
+        json_preview, truncated = _truncated_preview(export.json_content)
+        items.append(
+            BatchExportPreviewItemResponse(
+                document_id=export.document_id,
+                filename=export.filename,
+                size_bytes=export.size_bytes,
+                node_count=export.node_count,
+                json_preview=json_preview,
+                json_preview_truncated=truncated,
+                validation=ValidateSchemaResponse.from_result(export.validation),
+            )
         )
-        return BatchExportPreviewResponse(
-            items=[
-                BatchExportPreviewItemResponse(
-                    document_id=item.document_id,
-                    filename=item.filename,
-                    size_bytes=item.size_bytes,
-                    node_count=item.node_count,
-                    json_preview=item.json_preview,
-                    json_preview_truncated=item.json_preview_truncated,
-                )
-                for item in result.items
-            ],
-            total_size_bytes=result.total_size_bytes,
-            dialogue_count=result.dialogue_count,
-        )
-    except HTTPException:
-        raise
-    except FileNotFoundError as exc:
-        raise NotFoundException(
-            resource_type="Document dialogue",
-            resource_id=str(exc),
-            request_id=request_id,
-        )
-    except ValidationException:
-        raise
-    except ValueError as exc:
-        raise ValidationException(message=str(exc), request_id=request_id)
-    except Exception as exc:
-        logger.exception("Erreur batch preview-export (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors de la prévisualisation export batch",
-            details={"error": str(exc)},
-            request_id=request_id,
-        )
+    return BatchExportPreviewResponse(
+        items=items,
+        total_size_bytes=sum(item.size_bytes for item in items),
+        dialogue_count=len(items),
+    )
 
 
 @router.post("/batch-download")
-async def batch_download_unity_dialogues(
+def batch_download_unity_dialogues(
     request_data: BatchDownloadRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -1117,8 +1093,8 @@ async def batch_download_unity_dialogues(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> Response:
-    """Télécharge une archive ZIP des fichiers exportés (Story 5.4 / FR52)."""
-    try:
+    """Livre une archive ZIP de copies d'export (FR52) ; 422 si l'une est refusée par le schéma."""
+    with _unity_export_errors(request_id, "lot"):
         for filename in request_data.filenames:
             _require_dialogue_access(
                 safe_export_filename(filename),
@@ -1133,16 +1109,6 @@ async def batch_download_unity_dialogues(
             request_id=request_id,
             filename_strategy=request_data.filename_strategy,
         )
-    except FileNotFoundError as exc:
-        raise NotFoundException(
-            resource_type="Fichier export Unity",
-            resource_id=str(exc),
-            request_id=request_id,
-        )
-    except ValidationException:
-        raise
-    except ValueError as exc:
-        raise ValidationException(message=str(exc), request_id=request_id)
     return Response(
         content=zip_bytes,
         media_type="application/zip",
@@ -1155,7 +1121,7 @@ async def batch_download_unity_dialogues(
     response_model=ValidateSchemaResponse,
     status_code=status.HTTP_200_OK,
 )
-async def validate_document_schema(
+def validate_document_schema(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -1165,38 +1131,13 @@ async def validate_document_schema(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> ValidateSchemaResponse:
-    """Valide un document persisté contre le schéma Unity (Story 5.3 / FR51)."""
-    try:
+    """Verdict du schéma Unity sur la copie d'export d'un dialogue (Story 5.3 / FR51)."""
+    with _unity_export_errors(request_id, document_id):
         _require_dialogue_access(
             document_id,
             persistence_service,
             current_user,
             config_service,
         )
-        result = validate_persisted_document(config_service, document_id, request_id)
-        return validate_schema_response_from_result(result)
-    except HTTPException:
-        raise
-    except FileNotFoundError:
-        raise NotFoundException(
-            resource_type="Document dialogue",
-            resource_id=document_id,
-            request_id=request_id,
-        )
-    except ValidationException:
-        raise
-    except ValueError as exc:
-        raise ValidationException(
-            message=str(exc),
-            details={"document_id": document_id},
-            request_id=request_id,
-        )
-    except Exception as e:
-        logger.exception(
-            "Erreur validate-schema document %s (request_id: %s)", document_id, request_id
-        )
-        raise InternalServerException(
-            message="Erreur lors de la validation du schéma Unity",
-            details={"error": str(e)},
-            request_id=request_id,
-        )
+        export = render_persisted_export(config_service, document_id, request_id)
+    return ValidateSchemaResponse.from_result(export.validation)

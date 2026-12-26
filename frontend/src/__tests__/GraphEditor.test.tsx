@@ -361,10 +361,15 @@ describe('GraphEditor', () => {
       {},
       {
         toolbar: {
-          showSchemaValidationPanel: true,
-          schemaValidationIsValid: false,
-          schemaValidationErrors: ['choices trop long'],
-          schemaValidationErrorCount: 1,
+          schemaValidation: {
+            isOpen: true,
+            isLoading: false,
+            isValid: false,
+            errors: ['choices trop long'],
+            errorCount: 1,
+            warnings: [],
+            structuredErrors: [],
+          },
         },
       },
     )

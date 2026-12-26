@@ -89,6 +89,7 @@
           "targetNode": "END"
         }
       ],
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "319559136",
       "contextGddContentFingerprint": "d24aad11879a4684442f1eadfcf209fc6406885e816c5ee0c50aaa3d240eee51",

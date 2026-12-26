@@ -1,175 +1,87 @@
 /**
- * Export Unity depuis l'éditeur de graphe : validate-schema bloquant puis save-and-write (Story 5.1).
+ * « Export Unity » et son aperçu depuis l'éditeur. Un seul rendu, celui du serveur sur le document
+ * enregistré : le verdict porte sur le texte montré, et ce texte est celui qui part au jeu.
  */
-import { useCallback } from 'react'
-import * as graphAPI from '../api/graph'
-import { previewUnityDialogueExport } from '../api/dialogues'
-import { useGraphStore } from '../store/graphStore'
+import { useCallback, useState } from 'react'
 import { useAuthStore } from '../store/authStore'
+import { useGraphStore } from '../store/graphStore'
 import type { UseToastFn } from '../store/toastStore'
-import type { SchemaValidationIssue } from '../types/graph'
+import { renderSavedDialogue } from '../store/utils/savedDialogueRender'
 import { getErrorMessage } from '../types/errors'
-import { buildGraphSchemaApiPayload } from '../utils/buildGraphApiPayload'
+import type { ExportPreviewResponse } from '../types/graph'
+import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
 import { downloadUnityExport } from '../utils/unityExportFile'
-import {
-  EXPORT_VALIDATION_BLOCKED_MESSAGE,
-  UNITY_PATH_UNAVAILABLE_MESSAGE,
-  extractValidationErrors,
-  isUnityPathUnavailableError,
-} from '../utils/graphApiErrors'
+import type { SchemaValidationPanelControls } from './useSchemaValidationPanel'
 import type { UseUnityExportDownloadResult } from './useUnityExportDownload'
 
-export interface UnityExportSchemaState {
-  setShowSchemaValidationPanel: (open: boolean) => void
-  setSchemaValidationLoading: (loading: boolean) => void
-  setSchemaValidationIsValid: (valid: boolean) => void
-  setSchemaValidationErrors: (errors: string[]) => void
-  setSchemaValidationErrorCount: (count: number) => void
-  setSchemaValidationWarnings: (warnings: SchemaValidationIssue[]) => void
-  setSchemaValidationStructuredErrors: (errors: SchemaValidationIssue[]) => void
-}
-
-/** Session invitée : lecture seule, un export ne doit rien écrire sur le serveur. */
-export function isGuestSession(): boolean {
-  return useAuthStore.getState().user?.role === 'guest'
-}
-
-export const GUEST_UNSAVED_EXPORT_MESSAGE =
-  'Mode invité : seul un dialogue enregistré peut être exporté'
-
-/**
- * Export d'un dialogue déjà enregistré, partagé par « Export Unity » et l'aperçu.
- *
- * `save-and-write` refuse un document existant (409 `canonical_revision_required`,
- * ADR-008) : on persiste par le chemin de l'autosave (PUT /documents/{id}, révision
- * optimiste), puis on sert le rendu serveur du document sauvegardé, normalisé comme
- * l'export par lot (`graphToDocument` ne normalise rien : choix testés sans
- * `targetNode`, flags bruts — golden 20.1). Un invité reçoit le même rendu, du
- * document tel qu'il est enregistré.
- *
- * @param documentId - Document ouvert.
- * @param filename - Nom affiché du dialogue, s'il en a un.
- * @returns Contenu JSON Unity et nom de fichier proposé.
- */
-export async function exportPersistedUnityDocument(
-  documentId: string,
-  filename: string | undefined,
-): Promise<{ jsonContent: string; filename: string }> {
-  if (!isGuestSession()) {
-    await useGraphStore.getState().saveDialogue()
-  }
-  const preview = await previewUnityDialogueExport(documentId)
-  return { jsonContent: preview.json_content, filename: filename || `${documentId}.json` }
+export interface UseUnityExportResult {
+  handleExportUnity: () => Promise<void>
+  handlePreviewExport: () => Promise<void>
+  /** Rendu montré dans l'aperçu ; `null` : aperçu fermé. */
+  preview: ExportPreviewResponse | null
+  handleExportFromPreview: () => void
+  closePreview: () => void
 }
 
 /**
- * Hook export Unity : validation schéma bloquante puis écriture serveur.
- *
  * @param toast - Notifications utilisateur.
- * @param schemaState - Setters du panneau SchemaValidationPanel.
- * @returns Handler clic « Export Unity ».
+ * @param schemaPanel - Panneau où l'auteur lit le verdict.
+ * @param registerSuccessfulExport - Bandeau « Télécharger ».
  */
 export function useUnityExport(
   toast: UseToastFn,
-  schemaState: UnityExportSchemaState,
-  downloadState: Pick<UseUnityExportDownloadResult, 'registerSuccessfulExport'>,
-): { handleExportUnity: () => Promise<void> } {
-  const {
-    setShowSchemaValidationPanel,
-    setSchemaValidationLoading,
-    setSchemaValidationIsValid,
-    setSchemaValidationErrors,
-    setSchemaValidationErrorCount,
-    setSchemaValidationWarnings,
-    setSchemaValidationStructuredErrors,
-  } = schemaState
+  schemaPanel: Pick<SchemaValidationPanelControls, 'open' | 'show' | 'close'>,
+  { registerSuccessfulExport }: Pick<UseUnityExportDownloadResult, 'registerSuccessfulExport'>,
+): UseUnityExportResult {
+  const [preview, setPreview] = useState<ExportPreviewResponse | null>(null)
+  const { open, show, close } = schemaPanel
 
-  const { registerSuccessfulExport } = downloadState
+  /** Rendu conforme, ou `null` : ce qui bloque est alors dit à l'auteur. */
+  const renderConforming = useCallback(async () => {
+    if (useGraphStore.getState().nodes.length === 0) {
+      toast('Aucun nœud à exporter', 'warning')
+      return null
+    }
+    open()
+    try {
+      const rendered = await renderSavedDialogue()
+      show(rendered.validation)
+      if (rendered.validation.is_valid) return rendered
+      toast(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+    } catch (err) {
+      close()
+      toast(getErrorMessage(err), 'error')
+    }
+    return null
+  }, [toast, open, show, close])
+
+  const deliver = useCallback(
+    (rendered: ExportPreviewResponse) => {
+      registerSuccessfulExport(rendered.json_content, rendered.filename)
+      if (useAuthStore.getState().user?.role === 'guest') {
+        void downloadUnityExport(rendered.json_content, rendered.filename)
+      }
+      toast(`Dialogue exporté : ${rendered.filename}`, 'success', 3000)
+    },
+    [toast, registerSuccessfulExport],
+  )
 
   const handleExportUnity = useCallback(async () => {
-    const state = useGraphStore.getState()
-    if (state.nodes.length === 0) {
-      toast('Aucun nœud à exporter', 'warning')
-      return
-    }
+    const rendered = await renderConforming()
+    if (rendered) deliver(rendered)
+  }, [renderConforming, deliver])
 
-    setShowSchemaValidationPanel(true)
-    setSchemaValidationLoading(true)
+  const handlePreviewExport = useCallback(async () => {
+    setPreview(await renderConforming())
+  }, [renderConforming])
 
-    try {
-      const payload = buildGraphSchemaApiPayload(
-        state.nodes,
-        state.edges,
-        state.dialogueFlagBindings,
-      )
-      const validation = await graphAPI.validateSchema(payload)
+  const closePreview = useCallback(() => setPreview(null), [])
 
-      setSchemaValidationIsValid(validation.is_valid)
-      setSchemaValidationErrors(validation.errors)
-      setSchemaValidationErrorCount(validation.error_count)
-      setSchemaValidationWarnings(validation.warnings ?? [])
-      setSchemaValidationStructuredErrors(validation.structured_errors ?? [])
+  const handleExportFromPreview = useCallback(() => {
+    if (!preview) return
+    deliver(preview)
+    setPreview(null)
+  }, [preview, deliver])
 
-      if (!validation.is_valid) {
-        toast(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
-        return
-      }
-
-      const isGuest = isGuestSession()
-      if (state.documentId) {
-        const { jsonContent, filename } = await exportPersistedUnityDocument(
-          state.documentId,
-          state.dialogueMetadata.filename,
-        )
-        registerSuccessfulExport(jsonContent, filename)
-        if (isGuest) {
-          await downloadUnityExport(jsonContent, filename)
-        }
-        toast(`Dialogue exporté : ${filename}`, 'success', 3000)
-        return
-      }
-
-      if (isGuest) {
-        toast(GUEST_UNSAVED_EXPORT_MESSAGE, 'error')
-        return
-      }
-
-      const response = await graphAPI.saveGraphAndWrite({
-        ...payload,
-        metadata: state.dialogueMetadata,
-        document_id: state.documentId ?? undefined,
-      })
-
-      registerSuccessfulExport(response.json_content, response.filename)
-      toast(`Dialogue exporté : ${response.filename}`, 'success', 3000)
-    } catch (err) {
-      const validationErrors = extractValidationErrors(err)
-      if (validationErrors) {
-        setSchemaValidationIsValid(false)
-        setSchemaValidationErrors(validationErrors)
-        setSchemaValidationErrorCount(validationErrors.length)
-        setSchemaValidationWarnings([])
-        setSchemaValidationStructuredErrors([])
-        toast(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
-      } else if (isUnityPathUnavailableError(err)) {
-        toast(UNITY_PATH_UNAVAILABLE_MESSAGE, 'error')
-      } else {
-        toast(getErrorMessage(err), 'error')
-      }
-    } finally {
-      setSchemaValidationLoading(false)
-    }
-  }, [
-    toast,
-    setShowSchemaValidationPanel,
-    setSchemaValidationLoading,
-    setSchemaValidationIsValid,
-    setSchemaValidationErrors,
-    setSchemaValidationErrorCount,
-    setSchemaValidationWarnings,
-    setSchemaValidationStructuredErrors,
-    registerSuccessfulExport,
-  ])
-
-  return { handleExportUnity }
+  return { handleExportUnity, handlePreviewExport, preview, handleExportFromPreview, closePreview }
 }

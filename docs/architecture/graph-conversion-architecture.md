@@ -87,16 +87,15 @@ ReactFlow (nodes/edges avec positions)
 ### Sauvegarde (ReactFlow → JSON Unity)
 
 ```
-API /save-and-write → GraphConversionService.graph_to_unity_json()
+Front : graphToDocument (liens et 4 résultats de test rendus aux réponses, TestNodes exclus)
     ↓
-[Reconstruction des connexions Unity depuis edges]
-[Exclusion des TestNodes (artefacts visuels)]
-[Reconstruction des 4 résultats de test]
-[Normalisation pré-validation — unity_export_normalizer]
+PUT /api/v1/documents/{id} (révision optimiste)
     ↓
-JSON Unity canonique (validé, format Unity conforme)
+Fichier du dialogue, champs d'éditeur compris
     ↓
-Écriture fichier (chemin Unity configuré, validation path traversal)
+render_persisted_export (services/unity_export_rendering.py) : copie normalisée, verdict du schéma
+    ↓
+Fichier livré au jeu
 ```
 
 ## Points critiques
@@ -114,7 +113,7 @@ Les `TestNode` (barre avec 4 handles) sont **uniquement** des artefacts de visua
 `graphToDocument` (front) projette le graphe en document, issues de test et liens compris, mais ne normalise ni ne valide rien : son résultat s'enregistre, il ne se télécharge pas.
 
 - **Enregistrer** : `PUT /api/v1/documents/{id}`, au fil de la saisie.
-- **Exporter** : `validate-schema` bloquant, enregistrement, puis `GET /api/v1/dialogues/{id}/preview-export` sert le fichier normalisé. Un graphe jamais enregistré passe par `POST /save-and-write`.
+- **Exporter** : enregistrement de ce qui attend, puis `GET /api/v1/dialogues/{id}/preview-export` rend le fichier normalisé et le verdict du schéma ; refusé, il ne se télécharge pas.
 
 **Stratégie save/sync (ADR-006)** : Store = document (une seule source de vérité). Pas de mode draft/save : toute modification est journalisée localement (IndexedDB) et synchronisée vers le serveur en micro-batch 100 ms max avec **seq** monotone. Le serveur applique seq/last_seq et écriture atomique (tmp → fsync → rename). Détails : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` (ADR-006).
 

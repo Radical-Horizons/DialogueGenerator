@@ -1,197 +1,195 @@
 /**
- * Export Unity depuis le graphe : un document déjà sur disque se sauvegarde par
- * révision (PUT /documents/{id}) — `save-and-write` ne crée que des documents neufs
- * et répond 409 `canonical_revision_required` sur un fichier existant.
+ * « Export Unity » et son aperçu : un seul rendu, celui du serveur sur le document enregistré. Ce
+ * qui est validé, montré et livré est le même texte, et un refus du schéma ne livre jamais rien.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
 import type { Node } from 'reactflow'
 
-vi.mock('../api/graph', () => ({
-  validateSchema: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
-  previewGraphExport: vi.fn(),
-}))
 vi.mock('../api/dialogues', () => ({
   previewUnityDialogueExport: vi.fn(),
+  validateDocumentSchema: vi.fn(),
 }))
-vi.mock('../utils/buildGraphApiPayload', () => ({
-  buildGraphSchemaApiPayload: vi.fn(() => ({ nodes: [], edges: [] })),
-}))
-vi.mock('../utils/unityExportFile', () => ({
-  downloadUnityExport: vi.fn(),
-}))
+vi.mock('../utils/unityExportFile', () => ({ downloadUnityExport: vi.fn() }))
 
-import * as graphAPI from '../api/graph'
 import { previewUnityDialogueExport } from '../api/dialogues'
-import { useGraphStore } from '../store/graphStore'
 import { useAuthStore } from '../store/authStore'
+import { useGraphStore } from '../store/graphStore'
+import { refusal, renderedExport } from '../testFixtures/unityExport'
+import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
 import { downloadUnityExport } from '../utils/unityExportFile'
-import { useUnityExport, type UnityExportSchemaState } from './useUnityExport'
-import { useUnityExportPreview } from './useUnityExportPreview'
+import { useSchemaValidationPanel } from './useSchemaValidationPanel'
+import { useUnityExport } from './useUnityExport'
 
-const schemaState: UnityExportSchemaState = {
-  setShowSchemaValidationPanel: vi.fn(),
-  setSchemaValidationLoading: vi.fn(),
-  setSchemaValidationIsValid: vi.fn(),
-  setSchemaValidationErrors: vi.fn(),
-  setSchemaValidationErrorCount: vi.fn(),
-  setSchemaValidationWarnings: vi.fn(),
-  setSchemaValidationStructuredErrors: vi.fn(),
-}
-
+const initialAuthState = useAuthStore.getState()
+const initialGraphState = useGraphStore.getState()
 const toast = vi.fn()
 const registerSuccessfulExport = vi.fn()
 const saveDialogue = vi.fn()
-const EXPORTED = '{"schemaVersion":"1.1.0","nodes":[]}'
-const SERVER_RENDERED = '{"schemaVersion":"1.1.0","nodes":[{"id":"START","line":"rendu serveur"}]}'
+const RENDERED = renderedExport()
 
-function setGraph(documentId: string | null) {
+function openDialogue(overrides: Record<string, unknown> = {}) {
   useGraphStore.setState({
     nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: {} } as Node],
     edges: [],
-    documentId,
-    document: documentId ? { schemaVersion: '1.1.0', nodes: [] } : null,
-    dialogueMetadata: { ...useGraphStore.getState().dialogueMetadata, filename: documentId ?? '' },
+    documentId: 'scene_a',
+    dialogueMetadata: { title: 'Scène A', filename: 'scene_a', node_count: 1, edge_count: 0 },
+    hasUnsavedChanges: true,
+    isSaving: false,
+    canEditDocument: true,
     saveDialogue,
+    ...overrides,
   } as never)
 }
 
 function renderExport() {
-  return renderHook(() => useUnityExport(toast, schemaState, { registerSuccessfulExport })).result
+  return renderHook(() => {
+    const panel = useSchemaValidationPanel()
+    return { panel, ...useUnityExport(toast, panel, { registerSuccessfulExport }) }
+  }).result
 }
 
-describe('useUnityExport', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(graphAPI.validateSchema).mockResolvedValue({
-      is_valid: true,
-      errors: [],
-      error_count: 0,
-      warnings: [],
-      structured_errors: [],
-    } as never)
-    vi.mocked(previewUnityDialogueExport).mockResolvedValue({ json_content: SERVER_RENDERED } as never)
-  })
-
-  it('document existant : sauvegarde par révision, sans save-and-write (régression 409 canonical_revision_required)', async () => {
-    saveDialogue.mockResolvedValue({ success: true, filename: 'scene_a' })
-    setGraph('scene_a')
-
-    const result = renderExport()
-    await act(() => result.current.handleExportUnity())
-
-    expect(saveDialogue).toHaveBeenCalledTimes(1)
-    expect(graphAPI.saveGraphAndWrite).not.toHaveBeenCalled()
-    expect(registerSuccessfulExport).toHaveBeenCalledWith(SERVER_RENDERED, 'scene_a')
-    expect(toast).toHaveBeenCalledWith('Dialogue exporté : scene_a', 'success', 3000)
-  })
-
-  it('document existant : le fichier servi est le rendu serveur normalisé du document sauvegardé (golden 20.1)', async () => {
-    const order: string[] = []
-    saveDialogue.mockImplementation(async () => {
-      order.push('save')
-      return { success: true, filename: 'scene_a' }
-    })
-    vi.mocked(previewUnityDialogueExport).mockImplementation(async () => {
-      order.push('preview')
-      return { json_content: SERVER_RENDERED } as never
-    })
-    setGraph('scene_a')
-
-    const result = renderExport()
-    await act(() => result.current.handleExportUnity())
-
-    expect(order).toEqual(['save', 'preview'])
-    expect(previewUnityDialogueExport).toHaveBeenCalledWith('scene_a')
-    expect(registerSuccessfulExport).toHaveBeenCalledWith(SERVER_RENDERED, 'scene_a')
-  })
-
-  it('graphe neuf : save-and-write crée le document', async () => {
-    vi.mocked(graphAPI.saveGraphAndWrite).mockResolvedValue({
-      success: true,
-      filename: 'nouveau.json',
-      json_content: EXPORTED,
-    } as never)
-    setGraph(null)
-
-    const result = renderExport()
-    await act(() => result.current.handleExportUnity())
-
-    expect(saveDialogue).not.toHaveBeenCalled()
-    expect(graphAPI.saveGraphAndWrite).toHaveBeenCalledTimes(1)
-    expect(registerSuccessfulExport).toHaveBeenCalledWith(EXPORTED, 'nouveau.json')
-  })
-
-  it('sauvegarde refusée : aucun export annoncé', async () => {
-    saveDialogue.mockRejectedValue(new Error('Révision périmée'))
-    setGraph('scene_a')
-
-    const result = renderExport()
-    await act(() => result.current.handleExportUnity())
-
-    expect(registerSuccessfulExport).not.toHaveBeenCalled()
-    expect(toast).toHaveBeenCalledWith(expect.any(String), 'error')
-    expect(toast).not.toHaveBeenCalledWith(expect.stringContaining('exporté'), 'success', 3000)
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(previewUnityDialogueExport).mockResolvedValue(RENDERED)
+  saveDialogue.mockImplementation(async () => {
+    useGraphStore.setState({ hasUnsavedChanges: false })
+    return { success: true, filename: 'scene_a', json_content: '' }
   })
 })
 
-describe('useUnityExport — invité (lecture seule)', () => {
-  const initialAuthState = useAuthStore.getState()
+afterEach(() => {
+  useAuthStore.setState(initialAuthState, true)
+  useGraphStore.setState(initialGraphState, true)
+})
 
-  beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(graphAPI.validateSchema).mockResolvedValue({
-      is_valid: true,
-      errors: [],
-      error_count: 0,
-      warnings: [],
-      structured_errors: [],
-    } as never)
-    vi.mocked(previewUnityDialogueExport).mockResolvedValue({ json_content: SERVER_RENDERED } as never)
-    useAuthStore.setState({ user: { role: 'guest' } } as never)
-  })
-
-  afterEach(() => {
-    useAuthStore.setState(initialAuthState, true)
-  })
-
-  it('livre la même copie serveur que pour un compte, sans rien écrire', async () => {
-    setGraph('scene_a')
+describe('useUnityExport — Export Unity', () => {
+  it('enregistre ce qui attend, puis livre le rendu du serveur tel quel', async () => {
+    const order: string[] = []
+    saveDialogue.mockImplementation(async () => {
+      order.push('save')
+      useGraphStore.setState({ hasUnsavedChanges: false })
+      return { success: true, filename: 'scene_a', json_content: '' }
+    })
+    vi.mocked(previewUnityDialogueExport).mockImplementation(async () => {
+      order.push('render')
+      return RENDERED
+    })
+    openDialogue()
 
     const result = renderExport()
     await act(() => result.current.handleExportUnity())
 
-    expect(previewUnityDialogueExport).toHaveBeenCalledWith('scene_a')
-    expect(registerSuccessfulExport).toHaveBeenCalledWith(SERVER_RENDERED, 'scene_a')
-    expect(downloadUnityExport).toHaveBeenCalledWith(SERVER_RENDERED, 'scene_a')
-    expect(saveDialogue).not.toHaveBeenCalled()
-    expect(graphAPI.saveGraphAndWrite).not.toHaveBeenCalled()
+    expect(order).toEqual(['save', 'render'])
+    expect(previewUnityDialogueExport).toHaveBeenCalledExactlyOnceWith('scene_a')
+    expect(registerSuccessfulExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
+    expect(toast).toHaveBeenCalledWith('Dialogue exporté : scene_a.json', 'success', 3000)
+    expect(result.current.panel).toMatchObject({ isOpen: true, isLoading: false, isValid: true })
   })
 
-  it('« Exporter » de l’aperçu n’écrit pas non plus', async () => {
-    vi.mocked(graphAPI.previewGraphExport).mockResolvedValue({ schema_valid: true } as never)
-    setGraph('scene_a')
+  it('rien en attente : aucun enregistrement, le fichier est déjà à jour', async () => {
+    openDialogue({ hasUnsavedChanges: false })
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+    expect(saveDialogue).not.toHaveBeenCalled()
+    expect(registerSuccessfulExport).toHaveBeenCalledTimes(1)
+  })
 
-    const { result } = renderHook(() =>
-      useUnityExportPreview(toast, schemaState, { registerSuccessfulExport }),
+  it('refus du schéma sur le fichier : rien n’est livré, les erreurs sont affichées', async () => {
+    vi.mocked(previewUnityDialogueExport).mockResolvedValue(
+      renderedExport({ validation: refusal('[nodes.0] id invalide', '[nodes.1] ligne trop longue') }),
     )
-    await act(() => result.current.handlePreviewExport())
-    await act(() => result.current.handleExportFromPreview())
-
-    expect(saveDialogue).not.toHaveBeenCalled()
-    expect(graphAPI.saveGraphAndWrite).not.toHaveBeenCalled()
-    expect(registerSuccessfulExport).toHaveBeenCalledWith(SERVER_RENDERED, 'scene_a')
-  })
-
-  it('graphe sans dialogue enregistré : aucun export, aucune écriture', async () => {
-    setGraph(null)
+    openDialogue()
 
     const result = renderExport()
     await act(() => result.current.handleExportUnity())
 
-    expect(graphAPI.saveGraphAndWrite).not.toHaveBeenCalled()
     expect(registerSuccessfulExport).not.toHaveBeenCalled()
-    expect(toast).toHaveBeenCalledWith(expect.stringContaining('invité'), 'error')
+    expect(downloadUnityExport).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledExactlyOnceWith(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+    expect(result.current.panel).toMatchObject({
+      isOpen: true,
+      isValid: false,
+      errorCount: 2,
+      errors: ['[nodes.0] id invalide', '[nodes.1] ligne trop longue'],
+    })
+  })
+
+  it('enregistrement refusé : pas de rendu d’un fichier périmé, aucun export annoncé', async () => {
+    saveDialogue.mockRejectedValue(new Error('Révision périmée'))
+    openDialogue()
+
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+
+    expect(previewUnityDialogueExport).not.toHaveBeenCalled()
+    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledExactlyOnceWith('Révision périmée', 'error')
+    expect(result.current.panel.isOpen).toBe(false)
+  })
+
+  it('graphe vide : dit, sans appel', async () => {
+    openDialogue({ nodes: [] })
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+    expect(toast).toHaveBeenCalledExactlyOnceWith('Aucun nœud à exporter', 'warning')
+    expect(previewUnityDialogueExport).not.toHaveBeenCalled()
+  })
+})
+
+describe('useUnityExport — lecture seule', () => {
+  it('invité : même rendu que pour un compte, téléchargé sur-le-champ, rien n’est écrit', async () => {
+    useAuthStore.setState({ user: { role: 'guest' } } as never)
+    openDialogue()
+
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+
+    expect(saveDialogue).not.toHaveBeenCalled()
+    expect(registerSuccessfulExport).toHaveBeenCalledWith(RENDERED.json_content, 'scene_a.json')
+    expect(downloadUnityExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
+  })
+
+  it('dialogue d’un autre auteur : le rendu, sans enregistrement voué au refus', async () => {
+    openDialogue({ canEditDocument: false })
+    const result = renderExport()
+    await act(() => result.current.handleExportUnity())
+    expect(saveDialogue).not.toHaveBeenCalled()
+    expect(registerSuccessfulExport).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useUnityExport — aperçu', () => {
+  it('« Exporter » livre exactement le texte montré, sans nouveau rendu', async () => {
+    openDialogue()
+    const result = renderExport()
+    await act(() => result.current.handlePreviewExport())
+    expect(result.current.preview).toBe(RENDERED)
+    expect(registerSuccessfulExport).not.toHaveBeenCalled()
+
+    act(() => result.current.handleExportFromPreview())
+
+    expect(previewUnityDialogueExport).toHaveBeenCalledTimes(1)
+    expect(registerSuccessfulExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
+    expect(result.current.preview).toBeNull()
+  })
+
+  it('refus du schéma : pas d’aperçu, les erreurs dans le panneau', async () => {
+    vi.mocked(previewUnityDialogueExport).mockResolvedValue(renderedExport({ validation: refusal('id invalide') }))
+    openDialogue()
+    const result = renderExport()
+    await act(() => result.current.handlePreviewExport())
+    expect(result.current.preview).toBeNull()
+    expect(result.current.panel).toMatchObject({ isOpen: true, errors: ['id invalide'] })
+    expect(toast).toHaveBeenCalledExactlyOnceWith(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+  })
+
+  it('fermer l’aperçu n’exporte rien', async () => {
+    openDialogue()
+    const result = renderExport()
+    await act(() => result.current.handlePreviewExport())
+    act(() => result.current.closePreview())
+    expect(result.current.preview).toBeNull()
+    expect(registerSuccessfulExport).not.toHaveBeenCalled()
   })
 })

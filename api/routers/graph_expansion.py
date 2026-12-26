@@ -37,8 +37,8 @@ from api.schemas.graph import (
     ExpandTreeParentFailureDetail,
     ExpandTreeRequest,
     ExpandTreeResponse,
-    SchemaValidationIssueDetail,
 )
+from api.schemas.unity_export import SchemaValidationIssueDetail
 from api.utils.document_paths import resolve_document_base
 from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
 from constants import PlayableCharacters

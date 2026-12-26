@@ -25,7 +25,7 @@ La vue Graphe occupe la zone de vue de la scène, entre la fiche et la barre d'�
 - **Auto-layout** : Organise automatiquement les nœuds
 - **Valider** : Vérifie le graphe
 - **Enregistrement** : automatique (`PUT /documents/{id}`), état affiché dans la barre d'état
-- **Exporter Unity** : Validation schéma puis `POST /unity-dialogues/graph/save-and-write` (écriture disque) ; option **Prévisualiser export** via `preview-export`
+- **Exporter Unity** : enregistrement de ce qui attend, puis `GET /dialogues/{id}/preview-export` (rendu du document enregistré et verdict du schéma) ; un document refusé ouvre ses erreurs et ne se télécharge pas. **Prévisualiser export** montre le même rendu
 - **Télécharger JSON** : `GET /dialogues/{id}/download` depuis la bibliothèque Unity
 
 ### Canvas
@@ -202,7 +202,7 @@ Ouvrir une scène depuis l'Accueil, puis la vue Graphe (ALT+2), ou l'adresse `/s
   - `services/context_dropping_detector.py` / `services/ai_slop_detector.py` : Analyses qualité « context dropping » et « AI slop »
   - `services/context_dropping_rules_service.py` : Persistance des règles anti-context-dropping (`data/validation-rules/context-dropping.json`)
 - **API REST** (JWT obligatoire sur ces routes) :
-  - **Graphe** : préfixe `/api/v1/unity-dialogues/graph/` — I/O (`load`, `save`, `save-and-write`, `preview-export`), `generate-node`, `estimate-cost`, `validate`, `validate-schema`, `validate-lore-explicit`, `simulate-flow`, `calculate-layout`, `detect-ai-slop`, `detect-context-dropping`, `evaluate-dialogue-quality`, cycle de vie nœuds générés (`prompt`, `nodes/.../accept|reject|regenerate`). Détail et schémas : [Backend API Contracts — Graph editor API](../api/api-contracts-api.md#graph-editor-api-apiv1unity-dialoguesgraph).
+  - **Graphe** : préfixe `/api/v1/unity-dialogues/graph/` — I/O (`load`), `generate-node`, `estimate-cost`, `validate`, `validate-lore-explicit`, `simulate-flow`, `calculate-layout`, `detect-ai-slop`, `detect-context-dropping`, `evaluate-dialogue-quality`, cycle de vie nœuds générés (`prompt`, `nodes/.../accept|reject|regenerate`). Détail et schémas : [Backend API Contracts — Graph editor API](../api/api-contracts-api.md#graph-editor-api-apiv1unity-dialoguesgraph).
   - **Export bibliothèque** : `/api/v1/dialogues/batch-export`, `preview-export`, `download` — voir [Export Unity Epic 5](../../README_API.md#export-unity-epic-5--matrice-preview--export--batch).
   - **Logs export** : `GET /api/v1/exports/logs`
   - **Règles context-dropping** : `/api/v1/validation/rules/context-dropping` (GET/PUT) — utilisées par défaut par `detect-context-dropping` quand les options ne les surchargent pas.

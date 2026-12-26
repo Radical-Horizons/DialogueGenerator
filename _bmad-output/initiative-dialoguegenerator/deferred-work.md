@@ -408,6 +408,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Étendre le contrôle local des dialogues d'`Assets/Dialogue/` aux chemins front (`front-canonique`, `front-payload`), que 20.8 et 20.4 réécrivent.
   evidence: `scripts/golden-export-local.py` ne passe que par `python-lot` ; les chemins front ne sont contrôlés que sur 5 fixtures. À reprendre avec le script local du volet 2 de 20.1 (`parse`/`serialize`).
+  status: done (dette 2026-12-26) — `scripts/golden-export-local.py` contrôle `export-fichier` (serveur) et `front-canonique` (éditeur, par Vitest) ; `front-payload` n'existe plus. Joué sur 7 dialogues copiés : 0 écart, puis 2 écarts et code 1 après en avoir modifié un.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Ajouter au golden, avant 20.8, une fixture écrite sous le modèle actuel (réponses uniques, test = 4 issues) avec au moins une issue à `END`.
   evidence: Sur les 5 fixtures, 13 choix testés seulement portent des issues, dont 6 sur Voknir (import Notion hors modèle) ; aucune issue ne vaut `END`. C'est précisément ce que 20.8 risque de perdre.

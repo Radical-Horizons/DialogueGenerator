@@ -44,13 +44,12 @@ Dialogue generation API calls:
 - `createGenerationJob(request)`, `cancelGenerationJob(jobId)`: opening line of an empty scene, streamed
 - `estimateTokens(request)`: Estimate token count
 - `previewPrompt(request)`: Preview full prompt
-- `previewUnityDialogueExport(documentId)`, `downloadUnityDialogue(…)`: Unity file of a scene
+- `previewUnityDialogueExport(documentId)`, `validateDocumentSchema(documentId)`, `downloadUnityDialogue(…)`: Unity file of a scene and its schema verdict (the editor saves first, `store/utils/savedDialogueRender.ts`)
 - `batchExportUnityDialogues`, `batchPreviewUnityDialogues`, `batchDownloadUnityDialogues`: same for a selection
 
 ### `graph.ts`
 Graph editor API calls:
-- `validateGraph`, `validateSchema`, `validateLoreExplicit`: structure, Unity schema and lore checks
-- `saveGraphAndWrite(request)`, `previewGraphExport(request)`: export of a graph never saved
+- `validateGraph`, `validateLoreExplicit`: structure and lore checks
 - `estimateCost`, `previewPrompt`, `generateNode`: generation (streamed jobs in `graphGenerationJobs.ts`, scene batches in `sceneLots.ts`)
 - `acceptNode`, `rejectNode`, `getNodePrompt`: review of a generated line
 

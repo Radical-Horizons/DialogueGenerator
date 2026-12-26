@@ -335,17 +335,16 @@ Chaque entrée de log contient :
 
 | Action | Endpoint / UI | Persistance disque | Validation schéma |
 |--------|---------------|-------------------|-------------------|
-| Prévisualiser (graphe) | `POST /api/v1/unity-dialogues/graph/preview-export` · menu **Actions → Prévisualiser export** | Non | Oui (réponse JSON normalisée) |
-| Exporter (graphe) | `POST /api/v1/unity-dialogues/graph/save-and-write` · **Export Unity** | Oui (répertoire Unity configuré) | Oui avant écriture |
-| Prévisualiser (bibliothèque) | `GET /api/v1/dialogues/{document_id}/preview-export` · liste `/unity-dialogues` | Non | Oui |
-| Télécharger (bibliothèque) | `GET /api/v1/dialogues/{document_id}/download` · `POST /api/v1/dialogues/batch-download` (archive) | Non (copie d'export rendue à la volée) | — |
-| Batch export | `POST /api/v1/dialogues/batch-export` · page `/unity-dialogues`, puis « Télécharger tous » | Non : le dialogue n'est jamais réécrit | Oui par fichier |
-| Batch preview | `POST /api/v1/dialogues/batch-preview-export` | Non | Oui par fichier |
+| Exporter, prévisualiser | `GET /api/v1/dialogues/{document_id}/preview-export` · **Actions → Export Unity** et **Prévisualiser export** de la scène | Non | Oui : `validation` dans la réponse, l'éditeur ne livre rien d'un document refusé |
+| Valider le schéma | `POST /api/v1/dialogues/{document_id}/validate-schema` | Non | Oui |
+| Télécharger | `GET /api/v1/dialogues/{document_id}/download` · `POST /api/v1/dialogues/batch-download` (archive) | Non (copie d'export rendue à la volée) | Oui : `422` et `details.validation_errors`, rien n'est livré ; une archive est refusée entière, chaque erreur nomme son dialogue |
+| Batch export | `POST /api/v1/dialogues/batch-export` · Accueil des scènes, puis « Télécharger tous » | Non : le dialogue n'est jamais réécrit | Oui par fichier |
+| Batch preview | `POST /api/v1/dialogues/batch-preview-export` | Non | Oui par fichier (`validation` de chaque élément) |
 | Journal export | `GET /api/v1/exports/logs` (`status`, `start_date`, `end_date`) | — | — |
 
-Normalisation pré-validation : choix placeholder `__idx_*` sans texte ni cible, champs `null`/vides (`influenceDelta`, `respectDelta`, `condition`, `test`, `title`). Service : `services/unity_export_normalizer.py`. Migration legacy : `python scripts/normalize_unity_dialogues.py` (dry-run) puis `--apply`.
+Un seul rendu pour toutes ces routes, celui du document enregistré : `services/unity_export_rendering.py`. Normalisation : champs d'éditeur ôtés, choix placeholder `__idx_*` sans texte ni cible, champs `null`/vides (`influenceDelta`, `respectDelta`, `condition`, `test`, `title`). Service : `services/unity_export_normalizer.py`.
 
-Sécurité écriture : `safe_export_filename`, `safe_document_id`, `validate_document_id` — voir [docs/guides/SECURITY.md](docs/guides/SECURITY.md#export-unity--path-traversal).
+Sécurité des chemins : `safe_export_filename`, `safe_document_id`, `validate_document_id` — voir [docs/guides/SECURITY.md](docs/guides/SECURITY.md#export-unity--path-traversal).
 
 - `GET /api/v1/config/unity-dialogues-path` - Chemin configuré des dialogues Unity
 - `PUT /api/v1/config/unity-dialogues-path` - Configurer le chemin des dialogues Unity

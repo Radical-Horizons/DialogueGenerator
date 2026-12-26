@@ -19,18 +19,13 @@ from api.schemas.graph import (
     ValidateGraphResponse,
     ValidateLoreExplicitRequest,
     ValidateLoreExplicitResponse,
-    ValidateSchemaRequest,
-    ValidateSchemaResponse,
     ValidationErrorDetail,
 )
-from api.utils.validate_schema_api import validate_schema_response_from_result
-from services.unity_export_validation_service import validate_unity_export_document
 from core.context.context_builder import ContextBuilder
 from services.dialogue_flag_reference_validation_service import (
     DialogueFlagReferenceValidationService,
     analysis_to_validation_api_payload,
 )
-from services.graph_conversion_service import GraphConversionService
 from services.graph_validation_service import GraphValidationService
 from services.lore_contradiction_validator import (
     LoreGddFact,
@@ -103,53 +98,6 @@ async def validate_graph(
             details={"error": str(e)},
             request_id=request_id,
         )
-
-
-@router.post(
-    "/validate-schema",
-    response_model=ValidateSchemaResponse,
-    status_code=status.HTTP_200_OK,
-)
-async def validate_schema(
-    request_data: ValidateSchemaRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
-) -> ValidateSchemaResponse:
-    """Valide la conformité du graphe courant contre le schéma JSON Unity (FR48)."""
-    try:
-        if not request_data.nodes:
-            logger.info(
-                "validate-schema: graphe vide, accepté sans validation (request_id: %s)",
-                request_id,
-            )
-            return ValidateSchemaResponse(
-                is_valid=True,
-                errors=[],
-                error_count=0,
-                warnings=[],
-                structured_errors=[],
-            )
-
-        unity_doc = GraphConversionService.graph_to_unity_document(
-            request_data.nodes,
-            request_data.edges,
-            dialogue_flags=request_data.dialogue_flags,
-        )
-        result = validate_unity_export_document(unity_doc)
-        logger.info(
-            "validate-schema: is_valid=%s, %d error(s), %d warning(s) (request_id: %s)",
-            result.is_valid,
-            result.error_count,
-            len(result.warnings),
-            request_id,
-        )
-        return validate_schema_response_from_result(result)
-    except Exception as e:
-        logger.exception("Erreur lors de validate-schema (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors de la validation du schéma Unity",
-            details={"error": str(e)},
-            request_id=request_id,
-        ) from e
 
 
 @router.post(

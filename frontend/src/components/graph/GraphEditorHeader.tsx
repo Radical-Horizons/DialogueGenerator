@@ -92,7 +92,7 @@ export function GraphEditorHeader({
     setShowGameSystemsIntegrationPanel,
     showContextRulesModal,
     setShowContextRulesModal,
-    showSchemaValidationPanel,
+    schemaValidation,
     handleToggleSchemaValidation,
     showCostBreakdown,
     setShowCostBreakdown,
@@ -156,7 +156,7 @@ export function GraphEditorHeader({
     setShowContextDroppingPanel,
     showContextDroppingPanel,
     handleToggleSchemaValidation,
-    showSchemaValidationPanel,
+    showSchemaValidationPanel: schemaValidation.isOpen,
     setShowCostBreakdown,
     showCostBreakdown,
   })

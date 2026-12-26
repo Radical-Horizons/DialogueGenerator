@@ -4,7 +4,7 @@
 import type { CSSProperties } from 'react'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
-import { formatBatchExportSummary } from '../../utils/batchExportOptions'
+import { formatBatchExportSummary } from '../../utils/batchExportLabels'
 import { formatBatchFailuresSummary } from '../../utils/graphApiErrors'
 import type { BatchExportSummaryState } from '../../hooks/useBatchUnityExport'
 

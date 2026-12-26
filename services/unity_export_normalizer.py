@@ -14,11 +14,10 @@ from __future__ import annotations
 import copy
 import re
 import unicodedata
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List
 
 from services.document_choice_id_service import ensure_document_choice_ids
 from services.graph_choice_slots import INTENDED_END_FIELD, choice_has_test
-from services.unity_document_format import to_canonical_document
 
 # Ce que l'éditeur écrit pour lui-même dans le dialogue enregistré : la seule liste des champs
 # qui ne partent pas dans le jeu. Un champ d'éditeur nouveau s'ajoute ici, et nulle part ailleurs.
@@ -111,7 +110,10 @@ def _normalize_consequences(consequences: Any) -> Any:
 
 
 def _is_placeholder_choice(choice: Dict[str, Any]) -> bool:
-    """True si le choix est un slot UI vide (ADR-008) sans cible ni libellé."""
+    """True si le choix est un slot UI vide (ADR-008) : ni libellé, ni suite.
+
+    ``END`` n'est pas une suite : l'éditeur l'écrit sur toute réponse sans cible.
+    """
     choice_id = choice.get("choiceId")
     if not isinstance(choice_id, str) or not _PLACEHOLDER_CHOICE_ID.match(choice_id):
         return False
@@ -119,9 +121,7 @@ def _is_placeholder_choice(choice: Dict[str, Any]) -> bool:
     if isinstance(text, str) and text.strip():
         return False
     target = choice.get("targetNode")
-    if isinstance(target, str) and target.strip():
-        return False
-    return True
+    return not isinstance(target, str) or target.strip() in ("", "END")
 
 
 def _remove_empty_visibility_conditions(payload: Dict[str, Any]) -> None:
@@ -188,7 +188,7 @@ def _clean_node(node: Dict[str, Any], *, keep_author_input: bool) -> Dict[str, A
             if not _is_placeholder_choice(choice):
                 filtered.append(_clean_choice(choice, keep_author_input=keep_author_input))
             elif keep_author_input:
-                # Tel quel : un ``targetNode`` « END » ajouté le ferait passer à l'export.
+                # Tel quel : c'est à l'auteur de l'écrire ou de le retirer.
                 filtered.append(choice)
         if filtered:
             cleaned["choices"] = filtered
@@ -228,26 +228,3 @@ def normalize_unity_export_document(
             if isinstance(node, dict)
         ]
     return doc
-
-
-def prepare_unity_export_document(
-    json_data: Union[List[Dict[str, Any]], Dict[str, Any]],
-) -> Dict[str, Any]:
-    """Normalise liste legacy ou document canonique pour export/validation.
-
-    Args:
-        json_data: Document Unity ou liste de nœuds legacy.
-
-    Returns:
-        Document canonique nettoyé.
-
-    Raises:
-        ValueError: Format JSON Unity non reconnu.
-    """
-    if isinstance(json_data, dict) and "nodes" not in json_data:
-        raise ValueError(
-            "Format document invalide : dict avec nodes ou liste de nœuds"
-        )
-    return normalize_unity_export_document(
-        to_canonical_document(copy.deepcopy(json_data)), in_place=True
-    )

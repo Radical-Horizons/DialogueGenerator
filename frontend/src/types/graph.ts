@@ -2,13 +2,6 @@
  * Types TypeScript pour l'API Graph Editor.
  */
 
-export interface GraphMetadata {
-  title: string
-  node_count: number
-  edge_count: number
-  filename?: string
-}
-
 export interface GraphNodePayload {
   id: string
   /** Optionnel : React Flow autorise un nœud sans `type` (rendu par défaut). */
@@ -30,25 +23,10 @@ export interface GraphEdgePayload {
   [key: string]: unknown
 }
 
-export interface SaveGraphRequest {
-  nodes: GraphNodePayload[]
-  edges: GraphEdgePayload[]
-  metadata: GraphMetadata
-  seq?: number
-  document_id?: string
-  dialogue_flags?: Array<{
-    flagId: string
-    type: string
-    initialValue: boolean | number | string
-  }>
-}
-
 export interface SaveGraphResponse {
   success: boolean
   filename: string
   json_content: string
-  ack_seq?: number
-  last_seq?: number
   /** Un 409 a été écrasé : une version serveur plus récente a été remplacée par le graphe. */
   replacedNewerVersion?: boolean
   /** Cet enregistrement portait un nouveau titre : la bibliothèque est à rafraîchir. */
@@ -58,13 +36,13 @@ export interface SaveGraphResponse {
 /** Aperçu d'export : un dialogue, ou un lot. */
 export type ExportPreviewModalMode = 'single' | 'batch'
 
+/** Rendu d'un document enregistré : le texte exact du fichier livré, et le verdict sur ce texte. */
 export interface ExportPreviewResponse {
   json_content: string
   size_bytes: number
   node_count: number
   filename: string
-  schema_valid: boolean
-  errors: string[]
+  validation: ValidateSchemaResponse
 }
 
 /**
@@ -458,17 +436,6 @@ export interface DetectContextDroppingResponse {
   cases: ContextDroppingCaseItem[]
   message?: string | null
   rules_profile_effective: string
-}
-
-/** Requête validation schéma JSON Unity (FR48 / Story 4.13). */
-export interface ValidateSchemaRequest {
-  nodes: GraphNodePayload[]
-  edges: GraphEdgePayload[]
-  dialogue_flags?: Array<{
-    flagId: string
-    type: string
-    initialValue: boolean | number | string
-  }>
 }
 
 /** Erreur ou avertissement structuré validation schéma Unity (Story 5.3 / FR51). */

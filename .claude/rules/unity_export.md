@@ -1,13 +1,22 @@
 ---
-description: "Export Unity d'un dialogue — validation, rendu serveur, normalisation"
+description: "Export Unity d'un dialogue — un seul rendu serveur, verdict du schéma, champs d'éditeur, forme canonique"
 paths:
-  - "services/unity_{export_normalizer,export_preview_service,export_validation_service,graph_export_serialization,dialogue_export_service,dialogue_download_service}.py"
-  - "services/batch_export_service.py"
-  - "frontend/src/hooks/useUnityExport*.ts"
+  - "services/unity_{export_rendering,export_normalizer,export_validation_service,dialogue_download_service}.py"
+  - "services/unity_document_format.py"
+  - "services/batch_{export,validation}_service.py"
+  - "api/schemas/unity_export.py"
+  - "frontend/src/hooks/{useUnityExport,useBatchExportPreview,useBatchUnityExport,useSchemaValidationPanel}*.ts"
+  - "frontend/src/store/utils/savedDialogueRender.ts"
   - "frontend/src/utils/unityExport*.ts"
   - "tests/fixtures/unity_dialogues/**"
   - "e2e/graph-small-dialogue-unity-export.spec.ts"
 ---
 # Export Unity
 
-- **Export Unity** (bouton dans `GraphEditorHeader`, `useUnityExport`) : `validate-schema` bloquant, puis un dialogue enregistré se sauvegarde par révision et le fichier servi est le rendu serveur `GET /dialogues/{id}/preview-export` (`exportPersistedUnityDocument`, aussi pour « Exporter » de l'aperçu) — même normalisation que l'export par lot ; un graphe neuf passe par `save-and-write`. `graphToDocument` n'est que la projection graphe → document, sans normalisation : ne pas la télécharger. Golden des chemins : `tests/fixtures/unity_dialogues/README.md` ; ids `NODE_…` de l'ancien générateur acceptés par le schéma, jamais réécrits.
+- **Un seul rendu** : `render_persisted_export` (`services/unity_export_rendering.py`), sur le document enregistré. Valider, montrer, exporter par lot, télécharger et archiver passent tous par lui ; aucune route ne rend ni ne valide le graphe affiché. Nouveau besoin d'export : l'appeler, jamais `graph_to_unity_json` ni `graphToDocument`, qui n'est que la projection graphe → document.
+- **Un document refusé par le schéma ne se livre pas** : `render_deliverable_export` lève `UnityExportRefusedError`, traduite en `422` avec `details.validation_errors` (téléchargement, archive : une seule scène refusée refuse tout, chaque erreur nomme la sienne). L'aperçu le montre avec ses erreurs. La validation n'a pas d'option pour la sauter.
+- **Dans l'app** : `store/utils/savedDialogueRender.ts` enregistre ce qui attend, puis demande le rendu ou le verdict (« Export Unity », « Prévisualiser export », « Valider le schéma », « Vérifier l'export » de la Santé). « Exporter » de l'aperçu livre le texte montré, sans second rendu. Invité et lecture seule : même rendu, rien n'est écrit. À l'Accueil, le dialogue ouvert est enregistré d'abord s'il est du lot, sans avertissement.
+- **Champs d'éditeur** : `EDITOR_ONLY_DOCUMENT_FIELDS`, `EDITOR_ONLY_NODE_FIELDS`, `EDITOR_ONLY_CHOICE_FIELDS` (`services/unity_export_normalizer.py`), seule liste de ce qui reste dans le document enregistré et ne part jamais au jeu. Un nouveau champ qui n'est pas pour Unity s'y ajoute ; un test vérifie que le schéma n'en exige aucun.
+- **Choix vides `__idx_N`** : ôtés de la copie livrée, `targetNode: END` compris (l'éditeur la pose sur une réponse sans suite). L'enregistrement les garde.
+- **Version du format** : `UNITY_SCHEMA_VERSION`, une constante par langage (`services/unity_document_format.py`, `frontend/src/utils/unitySchemaVersion.ts`), qu'un test compare. Un ancien document est amené à la forme canonique **à la lecture** ; le stock n'est jamais réécrit d'un coup.
+- Golden : `tests/fixtures/unity_dialogues/README.md`. Ids `NODE_…` de l'ancien générateur acceptés par le schéma, jamais réécrits.

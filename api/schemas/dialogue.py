@@ -598,10 +598,6 @@ class BatchExportRequest(BaseModel):
         max_length=Defaults.UNITY_EXPORT_BATCH_MAX_ITEMS,
         description="IDs document à exporter",
     )
-    skip_validation: bool = Field(
-        False,
-        description="Si True, n'applique pas la validation schéma Unity (opt-in)",
-    )
 
 
 class BatchExportResponse(BaseModel):
@@ -646,28 +642,6 @@ class BatchExportPreviewRequest(BaseModel):
         max_length=Defaults.UNITY_EXPORT_BATCH_MAX_ITEMS,
         description="IDs document sans extension",
     )
-
-
-class BatchExportPreviewItemResponse(BaseModel):
-    """Item preview batch."""
-
-    document_id: str = Field(..., description="Identifiant document")
-    filename: str = Field(..., description="Nom fichier export")
-    size_bytes: int = Field(..., description="Taille UTF-8 octets")
-    node_count: int = Field(..., description="Nombre de nœuds")
-    json_preview: str = Field(..., description="Aperçu JSON (éventuellement tronqué)")
-    json_preview_truncated: bool = Field(
-        False,
-        description="True si l'aperçu est tronqué pour perf",
-    )
-
-
-class BatchExportPreviewResponse(BaseModel):
-    """Réponse preview export batch."""
-
-    items: List[BatchExportPreviewItemResponse] = Field(default_factory=list)
-    total_size_bytes: int = Field(..., description="Taille totale estimée")
-    dialogue_count: int = Field(..., description="Nombre de dialogues")
 
 
 # Schemas pour la bibliothèque Unity Dialogues

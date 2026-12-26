@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_config_service
 from api.main import app
+from api.routers.dialogues import BATCH_PREVIEW_MAX_BYTES
 
 client = TestClient(app)
 
@@ -17,41 +18,6 @@ _VALID_DOCUMENT = {
     "schemaVersion": "1.2.0",
     "nodes": [{"id": "START", "line": "Bonjour", "speaker": "PNJ", "choices": []}],
 }
-
-_VALID_NODE_ID = "node-a1b2c3d4e5f6789012345678abcdef01"
-
-_VALID_GRAPH = {
-    "nodes": [
-        {
-            "id": _VALID_NODE_ID,
-            "type": "dialogueNode",
-            "position": {"x": 0, "y": 0},
-            "data": {
-                "stableId": _VALID_NODE_ID,
-                "displayName": "Ouverture",
-                "line": "Bonjour aventurier !",
-                "speaker": "PNJ",
-                "choices": [{"choiceId": "choice_reply", "text": "Répondre"}],
-            },
-        },
-        {
-            "id": "END",
-            "type": "endNode",
-            "position": {"x": 0, "y": 200},
-            "data": {"line": ""},
-        },
-    ],
-    "edges": [
-        {
-            "id": "e1",
-            "source": _VALID_NODE_ID,
-            "target": "END",
-            "data": {"edgeType": "choice", "choiceIndex": 0},
-        }
-    ],
-    "metadata": {"title": "Preview Test", "node_count": 2, "edge_count": 1},
-}
-
 
 def _write_export(base: Path, filename: str, document: dict) -> None:
     base.mkdir(parents=True, exist_ok=True)
@@ -67,69 +33,6 @@ def unity_tmp_path(tmp_path):
         yield tmp_path
     finally:
         app.dependency_overrides.pop(get_config_service, None)
-
-
-@pytest.mark.api
-class TestGraphPreviewExport:
-    """POST /api/v1/unity-dialogues/graph/preview-export."""
-
-    def test_valid_graph_returns_preview_metadata(self):
-        response = client.post(
-            "/api/v1/unity-dialogues/graph/preview-export",
-            json=_VALID_GRAPH,
-        )
-        assert response.status_code == 200
-        body = response.json()
-        assert body["schema_valid"] is True
-        assert body["node_count"] >= 1
-        assert body["size_bytes"] > 0
-        assert body["filename"].endswith(".json")
-        assert '"nodes"' in body["json_content"]
-        parsed = json.loads(body["json_content"])
-        assert "nodes" in parsed
-
-    def test_invalid_graph_returns_schema_valid_false(self):
-        """Id nœud hors schéma v1.2.0 → schema_valid false."""
-        invalid_id = "LEGACY_INVALID_SANS_PREFIXE"
-        invalid_graph = {
-            **_VALID_GRAPH,
-            "nodes": [
-                {
-                    "id": invalid_id,
-                    "type": "dialogueNode",
-                    "position": {"x": 0, "y": 0},
-                    "data": {
-                        "id": invalid_id,
-                        "displayName": "Id invalide",
-                        "line": "Bonjour",
-                        "speaker": "PNJ",
-                        "choices": [{"text": "Accepter"}],
-                    },
-                },
-                {
-                    "id": "END",
-                    "type": "endNode",
-                    "position": {"x": 0, "y": 200},
-                    "data": {"line": ""},
-                },
-            ],
-            "edges": [
-                {
-                    "id": "e1",
-                    "source": invalid_id,
-                    "target": "END",
-                    "data": {"edgeType": "choice", "choiceIndex": 0},
-                }
-            ],
-        }
-        response = client.post(
-            "/api/v1/unity-dialogues/graph/preview-export",
-            json=invalid_graph,
-        )
-        assert response.status_code == 200
-        body = response.json()
-        assert body["schema_valid"] is False
-        assert len(body["errors"]) > 0
 
 
 @pytest.mark.api
@@ -181,3 +84,18 @@ class TestBatchPreviewExport:
         filenames = {item["filename"] for item in body["items"]}
         assert "alpha.json" in filenames
         assert "beta.json" in filenames
+
+    def test_batch_preview_truncates_a_long_dialogue(self, unity_tmp_path: Path):
+        """L'aperçu est coupé et le dit ; la taille annoncée reste celle du fichier livré."""
+        line = "é" * BATCH_PREVIEW_MAX_BYTES
+        document = {**_VALID_DOCUMENT, "nodes": [{**_VALID_DOCUMENT["nodes"][0], "line": line}]}
+        _write_export(unity_tmp_path, "long.json", document)
+
+        item = client.post(
+            "/api/v1/dialogues/batch-preview-export", json={"document_ids": ["long"]}
+        ).json()["items"][0]
+
+        assert item["json_preview_truncated"] is True
+        assert item["json_preview"].endswith("… (aperçu tronqué)")
+        assert len(item["json_preview"].encode("utf-8")) < BATCH_PREVIEW_MAX_BYTES + 64
+        assert item["size_bytes"] > 2 * BATCH_PREVIEW_MAX_BYTES

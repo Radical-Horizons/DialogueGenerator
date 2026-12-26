@@ -118,6 +118,7 @@
         }
       ],
       "title": "Échec critique",
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "229850324"
     },
@@ -194,6 +195,7 @@
           "testCriticalSuccessNode": "node-4c3a8920afec411fbd21e8fc1390e488"
         }
       ],
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "952122626"
     },
@@ -236,6 +238,7 @@
         }
       ],
       "title": "Échec critique",
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "952122626"
     },
@@ -271,6 +274,7 @@
         }
       ],
       "title": "Échec",
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "952122626"
     },
@@ -313,6 +317,7 @@
         }
       ],
       "title": "Réussite",
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "952122626"
     },
@@ -349,6 +354,7 @@
         }
       ],
       "title": "Réussite critique",
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "952122626"
     },
@@ -385,6 +391,7 @@
         }
       ],
       "title": "Échec critique",
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "952122626"
     },
@@ -423,6 +430,7 @@
         }
       ],
       "title": "Échec",
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "952122626"
     },
@@ -458,6 +466,7 @@
         }
       ],
       "title": "Réussite",
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "952122626"
     },
@@ -495,6 +504,7 @@
         }
       ],
       "title": "Réussite critique",
+      "status": "accepted",
       "lastGenerationInstructions": "Continue la conversation de manière naturelle",
       "contextGddHash": "952122626"
     }

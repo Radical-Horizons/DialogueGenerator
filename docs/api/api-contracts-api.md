@@ -362,29 +362,31 @@ l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique »
 **Response:** `GenerateUnityDialogueResponse` — `json_content`, `title`, `raw_prompt`, `prompt_hash`, `estimated_tokens`, `warning`, `structured_prompt`, `reasoning_trace`.
 
 ### POST `/dialogues/batch-export`
-Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.
+Validate persisted documents before download (FR50); validation cannot be skipped. Writes nothing: the dialogue files keep everything the author created.
 
-**Request Body:** `BatchExportRequest` — `document_ids[]`, `skip_validation`.
+**Request Body:** `BatchExportRequest` — `document_ids[]`.
 
 **Response:** `BatchExportResponse` — `exported[]`, `failed[]`, `cancelled`, `success`.
 
 ### GET `/dialogues/{document_id}/preview-export`
-Preview export for a persisted document without download (FR53).
+Unity render of a persisted document and the schema verdict on that very text (FR53). Used by the editor to export, preview and validate; a refused document is still shown, with its errors.
 
-**Response:** `ExportPreviewResponse` — `json_content`, `size_bytes`, `node_count`, `filename`, `schema_valid`, `errors[]`.
+**Response:** `ExportPreviewResponse` — `json_content`, `size_bytes`, `node_count`, `filename`, `validation` (`ValidateSchemaResponse`).
 
 ### POST `/dialogues/batch-preview-export`
 Batch preview for library selection (FR53).
 
 **Request Body:** `BatchExportPreviewRequest` — `document_ids[]`.
 
-**Response:** `BatchExportPreviewResponse`.
+**Response:** `BatchExportPreviewResponse` — each item carries its own `validation`.
 
 ### GET `/dialogues/{document_id}/download`
 Download the Unity export copy of a dialogue, normalized on the fly (FR52). `Content-Disposition: attachment`.
 
+**Errors:** `422` with `details.validation_errors[]` when the schema refuses the document: nothing is delivered.
+
 ### POST `/dialogues/batch-download`
-Download multiple export copies as ZIP.
+Download multiple export copies as ZIP. One refused document refuses the whole archive (`422`), each error prefixed by its dialogue id.
 
 **Request Body:** `BatchDownloadRequest` — `filenames[]`, `compression`, `filename_strategy` (`preserve` | `slug`, entry names).
 
@@ -412,15 +414,12 @@ Tous les routes ci-dessous exigent un **JWT** (`Authorization: Bearer …`), com
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/load` | Charger un graphe depuis le stockage |
-| `POST` | `/unity-dialogues/graph/save-and-write` | Sauvegarde + écriture disque (flux principal client) |
-| `POST` | `/unity-dialogues/graph/preview-export` | Preview export graphe sans écriture (FR53) |
 
 ### Validation et flux
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/validate` | Structure (orphelins, références, cycles) |
-| `POST` | `/unity-dialogues/graph/validate-schema` | Conformité schéma JSON Unity (FR48) |
 | `POST` | `/unity-dialogues/graph/validate-lore-explicit` | Contradictions lore explicites (texte vs GDD) |
 | `POST` | `/unity-dialogues/graph/simulate-flow` | Simulation de parcours / couverture |
 | `POST` | `/unity-dialogues/graph/calculate-layout` | Recalcul de layout côté serveur |
@@ -1221,12 +1220,9 @@ Façade de lecture compatible, protégée par la même autorité owner/admin.
 
 **Response:** Dialogue file content
 
-Les anciennes écritures sans révision (`graph/save-and-write`, export et
-expansion persistée) peuvent créer un nouveau document indexé mais répondent
-`409 canonical_revision_required` si le fichier existe déjà. Toute mise à jour
-passe par `PUT /documents/{document_id}`. Un `seq` déjà reconnu retourne
-`409 SEQUENCE_CONFLICT` avec `ack_seq` et `last_seq` dans `error.details`; aucun
-payload rejeté n'est annoncé comme sauvegardé.
+L'expansion persistée (`graph/expand-tree`) peut créer un nouveau document
+indexé mais répond `409 canonical_revision_required` si le fichier existe déjà.
+Toute mise à jour passe par `PUT /documents/{document_id}`.
 
 ---
 
@@ -1263,8 +1259,6 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/load` | Load graph into editor session |
-| POST | `/save-and-write` | Save and write Unity file |
-| POST | `/preview-export` | Preview graph export without disk write (FR53) |
 
 ### Generation & cost
 
@@ -1278,7 +1272,6 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/validate` | Orphans, broken refs, cycles (`GraphValidationService.validate_graph`) |
-| POST | `/validate-schema` | Unity JSON schema conformance (`validate_unity_json_structured` on serialized graph). **Empty `nodes` list → `is_valid: true`** (no-op). |
 | POST | `/validate-lore-explicit` | Explicit lore vs GDD facts (`ContextBuilder` + `validate_explicit_lore_contradictions`) |
 
 ### Flow & layout

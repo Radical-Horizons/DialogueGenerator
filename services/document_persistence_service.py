@@ -76,7 +76,8 @@ def without_scene(document: dict[str, object]) -> dict[str, object]:
 def scene_companion_paths(document_id: str) -> tuple[str, ...]:
     """Fichiers d'une scène, relatifs à ``Assets`` : le dialogue d'abord, puis ses compagnons.
 
-    Ses versions n'y sont pas (``is_scene_file``) : leur nombre varie.
+    Ses versions n'y sont pas (``is_scene_file``) : leur nombre varie. Un ``.seq`` ne s'écrit
+    plus, mais d'anciennes scènes en ont un : il suit la leur.
     """
     return (
         f"{DIALOGUE_DIRECTORY}/{document_id}.json",
@@ -609,12 +610,11 @@ class DocumentPersistenceService:
         document: dict[str, object],
         client_revision: int,
         current_user: Mapping[str, object],
-        sequence: int | None = None,
         create_only: bool = False,
         must_exist: bool = False,
         version_origin: RequestedOrigin | None = None,
     ) -> int:
-        """Écrit document, révision et séquence puis indexe après succès fichier.
+        """Écrit le document et sa révision puis indexe après succès fichier.
 
         L'état remplacé est gardé comme version de la scène si une règle le demande
         (``SceneVersionService``) ; ``version_origin`` dit ce qui le remplace quand le contenu
@@ -638,7 +638,6 @@ class DocumentPersistenceService:
         with self._lock:
             document_path = base_dir / f"{document_id}.json"
             meta_path = base_dir / f"{document_id}.meta"
-            sequence_path = base_dir / f"{document_id}.seq"
             existed = document_path.exists()
             entry = self._repository.find_by_document_id(document_id)
             if existed or entry is not None:
@@ -689,7 +688,7 @@ class DocumentPersistenceService:
                 )
 
             scene_path = scene_sheet_path(base_dir, document_id)
-            snapshot_paths = [meta_path, sequence_path, scene_path]
+            snapshot_paths = [meta_path, scene_path]
             if not create_only:
                 snapshot_paths.insert(0, document_path)
             snapshot = self._snapshot(snapshot_paths)
@@ -727,8 +726,6 @@ class DocumentPersistenceService:
                 elif has_scene or not existed:
                     unlink_with_retry(scene_path)
                 self._replace_file(meta_path, self._meta_bytes(new_revision, created_at))
-                if sequence is not None:
-                    self._replace_file(sequence_path, f"{sequence}\n".encode("utf-8"))
                 if entry is not None:
                     self._repository.update_after_write(document_id, actor_id)
                 elif not existed:

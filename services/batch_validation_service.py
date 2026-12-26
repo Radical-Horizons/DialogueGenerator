@@ -15,7 +15,7 @@ from services.lore_contradiction_validator import (
     LoreGddFact,
     validate_explicit_lore_contradictions,
 )
-from services.unity_export_validation_service import validate_persisted_document
+from services.unity_export_rendering import render_persisted_export
 from services.unity_persisted_document_io import (
     read_document_blob,
     resolve_unity_dir,
@@ -257,7 +257,7 @@ class BatchValidationService:
 
         # 2) Schéma Unity
         try:
-            schema_result = validate_persisted_document(self._config, doc_id)
+            schema_result = render_persisted_export(self._config, doc_id).validation
             for message in schema_result.errors:
                 node_id = None
                 for structured in schema_result.errors_structured or []:

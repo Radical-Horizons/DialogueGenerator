@@ -14,7 +14,7 @@ Ce que l'ancienne interface desktop savait faire, ou que les premières spécifi
 | Protagonistes d'une scène | `context_selections.scene_protagonists`, `npc_speaker_id`, `player_character_id` |
 | Réglages de génération | `narrative_tags`, `author_profile`, `max_choices`, `choices_mode`, `vocabulary_config`, `llm_model_identifier`, `reasoning_effort`, `max_completion_tokens` |
 | Sortie structurée | Modèles Pydantic de `models/dialogue_structure/` ; voir [`STRUCTURED_OUTPUT_EXPLANATION.md`](../prompts/STRUCTURED_OUTPUT_EXPLANATION.md) |
-| JSON Unity normalisé et validé | `services/json_renderer/unity_json_renderer.py`, `POST /api/v1/unity-dialogues/graph/validate-schema`, `GET /api/v1/dialogues/{document_id}/preview-export` |
+| JSON Unity normalisé et validé | `services/unity_export_rendering.py`, `POST /api/v1/dialogues/{document_id}/validate-schema`, `GET /api/v1/dialogues/{document_id}/preview-export` |
 | Systèmes de jeu : flags, conditions, effets (FR89 à FR94) | `GET /api/v1/mechanics/flags`, `GET /api/v1/mechanics/systems/integration`, `POST /api/v1/unity-dialogues/graph/validate` ; la partie simulée se calcule dans le front |
 
 `temperature` n'est pas exposée : les modèles GPT-6 la refusent.

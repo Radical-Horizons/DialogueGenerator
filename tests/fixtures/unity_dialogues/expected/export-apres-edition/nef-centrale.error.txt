@@ -6,6 +6,6 @@ HTTP 422: {
         "Erreur schéma Unity : champ 'id' — '01fed77f-c38e-419b-957f-6c1801baf91e' is not valid under any of the given schemas"
       ]
     },
-    "message": "Le document Unity est invalide."
+    "message": "Le dialogue Unity contient des erreurs de validation"
   }
 }

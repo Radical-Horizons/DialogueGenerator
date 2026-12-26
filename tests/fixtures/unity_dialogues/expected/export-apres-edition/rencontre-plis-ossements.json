@@ -15,8 +15,8 @@
           "text": "Je viens chercher un passage. En échange, je confie un souvenir que je n'ai jamais dit à personne.",
           "respectDelta": 5,
           "choiceId": "__idx_0",
-          "testCriticalFailureNode": "node-3cb25e1ad62248bd811d0726430144d8",
           "test": "Raison+Diplomatie:12",
+          "testCriticalFailureNode": "node-3cb25e1ad62248bd811d0726430144d8",
           "targetNode": "END"
         },
         {
@@ -102,8 +102,8 @@
           "text": "Je couche devant vous la blessure la plus vive — la nuit où j'ai laissé mourir quelqu'un par peur. Je raconterai les sons, l'odeur, la façon dont mes mains ont tremblé.",
           "respectDelta": 5,
           "choiceId": "__idx_0",
-          "testCriticalFailureNode": "node-3cb25e1ad62248bd811d0726430144d8",
           "test": "Mémoire+Archivistique:14",
+          "testCriticalFailureNode": "node-3cb25e1ad62248bd811d0726430144d8",
           "targetNode": "END"
         },
         {
@@ -129,11 +129,11 @@
             }
           ],
           "choiceId": "__idx_2",
+          "test": "Dextérité+Manipulation:10",
           "testCriticalFailureNode": "node-00f9eba94d8941099321a223bf2d3cb7",
           "testFailureNode": "node-346fdbd4f5014004bf8bfd82b991e910",
           "testSuccessNode": "node-9eeaaf5a46c5475baa559b357f7f6caf",
           "testCriticalSuccessNode": "node-a37b42e324a14e49bd57b2ed9e80107d",
-          "test": "Dextérité+Manipulation:10",
           "targetNode": "END"
         },
         {
@@ -145,11 +145,11 @@
         {
           "text": "Je me tais. Je m'efface, j'essaie de glisser sans rien donner — prendre le risque que vos veines décident ce qu'elles prennent.",
           "choiceId": "__idx_4",
+          "test": "Volonté+Contrôle:15",
           "testCriticalFailureNode": "node-ddbcd6f5aa3e4b688557665a2e789538",
           "testFailureNode": "node-18172972b92f4f9b85057c5a873f5052",
           "testSuccessNode": "node-90f9c0dc1ac64c1fa5584360aabc189e",
           "testCriticalSuccessNode": "node-4c3a8920afec411fbd21e8fc1390e488",
-          "test": "Volonté+Contrôle:15",
           "targetNode": "END"
         }
       ]
