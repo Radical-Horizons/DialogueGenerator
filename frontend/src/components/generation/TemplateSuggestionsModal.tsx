@@ -27,9 +27,6 @@ function sourceLabel(item: TemplateSuggestion): string {
   if (item.source === 'prebuilt') {
     return 'Pré-built'
   }
-  if (item.source === 'marketplace') {
-    return 'Marketplace'
-  }
   if (item.relation === 'team') {
     return 'Partagé'
   }
