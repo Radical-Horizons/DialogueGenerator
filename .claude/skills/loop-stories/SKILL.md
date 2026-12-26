@@ -151,6 +151,8 @@ demander (compte comme une correction). Cause hors de sa portée : le dire et s'
    de la story du dessous compterait pour celle-ci.
 2. Lire dans le plan (`plan` de `verify`) le journal de revue et le diff `--stat`. Relever
    ce qui a été reporté dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
+   Le fichier ne garde que les reports ouverts ; un report livré y est clos comme le dit son
+   en-tête (ligne `status:`, puis `scripts/archive_deferred_work.py`), jamais retiré à la main.
 2b. Preuve visuelle : regarder les PNG de la ligne `CAPTURES` (Read), puis les envoyer à
    l'utilisateur avec `SendUserFile`, **une ou deux**, avec une légende qui dit où regarder.
    L'utilisateur l'a demandé pour chaque story ou lot livré (2026-12-16), mais pas une

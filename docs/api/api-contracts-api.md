@@ -21,18 +21,21 @@ Login and obtain access token.
 **Request Body:**
 ```json
 {
-  "email": "string",
+  "username": "string",
   "password": "string"
 }
 ```
+`username` is matched case-insensitively; the account's email is not accepted here.
 
 **Response:** `TokenResponse`
 ```json
 {
   "access_token": "string",
-  "token_type": "bearer"
+  "token_type": "bearer",
+  "expires_in": 900
 }
 ```
+`expires_in` is in seconds. The refresh token is only set as an httpOnly cookie.
 
 ### POST `/auth/guest`
 Ouvre une session **invité** lecture seule (démo hors projet). Aucun compte SQLite ; JWT `role=guest`, TTL 8 h, **sans** cookie refresh.
