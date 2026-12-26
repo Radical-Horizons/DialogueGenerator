@@ -51,14 +51,6 @@ pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/context/est
 
 Adapter le corps selon [`api/schemas/dialogue.py`](../../../api/schemas/dialogue.py) / contrats API.
 
-### Lookup tokens précompilés (panneau détails)
-
-```powershell
-pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/context/precomputed-entity-tokens -BodyJson '{ ... }'
-```
-
-Voir `POST /api/v1/context/precomputed-entity-tokens` dans [`api/routers/context_build.py`](../../../../api/routers/context_build.py).
-
 ### Lister / détail personnage
 
 ```powershell

@@ -127,8 +127,6 @@ GET  /api/v1/dialogues/generate/jobs/{job_id}/stream                    (SSE)
 GET /api/v1/config/llm/models
 GET /api/v1/config/default-system-prompt
 GET /api/v1/config/context-fields/{element_type}
-GET /api/v1/config/unity-dialogues-path
-PUT /api/v1/config/unity-dialogues-path
 GET /api/v1/users/me/settings
 PUT /api/v1/users/me/settings/{namespace}
 ```
@@ -142,7 +140,6 @@ PUT /api/v1/users/me/settings/{namespace}
 **Frontend → Backend:**
 ```
 POST /api/v1/unity-dialogues/graph/validate
-POST /api/v1/unity-dialogues/graph/calculate-layout
 POST /api/v1/unity-dialogues/graph/preview-export
 POST /api/v1/unity-dialogues/graph/save-and-write
 ```

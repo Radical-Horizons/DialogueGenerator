@@ -10,13 +10,10 @@ from fastapi import APIRouter, Depends, status
 from api.dependencies import get_request_id
 from api.exceptions import InternalServerException
 from api.schemas.graph import (
-    CalculateLayoutRequest,
-    CalculateLayoutResponse,
     SimulateFlowRequest,
     SimulateFlowResponse,
     ValidationErrorDetail,
 )
-from services.graph_conversion_service import GraphConversionService
 from services.graph_validation_service import GraphValidationService
 
 logger = logging.getLogger(__name__)
@@ -65,39 +62,3 @@ def simulate_flow(
             details={"error": str(e)},
             request_id=request_id,
         ) from e
-
-
-@router.post(
-    "/calculate-layout",
-    response_model=CalculateLayoutResponse,
-    status_code=status.HTTP_200_OK,
-)
-def calculate_layout(
-    request_data: CalculateLayoutRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
-) -> CalculateLayoutResponse:
-    """Calcule un layout automatique pour le graphe."""
-    try:
-        laid_out_nodes = GraphConversionService.calculate_layout(
-            request_data.nodes,
-            request_data.edges,
-            request_data.algorithm,
-            request_data.direction,
-        )
-
-        logger.info(
-            "Layout calculé: %s nœuds, algorithme: %s (request_id: %s)",
-            len(laid_out_nodes),
-            request_data.algorithm,
-            request_id,
-        )
-
-        return CalculateLayoutResponse(nodes=laid_out_nodes)
-
-    except Exception as e:
-        logger.exception("Erreur lors du calcul de layout (request_id: %s)", request_id)
-        raise InternalServerException(
-            message="Erreur lors du calcul de layout",
-            details={"error": str(e)},
-            request_id=request_id,
-        )

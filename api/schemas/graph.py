@@ -513,19 +513,6 @@ class ValidateSchemaResponse(BaseModel):
     )
 
 
-class CalculateLayoutRequest(BaseModel):
-    """Requête pour calculer un layout automatique."""
-    nodes: List[Dict[str, Any]] = Field(..., description="Nœuds ReactFlow")
-    edges: List[Dict[str, Any]] = Field(..., description="Edges ReactFlow")
-    algorithm: str = Field("dagre", description="Algorithme de layout (dagre, manual)")
-    direction: str = Field("TB", description="Direction (TB, LR, BT, RL)")
-
-
-class CalculateLayoutResponse(BaseModel):
-    """Réponse après calcul de layout."""
-    nodes: List[Dict[str, Any]] = Field(..., description="Nœuds avec positions calculées")
-
-
 class AcceptNodeRequest(BaseModel):
     """Requête pour accepter un nœud généré."""
     dialogue_id: str = Field(..., description="ID du dialogue (filename)")

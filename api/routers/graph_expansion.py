@@ -356,7 +356,8 @@ async def expand_tree(
             base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
             annotated_dialogue_id = doc_id
             try:
-                persistence_service.write_document(
+                await asyncio.to_thread(
+                    persistence_service.write_document,
                     base_dir,
                     doc_id,
                     result.document,

@@ -9,7 +9,6 @@ Ce que l'ancienne interface desktop savait faire, ou que les premières spécifi
 | Fiches par catégorie : personnages, lieux, objets, espèces, communautés | `GET /api/v1/context/characters`, `/locations`, `/items`, `/species`, `/communities`, et `/{name}` pour chacune ; écran Fiches : `GET /api/v1/gdd-fiches` |
 | Fiches liées à une fiche | `POST /api/v1/context/suggestions` (relations du GDD, filtrées par les règles de contexte) |
 | Régions et sous-lieux | `GET /api/v1/context/locations/scene/regions`, `GET /api/v1/context/locations/scene/sub-locations/{name}` |
-| Dossier des dialogues Unity | `GET` et `PUT /api/v1/config/unity-dialogues-path` |
 | Prompt système modifiable | `system_prompt_override` dans les requêtes de génération ; défaut : `GET /api/v1/config/default-system-prompt` |
 | Protagonistes d'une scène | `context_selections.scene_protagonists`, `npc_speaker_id`, `player_character_id` |
 | Réglages de génération | `narrative_tags`, `author_profile`, `max_choices`, `choices_mode`, `vocabulary_config`, `llm_model_identifier`, `reasoning_effort`, `max_completion_tokens` |

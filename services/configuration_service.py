@@ -2,7 +2,7 @@
 import json
 import os
 from pathlib import Path
-from typing import Optional, Dict, Any, List, Union
+from typing import Optional, Dict, Any, List
 import logging
 
 from constants import is_production_environment
@@ -279,9 +279,6 @@ class ConfigurationService:
 
     def get_unity_dialogues_path(self) -> Optional[Path]:
         """Returns the currently configured and validated Unity dialogues path."""
-        # Re-validate every time it's requested to ensure it's still valid?
-        # Or trust the one initialized, and rely on set_unity_dialogues_path for changes.
-        # For now, returning the initialized one. If it was None, means it failed init.
         if self.unity_dialogues_path and self._validate_and_prepare_path(self.unity_dialogues_path):
             return self.unity_dialogues_path
         
@@ -334,13 +331,3 @@ class ConfigurationService:
         """Clé privée réservée à ce dépôt (``SCENE_BACKUP_GIT_SSH_KEY``)."""
         configured = os.getenv("SCENE_BACKUP_GIT_SSH_KEY", "").strip()
         return Path(configured).expanduser() if configured else None
-
-    def set_unity_dialogues_path(self, new_path_str: Union[str, Path]) -> bool:
-        """Sets and saves the new Unity dialogues path after validation.
-        
-        NOTE: This method is kept for API compatibility but the path is now
-        always Assets/Dialogue from project root. User configuration is no longer allowed.
-        """
-        # Ignorer la configuration utilisateur, toujours utiliser le chemin par défaut
-        logger.warning(f"set_unity_dialogues_path called with '{new_path_str}' but user configuration is disabled. Using default path.")
-        return self._validate_and_prepare_path(DEFAULT_UNITY_DIALOGUES_PATH)

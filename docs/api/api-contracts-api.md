@@ -423,7 +423,6 @@ Tous les routes ci-dessous exigent un **JWT** (`Authorization: Bearer …`), com
 | `POST` | `/unity-dialogues/graph/validate-schema` | Conformité schéma JSON Unity (FR48) |
 | `POST` | `/unity-dialogues/graph/validate-lore-explicit` | Contradictions lore explicites (texte vs GDD) |
 | `POST` | `/unity-dialogues/graph/simulate-flow` | Simulation de parcours / couverture |
-| `POST` | `/unity-dialogues/graph/calculate-layout` | Recalcul de layout côté serveur |
 
 ### Qualité graphe (heuristiques + LLM)
 
@@ -936,8 +935,6 @@ Schémas : `api/schemas/config.py` et `api/schemas/dialogue.py`. Les écritures 
 |--------|--------|------|
 | `GET` | `/config/default-system-prompt` | Prompt système par défaut |
 | `GET` | `/config/template-file-paths` | Dossiers des prompts et profils sur le serveur |
-| `GET` | `/config/unity-dialogues-path` | Dossier des dialogues Unity |
-| `PUT` | `/config/unity-dialogues-path` | Change ce dossier |
 
 ---
 
@@ -1296,7 +1293,6 @@ All routes below require **JWT** (`Depends(get_current_user)` in `api/main.py`).
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/simulate-flow` | Dead ends, cul-de-sacs, **coverage** stats (`GraphValidationService.simulate_flow` + `compute_coverage_stats`) |
-| POST | `/calculate-layout` | Auto-layout (`GraphConversionService.calculate_layout`) |
 
 ### Quality (static + LLM)
 
@@ -1411,7 +1407,6 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 | `GET` | `/context/narrative-contexts` | Structures narratives, chapitres et scènes du GDD |
 | `POST` | `/context/estimate-tokens` | Tokens d'une sélection de fiches |
 | `POST` | `/context/optimize` | Sélection réduite qui tient dans le budget de tokens |
-| `POST` | `/context/precomputed-entity-tokens` | Tokens précompilés par fiche |
 | `POST` | `/context/suggestions` | Fiches liées à une fiche, filtrées par les règles |
 | `POST` | `/context/gdd-content-fingerprint` | Empreinte des fiches d'une sélection |
 | `GET` | `/context/gdd-entity-history` | Modifications d'une fiche vues par la synchro Notion |

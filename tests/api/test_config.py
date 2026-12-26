@@ -13,7 +13,6 @@ def mock_config_service():
     
     mock_service = MagicMock(spec=ConfigurationService)
     mock_service.get_unity_dialogues_path = MagicMock(return_value=Path("F:/Unity/Test/Assets/Dialogue/generated"))
-    mock_service.set_unity_dialogues_path = MagicMock(return_value=True)
     mock_service.get_llm_config = MagicMock(return_value={
         "api_key_env_var": "OPENAI_API_KEY",
         "default_model": "gpt-4o-mini"
@@ -57,43 +56,6 @@ def client(mock_config_service, mock_context_builder):
     yield TestClient(app)
     
     app.dependency_overrides.clear()
-
-
-def test_get_unity_dialogues_path(client, mock_config_service):
-    """Test de récupération du chemin Unity."""
-    response = client.get("/api/v1/config/unity-dialogues-path")
-    assert response.status_code == 200
-    data = response.json()
-    assert "path" in data
-    assert isinstance(data["path"], str)
-
-
-def test_set_unity_dialogues_path(client, mock_config_service):
-    """Test de configuration du chemin Unity."""
-    new_path = "F:/Unity/New/Assets/Dialogue/generated"
-    response = client.put(
-        "/api/v1/config/unity-dialogues-path",
-        json={"path": new_path}
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert "path" in data
-    # Le mock peut ne pas être appelé si le vrai service est utilisé
-    # Vérifions juste que la réponse est correcte
-    assert isinstance(data["path"], str)
-
-
-def test_set_unity_dialogues_path_invalid(client, mock_config_service):
-    """Test de configuration du chemin Unity avec chemin invalide."""
-    mock_config_service.set_unity_dialogues_path.return_value = False
-    new_path = "/invalid/path"
-    response = client.put(
-        "/api/v1/config/unity-dialogues-path",
-        json={"path": new_path}
-    )
-    # Le service peut accepter n'importe quel chemin et retourner False
-    # ou lever une exception. Vérifions que la réponse est cohérente
-    assert response.status_code in [200, 422, 500]
 
 
 class TestLLMConfig:
@@ -264,4 +226,3 @@ class TestDefaultSystemPrompt:
         if response.status_code == 200:
             data = response.json()
             assert "system_prompt" in data or "prompt" in data
-

@@ -347,8 +347,6 @@ Normalisation pré-validation : choix placeholder `__idx_*` sans texte ni cible,
 
 Sécurité écriture : `safe_export_filename`, `safe_document_id`, `validate_document_id` — voir [docs/guides/SECURITY.md](docs/guides/SECURITY.md#export-unity--path-traversal).
 
-- `GET /api/v1/config/unity-dialogues-path` - Chemin configuré des dialogues Unity
-- `PUT /api/v1/config/unity-dialogues-path` - Configurer le chemin des dialogues Unity
 
 ## Authentification
 

@@ -3,7 +3,7 @@ import asyncio
 import hashlib
 import logging
 from datetime import datetime
-from typing import Annotated, Any, Dict, List, Optional
+from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, Request, status
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import (
@@ -11,9 +11,6 @@ from api.schemas.dialogue import (
     EstimateTokensResponse,
     OptimizeContextRequest,
     OptimizeContextResponse,
-    PrecomputedEntityTokensRequest,
-    PrecomputedEntityTokensResponse,
-    PrecomputedEntityTokenRow,
 )
 from constants import Defaults, ModelNames
 from models.prompt_structure import PromptMetadata, PromptSection, PromptStructure
@@ -153,99 +150,6 @@ def _build_lightweight_prompt_structure(
         ),
     )
     return prompt_overhead_tokens, prompt_structure
-
-
-@router.post(
-    "/precomputed-entity-tokens",
-    response_model=PrecomputedEntityTokensResponse,
-    status_code=status.HTTP_200_OK,
-)
-def precomputed_entity_tokens(
-    request_data: PrecomputedEntityTokensRequest,
-    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
-    prompt_engine: Annotated[PromptEngine, Depends(get_prompt_engine)],
-    skill_service: Annotated[SkillCatalogService, Depends(get_skill_catalog_service)],
-    trait_service: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
-    request_id: Annotated[str, Depends(get_request_id)],
-) -> PrecomputedEntityTokensResponse:
-    """Tokens précompilés par fiche (cache disque) — ajout/retrait incrémental UI.
-
-    Ne reconstruit pas la sélection entière : lecture O(1) par fiche en cache hit.
-    """
-    from services.gdd_context_precompile import lookup_precomputed_entity_tokens
-
-    try:
-        raw_entities = [e.model_dump() for e in request_data.entities]
-        rows = lookup_precomputed_entity_tokens(
-            context_builder,
-            raw_entities,
-            organization_mode=request_data.organization_mode or "narrative",
-            field_configs=request_data.field_configs,
-        )
-        parsed = [PrecomputedEntityTokenRow.model_validate(r) for r in rows]
-        total = sum(r.token_count for r in parsed)
-        overhead_tokens = 0
-        overhead_sections: Optional[List[Dict[str, Any]]] = None
-        if request_data.include_prompt_overhead:
-            from api.schemas.dialogue import ContextSelection, EstimateTokensRequest
-
-            empty_selection = ContextSelection()
-            overhead_request = EstimateTokensRequest(
-                user_instructions=request_data.user_instructions or " ",
-                context_selections=empty_selection,
-                organization_mode=request_data.organization_mode or "narrative",
-                include_narrative_guides=request_data.include_narrative_guides,
-                system_prompt_override=request_data.system_prompt_override,
-                game_rules=request_data.game_rules,
-                author_profile=request_data.author_profile,
-                vocabulary_config=request_data.vocabulary_config,
-                field_configs=request_data.field_configs,
-            )
-            empty_context = PromptStructure(
-                sections=[
-                    PromptSection(
-                        type="context",
-                        title="CONTEXTE GÉNÉRAL DE LA SCÈNE",
-                        content="",
-                        tokenCount=0,
-                        categories=[],
-                    )
-                ],
-                metadata=PromptMetadata(
-                    totalTokens=0,
-                    generatedAt=datetime.now().isoformat(),
-                    organizationMode=request_data.organization_mode or "narrative",
-                ),
-            )
-            overhead_tokens, overhead_structure = _build_lightweight_prompt_structure(
-                overhead_request,
-                prompt_engine,
-                skill_service,
-                trait_service,
-                structured_context=empty_context,
-                context_text="",
-            )
-            overhead_sections = [
-                section.model_dump()
-                for section in overhead_structure.sections
-                if section.type != "context"
-            ]
-        return PrecomputedEntityTokensResponse(
-            entities=parsed,
-            selection_tokens_sum=total,
-            prompt_overhead_tokens=overhead_tokens,
-            prompt_overhead_sections=overhead_sections,
-        )
-    except Exception as e:
-        logger.exception(
-            "Erreur lookup tokens précompilés (request_id: %s)",
-            request_id,
-        )
-        raise InternalServerException(
-            message="Erreur lors de la lecture des tokens précompilés",
-            details={"error": str(e)},
-            request_id=request_id,
-        )
 
 
 @router.post(
