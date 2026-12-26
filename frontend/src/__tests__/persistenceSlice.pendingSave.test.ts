@@ -140,9 +140,9 @@ describe('écrit pendant l’envoi', () => {
     state().setDialogueFlagBindings(flag(false) as never)
     answer({ revision: 4 })
     await saved
-    expect(state()).toMatchObject({ flagsDirty: true, hasUnsavedChanges: true })
+    expect(state()).toMatchObject({ dialogueFlagBindings: flag(false), hasUnsavedChanges: true })
     await state().saveDialogue()
-    expect(state()).toMatchObject({ flagsDirty: false, hasUnsavedChanges: false })
+    expect(state()).toMatchObject({ dialogueFlagBindings: flag(false), hasUnsavedChanges: false })
   })
 
   it('autre état du serveur à garder, demandé pendant l’envoi : sa marque attend le suivant', async () => {

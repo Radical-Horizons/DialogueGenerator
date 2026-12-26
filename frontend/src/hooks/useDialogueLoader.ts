@@ -58,12 +58,8 @@ function autosaveInputs(s: GraphState) {
   return {
     documentId: s.documentId,
     filename: s.dialogueMetadata.filename,
-    nodeCount: s.nodes.length,
     clientSeq: s.clientSeq,
     hasUnsavedChanges: s.hasUnsavedChanges,
-    sceneDirty: s.sceneDirty,
-    titleDirty: s.titleDirty,
-    flagsDirty: s.flagsDirty,
     isDeletingDocument: s.isDeletingDocument,
     isLoading: s.isLoading,
     isSaving: s.isSaving,
@@ -346,8 +342,6 @@ export function useDialogueLoader(
       if (
         !storeFilename ||
         !s.hasUnsavedChanges ||
-        // Un graphe vide ne s'écrit pas, sauf si la fiche, le titre ou les flags ont changé.
-        (s.nodes.length === 0 && !s.sceneDirty && !s.titleDirty && !s.flagsDirty) ||
         s.isDeletingDocument ||
         s.isLoading ||
         s.isSaving ||

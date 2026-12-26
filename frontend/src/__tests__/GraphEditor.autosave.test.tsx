@@ -177,7 +177,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
     expect(slot()).not.toBeInTheDocument()
   })
 
-  it('un dialogue sans nœud s’enregistre quand sa fiche de scène change, et seulement alors', async () => {
+  it('un dialogue sans nœud s’enregistre dès qu’il est modifié, et seulement alors', async () => {
     const saveDialogueMock: GraphState['saveDialogue'] = vi
       .fn()
       .mockResolvedValue({ success: true, filename: 'doc' } as SaveOutcome)
@@ -201,7 +201,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
 
     // Écriture puis avance dans deux `act` : l'effet doit avoir armé son minuteur.
     await act(async () => {
-      useGraphStore.setState({ nodes: [], edges: [], hasUnsavedChanges: true })
+      useGraphStore.setState({ nodes: [], edges: [], hasUnsavedChanges: false })
     })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
@@ -209,7 +209,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
     expect(saveDialogueMock).not.toHaveBeenCalled()
 
     await act(async () => {
-      useGraphStore.setState({ sceneDirty: true })
+      useGraphStore.getState().markDirty()
     })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)

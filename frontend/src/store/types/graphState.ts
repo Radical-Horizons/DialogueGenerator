@@ -222,8 +222,6 @@ export interface GraphState {
   isDocumentOwner: boolean
   /** Le titre a été écrit ici : il prime sur celui du serveur à la sauvegarde. */
   titleDirty: boolean
-  /** Les flags ont changé : une scène sans réplique doit quand même s'enregistrer. */
-  flagsDirty: boolean
   /** Suppression en cours : l'autosave attend, le fichier ne doit plus être écrit. */
   isDeletingDocument: boolean
   setDeletingDocument: (deleting: boolean) => void
@@ -581,7 +579,6 @@ export const freshSceneSession = {
   sheetArrivals: [] as SheetChange[],
   sceneDirty: false,
   titleDirty: false,
-  flagsDirty: false,
   isDeletingDocument: false,
   graphFilters: {} as GraphFilters,
   undoStack: [] as GraphSnapshot[],

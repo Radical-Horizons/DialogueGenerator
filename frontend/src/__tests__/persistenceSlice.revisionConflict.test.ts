@@ -187,7 +187,7 @@ describe('saveDialogue — conflit de révision', () => {
 
     expect(resent.dialogueFlags).toEqual([edited, serverFlag])
     expect(useGraphStore.getState().dialogueFlagBindings).toEqual([edited, serverFlag])
-    expect(useGraphStore.getState().flagsDirty).toBe(false)
+    expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)
   })
 
   it('409 sur le layout : reprend la révision layout du serveur et relance une fois', async () => {
