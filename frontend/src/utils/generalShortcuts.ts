@@ -6,7 +6,7 @@
  * Chaque entrée correspond à un écouteur réellement monté (`Ctrl+E` y figurait alors que seul un
  * composant jamais monté l'enregistrait). ALT+1/2/3, L, CTRL+MAJ+↵ et « ? » : `SceneShell` ; CTRL+\ et
  * l'ÉCHAP du mode focus : `useSceneFocus` ;
- * TAB et CTRL+CLIC du Script : `ScriptView` ; 1–9, RETOUR ARRIÈRE, R, D, J, G, ENTRÉE : `PlayView`
+ * TAB du Script : `useScriptJumps`, son CTRL+CLIC : `ScriptBlock` ; 1–9, RETOUR ARRIÈRE, R, D, J, G, ENTRÉE : `PlayView`
  * (hors d'un champ) ; J, K, G, R, TAB, ÉCHAP de la revue : `SceneLotReview` ; P, SUPPR, W / A / S / D et
  * CTRL+J : le graphe ; CTRL+K, TAB, CTRL+→, ÉCHAP de la réécriture : `useRewriteKeys`.
  *

@@ -45,7 +45,6 @@ const componentSize = (max) => ({
 
 /** Composants encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part. */
 const OVERSIZED_COMPONENTS = {
-  'src/components/scene/script/ScriptView.tsx': 400,
   'src/components/scene/InSituLineField.tsx': 327,
   'src/components/scene/SceneBriefField.tsx': 311,
   'src/components/scene/InSituTextField.tsx': 314,
