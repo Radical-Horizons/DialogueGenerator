@@ -14,7 +14,7 @@ Quelle commande lancer, et où vit quoi. La grille complète des niveaux T0 à T
 | Style Python | `npm run lint:python` |
 | Avant une PR | `npm run test:premerge` |
 | Un parcours complet, sans modèle payant | `npm run test:e2e:scene -- e2e/<spec>.spec.ts` |
-| Tout, comme la CI sur `main` | `npm run test:ci:local` |
+| Tout, comme la CI sur `main` (avant un déploiement) | `npm run test:ci:local` |
 
 ## Tests Python (`tests/`)
 
