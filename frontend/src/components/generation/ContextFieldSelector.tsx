@@ -283,13 +283,14 @@ export function ContextFieldSelector({
     return (
       <div key={node.path}>
         <div
+          className="dg-list-row"
+          data-selected={isSelected}
           style={{
             display: 'flex',
             alignItems: 'center',
             padding: '0.5rem',
             paddingLeft: `${depth * 1.5 + 0.5}rem`,
             cursor: isLeaf ? 'pointer' : 'default',
-            backgroundColor: isSelected ? theme.state.selected.background : 'transparent',
             borderRadius: '4px',
             marginBottom: '0.25rem',
           }}
@@ -298,16 +299,6 @@ export function ContextFieldSelector({
               toggleExpanded(node.path)
             } else if (isLeaf) {
               handleToggleField(node.path)
-            }
-          }}
-          onMouseEnter={(e) => {
-            if (!isSelected) {
-              e.currentTarget.style.backgroundColor = theme.state.hover.background
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (!isSelected) {
-              e.currentTarget.style.backgroundColor = 'transparent'
             }
           }}
           title={node.fieldInfo.category ? `Catégorie: ${node.fieldInfo.category}` : undefined}

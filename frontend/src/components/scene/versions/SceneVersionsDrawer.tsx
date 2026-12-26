@@ -401,7 +401,6 @@ function NameField({
           color: redesignText.strong,
           fontFamily: 'inherit',
           fontSize: '13px',
-          outline: 'none',
         }}
       />
       <span style={monoCaps(10, '0.05em')}>{L.nameKeys}</span>

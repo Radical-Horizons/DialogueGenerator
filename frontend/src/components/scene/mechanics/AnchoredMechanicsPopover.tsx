@@ -247,6 +247,7 @@ export function AnchoredMechanicsPopover({
       aria-label={label}
       data-testid={testId}
       tabIndex={-1}
+      className="dg-focus-panel"
       onClick={stopEvent}
       onDoubleClick={stopEvent}
       onContextMenu={stopEvent}
@@ -273,7 +274,6 @@ export function AnchoredMechanicsPopover({
         fontFamily: redesignFont.sans,
         color: redesignText.body,
         textAlign: 'left',
-        outline: 'none',
         cursor: 'default',
       }}
     >

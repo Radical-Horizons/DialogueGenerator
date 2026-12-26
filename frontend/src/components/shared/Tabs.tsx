@@ -63,6 +63,8 @@ export function Tabs({ tabs, activeTabId, onTabChange, contentStyle }: TabsProps
               type="button"
               onClick={() => onTabChange(tab.id)}
               title={tab.label}
+              className="dg-segment"
+              data-active={isActive}
               style={{
                 minHeight: typography.tabMinHeightPx,
                 minWidth: isNarrow ? TOUCH_TARGET_MIN_PX : typography.tabMinHeightPx,
@@ -70,12 +72,6 @@ export function Tabs({ tabs, activeTabId, onTabChange, contentStyle }: TabsProps
                 padding: typography.buttonPadding,
                 borderRadius: '8px',
                 border: 'none',
-                backgroundColor: isActive ? theme.state.selected.background : 'transparent',
-                color: isActive ? theme.text.primary : theme.text.secondary,
-                boxShadow: isActive
-                  ? `${theme.shadow.card}, 0 0 0 1px ${theme.border.primary}`
-                  : 'none',
-                fontWeight: isActive ? 600 : 500,
                 fontSize: `${typography.fontSizeRem}rem`,
                 flex: '1 1 0',
                 overflow: 'hidden',
@@ -83,17 +79,6 @@ export function Tabs({ tabs, activeTabId, onTabChange, contentStyle }: TabsProps
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                transition: 'background-color var(--dg-motion-base, 160ms) ease, color var(--dg-motion-base, 160ms) ease, box-shadow var(--dg-motion-base, 160ms) ease',
-              }}
-              onMouseEnter={(e) => {
-                if (isActive) return
-                e.currentTarget.style.backgroundColor = theme.background.secondary
-                e.currentTarget.style.color = theme.text.primary
-              }}
-              onMouseLeave={(e) => {
-                if (isActive) return
-                e.currentTarget.style.backgroundColor = 'transparent'
-                e.currentTarget.style.color = theme.text.secondary
               }}
             >
               <span

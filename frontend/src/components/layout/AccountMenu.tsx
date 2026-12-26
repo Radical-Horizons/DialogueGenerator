@@ -10,7 +10,6 @@ import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import {
-  redesignAccent,
   redesignControl,
   redesignFont,
   redesignRadius,
@@ -35,9 +34,7 @@ const menuItemStyle: CSSProperties = {
   marginBottom: '0.5rem',
   padding: '0.5rem 0.75rem',
   fontSize: remSize('body'),
-  backgroundColor: theme.button.default.background,
-  color: theme.button.default.color,
-  border: `1px solid ${theme.border.primary}`,
+  borderColor: theme.border.primary,
   borderRadius: '4px',
   cursor: 'pointer',
   textAlign: 'left',
@@ -139,16 +136,12 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
         width: TOUCH_TARGET_MIN_PX,
         height: TOUCH_TARGET_MIN_PX,
         borderRadius: '50%',
-        backgroundColor: 'transparent',
-        color: redesignAccent.base,
-        border: `1px solid ${theme.button.default.border}`,
         cursor: 'pointer',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         fontSize: '11.5px',
         fontWeight: 600,
-        transition: 'border-color var(--dg-motion-base, 160ms)',
       }
 
   return (
@@ -162,23 +155,8 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
         aria-label={`Menu utilisateur ${user.username}`}
         aria-expanded={isUserMenuOpen}
         aria-haspopup="menu"
+        className={isScene ? undefined : 'dg-account-trigger'}
         style={triggerStyle}
-        onMouseEnter={
-          isScene
-            ? undefined
-            : (e) => {
-                e.currentTarget.style.borderColor = redesignAccent.base
-              }
-        }
-        onMouseLeave={
-          isScene
-            ? undefined
-            : (e) => {
-                if (!isUserMenuOpen) {
-                  e.currentTarget.style.borderColor = theme.button.default.border
-                }
-              }
-        }
         title={user.username}
       >
         {isScene ? (
@@ -264,12 +242,6 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
               void logout()
             }}
             style={{ ...menuItemStyle, minHeight: undefined, marginBottom: 0 }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = theme.background.secondary
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = theme.button.default.background
-            }}
           >
             Déconnexion
           </button>

@@ -39,6 +39,7 @@ export function SceneBinderDrawer({ onClose, returnFocusRef, inertRootRef, child
         aria-label="Classeur"
         aria-keyshortcuts="Escape"
         tabIndex={-1}
+        className="dg-focus-panel"
         style={{
           position: 'absolute',
           top: 0,
@@ -50,7 +51,6 @@ export function SceneBinderDrawer({ onClose, returnFocusRef, inertRootRef, child
           flexDirection: 'column',
           background: redesignSurface.base,
           borderRight: `1px solid ${redesignHairline.strong}`,
-          outline: 'none',
         }}
       >
         {children}

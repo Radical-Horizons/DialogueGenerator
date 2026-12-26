@@ -14,19 +14,7 @@ interface PaneContextMenuProps {
   onClose: () => void
 }
 
-const menuItemStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '8px 12px',
-  textAlign: 'left',
-  backgroundColor: 'transparent',
-  border: 'none',
-  color: theme.text.primary,
-  fontSize: '0.9rem',
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px',
-}
+const MENU_ITEM_SIZE = { padding: '8px 12px', fontSize: '0.9rem' } as const
 
 export function PaneContextMenu({
   top,
@@ -69,13 +57,8 @@ export function PaneContextMenu({
           e.stopPropagation()
           handleCreateNode()
         }}
-        style={menuItemStyle}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = theme.state.hover.background
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'transparent'
-        }}
+        className="dg-menu-item"
+        style={MENU_ITEM_SIZE}
       >
         <span>Nouveau nœud</span>
       </button>
@@ -86,13 +69,8 @@ export function PaneContextMenu({
           e.stopPropagation()
           handleAutoLayout()
         }}
-        style={menuItemStyle}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = theme.state.hover.background
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'transparent'
-        }}
+        className="dg-menu-item"
+        style={MENU_ITEM_SIZE}
       >
         <span>Auto-layout</span>
       </button>

@@ -99,12 +99,12 @@ export function ReplyComparisonPicker({
           }}
           onKeyDown={onKeyDown}
           placeholder={L.searchPlaceholder}
+          className="dg-bare-field"
           style={{
             flex: 1,
             minWidth: 0,
             height: '100%',
             border: 'none',
-            outline: 'none',
             background: 'transparent',
             color: redesignText.strong,
             fontFamily: 'inherit',

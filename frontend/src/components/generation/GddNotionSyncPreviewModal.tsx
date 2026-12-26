@@ -29,8 +29,8 @@ export function GddNotionSyncPreviewModal({
         aria-modal="true"
         aria-labelledby="gdd-preview-title"
         tabIndex={-1}
+        className="dg-focus-panel"
         style={{
-          outline: 'none',
           position: 'fixed',
           inset: 0,
           zIndex: 2150,

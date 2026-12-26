@@ -4,6 +4,33 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 
+const WHOLE_GRAPH_STORE = {
+  selector: 'CallExpression[callee.name="useGraphStore"][arguments.length=0]',
+  message:
+    'Abonne à tout le store : le composant se redessine à chaque frappe. Prendre des champs par sélecteur (`useShallow` à plusieurs) ; dans un geste, lire `useGraphStore.getState()`.',
+}
+
+const HOVER_CLASSES =
+  '`dg-menu-item`, `dg-list-row`, `dg-tinted-row`, `dg-label-btn`, `dg-segment`, `dg-btn-primary`, `dg-btn-danger`, ou le `<button>` nu'
+
+const HOVER_IN_JS = [
+  // Un geste qui écrit le style de l'élément, sous toutes ses formes : `e.currentTarget.style.color = …`.
+  'AssignmentExpression > MemberExpression.left > MemberExpression.object[property.name="style"] MemberExpression[property.name=/^(currentTarget|target)$/]',
+  'JSXAttribute[name.name=/^on(Mouse(Enter|Leave|Over|Out)|Pointer(Enter|Leave)|Focus|Blur)$/] AssignmentExpression > MemberExpression.left > MemberExpression.object[property.name="style"]',
+].map((selector) => ({
+  selector,
+  message: `Survol ou focus écrit en JavaScript : la valeur reste collée après un rendu. Poser une classe de \`src/interactions.css\` (${HOVER_CLASSES}).`,
+}))
+
+const NO_FOCUS_RING = {
+  selector: 'Property[key.name="outline"][value.value="none"]',
+  message:
+    "Retire l'anneau de focus du clavier. Un panneau en `tabIndex={-1}` prend `dg-focus-panel`, un champ dont la boîte dit le focus `dg-bare-field`, une recherche `dg-search-field` (`src/interactions.css`).",
+}
+
+const APP_SOURCES = ['src/**/*.{ts,tsx}']
+const TEST_SOURCES = ['**/*.test.{ts,tsx}', 'src/__tests__/**']
+
 export default tseslint.config(
   { ignores: ['dist', 'node_modules'] },
   {
@@ -19,18 +46,16 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}', 'src/__tests__/**'],
+    files: APP_SOURCES,
+    ignores: TEST_SOURCES,
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'CallExpression[callee.name="useGraphStore"][arguments.length=0]',
-          message:
-            'Abonne à tout le store : le composant se redessine à chaque frappe. Prendre des champs par sélecteur (`useShallow` à plusieurs) ; dans un geste, lire `useGraphStore.getState()`.',
-        },
-      ],
+      'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING],
     },
+  },
+  {
+    // Modifié par un autre lot (décembre 2026) : à passer sur `dg-focus-panel`, puis retirer ce bloc.
+    files: ['src/components/unityDialogues/DialogueBatchDialogs.tsx'],
+    rules: { 'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS] },
   },
   {
     // Une seule direction : les composants lisent les stores, les hooks et les utilitaires.

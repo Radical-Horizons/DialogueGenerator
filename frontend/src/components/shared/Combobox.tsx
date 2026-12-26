@@ -186,13 +186,13 @@ export function Combobox({
           onChange={onSearch}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
+          className="dg-bare-field"
           style={{
             flex: 1,
             minWidth: 0,
             // Le cadre et l'anneau de focus sont ceux de la boîte, pas ceux des champs d'`index.css`.
             padding: 0,
             border: 'none',
-            outline: 'none',
             boxShadow: 'none',
             backgroundColor: 'transparent',
             color: theme.input.color,

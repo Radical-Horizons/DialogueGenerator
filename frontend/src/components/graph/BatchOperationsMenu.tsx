@@ -152,23 +152,8 @@ export function BatchOperationsMenu({
                     onBatchTagApply(tag)
                     setTagDropdownOpen(false)
                   }}
-                  style={{
-                    display: 'block',
-                    width: '100%',
-                    padding: '0.4rem 0.75rem',
-                    border: 'none',
-                    background: 'transparent',
-                    color: theme.input.color,
-                    textAlign: 'left',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = theme.state.hover.background
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'transparent'
-                  }}
+                  className="dg-menu-item"
+                  style={{ padding: '0.4rem 0.75rem', fontSize: '0.85rem' }}
                 >
                   {tag}
                 </button>

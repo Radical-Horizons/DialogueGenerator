@@ -371,7 +371,6 @@ export function SceneHomeFilterBar({
   const sort = useSceneHomeStore((s) => s.sort)
   const setFilters = useSceneHomeStore((s) => s.setFilters)
   const setSort = useSceneHomeStore((s) => s.setSort)
-  const [searchFocused, setSearchFocused] = useState(false)
 
   const activeCollection = collections?.find((c) => c.id === filters.collectionId) ?? null
   const collectionName = activeCollection?.name
@@ -445,16 +444,13 @@ export function SceneHomeFilterBar({
           onChange={(event) => setFilters({ query: event.target.value })}
           placeholder={SCENE_HOME_SEARCH_PLACEHOLDER}
           spellCheck={false}
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setSearchFocused(false)}
+          className="dg-search-field"
           style={{
             width: '100%',
             height: compact ? 44 : 30,
             boxSizing: 'border-box',
             padding: '0 10px 0 30px',
             borderRadius: 6,
-            border: `1px solid ${searchFocused ? redesignAccent.base : redesignControl.inputBorder}`,
-            outline: 'none',
             background: redesignSurface.panel,
             color: redesignText.strong,
             fontFamily: 'inherit',

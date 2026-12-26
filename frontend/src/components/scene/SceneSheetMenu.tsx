@@ -24,7 +24,6 @@ import {
   redesignRadius,
   redesignSpacing,
   redesignSurface,
-  redesignText,
 } from '../../theme/redesignTokens'
 import { getErrorMessage } from '../../types/errors'
 import type { TemplateConfiguration } from '../../types/template'
@@ -274,26 +273,10 @@ export function SceneSheetMenu({
                     close()
                     entry.onSelect()
                   }}
-                  onFocus={(event) => {
-                    event.currentTarget.style.background = redesignHairline.rowHover
-                  }}
-                  onBlur={(event) => {
-                    event.currentTarget.style.background = 'transparent'
-                  }}
                   onMouseEnter={(event) => event.currentTarget.focus()}
-                  style={{
-                    display: 'block',
-                    width: '100%',
-                    minHeight: TOUCH_TARGET_MIN_PX,
-                    padding: `0 ${redesignSpacing.md}px`,
-                    border: 'none',
-                    background: 'transparent',
-                    color: entry.danger ? theme.state.error.color : redesignText.body,
-                    fontFamily: 'inherit',
-                    fontSize: '13px',
-                    textAlign: 'left',
-                    cursor: entry.disabled ? 'default' : 'pointer',
-                  }}
+                  className="dg-menu-item"
+                  data-tone={entry.danger ? 'danger' : undefined}
+                  style={{ minHeight: TOUCH_TARGET_MIN_PX, padding: `0 ${redesignSpacing.md}px`, fontSize: '13px' }}
                 >
                   {entry.label}
                 </button>

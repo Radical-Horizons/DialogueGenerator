@@ -38,6 +38,7 @@ export function DrawerFrame({
       aria-keyshortcuts="Escape"
       tabIndex={-1}
       data-testid={testId}
+      className="dg-focus-panel"
       style={{
         position: 'fixed',
         top: 48,
@@ -54,7 +55,6 @@ export function DrawerFrame({
         flexDirection: 'column',
         color: redesignText.body,
         fontFamily: redesignFont.sans,
-        outline: 'none',
       }}
     >
       {children}

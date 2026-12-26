@@ -29,14 +29,12 @@ const headerMonoLinkStyle: CSSProperties = {
   minWidth: TOUCH_TARGET_MIN_PX,
   boxSizing: 'border-box',
   padding: '0 0.25rem',
-  backgroundColor: 'transparent',
   border: 'none',
   cursor: 'pointer',
   fontFamily: redesignFont.mono,
   fontSize: '10.5px',
   letterSpacing: '0.08em',
   textTransform: 'uppercase',
-  color: redesignText.label,
   whiteSpace: 'nowrap',
 }
 
@@ -155,6 +153,7 @@ export function Header() {
             type="button"
             onClick={openPalette}
             aria-label="Rechercher une action, un personnage, un lieu"
+            className="dg-label-btn"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -162,21 +161,13 @@ export function Header() {
               minHeight: TOUCH_TARGET_MIN_PX,
               boxSizing: 'border-box',
               padding: '0 0.25rem',
-              backgroundColor: 'transparent',
               border: 'none',
               cursor: 'pointer',
               fontFamily: redesignFont.mono,
               fontSize: '10.5px',
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
-              color: redesignText.label,
               whiteSpace: 'nowrap',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = theme.text.secondary
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = redesignText.label
             }}
           >
             <span aria-hidden>{formatShortcut('ctrl+k')}</span>
@@ -193,13 +184,8 @@ export function Header() {
             to={settingsHref()}
             data-testid="header-settings-link"
             aria-keyshortcuts="Control+,"
+            className="dg-label-btn"
             style={{ ...headerMonoLinkStyle, textDecoration: 'none' }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = theme.text.secondary
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = redesignText.label
-            }}
           >
             Réglages
           </Link>

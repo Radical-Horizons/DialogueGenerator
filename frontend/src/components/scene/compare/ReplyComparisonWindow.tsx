@@ -140,6 +140,7 @@ export function ReplyComparisonWindow({ firstId, secondId, onClose, onGoTo }: Re
           aria-label={picking ? L.pickerTitle : L.title}
           data-testid="reply-comparison"
           tabIndex={-1}
+          className="dg-focus-panel"
           style={{
             position: 'absolute',
             top: picking ? 56 : 40,
@@ -155,7 +156,6 @@ export function ReplyComparisonWindow({ firstId, secondId, onClose, onGoTo }: Re
             borderRadius: redesignRadius.frame,
             boxShadow: redesignPalette.shadow,
             overflow: 'hidden',
-            outline: 'none',
             fontFamily: redesignFont.sans,
             // Celui de la maquette, pas celui de la page : les rangées en dépendent.
             lineHeight: 'normal',

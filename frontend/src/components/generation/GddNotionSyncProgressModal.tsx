@@ -59,6 +59,7 @@ export function GddNotionSyncProgressModal({
         aria-modal="true"
         aria-labelledby="gdd-notion-sync-progress-title"
         tabIndex={-1}
+        className="dg-focus-panel"
         style={overlayStyle}
       >
         <div
@@ -238,7 +239,6 @@ const modalButtonStyleDanger: CSSProperties = {
 }
 
 const overlayStyle: CSSProperties = {
-  outline: 'none',
   position: 'fixed',
   inset: 0,
   zIndex: 2000,

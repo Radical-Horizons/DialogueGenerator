@@ -56,9 +56,9 @@ export function OutcomePickerModal({ isOpen, writtenOutcomes, onPick, onClose }:
       <div
         // Un clic hors des boutons garde le focus, donc les touches, dans la fenêtre.
         tabIndex={-1}
+        className="dg-focus-panel"
         onClick={(event) => event.stopPropagation()}
         style={{
-          outline: 'none',
           width: '90%',
           maxWidth: 320,
           padding: 20,

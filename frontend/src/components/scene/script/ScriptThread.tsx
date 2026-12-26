@@ -267,6 +267,7 @@ export function ScriptThreadPopover({
       role="dialog"
       aria-label="Fil de la lecture"
       tabIndex={-1}
+      className="dg-focus-panel"
       style={{
         position: 'absolute',
         top: 9,
@@ -285,7 +286,6 @@ export function ScriptThreadPopover({
         border: `1px solid ${redesignPalette.border}`,
         background: redesignSurface.panel,
         boxShadow: redesignPalette.shadow,
-        outline: 'none',
       }}
     >
       <ThreadContent entries={closingEntries} counters={counters} lotEntry={lotEntry} tabHint={tabHint} />

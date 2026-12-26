@@ -148,20 +148,10 @@ function ToastComponent({ toast, onRemove }: ToastProps) {
                   action.action()
                   onRemove(toast.id)
                 }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = redesignHairline.rowHover
-                  e.currentTarget.style.borderColor = theme.button.default.hover.border
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent'
-                  e.currentTarget.style.borderColor = theme.button.default.border
-                }}
                 style={{
                   height: 28,
                   padding: `0 ${redesignSpacing.sm}px`,
-                  border: `1px solid ${theme.button.default.border}`,
                   borderRadius: `${redesignRadius.control}px`,
-                  backgroundColor: 'transparent',
                   color: action.style === 'primary' ? redesignText.strong : redesignText.body,
                   cursor: 'pointer',
                   fontSize: '12px',

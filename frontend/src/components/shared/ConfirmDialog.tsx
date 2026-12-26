@@ -50,17 +50,11 @@ export function ConfirmDialog({
 
   if (!isOpen) return null
 
-  // La confirmation est l'unique bouton plein du dialogue ; seule une action destructive
-  // change sa teinte.
-  const isDanger = variant === 'danger'
-  const confirmBg = isDanger ? theme.button.danger.background : theme.button.primary.background
-
   const buttonBase: React.CSSProperties = {
     height: 32,
     padding: `0 ${redesignSpacing.md}px`,
     borderRadius: `${redesignRadius.control}px`,
     fontSize: '13px',
-    cursor: 'pointer',
     whiteSpace: 'nowrap',
   }
 
@@ -139,20 +133,9 @@ export function ConfirmDialog({
               data-testid="confirm-dialog-cancel"
               autoFocus={initialFocus === 'cancel'}
               onClick={onCancel}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = redesignHairline.rowHover
-                e.currentTarget.style.borderColor = theme.button.default.hover.border
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'transparent'
-                e.currentTarget.style.borderColor = theme.button.default.border
-              }}
               style={{
                 ...buttonBase,
-                border: `1px solid ${theme.button.default.border}`,
-                backgroundColor: 'transparent',
                 color: redesignText.body,
-                fontWeight: 500,
               }}
             >
               {cancelLabel}
@@ -164,19 +147,8 @@ export function ConfirmDialog({
               onClick={onConfirm}
               disabled={confirmDisabled}
               aria-busy={confirmDisabled || undefined}
-              onMouseEnter={(e) => {
-                if (!isDanger) e.currentTarget.style.backgroundColor = theme.button.primary.hover.background
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = confirmBg
-              }}
-              style={{
-                ...buttonBase,
-                border: `1px solid ${confirmBg}`,
-                backgroundColor: confirmBg,
-                color: isDanger ? theme.button.danger.color : theme.button.primary.color,
-                fontWeight: 600,
-              }}
+              className={variant === 'danger' ? 'dg-btn-danger' : 'dg-btn-primary'}
+              style={buttonBase}
             >
               {confirmLabel}
             </button>

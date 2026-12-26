@@ -78,6 +78,7 @@ export function OptionsCompareDialog({
           aria-label={`Comparer les ${reply.options.length} options`}
           data-testid="reply-options-compare-dialog"
           tabIndex={-1}
+          className="dg-focus-panel"
           style={{
             width: 'min(1100px, 100%)',
             maxHeight: '100%',
@@ -87,7 +88,6 @@ export function OptionsCompareDialog({
             border: `1px solid ${redesignHairline.strong}`,
             borderRadius: redesignRadius.node,
             background: redesignSurface.panel,
-            outline: 'none',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}>

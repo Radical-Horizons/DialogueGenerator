@@ -1,9 +1,8 @@
 /**
  * Items des menus Actions et Qualités de la toolbar graphe (Story 17.9).
  */
-import { useCallback, useMemo, type CSSProperties } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { ReactFlowInstance } from 'reactflow'
-import { theme } from '../../theme'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { selectIsGuest } from '../../store/authSelectors'
@@ -30,7 +29,6 @@ export interface GraphActionDescriptor {
   shortcut?: string
   /** Utilisable maintenant ; sinon grisée dans le menu et absente de la palette. */
   enabled: boolean
-  active?: boolean
   testId?: string
   title?: string
   ariaLabel?: string
@@ -72,11 +70,8 @@ export interface GraphToolbarMenuItemsParams {
   handlePreviewExport: () => void | Promise<void>
   setShowFiltersPanel: (next: boolean | ((v: boolean) => boolean)) => void
   setShowFlowSimulationPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  showFlowSimulationPanel: boolean
   setShowGameSystemsIntegrationPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  showGameSystemsIntegrationPanel: boolean
   setShowContextRulesModal: (next: boolean | ((v: boolean) => boolean)) => void
-  showContextRulesModal: boolean
   /**
    * Fenêtre « Renommer une mécanique… » (story 20.19 lot B) ; absente (invité, lecture seule,
    * téléphone), l'entrée n'est pas proposée.
@@ -86,31 +81,25 @@ export interface GraphToolbarMenuItemsParams {
   onSceneVersions?: () => void
   setShowValidationToolsDropdown: (next: boolean | ((v: boolean) => boolean)) => void
   setShowQualityLlmPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  showQualityLlmPanel: boolean
   setShowAiSlopPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  showAiSlopPanel: boolean
   setShowContextDroppingPanel: (next: boolean | ((v: boolean) => boolean)) => void
-  showContextDroppingPanel: boolean
   handleToggleSchemaValidation: () => void
-  showSchemaValidationPanel: boolean
   setShowCostBreakdown: (next: boolean | ((v: boolean) => boolean)) => void
+  // Encore passés par `GraphEditorHeader`, plus lus : l'entrée d'un outil ouvert n'a pas de marque. À retirer avec lui.
+  showFlowSimulationPanel: boolean
+  showGameSystemsIntegrationPanel: boolean
+  showContextRulesModal: boolean
+  showQualityLlmPanel: boolean
+  showAiSlopPanel: boolean
+  showContextDroppingPanel: boolean
+  showSchemaValidationPanel: boolean
   showCostBreakdown: boolean
 }
 
-function dropdownItemStyle(active: boolean, disabled: boolean): CSSProperties {
-  return {
-    display: 'block',
-    width: '100%',
-    padding: graphToolbarChrome.dropdownItemPadding,
-    border: 'none',
-    background: active ? theme.button.default.background : 'transparent',
-    color: disabled ? theme.text.secondary : theme.text.primary,
-    textAlign: 'left',
-    fontSize: `${graphToolbarChrome.dropdownItemFontSizeRem}rem`,
-    cursor: disabled ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.6 : 1,
-  }
-}
+const DROPDOWN_ITEM_SIZE = {
+  padding: graphToolbarChrome.dropdownItemPadding,
+  fontSize: `${graphToolbarChrome.dropdownItemFontSizeRem}rem`,
+} as const
 
 /** Callbacks menu Actions + Qualités pour GraphActionsDropdown. */
 export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
@@ -132,22 +121,14 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     handlePreviewExport,
     setShowFiltersPanel,
     setShowFlowSimulationPanel,
-    showFlowSimulationPanel,
     setShowGameSystemsIntegrationPanel,
-    showGameSystemsIntegrationPanel,
     setShowContextRulesModal,
-    showContextRulesModal,
     setShowValidationToolsDropdown,
     setShowQualityLlmPanel,
-    showQualityLlmPanel,
     setShowAiSlopPanel,
-    showAiSlopPanel,
     setShowContextDroppingPanel,
-    showContextDroppingPanel,
     handleToggleSchemaValidation,
-    showSchemaValidationPanel,
     setShowCostBreakdown,
-    showCostBreakdown,
   } = params
 
   const isGuest = useAuthStore(selectIsGuest)
@@ -231,7 +212,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         id: 'flow-simulation',
         label: 'Simulation flow',
         enabled: hasActiveDialogue,
-        active: showFlowSimulationPanel,
         run: () => setShowFlowSimulationPanel((v) => !v),
       },
       {
@@ -240,7 +220,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         testId: 'btn-game-systems-integration-panel',
         title: 'Afficher les systèmes de jeu utilisables dans les dialogues (FR94)',
         enabled: hasActiveDialogue,
-        active: showGameSystemsIntegrationPanel,
         run: () => setShowGameSystemsIntegrationPanel((v) => !v),
       },
       {
@@ -250,7 +229,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
         title: 'Règles de sélection du contexte GDD (fenêtre)',
         // L'éditeur écrit les règles : jamais pour l'invité (lecture seule).
         enabled: canEditGraph,
-        active: showContextRulesModal,
         run: () => setShowContextRulesModal(true),
       },
       ...(onRenameMechanic
@@ -294,9 +272,6 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       setShowContextRulesModal,
       setShowGameSystemsIntegrationPanel,
       setShowJumpToNodeModal,
-      showContextRulesModal,
-      showFlowSimulationPanel,
-      showGameSystemsIntegrationPanel,
     ]
   )
 
@@ -341,15 +316,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
               action.run()
             }}
             disabled={!action.enabled}
-            style={dropdownItemStyle(action.active ?? false, !action.enabled)}
-            onMouseEnter={(e) => {
-              if (action.enabled) e.currentTarget.style.backgroundColor = theme.state.hover.background
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = action.active
-                ? theme.button.default.background
-                : 'transparent'
-            }}
+            className="dg-menu-item"
+            style={DROPDOWN_ITEM_SIZE}
             title={action.title}
             aria-label={action.ariaLabel}
           >
@@ -369,15 +337,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           data-testid="btn-quality-llm"
           onClick={() => toggleToolPanel(setShowQualityLlmPanel)}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(showQualityLlmPanel, !hasActiveDialogue)}
-          onMouseEnter={(e) => {
-            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = showQualityLlmPanel
-              ? theme.button.default.background
-              : 'transparent'
-          }}
+          className="dg-menu-item"
+          style={DROPDOWN_ITEM_SIZE}
         >
           Qualité LLM
         </button>
@@ -387,15 +348,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
           data-testid="btn-ai-slop"
           onClick={() => toggleToolPanel(setShowAiSlopPanel)}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(showAiSlopPanel, !hasActiveDialogue)}
-          onMouseEnter={(e) => {
-            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = showAiSlopPanel
-              ? theme.button.default.background
-              : 'transparent'
-          }}
+          className="dg-menu-item"
+          style={DROPDOWN_ITEM_SIZE}
         >
           Anti-slop IA
         </button>
@@ -407,15 +361,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
             setShowContextDroppingPanel((v) => !v)
           }}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(showContextDroppingPanel, !hasActiveDialogue)}
-          onMouseEnter={(e) => {
-            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = showContextDroppingPanel
-              ? theme.button.default.background
-              : 'transparent'
-          }}
+          className="dg-menu-item"
+          style={DROPDOWN_ITEM_SIZE}
         >
           Contexte tronqué
         </button>
@@ -427,15 +374,8 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
             handleToggleSchemaValidation()
           }}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(showSchemaValidationPanel, !hasActiveDialogue)}
-          onMouseEnter={(e) => {
-            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = showSchemaValidationPanel
-              ? theme.button.default.background
-              : 'transparent'
-          }}
+          className="dg-menu-item"
+          style={DROPDOWN_ITEM_SIZE}
         >
           Validation schéma
         </button>
@@ -448,14 +388,9 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
             onOpenPlayView()
           }}
           disabled={!hasActiveDialogue}
-          style={dropdownItemStyle(false, !hasActiveDialogue)}
+          className="dg-menu-item"
+          style={DROPDOWN_ITEM_SIZE}
           title="Preview scénario — ouvre la vue Jouer de la scène (P)"
-          onMouseEnter={(e) => {
-            if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
-          }}
         >
           Preview scénario
         </button>
@@ -466,16 +401,9 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
             data-testid="btn-cost-breakdown"
             onClick={() => toggleToolPanel(setShowCostBreakdown)}
             disabled={!hasActiveDialogue}
-            style={dropdownItemStyle(showCostBreakdown, !hasActiveDialogue)}
+            className="dg-menu-item"
+            style={DROPDOWN_ITEM_SIZE}
             title="Afficher le breakdown des coûts LLM pour ce dialogue"
-            onMouseEnter={(e) => {
-              if (hasActiveDialogue) e.currentTarget.style.backgroundColor = theme.state.hover.background
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = showCostBreakdown
-                ? theme.button.default.background
-                : 'transparent'
-            }}
           >
             Coûts
           </button>
@@ -483,21 +411,16 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
       </>
     )
   }, [
-    showCostBreakdown,
     handleToggleSchemaValidation,
     hasActiveDialogue,
     isGuest,
     onOpenPlayView,
     toggleToolPanel,
-    showQualityLlmPanel,
     setShowAiSlopPanel,
     setShowContextDroppingPanel,
     setShowCostBreakdown,
     setShowQualityLlmPanel,
     setShowValidationToolsDropdown,
-    showContextDroppingPanel,
-    showSchemaValidationPanel,
-    showAiSlopPanel,
   ])
 
   return { renderActionsMenuItems, renderQualityMenuItems }

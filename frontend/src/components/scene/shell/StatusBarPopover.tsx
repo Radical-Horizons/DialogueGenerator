@@ -164,6 +164,7 @@ export function StatusBarPopover({
           role="dialog"
           aria-label={label}
           tabIndex={-1}
+          className="dg-focus-panel"
           style={{
             ...(compact
               ? { position: 'fixed' as const, bottom: SCENE_TOUCH_TARGET_PX + 9, left: 9, right: 9, maxWidth: width }
@@ -186,7 +187,6 @@ export function StatusBarPopover({
             whiteSpace: 'normal',
             textAlign: 'left',
             color: redesignText.body,
-            outline: 'none',
             zIndex: 1000,
           }}
         >

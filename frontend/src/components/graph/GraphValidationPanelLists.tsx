@@ -136,26 +136,18 @@ export function ValidationErrorsByType({
                   useGraphViewStore.getState().focusNode(err.node_id)
                 }
               }}
+              className={err.node_id ? 'dg-tinted-row' : undefined}
               style={{
                 fontSize: '0.75rem',
                 color: theme.state.error.color,
                 marginBottom: '0.2rem',
                 padding: '0.3rem 0.5rem',
                 borderRadius: '4px',
-                cursor: err.node_id ? 'pointer' : 'default',
-                backgroundColor: err.node_id ? redesignHairline.tint : 'transparent',
-                transition: 'background-color var(--dg-motion-base, 160ms)',
                 marginLeft: '1.5rem',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.5rem',
                 flexWrap: 'wrap',
-              }}
-              onMouseEnter={(e) => {
-                if (err.node_id) e.currentTarget.style.backgroundColor = redesignHairline.tintHover
-              }}
-              onMouseLeave={(e) => {
-                if (err.node_id) e.currentTarget.style.backgroundColor = redesignHairline.tint
               }}
             >
               {LORE_BADGE_TYPES.has(type) ? (
@@ -305,25 +297,14 @@ export function ValidationWarningsByType({
               <div
                 key={`${type}-${widx}-${warn.node_id ?? ''}`}
                 onClick={handleClick}
+                className={isCycle || warn.node_id ? 'dg-tinted-row' : undefined}
                 style={{
                   fontSize: '0.75rem',
                   color: theme.state.warning.color,
                   marginBottom: '0.2rem',
                   padding: '0.3rem 0.5rem',
                   borderRadius: '4px',
-                  cursor: isCycle || warn.node_id ? 'pointer' : 'default',
-                  backgroundColor:
-                    isCycle || warn.node_id ? redesignHairline.tint : 'transparent',
-                  transition: 'background-color var(--dg-motion-base, 160ms)',
                   marginLeft: '1.5rem',
-                }}
-                onMouseEnter={(e) => {
-                  if (isCycle || warn.node_id)
-                    e.currentTarget.style.backgroundColor = redesignHairline.tintHover
-                }}
-                onMouseLeave={(e) => {
-                  if (isCycle || warn.node_id)
-                    e.currentTarget.style.backgroundColor = redesignHairline.tint
                 }}
                 title={isCycle ? 'Cliquer pour zoomer sur les nœuds du cycle' : undefined}
               >
