@@ -24,7 +24,7 @@ const GRAPH_REQUEST_FILES = [
 const REQUEST_SENDERS = ['store/slices/generationSlice.ts', 'store/writeSlot/jobs.ts']
 
 /** Lots qui délèguent leur requête à `utils/sceneLotRequest.ts`. */
-const LOT_REQUEST_USERS = ['hooks/useBatchGenerateFromNodes.ts', 'store/sceneLotStore.ts']
+const LOT_REQUEST_USERS = ['hooks/useBatchGenerateFromNodes.ts', 'store/sceneLot/request.ts']
 
 /** Une requête du graphe : contenu du parent, job de lot ou appel direct de l'API du graphe. */
 const GRAPH_REQUEST = /\bparent_node_content:|\bstartBatchGenerateFromNodesJob\(|\bgraphAPI\.generateNode\(/
