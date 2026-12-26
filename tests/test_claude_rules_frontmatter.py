@@ -206,3 +206,29 @@ def test_toutes_les_regles_toujours_actives_existent() -> None:
     assert not manquantes, (
         f"règles listées comme toujours actives mais absentes : {manquantes}"
     )
+
+
+#: Au-delà, un fait technique a sans doute été ajouté à `CLAUDE.md` au lieu de la règle
+#: de son thème. La section avait atteint 80 Ko, payés à chaque session.
+CLAUDE_MD_MAX_BYTES = 28_000
+
+
+@pytest.mark.p0
+def test_claude_md_reste_court() -> None:
+    """`CLAUDE.md` est chargé à chaque session : il route, il ne recopie pas."""
+    size = len((PROJECT_ROOT / "CLAUDE.md").read_bytes())
+    assert size <= CLAUDE_MD_MAX_BYTES, (
+        f"CLAUDE.md pèse {size} octets (plafond {CLAUDE_MD_MAX_BYTES}) : déplacer le détail "
+        "dans une règle à `paths`, voir `.claude/rules/claude_harness_authoring.md`."
+    )
+
+
+@pytest.mark.p0
+def test_regles_citees_par_claude_md_existent() -> None:
+    """Un renvoi vers une règle renommée laisserait le lecteur sans rien."""
+    text = (PROJECT_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    cited = set(re.findall(r"\.claude/rules/([\w-]+\.md)", text))
+    present = {p.name for p in _rule_files()}
+    assert cited <= present, f"règles citées mais absentes : {sorted(cited - present)}"
+    conditional = present - ALWAYS_ACTIVE
+    assert conditional <= cited, f"règles sans ligne de routage : {sorted(conditional - cited)}"

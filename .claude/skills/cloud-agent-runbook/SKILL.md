@@ -100,4 +100,4 @@ When you discover a **new command**, **env variable**, **port**, **test trick**,
 
 1. Add it **under the matching codebase area** above (or extend the env table if it is global).
 2. Keep entries **command-oriented** (copy-pasteable lines).
-3. If the knowledge belongs to the whole team long-term, also mirror it in **`CLAUDE.md`** or **`.claude/rules/workflow.md`** when appropriate; this skill should stay a **short** Cloud-oriented digest, not a duplicate of every doc.
+3. If the knowledge belongs to the whole team long-term, also mirror it in the matching rule under **`.claude/rules/`** (never a technical fact in `CLAUDE.md`) when appropriate; this skill should stay a **short** Cloud-oriented digest, not a duplicate of every doc.
