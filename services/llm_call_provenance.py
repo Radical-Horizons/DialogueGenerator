@@ -27,8 +27,8 @@ class BilledCall(NamedTuple):
     """Ce qu'un appel a coûté, réussi ou non."""
 
     cost_usd: float
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
+    prompt_tokens: int
+    completion_tokens: int
 
 
 _call_sink: ContextVar[Optional[List[str]]] = ContextVar("llm_call_sink", default=None)

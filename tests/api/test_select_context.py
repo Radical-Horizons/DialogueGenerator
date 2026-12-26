@@ -179,7 +179,7 @@ def _spending(steps: Sequence[Step], cost_usd: float) -> ClosingClient:
         try:
             return await turn(**options)
         finally:
-            report_llm_cost(BilledCall(cost_usd))
+            report_llm_cost(BilledCall(cost_usd, prompt_tokens=9_000, completion_tokens=200))
 
     model.run_tool_turn = billed  # type: ignore[method-assign]
     return model
