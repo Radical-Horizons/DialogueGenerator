@@ -75,6 +75,7 @@ from api.services.in_memory_batch_job_manager import ACTIVE_STATUSES
 from api.utils.graph_estimation import estimate_tokens_per_node, resolve_model_and_provider
 from services.job_ownership import job_owner_key
 from core.context.context_builder import ContextBuilder
+from core.llm.llm_client import ILLMClient
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
@@ -82,7 +83,7 @@ from services.generation_stream import describe_generation_error
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory, MemoizedPromptContextFactory
-from services.llm_cost_estimation import as_float, usd_to_eur
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
@@ -376,7 +377,7 @@ def _job_response(job: Mapping[str, Any], busy: bool = False) -> SceneLotJobResp
         results=results,
         prompt_tokens=int(job.get("prompt_tokens") or 0),
         completion_tokens=int(job.get("completion_tokens") or 0),
-        estimated_cost_eur=as_float(job.get("estimated_cost_eur")),
+        estimated_cost_eur=float(job.get("estimated_cost_eur") or 0.0),
         spent_cost_eur=usd_to_eur(sum(result.cost_usd for result in results.values())),
     )
 
@@ -461,7 +462,7 @@ async def _run_scene_lot(
             if job_manager.is_cancelled(job_id):
                 break
             job_manager.set_progress(job_id, current, slot.key)
-            clients: List[Any] = []
+            clients: List[ILLMClient] = []
             provenance: Dict[str, str] = {}
             result: Dict[str, Any] = {"key": slot.key}
             try:
@@ -484,7 +485,7 @@ async def _run_scene_lot(
                     status="ok",
                     response=response.model_dump(mode="json", by_alias=True),
                     call_id=provenance.get(str(node_id)) if node_id else None,
-                    cost_usd=as_float(clients[0].last_call_cost) if clients else 0.0,
+                    cost_usd=clients[0].last_call_cost if clients else 0.0,
                 )
             except asyncio.CancelledError:
                 raise
@@ -494,7 +495,7 @@ async def _run_scene_lot(
                 result.update(
                     status="error",
                     error=message or type(exc).__name__,
-                    cost_usd=as_float(clients[0].last_call_cost) if clients else 0.0,
+                    cost_usd=clients[0].last_call_cost if clients else 0.0,
                 )
             result["finished_at"] = _now()
             job_manager.record_item(job_id, slot.key, result)

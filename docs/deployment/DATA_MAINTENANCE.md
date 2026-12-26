@@ -59,7 +59,7 @@ Les lignes écrites à la main (`PLAYER_KILLED_BOSS`, `CADRAN_EMPORTE`…) sont 
 ## Les scènes
 
 Le dossier `Assets/Dialogue/` est posé par `DEFAULT_UNITY_DIALOGUES_PATH`
-(`services/configuration_service.py`). **Rien ne copie les scènes vers le projet Unity** : les télécharger depuis la bibliothèque, ou copier les fichiers.
+(`services/configuration_service.py`). **Rien ne copie les scènes vers le projet Unity** : les télécharger depuis la bibliothèque. Un fichier copié à la main garde les champs d'éditeur, que la copie téléchargée n'a pas.
 
 ### Fiches de scène
 

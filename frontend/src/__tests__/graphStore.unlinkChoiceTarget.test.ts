@@ -9,8 +9,7 @@ import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { computeSceneDiagnostics } from '../utils/sceneDiagnostics'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 function load() {
   const document = {

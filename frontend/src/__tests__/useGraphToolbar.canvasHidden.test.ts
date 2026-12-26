@@ -9,7 +9,6 @@ import { useGraphStore } from '../store/graphStore'
 import { toastManager } from '../store/toastStore'
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

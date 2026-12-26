@@ -71,24 +71,22 @@ PROMPT_ROUTES: Dict[str, Dict[str, Any]] = {
     f"{GRAPH}/scene-review": REVIEW,
     f"{GRAPH}/scene-lots/preview": LOT,
     f"{GRAPH}/expand-tree": TREE,
-    f"{DIALOGUES}/generate/unity-dialogue": OPENING,
+    f"{GRAPH}/opening/jobs": OPENING,
     f"{DIALOGUES}/preview-prompt": OPENING,
     f"{DIALOGUES}/estimate-tokens": OPENING,
 }
-"""Routes qui construisent un prompt sur-le-champ."""
+"""Routes qui construisent un prompt sur-le-champ (l'ouverture : pour son budget, puis pour l'envoi)."""
 
 JOB_ROUTES = {
     f"{GRAPH}/generate-node/jobs": "même exécution que generate-node, en tâche",
     f"{GRAPH}/scene-lots": "même exécution que generate-node par emplacement, en tâche",
     f"{GRAPH}/batch-generate-from-nodes/jobs": "même exécution que generate-node par parent, en tâche",
-    f"{DIALOGUES}/generate/jobs": "même orchestrateur que generate/unity-dialogue, en tâche",
 }
 """Routes à tâche : le corps est gardé tel quel, le prompt vient des mêmes constructions."""
 
 OTHER_ROUTES = {
     f"{GRAPH}/validate-lore-explicit": "structure lue sans prompt : tests/services/test_scene_search_context.py",
     f"{GRAPH}/detect-context-dropping": "noms lus sans contexte : tests/services/test_scene_search_context.py",
-    "/api/v1/context/estimate-tokens": "compteur du panneau de contexte historique, hors scène",
     "/api/v1/context/optimize": "OPTIMISER, inactif sous une recherche ; fiches gardées comptées : tests/services/test_context_token_budget.py",
     "/api/v1/context/suggestions": "le front exclut les fiches choisies par leur nom",
     "/api/v1/context/gdd-content-fingerprint": "« GDD modifié » d'une réplique déjà écrite : les fiches de la recherche n'y comptent pas encore (deferred-work.md)",
@@ -189,7 +187,7 @@ def test_route_sends_the_fiches_of_the_search(
     """Mêmes fiches, mêmes sections, sans figurant ni nouvelle recherche, dans chaque prompt."""
     response = client.post(path, json=PROMPT_ROUTES[path])
 
-    assert response.status_code == 200, response.text[:600]
+    assert response.is_success, response.text[:600]
     assert prompts, "la route n'a construit aucun prompt"
     for prompt_input, built in prompts:
         assert _fiches(prompt_input) == EXPECTED
@@ -220,7 +218,7 @@ def test_route_sends_the_fiches_kept_after_the_search_is_erased(
     client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]], path: str
 ) -> None:
     """Fiche et règle gardées sans recherche : ajoutées au contexte ordinaire."""
-    assert client.post(path, json=_with_search(PROMPT_ROUTES[path], KEPT_ALONE)).status_code == 200
+    assert client.post(path, json=_with_search(PROMPT_ROUTES[path], KEPT_ALONE)).is_success
 
     assert prompts, "la route n'a construit aucun prompt"
     for prompt_input, built in prompts:
@@ -240,7 +238,7 @@ def test_route_sends_whole_fiches_and_leaves_out_the_dropped_one(
     search = scene_search()
     del search["selected_elements"]["species"]
     search["full_ids"] = [AMBRE, GUILDE.replace("-", ""), COTE]
-    assert client.post(path, json=_with_search(PROMPT_ROUTES[path], search)).status_code == 200
+    assert client.post(path, json=_with_search(PROMPT_ROUTES[path], search)).is_success
 
     assert prompts, "la route n'a construit aucun prompt"
     for prompt_input, built in prompts:

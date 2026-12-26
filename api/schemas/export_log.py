@@ -19,7 +19,8 @@ class ExportLogEntryResponse(BaseModel):
     file_size_bytes: Optional[int] = None
     errors: List[str] = Field(default_factory=list)
     warnings_gdd: List[Dict[str, Any]] = Field(default_factory=list)
-    #: ``unity_export`` ne s'écrit plus mais figure dans les journaux déjà sur disque.
+    #: Seul ``batch`` s'écrit encore ; les autres, comme la validation ``skipped``, figurent
+    #: dans les journaux déjà sur disque.
     source: Literal["graph", "library", "batch", "unity_export"]
 
 

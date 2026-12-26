@@ -19,7 +19,7 @@ qui partagent le même modèle de possession et de visibilité.
 | | Template | Profil d'auteur |
 |---|---|---|
 | Sur disque | `data/templates/custom/{uuid}.json` | `data/author_profiles/{uuid}.json` |
-| Schéma | `api/schemas/template.py` | `api/schemas/author_profile.py` |
+| Schéma | `models/template.py`, `api/schemas/template.py` | `models/author_profile.py`, `api/schemas/author_profile.py` |
 | Service | `services/template_service.py` | `services/author_profile_service.py` |
 
 Les deux répertoires `data/` sont **gitignorés** (avec un `.gitkeep`) : ce sont des données
@@ -200,9 +200,7 @@ laisse l'utilisateur exactement où il était.
 ## Dette connue
 
 L'écart avec l'epic est comblé : liste unique, deux statuts, tout éditable. Ce qui reste
-est suivi dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md` — écriture non
-atomique des profils d'auteur, cache de flags GDD jamais invalidé, schémas orphelins du
-marketplace, erreurs non typées dans les deux routeurs.
+est suivi dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
 
 ---
 

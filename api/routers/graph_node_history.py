@@ -27,7 +27,7 @@ from api.schemas.graph import (
 from services.configuration_service import ConfigurationService
 from services.dialogue_path_context import build_enriched_generation_prompt
 from services.llm_usage_service import LLMUsageService
-from services.unity_persisted_document_io import resolve_unity_dir
+from services.unity_persisted_document_io import read_document_blob, resolve_unity_dir
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ def _validate_dialogue_exists(
     path = unity_dir / fname
     if not path.exists():
         raise NotFoundException(
-            resource_type="Dialogue Unity",
+            resource_type="Scène",
             resource_id=fname,
             request_id=request_id,
         )
@@ -74,15 +74,7 @@ def _load_unity_nodes_from_dialogue(
     unity_path = config_service.get_unity_dialogues_path()
     if not unity_path:
         raise ValueError("Chemin Unity non configuré")
-    fname = dialogue_id if dialogue_id.endswith(".json") else dialogue_id + ".json"
-    path = Path(unity_path) / fname
-    if not path.exists():
-        raise FileNotFoundError(f"Dialogue {dialogue_id} introuvable")
-    raw = path.read_text(encoding="utf-8")
-    doc = json.loads(raw)
-    if isinstance(doc, list):
-        return doc
-    return doc.get("nodes", [])
+    return read_document_blob(Path(unity_path), dialogue_id.removesuffix(".json")).get("nodes", [])
 
 
 def _reconstruct_prompt_for_node(
@@ -96,7 +88,7 @@ def _reconstruct_prompt_for_node(
     node = next((n for n in nodes if n.get("id") == node_id), None)
     if not node:
         raise NotFoundException(
-            resource_type="Node",
+            resource_type="Réplique",
             resource_id=node_id,
             request_id=request_id,
         )
@@ -190,7 +182,7 @@ def get_node_prompt(
         raise
     except FileNotFoundError as e:
         raise NotFoundException(
-            resource_type="Dialogue Unity",
+            resource_type="Scène",
             resource_id=dialogue_id,
             request_id=request_id,
         ) from e

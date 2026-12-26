@@ -8,7 +8,7 @@ from services.gdd_passages import keep_record_passages
 from services.gdd_sections_split import VIRTUAL_SECTION_PREFIX, extract_gdd_field_value
 
 if TYPE_CHECKING:
-    from api.schemas.context import SectionFilters
+    from models.context_selection import SectionFilters
     from core.context.context_builder import ContextBuilder
 
 logger = logging.getLogger(__name__)

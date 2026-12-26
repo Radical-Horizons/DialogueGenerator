@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
 """Contrôle local de l'export Unity sur les dialogues réels (Story 20.1, hors CI).
 
-Passe chaque dialogue de ``Assets/Dialogue/`` par le chemin ``python-lot`` du golden
-(``export_persisted_document``), avec le rendu et la comparaison de
-``tests/services/test_unity_export_golden.py``. Les autres chemins ne s'y prêtent pas :
-``python-graphe`` lit le corps figé par Vitest, et les chemins front tournent sous Vitest.
+Passe chaque dialogue de ``Assets/Dialogue/`` par deux chemins du golden :
+
+- ``export-fichier`` : la copie d'export du fichier, avec le rendu et la comparaison de
+  ``tests/services/test_unity_export_golden.py`` ;
+- ``front-canonique`` : le document que l'éditeur enregistre après l'avoir ouvert, par
+  ``frontend/src/__tests__/unityExport.golden.test.ts``, relancé sous Vitest sur ce dossier.
 
 Usage (racine du dépôt) :
     .venv/Scripts/python.exe scripts/golden-export-local.py --snapshot
     .venv/Scripts/python.exe scripts/golden-export-local.py --check
 
-``--snapshot`` écrit les sorties dans ``tmp/golden-local/python-lot/`` et la source dans
+``--snapshot`` écrit les sorties dans ``tmp/golden-local/<chemin>/`` et la source dans
 ``tmp/golden-local/source.txt`` (avant un
 changement) ; ``--check`` les recompare (après) et liste les écarts, code de sortie 1
 s'il y en a. ``--source`` change le dossier lu ; par défaut ``Assets/Dialogue/`` du
-dépôt principal (même depuis un worktree), sinon celui du dépôt courant.
+dépôt principal (même depuis un worktree), sinon celui du dépôt courant. Aucun dialogue n'est
+modifié.
 """
 from __future__ import annotations
 
 import argparse
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -32,12 +36,16 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tests.services.test_unity_export_golden import (  # noqa: E402
+    FRONT_SAVED,
+    STORED_FILE as PATH_NAME,
+    UPDATE_ENV,
     compare_with_golden,
     read_input,
     render,
 )
 
-PATH_NAME = "python-lot"
+FRONTEND = ROOT / "frontend"
+FRONT_TEST = "src/__tests__/unityExport.golden.test.ts"
 SNAPSHOT_DIR = ROOT / "tmp" / "golden-local"
 SOURCE_FILE = SNAPSHOT_DIR / "source.txt"
 EXTENSIONS = (".json", ".error.txt")
@@ -76,7 +84,7 @@ def _has_snapshot(snapshot_dir: Path, dialogue: str) -> bool:
 
 
 def run(source: Path, snapshot_dir: Path, update: bool) -> List[str]:
-    """Rend chaque dialogue par le chemin lot ; écrit ou compare selon ``update``.
+    """Rend la copie d'export de chaque dialogue ; écrit ou compare selon ``update``.
 
     Args:
         source: Dossier des dialogues ``*.json``.
@@ -118,6 +126,35 @@ def run(source: Path, snapshot_dir: Path, update: bool) -> List[str]:
     return problems
 
 
+def run_front(source: Path, snapshot_dir: Path, update: bool) -> List[str]:
+    """Rejoue le golden front sur les dialogues ; Vitest affiche lui-même le détail des écarts.
+
+    Args:
+        source: Dossier des dialogues ``*.json``.
+        snapshot_dir: Racine des sorties de référence locales.
+        update: ``True`` pour écrire l'instantané, ``False`` pour comparer.
+
+    Returns:
+        Un message si Vitest échoue, sinon une liste vide.
+
+    Raises:
+        FileNotFoundError: ``node`` introuvable.
+    """
+    env = {
+        **os.environ,
+        "GOLDEN_INPUTS_DIR": str(source.resolve()),
+        "GOLDEN_EXPECTED_DIR": str(snapshot_dir),
+        UPDATE_ENV: "1" if update else "0",
+    }
+    vitest = FRONTEND / "node_modules" / "vitest" / "vitest.mjs"
+    result = subprocess.run(
+        ["node", str(vitest), "run", FRONT_TEST, "--reporter=dot"], cwd=FRONTEND, env=env
+    )
+    if result.returncode == 0:
+        return []
+    return [f"golden {FRONT_SAVED} : écarts ou échecs, détail dans la sortie Vitest ci-dessus"]
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Point d'entrée CLI.
 
@@ -125,7 +162,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         argv: Arguments (``sys.argv[1:]`` par défaut).
 
     Returns:
-        0 si aucun écart, 1 si écarts, 2 si source introuvable, instantané absent ou pris
+        0 si aucun écart, 1 si écarts ou instantané front impossible, 2 si source introuvable, instantané absent ou pris
         depuis une autre source.
     """
     parser = argparse.ArgumentParser(description=(__doc__ or "").strip().split("\n")[0])
@@ -164,10 +201,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.snapshot and SNAPSHOT_DIR.exists():
         shutil.rmtree(SNAPSHOT_DIR)
     problems = run(source, SNAPSHOT_DIR, update=args.snapshot)
+    front_problems = run_front(source, SNAPSHOT_DIR, update=args.snapshot)
     if args.snapshot:
+        if front_problems:
+            print(front_problems[0], file=sys.stderr)
+            return 1
         SOURCE_FILE.write_text(resolved + "\n", encoding="utf-8")
         print(f"Instantané écrit dans {SNAPSHOT_DIR}")
         return 0
+    problems += front_problems
     for message in problems:
         print(message)
     print(f"{len(problems)} écart(s)")

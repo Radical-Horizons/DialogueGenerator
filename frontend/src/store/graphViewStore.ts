@@ -32,18 +32,12 @@ export interface PreviewGameSystemsState {
   attributes: Record<string, number>
   skills: Record<string, number>
   effortPool: number
-  reputationValues: Record<string, number>
-  factionTitles: Record<string, string>
-  simulationLimits: string[]
 }
 
 const DEFAULT_GAME_SYSTEMS_PREVIEW_STATE: PreviewGameSystemsState = {
   attributes: {},
   skills: {},
   effortPool: DEFAULT_EFFORT_POOL,
-  reputationValues: {},
-  factionTitles: {},
-  simulationLimits: [],
 }
 
 export interface DocumentSavedSignal {
@@ -189,7 +183,7 @@ export interface GraphViewState {
 
   /** Catalogue pour clamp effets (aligné EffectEditor). */
   previewCatalogById: PreviewCatalogMap | undefined
-  /** Story 9.6 — état simulé stats FR94 pour rendu preview local. */
+  /** Scores de test et effort simulés, réglés dans la vue Jouer. */
   previewGameSystemsState: PreviewGameSystemsState
 
   // --- Actions : instance ---

@@ -1,8 +1,7 @@
 /**
- * Palette CTRL+K de la scène et de l'écran Fiches (story 20.25, lot C ; board `Palette`) :
+ * Palette CTRL+K de toute l'app (story 20.25, lot C ; board `Palette`) :
  * SCÈNES, RÉPLIQUES DE CETTE SCÈNE, FICHES DU GDD, COMMANDES, et DEMANDER en tête dès qu'une
  * question est tapée (story 20.22) : ↵ ouvre le tiroir « Demander », sans aucun appel au modèle.
- * L'ancienne palette (`shared/CommandPalette`) reste celle des pages Usage et Admin.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -26,7 +25,9 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { useMediaQuery } from '../../../hooks/useMediaQuery'
+import { useVisualViewportBottomInsetPx } from '../../../hooks/useVisualViewportBottomInsetPx'
 import { fichesHref } from '../../fiches/gddFichesModel'
 import { ASK_LABELS } from '../discussion/askLabels'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
@@ -82,8 +83,8 @@ export function ScenePalette({
   askScreen = null,
 }: ScenePaletteProps) {
   const isOpen = useCommandPaletteStore((s) => s.isOpen)
-  // L'état ouvert est partagé avec l'ancienne palette : un démontage sans fermeture
-  // (retour arrière vers une page MainLayout) la ferait surgir là-bas.
+  // L'état ouvert est commun à tous les écrans : un démontage sans fermeture (retour arrière)
+  // la ferait surgir sur le suivant.
   useEffect(
     () => () => {
       if (useCommandPaletteStore.getState().isOpen) useCommandPaletteStore.getState().close()
@@ -177,6 +178,8 @@ function ScenePaletteDialog({
     if (row) setSelectedKey(row.key)
   }
   const wide = useMediaQuery(SCENE_MEDIUM_QUERY)
+  // Clavier logiciel : les résultats s'arrêtent au-dessus de lui (story 17.4).
+  const keyboardInsetPx = useVisualViewportBottomInsetPx(!wide)
   const optionId = (index: number) => `${baseId}-option-${index}`
 
   useEffect(() => {
@@ -236,7 +239,7 @@ function ScenePaletteDialog({
   let rowIndex = 0
 
   return (
-    <div data-testid="scene-palette" style={{ position: 'fixed', inset: 0, zIndex: 10100 }}>
+    <div data-testid="scene-palette" style={{ position: 'fixed', inset: 0, zIndex: layer.palette }}>
       <div aria-hidden="true" onClick={close} style={{ position: 'absolute', inset: 0, background: redesignPalette.scrim }} />
       <div
         role="dialog"
@@ -249,7 +252,7 @@ function ScenePaletteDialog({
           left: '50%',
           transform: 'translateX(-50%)',
           width: 'min(680px, calc(100vw - 32px))',
-          maxHeight: 'calc(100vh - 72px)',
+          maxHeight: `calc(100vh - ${72 + keyboardInsetPx}px)`,
           boxSizing: 'border-box',
           display: 'flex',
           flexDirection: 'column',
@@ -292,12 +295,12 @@ function ScenePaletteDialog({
               setSelectedKey(null)
             }}
             placeholder={SCENE_PALETTE_PLACEHOLDER}
+            className="dg-bare-field"
             style={{
               flex: 1,
               minWidth: 0,
               height: '100%',
               border: 'none',
-              outline: 'none',
               background: 'transparent',
               color: redesignText.strong,
               fontFamily: 'inherit',

@@ -7,9 +7,10 @@ paths:
 - Imports : Préférer `from core.context.context_builder import ContextBuilder` aux anciens imports racine (modules supprimés)
 - Configuration : Utiliser `services.configuration_service.ConfigurationService` uniquement
 - Injection de dépendances : Via `api/container.py` (ServiceContainer), pas de singletons globaux
-- Conserver l’architecture existante (répertoires `core/`, `domain/`, `services/`, `ui/`, `models/`) et réutiliser les services plutôt que dupliquer la logique.
+- Conserver l’architecture existante (répertoires `core/`, `services/`, `models/`, `utils/`, qui n'importent jamais `api/` : `tests/test_layering.py`) et réutiliser les services plutôt que dupliquer la logique.
 - Windows-first: utiliser `pathlib.Path`, encodage `utf-8`, éviter les hypothèses POSIX (chemins, commandes, signaux).
 - Pour tout code Python modifié/ajouté: annotations de types complètes + docstrings PEP257 (fonctions, méthodes, classes). Ne pas supprimer les commentaires existants.
+- Types : `npm run typecheck:python` (mypy) reste à zéro. Une erreur se corrige par le type juste, pas par `# type: ignore` ni `Any` ; l'une d'elles cachait des avertissements de schéma affichés en dictionnaire brut à l'auteur (2026-12-26). Un attribut que `ILLMClient` déclare se lit directement : pas de `getattr` ni de conversion pour ménager un mock.
 - Erreurs: messages utiles + logging contextualisé; pas de `except Exception` silencieux. Le système de logs archive automatiquement dans `data/logs/` (voir `.claude/rules/logging.md`).
 - Config/secrets: aucun secret en dur; passer par variables d'environnement et config existante (ex: `OPENAI_API_KEY`, `config/*.json`).
 - Chemins GDD: utiliser `data/GDD_categories/` (lien symbolique). Voir `.claude/rules/gdd_paths.md`.

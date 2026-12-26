@@ -403,6 +403,7 @@ export function ScriptBlock({
       }}
       {...{ [FIELD_CHAIN_ATTR]: '' }}
       tabIndex={options ? -1 : undefined}
+      className="dg-focus-panel"
       data-options={options ? (options.folded ? 'folded' : 'shown') : undefined}
       onKeyDown={onOptionKeys}
       onKeyDownCapture={(event) =>
@@ -414,7 +415,6 @@ export function ScriptBlock({
       data-focus-dimmed={dimmed ? '' : undefined}
       style={{
         scrollMarginTop: 34,
-        outline: 'none',
         position: 'relative',
         opacity: dimmed ? redesignDim.focusBlock : 1,
         transition: 'opacity var(--dg-motion-base, 160ms) ease-out',

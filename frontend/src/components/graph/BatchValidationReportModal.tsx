@@ -6,6 +6,7 @@ import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import type { ValidationErrorDetail } from '../../types/graph'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface BatchValidationReportModalProps {
   isOpen: boolean
@@ -46,7 +47,7 @@ export function BatchValidationReportModal({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 1500,
+        zIndex: layer.batchDialog,
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >

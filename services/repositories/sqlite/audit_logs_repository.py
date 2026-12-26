@@ -31,7 +31,7 @@ class AuditLogListResult:
 
 
 class AuditLogsRepository:
-    """Insert et lecture filtrée de ``audit_logs`` (pas d'update/delete)."""
+    """Insert et lecture filtrée de ``audit_logs`` ; la base refuse UPDATE et DELETE."""
 
     def __init__(self, database: DatabaseConnection) -> None:
         """Initialise le repository avec une connexion injectée."""
@@ -147,23 +147,21 @@ class AuditLogsRepository:
         if where_clauses:
             where_sql = "WHERE " + " AND ".join(where_clauses)
 
-        total_raw = self._database.execute_scalar(
-            f"SELECT COUNT(*) FROM audit_logs {where_sql}",
-            tuple(params),
-        )
-        total = int(total_raw or 0)
-
-        rows = self._database.execute_fetchall(
-            f"""
-            SELECT id, created_at, actor_user_id, actor_username,
-                   action, target_type, target_id, metadata
-            FROM audit_logs
-            {where_sql}
-            ORDER BY created_at DESC, id DESC
-            LIMIT ? OFFSET ?
-            """,
-            tuple([*params, limit, offset]),
-        )
+        with self._database.transaction() as connection:
+            (total,) = connection.execute(
+                f"SELECT COUNT(*) FROM audit_logs {where_sql}", params
+            ).fetchone()
+            rows = connection.execute(
+                f"""
+                SELECT id, created_at, actor_user_id, actor_username,
+                       action, target_type, target_id, metadata
+                FROM audit_logs
+                {where_sql}
+                ORDER BY created_at DESC, id DESC
+                LIMIT ? OFFSET ?
+                """,
+                [*params, limit, offset],
+            ).fetchall()
         items = [
             entry
             for row in rows

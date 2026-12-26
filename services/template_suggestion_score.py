@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import re
 from typing import Sequence
 
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 
 REASON_KW = "Correspond aux mots-clés du brief"
 REASON_GDD = "Même personnages ou lieux que votre contexte"

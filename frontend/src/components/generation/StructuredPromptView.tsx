@@ -92,12 +92,11 @@ function AccordionSection({
       <button
         type="button"
         onClick={() => onToggleKey(sectionKey)}
+        className="dg-section-toggle"
         style={{
           width: '100%',
           padding: '10px 0',
-          backgroundColor: 'transparent',
           border: 'none',
-          color: redesignText.row,
           textAlign: 'left',
           cursor: 'pointer',
           display: 'flex',
@@ -105,13 +104,6 @@ function AccordionSection({
           alignItems: 'baseline',
           gap: '10px',
           fontSize: '12.5px',
-          transition: 'color var(--dg-motion-fast, 100ms)',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.color = theme.text.primary
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.color = redesignText.row
         }}
       >
         <span

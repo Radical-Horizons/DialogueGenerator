@@ -96,6 +96,9 @@ jobs:
       - name: Ruff (noms inconnus, imports et variables morts)
         run: python -m ruff check .
 
+      - name: mypy (types)
+        run: python -m mypy
+
       - name: Vulnérabilités connues des paquets livrés (informatif)
         continue-on-error: true
         run: |

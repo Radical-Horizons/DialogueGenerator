@@ -4,10 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from api.schemas.dialogue import ContextSelection
 from constants import PlayableCharacters
+from models.context_selection import ContextSelection
 from services.gdd_relation_resolver import resolve_scene_location_labels
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 
 PLAYABLE_CHARACTERS: Tuple[str, ...] = PlayableCharacters.NAMES
 NPC_FORBIDDEN_NAMES: Tuple[str, ...] = (PlayableCharacters.ETHEEREE,)

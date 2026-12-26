@@ -28,6 +28,10 @@ pas d'autre exemplaire.
 - Une seule connexion par processus, sous verrou (`RLock`, WAL, clés étrangères actives). Une
   écriture en plusieurs requêtes passe par `database.transaction()` ; « lire puis écrire selon
   ce qu'on a lu », par `transaction(immediate=True)`.
+- Une liste d'identifiants passe en **un** paramètre, par `IN_ID_LIST` et `id_list`
+  (`id_list.py`) : un `?` par élément échoue au-delà de 32 766.
+- `audit_logs` refuse `UPDATE` et `DELETE` (déclencheurs, migration 016), et n'a pas de purge. L'inscription
+  d'une scène enregistrée passe par `log_dialogue_saved` (une ligne par auteur et par dix minutes).
 - Une base qui ne s'ouvre pas ne bloque pas le démarrage : `/health` le dit, et les routes qui
   en dépendent répondent en erreur.
 

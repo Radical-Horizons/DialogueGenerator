@@ -6,11 +6,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Callable, List, Mapping, Optional, Sequence
 
-from api.schemas.template import (
-    PrebuiltTemplate,
-    Template,
-    TemplateSuggestionItem,
-)
+from models.template import PrebuiltTemplate, Template, TemplateSuggestionItem
 from services.job_ownership import template_owner_key
 from services.scene_instruction_loader import extract_rencontre_initiale
 from services.template_service import TemplateService

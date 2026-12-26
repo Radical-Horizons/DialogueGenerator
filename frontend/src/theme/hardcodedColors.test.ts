@@ -23,7 +23,7 @@ const EXCEPTIONS: Exception[] = [
     reason: 'masque (`mask-image`) : seule l’opacité compte, pas la teinte',
   },
   {
-    file: 'components/scene/play/PlayView.tsx',
+    file: 'components/scene/play/PlayStory.tsx',
     literal: '#000',
     reason: 'masque (`mask-image`) : seule l’opacité compte, pas la teinte',
   },

@@ -16,7 +16,7 @@ from typing import Any, Collection, Dict, Iterable, List, Mapping, Optional, Seq
 
 from services.element_repository import ElementCategory, ElementRepository
 from services.gdd_fiches_service import clean_notion_markup, normalize_id
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 from services.gdd_loader import GDDLoader
 from services.gdd_notion_sync_utils import normalize_notion_id
 from services.gdd_relation_resolver import (

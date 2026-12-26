@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set
 
 from services.gdd_image_service import IMAGE_COPY_WARNING_PREFIX
+from services.gdd_notion_atomic_io import write_json_atomic
+from services.gdd_notion_sync_dates import SYNC_DATES_FILE, dates_as_of, read_sync_dates
 from services.gdd_notion_sync_utils import (
     category_file_matches_included,
     category_stem_to_list_category_key,
@@ -59,11 +61,16 @@ class GddArchiveDecision:
 
 
 def _mirror_tree_relative_files(base: Path, *, skip_reserved_top: bool) -> Dict[str, Path]:
-    """Fichiers sous ``base`` avec clé chemin relatif POSIX (hors réserves si racine GDD)."""
+    """Fichiers sous ``base`` avec clé chemin relatif POSIX (hors réserves si racine GDD).
+
+    Sans les dates de synchro : elles changent à chaque run, un GDD inchangé serait archivé à nouveau.
+    """
     base = base.resolve()
     out: Dict[str, Path] = {}
     for child in base.iterdir():
         if skip_reserved_top and child.name in GDD_RESERVED_TOP_LEVEL:
+            continue
+        if child.name == SYNC_DATES_FILE:
             continue
         if child.is_file():
             out[child.name] = child
@@ -227,6 +234,18 @@ def _count_fiches_in_snapshot(snapshot_dir: Path) -> int:
     return total
 
 
+def _archive_created_at(archive_id: str) -> datetime:
+    """Date (UTC) portée par le nom d'une archive.
+
+    Raises:
+        ValueError: Nom qui n'est pas celui d'une archive.
+    """
+    match = _ARCHIVE_ID_RE.fullmatch(archive_id)
+    if match is None:
+        raise ValueError("Identifiant d'archive invalide")
+    return datetime.strptime(match.group(1), "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+
+
 def list_gdd_archives(
     gdd_root: Path,
     *,
@@ -257,16 +276,10 @@ def list_gdd_archives(
     for child in base.iterdir():
         if not child.is_dir():
             continue
-        m = _ARCHIVE_ID_RE.fullmatch(child.name)
-        if not m:
-            continue
         try:
-            parsed = datetime.strptime(m.group(1), "%Y%m%dT%H%M%SZ").replace(
-                tzinfo=timezone.utc
-            )
+            candidates.append((child.name, _archive_created_at(child.name)))
         except ValueError:
             continue
-        candidates.append((child.name, parsed))
     candidates.sort(key=lambda x: x[0], reverse=True)
     out: List[GddArchiveInfo] = []
     for name, dt in candidates:
@@ -342,6 +355,7 @@ def restore_gdd_from_archive(
 
     Copie le snapshot vers un run staging puis ``promote_staging_to_live`` pour chaque
     nom présent sur le live ou dans le snapshot (supprime les orphelins du live).
+    Une archive antérieure à ``.dates_synchro`` reprend les dates du live, ramenées à la sienne.
 
     Args:
         gdd_root: Racine ``GDD_categories``.
@@ -390,6 +404,12 @@ def restore_gdd_from_archive(
             else:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(child, dest)
+        if SYNC_DATES_FILE not in snap_names:
+            live_dates = read_sync_dates(gdd / SYNC_DATES_FILE)
+            write_json_atomic(
+                staging_run / SYNC_DATES_FILE,
+                dates_as_of(live_dates, _archive_created_at(snap.name)),
+            )
         promote_staging_to_live(gdd, staging_run, targets)
     except OSError:
         cleanup_staging_only(staging_run)

@@ -77,8 +77,8 @@ PNJ et le PJ à partir du graphe.
   (`docs/resources/dialogue-format.schema.json`) : la racine n'a pas d'`additionalProperties`, donc
   une clé de tête en plus y est permise, alors que tous les objets imbriqués l'interdisent. Le chargeur C# n'est pas
   dans ce dépôt ; plutôt que de parier sur lui, l'export retire `scene` comme il retire déjà les métadonnées éditeur
-  des nœuds, par ses trois chemins (front `graphToDocument`, invité `useUnityExport.ts`, Python `save-and-write` et
-  lot). Coût nul, export identique (fixtures 20.1).
+  des nœuds, dans son seul rendu (`services/unity_export_rendering.py`, depuis le 2026-12-26 ; trois chemins
+  auparavant). Coût nul, export identique (fixtures 20.1).
 - **Sur disque : `scene` vit dans un fichier compagnon, pas dans le document.** Vérifié le 2026-11-20 :
   `PUT /api/v1/documents/{id}` (`api/routers/documents.py`, `resolve_document_base`) écrit par
   `DocumentPersistenceService.write_document` dans `get_unity_dialogues_path()`, qui vaut toujours
@@ -144,7 +144,7 @@ vides) se dérivent du document en une passe.
 | Emplacement à écrire (suite) | `POST /api/v1/unity-dialogues/graph/generate-node` | oui |
 | Régénérer une réplique, variante | `POST /api/v1/unity-dialogues/graph/generate-node/jobs` (`variant`) | oui |
 | CTRL+K sur une sélection (réécrire un passage) | `POST /api/v1/unity-dialogues/graph/rewrite-span` (nouveau) | **non** — même `GraphPromptContextFactory`, sortie = un passage, pas un nœud |
-| Réplique d'ouverture d'une scène vide (premier emplacement, board `Fiche`) | `POST /api/v1/dialogues/generate/unity-dialogue` | oui, mais à compléter : `generate-node` exige un `parent_node_id` ; cet endpoint, celui de la page Générer, doit lire la fiche de scène et rattacher le nœud créé à son appel (`capture_llm_calls`, `annotate_generated_nodes`), ce qu'il ne fait pas aujourd'hui (story 20.11) |
+| Réplique d'ouverture d'une scène vide (premier emplacement, board `Fiche`) | `POST /api/v1/unity-dialogues/graph/opening/jobs` | oui : même job diffusé que `generate-node`, sans `parent_node_id` (story 20.11, chaîne unique depuis le 2026-12-26) |
 
 Toutes passent par l'estimation (`…/graph/estimate-cost`) avant l'appel et affichent le coût engagé pendant. La connexion
 parent → nouveau nœud reste faite par le front (`connectNodes` dans `generationSlice`), jamais déléguée à l'API.

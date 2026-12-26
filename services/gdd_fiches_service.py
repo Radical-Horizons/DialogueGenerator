@@ -7,7 +7,6 @@ scènes dont la fiche de scène cite la fiche en PNJ, PJ, lieu ou fiche liée. R
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
@@ -17,7 +16,8 @@ import unicodedata
 from typing import Any, Callable, Iterable, Mapping
 
 from services.document_persistence_service import scene_sheet_path
-from services.text_folding import fold_search_text
+from services.gdd_notion_sync_dates import SYNC_DATES_FILE, SyncDates, read_sync_dates, synced_at
+from utils.text_folding import fold_search_text
 from services.unity_dialogue_search_fields import count_replies, extract_explicit_title
 
 logger = logging.getLogger(__name__)
@@ -170,11 +170,16 @@ class _SceneRef:
 
 @dataclass
 class _Fiche:
-    """Fiche lue sur disque."""
+    """Fiche lue sur disque, sans ses sections : ``read_full`` relit le fichier entier."""
 
     category: FicheCategory
-    record: dict[str, Any]
+    record: Mapping[str, Any]
     path: Path
+
+    def read_full(self) -> Mapping[str, Any]:
+        """Fiche entière ; vide si le fichier a disparu ou n'est plus lisible."""
+        record = _read_json_or_none(self.path)
+        return record if isinstance(record, dict) else {}
 
     @property
     def id(self) -> str:
@@ -226,21 +231,137 @@ def _relation_tokens(value: Any) -> list[str]:
     return tokens
 
 
-def _iso_mtime(path: Path) -> str | None:
-    """Date d'écriture du fichier, ISO UTC."""
-    try:
-        return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
-    except OSError:
-        return None
-
-
 def _read_json(path: Path) -> Any:
-    """Lit un JSON ; ``None`` si illisible (journalisé)."""
+    """Lit un JSON ; ``None`` si son contenu est abîmé (journalisé).
+
+    Raises:
+        OSError: Fichier impossible à ouvrir ; l'échec peut n'être que passager.
+    """
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except ValueError:
         logger.warning("JSON illisible ignoré : %s", path, exc_info=True)
         return None
+
+
+class _OpenFailures:
+    """Ouvertures refusées depuis le démarrage.
+
+    Un index construit pendant que ce nombre a bougé est incomplet : il sert une fois, sans être
+    gardé, sinon une fiche tenue un instant par un autre processus y manquerait jusqu'à la
+    prochaine modification du GDD.
+    """
+
+    def __init__(self) -> None:
+        """Part de zéro."""
+        self.count = 0
+
+    def note(self, path: Path) -> None:
+        """Compte et journalise un fichier impossible à ouvrir."""
+        self.count += 1
+        logger.warning("Fichier impossible à ouvrir, ignoré : %s", path, exc_info=True)
+
+
+_OPEN_FAILURES = _OpenFailures()
+
+
+def _read_json_or_none(path: Path) -> Any:
+    """Comme ``_read_json``, ``None`` aussi pour un fichier impossible à ouvrir."""
+    try:
+        return _read_json(path)
+    except OSError:
+        _OPEN_FAILURES.note(path)
+        return None
+
+
+class _ParsedFiles:
+    """Ce que la liste retient de chaque fichier, relu quand sa date ou sa taille change.
+
+    Sans verrou : deux lectures simultanées d'un même fichier donnent la même valeur.
+    """
+
+    def __init__(self) -> None:
+        """Initialise un cache vide."""
+        self._entries: dict[Path, tuple[tuple[int, int], Any]] = {}
+
+    def get(self, path: Path, parse: Callable[[Path], Any]) -> Any:
+        """Valeur de ``parse(path)`` ; ``None`` si le fichier est absent ou impossible à ouvrir.
+
+        Une ouverture refusée n'est pas gardée : un fichier tenu un instant par un autre processus
+        resterait introuvable jusqu'à sa prochaine modification.
+        """
+        try:
+            stat = path.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            cached = self._entries.get(path)
+            if cached and cached[0] == stamp:
+                return cached[1]
+            value = parse(path)
+        except FileNotFoundError:
+            return None
+        except OSError:
+            _OPEN_FAILURES.note(path)
+            return None
+        self._entries[path] = (stamp, value)
+        return value
+
+
+_PARSED = _ParsedFiles()
+
+
+def _read_fiche_head(path: Path) -> dict[str, Any] | None:
+    """Nom, id et propriétés d'une fiche ; ``None`` si elle est illisible ou sans id Notion.
+
+    Les sections font l'essentiel du poids du GDD : elles ne restent pas en mémoire.
+    """
+    record = _read_json(path)
+    if not (isinstance(record, dict) and record.get("Nom") and record.get("notion_page_id")):
+        return None
+    return {key: record.get(key) for key in ("Nom", "notion_page_id", "values")}
+
+
+def _read_scene_head(path: Path) -> tuple[str, int]:
+    """Titre et nombre de répliques d'une scène."""
+    document = _read_json(path)
+    return _scene_title(document, path.stem), count_replies(_document_nodes(document))
+
+
+def _read_scene_refs(sheet_path: Path) -> list[_SceneRef]:
+    """Fiches citées par une fiche de scène, avec leur rôle ; vide si elle est illisible."""
+    sheet = _read_json(sheet_path)
+    return _scene_refs(sheet) if isinstance(sheet, dict) else []
+
+
+def _scene_refs(sheet: Mapping[str, Any]) -> list[_SceneRef]:
+    """Fiches citées par le contenu d'une fiche de scène, avec leur rôle."""
+    refs: list[_SceneRef] = []
+
+    def add(raw: Any, category: str, role: str) -> None:
+        if not isinstance(raw, dict):
+            return
+        name = raw.get("name")
+        entry_id = raw.get("entryId")
+        refs.append(
+            _SceneRef(
+                category=category,
+                entry_id=entry_id if isinstance(entry_id, str) and entry_id.strip() else None,
+                name=name if isinstance(name, str) else "",
+                role=role,
+            )
+        )
+
+    npcs = sheet.get("npcs")
+    for npc in npcs if isinstance(npcs, list) else []:
+        add(npc, "personnages", ROLE_NPC)
+    add(sheet.get("pc"), "personnages", ROLE_PC)
+    add(sheet.get("place"), "lieux", ROLE_PLACE)
+    linked = sheet.get("linkedEntries")
+    for entry in linked if isinstance(linked, list) else []:
+        if isinstance(entry, dict):
+            category = _CATEGORY_BY_CONTEXT_KEY.get(str(entry.get("category") or ""))
+            if category:
+                add(entry, category, ROLE_LINKED)
+    return refs
 
 
 def _scene_title(document: Any, document_id: str) -> str:
@@ -308,16 +429,15 @@ class _NameIndexCache:
         if not root.is_dir():
             return {}
         files = self._files(root)
-        fingerprint = tuple(
-            (str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files
-        )
+        fingerprint = _gdd_fingerprint(files)
         with self._lock:
             cached = self._entries.get(root)
             if cached and cached[0] == fingerprint:
                 return cached[1]
+        failures = _OPEN_FAILURES.count
         index: dict[str, str] = {}
         for path in files:
-            payload = _read_json(path)
+            payload = _read_json_or_none(path)
             records: Iterable[Any]
             if isinstance(payload, list):
                 records = payload
@@ -332,8 +452,9 @@ class _NameIndexCache:
                 name = str(record.get("Nom") or "").strip()
                 if page_id and name:
                     index.setdefault(page_id, name)
-        with self._lock:
-            self._entries[root] = (fingerprint, index)
+        if _OPEN_FAILURES.count == failures:
+            with self._lock:
+                self._entries[root] = (fingerprint, index)
         return index
 
 
@@ -415,9 +536,11 @@ class _SearchCorpusCache:
             cached = self._entries.get(root)
             if cached and cached[0] == fingerprint:
                 return cached[1]
+        failures = _OPEN_FAILURES.count
         corpus = build()
-        with self._lock:
-            self._entries[root] = (fingerprint, corpus)
+        if _OPEN_FAILURES.count == failures:
+            with self._lock:
+                self._entries[root] = (fingerprint, corpus)
         return corpus
 
 
@@ -469,41 +592,10 @@ class GddFichesService:
             return []
         fiches: list[_Fiche] = []
         for path in sorted(p for p in folder.glob("*.json") if p.is_file()):
-            record = _read_json(path)
-            if isinstance(record, dict) and record.get("Nom") and record.get("notion_page_id"):
-                fiches.append(_Fiche(category=category, record=record, path=path))
+            head = _PARSED.get(path, _read_fiche_head)
+            if head:
+                fiches.append(_Fiche(category=category, record=head, path=path))
         return fiches
-
-    def _scene_refs(self, sheet: Mapping[str, Any]) -> list[_SceneRef]:
-        """Fiches citées par une fiche de scène, avec leur rôle."""
-        refs: list[_SceneRef] = []
-
-        def add(raw: Any, category: str, role: str) -> None:
-            if not isinstance(raw, dict):
-                return
-            name = raw.get("name")
-            entry_id = raw.get("entryId")
-            refs.append(
-                _SceneRef(
-                    category=category,
-                    entry_id=entry_id if isinstance(entry_id, str) and entry_id.strip() else None,
-                    name=name if isinstance(name, str) else "",
-                    role=role,
-                )
-            )
-
-        npcs = sheet.get("npcs")
-        for npc in npcs if isinstance(npcs, list) else []:
-            add(npc, "personnages", ROLE_NPC)
-        add(sheet.get("pc"), "personnages", ROLE_PC)
-        add(sheet.get("place"), "lieux", ROLE_PLACE)
-        linked = sheet.get("linkedEntries")
-        for entry in linked if isinstance(linked, list) else []:
-            if isinstance(entry, dict):
-                category = _CATEGORY_BY_CONTEXT_KEY.get(str(entry.get("category") or ""))
-                if category:
-                    add(entry, category, ROLE_LINKED)
-        return refs
 
     def usage_index(self, fiches: Iterable[_Fiche]) -> dict[str, list[SceneUse]]:
         """Scènes qui utilisent chaque fiche, clé = id normalisé.
@@ -525,8 +617,8 @@ class GddFichesService:
             if path.name.endswith(".layout.json") or path.name.endswith(".json.json"):
                 continue
             document_id = path.stem
-            sheet_path = scene_sheet_path(directory, document_id)
-            if not sheet_path.is_file():
+            refs = _PARSED.get(scene_sheet_path(directory, document_id), _read_scene_refs)
+            if not refs:
                 continue
             try:
                 if not self._can_list(document_id, path):
@@ -534,15 +626,10 @@ class GddFichesService:
             except (OSError, ValueError):
                 logger.warning("Droit de lecture illisible pour %s", document_id, exc_info=True)
                 continue
-            sheet = _read_json(sheet_path)
-            if not isinstance(sheet, dict):
+            scene = _PARSED.get(path, _read_scene_head)
+            if scene is None:
                 continue
-            refs = self._scene_refs(sheet)
-            if not refs:
-                continue
-            document = _read_json(path)
-            title = _scene_title(document, document_id)
-            replies = count_replies(_document_nodes(document))
+            title, replies = scene
             for ref in refs:
                 used = by_id.get(normalize_id(ref.entry_id)) if ref.entry_id else None
                 if used is None or used.category.key != ref.category:
@@ -559,8 +646,12 @@ class GddFichesService:
             for key, per_scene in uses.items()
         }
 
+    def _sync_dates(self) -> SyncDates:
+        """Dates posées par la synchro, vides si elle n'en a encore écrit aucune."""
+        return _PARSED.get(self._root / SYNC_DATES_FILE, read_sync_dates) or {}
+
     @staticmethod
-    def _summary(fiche: _Fiche, uses: list[SceneUse]) -> dict[str, Any]:
+    def _summary(fiche: _Fiche, uses: list[SceneUse], dates: SyncDates) -> dict[str, Any]:
         """Résumé d'une fiche pour la liste."""
         values = fiche.values
         return {
@@ -571,7 +662,7 @@ class GddFichesService:
             "occupation": _text(values.get("Occupation")),
             "notion_state": _text(values.get("État")),
             "notion_modified_at": _text(values.get("Dernière modification")) or None,
-            "synced_at": _iso_mtime(fiche.path),
+            "synced_at": synced_at(dates, fiche.category.key, fiche.id),
             "uses": [use.__dict__ for use in uses],
         }
 
@@ -579,6 +670,7 @@ class GddFichesService:
         """Catégories du board, leurs fiches et l'usage de chacune."""
         loaded = [(category, self._load(category)) for category in FICHE_CATEGORIES]
         usage = self.usage_index(f for _, fiches in loaded for f in fiches)
+        dates = self._sync_dates()
         categories = [
             {
                 "key": category.key,
@@ -587,7 +679,7 @@ class GddFichesService:
                 "category_file": category.category_file,
                 "count": len(fiches),
                 "fiches": [
-                    self._summary(f, usage.get(normalize_id(f.id), [])) for f in fiches
+                    self._summary(f, usage.get(normalize_id(f.id), []), dates) for f in fiches
                 ],
             }
             for category, fiches in loaded
@@ -653,7 +745,7 @@ class GddFichesService:
             text = _text(raw)
             if text:
                 parts.append(text)
-        for section in self._sections(fiche.record, names):
+        for section in self._sections(fiche.read_full(), names):
             parts.extend(_MARKDOWN_MARK_RE.sub("", line) for line in section["text"].split("\n"))
         body = " ".join(" ".join(parts).split())
         epithet = " ".join(_text(values.get("Épithète")).split())
@@ -781,7 +873,7 @@ class GddFichesService:
             if epithet:
                 lines.append(epithet)
             lines.extend(f"{fact['label']} : {fact['value']}" for fact in self._facts(fiche))
-            for section in self._sections(fiche.record, names):
+            for section in self._sections(fiche.read_full(), names):
                 lines.append(f"\n{section['title']}\n{section['text']}")
             out[(category_key, entry_id)] = "\n".join(lines).strip()
         return out
@@ -798,12 +890,12 @@ class GddFichesService:
             return None
         all_fiches = [f for c in FICHE_CATEGORIES for f in (fiches if c is category else self._load(c))]
         uses = self.usage_index(all_fiches).get(wanted, [])
-        summary = self._summary(fiche, uses)
+        summary = self._summary(fiche, uses, self._sync_dates())
         return {
             **summary,
             "category": category.key,
             "category_file": category.category_file,
             "aliases": _text(fiche.values.get("Alias")),
             "facts": self._facts(fiche),
-            "sections": self._sections(fiche.record),
+            "sections": self._sections(fiche.read_full()),
         }

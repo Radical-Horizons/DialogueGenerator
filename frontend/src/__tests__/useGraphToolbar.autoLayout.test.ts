@@ -7,7 +7,6 @@ import { useGraphToolbar } from '../hooks/useGraphToolbar'
 import { useGraphStore } from '../store/graphStore'
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

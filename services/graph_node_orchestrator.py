@@ -9,6 +9,7 @@ Modes de génération gérés :
 - **test-node** : les issues vides d'un TestNode existant (4 au plus)
 - **choice-with-test** : les issues vides d'un choix doté d'un attribut ``test``
 - **normal** : un nœud pour un choix spécifique ou en nextNode
+- **ouverture** (``generate_opening``) : la première réplique d'une scène, sans parent
 """
 from __future__ import annotations
 
@@ -46,6 +47,8 @@ from services.graph_generation_service import GraphGenerationService
 from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.graph_prompt_context import GraphPromptContextFactory, PromptRenderer
+from services.json_renderer.unity_json_renderer import UnityJsonRenderer
+from services.scene_slots import OPENING_NODE_ID
 from services.unity_dialogue_generation_service import (
     UnityDialogueGenerationService,
     generate_stable_node_id,
@@ -325,7 +328,7 @@ class GraphNodeOrchestrator:
         """Point d'entrée unique – dispatche vers le bon mode de génération.
 
         ``context_selections`` (sélection enrichie pour la scène) est rendu en contexte
-        GDD + catalogues dans chaque prompt, comme pour le flux « Générer ».
+        GDD + catalogues dans chaque prompt.
         ``target_outcome`` n'écrit que cette issue d'un choix testé (ou d'une barre de test).
         ``game_rules`` et ``system_prompt_override`` viennent des Réglages (story 20.27) ;
         une surcharge vide vaut le prompt système du serveur.
@@ -472,6 +475,40 @@ class GraphNodeOrchestrator:
             warning for node in result.nodes for warning in find_off_catalog_tests(node)
         )
         return result
+
+    async def generate_opening(self, request: Any, llm_client: ILLMClient) -> GenerationResult:
+        """Écrit la première réplique d'une scène : un seul nœud, ``START``, sans parent.
+
+        Sans surcharge, le prompt système reste celui du client (``llm_config.json``).
+
+        Args:
+            request: ``GenerateUnityDialogueRequest``.
+            llm_client: Client déjà réglé (longueur, raisonnement).
+
+        Raises:
+            ValueError: Réponse du modèle inutilisable (phrase pour l'auteur).
+        """
+        assert self._prompt_context_factory is not None, "Une ouverture n'a que son contexte GDD"
+        built = await asyncio.to_thread(self._prompt_context_factory.build_opening, request)
+        with capture_llm_calls() as llm_calls:
+            response = await self._generation_service.generate_dialogue_node(
+                llm_client=llm_client,
+                prompt=built.raw_prompt,
+                system_prompt_override=request.system_prompt_override,
+                max_choices=_prompt_max_choices(
+                    request.max_choices,
+                    infer_choices_mode(request.choices_mode, request.max_choices),
+                ),
+            )
+        [node] = self._generation_service.enrich_with_ids(content=response, start_id=OPENING_NODE_ID)
+        # Seul repli de titre admis (story 18.7) : une suite sans libellé reste sans titre.
+        node.setdefault("title", response.title)
+        link_nodes_to_calls([OPENING_NODE_ID], llm_calls)
+        return GenerationResult(
+            nodes=UnityJsonRenderer().normalized_nodes([node]),
+            suggested_connections=[],
+            parent_node_id="",
+        )
 
     # ------------------------------------------------------------------
     # Modes de génération

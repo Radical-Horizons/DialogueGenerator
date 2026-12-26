@@ -51,7 +51,6 @@ from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
-from services.generation_stream import is_simulated_client
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.graph_rewrite_span import (
     REWRITE_USAGE_ENDPOINT,
@@ -63,7 +62,7 @@ from services.graph_rewrite_span import (
     variants_of_response,
 )
 from services.llm_call_provenance import capture_llm_calls
-from services.llm_cost_estimation import as_float, usd_to_eur
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService
@@ -285,7 +284,7 @@ async def rewrite_span(
     call_id = llm_calls[-1] if llm_calls else None
     if call_id:
         await asyncio.to_thread(usage_service.annotate_call, call_id, body.dialogue_id, body.node_id)
-    cost_usd = 0.0 if is_simulated_client(llm_client) else as_float(llm_client.last_call_cost)
+    cost_usd = 0.0 if llm_client.simulated else llm_client.last_call_cost
     logger.info(
         "rewrite-span : %d proposition(s), nœud %s (request_id=%s)",
         len(variants),

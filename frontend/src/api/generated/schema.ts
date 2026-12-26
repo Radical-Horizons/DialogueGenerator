@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 36ac517265db2ed1
+// Schéma : e172e2e7d9c61ef8
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -257,6 +257,7 @@ export interface components {
             json_preview: string;
             /** @default false */
             json_preview_truncated: boolean;
+            validation: components["schemas"]["ValidateSchemaResponse"];
         };
         BatchExportPreviewRequest: {
             document_ids: string[];
@@ -268,8 +269,6 @@ export interface components {
         };
         BatchExportRequest: {
             document_ids: string[];
-            /** @default false */
-            skip_validation?: boolean;
         };
         BatchExportResponse: {
             exported: string[];
@@ -435,9 +434,6 @@ export interface components {
         CharacterResponse: {
             name: string;
             data: any;
-        };
-        CheckMigrationResponse: {
-            needsMigration: components["schemas"]["DocumentMigrationItem"][];
         };
         ChosenFichesStatusResponse: {
             missing: {
@@ -872,10 +868,6 @@ export interface components {
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
             saveId: string | null;
         };
-        DocumentMigrationItem: {
-            documentId: string;
-            path: string;
-        };
         EditJournalContent: {
             entries?: {
                 [key: string]: any;
@@ -1081,9 +1073,7 @@ export interface components {
             size_bytes: number;
             node_count: number;
             filename: string;
-            /** @default true */
-            schema_valid: boolean;
-            errors: string[];
+            validation: components["schemas"]["ValidateSchemaResponse"];
         };
         FieldInfo: {
             path: string;
@@ -1606,19 +1596,9 @@ export interface components {
             llm_model_identifier?: string;
             max_completion_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            reasoning_summary?: "auto" | null;
             dialogue_id?: string | null;
             /** @default false */
             variant?: boolean;
-        };
-        GenerateUnityDialogueResponse: {
-            json_content: string;
-            title: string | null;
-            raw_prompt: string;
-            prompt_hash: string;
-            estimated_tokens: number;
-            structured_prompt: any | null;
-            reasoning_trace: any | null;
         };
         GenerationDraft: {
             /** @default  */
@@ -1626,42 +1606,6 @@ export interface components {
             /** @default  */
             line: string;
             choices: string[];
-        };
-        GenerationJobCreate: {
-            user_instructions: string;
-            context_selections: components["schemas"]["ContextSelection-Input"];
-            npc_speaker_id?: string | null;
-            player_character_id?: string | null;
-            /** @default 40000 */
-            max_context_tokens?: number;
-            system_prompt_override?: string | null;
-            author_profile?: string | null;
-            game_rules?: string | null;
-            max_choices?: number | null;
-            /**
-             * @default free
-             * @enum {string}
-             */
-            choices_mode?: "free" | "capped";
-            narrative_tags?: string[] | null;
-            vocabulary_config?: {
-                [key: string]: string;
-            } | null;
-            /** @default true */
-            include_narrative_guides?: boolean;
-            scene_type?: string | null;
-            /** @default narrative */
-            organization_mode?: string | null;
-            previous_dialogue_preview?: string | null;
-            in_game_flags?: any[] | null;
-            /** @default gpt-6-luna */
-            llm_model_identifier?: string;
-            max_completion_tokens?: number | null;
-            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            reasoning_summary?: "auto" | null;
-            dialogue_id?: string | null;
-            /** @default false */
-            variant?: boolean;
         };
         GenerationJobResponse: {
             job_id: string;
@@ -1697,13 +1641,7 @@ export interface components {
             total_count: number;
             total_cost_eur: number;
         };
-        "GraphMetadata-Input": {
-            title: string;
-            node_count: number;
-            edge_count: number;
-            filename?: string | null;
-        };
-        "GraphMetadata-Output": {
+        GraphMetadata: {
             title: string;
             node_count: number;
             edge_count: number;
@@ -1837,7 +1775,7 @@ export interface components {
         LoadGraphResponse: {
             nodes: any[];
             edges: any[];
-            metadata: components["schemas"]["GraphMetadata-Output"];
+            metadata: components["schemas"]["GraphMetadata"];
         };
         LocationListResponse: {
             locations: components["schemas"]["LocationResponse"][];
@@ -1902,7 +1840,7 @@ export interface components {
             choice_index: number | null;
             choice_key: string | null;
             /** @enum {string} */
-            field: "trait" | "test" | "condition" | "effect" | "pose" | "declaration";
+            field: "trait" | "test" | "condition" | "legacy_condition" | "effect" | "pose" | "declaration";
             path: string;
             value: string;
         };
@@ -2305,21 +2243,6 @@ export interface components {
             label: string;
             editing_blocked: boolean;
             message: string;
-        };
-        SaveGraphRequest: {
-            nodes: any[];
-            edges: any[];
-            metadata: components["schemas"]["GraphMetadata-Input"];
-            seq?: number | null;
-            document_id?: string | null;
-            dialogue_flags?: any[] | null;
-        };
-        SaveGraphResponse: {
-            success: boolean;
-            filename: string;
-            json_content: string;
-            ack_seq: number | null;
-            last_seq: number | null;
         };
         SceneArchiveItem: {
             id: string;
@@ -2902,7 +2825,7 @@ export interface components {
         };
         TemplateSuggestionItem: {
             /** @enum {string} */
-            source: "custom" | "prebuilt" | "marketplace";
+            source: "custom" | "prebuilt";
             id: string;
             name: string;
             /** @default  */
@@ -3145,11 +3068,6 @@ export interface components {
             nodes_with_ambiguity_warnings_count: number;
             summary: string;
             summary_explicit_only: string;
-        };
-        ValidateSchemaRequest: {
-            nodes: any[];
-            edges: any[];
-            dialogue_flags?: any[] | null;
         };
         ValidateSchemaResponse: {
             is_valid: boolean;

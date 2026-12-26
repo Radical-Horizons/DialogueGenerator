@@ -14,6 +14,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 #: Étapes de `ci.yml` lancées sans script npm, et le script qui les joue en local.
 EQUIVALENTS = {
     "python -m ruff check .": "npm run lint:python",
+    "python -m mypy": "npm run typecheck:python",
     "python -m pytest tests/ -v": "npm run test:backend:full",
     "npx vitest run --max-workers=2": "npm run test:frontend:vitest:full",
 }

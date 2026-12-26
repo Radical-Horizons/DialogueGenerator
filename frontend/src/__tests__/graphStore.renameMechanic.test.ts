@@ -13,8 +13,7 @@ import { generatedKey, useWriteSlotStore } from '../store/writeSlotStore'
 import { renameMechanicInStore } from '../store/utils/renameMechanic'
 import { parseBindingsFromDocument } from '../utils/dialogueFlagBindings'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 const DOCUMENT = {
   schemaVersion: '1.1.0',
@@ -96,6 +95,17 @@ describe('graphStore — renommer une mécanique (story 20.19 lot B)', () => {
   it('compétence : seule la compétence du test change, caractéristique et DD restent', () => {
     renameMechanicInStore(state, 'skill', 'rhetorik', 'Rhetorique')
     expect(saved().nodes[0].choices![0].test).toBe('Raison+Rhetorique:8')
+    expect(state().undoStack).toHaveLength(1)
+  })
+
+  it('flag : la condition d’ancien format suit, « NOT » gardé ; une expression reste telle quelle', () => {
+    load((document) => {
+      Object.assign(document.nodes[0].choices![0], { condition: 'NOT dette_reglee' })
+      Object.assign(document.nodes[0].choices![1], { condition: 'startState == 1' })
+    })
+    expect(renameMechanicInStore(state, 'flag', 'DETTE_REGLEE', 'CADRAN_EMPORTE')).toBe(5)
+    const choices = saved().nodes[0].choices as unknown as Array<{ condition?: string }>
+    expect(choices.map((choice) => choice.condition)).toEqual(['NOT CADRAN_EMPORTE', 'startState == 1'])
     expect(state().undoStack).toHaveLength(1)
   })
 

@@ -102,8 +102,8 @@ def test_no_label_means_no_title_key(label: Optional[str]) -> None:
 def test_title_survives_the_unity_rendering() -> None:
     """Le rendu normalisé garde le titre à côté du ``displayName``."""
     nodes = UnityDialogueGenerationService().enrich_with_ids(_response("Refus du pacte"))
-    rendered = UnityJsonRenderer().render_unity_nodes(nodes=nodes, normalize=True)
-    assert '"title": "Refus du pacte"' in rendered
+    [rendered] = UnityJsonRenderer().normalized_nodes(nodes)
+    assert rendered["title"] == "Refus du pacte"
 
 
 def test_label_description_asks_for_a_subject() -> None:

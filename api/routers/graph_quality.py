@@ -19,8 +19,9 @@ from api.dependencies import (
     get_token_estimation_service,
     require_non_guest,
 )
-from api.exceptions import APIException, InternalServerException, ValidationException
+from api.exceptions import InternalServerException, ValidationException
 from api.routers.auth import get_current_user
+from core.errors import AuthorFacingError
 from models.dialogue_quality import (
     EvaluateDialogueQualityRequest,
     EvaluateDialogueQualityResponse,
@@ -318,7 +319,7 @@ async def evaluate_dialogue_quality(
             message=str(exc),
             request_id=request_id,
         ) from exc
-    except APIException:
+    except AuthorFacingError:
         raise
     except Exception as exc:
         logger.exception(

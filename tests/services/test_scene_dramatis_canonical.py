@@ -7,8 +7,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextSelection
 from constants import PlayableCharacters
+from models.context_selection import ContextSelection
 from services.scene_dramatis import (
     enrich_context_selections_for_scene,
     infer_parent_location_for_scene,

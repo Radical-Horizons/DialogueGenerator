@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import MagicMock, AsyncMock, patch
 
-from api.exceptions import INTERNAL_ERROR_MESSAGE
+from core.errors import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.dependencies import get_notion_import_service
 from services.notion_import_service import NotionImportService

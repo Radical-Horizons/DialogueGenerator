@@ -2,9 +2,10 @@
 import json
 import logging
 import re
-from typing import List, Dict, Any, Tuple, Optional
+from typing import List, Dict, Any, Tuple
 
 from services.graph_choice_slots import TEST_OUTCOMES, choice_has_test
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_export_normalizer import normalize_unity_export_document
 
 logger = logging.getLogger(__name__)
@@ -306,8 +307,11 @@ class GraphConversionService:
         nodes: List[Dict[str, Any]], 
         edges: List[Dict[str, Any]]
     ) -> str:
-        """Convertit un graphe ReactFlow en Unity JSON.
-        
+        """Convertit un graphe ReactFlow en Unity JSON, pour qui juge le graphe affiché.
+
+        Ce n'est pas l'export : ce qui part dans le jeu est le document enregistré
+        (``unity_export_rendering``).
+
         Args:
             nodes: Liste de nœuds ReactFlow.
             edges: Liste d'edges ReactFlow.
@@ -346,15 +350,6 @@ class GraphConversionService:
                 unity_node.pop("successNode", None)
                 unity_node.pop("failureNode", None)
                 
-                # Retirer le champ status avant export Unity (métadonnée éditeur uniquement) (Task 6 - Story 1.4)
-                # Métadonnées éditeur / FR19 : retirées pour export Unity strict.
-                unity_node.pop("status", None)
-                unity_node.pop("contextGddHash", None)
-                unity_node.pop("contextGddContentFingerprint", None)
-                unity_node.pop("gddContextSelectionsSnapshot", None)
-                unity_node.pop("lastGenerationInstructions", None)
-                unity_node.pop("regenerationHistory", None)
-                
                 # Cibles recréées depuis les edges. Les issues d'un choix testé sont gardées à
                 # part : une issue sans arête (``END``) reste celle de la réponse.
                 if "choices" in unity_node:
@@ -384,7 +379,7 @@ class GraphConversionService:
 
             # Format canonique : même format que document DialogueGenerator / Unity (schemaVersion + nodes)
             document = normalize_unity_export_document(
-                {"schemaVersion": "1.1.0", "nodes": unity_nodes}
+                {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": unity_nodes}
             )
             json_content = json.dumps(document, indent=2, ensure_ascii=False)
 
@@ -395,35 +390,6 @@ class GraphConversionService:
             logger.exception("Erreur lors de la conversion ReactFlow → Unity")
             raise ValueError(f"Erreur de conversion: {e}")
 
-    @staticmethod
-    def graph_to_unity_document(
-        nodes: List[Dict[str, Any]],
-        edges: List[Dict[str, Any]],
-        *,
-        dialogue_flags: Optional[List[Dict[str, Any]]] = None,
-        title: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """Convertit un graphe ReactFlow en document Unity canonique pour validation/export.
-
-        Inclut ``dialogueFlags`` et ``title`` lorsque fournis (Story 5.3 / FR51).
-
-        Args:
-            nodes: Nœuds ReactFlow.
-            edges: Arêtes ReactFlow.
-            dialogue_flags: Liaisons GDD racine (RepPalier, seuils).
-            title: Titre document optionnel.
-
-        Returns:
-            Document ``{ schemaVersion, nodes, … }``.
-        """
-        json_content = GraphConversionService.graph_to_unity_json(nodes, edges)
-        document = json.loads(json_content)
-        if dialogue_flags:
-            document["dialogueFlags"] = dialogue_flags
-        if title:
-            document["title"] = title
-        return document
-    
     @staticmethod
     def _rebuild_connections(unity_nodes: List[Dict[str, Any]], edges: List[Dict[str, Any]]) -> None:
         """Reconstruit les connexions Unity (nextNode, successNode, etc.) depuis les edges.

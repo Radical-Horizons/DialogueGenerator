@@ -21,7 +21,6 @@ vi.mock('../api/graph', () => ({
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
 }))
 vi.mock('../utils/graphJournal', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../utils/graphJournal')>()),

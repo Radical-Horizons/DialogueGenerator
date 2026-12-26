@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 from unittest.mock import MagicMock
 
 from core.context.context_builder import ContextBuilder
-from api.schemas.dialogue import ContextSelection, OptimizeContextResponse
+from models.context_optimization import OptimizeContextResponse
+from models.context_selection import ContextSelection
 from services.context_token_budget import ContextSelectionTokenMetrics
 
 

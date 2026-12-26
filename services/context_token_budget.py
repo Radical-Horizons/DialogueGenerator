@@ -12,7 +12,8 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-from api.schemas.dialogue import ContextSelection, ContextTokenBreakdownRow
+from models.context_optimization import ContextTokenBreakdownRow
+from models.context_selection import ContextSelection
 from services.context_truncator import cap_context_text_to_budget
 from services.context_token_reconciler import reconcile_prompt_structure_token_counts
 from services.scene_search_context import build_scene_context
@@ -74,7 +75,6 @@ class ContextSelectionTokenMetrics:
     context_tokens: int
     breakdown: List[ContextTokenBreakdownRow]
     breakdown_note: str
-    serialized_text: str = ""
 
 
 def _empty_context_selection_dict() -> Dict[str, Any]:
@@ -183,7 +183,7 @@ def compute_context_selection_token_metrics(
         prebuilt_structure: Structure déjà construite (évite un second ``build_context_json``).
 
     Returns:
-        Métriques pour réponse ``/context/estimate-tokens``.
+        Tokens de la sélection, plafonnés au budget de l'auteur, et leur détail.
     """
     full_dict = full_selection.model_dump()
 
@@ -266,7 +266,6 @@ def compute_context_selection_token_metrics(
             context_tokens=context_tokens,
             breakdown=breakdown,
             breakdown_note="Breakdown non calculé pour cette mesure rapide.",
-            serialized_text=text,
         ))
 
     structured_breakdown = _breakdown_from_prompt_structure(structured)
@@ -290,7 +289,6 @@ def compute_context_selection_token_metrics(
             context_tokens=context_tokens,
             breakdown=structured_breakdown,
             breakdown_note=note,
-            serialized_text=text,
         ))
 
     non_empty_buckets = [
@@ -330,5 +328,4 @@ def compute_context_selection_token_metrics(
         context_tokens=context_tokens,
         breakdown=breakdown,
         breakdown_note=note,
-        serialized_text=text,
     ))

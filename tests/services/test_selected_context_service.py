@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Tuple
 
 import pytest
 
-from api.schemas.context import SelectContextRequest, SelectContextResponse
+from models.gdd_search import SelectContextRequest, SelectContextResponse
 from core.context.context_builder import ContextBuilder
 from core.llm.tool_calling import ToolTurn
 from models.prompt_structure import PromptStructure

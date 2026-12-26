@@ -6,8 +6,8 @@ les reçoit (``StreamChunk``), en tire un **brouillon** (titre, réplique, texte
 réponses) et tient le coût engagé, que l'appel aille au bout ou non.
 
 Le puits passe par une ``ContextVar``, comme la provenance : seul
-``UnityDialogueGenerationService.generate_dialogue_node`` (et la boucle de la page
-Générer) le lit, l'orchestrateur du graphe et son aiguillage n'en savent rien.
+``UnityDialogueGenerationService.generate_dialogue_node`` le lit, l'orchestrateur du
+graphe et son aiguillage n'en savent rien.
 """
 
 from __future__ import annotations
@@ -23,13 +23,12 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from pydantic import ValidationError
 
-from api.exceptions import APIException
+from core.errors import AuthorFacingError
 from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
 from core.llm.usage_recording import interruptible_calls
 from services.context_truncator import ContextTruncator
 from services.llm_call_provenance import capture_llm_cost
-from services.llm_cost_estimation import as_float
 from services.token_estimation_service import count_prompt_tokens_for_model
 
 logger = logging.getLogger(__name__)
@@ -273,15 +272,6 @@ def extract_partial_node(prefix: str) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def is_simulated_client(llm_client: Any) -> bool:
-    """Vrai pour un client factice (aucun appel facturé, aucun usage à inscrire)."""
-    try:
-        return getattr(llm_client, "simulated", False) is True
-    except Exception:
-        logger.exception("Nature du client LLM indéterminée, traité comme facturé")
-        return False
-
-
 class GenerationStreamSink:
     """Reçoit les morceaux d'un appel diffusé et en publie brouillon, trace et coût engagé.
 
@@ -356,7 +346,7 @@ class GenerationStreamSink:
         if not self.started or self.simulated or self._pricing_service is None:
             return 0.0
         try:
-            cost = self._pricing_service.calculate_cost(
+            return self._pricing_service.calculate_cost(
                 model_name=self.model_name,
                 prompt_tokens=self.prompt_tokens,
                 completion_tokens=self.completion_tokens,
@@ -364,7 +354,6 @@ class GenerationStreamSink:
         except Exception:
             logger.exception("Coût engagé incalculable pour %s", self.model_name)
             return 0.0
-        return as_float(cost)
 
     @property
     def received_tokens(self) -> int:
@@ -541,7 +530,7 @@ def describe_generation_error(exc: BaseException) -> Tuple[str, str]:
     failure = provider_failure(exc)
     if failure is not None:
         return str(failure), failure.event_code
-    if isinstance(exc, APIException):
+    if isinstance(exc, AuthorFacingError):
         return str(exc.detail), str(exc.code).lower()
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
         return "Le modèle n'a pas répondu à temps.", "timeout"

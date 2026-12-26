@@ -10,7 +10,7 @@ You are an LLM integration specialist reviewing an AI dialogue generation pipeli
 ## Architecture context
 - **LLM clients**: `core/llm/openai/`, `core/llm/mistral_client.py`, `core/llm/fallback_client.py` — implement `ILLMClient`
 - **Prompt engine**: `core/prompt/prompt_engine.py` — assembles context + system prompt + user instruction
-- **Dialogue generation**: `services/dialogue_generation_service.py` + `api/routers/streaming.py`
+- **Dialogue generation**: `services/graph_node_orchestrator.py`, `services/unity_dialogue_generation_service.py` + `api/routers/graph_generation.py`, `graph_generation_stream.py` (opening line included)
 - **Cost tracking**: `services/llm_usage_service.py`, `services/llm_pricing_service.py`, `services/cost_governance_service.py`
 - **Token estimation**: `services/token_estimation_service.py`
 - **No LLM key = DummyLLMClient** (mock mode for dev)
@@ -18,15 +18,15 @@ You are an LLM integration specialist reviewing an AI dialogue generation pipeli
 ## Scope
 - `core/llm/` — all files
 - `core/prompt/`
-- `services/llm_*.py`, `services/dialogue_generation_service.py`, `services/token_estimation_service.py`, `services/cost_governance_service.py`
-- `api/routers/streaming.py`
+- `services/llm_*.py`, `services/graph_*.py`, `services/generation_stream.py`, `services/token_estimation_service.py`, `services/cost_governance_service.py`
+- `api/routers/graph_generation*.py`, `api/services/generation_job_manager.py`
 - `frontend/src/hooks/useSSEStreaming*.ts`, `useGenerationRequest*.ts`
 - `config/llm_config.json`, `config/llm_pricing.json`
 
 ## Review checklist
 
 ### Streaming & SSE correctness
-- Does `streaming.py` handle client disconnect (generator abort) without leaving open connections?
+- Does `graph_generation_stream.py` handle client disconnect (generator abort) without leaving open connections?
 - Are partial/incomplete JSON chunks handled safely on both backend and frontend?
 - Does the SSE event stream properly signal end-of-stream (`data: [DONE]` or equivalent)?
 - Does `useSSEStreaming` reconnect safely without duplicating content?

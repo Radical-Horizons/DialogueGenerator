@@ -163,38 +163,6 @@ describe('compareReplies', () => {
     expect(left!.chips[0].marked && right!.chips[0].marked).toBe(true)
   })
 
-  describe('test structuré (`skillCheck`)', () => {
-    const CHECK = { attributeId: 'raison', attributeLabel: 'Raison', skillId: 'artisanat', skillLabel: 'Artisanat', dc: 12 }
-    const chips = (left: object | undefined, right: object | undefined) => {
-      const { rows } = compare({ choices: [{ text: 'Un.', skillCheck: left }] }, { choices: [{ text: 'Un.', skillCheck: right }] })
-      return row(rows, 'choice').cells.map((cell) => cell!.chips)
-    }
-
-    it('DD différent : puce marquée des deux côtés, dite comme celle de `test`', () => {
-      expect(chips(CHECK, { ...CHECK, dc: 14 })).toEqual([
-        [{ label: 'TEST ARTISANAT · DD 12', marked: true }],
-        [{ label: 'TEST ARTISANAT · DD 14', marked: true }],
-      ])
-    })
-
-    it('présent d’un seul côté : marqué là', () => {
-      expect(chips(CHECK, undefined)).toEqual([[{ label: 'TEST ARTISANAT · DD 12', marked: true }], []])
-    })
-
-    it('caractéristique ou modificateur différent : la puce le montre', () => {
-      for (const other of [{ ...CHECK, attributeId: 'force', attributeLabel: 'Force' }, { ...CHECK, modifier: 2 }]) {
-        const [[left], [right]] = chips(CHECK, other)
-        expect(left.marked && right.marked).toBe(true)
-        expect(left.label).not.toBe(right.label)
-      }
-    })
-
-    it('issues reliées ailleurs, modificateur nul : même test', () => {
-      const [[left], [right]] = chips(CHECK, { ...CHECK, modifier: 0, branches: { succès: 'x' } })
-      expect(left.marked || right.marked).toBe(false)
-    })
-  })
-
   it('identifiants et note du flag : tels qu’ils sont écrits ; ENTRÉE et POSE en capitales', () => {
     const { rows } = compare(
       { cutsceneId: 'scene-2', cutsceneImageId: 'forge-1', consequences: { flag: 'forge_vue', description: 'Vu à la forge.' } },

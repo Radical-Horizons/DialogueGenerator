@@ -79,18 +79,18 @@ async def test_live_tasks_are_counted_and_finished_ones_are_not(
 
 
 def test_health_adds_requests_and_jobs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """``/health`` additionne les six gestionnaires de générations et les requêtes ouvertes."""
+    """``/health`` additionne les cinq gestionnaires de générations et les requêtes ouvertes."""
     monkeypatch.setenv("APP_DATABASE", str(tmp_path / "boot" / "app.db"))
     monkeypatch.setenv("ADMIN_PASSWORD", "test12345")
 
     with TestClient(app) as client:
         assert client.get("/health").json()["active_operations"] == 0
-        assert len(app.state.job_managers) == 6
+        assert len(app.state.job_managers) == 5
 
         for manager in app.state.job_managers:
             monkeypatch.setattr(manager, "live_task_count", lambda: 1)
         app.state.active_requests += 2
         try:
-            assert client.get("/health").json()["active_operations"] == 8
+            assert client.get("/health").json()["active_operations"] == 7
         finally:
             app.state.active_requests -= 2

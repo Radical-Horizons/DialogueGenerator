@@ -5,6 +5,7 @@
  */
 import type { ReactNode, RefObject } from 'react'
 import { redesignFont, redesignHairline, redesignSurface, redesignText } from '../../../theme/redesignTokens'
+import { layer } from '../../../theme/layers'
 import { CONTEXT_DRAWER_WIDTH, DRAWER_SHADOW } from './contextDrawerStyles'
 
 export interface DrawerFrameProps {
@@ -38,6 +39,7 @@ export function DrawerFrame({
       aria-keyshortcuts="Escape"
       tabIndex={-1}
       data-testid={testId}
+      className="dg-focus-panel"
       style={{
         position: 'fixed',
         top: 48,
@@ -45,7 +47,7 @@ export function DrawerFrame({
         bottom: 28,
         width,
         maxWidth: '100vw',
-        zIndex: 900,
+        zIndex: layer.drawer,
         boxSizing: 'border-box',
         background: redesignSurface.node,
         borderLeft: `1px solid ${redesignHairline.strong}`,
@@ -54,7 +56,6 @@ export function DrawerFrame({
         flexDirection: 'column',
         color: redesignText.body,
         fontFamily: redesignFont.sans,
-        outline: 'none',
       }}
     >
       {children}

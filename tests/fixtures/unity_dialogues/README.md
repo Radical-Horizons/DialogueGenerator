@@ -1,11 +1,10 @@
 # Golden de l'export Unity
 
-Référence de sortie des chemins d'export Unity (Story 20.1, risque R-01 du plan de test de
-l'epic 20). Deux tests `p0` lisent cette arborescence et échouent sur le moindre caractère
-différent :
+Référence de sortie de l'export Unity (Story 20.1, risque R-01 du plan de test de l'epic 20).
+Deux tests `p0` lisent cette arborescence et échouent sur le moindre caractère différent :
 
-- `frontend/src/__tests__/unityExport.golden.test.ts` : chemins front ;
-- `tests/services/test_unity_export_golden.py` : chemins Python.
+- `frontend/src/__tests__/unityExport.golden.test.ts` : ce que l'éditeur enregistre ;
+- `tests/services/test_unity_export_golden.py` : ce que le serveur livre au jeu.
 
 Les deux tournent dans la CI de PR (Vitest sans `VITEST_FULL`, pytest `not slow`) et le
 pytest dans `npm run test:backend:smoke`.
@@ -33,55 +32,30 @@ et texte de réponse doit survivre à l'aller-retour réplique ↔ blocs. Le mê
 
 ## Attendus (`expected/<chemin>/`)
 
-Un fichier par chemin et par entrée, car les chemins diffèrent déjà entre eux :
+Un seul rendu livre au jeu, celui du document enregistré (`services/unity_export_rendering.py`) ;
+les attendus figent ce qu'il rend, avant et après un passage par l'éditeur :
 
 | Chemin | Test | Code exercé |
 |---|---|---|
-| `front-canonique` | Vitest | `loadDialogueFromRawJson` (layout en 404) puis `graphToDocument`, statut de validation retiré : projection graphe → document, celle que l'enregistrement persiste ; le fichier téléchargé est `python-apercu` |
-| `front-payload` | Vitest | corps que le vrai `useUnityExport` passe à `saveGraphAndWrite` (capturé sur le mock) pour le dialogue chargé, `documentId` remis à `null`, positions mises à `{x: 0, y: 0}` |
-| `python-graphe` | pytest | `POST /api/v1/unity-dialogues/graph/save-and-write` (vraie route, `TestClient`, dossier Unity temporaire) avec `expected/front-payload/<fixture>.json` pour corps : `json_content` de la réponse 2xx, sinon `.error.txt` |
-| `python-lot` | pytest | `export_persisted_document` (export par lot, `skip_validation=True`) puis `GET /dialogues/{id}/download` : la copie livrée ; le document persisté doit rester intact |
-| `python-lot-valide` | pytest | le même avec la validation de schéma Unity, défaut de `POST /dialogues/batch-export` |
-| `python-apercu` | pytest | `preview_persisted_document` (`GET /dialogues/{id}/preview-export`) : ce que télécharge « Exporter », depuis le menu ou l'aperçu, pour un dialogue qui a un `documentId`, après sauvegarde par révision ; un document refusé par le schéma est figé en `.error.txt` |
+| `export-fichier` | pytest | `render_persisted_export` et `render_deliverable_export` sur le fichier tel quel : aperçu, validation, export par lot, téléchargement et archive rendent ce texte. Refusé par le schéma : `.error.txt` |
+| `front-canonique` | Vitest | le document que l'éditeur envoie au `PUT` après ouverture, sans rien toucher : `loadDialogueFromRawJson` (layout en 404) puis `buildSavePayload` |
+| `export-apres-edition` | pytest | `front-canonique` passé par le vrai `PUT /documents/{id}`, puis `GET /dialogues/{id}/download` : ce que reçoit le jeu d'une scène ouverte dans l'éditeur |
 
-`<fixture>.json` contient la sortie telle quelle ; si le chemin rejette l'entrée,
-`<fixture>.error.txt` fige l'erreur : `Type: message`, ou pour `python-graphe`
-`HTTP <statut>: <corps JSON>` (clés triées, sans `request_id` ni chemin local). Seule la Nef
-centrale est refusée (id uuid nu, voir plus bas). Une défaillance du banc
-(mock, validation bloquée, corps `front-payload` absent) fait échouer le test sans rien
-figer ; si `front-payload` devient un `.error.txt`, un ancien attendu `python-graphe` fait
-échouer le pytest (retiré en mode mise à jour).
-La comparaison porte sur le texte UTF-8, fins de ligne ramenées à LF (le chemin lot écrit
-en CRLF sous Windows). Aucune normalisation JSON : l'ordre des clés et l'indentation font
-partie du contrat. Un attendu sans fixture, ou rangé sous un chemin inconnu (ou hors de
-tout chemin, directement sous `expected/`), fait échouer le pytest.
+`<fixture>.json` contient la sortie telle quelle ; si le rendu refuse l'entrée,
+`<fixture>.error.txt` fige l'erreur (`Type: message`). Seule la Nef centrale est refusée (id uuid
+nu, voir plus bas). La comparaison porte sur le texte UTF-8, fins de ligne ramenées à LF. Aucune
+normalisation JSON : l'ordre des clés et l'indentation font partie du contrat. Un attendu sans
+fixture, ou rangé sous un chemin inconnu (ou hors de tout chemin, directement sous `expected/`),
+fait échouer le pytest.
 
-`front-payload` est à la fois un attendu (il fige le corps construit par `useUnityExport`)
-et l'entrée de `python-graphe` : c'est ainsi que `save-and-write` est testé, validation et
-glue de la route comprises, sur ce qu'il reçoit vraiment, sans e2e. Les positions sont mises à zéro parce que le rendu Python ne les lit
-pas et qu'une redisposition ne doit pas faire tomber le golden. `loadDialogueFromRawJson`
-pose `metadata.title = "Dialogue Unity"` : c'est le titre que `python-graphe` écrit pour
-toutes les fixtures acceptées (en production, `save-and-write` ne reçoit que des dialogues sans
-`documentId`, avec leur propre titre).
+`front-canonique` est à la fois un attendu (il fige ce que l'éditeur enregistre) et l'entrée
+d'`export-apres-edition` : l'aller-retour ouvrir → enregistrer → livrer est ainsi testé de bout en
+bout, sans e2e. `test_opening_a_scene_does_not_change_its_export` compare les deux livraisons : ouvrir
+une scène ne change rien à son fichier de jeu, hors la `targetNode` d'un choix testé (`END` au
+départ, retirée puis reposée ; six choix de Voknir visaient une réplique que leurs issues
+remplacent).
 
 ## Figé : ce qui est voulu, ce qui reste
-
-Générés d'abord depuis le code du 2026-11-26 (`ad67bb836`) sans le modifier, les attendus
-ont été régénérés par la PR des écarts d'export (`fix/export-unity-golden-ecarts`) :
-
-- ids `NODE_…` de l'ancien générateur (`NODE_START_CHOICE_3`…) acceptés par le schéma :
-  le forgeron et les Plis d'ossements s'exportent (`python-graphe` passe de `.error.txt` à
-  `.json`) ;
-- `front-payload` porte le `sourceHandle` des arêtes : `python-graphe` rend les issues des
-  choix testés comme le lot ;
-- flags translittérés (`RéparationImparfaite` → `REPARATIONIMPARFAITE`, plus
-  `R_PARATIONIMPARFAITE`) ;
-- « Exporter » d'un dialogue enregistré sert `python-apercu`, identique octet pour octet à
-  `python-lot` et `python-lot-valide`.
-
-La story 20.8 a ajouté `passeur-du-gue.json` sans changer aucun attendu existant :
-`graphToDocument` lit désormais les issues `test*Node` dans la réponse, plus sur les arêtes des
-barres de test, où une issue à `END` se perdait à chaque enregistrement.
 
 Voulu, figé tel quel :
 
@@ -91,30 +65,33 @@ Voulu, figé tel quel :
 - **Choix testé et ciblé** : les 4 issues routent le choix, sa `targetNode` n'est qu'un
   champ requis par le schéma (`END`). La copie livrée garde la cible d'un fichier source
   jamais réédité : elle part du document tel quel.
-- **Choix vides `__idx_N` retirés même testés** : sans texte ni cible, ils feraient des
-  boutons vides dans Unity ; la Santé signale le nœud (« contenu vide »). Le retrait vaut pour
-  les copies livrées (« Exporter », « Télécharger », archive) : l'enregistrement (`PUT /documents`)
-  les garde dans le fichier, et l'export par lot n'écrit rien (il réécrivait le dialogue sur
-  place jusqu'au correctif `fix/export-lot-sans-perte`).
-- **Invité** : « Exporter » sert `python-apercu`, la copie d'un compte, sans rien écrire
-  (`GET preview-export` lui est ouvert). L'ancien chemin `front-invite`, qui figeait le
-  document stocké (réponses vides comprises), a été retiré.
+- **Réponses où rien n'est écrit retirées, même testées** : sans texte ni suite, elles feraient des
+  boutons vides dans Unity, quel que soit leur `choiceId` (`__idx_N` d'autrefois, `choice_…` de
+  l'éditeur). `END`, que l'éditeur pose sur une réponse sans suite, n'en est pas une.
+  L'enregistrement garde ces réponses dans le fichier : seule la copie livrée les perd.
+- **Réponse sans texte mais reliée, livrée telle quelle** : la retirer couperait la réplique ou
+  l'issue de test écrite derrière, sans rien dire. Le Script la montre en « ▲ RÉPONSE VIDE ».
+- **Champs d'éditeur retirés** (`status`, `contextGddHash`, `lastGenerationInstructions`,
+  `intendedEnd`… listes `EDITOR_ONLY_*_FIELDS` de `unity_export_normalizer.py`) : le document
+  enregistré les garde, le jeu ne les voit jamais. Le schéma n'en exige aucun.
+- **Ids `NODE_…`** de l'ancien générateur (`NODE_START_CHOICE_3`…) acceptés par le schéma, jamais
+  réécrits ; flags translittérés (`RéparationImparfaite` → `REPARATIONIMPARFAITE`).
 
-Le lot B de 20.8 a régénéré `python-graphe/passeur-du-gue.json`, seul attendu changé : « Exporter »
-d'un dialogue sans `documentId` y garde l'issue à `END` (`testCriticalFailureNode`), que le serveur
-perdait en relisant les issues sur les arêtes ; il les lit désormais dans la réponse testée. Il
-retire aussi `intendedEnd` (fin voulue, métadonnée d'éditeur) de toute copie livrée.
+La reprise de dette du 2026-12-26 a ramené les six chemins d'origine à ces trois : `front-payload`,
+`python-graphe`, `python-lot`, `python-lot-valide` et `python-apercu` figeaient des rendus que
+personne ne livrait, ou cinq fois le même. Écarts avec les anciens attendus :
 
-Reste ouvert (`deferred-work.md`) : métadonnées éditeur (`status`, `contextGddHash`…)
-retirées par `python-graphe`, gardées par le lot et l'aperçu, à ramener à une seule liste
-avant 20.4.
+- `export-fichier` (repris de `python-apercu`) : champs d'éditeur en moins, aucune autre ligne ;
+- `front-canonique` : `status` y revient et Voknir garde son `title`, parce que le test fige
+  désormais le document réellement envoyé au `PUT` et non une projection amputée ;
+- `schemaVersion` `1.2.0` partout : une scène ne redescend plus de version à l'enregistrement.
 
 Corriger un de ces écarts se fait dans une PR à part, qui régénère les attendus et dit
 pourquoi dans sa description. Un attendu ne s'écrit jamais à la main.
 
 ## Régénérer
 
-**Vitest d'abord** : `front-payload` alimente `python-graphe`.
+**Vitest d'abord** : `front-canonique` alimente `export-apres-edition`.
 
 ```bash
 # racine du dépôt
@@ -127,8 +104,8 @@ Relancer ensuite les deux tests sans la variable, puis relire `git diff` des att
 
 ## Contrôle local des dialogues d'`Assets/Dialogue/`
 
-`Assets/Dialogue/` n'est pas dans la CI. Avant et après un changement d'export, par le chemin
-`python-lot` :
+`Assets/Dialogue/` n'est pas dans la CI. Avant et après un changement d'export ou du chargement d'une
+scène, par les chemins `export-fichier` (serveur) et `front-canonique` (éditeur, joué par Vitest) :
 
 ```bash
 .venv/Scripts/python.exe scripts/golden-export-local.py --snapshot   # avant

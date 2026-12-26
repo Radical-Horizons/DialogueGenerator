@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import io
 import json
-import unicodedata
 import zipfile
 from pathlib import Path
 from typing import Any, Iterator
@@ -218,43 +217,3 @@ def test_collection_rejects_identifier_with_lost_case(
         json={"document_ids": ["la_carte_refusée"]},
     )
     assert lowered.status_code == 404
-
-
-@pytest.mark.parametrize("form", ["NFC", "NFD"])
-def test_graph_save_derives_one_identifier_from_typographic_title(
-    special_client: tuple[TestClient, Path],
-    form: str,
-) -> None:
-    """Graphe → fichier : l'id dérivé du titre garde ses accents, quelle que soit la forme Unicode."""
-    client, _ = special_client
-    title = unicodedata.normalize(form, TITLE)
-    nodes = [
-        {
-            "id": "START",
-            "type": "dialogueNode",
-            "position": {"x": 0, "y": 0},
-            "data": {"id": "START", "speaker": "Éloïse", "line": LINE},
-        }
-    ]
-    saved = client.post(
-        "/api/v1/unity-dialogues/graph/save-and-write",
-        json={
-            "nodes": nodes,
-            "edges": [],
-            "metadata": {"title": title, "node_count": 1, "edge_count": 0},
-        },
-    )
-    assert saved.status_code == 200, saved.text
-    document_id = Path(saved.json()["filename"]).stem
-    assert document_id == "LÉpée_brisée_Élan_"
-
-    persisted = client.get(f"/api/v1/documents/{_url_id(document_id)}").json()["document"]
-    assert persisted["title"] == title
-    assert persisted["nodes"][0]["line"] == LINE
-    assert _listed_stem(client, document_id) == document_id
-    collection_id = client.post("/api/v1/collections", json={"name": "G"}).json()["id"]
-    ranged = client.post(
-        f"/api/v1/collections/{collection_id}/dialogues",
-        json={"document_ids": [document_id]},
-    )
-    assert ranged.status_code == 200, ranged.text

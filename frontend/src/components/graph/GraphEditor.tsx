@@ -46,11 +46,11 @@ import { GraphExportFormatDialog } from './GraphExportFormatDialog'
 import { useGraphStore } from '../../store/graphStore'
 import { textCardsDirection } from '../../utils/textCardLayout'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { useToast } from '../shared'
 import { theme } from '../../theme'
 import { redesignAccent, redesignMonoLabelStyle, redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import { resolveGraphRouteTarget } from './graphRouteTarget'
+import { useContextDroppingToast } from '../../hooks/useContextDroppingToast'
 import { useDialogueLoader } from '../../hooks/useDialogueLoader'
 import { useGraphToolbar } from '../../hooks/useGraphToolbar'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
@@ -96,16 +96,7 @@ export const GraphEditor = memo(function GraphEditor({
   useLayoutEffect(() => () => useGraphStore.getState().clearUndoHistory(), [])
   const toast = useToast()
   const queryClient = useQueryClient()
-  const contextDroppingWarning = useTemplateSessionStore((s) => s.contextDroppingWarning)
-  const setContextDroppingWarning = useTemplateSessionStore((s) => s.setContextDroppingWarning)
-
-  useEffect(() => {
-    if (!contextDroppingWarning) {
-      return
-    }
-    toast(contextDroppingWarning, 'warning')
-    setContextDroppingWarning(null)
-  }, [contextDroppingWarning, toast, setContextDroppingWarning])
+  useContextDroppingToast(toast)
 
   const routeTarget = useMemo(
     () => resolveGraphRouteTarget(routeDialogueId),
@@ -158,13 +149,7 @@ export const GraphEditor = memo(function GraphEditor({
     setShowGameSystemsIntegrationPanel,
     showContextRulesModal,
     setShowContextRulesModal,
-    showSchemaValidationPanel,
-    schemaValidationLoading,
-    schemaValidationIsValid,
-    schemaValidationErrors,
-    schemaValidationErrorCount,
-    schemaValidationWarnings,
-    schemaValidationStructuredErrors,
+    schemaValidation,
     handleToggleSchemaValidation,
     handleSchemaIssueClick,
     showCostBreakdown,
@@ -317,13 +302,9 @@ export const GraphEditor = memo(function GraphEditor({
         )}
 
         <ExportPreviewModal
-          isOpen={toolbar.previewOpen}
-          mode={toolbar.previewMode}
-          isLoading={toolbar.previewLoading}
-          error={toolbar.previewError}
-          singlePreview={toolbar.singlePreview}
-          batchPreview={toolbar.batchPreview}
-          isExporting={toolbar.isExportingFromPreview}
+          isOpen={toolbar.exportPreview !== null}
+          mode="single"
+          singlePreview={toolbar.exportPreview}
           onClose={toolbar.closePreview}
           onExport={toolbar.handleExportFromPreview}
         />
@@ -442,13 +423,13 @@ export const GraphEditor = memo(function GraphEditor({
               />
             )}
             <SchemaValidationPanel
-              isOpen={showSchemaValidationPanel}
-              isLoading={schemaValidationLoading}
-              isValid={schemaValidationIsValid}
-              errors={schemaValidationErrors}
-              errorCount={schemaValidationErrorCount}
-              warnings={schemaValidationWarnings}
-              structuredErrors={schemaValidationStructuredErrors}
+              isOpen={schemaValidation.isOpen}
+              isLoading={schemaValidation.isLoading}
+              isValid={schemaValidation.isValid}
+              errors={schemaValidation.errors}
+              errorCount={schemaValidation.errorCount}
+              warnings={schemaValidation.warnings}
+              structuredErrors={schemaValidation.structuredErrors}
               onClose={handleToggleSchemaValidation}
               onIssueClick={handleSchemaIssueClick}
             />

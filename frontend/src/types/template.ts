@@ -199,7 +199,7 @@ export interface ABTestCreateResponse {
   total: number
 }
 
-export type TemplateSuggestionSource = 'custom' | 'prebuilt' | 'marketplace'
+export type TemplateSuggestionSource = 'custom' | 'prebuilt'
 
 export interface TemplateSuggestionRequest {
   instructions: string

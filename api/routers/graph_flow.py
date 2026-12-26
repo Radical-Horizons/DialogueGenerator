@@ -9,11 +9,8 @@ from fastapi import APIRouter, Depends, status
 
 from api.dependencies import get_request_id
 from api.exceptions import InternalServerException
-from api.schemas.graph import (
-    SimulateFlowRequest,
-    SimulateFlowResponse,
-    ValidationErrorDetail,
-)
+from api.schemas.graph import SimulateFlowRequest, SimulateFlowResponse
+from models.graph_validation import ValidationErrorDetail
 from services.graph_validation_service import GraphValidationService
 
 logger = logging.getLogger(__name__)
