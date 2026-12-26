@@ -16,6 +16,8 @@ import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import * as authorProfilesAPI from '../../api/authorProfiles'
 import * as contextAPI from '../../api/context'
 import { mockViewportWidth } from '../../test/mockViewportWidth'
+import { graphUndoRedoShortcuts } from '../../hooks/useGraphToolbar'
+import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 
 vi.mock('../../api/authorProfiles', () => ({
   listAuthorProfilesApi: vi.fn(),
@@ -240,6 +242,23 @@ describe('brief et mentions', () => {
     expect(read).toHaveTextContent('@kor')
     fireEvent.keyDown(read, { key: 'Enter' })
     expect(brief()).toHaveFocus()
+  })
+
+  it('CTRL+Z dans le brief défait la rafale dans la fiche, pas dans le seul champ', () => {
+    function Shortcuts() {
+      useKeyboardShortcuts(graphUndoRedoShortcuts(false))
+      return null
+    }
+    openScene()
+    render(<Shortcuts />)
+    renderExpanded()
+    type('Un marché')
+
+    // `false` : l'undo natif du champ est empêché.
+    expect(fireEvent.keyDown(brief(), { key: 'z', ctrlKey: true })).toBe(false)
+    expect([scene()?.brief, brief().value]).toEqual(['', ''])
+    fireEvent.keyDown(brief(), { key: 'y', ctrlKey: true })
+    expect(brief()).toHaveValue('Un marché')
   })
 
   it('flèche bas puis Entrée choisit la deuxième fiche proposée', () => {

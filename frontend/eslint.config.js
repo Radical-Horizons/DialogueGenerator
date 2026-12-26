@@ -58,7 +58,7 @@ const OVERSIZED_COMPONENTS = {
   'src/components/admin/UserManagementPanel.tsx': 330,
   'src/components/scene/InSituLineField.tsx': 327,
   'src/components/generation/DialogueFlagsPanel.tsx': 323,
-  'src/components/scene/SceneBriefField.tsx': 315,
+  'src/components/scene/SceneBriefField.tsx': 311,
   'src/components/scene/InSituTextField.tsx': 314,
   'src/components/graph/useGraphToolbarMenuItems.tsx': 313,
 }

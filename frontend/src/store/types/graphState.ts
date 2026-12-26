@@ -51,6 +51,8 @@ export interface GraphSnapshot {
    * (renommage d'un flag, 20.19 lot B) : une étape ordinaire ne revient pas sur le panneau des flags.
    */
   dialogueFlagBindings?: DialogueFlagBinding[]
+  /** Fiche d'avant l'étape (`null` : déduite), posée par les seuls gestes sur la fiche de scène. */
+  scene?: SceneSheet | null
   /** Posé par la seule restauration d'une version (10.5) : une étape ordinaire ne revient pas dessus. */
   header?: GraphSnapshotHeader
 }
@@ -198,8 +200,11 @@ export interface GraphState {
   restoreSceneVersion: (version: SceneVersionContent) => GraphSnapshot | null
   /** Titre du dialogue ; `null` le retire. Sans effet en lecture seule. */
   setDocumentTitle: (title: string | null) => void
-  /** Geste de l'auteur sur la fiche ; sans effet en lecture seule. */
-  updateScene: (change: (sheet: SceneSheet) => SceneSheet) => void
+  /**
+   * Geste de l'auteur sur la fiche, une étape de CTRL+Z ; sans effet en lecture seule. `typedField` :
+   * champ écrit au fil de la frappe, dont une rafale partage l'étape.
+   */
+  updateScene: (change: (sheet: SceneSheet) => SceneSheet, typedField?: 'brief') => void
   /** Enregistre la fiche déduite (première génération). Sans effet si elle existe. */
   ensureSceneStored: () => void
   /** Réécrit le locuteur des répliques en une seule étape de Ctrl+Z. */
@@ -464,8 +469,11 @@ export interface GraphState {
   redo: () => void
   canUndo: () => boolean
   canRedo: () => boolean
-  /** `withHeader` : l'étape reviendra aussi sur le titre, la fiche, les flags et les cycles voulus. */
-  _pushUndoSnapshot: (options?: { withHeader?: boolean }) => void
+  /**
+   * `withScene` : l'étape reviendra aussi sur la fiche ; `withHeader` : sur le titre, la fiche, les
+   * flags et les cycles voulus.
+   */
+  _pushUndoSnapshot: (options?: { withHeader?: boolean; withScene?: boolean }) => void
   clearUndoHistory: () => void
   /** Exécute plusieurs mutations synchrones comme une seule étape de Ctrl+Z. */
   runAsSingleUndoStep: (action: () => void) => void

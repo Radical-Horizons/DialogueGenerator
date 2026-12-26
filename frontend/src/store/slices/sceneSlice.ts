@@ -14,6 +14,7 @@ import {
 } from '../../utils/sceneSheet'
 import { cleanFicheChoices } from '../../utils/sceneFicheChoices'
 import { openingNode } from '../../utils/scriptPath'
+import { writeInFieldBurst } from '../utils/fieldEditBurst'
 
 export type SceneSlice = Pick<
   GraphState,
@@ -55,19 +56,30 @@ export function openSceneGeneration(
   })
 }
 
+/** Enregistrée par le front, la fiche fige la distribution qu'elle montrait. */
+function storedSheet(sheet: SceneSheet): SceneSheet {
+  const stored = { ...cleanFicheChoices(sheet) }
+  delete stored.castDeduced
+  return stored
+}
+
 function isReadOnly(state: GraphState): boolean {
   return state.canEditDocument === false || useAuthStore.getState().user?.role === 'guest'
 }
 
 export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (set, get) => ({
-  updateScene: (change) => {
+  updateScene: (change, typedField) => {
     const state = get()
     if (isReadOnly(state)) return
-    // Enregistrée par le front, la fiche fige la distribution qu'elle montrait.
-    const next = { ...cleanFicheChoices(change(effectiveSceneSheet(state))) }
-    delete next.castDeduced
-    set({ scene: next, sceneDirty: true })
-    get().markDirty()
+    const scene = storedSheet(change(effectiveSceneSheet(state)))
+    if (JSON.stringify(scene) === JSON.stringify(state.scene)) return
+    const write = (continuesBurst: boolean) => {
+      if (!continuesBurst) get()._pushUndoSnapshot({ withScene: true })
+      set({ scene, sceneDirty: true })
+      get().markDirty()
+    }
+    if (typedField) writeInFieldBurst(get, `scene|${typedField}`, write)
+    else write(false)
   },
 
   ensureSceneStored: () => {
@@ -75,8 +87,10 @@ export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (s
     if (state.scene && !state.scene.castDeduced) return
     // Sans PNJ ni PJ, la déduction n'apprend rien : enregistrée, elle ne serait plus refaite.
     const deduced = effectiveSceneSheet(state)
-    if (deduced.npcs.length === 0 && !deduced.pc) return
-    get().updateScene((sheet) => sheet)
+    if (isReadOnly(state) || (deduced.npcs.length === 0 && !deduced.pc)) return
+    // Pas un geste de l'auteur : CTRL+Z n'a rien à en défaire.
+    set({ scene: storedSheet(deduced), sceneDirty: true })
+    get().markDirty()
   },
 
   setDocumentTitle: (title) => {
