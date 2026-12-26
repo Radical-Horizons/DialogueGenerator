@@ -13,7 +13,7 @@ import {
   type SceneSheet,
 } from '../../utils/sceneSheet'
 import { cleanFicheChoices } from '../../utils/sceneFicheChoices'
-import { findPlaythroughStartNode } from '../../utils/scenarioPlaythroughEngine'
+import { openingNode } from '../../utils/scriptPath'
 
 export type SceneSlice = Pick<
   GraphState,
@@ -30,12 +30,12 @@ export function effectiveSceneSheet(state: Pick<GraphState, 'scene' | 'nodes'>):
  * ce que lisent les contrôles du graphe (context dropping, validation lore).
  */
 export function openSceneContext(
-  state: Pick<GraphState, 'scene' | 'nodes' | 'edges' | 'selectedNodeId'>,
+  state: Pick<GraphState, 'scene' | 'nodes' | 'selectedNodeId'>,
 ): { contextSelections: SceneGeneration['contextSelections']; brief: string } {
   const selected = state.selectedNodeId
     ? state.nodes.find((node) => node.id === state.selectedNodeId && node.type === 'dialogueNode')
     : undefined
-  const parentId = selected?.id ?? findPlaythroughStartNode(state.nodes, state.edges) ?? ''
+  const parentId = selected?.id ?? openingNode(state.nodes)?.id ?? ''
   const generation = openSceneGeneration(state, parentId)
   return { contextSelections: generation.contextSelections, brief: generation.brief }
 }

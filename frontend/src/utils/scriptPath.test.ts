@@ -11,6 +11,8 @@ import {
   followStep,
   listOpenSlots,
   nextOpenSlot,
+  openingNode,
+  pathAfterChoiceRemoved,
   resolveScriptPath,
   scriptChoiceChipItems,
   scriptChoiceChips,
@@ -102,6 +104,53 @@ describe('resolveScriptPath', () => {
     const reading = resolveScriptPath(DOC, [{ choiceIndex: 0, outcome: 2 }, { choiceIndex: 1 }])
     expect(reading.blocks.map((b) => b.node.id)).toEqual(['START', 'A'])
     expect(reading.ending).toEqual({ kind: 'return', link: 'RÉPONSE 02', targetId: 'START', title: 'Ouverture' })
+  })
+
+  it('partie jouée au-delà du renvoi : la réplique relue est marquée, la suite se lit', () => {
+    const reading = resolveScriptPath(DOC, [{ choiceIndex: 0, outcome: 2 }, { choiceIndex: 1 }, { choiceIndex: 1 }])
+    expect(reading.blocks.map((b) => [b.node.id, b.revisited, b.stepIndex])).toEqual([
+      ['START', false, 0],
+      ['A', false, 1],
+      ['START', true, 2],
+      ['B', false, null],
+    ])
+    expect(reading.ending).toEqual({ kind: 'none' })
+    expect(reading.crumbs).toEqual(['START', '01', 'RÉUSSITE', '02', '02'])
+  })
+
+  it('renvoi à travers une réplique sans réponses, et boucle sans aucune réponse', () => {
+    const relay: ScriptNode[] = [
+      { id: 'START', choices: [{ text: 'Vers N', targetNode: 'N' }, { text: 'Vers B', targetNode: 'B' }] },
+      { id: 'N', nextNode: 'START' },
+      { id: 'B', choices: [{ text: 'Vers N', targetNode: 'N' }] },
+    ]
+    const played = resolveScriptPath(relay, [{ choiceIndex: 1 }, { choiceIndex: 0 }, { choiceIndex: 0 }, { choiceIndex: 1 }])
+    expect(played.blocks.map((b) => [b.node.id, b.revisited])).toEqual([
+      ['START', false], ['B', false], ['N', false], ['START', true], ['N', true], ['START', true],
+    ])
+    expect(played.ending).toMatchObject({ kind: 'return', targetId: 'B' })
+
+    const loop: ScriptNode[] = [
+      { id: 'START', nextNode: 'N' },
+      { id: 'N', nextNode: 'START' },
+    ]
+    expect(resolveScriptPath(loop, [{ choiceIndex: 0 }]).ending).toMatchObject({ kind: 'return', targetId: 'START' })
+  })
+
+  it('sans START : la première réplique ouvre la scène, jamais une fin ni une barre de test', () => {
+    expect(openingNode([{ id: 'END' }, { id: 't', type: 'testNode' }, { id: 'B' }, { id: 'A' }])?.id).toBe('B')
+    expect(openingNode([{ id: 'B' }, { id: 'START' }])?.id).toBe('START')
+    expect(resolveScriptPath(DOC.slice(1)).blocks[0].node.id).toBe('A')
+    expect([...shortestScriptPaths(DOC.slice(1)).keys()]).toEqual(['A'])
+  })
+
+  it('réponse supprimée d’une réplique relue : chaque passage suit', () => {
+    const twice = [{ choiceIndex: 0, outcome: 2 as const }, { choiceIndex: 1 }, { choiceIndex: 1 }]
+    // START, lue deux fois : la réponse 01 retirée coupe au premier passage, la 02 au second.
+    expect(pathAfterChoiceRemoved(DOC, twice, 'START', 0)).toEqual([])
+    expect(pathAfterChoiceRemoved(DOC, twice, 'START', 1)).toEqual(twice.slice(0, 2))
+    expect(pathAfterChoiceRemoved(DOC, twice, 'START', 2)).toBeNull()
+    expect(pathAfterChoiceRemoved(DOC, twice, 'A', 0)).toEqual([twice[0], { choiceIndex: 0 }, twice[2]])
   })
 
   it.each([

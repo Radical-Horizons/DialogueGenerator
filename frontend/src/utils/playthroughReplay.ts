@@ -24,7 +24,6 @@ import { isIntendedEnd, isOpenTarget } from './graphChoiceLabels'
 import {
   applyPlaythroughChoice,
   choiceBlockReason,
-  findPlaythroughStartNode,
   getChoicePresentation,
   playthroughChoiceKey,
   playthroughTestDetail,
@@ -37,7 +36,7 @@ import {
   choiceIsTested,
   DEFAULT_SCRIPT_OUTCOME,
   isScriptOutcome,
-  OPENING_NODE_ID,
+  openingNode,
   outcomeField,
   pad2,
   SCRIPT_OUTCOME_LABELS,
@@ -280,7 +279,7 @@ export function replayPlaythrough(
 ): PlaythroughReplay {
   const byId = new Map(graph.nodes.map((node) => [node.id, node]))
   const reputationOverrides = options.reputation ?? {}
-  const startId = graph.nodes.length ? findPlaythroughStartNode(graph.nodes, graph.edges) : null
+  const startId = openingNode(graph.nodes)?.id ?? null
   const chosenStart = options.startNodeId ? resolveTarget(byId, options.startNodeId) : null
   const start = chosenStart ?? (startId ? resolveTarget(byId, startId) : null)
   const startOverridden = Boolean(chosenStart && chosenStart.id !== startId)
@@ -522,8 +521,7 @@ export function playPathTo(graph: PlaythroughGraphContext, targetId: string): Pl
   const path = shortestScriptPaths(scriptNodes).get(targetId)
   if (!path) return null
   const byId = new Map(graph.nodes.map((node) => [node.id, node]))
-  const start = scriptNodes.find((node) => node.id === OPENING_NODE_ID) ?? scriptNodes[0]
-  let node = start ? byId.get(start.id) : undefined
+  let node = openingNode(graph.nodes)
   const steps: PlayStep[] = []
   let next = 0
   for (let guard = 0; node && node.id !== targetId && guard <= graph.nodes.length; guard += 1) {
