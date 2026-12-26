@@ -141,6 +141,7 @@ describe('Usage et coûts', () => {
           },
         }),
         record({ reply: { state: 'missing', ...NO_REPLY } }),
+        record({ reply: { state: 'forbidden', ...NO_REPLY } }),
         record({
           reply: { state: 'forbidden', ...NO_REPLY, scene_title: 'La halle', node_title: 'Ouverture' },
           outcome: 'interrupted',
@@ -148,7 +149,7 @@ describe('Usage et coûts', () => {
         record({ reply: { state: 'forbidden', ...NO_REPLY, scene_title: 'La halle' } }),
         record({ outcome: 'failure', error_message: 'délai dépassé' }),
       ],
-      total: 5,
+      total: 6,
       page: 1,
       page_size: 50,
       total_pages: 1,
@@ -160,12 +161,13 @@ describe('Usage et coûts', () => {
     expect(column(4)).toEqual([
       'Le passeur · Le prix ›',
       'Réplique absente de la scène',
+      'Sans titre (non partagée)',
       'La halle · Ouverture (non partagée)',
       'La halle (non partagée)',
       '—',
     ])
-    expect(column(8)).toEqual(['●RÉUSSI', '●RÉUSSI', '■INTERROMPU', '●RÉUSSI', '▲ÉCHEC'])
-    expect(text(screen.getByTestId('usage-history-count'))).toBe('PAGE 1 SUR 1 · 5 APPELS')
+    expect(column(8)).toEqual(['●RÉUSSI', '●RÉUSSI', '●RÉUSSI', '■INTERROMPU', '●RÉUSSI', '▲ÉCHEC'])
+    expect(text(screen.getByTestId('usage-history-count'))).toBe('PAGE 1 SUR 1 · 6 APPELS')
     expect(screen.queryByRole('button', { name: 'Suivant' })).not.toBeInTheDocument()
 
     expect(within(table).getAllByRole('link')).toHaveLength(1)
