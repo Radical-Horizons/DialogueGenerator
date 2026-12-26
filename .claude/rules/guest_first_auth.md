@@ -15,7 +15,7 @@ paths:
 - **Panne ≠ session refusée** : seul un 401 ou 403 de `/refresh` efface la session (`isSessionRefused`, `api/client.ts`). Serveur injoignable, 429 ou 5xx : jeton gardé, l'appel échoue avec l'erreur du serveur (l'autosave réessaie) et `authStore` revalide toutes les 5 s. Ne jamais traiter « erreur » comme « déconnecté » : l'auteur passait en lecture seule après une courte coupure.
 - **`/login`** : accessible en guest (ne pas rediriger les `role === 'guest'` vers `/`). Writer/admin déjà authentifiés → redirect `/`.
 - **Logs** : ne pas POSTer `/api/v1/logs/frontend` sans `access_token` (endpoint JWT → 401 bruit prod).
-- **E2E vs prod** : Playwright force souvent `DISABLE_AUTH=true` pour les seeds ; le backend **honore quand même** un Bearer JWT valide (guest / login) pour que cold `/login` reste testable. Sans token → mock admin.
+- **E2E vs prod** : Playwright force souvent `DISABLE_AUTH=true` pour les seeds ; le backend **honore quand même** un Bearer JWT valide (guest / login) pour que cold `/login` reste testable. Sans token → le compte `admin` de la base (collections, conversations et réglages le référencent), ou un admin factice d'id `1` s'il n'est pas semé (`ADMIN_PASSWORD` absent).
 - **Preuve** : Vitest `LoginForm.boot.test.tsx` + `App.auth-boot.test.tsx` ; E2E `npm run test:e2e:auth` (cold `/login` → « Se connecter » enabled). Changement auth → cette commande avant merge.
 
 ## Jetons d'un compte : une version, révocable
