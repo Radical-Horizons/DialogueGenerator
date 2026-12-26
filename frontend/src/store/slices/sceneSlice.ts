@@ -4,7 +4,7 @@
  */
 import type { StateCreator } from 'zustand'
 import type { GraphState } from '../types/graphState'
-import { useAuthStore } from '../authStore'
+import { isSceneReadOnly } from '../utils/sceneAccess'
 import { mentionNames, useSceneCatalogStore } from '../sceneCatalogStore'
 import {
   buildSceneGeneration,
@@ -63,14 +63,10 @@ function storedSheet(sheet: SceneSheet): SceneSheet {
   return stored
 }
 
-function isReadOnly(state: GraphState): boolean {
-  return state.canEditDocument === false || useAuthStore.getState().user?.role === 'guest'
-}
-
 export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (set, get) => ({
   updateScene: (change, typedField) => {
     const state = get()
-    if (isReadOnly(state)) return
+    if (isSceneReadOnly(state)) return
     const scene = storedSheet(change(effectiveSceneSheet(state)))
     if (JSON.stringify(scene) === JSON.stringify(state.scene)) return
     const write = (continuesBurst: boolean) => {
@@ -97,7 +93,7 @@ export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (s
     if (state.scene && !state.scene.castDeduced) return
     // Sans PNJ ni PJ, la déduction n'apprend rien : enregistrée, elle ne serait plus refaite.
     const deduced = effectiveSceneSheet(state)
-    if (isReadOnly(state) || (deduced.npcs.length === 0 && !deduced.pc)) return
+    if (isSceneReadOnly(state) || (deduced.npcs.length === 0 && !deduced.pc)) return
     // Pas un geste de l'auteur : CTRL+Z n'a rien à en défaire.
     set({ scene: storedSheet(deduced), sceneDirty: true })
     get().markDirty()
@@ -105,7 +101,7 @@ export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (s
 
   setDocumentTitle: (title) => {
     const state = get()
-    if (isReadOnly(state) || !state.document) return
+    if (isSceneReadOnly(state) || !state.document) return
     const document = { ...state.document }
     if (title === null) delete document.title
     else document.title = title
@@ -114,7 +110,7 @@ export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (s
   },
 
   rewriteSpeakers: (nodeIds, speaker) => {
-    if (isReadOnly(get()) || nodeIds.length === 0) return
+    if (isSceneReadOnly(get()) || nodeIds.length === 0) return
     // Accepter la proposition est un geste sur la fiche : elle s'enregistre avec.
     get().ensureSceneStored()
     get().runAsSingleUndoStep(() => {

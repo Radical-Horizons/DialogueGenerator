@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
 import {
-  EDIT_JOURNAL_RETRY_DELAYS_MS,
   EDIT_JOURNAL_SAVE_DELAY_MS,
   beginLineEdit,
   editJournalReplyKey,
@@ -16,6 +15,7 @@ import {
   restoreLineVersion,
   useEditJournalStore,
 } from './editJournalStore'
+import { EDIT_JOURNAL_RETRY_DELAYS_MS } from './utils/editJournalServer'
 import { useWriteSlotStore } from './writeSlotStore'
 import { generatedKey } from './writeSlot/model'
 import { getEditJournal, putEditJournal, putEditJournalKeepalive } from '../api/editJournal'

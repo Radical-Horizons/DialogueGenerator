@@ -11,6 +11,7 @@ import * as graphAPI from '../api/graph'
 import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { pendingJournalEntry } from '../store/slices/persistenceSlice'
+import { announceServerVersion } from '../store/utils/announceServerVersion'
 import { buildSavePayload } from '../utils/graphSavePayload'
 import { toPersistedLayout } from '../utils/syncDocLayout'
 import * as journal from '../utils/graphJournal'
@@ -23,6 +24,7 @@ vi.mock('../api/documents', () => ({
   putDocumentKeepalive: vi.fn(),
   putLayoutKeepalive: vi.fn(),
 }))
+vi.mock('../store/utils/announceServerVersion', { spy: true })
 vi.mock('../api/graph', () => ({
   validateGraph: vi.fn(),
 }))
@@ -175,7 +177,7 @@ describe('réouverture après plantage', () => {
     expect(state().journalRecovery).toMatchObject({ conflict: true })
 
     state().resumeJournal()
-    const response = await state().saveDialogue()
+    await state().saveDialogue()
     const body = vi.mocked(documentsAPI.putDocument).mock.calls.at(-1)?.[1]
     expect(body?.revision).toBe(5)
     expect((body?.document.nodes as Array<{ line: string }>).map(({ line }) => line)).toEqual([
@@ -183,7 +185,39 @@ describe('réouverture après plantage', () => {
       '« Reste debout. »',
     ])
     expect(body?.versionOrigin).toBe('conflict')
-    expect(response.merge?.collided).toEqual(['START'])
+    expect(announceServerVersion).toHaveBeenLastCalledWith(
+      { origin: 'conflict', merge: expect.objectContaining({ collided: ['START'] }) },
+      expect.anything(),
+    )
+  })
+
+  it('scène récupérée d’une sauvegarde depuis : Reprendre rend la scène perdue entière', async () => {
+    await crashWhileSaving()
+    // La sauvegarde date d'avant la seconde réplique et portait un autre titre.
+    vi.mocked(documentsAPI.getDocument).mockResolvedValue({
+      document: { ...DOCUMENT, title: 'Ancien titre', nodes: [{ ...DOCUMENT.nodes[0], line: '« Ancienne. »' }] },
+      schemaVersion: '1.2.0',
+      revision: 9_000,
+      recoveredRevision: 9_000,
+    })
+    await open()
+    await vi.waitFor(() => expect(state().journalRecovery).not.toBeNull())
+    expect(state().journalRecovery).toMatchObject({ recovered: { from: 3, isWorkedOn: false } })
+
+    state().resumeJournal()
+    await state().saveDialogue()
+
+    const body = vi.mocked(documentsAPI.putDocument).mock.calls.at(-1)?.[1]
+    expect(body).toMatchObject({
+      revision: 9_000,
+      versionOrigin: 'recovery',
+      recoveredFromRevision: 3,
+      document: { title: DOCUMENT.title },
+    })
+    expect((body?.document.nodes as Array<{ line: string }>).map(({ line }) => line)).toEqual([
+      LOST_LINE,
+      DOCUMENT.nodes[1].line,
+    ])
   })
 
   it('le serveur tient un envoi de cette saisie, arrivé sans réponse : ni conflit, ni autre version', async () => {

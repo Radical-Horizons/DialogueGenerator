@@ -65,6 +65,7 @@ export const SCENE_VERSION_ORIGIN_LABELS: Record<SceneVersionOrigin, string> = {
   restore: 'Avant une restauration',
   merge: 'Avant une fusion',
   conflict: 'Avant un conflit',
+  recovery: 'Scène récupérée',
   backup: 'Depuis une sauvegarde',
 }
 

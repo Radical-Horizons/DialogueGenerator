@@ -33,9 +33,9 @@ from services.unity_document_format import to_canonical_document
 logger = logging.getLogger(__name__)
 
 VersionOrigin = Literal[
-    "writing", "deletion", "lot", "rename", "restore", "merge", "conflict", "backup"
+    "writing", "deletion", "lot", "rename", "restore", "merge", "conflict", "recovery", "backup"
 ]
-RequestedOrigin = Literal["lot", "rename", "restore", "merge", "conflict"]
+RequestedOrigin = Literal["lot", "rename", "restore", "merge", "conflict", "recovery"]
 
 VERSIONS_DIRECTORY = "Versions"
 VERSIONS_SUFFIX = ".versions"
@@ -304,10 +304,11 @@ class SceneVersionService:
     ) -> None:
         """Garde, si une règle le demande, l'état qu'un enregistrement du document remplace.
 
-        Deux origines viennent d'un enregistrement parti d'une révision périmée : ``conflict``
+        Trois origines viennent d'un enregistrement parti d'une révision périmée : ``conflict``
         (un même champ écrit des deux côtés, l'autre texte n'est plus que là) se garde toujours, à
         la place du conflit d'avant s'il n'en était que le début (``_outgrown``) ; ``merge`` (rien
-        n'est perdu) se garde au premier, puis au rythme de l'écriture.
+        n'est perdu) se garde au premier, puis au rythme de l'écriture ; ``recovery`` (la scène
+        récupérée d'une sauvegarde cède à celle d'un onglet ouvert avant) se garde toujours.
         """
         directory = scene_versions_dir(base_dir, document_id)
         stamp = self._stamps.get(directory, recorded)

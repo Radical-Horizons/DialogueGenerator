@@ -21,6 +21,8 @@ export interface JournalRecovery {
   entry: JournalEntry
   /** Un autre enregistrement que les nôtres est passé depuis la révision d'où partait la saisie perdue. */
   conflict: boolean
+  /** La scène est revenue d'une sauvegarde depuis : la saisie perdue la remplace, sans fusion. */
+  recovered: RecoveredOver | null
   /** État d'où partait la saisie perdue ; `null` si l'entrée, d'avant la fusion, ne le dit pas. */
   base: StoredScene | null
 }
@@ -92,10 +94,19 @@ export interface GraphSnapshotHeader {
 }
 
 /** Ce qui remplace l'état du serveur : il garde alors celui-ci comme version de la scène (10.5). */
-export type VersionOrigin = 'lot' | 'rename' | 'restore' | 'merge' | 'conflict'
+export type VersionOrigin = 'lot' | 'rename' | 'restore' | 'merge' | 'conflict' | 'recovery'
+
+/** Scène d'ici remise entière à la place de celle qu'une sauvegarde a rendue. */
+export interface RecoveredOver {
+  /** Révision d'avant la récupération d'où part la scène d'ici : un onglet plus avancé garde encore la sienne. */
+  from: number
+  /** La scène récupérée avait été modifiée depuis : cette suite aussi quitte la scène pour Versions. */
+  isWorkedOn: boolean
+}
 
 export interface VersionMark {
   origin: VersionOrigin
+  recovery?: RecoveredOver
   /** Fusions faites depuis le dernier enregistrement abouti : il les annonce. */
   merge?: MergeReport
 }
@@ -195,6 +206,8 @@ export interface GraphState {
   remoteChanges: RemoteChanges[]
   /** Ce que la fiche a reçu sans geste de l'auteur, depuis l'ouverture (voir `GraphSnapshot.arrivalsSeen`). */
   sheetArrivals: SheetChange[]
+  /** Compte qui a lu la scène ouverte : ses droits sont les siens, un autre la relit. */
+  loadedByUserId: string | null
   /** Le document existe sur le serveur (lu ou déjà écrit) : l'autosave ne doit jamais le recréer. */
   documentPersisted: boolean
 
@@ -605,6 +618,7 @@ export const initialState = {
   layoutRevision: null as number | null,
   acknowledgedLayout: null as Record<string, unknown> | null,
   acknowledgedScene: null as StoredScene | null,
+  loadedByUserId: null as string | null,
   documentPersisted: false,
   scene: null as SceneSheet | null,
   canEditDocument: true,

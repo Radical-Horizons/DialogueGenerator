@@ -81,7 +81,7 @@ export const busySlotRefs = (dialogueId: string): SceneLotSlotRef[] => busyRefs(
 
 const optionHistory = createOptionHistory(useWriteSlotStore)
 registerReplyOptionsHistory(optionHistory)
-export const { followShownTexts, renameMechanicInOptions } = optionHistory
+export const { renameMechanicInOptions } = optionHistory
 
 useWriteSlotStore.subscribe(persistSlots)
 
@@ -122,4 +122,4 @@ export function useReplyOptions(nodeId: string): ReplyOptions | null {
 }
 
 // Options et provenance du dialogue ouvert recopiées dans son journal d'édition (20.17).
-installEditJournalReplies(useWriteSlotStore)
+installEditJournalReplies(useWriteSlotStore, optionHistory)

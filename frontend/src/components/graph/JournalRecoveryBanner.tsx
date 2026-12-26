@@ -89,11 +89,13 @@ export function JournalRecoveryBanner() {
         style={{ ...monoStyle, flex: '1 1 220px', minWidth: 0, color: redesignText.strong }}
       >
         MODIFICATIONS NON ENREGISTRÉES RETROUVÉES{clock ? ` · ${clock}` : ''}
-        {recovery.conflict ? (
+        {recovery.recovered || recovery.conflict ? (
           <>
             <br />
             <span data-testid="journal-recovery-conflict" style={{ color: redesignText.secondary }}>
-              MODIFIÉ AILLEURS DEPUIS · REPRENDRE RÉUNIT LES DEUX
+              {recovery.recovered
+                ? `SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS${recovery.recovered.isWorkedOn ? ', PUIS MODIFIÉE' : ''} · REPRENDRE REMET LA VÔTRE`
+                : 'MODIFIÉ AILLEURS DEPUIS · REPRENDRE RÉUNIT LES DEUX'}
             </span>
           </>
         ) : null}

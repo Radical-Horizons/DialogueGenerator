@@ -19,13 +19,13 @@ import type {
 import { randomUuid } from '../utils/randomId'
 import { lostFiches, withNewSearch, withoutSearch } from '../utils/sceneFicheChoices'
 import { buildSceneSearchRequest, hasSearchMatter, searchStartOf } from '../utils/sceneSearchRequest'
-import { useAuthStore } from './authStore'
 import { useGraphStore } from './graphStore'
 import { mentionNames, useSceneCatalogStore } from './sceneCatalogStore'
 import { sceneFicheStatusOf, useSceneFicheStatusStore } from './sceneFicheStatusStore'
 import { effectiveSceneSheet } from './slices/sceneSlice'
 import { classifyTurnFailure, modelRequestError, serverError } from './utils/conversationErrors'
 import { isGraphLeft, openDialogueId, openDialogueRef } from './utils/dialogueOrigin'
+import { isSceneReadOnly } from './utils/sceneAccess'
 
 export interface SceneSearchRun {
   searchId: string
@@ -70,10 +70,6 @@ function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
   const rest = { ...record }
   delete rest[key]
   return rest
-}
-
-function canWrite(): boolean {
-  return useGraphStore.getState().canEditDocument !== false && useAuthStore.getState().user?.role !== 'guest'
 }
 
 /** Sans la trace des outils : inutile ensuite, et la fiche doit tenir dans un enregistrement de sortie. */
@@ -139,7 +135,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
     start: async () => {
       const graph = useGraphStore.getState()
       const dialogueId = openDialogueId(graph)
-      if (!dialogueId || get().runs[dialogueId] || !canWrite()) return
+      if (!dialogueId || get().runs[dialogueId] || isSceneReadOnly(graph)) return
       const sheet = effectiveSceneSheet(graph)
       const nodes = graph.document?.nodes
       if (!hasSearchMatter(sheet, nodes)) return
@@ -213,7 +209,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
       const waiting = get().received[dialogueId]
       const graph = useGraphStore.getState()
       // Un graphe quitté reste en mémoire sans que rien ne l'enregistre : la pose attend le retour.
-      if (!waiting || openDialogueId(graph) !== dialogueId || isGraphLeft(graph) || !canWrite()) return
+      if (!waiting || openDialogueId(graph) !== dialogueId || isGraphLeft(graph) || isSceneReadOnly(graph)) return
       set((s) => ({ received: omit(s.received, dialogueId) }))
       graph.receiveInScene((sheet) => withNewSearch(sheet, waiting.search, waiting.lostIds))
     },

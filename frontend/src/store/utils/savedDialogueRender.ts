@@ -5,18 +5,16 @@
  */
 import { previewUnityDialogueExport, validateDocumentSchema } from '../../api/dialogues'
 import type { ExportPreviewResponse, ValidateSchemaResponse } from '../../types/graph'
-import { useAuthStore } from '../authStore'
 import { useGraphStore } from '../graphStore'
 import { saveGraphBeforeLeaving } from './saveGraphBeforeLeaving'
+import { isSceneReadOnly } from './sceneAccess'
 
 /**
  * Le dernier texte écrit rejoint d'abord le fichier. Invité ou dialogue en lecture seule : rien à
  * enregistrer, le rendu part du document tel qu'il est.
  */
 export async function savePendingText(): Promise<void> {
-  const readOnly =
-    useGraphStore.getState().canEditDocument === false || useAuthStore.getState().user?.role === 'guest'
-  if (!readOnly) await saveGraphBeforeLeaving()
+  if (!isSceneReadOnly(useGraphStore.getState())) await saveGraphBeforeLeaving()
 }
 
 async function savedDialogueId(): Promise<string> {

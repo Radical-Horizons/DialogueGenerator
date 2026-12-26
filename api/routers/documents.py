@@ -188,6 +188,8 @@ def get_document(
             revision=revision,
             capabilities=_capabilities_response(persisted.capabilities),
             saveId=persisted.save_id,
+            recoveredRevision=persisted.recovered_revision,
+            recoveredFromRevision=persisted.recovered_from_revision,
         )
     except DialogueAccessDeniedError:
         _raise_access_denied(document_id)
@@ -512,7 +514,11 @@ def get_edit_journal(
         journal = persisted.journal
         if is_guest(current_user):
             journal = _journal_without_costs(journal)
-        return EditJournalGetResponse(journal=journal, revision=persisted.revision)
+        return EditJournalGetResponse(
+            journal=journal,
+            revision=persisted.revision,
+            recoveredRevision=persisted.recovered_revision,
+        )
     except DialogueAccessDeniedError:
         _raise_access_denied(document_id)
     except (FileNotFoundError, DialogueNotFoundError):
@@ -588,7 +594,11 @@ def put_edit_journal(
         )
         return PutEditJournalResponse(revision=new_revision)
     except DialogueRevisionConflictError as exc:
-        payload = EditJournalGetResponse(journal=exc.payload, revision=exc.revision)
+        payload = EditJournalGetResponse(
+            journal=exc.payload,
+            revision=exc.revision,
+            recoveredRevision=exc.recovered_revision,
+        )
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
             content=payload.model_dump(),
@@ -725,6 +735,7 @@ def put_document(
             version_origin=body.versionOrigin,
             save_id=body.saveId,
             after_save_id=body.afterSaveId,
+            recovered_from_revision=body.recoveredFromRevision,
         )
 
         logger.info(f"PUT document {doc_id} revision={new_revision} mode={'export' if exporting else 'draft'} (request_id: {request_id})")
@@ -746,6 +757,8 @@ def put_document(
                 )
             ),
             saveId=exc.save_id,
+            recoveredRevision=exc.recovered_revision,
+            recoveredFromRevision=exc.recovered_from_revision,
         )
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,

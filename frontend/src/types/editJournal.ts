@@ -71,6 +71,8 @@ export interface EditJournal {
 export interface EditJournalGetResponse {
   journal: EditJournal
   revision: number
+  /** Révision posée quand la scène est revenue d'une sauvegarde. */
+  recoveredRevision?: number | null
 }
 
 export interface PutEditJournalRequest {

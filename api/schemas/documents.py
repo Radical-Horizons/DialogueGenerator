@@ -37,6 +37,21 @@ class DocumentGetResponse(BaseModel):
             "dont la réponse s'est perdue y reconnaît son propre envoi."
         ),
     )
+    recoveredRevision: Optional[int] = Field(
+        default=None,
+        description=(
+            "Révision posée quand la scène est revenue d'une sauvegarde. Un client parti d'une "
+            "révision plus basse, mais au-dessus de ``recoveredFromRevision``, tient une scène plus "
+            "avancée : il la garde entière, sans fusion."
+        ),
+    )
+    recoveredFromRevision: Optional[int] = Field(
+        default=None,
+        description=(
+            "Dernière révision d'avant la récupération dont la scène descend : celle de l'archive, "
+            "puis celle de l'onglet le plus avancé qui a remis la sienne."
+        ),
+    )
 
 
 class PutDocumentRequest(BaseModel):
@@ -63,8 +78,8 @@ class PutDocumentRequest(BaseModel):
         default=None,
         description=(
             "Ce qui remplace l'état présent (première pose d'un lot, renommage, restauration, "
-            "fusion après un 409, conflit de texte après un 409) : le serveur garde cet état comme "
-            "version de la scène, sous ce libellé."
+            "fusion après un 409, conflit de texte après un 409, scène ouverte avant une "
+            "récupération) : le serveur garde cet état comme version de la scène, sous ce libellé."
         ),
     )
     saveId: Optional[str] = Field(
@@ -76,6 +91,14 @@ class PutDocumentRequest(BaseModel):
         description=(
             "Enregistrement encore sans réponse dont ``revision`` devine le résultat (page quittée "
             "pendant l'envoi). 409 si la révision présente vient d'un autre."
+        ),
+    )
+    recoveredFromRevision: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Scène remise entière à la place d'une sauvegarde : révision, d'avant la récupération, "
+            "d'où elle part."
         ),
     )
 
@@ -184,6 +207,9 @@ class EditJournalGetResponse(BaseModel):
 
     journal: Dict[str, Any] = Field(..., description="Journal d'édition ({entries: {...}})")
     revision: int = Field(..., ge=1, description="Révision du journal (indépendante du document)")
+    recoveredRevision: Optional[int] = Field(
+        default=None, description="Comme celle du document, à la révision du journal."
+    )
 
 
 class PutEditJournalRequest(BaseModel):

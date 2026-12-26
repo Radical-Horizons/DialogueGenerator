@@ -20,6 +20,7 @@ import { useLLMStore } from '../llmStore'
 import { buildGenerateNodeRequest } from '../slices/generationSlice'
 import type { GraphState } from '../types/graphState'
 import { captureDialogueOrigin, openDialogueId, type DialogueOrigin } from '../utils/dialogueOrigin'
+import { isSceneReadOnly } from '../utils/sceneAccess'
 import { warnIfBudgetNear } from './budget'
 import { openJobStream, type JobEnd } from './jobStream'
 import {
@@ -343,7 +344,8 @@ export function createJobs(
 
   const resumeJobs = (dialogueId: string): void => {
     const graph = useGraphStore.getState()
-    if (openDialogueId(graph) !== dialogueId) return
+    // En lecture seule, un texte repris se poserait sans être enregistré : il attend sur ce poste.
+    if (openDialogueId(graph) !== dialogueId || isSceneReadOnly(graph)) return
     restoreResults(dialogueId)
     const held = Object.entries(store.getState().generations)
     const jobs = Object.entries(readPersistedJobs()).flatMap(([storedKey, job]) => {
