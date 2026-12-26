@@ -658,6 +658,6 @@ class ExpandTreeResponse(BaseModel):
     )
     cost_usd: Optional[float] = Field(None, description="Coût USD estimé (dry-run ou cumul)")
     llm_model_identifier: str = Field(
-        default=ModelNames.GPT_5_MINI,
+        default=ModelNames.ECONOMY,
         description="Modèle LLM effectivement utilisé",
     )

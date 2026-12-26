@@ -267,8 +267,6 @@ export const nightTokens = {
     focusHeader: '0.4',
     /** Touche ou prix à l'intérieur d'un bouton plein. */
     onFill: '1',
-    /** Rangée non choisie d'une liste (`listItemSelectionStyle`). */
-    row: '0.9',
     /** Réplique rejetée de la revue en série. */
     rejected: '0.9',
     /** Filtre du tiroir Lot qui ne retire rien. */
@@ -635,7 +633,6 @@ export const paperTokens = {
     focusBlock: '0.5',
     focusHeader: '0.4',
     onFill: '0.85',
-    row: '0.85',
     rejected: '0.92',
     idleFilter: '0.9',
     stale: '0.9',
@@ -741,7 +738,6 @@ const NO_DIM = {
   focusBlock: '1',
   focusHeader: '1',
   onFill: '1',
-  row: '1',
   rejected: '1',
   idleFilter: '1',
   stale: '1',

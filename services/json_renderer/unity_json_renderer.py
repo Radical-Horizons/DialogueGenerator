@@ -3,8 +3,6 @@
 import logging
 from typing import List, Dict, Any, Set, Tuple
 
-# Imports d'Interaction supprimés - système obsolète remplacé par Unity JSON direct
-
 logger = logging.getLogger(__name__)
 
 
@@ -22,9 +20,6 @@ class UnityJsonRenderer:
         "testCriticalSuccessNode",
     ]
 
-    # Méthodes render_interactions, render_interactions_to_string, render_interactions_to_file,
-    # et _interaction_to_node supprimées - système obsolète remplacé par Unity JSON direct
-    
     def _normalize_node(self, node: Dict[str, Any]) -> Dict[str, Any]:
         """Normalise un nœud en supprimant les champs vides selon les règles Unity.
         
