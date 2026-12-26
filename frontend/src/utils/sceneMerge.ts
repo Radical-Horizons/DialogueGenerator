@@ -8,7 +8,7 @@
  * une réécriture. Fonctions pures : ce qui n'a pas changé garde son objet.
  */
 import type { DialogueFlagBinding } from '../types/dialogueFlags'
-import { isOpenTarget } from './graphChoiceLabels'
+import { choiceHasNonemptyTest, isIntendedEnd, isOpenTarget } from './graphChoiceLabels'
 import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { sameJson } from './sameJson'
 import { parseSceneSheet, type SceneSheet } from './sceneSheet'
@@ -49,7 +49,8 @@ export interface MergeReport {
 }
 
 const NODE_LINKS = new Set(['nextNode'])
-const CHOICE_LINKS = new Set<string>(['targetNode', ...TEST_RESULT_EDGE_CONFIG.map(({ field }) => field)])
+const OUTCOME_LINKS: readonly string[] = TEST_RESULT_EDGE_CONFIG.map(({ field }) => field)
+const CHOICE_LINKS = new Set(['targetNode', ...OUTCOME_LINKS])
 const isLink = (field: string) => NODE_LINKS.has(field) || CHOICE_LINKS.has(field)
 
 /** `status` suit la relecture d'une génération, pas le texte : il ne fait ni collision ni réécriture. */
@@ -276,6 +277,53 @@ function relinkRestored(
   })
 }
 
+/** Où une réponse porte sa suite : testée, elle n'a pas de cible, sa suite est l'issue « Réussite ». */
+const followUpOf = (choice: Fields) => (choiceHasNonemptyTest(choice) ? 'testSuccessNode' : 'targetNode')
+const isFree = (choice: Fields) => isOpenTarget(choice[followUpOf(choice)] as string)
+
+/**
+ * Fusionnés champ par champ, deux côtés peuvent laisser des liens que l'éditeur ne lit pas et que
+ * l'enregistrement suivant effacerait : une cible sur une réponse testée, des issues sans test. Le
+ * lien va là où l'éditeur l'aurait mis (`withChoiceMechanic`) ; sans place libre, il est à relire.
+ */
+function settleChoiceLinks(choice: Fields, onLost: () => void): Fields {
+  const unread = choiceHasNonemptyTest(choice) ? ['targetNode'] : OUTCOME_LINKS
+  const stray = unread.filter((field) => choice[field] !== undefined)
+  if (stray.length === 0) return choice
+  const settled = { ...choice }
+  const place = followUpOf(choice)
+  for (const field of stray) {
+    delete settled[field]
+    if (isOpenTarget(choice[field] as string) || settled[place] === choice[field]) continue
+    if (isFree(settled)) settled[place] = choice[field]
+    else onLost()
+  }
+  return settled
+}
+
+/**
+ * Même chose pour la suite d'une réplique, qui ne se lit plus dès qu'elle a une réponse : elle passe
+ * à celle qui avait repris la suite d'avant (`addChoice`), sinon à la première encore à écrire.
+ */
+function settleNextNode(node: Fields, formerNext: unknown, onLost: () => void): Fields {
+  const choices = choicesOf(node)
+  if (choices.length === 0 || node.nextNode === undefined) return node
+  const { nextNode, ...settled } = node
+  const leadsTo = (target: unknown) => (choice: Fields) => choice[followUpOf(choice)] === target
+  if (isOpenTarget(nextNode as string) || choices.some(leadsTo(nextNode))) return settled
+  const heir =
+    (isOpenTarget(formerNext as string) ? undefined : choices.find(leadsTo(formerNext))) ??
+    choices.find((choice) => isFree(choice) && !isIntendedEnd(choice))
+  if (!heir) {
+    onLost()
+    return settled
+  }
+  return {
+    ...settled,
+    choices: choices.map((choice) => (choice === heir ? { ...choice, [followUpOf(choice)]: nextNode } : choice)),
+  }
+}
+
 function mergeNodes(ours: Fields[], remote: RemoteChanges, report: MergeReport): Fields[] {
   const before = keyed(remote.before.nodes, nodeKeyOf)
   const collided = new Set<string>()
@@ -296,11 +344,16 @@ function mergeNodes(ours: Fields[], remote: RemoteChanges, report: MergeReport):
         rewritten: fieldsRewritten,
         onRestored: () => restored.add(id),
         mergeOne: (_choice, wasChoice, mineChoice, otherChoice) =>
-          mergeFields(wasChoice, mineChoice, otherChoice, { presenceWins: isLink, onCollision }),
+          settleChoiceLinks(
+            mergeFields(wasChoice, mineChoice, otherChoice, { presenceWins: isLink, onCollision }),
+            onCollision,
+          ),
       })
-      return choices === mine.choices || (choices.length === 0 && choicesOf(mine).length === 0)
-        ? node
-        : { ...node, choices }
+      const answered =
+        choices === mine.choices || (choices.length === 0 && choicesOf(mine).length === 0)
+          ? node
+          : { ...node, choices }
+      return settleNextNode(answered, was.nextNode, onCollision)
     },
   })
   report.collided.push(...collided)

@@ -168,6 +168,91 @@ describe('mergeScene — réponses', () => {
   })
 })
 
+/** L'éditeur ne lit qu'une forme : une suite ou des réponses, une cible ou les issues d'un test. */
+describe('mergeScene — un lien écrit d’un côté, sa place changée de l’autre', () => {
+  const paid = reply('payée', 'Réplique payée')
+  const both = (base: MergeableScene, a: MergeableScene, b: MergeableScene) => [merge(base, a, b), merge(base, b, a)]
+  const answersOf = (merged: MergeableScene) => byId(merged).X.choices as Fields[]
+
+  it('une suite ici, la première réponse là-bas : la réponse mène à la suite', () => {
+    const base = scene([reply('X', 'x0')])
+    const followed = scene([reply('X', 'x0', { nextNode: 'payée' }), paid])
+    const answered = scene([
+      reply('X', 'x0', { choices: [answer('fin', 'Partir', { intendedEnd: true }), answer('c0', 'Rester')] }),
+    ])
+    for (const { scene: merged, report } of both(base, followed, answered)) {
+      expect(byId(merged).X.nextNode).toBeUndefined()
+      expect(answersOf(merged).map(({ targetNode }) => targetNode)).toEqual(['END', 'payée'])
+      expect(report).toEqual(SILENT)
+    }
+  })
+
+  it('une réplique insérée avant la suite que la première réponse reprend : la réponse mène à elle', () => {
+    const old = reply('Y', 'y0')
+    const base = scene([reply('X', 'x0', { nextNode: 'Y' }), old])
+    const inserted = scene([reply('X', 'x0', { nextNode: 'payée' }), { ...paid, nextNode: 'Y' }, old])
+    const answered = scene([
+      reply('X', 'x0', { choices: [answer('c0', 'Neuve'), answer('c1', 'Rester', { targetNode: 'Y' })] }),
+      old,
+    ])
+    for (const { scene: merged, report } of both(base, inserted, answered)) {
+      expect(answersOf(merged).map(({ targetNode }) => targetNode)).toEqual(['END', 'payée'])
+      expect(report).toEqual(SILENT)
+    }
+  })
+
+  it('aucune réponse libre pour la suite : la réplique est à relire', () => {
+    const base = scene([reply('X', 'x0')])
+    const followed = scene([reply('X', 'x0', { nextNode: 'payée' }), paid])
+    const answered = scene([
+      reply('X', 'x0', { choices: [answer('c0', 'Rester', { targetNode: 'Z' })] }),
+      reply('Z', 'z0'),
+    ])
+    for (const { scene: merged, report } of both(base, followed, answered)) {
+      expect(ids(merged).sort()).toEqual(['X', 'Z', 'payée'])
+      expect(answersOf(merged)[0].targetNode).toBe('Z')
+      expect(report).toEqual({ ...SILENT, collided: ['X'] })
+    }
+  })
+
+  it('une réponse reliée ici, testée là-bas : la cible devient l’issue Réussite, comme dans l’éditeur', () => {
+    const base = scene([reply('X', 'x0', { choices: [answer('c0', 'Forcer')] })])
+    const linked = scene([reply('X', 'x0', { choices: [answer('c0', 'Forcer', { targetNode: 'payée' })] }), paid])
+    const tested = (extra: Fields = {}) =>
+      scene([
+        reply('X', 'x0', { choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force+Lutte:8', ...extra }] }),
+        reply('Z', 'z0'),
+      ])
+    for (const { scene: merged, report } of both(base, linked, tested())) {
+      expect(answersOf(merged)[0]).toEqual({
+        choiceId: 'c0',
+        text: 'Forcer',
+        test: 'Force+Lutte:8',
+        testSuccessNode: 'payée',
+      })
+      expect(report).toEqual(SILENT)
+    }
+    for (const { report } of both(base, linked, tested({ testSuccessNode: 'Z' }))) {
+      expect(report).toEqual({ ...SILENT, collided: ['X'] })
+    }
+  })
+
+  it('une issue écrite ici, le test retiré là-bas : elle devient la suite de la réponse', () => {
+    const base = scene([reply('X', 'x0', { choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force+Lutte:8' }] })])
+    const outcome = scene([
+      reply('X', 'x0', {
+        choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force+Lutte:8', testFailureNode: 'payée' }],
+      }),
+      paid,
+    ])
+    const untested = scene([reply('X', 'x0', { choices: [answer('c0', 'Forcer')] })])
+    for (const { scene: merged, report } of both(base, outcome, untested)) {
+      expect(answersOf(merged)).toEqual([answer('c0', 'Forcer', { targetNode: 'payée' })])
+      expect(report).toEqual(SILENT)
+    }
+  })
+})
+
 describe('mergeScene — répliques ajoutées et supprimées', () => {
   const base = scene([reply('A', 'a0', { nextNode: 'B' }), reply('B', 'b0', { nextNode: 'C' }), reply('C', 'c0')])
 

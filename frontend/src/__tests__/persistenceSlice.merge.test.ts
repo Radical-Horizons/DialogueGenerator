@@ -135,6 +135,17 @@ describe('saveDialogue — réunir les deux versions', () => {
     expect(response.merge?.collided).toEqual([])
   })
 
+  it('une suite écrite là-bas, la première réponse ici : la réponse y mène, la suite n’est pas orpheline', async () => {
+    const mine = state().addChoice('C')!
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      conflict([BASE[0], BASE[1], reply('C', 'c0', { nextNode: 'N' }), reply('N', 'payée')], 9),
+    )
+    const response = await state().saveDialogue()
+    expect(nodeOf('C').data.choices).toMatchObject([{ choiceId: mine, targetNode: 'N' }])
+    expect(state().edges.filter(({ source }) => source === 'C').map(({ target }) => target)).toEqual(['N'])
+    expect(response.merge).toEqual({ collided: [], collidedHeader: [], restored: [] })
+  })
+
   it('une frappe faite pendant l’envoi puis pendant la fusion part avec elle', async () => {
     type('A', 'a, i')
     let refuse!: (error: unknown) => void
