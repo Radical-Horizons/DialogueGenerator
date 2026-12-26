@@ -35,6 +35,7 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-enveloppe-en-tete-classeur-barre-de-vue-barre-d-plan.md`
   summary: Sous 1024 px, les boutons de la barre d'état (PROBLÈMES, MODÈLE, ?) restent à 20 px de haut dans une barre de 28 px, sous la cible de 44 px du README § 11 ; le rail, le tiroir, « Classeur » et la recherche en icône la tiennent.
   evidence: hors des critères du lot D, qui ne fixe 44 px que pour le classeur ; agrandir la barre change sa hauteur de 28 px (board `Main`). À trancher avec la mise en page téléphone (`Mobile`, 20.18 / 20.24).
+  status: done (dette 2026-12-26) — barre et boutons à 44 px sous 1024 px et au doigt (`useSceneTouchTargets`), tous dans la fenêtre alors que MOTS et « ? » en sortaient jusqu'à 1230 px ; `SceneStatusBar.test.tsx`, `scene-mobile.spec.ts` à 768 px.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
   summary: Le menu de compte partagé (`components/layout/AccountMenu.tsx`) annonce `aria-haspopup="menu"` sans `role="menu"`/`menuitem`, ne se ferme pas à ÉCHAP, ne déplace ni ne rend le focus, a deux boutons sans `type="button"` et écoute à la fois `mousedown` et `pointerdown`.
@@ -61,6 +62,7 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
   summary: À 1440 px, quand la barre d'état est pleine (état, branche déconnectée, contexte, tokens, modèle), l'aide de gestes est tronquée (« … L : TEC… »).
   evidence: capture headless du 2026-12-09, vue Graphe d'une scène, 1440 × 900 ; à revoir avec la vérification du libellé par 18.5b et 20.9.
+  status: done (dette 2026-12-26) — chaque geste se montre entier ou pas du tout, la liste complète est dans « ? RACCOURCIS » ; `scene-graph.spec.ts` de 1100 à 1920 px.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-monter-le-champ-dans-le-bloc-de-script-et-la-plan.md`
   summary: `CHARS_PER_LINE` (estimation de hauteur des cartes) n'a pas été recalé sur la largeur de texte du champ (326 px au lieu de 332 px) : l'estimation peut sous-compter d'une ligne sur les répliques longues.
@@ -106,6 +108,7 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-jouer-plan.md`
   summary: Entre 768 et 1023 px, les contrôles de la vue Jouer (outils de la barre de vue, champs du rail, liens d'aide, réponses non testées) restent à 22–30 px de haut, sous les 44 px du README § 11 ; au téléphone (< 768 px) le rail n'est pas monté et les cibles font 44 px.
   evidence: revue 20.24c, constat 4 ; même arbitrage que la barre d'état de 20.5d (hauteur du chrome du board `Main`).
+  status: done (dette 2026-12-26) — outils, rail, issues et fins à 44 px (`useSceneTargetHeight`) ; `PlayView.test.tsx` à 820 px, `scene-mobile.spec.ts` à 768 px.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24b-jouer-moteur.md`
   summary: Jouer ne simule pas le forçage par l'influence (`allowInfluenceForcing`, `influenceThreshold`) : une réponse verrouillée qui se forcerait avec assez d'influence reste verrouillée dans la partie.
   evidence: hors du lot B par décision de spec (« Never ») ; l'influence par locuteur existe désormais dans le rejeu (`replayPlaythrough`, `relations`), il reste à dire quand le seuil ouvre la réponse et comment le rail le montre. Décision de l'auteur (2026-12-26) : pas maintenant, la règle du jeu est à fixer d'abord.

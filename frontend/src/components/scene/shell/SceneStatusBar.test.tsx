@@ -18,12 +18,13 @@ import { useSceneFicheStatusStore } from '../../../store/sceneFicheStatusStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
 import { SCENE_ESTIMATE_DEBOUNCE_MS, countContextFiches } from '../../../hooks/useSceneReplyEstimate'
 import { emptySelection } from '../../../utils/sceneSheet'
-import { GRAPH_GESTURE_HINT, SceneStatusBar } from './SceneStatusBar'
+import { SceneStatusBar } from './SceneStatusBar'
 import { formatTokensPerReply } from './statusBarStyles'
 import { flushSceneDiagnostics } from '../../../store/sceneDiagnosticsStore'
 import { toTextCardsWorkingLayout } from '../../../utils/syncDocLayout'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
+import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 
 vi.mock('../../../api/graph', () => ({ estimateCost: vi.fn() }))
 vi.mock('../../../api/dialogues', () => ({ previewUnityDialogueExport: vi.fn(), validateDocumentSchema: vi.fn() }))
@@ -561,15 +562,19 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     expect(footer()).not.toHaveTextContent('TOKENS')
   })
 
-  it('vue Graphe (20.7 lot B) : aide de gestes entre l’espace flexible et MOTS · LECTURE ; jamais en Script', () => {
+  it('vue Graphe (20.7 lot B) : aide de gestes avant MOTS · LECTURE, un geste par morceau ; jamais en Script', () => {
     setScene()
     const { rerender } = render(<SceneStatusBar hasScene view="graphe" />)
     const hint = screen.getByTestId('scene-gesture-hint')
     expect(hint).toHaveTextContent('CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE')
-    expect(hint.textContent).toBe(GRAPH_GESTURE_HINT)
+    // Barre pleine : un geste se montre entier ou pas du tout, jamais « L : TEC… ».
+    expect([...hint.children].map((gesture) => gesture.textContent?.trim())).toEqual([
+      'CLIC DANS LE TEXTE : ÉCRIRE',
+      '· EN-TÊTE : DÉPLACER',
+      '· L : TECHNIQUE',
+    ])
     const words = screen.getByTestId('scene-word-count')
     expect(hint.compareDocumentPosition(words) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect((hint.previousElementSibling as HTMLElement | null)?.style.flex).toMatch(/^1/)
 
     rerender(<SceneStatusBar hasScene view="script" />)
     expect(screen.queryByTestId('scene-gesture-hint')).toBeNull()
@@ -726,8 +731,59 @@ describe('formatTokensPerReply', () => {
     expect(formatTokensPerReply(12_480).replace(/\s/g, ' ')).toBe('≈ 12 500 TOKENS / RÉPLIQUE')
     expect(formatTokensPerReply(640)).toBe('≈ 640 TOKENS / RÉPLIQUE')
   })
+})
+
+describe('SceneStatusBar — largeur et pointeur (README § 11 et 12)', () => {
+  let viewport: ViewportMock | null = null
+  beforeEach(() => {
+    vi.mocked(graphAPI.estimateCost).mockReset().mockResolvedValue({
+      estimated_cost_eur: 0.01,
+      prompt_tokens: 12_000,
+      completion_tokens: 480,
+      model_id: 'gpt-6.2-sol',
+      provider: 'openai',
+    })
+  })
+  afterEach(() => {
+    viewport?.restore()
+    viewport = null
+  })
+
+  it.each([
+    ['tablette à la souris', 820, false],
+    ['grande tablette au doigt', 1366, true],
+  ])('%s (%i px) : barre et boutons de 44 px, sans chevauchement, « ? » seul', (_case, width, coarsePointer) => {
+    viewport = mockViewportWidth(width, { coarsePointer })
+    useGraphStore.getState().resetGraph()
+    useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
+    setWriter()
+    setScene()
+    render(<SceneStatusBar hasScene view="script" contextDrawerAllowed />)
+    const bar = footer()
+    expect(bar).toHaveStyle({ height: '44px' })
+    for (const id of ['scene-health-button', 'scene-context-count', 'scene-model-button', 'scene-shortcuts-button']) {
+      expect(within(bar).getByTestId(id)).toHaveStyle({ height: '44px', margin: '0px' })
+    }
+    expect(within(bar).getByRole('button', { name: '? RACCOURCIS' })).toHaveTextContent(/^\?$/)
+    // Le popover reste ancré à son bouton : seul le téléphone le fixe aux bords.
+    fireEvent.click(within(bar).getByTestId('scene-model-button'))
+    expect(document.getElementById('scene-model-popover')).toHaveStyle({ position: 'absolute' })
+  })
+
+  it('sous 1280 px : TOKENS / RÉPLIQUE laisse sa place aux commandes', async () => {
+    viewport = mockViewportWidth(1440)
+    useGraphStore.getState().resetGraph()
+    useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
+    setWriter()
+    setScene()
+    render(<SceneStatusBar hasScene view="script" />)
+    await waitFor(() => expect(screen.getByTestId('scene-tokens-per-reply')).toBeInTheDocument())
+    act(() => viewport?.setWidth(1100))
+    expect(screen.queryByTestId('scene-tokens-per-reply')).toBeNull()
+  })
 
   it('réduite (< 768 px, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE · ?, et aucune estimation demandée', async () => {
+    viewport = mockViewportWidth(375)
     useGraphStore.getState().resetGraph()
     useLLMStore.setState({ model: 'gpt-6.2-sol', availableModels: MODELS })
     setWriter()
@@ -778,6 +834,7 @@ describe('formatTokensPerReply', () => {
     expect(graphAPI.estimateCost).not.toHaveBeenCalled()
   })
   it('téléphone, vue Graphe (story 20.18 lot A) : ENREGISTRÉ · « GRAPHE · LECTURE AU TÉLÉPHONE » ··· ?', () => {
+    viewport = mockViewportWidth(375)
     useGraphStore.getState().resetGraph()
     setWriter()
     setScene()
@@ -792,7 +849,8 @@ describe('formatTokensPerReply', () => {
     expect(within(bar).queryByTestId('scene-gesture-hint')).toBeNull()
   })
 
-  it('bureau : barre de 28 px, boutons de 20 (inchangé)', () => {
+  it('bureau : barre de 28 px, boutons de 20', () => {
+    viewport = mockViewportWidth(1440)
     useGraphStore.getState().resetGraph()
     setWriter()
     setScene()

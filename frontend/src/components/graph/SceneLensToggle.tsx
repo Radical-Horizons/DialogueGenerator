@@ -4,11 +4,12 @@
  * (`sceneLens`), gardée au rechargement ; L la bascule hors d'un champ (`SceneShell`).
  */
 import type { CSSProperties } from 'react'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGraphViewStore, type SceneLens } from '../../store/graphViewStore'
 import { redesignControl, redesignFont, redesignSurface, redesignText } from '../../theme/redesignTokens'
 
-const lensButtonStyle = (pressed: boolean): CSSProperties => ({
-  height: 26,
+const lensButtonStyle = (pressed: boolean, height: number): CSSProperties => ({
+  height,
   padding: '0 11px',
   border: 'none',
   fontFamily: redesignFont.mono,
@@ -27,6 +28,7 @@ const LENSES: Array<{ lens: SceneLens; label: string }> = [
 export function SceneLensToggle() {
   const current = useGraphViewStore((s) => s.sceneLens)
   const setSceneLens = useGraphViewStore((s) => s.setSceneLens)
+  const height = useSceneTargetHeight(28) - 2
   return (
     <>
       <span aria-hidden="true" style={{ flex: 1, minWidth: 0 }} />
@@ -51,7 +53,7 @@ export function SceneLensToggle() {
               aria-pressed={current === lens}
               onClick={() => setSceneLens(lens)}
               style={{
-                ...lensButtonStyle(current === lens),
+                ...lensButtonStyle(current === lens, height),
                 ...(index > 0 && { borderLeft: `1px solid ${redesignControl.border}` }),
               }}
             >
