@@ -3,6 +3,7 @@
  * ARTISANAT 6) · RÉUSSITE », calculée sans dé sur les scores figés au moment du choix. « FORCER
  * L'ISSUE » en impose une autre : la calculée est barrée et la partie repart de cette issue.
  */
+import { useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
 import { redesignHairline, redesignSurface, redesignText, redesignAccent, redesignPalette } from '../../../theme/redesignTokens'
 import { OUTCOME_LONG_LABELS, type PlayResolution as PlayResolutionModel } from '../../../utils/playthroughReplay'
 import { SCRIPT_OUTCOME_LABELS, type ScriptOutcome } from '../../../utils/scriptPath'
@@ -12,13 +13,11 @@ import { OUTCOME_COLORS, resolutionScoreLabel, resolutionTestLabel } from './pla
 export function PlayResolution({
   resolution,
   onForce,
-  compact = false,
 }: {
   resolution: PlayResolutionModel
   onForce: (outcome: ScriptOutcome) => void
-  /** Téléphone : pastilles de 44 px de haut. */
-  compact?: boolean
 }) {
+  const height = useSceneTargetHeight(24)
   const score = resolutionScoreLabel(resolution)
   const { calculated, outcome, forced } = resolution
   return (
@@ -78,7 +77,7 @@ export function PlayResolution({
               onClick={() => onForce(rank as ScriptOutcome)}
               style={{
                 ...monoText(10, '0.06em'),
-                height: compact ? 44 : 24,
+                height,
                 padding: '0 9px',
                 borderRadius: 99,
                 border: `1px solid ${on ? color : redesignPalette.border}`,

@@ -1,17 +1,17 @@
 /**
  * Fiche de scène repliée (boards `Main` et `Ambiance`) : titre serif et ses commandes, puis
- * PNJ · PJ · LIEU · BRIEF en puces. En Pleine, filigrane du premier PNJ illustré.
+ * PNJ · PJ · LIEU · BRIEF en puces. En Pleine, filigrane du premier PNJ illustré. Au téléphone,
+ * c'est `SceneSheetPhoneBand`.
  */
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { gddImageKey } from '../../api/gddImages'
 import { useSceneAmbiance } from '../../hooks/useSceneAmbiance'
-import { useScenePhone } from '../../hooks/useSceneBinderLayout'
 import { useGddImage, useGddImageIndex } from '../../store/gddImageStore'
 import { redesignFont, redesignHairline, redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import type { SceneSheet } from '../../utils/sceneSheet'
 import { DistributionChip, PlaceChip } from './SceneSheetChips'
 import { SHEET_BAND_PADDING_X, chipMono, ellipsis } from './sceneStyles'
-import { speakerColor } from './script/scriptModel'
+import { chipColor } from './script/scriptMarginModel'
 
 const TITLE_ROW_GAP = 20
 
@@ -33,18 +33,11 @@ function useElementWidth(element: HTMLElement | null): number | null {
   return width
 }
 
-/** Couleur du Script pour les deux premiers PNJ ; au-delà, le gris des libellés manquerait de contraste. */
-function chipColor(name: string, npcs: SceneSheet['npcs']): string | null {
-  const color = speakerColor(name, npcs)
-  return color === redesignText.label ? null : color
-}
-
 export function SceneSheetBand({ sheet, title, controls }: { sheet: SceneSheet; title: string; controls: ReactNode }) {
-  const phone = useScenePhone()
-  // Filigrane du bandeau (lot B) : celui du premier PNJ illustré ; Pleine seulement, jamais au téléphone.
+  // Filigrane du bandeau (lot B) : celui du premier PNJ illustré ; Pleine seulement.
   const imageIndex = useGddImageIndex(sheet.npcs.some((npc) => gddImageKey(npc.entryId) !== null))
   const filigraneEntryId =
-    !phone && imageIndex
+    imageIndex
       ? (sheet.npcs.find((npc) => {
           const key = gddImageKey(npc.entryId)
           return key !== null && imageIndex[key] !== undefined
@@ -84,9 +77,7 @@ export function SceneSheetBand({ sheet, title, controls }: { sheet: SceneSheet; 
           position: 'relative',
           display: 'flex',
           alignItems: 'baseline',
-          flexWrap: phone ? 'wrap' : 'nowrap',
           columnGap: TITLE_ROW_GAP,
-          rowGap: redesignSpacing.xs,
           minWidth: 0,
         }}
       >
@@ -98,7 +89,7 @@ export function SceneSheetBand({ sheet, title, controls }: { sheet: SceneSheet; 
             margin: 0,
             fontFamily: redesignFont.serif,
             fontWeight: 400,
-            fontSize: phone ? '22px' : '30px',
+            fontSize: '30px',
             lineHeight: 1.12,
             color: redesignText.strong,
           }}

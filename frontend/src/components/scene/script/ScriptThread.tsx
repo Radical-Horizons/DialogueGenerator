@@ -18,7 +18,7 @@ import {
 import { layer } from '../../../theme/layers'
 import { groupThousands, type ScriptCounters } from '../../../utils/scriptPath'
 import { monoText } from './scriptModel'
-import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
+import { useScenePhone, useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 
 export interface ThreadEntry {
@@ -180,7 +180,7 @@ export function ScriptThreadButton({
   onToggle: () => void
   buttonRef: RefObject<HTMLButtonElement>
 }) {
-  const phone = useScenePhone()
+  const height = useSceneTargetHeight(28)
   return (
     <button
       ref={buttonRef}
@@ -192,7 +192,7 @@ export function ScriptThreadButton({
       style={{
         ...monoText(10, '0.08em'),
         flex: 'none',
-        height: phone ? SCENE_TOUCH_TARGET_PX : 28,
+        height,
         padding: '0 10px',
         borderRadius: 6,
         border: `1px solid ${redesignControl.border}`,

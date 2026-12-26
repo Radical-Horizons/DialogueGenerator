@@ -37,6 +37,8 @@ export interface StoredScene {
 /** Document parti au serveur, sous le nom que lui donne `saveId`. */
 export type SentSave = Omit<StoredScene, 'layout'> & { saveId: string }
 
+export type SheetChange = (sheet: SceneSheet) => SceneSheet
+
 /** Réponses d'une option masquée, avant et après l'étape qui les a changées. */
 export interface HiddenChoicesChange {
   /** Réplique, par `dialogue|nœud`. */
@@ -64,6 +66,8 @@ export interface GraphSnapshot {
   edges: Edge[]
   /** Longueur de `remoteChanges` à la prise : les fusions d'après se rejouent quand on y revient. */
   remoteSeen: number
+  /** Longueur de `sheetArrivals` à la prise : ce que la fiche a reçu depuis se rejoue aussi. */
+  arrivalsSeen: number
   /** Copie profonde au moment du snapshot ; null si pas de document SoT. */
   document: Record<string, unknown> | null
   /** Copie profonde au moment du snapshot ; null si pas de layout SoT. */
@@ -73,6 +77,8 @@ export interface GraphSnapshot {
    * (renommage d'un flag, 20.19 lot B) : une étape ordinaire ne revient pas sur le panneau des flags.
    */
   dialogueFlagBindings?: DialogueFlagBinding[]
+  /** Fiche d'avant l'étape (`null` : déduite), posée par les seuls gestes sur la fiche de scène. */
+  scene?: SceneSheet | null
   /** Posé par la seule restauration d'une version (10.5) : une étape ordinaire ne revient pas dessus. */
   header?: GraphSnapshotHeader
   replyOptions: StepReplyOptions
@@ -187,6 +193,8 @@ export interface GraphState {
   unansweredSaves: SentSave[]
   /** Ce que chaque fusion a pris à l'autre version, depuis l'ouverture (voir `GraphSnapshot.remoteSeen`). */
   remoteChanges: RemoteChanges[]
+  /** Ce que la fiche a reçu sans geste de l'auteur, depuis l'ouverture (voir `GraphSnapshot.arrivalsSeen`). */
+  sheetArrivals: SheetChange[]
   /** Le document existe sur le serveur (lu ou déjà écrit) : l'autosave ne doit jamais le recréer. */
   documentPersisted: boolean
 
@@ -221,8 +229,16 @@ export interface GraphState {
   restoreSceneVersion: (version: SceneVersionContent) => GraphSnapshot | null
   /** Titre du dialogue ; `null` le retire. Sans effet en lecture seule. */
   setDocumentTitle: (title: string | null) => void
-  /** Geste de l'auteur sur la fiche ; sans effet en lecture seule. */
-  updateScene: (change: (sheet: SceneSheet) => SceneSheet) => void
+  /**
+   * Geste de l'auteur sur la fiche, une étape de CTRL+Z ; sans effet en lecture seule. `typedField` :
+   * champ écrit au fil de la frappe, dont une rafale partage l'étape.
+   */
+  updateScene: (change: SheetChange, typedField?: 'brief' | 'place') => void
+  /**
+   * Résultat arrivé en arrière-plan : la fiche le reçoit sans étape de CTRL+Z, et les étapes d'avant
+   * le gardent quand on y revient.
+   */
+  receiveInScene: (change: SheetChange) => void
   /** Enregistre la fiche déduite (première génération). Sans effet si elle existe. */
   ensureSceneStored: () => void
   /** Réécrit le locuteur des répliques en une seule étape de Ctrl+Z. */
@@ -489,11 +505,12 @@ export interface GraphState {
   canUndo: () => boolean
   canRedo: () => boolean
   /**
-   * `withHeader` : l'étape reviendra aussi sur le titre, la fiche, les flags et les cycles voulus.
-   * `rewrittenOptions` : options masquées changées avec elle, qu'elle rendra.
+   * `withScene` : l'étape reviendra aussi sur la fiche ; `withHeader` : sur le titre, la fiche, les
+   * flags et les cycles voulus. `rewrittenOptions` : options masquées changées avec elle, qu'elle rendra.
    */
   _pushUndoSnapshot: (options?: {
     withHeader?: boolean
+    withScene?: boolean
     rewrittenOptions?: readonly HiddenChoicesChange[]
   }) => void
   clearUndoHistory: () => void
@@ -531,24 +548,46 @@ export interface GraphState {
   clearDocumentFieldErrors: () => void
 }
 
-export const initialState = {
-  nodes: [] as Node[],
-  edges: [] as Edge[],
+/** Ce qu'une scène ouverte ne garde pas de la précédente : gestes, sélection, messages, enregistrements en vol. */
+export const freshSceneSession = {
   selectedNodeId: null as string | null,
   selectedNodeIds: [] as string[],
+  isGenerating: false,
+  isLoading: false,
+  isSaving: false,
+  validationErrors: [] as ValidationErrorDetail[],
+  loreExplicitValidationSummary: null as string | null,
+  highlightedNodeIds: [] as string[],
+  highlightedCycleNodes: [] as string[],
+  hasUnsavedChanges: false,
+  lastSaveError: null as string | null,
+  documentFieldErrors: [] as DocumentFieldError[],
+  lastSavedAt: null as number | null,
+  syncStatus: 'synced' as const,
+  unansweredSaves: [] as SentSave[],
+  remoteChanges: [] as RemoteChanges[],
+  sheetArrivals: [] as SheetChange[],
+  sceneDirty: false,
+  titleDirty: false,
+  flagsDirty: false,
+  isDeletingDocument: false,
+  graphFilters: {} as GraphFilters,
+  undoStack: [] as GraphSnapshot[],
+  redoStack: [] as GraphSnapshot[],
+  historyAnnouncement: null as { message: string; seq: number } | null,
+  journalRecovery: null as JournalRecovery | null,
+}
+
+export const initialState = {
+  ...freshSceneSession,
+  nodes: [] as Node[],
+  edges: [] as Edge[],
   dialogueMetadata: {
     title: 'Nouveau Dialogue',
     node_count: 0,
     edge_count: 0,
   } as GraphMetadata,
-  isGenerating: false,
-  isLoading: false,
-  isSaving: false,
   activeSaveSeq: 0,
-  validationErrors: [] as ValidationErrorDetail[],
-  loreExplicitValidationSummary: null as string | null,
-  highlightedNodeIds: [] as string[],
-  highlightedCycleNodes: [] as string[],
   intentionalCycles: (() => {
     try {
       const stored = localStorage.getItem('graph_intentional_cycles')
@@ -557,13 +596,8 @@ export const initialState = {
       return [] as string[]
     }
   })(),
-  hasUnsavedChanges: false,
-  lastSaveError: null as string | null,
-  documentFieldErrors: [] as DocumentFieldError[],
-  lastSavedAt: null as number | null,
   clientSeq: 1,
   documentId: null as string | null,
-  syncStatus: 'synced' as const,
   activeLoadSeq: 0,
   document: null as Record<string, unknown> | null,
   layout: null as Record<string, unknown> | null,
@@ -571,23 +605,12 @@ export const initialState = {
   layoutRevision: null as number | null,
   acknowledgedLayout: null as Record<string, unknown> | null,
   acknowledgedScene: null as StoredScene | null,
-  unansweredSaves: [] as SentSave[],
-  remoteChanges: [] as RemoteChanges[],
   documentPersisted: false,
   scene: null as SceneSheet | null,
-  sceneDirty: false,
   canEditDocument: true,
   canDeleteDocument: false,
   isDocumentOwner: false,
-  titleDirty: false,
-  flagsDirty: false,
-  isDeletingDocument: false,
   pendingVersionOrigins: {} as Record<string, VersionMark>,
   dialogueFlagBindings: [] as DialogueFlagBinding[],
-  graphFilters: {} as GraphFilters,
   layoutSpacingMode: 'normal' as GraphLayoutSpacingMode,
-  undoStack: [] as GraphSnapshot[],
-  redoStack: [] as GraphSnapshot[],
-  historyAnnouncement: null as { message: string; seq: number } | null,
-  journalRecovery: null as JournalRecovery | null,
 }

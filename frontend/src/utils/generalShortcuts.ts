@@ -98,6 +98,8 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
     description:
       'Carte suivante ou précédente dans l’ordre du flux (rang depuis l’ouverture, puis par position), amenée en vue, puis sortie du canvas',
   },
+  { context: 'Graphe', keys: ['clic'], description: 'Dans le texte d’une carte : écrire' },
+  { context: 'Graphe', keys: ['glisser'], description: 'Par l’en-tête d’une carte : la déplacer' },
   { context: 'Graphe', keys: ['l'], description: 'Lentille Technique (bascule TEXTE / TECHNIQUE)' },
   { context: 'Graphe', keys: ['ctrl+j'], description: 'Aller à une réplique' },
   { context: 'Graphe', keys: ['delete'], description: 'Supprimer la réplique sélectionnée, délier le fil sélectionné' },

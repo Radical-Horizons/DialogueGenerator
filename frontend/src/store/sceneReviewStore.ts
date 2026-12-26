@@ -21,7 +21,7 @@ import {
 } from '../api/sceneReview'
 import { serializeDialogueNodesForApi } from '../utils/dialoguePathContext'
 import { currentGraphGenerationSettings } from '../utils/graphGenerationSettings'
-import { readNodes } from '../utils/scriptPath'
+import { openingNode, readNodes } from '../utils/scriptPath'
 import { choiceKeyOf } from '../utils/stableChoiceId'
 import { useGraphStore } from './graphStore'
 import { useLLMStore } from './llmStore'
@@ -120,7 +120,7 @@ function reviewNodes(): Array<Record<string, unknown>> {
 async function buildRequest(dialogueId: string, store = false): Promise<SceneReviewRequest> {
   if (store) useGraphStore.getState().ensureSceneStored()
   const state = useGraphStore.getState()
-  const anchor = state.nodes.find((node) => node.id === 'START')?.id ?? state.nodes[0]?.id ?? ''
+  const anchor = openingNode(state.nodes)?.id ?? ''
   const generation = openSceneGeneration({ scene: state.scene, nodes: state.nodes }, anchor)
   const model = useLLMStore.getState().model || undefined
   const authorProfile = generation.authorProfileId

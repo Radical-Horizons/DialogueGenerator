@@ -48,6 +48,11 @@ export type ScriptOutcome = 0 | 1 | 2 | 3
 export interface ScriptStep {
   choiceIndex: number
   outcome?: ScriptOutcome
+  /**
+   * Réplique déjà lue où la partie a joué cette réponse. Sans elle, l'étape a été choisie pour la
+   * suite : un renvoi vers cette réplique, posé depuis, ne la reprend pas.
+   */
+  revisits?: string
 }
 
 export const SCRIPT_OUTCOME_LABELS = ['É. CRIT', 'ÉCHEC', 'RÉUSSITE', 'R. CRIT'] as const
@@ -73,7 +78,7 @@ const hasText = (value: unknown): boolean => typeof value === 'string' && value.
 /**
  * La réponse se suit par ses issues : un test et pas de `targetNode` (un choix testé n'en a
  * jamais ; s'il en garde un, c'est lui la suite, comme pour le comptage des emplacements, sauf
- * s'il désigne une réplique absente : `readPathNodes`).
+ * s'il désigne une réplique absente : `withoutAbsentTargets`).
  */
 export function choiceIsTested(choice: ScriptChoice): boolean {
   return choiceHasNonemptyTest(choice) && isOpenTarget(choice.targetNode)
@@ -146,24 +151,37 @@ export function readNodes(raw: unknown): ScriptNode[] {
 }
 
 /**
- * Nœuds dont se lisent chemins et emplacements. Une réponse testée n'y garde pas une cible absente :
- * elle se suit par ses issues, celles qu'écrit une génération (miroir : `_script_nodes` du serveur).
+ * Réplique d'ouverture : `START`, sinon la première de la scène. Même règle que Santé côté serveur
+ * (`_resolve_graph_entry_node_id`) : Script, Jouer et diagnostics partent du même endroit.
  */
+export function openingNode<T extends { id: string; type?: unknown }>(nodes: readonly T[]): T | undefined {
+  return (
+    nodes.find((node) => node.id === OPENING_NODE_ID) ??
+    nodes.find((node) => node.id !== 'END' && node.type !== 'testNode')
+  )
+}
+
+/**
+ * Réponses telles qu'elles se suivent. Une réponse testée n'y garde pas une cible absente : elle se
+ * suit par ses issues, celles qu'écrit une génération (miroir : `_script_nodes` du serveur).
+ * Rend le même tableau quand rien ne change.
+ */
+export function withoutAbsentTargets(choices: ScriptChoice[], ids: ReadonlySet<string>): ScriptChoice[] {
+  const keepsAbsentTarget = (choice: ScriptChoice | null): boolean =>
+    choice !== null && !!choice.targetNode && choiceHasNonemptyTest(choice) && !ids.has(choice.targetNode)
+  if (!choices.some(keepsAbsentTarget)) return choices
+  return choices.map((choice) => (keepsAbsentTarget(choice) ? { ...choice, targetNode: undefined } : choice))
+}
+
+/** Nœuds dont se lisent chemins et emplacements (`withoutAbsentTargets`). */
 function readPathNodes(raw: unknown): ScriptNode[] {
   const nodes = readNodes(raw)
   const ids = new Set(nodes.map((node) => node.id))
-  const keepsAbsentTarget = (choice: ScriptChoice | null): boolean =>
-    choice !== null && !!choice.targetNode && choiceHasNonemptyTest(choice) && !ids.has(choice.targetNode)
-  return nodes.map((node) =>
-    Array.isArray(node.choices) && node.choices.some(keepsAbsentTarget)
-      ? {
-          ...node,
-          choices: node.choices.map((choice) =>
-            keepsAbsentTarget(choice) ? { ...choice, targetNode: undefined } : choice,
-          ),
-        }
-      : node,
-  )
+  return nodes.map((node) => {
+    if (!Array.isArray(node.choices)) return node
+    const choices = withoutAbsentTargets(node.choices, ids)
+    return choices === node.choices ? node : { ...node, choices }
+  })
 }
 
 function choicesOf(node: ScriptNode): ScriptChoice[] {
@@ -179,6 +197,8 @@ export interface ScriptBlock {
   stepIndex: number | null
   /** Réponse (et issue) suivie ; `null` sans réponses. */
   step: ScriptStep | null
+  /** Déjà lue plus haut : le chemin y repasse, la vue la rappelle sans la redérouler. */
+  revisited: boolean
 }
 
 /** Ce qui suit le dernier bloc du chemin. */
@@ -226,14 +246,29 @@ export function stepLink(step: ScriptStep): string {
   return step.outcome === undefined ? base : `${base} · ${SCRIPT_OUTCOME_LABELS[step.outcome]}`
 }
 
+/** La partie a-t-elle rejoué depuis `from` ? Les répliques sans réponses se traversent seules. */
+function playedAgain(from: ScriptNode, byId: Map<string, ScriptNode>, saved: ScriptStep | undefined): boolean {
+  const crossed = new Set<string>()
+  let node: ScriptNode | undefined = from
+  while (node && !crossed.has(node.id)) {
+    crossed.add(node.id)
+    const choices = choicesOf(node)
+    if (choices.length > 0) return saved?.revisits === node.id && validStep(saved, choices) !== null
+    node = byId.get(node.nextNode ?? '')
+  }
+  return false
+}
+
 /**
  * Déroule le chemin depuis l'ouverture. Sans étape gardée : réponse 01, issue RÉUSSITE. Une
- * étape gardée devenue invalide tronque le chemin gardé là (la suite reprend par défaut).
+ * étape gardée devenue invalide tronque le chemin gardé là (la suite reprend par défaut). Un renvoi
+ * vers une réplique déjà lue finit la lecture, sauf si la partie y a rejoué une réponse
+ * (`ScriptStep.revisits`) : jouée au-delà, elle se lit en entier.
  */
 export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[] = []): ScriptReading {
   const nodes = readPathNodes(rawNodes)
   const byId = new Map(nodes.map((node) => [node.id, node]))
-  const start = byId.get(OPENING_NODE_ID) ?? nodes[0]
+  const start = openingNode(nodes)
   const blocks: ScriptBlock[] = []
   const steps: ScriptStep[] = []
   if (!start) return { blocks, ending: { kind: 'none' }, steps, crumbs: [] }
@@ -243,14 +278,17 @@ export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[
   let savedValid = true
   let node: ScriptNode = start
   let link: string | null = null
+  const stopsAt = (target: ScriptNode): boolean =>
+    shown.has(target.id) && !(savedValid && playedAgain(target, byId, saved[steps.length]))
 
   for (;;) {
+    const revisited = shown.has(node.id)
     shown.add(node.id)
     const choices = choicesOf(node)
     const title = scriptNodeTitle(node)
 
     if (choices.length === 0) {
-      blocks.push({ node, title, link, stepIndex: null, step: null })
+      blocks.push({ node, title, link, stepIndex: null, step: null, revisited })
       const next = typeof node.nextNode === 'string' ? node.nextNode : null
       if (!next || isOpenTarget(next)) return { blocks, ending: { kind: 'none' }, steps, crumbs }
       const target = byId.get(next)
@@ -262,7 +300,7 @@ export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[
           crumbs,
         }
       }
-      if (shown.has(target.id)) {
+      if (stopsAt(target)) {
         return { blocks, ending: { kind: 'return', link: 'SUITE', targetId: target.id, title: scriptNodeTitle(target) }, steps, crumbs }
       }
       link = 'SUITE'
@@ -276,8 +314,9 @@ export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[
       savedValid = false
       step = defaultStep(choices)
     }
+    if (revisited) step.revisits = node.id
     steps.push(step)
-    blocks.push({ node, title, link, stepIndex, step })
+    blocks.push({ node, title, link, stepIndex, step, revisited })
 
     const choice = choices[step.choiceIndex]
     crumbs.push(pad2(step.choiceIndex + 1))
@@ -305,7 +344,7 @@ export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[
         crumbs,
       }
     }
-    if (shown.has(targetNode.id)) {
+    if (stopsAt(targetNode)) {
       return { blocks, ending: { kind: 'return', link, targetId: targetNode.id, title: scriptNodeTitle(targetNode) }, steps, crumbs }
     }
     node = targetNode
@@ -334,8 +373,8 @@ export function followStep(
 /**
  * Chemin gardé après la suppression de la réponse `removedIndex` du bloc `nodeId` (18.6 lot B) :
  * les étapes rangent un index, qui glisserait sinon sur la réponse voisine. Réponse suivie retirée :
- * le chemin s'arrête à ce bloc ; réponse suivie plus bas : son index recule d'un cran. `null` :
- * le bloc n'est pas sur le chemin, ou la suppression ne touche pas la réponse suivie.
+ * le chemin s'arrête à ce bloc ; réponse suivie plus bas : son index recule d'un cran, à chaque
+ * passage par la réplique. `null` : la suppression ne touche aucune réponse suivie.
  * `rawNodesBefore` : les nœuds du document **avant** la suppression.
  */
 export function pathAfterChoiceRemoved(
@@ -345,14 +384,16 @@ export function pathAfterChoiceRemoved(
   removedIndex: number,
 ): ScriptStep[] | null {
   const { blocks, steps } = resolveScriptPath(rawNodesBefore, saved)
-  const block = blocks.find((b) => b.node.id === nodeId && b.stepIndex !== null)
-  if (!block || block.stepIndex === null || !block.step) return null
-  const { stepIndex, step } = block
-  if (step.choiceIndex === removedIndex) return steps.slice(0, stepIndex)
-  if (step.choiceIndex < removedIndex) return null
   const next = [...steps]
-  next[stepIndex] = { ...step, choiceIndex: step.choiceIndex - 1 }
-  return next
+  let shifted = false
+  for (const { node, stepIndex, step } of blocks) {
+    if (node.id !== nodeId || stepIndex === null || !step) continue
+    if (step.choiceIndex === removedIndex) return next.slice(0, stepIndex)
+    if (step.choiceIndex < removedIndex) continue
+    next[stepIndex] = { ...step, choiceIndex: step.choiceIndex - 1 }
+    shifted = true
+  }
+  return shifted ? next : null
 }
 
 export interface ScriptCounters {
@@ -435,7 +476,7 @@ export function endingSlotKey(ending: ScriptEnding): string | null {
 export function shortestScriptPaths(rawNodes: unknown): Map<string, ScriptStep[]> {
   const nodes = readPathNodes(rawNodes)
   const byId = new Map(nodes.map((node) => [node.id, node]))
-  const start = byId.get(OPENING_NODE_ID) ?? nodes[0]
+  const start = openingNode(nodes)
   const paths = new Map<string, ScriptStep[]>()
   if (!start) return paths
   paths.set(start.id, [])

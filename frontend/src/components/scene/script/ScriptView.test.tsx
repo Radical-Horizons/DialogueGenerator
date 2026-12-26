@@ -345,6 +345,32 @@ describe('ScriptView (story 20.6, lot A)', () => {
     ])
   })
 
+  it('partie jouée au-delà d’un renvoi : la réplique relue tient en une ligne, la suite s’affiche', async () => {
+    await loadDoc()
+    act(() =>
+      useScriptPathStore
+        .getState()
+        .setPath(SCENE, [{ choiceIndex: 0, outcome: 2 }, { choiceIndex: 1 }, { choiceIndex: 1, revisits: 'START' }]),
+    )
+    renderScript()
+    expect(blockIds()).toEqual(['START', 'node-a', 'node-b'])
+    expect(screen.queryByTestId('script-return')).toBeNull()
+    const revisit = screen.getByTestId('script-revisit')
+    expect(revisit).toHaveTextContent('→ Ouverture · RÉPONSE 02')
+    const scrolled = vi.fn()
+    block('Réplique Ouverture de Grish').scrollIntoView = scrolled
+    fireEvent.click(revisit)
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    const thread = within(screen.getByRole('complementary', { name: 'Fil de la lecture' })).getAllByRole('listitem')
+    expect(thread.map((entry) => entry.textContent)).toEqual([
+      expect.stringContaining('Ouverture'),
+      expect.stringContaining('Réussite'),
+      expect.stringContaining('OuvertureRÉPONSE 02'),
+      expect.stringContaining('Branche B'),
+      expect.stringContaining('À écrire'),
+    ])
+  })
+
   it('renvoi vers une réplique déjà affichée : « → titre », sans redérouler', async () => {
     await loadDoc()
     renderScript()

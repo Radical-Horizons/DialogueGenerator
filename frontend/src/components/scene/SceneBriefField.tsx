@@ -63,6 +63,15 @@ interface Suggestion {
   entryId: string | null
 }
 
+/** Un clic pose le curseur là où il a été donné ; une sélection à copier reste en lecture (`null`). */
+function clickedPosition(target: HTMLElement, end: number): number | null {
+  const selection = window.getSelection()
+  if (selection && !selection.isCollapsed) return null
+  const segment = target.closest<HTMLElement>('[data-start]')
+  const inSegment = segment && selection?.anchorNode && segment.contains(selection.anchorNode)
+  return inSegment ? Number(segment.dataset.start) + selection.anchorOffset : end
+}
+
 export function SceneBriefField({
   sheet,
   readOnly,
@@ -212,15 +221,9 @@ export function SceneBriefField({
     setEditing(true)
   }
 
-  /** Un clic pose le curseur là où il a été donné ; une sélection à copier reste en lecture. */
   const handleReadClick = (event: MouseEvent<HTMLDivElement>) => {
-    const selection = window.getSelection()
-    if (selection && !selection.isCollapsed) return
-    const segment = (event.target as HTMLElement).closest<HTMLElement>('[data-start]')
-    const inSegment = segment && selection?.anchorNode && segment.contains(selection.anchorNode)
-    startWriting(
-      inSegment ? Number(segment.dataset.start) + selection.anchorOffset : brief.length,
-    )
+    const position = clickedPosition(event.target as HTMLElement, brief.length)
+    if (position !== null) startWriting(position)
   }
 
   const openPreview = (name: string, anchor: HTMLElement) => {
@@ -247,6 +250,7 @@ export function SceneBriefField({
           aria-autocomplete="list"
           aria-controls={open ? listId : undefined}
           aria-activedescendant={open ? `${listId}-${activeIndex}` : undefined}
+          data-store-undo
           value={brief}
           placeholder="Ce qui doit se passer dans la scène. @ cite une fiche du GDD."
           onFocus={(event) => {
@@ -270,7 +274,7 @@ export function SceneBriefField({
             if (dismissedAt !== null && (value.length < brief.length || value[dismissedAt] !== '@')) {
               setDismissedAt(null)
             }
-            updateScene((current) => ({ ...current, brief: value }))
+            updateScene((current) => ({ ...current, brief: value }), 'brief')
           }}
           onKeyDown={handleKeyDown}
           style={{ ...fieldStyle, ...textBox, resize: 'none' }}

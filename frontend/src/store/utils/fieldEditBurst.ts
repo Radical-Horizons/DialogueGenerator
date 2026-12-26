@@ -20,6 +20,20 @@ function topUndoSnapshot(state: GraphState): GraphSnapshot | undefined {
 type GraphGet = () => GraphState
 type GraphSet = (partial: Partial<GraphState>) => void
 
+/** Écrit une saisie ; `continuesBurst` : la rafale en cours sur cette clé a déjà ouvert son étape d'undo. */
+export function writeInFieldBurst(get: GraphGet, editKey: string, write: (continuesBurst: boolean) => void): void {
+  const now = Date.now()
+  const continuesBurst =
+    lastFieldEdit !== null &&
+    lastFieldEdit.key === editKey &&
+    now - lastFieldEdit.at < UNDO_COALESCE_WINDOW_MS &&
+    lastFieldEdit.snapshot === topUndoSnapshot(get())
+
+  write(continuesBurst)
+
+  lastFieldEdit = { key: editKey, at: now, snapshot: topUndoSnapshot(get()) }
+}
+
 /** Écrit une saisie : une rafale sur la même clé partage l'étape d'undo de son début. */
 export function commitFieldEdit(
   get: GraphGet,
@@ -28,20 +42,13 @@ export function commitFieldEdit(
   patch: Partial<GraphState>,
   skipMarkDirty: boolean
 ): void {
-  const now = Date.now()
-  const continuesBurst =
-    lastFieldEdit !== null &&
-    lastFieldEdit.key === editKey &&
-    now - lastFieldEdit.at < UNDO_COALESCE_WINDOW_MS &&
-    lastFieldEdit.snapshot === topUndoSnapshot(get())
-
-  runGraphTransaction(get, set, () => patch, {
-    skipUndo: continuesBurst,
-    skipMarkDirty,
-    skipSyncDoc: true,
-  })
-
-  lastFieldEdit = { key: editKey, at: now, snapshot: topUndoSnapshot(get()) }
+  writeInFieldBurst(get, editKey, (continuesBurst) =>
+    runGraphTransaction(get, set, () => patch, {
+      skipUndo: continuesBurst,
+      skipMarkDirty,
+      skipSyncDoc: true,
+    }),
+  )
 }
 
 /** La saisie qui suit ouvre sa propre étape d'undo, même dans le champ d'avant. */

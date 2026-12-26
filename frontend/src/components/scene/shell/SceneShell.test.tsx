@@ -689,8 +689,8 @@ describe('SceneShell (story 20.5, lot A)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu utilisateur marc' }))
     expect(screen.getByText('Connecté en tant que')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Changer mon mot de passe' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Déconnexion' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Changer mon mot de passe' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Déconnexion' })).toBeInTheDocument()
   })
 
   it('invité : « CONNEXION » au lieu de la pastille, pas de réglages', async () => {
@@ -987,6 +987,8 @@ describe('SceneShell — classeur en rail et en tiroir, CTRL+\\ (story 20.5, lot
     const home = within(header).getByRole('link', { name: 'Toutes les scènes' })
     expect(home).toHaveStyle({ width: '44px', height: '44px' })
     expect(within(header).getByTestId('scene-breadcrumb-title')).toHaveTextContent('Forgeron')
+    // Seul titre de la page : la fiche repliée du téléphone ne le répète pas.
+    expect(screen.getAllByRole('heading', { level: 1 })).toEqual([within(header).getByTestId('scene-breadcrumb-title')])
     expect(within(header).getByTestId('scene-header-search')).toHaveStyle({ width: '44px', height: '44px' })
     // ⋯ prend la place de CLASSEUR et ouvre le même tiroir.
     const more = within(header).getByRole('button', { name: "Plus d'actions" })

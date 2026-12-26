@@ -52,4 +52,11 @@ describe('scriptPathStore, passage Graphe → Script (story 20.7, lot B)', () =>
     useScriptPathStore.getState().setPath('forgeron', [{ choiceIndex: 0, outcome: 1 }])
     expect(readScriptPath('forgeron.json')).toEqual([{ choiceIndex: 0, outcome: 1 }])
   })
+
+  it('partie rejouée au-delà d’un renvoi : la réplique relue se garde d’une session à l’autre', () => {
+    const played = [{ choiceIndex: 1 }, { choiceIndex: 0, outcome: 2 as const, revisits: 'START' }]
+    useScriptPathStore.getState().setPath('forgeron', played)
+    useScriptPathStore.getState().reset()
+    expect(readScriptPath('forgeron')).toEqual(played)
+  })
 })

@@ -13,11 +13,12 @@ import {
   type SceneSheet,
 } from '../../utils/sceneSheet'
 import { cleanFicheChoices } from '../../utils/sceneFicheChoices'
-import { findPlaythroughStartNode } from '../../utils/scenarioPlaythroughEngine'
+import { openingNode } from '../../utils/scriptPath'
+import { writeInFieldBurst } from '../utils/fieldEditBurst'
 
 export type SceneSlice = Pick<
   GraphState,
-  'updateScene' | 'ensureSceneStored' | 'rewriteSpeakers' | 'setDocumentTitle'
+  'updateScene' | 'receiveInScene' | 'ensureSceneStored' | 'rewriteSpeakers' | 'setDocumentTitle'
 >
 
 /** Fiche enregistrée, ou déduite du dialogue tant qu'il n'en a pas. */
@@ -30,12 +31,12 @@ export function effectiveSceneSheet(state: Pick<GraphState, 'scene' | 'nodes'>):
  * ce que lisent les contrôles du graphe (context dropping, validation lore).
  */
 export function openSceneContext(
-  state: Pick<GraphState, 'scene' | 'nodes' | 'edges' | 'selectedNodeId'>,
+  state: Pick<GraphState, 'scene' | 'nodes' | 'selectedNodeId'>,
 ): { contextSelections: SceneGeneration['contextSelections']; brief: string } {
   const selected = state.selectedNodeId
     ? state.nodes.find((node) => node.id === state.selectedNodeId && node.type === 'dialogueNode')
     : undefined
-  const parentId = selected?.id ?? findPlaythroughStartNode(state.nodes, state.edges) ?? ''
+  const parentId = selected?.id ?? openingNode(state.nodes)?.id ?? ''
   const generation = openSceneGeneration(state, parentId)
   return { contextSelections: generation.contextSelections, brief: generation.brief }
 }
@@ -55,18 +56,39 @@ export function openSceneGeneration(
   })
 }
 
+/** Enregistrée par le front, la fiche fige la distribution qu'elle montrait. */
+function storedSheet(sheet: SceneSheet): SceneSheet {
+  const stored = { ...cleanFicheChoices(sheet) }
+  delete stored.castDeduced
+  return stored
+}
+
 function isReadOnly(state: GraphState): boolean {
   return state.canEditDocument === false || useAuthStore.getState().user?.role === 'guest'
 }
 
 export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (set, get) => ({
-  updateScene: (change) => {
+  updateScene: (change, typedField) => {
     const state = get()
     if (isReadOnly(state)) return
-    // Enregistrée par le front, la fiche fige la distribution qu'elle montrait.
-    const next = { ...cleanFicheChoices(change(effectiveSceneSheet(state))) }
-    delete next.castDeduced
-    set({ scene: next, sceneDirty: true })
+    const scene = storedSheet(change(effectiveSceneSheet(state)))
+    if (JSON.stringify(scene) === JSON.stringify(state.scene)) return
+    const write = (continuesBurst: boolean) => {
+      if (!continuesBurst) get()._pushUndoSnapshot({ withScene: true })
+      set({ scene, sceneDirty: true })
+      get().markDirty()
+    }
+    if (typedField) writeInFieldBurst(get, `scene|${typedField}`, write)
+    else write(false)
+  },
+
+  receiveInScene: (change) => {
+    const arrival = (sheet: SceneSheet) => storedSheet(change(sheet))
+    set((state) => ({
+      scene: arrival(effectiveSceneSheet(state)),
+      sceneDirty: true,
+      sheetArrivals: [...state.sheetArrivals, arrival],
+    }))
     get().markDirty()
   },
 
@@ -75,8 +97,10 @@ export const createSceneSlice: StateCreator<GraphState, [], [], SceneSlice> = (s
     if (state.scene && !state.scene.castDeduced) return
     // Sans PNJ ni PJ, la déduction n'apprend rien : enregistrée, elle ne serait plus refaite.
     const deduced = effectiveSceneSheet(state)
-    if (deduced.npcs.length === 0 && !deduced.pc) return
-    get().updateScene((sheet) => sheet)
+    if (isReadOnly(state) || (deduced.npcs.length === 0 && !deduced.pc)) return
+    // Pas un geste de l'auteur : CTRL+Z n'a rien à en défaire.
+    set({ scene: storedSheet(deduced), sceneDirty: true })
+    get().markDirty()
   },
 
   setDocumentTitle: (title) => {

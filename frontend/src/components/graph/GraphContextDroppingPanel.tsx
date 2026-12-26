@@ -29,8 +29,8 @@ export function GraphContextDroppingPanel({ onClose }: GraphContextDroppingPanel
   const scene = useGraphStore((s) => s.scene)
   // Contexte de la fiche de scène, celui qu'envoie la génération (story 20.25).
   const sceneContext = useMemo(() => {
-    return openSceneContext({ scene, nodes, edges, selectedNodeId })
-  }, [scene, nodes, edges, selectedNodeId])
+    return openSceneContext({ scene, nodes, selectedNodeId })
+  }, [scene, nodes, selectedNodeId])
   const contextSelections = sceneContext.contextSelections
   const overlay = useTemplateSessionStore((s) => s.contextDroppingRulesOverlay)
 

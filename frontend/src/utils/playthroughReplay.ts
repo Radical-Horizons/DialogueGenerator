@@ -24,7 +24,6 @@ import { isIntendedEnd, isOpenTarget } from './graphChoiceLabels'
 import {
   applyPlaythroughChoice,
   choiceBlockReason,
-  findPlaythroughStartNode,
   getChoicePresentation,
   playthroughChoiceKey,
   playthroughTestDetail,
@@ -37,7 +36,7 @@ import {
   choiceIsTested,
   DEFAULT_SCRIPT_OUTCOME,
   isScriptOutcome,
-  OPENING_NODE_ID,
+  openingNode,
   outcomeField,
   pad2,
   SCRIPT_OUTCOME_LABELS,
@@ -46,6 +45,7 @@ import {
   type ScriptNode,
   type ScriptOutcome,
   type ScriptStep,
+  withoutAbsentTargets,
 } from './scriptPath'
 
 /** Scores figés au moment du choix (board : `sel.a`, `sel.b`). */
@@ -62,6 +62,8 @@ export type PlayStep =
       outcome?: ScriptOutcome
       scores?: PlayScores
       forced?: boolean
+      /** Réplique où la partie repassait : posée par le rejeu, elle fait lire la suite au Script. */
+      revisits?: string
     }
   | { kind: 'continue' }
 
@@ -173,7 +175,7 @@ export type PlayTail =
 export interface PlaythroughReplay {
   startId: string | null
   steps: ReplayedStep[]
-  /** Pas encore valides sur le graphe courant, normalisés (issue posée là où un test l'exige). */
+  /** Pas encore valides sur le graphe courant, normalisés (issue là où un test l'exige, réplique relue). */
   validSteps: PlayStep[]
   tail: PlayTail
   /** Réplique courante (choix, continuer) ou dernière atteinte ; `null` sans ouverture. */
@@ -216,6 +218,16 @@ function choicesOf(node: Node): ScriptChoice[] {
   return Array.isArray(raw) ? (raw as ScriptChoice[]) : []
 }
 
+/** Le graphe lu comme le Script : une réponse testée dont la cible n'existe pas suit ses issues. */
+function playableNodes(nodes: Node[]): Node[] {
+  const ids = new Set(nodes.filter((node) => node.type !== 'testNode').map((node) => node.id))
+  return nodes.map((node) => {
+    const written = choicesOf(node)
+    const choices = withoutAbsentTargets(written, ids)
+    return choices === written ? node : { ...node, data: { ...node.data, choices } }
+  })
+}
+
 function applyOverrides(
   state: VisibilityEvalState,
   overrides: Record<string, PlayFlagValue> | undefined,
@@ -240,12 +252,13 @@ function consequenceFlag(node: Node): string | null {
 
 const finiteDelta = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
 
-/** Le Script garde une issue seulement pour une réponse testée. */
+/** Le Script garde une issue seulement pour une réponse testée, une réplique seulement si elle est relue. */
 export function projectScriptSteps(steps: readonly PlayStep[]): ScriptStep[] {
   const out: ScriptStep[] = []
   for (const step of steps) {
     if (step.kind !== 'choice') continue
-    out.push(step.outcome === undefined ? { choiceIndex: step.choiceIndex } : { choiceIndex: step.choiceIndex, outcome: step.outcome })
+    const { choiceIndex, outcome, revisits } = step
+    out.push({ choiceIndex, ...(outcome === undefined ? {} : { outcome }), ...(revisits ? { revisits } : {}) })
   }
   return out
 }
@@ -272,15 +285,16 @@ function resolveTarget(byId: Map<string, Node>, target: unknown): Node | null {
  * « Continuer » sans suite) arrête le rejeu : il n'entre pas dans `validSteps`.
  */
 export function replayPlaythrough(
-  graph: PlaythroughGraphContext,
+  { nodes: writtenNodes, ...context }: PlaythroughGraphContext,
   steps: readonly PlayStep[],
   initial: PlayInitialState,
   overrides: PlayFlagOverrides = {},
   options: PlayReplayOptions = {},
 ): PlaythroughReplay {
+  const graph = { ...context, nodes: playableNodes(writtenNodes) }
   const byId = new Map(graph.nodes.map((node) => [node.id, node]))
   const reputationOverrides = options.reputation ?? {}
-  const startId = graph.nodes.length ? findPlaythroughStartNode(graph.nodes, graph.edges) : null
+  const startId = openingNode(graph.nodes)?.id ?? null
   const chosenStart = options.startNodeId ? resolveTarget(byId, options.startNodeId) : null
   const start = chosenStart ?? (startId ? resolveTarget(byId, startId) : null)
   const startOverridden = Boolean(chosenStart && chosenStart.id !== startId)
@@ -457,6 +471,7 @@ export function replayPlaythrough(
       ...(resolution ? { outcome: resolution.outcome } : {}),
       ...(step.scores ? { scores: step.scores } : {}),
       ...(resolution && step.forced ? { forced: true } : {}),
+      ...(reachedNodeIds.indexOf(node.id) < reachedNodeIds.length - 1 ? { revisits: node.id } : {}),
     })
     replayed.push({
       index,
@@ -521,9 +536,9 @@ export function playPathTo(graph: PlaythroughGraphContext, targetId: string): Pl
     .map((node) => ({ ...(node.data as ScriptNode), id: node.id }))
   const path = shortestScriptPaths(scriptNodes).get(targetId)
   if (!path) return null
-  const byId = new Map(graph.nodes.map((node) => [node.id, node]))
-  const start = scriptNodes.find((node) => node.id === OPENING_NODE_ID) ?? scriptNodes[0]
-  let node = start ? byId.get(start.id) : undefined
+  const nodes = playableNodes(graph.nodes)
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  let node = openingNode(nodes)
   const steps: PlayStep[] = []
   let next = 0
   for (let guard = 0; node && node.id !== targetId && guard <= graph.nodes.length; guard += 1) {

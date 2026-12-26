@@ -909,6 +909,24 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
       'CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE',
     )
     await expect(page.getByTestId('scene-word-count')).toBeVisible()
+    // Barre plus étroite : chaque geste se lit entier ou ne se montre pas, jamais coupé.
+    const gestures = page.getByTestId('scene-gesture-hint').locator('> span')
+    const shownGestures = () =>
+      gestures.evaluateAll((pieces) =>
+        pieces.map((piece) => {
+          const box = piece.getBoundingClientRect()
+          const frame = piece.parentElement!.parentElement!.getBoundingClientRect()
+          if (box.top >= frame.bottom) return 'absent'
+          return box.right <= frame.right + 0.5 ? 'entier' : 'coupé'
+        }),
+      )
+    const seen = new Set<string>()
+    for (const width of [1920, 1440, 1400, 1360, 1320, 1280, 1180, 1100]) {
+      await page.setViewportSize({ width, height: 900 })
+      for (const state of await shownGestures()) seen.add(state)
+    }
+    expect([...seen].sort()).toEqual(['absent', 'entier'])
+    await page.setViewportSize({ width: 1440, height: 900 })
 
     await page.getByRole('button', { name: 'SCRIPT' }).click()
     await expect(page).toHaveURL(/vue=script/)

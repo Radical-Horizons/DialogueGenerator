@@ -37,11 +37,13 @@ import {
   scriptSlotKey,
   shortestScriptPaths,
   type ScriptOutcome,
+  type ScriptReading,
 } from '../../../utils/scriptPath'
 import type { SceneTier } from '../../../hooks/useSceneBinderLayout'
 import { FOCUS_SLOT_BLOCK, useSceneFocusStore } from '../shell/useSceneFocus'
 import { scrollBehavior } from '../../../utils/appearance'
 import { ScriptBlock } from './ScriptBlock'
+import { ScriptReturnLink } from './ScriptReturnLink'
 import { ScriptSlot } from './ScriptSlot'
 import { SCRIPT_MARGIN_INSET, scriptMargin, speakerEntryId } from './scriptMarginModel'
 import { useSceneAmbiance } from '../../../hooks/useSceneAmbiance'
@@ -114,6 +116,10 @@ function scrollIntoView(element: HTMLElement | null | undefined, block: ScrollLo
     element.scrollIntoView({ block, behavior: scrollBehavior() })
   }
 }
+
+/** Une réplique relue a sa propre ligne : son id ne suffit plus à la distinguer. */
+const passageKey = (block: ScriptReading['blocks'][number], index: number) =>
+  block.revisited ? `${block.node.id}·${index}` : block.node.id
 
 /** Bloc du Script qui contient `target` : id de réplique, la suite en cours, ou rien. */
 function focusBlockOf(target: EventTarget | null, slot: HTMLElement | null): string | null {
@@ -329,10 +335,10 @@ function ScriptReadingView({
   const closeThread = useCallback(() => setThreadOpen(false), [])
 
   const threadEntries = useMemo<ThreadEntry[]>(() => {
-    const entries: ThreadEntry[] = reading.blocks.map((block) => {
+    const entries: ThreadEntry[] = reading.blocks.map((block, index) => {
       const choices = Array.isArray(block.node.choices) ? block.node.choices.length : 0
       return {
-        key: block.node.id,
+        key: passageKey(block, index),
         name: block.title,
         sub: block.step
           ? `RÉPONSE ${pad2(block.step.choiceIndex + 1)} SUR ${choices}`
@@ -463,7 +469,16 @@ function ScriptReadingView({
               />
               </div>
             ) : (
-              reading.blocks.map((block) => (
+              reading.blocks.map((block, index) => block.revisited ? (
+                <ScriptReturnLink
+                  key={passageKey(block, index)}
+                  testId="script-revisit"
+                  title={block.title}
+                  step={block.step}
+                  inset={withMargin ? SCRIPT_MARGIN_INSET : 0}
+                  onGo={() => scrollIntoView(blockRefs.current.get(block.node.id))}
+                />
+              ) : (
                 <ScriptBlock
                   key={block.node.id}
                   block={block}
@@ -528,24 +543,12 @@ function ScriptReadingView({
               </div>
             )}
             {ending.kind === 'return' && (
-              <p style={{ margin: 0, padding: '14px 0', ...(withMargin && marginInset) }}>
-                <button
-                  type="button"
-                  data-testid="script-return"
-                  onClick={() => scrollIntoView(blockRefs.current.get(ending.targetId))}
-                  style={{
-                    ...monoText(),
-                    border: 'none',
-                    background: 'transparent',
-                    padding: 0,
-                    color: redesignText.label,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  {`→ ${ending.title}`}
-                </button>
-              </p>
+              <ScriptReturnLink
+                testId="script-return"
+                title={ending.title}
+                inset={withMargin ? SCRIPT_MARGIN_INSET : 0}
+                onGo={() => scrollIntoView(blockRefs.current.get(ending.targetId))}
+              />
             )}
           </div>
         </div>

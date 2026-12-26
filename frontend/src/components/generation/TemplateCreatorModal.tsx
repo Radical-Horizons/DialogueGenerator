@@ -13,19 +13,14 @@ import { useTemplateCreation } from './useTemplateCreation'
 import type { TemplateConfiguration } from '../../types/template'
 
 export interface TemplateCreatorModalProps {
-  isOpen: boolean
   /** Snapshot figé à l'ouverture (instructions, IDs GDD, modèle). */
   snapshot: TemplateConfiguration
   /** Fermeture (Annuler ou overlay). */
   onClose: () => void
 }
 
-/** Le formulaire vit le temps d'une ouverture : fermé, il est démonté et repart vide. */
-export function TemplateCreatorModal({ isOpen, snapshot, onClose }: TemplateCreatorModalProps) {
-  return isOpen ? <TemplateCreatorForm snapshot={snapshot} onClose={onClose} /> : null
-}
-
-function TemplateCreatorForm({ snapshot, onClose }: Omit<TemplateCreatorModalProps, 'isOpen'>) {
+/** Montée le temps d'une ouverture : la démonter la ferme et la vide. */
+export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModalProps) {
   const { isNarrow, chrome, type, sectionStyle, inputStyle } = useTemplateEditorChrome()
   const { fields, changeFields, rules, changeRules, isCreating, canCreate, create } = useTemplateCreation(
     snapshot,

@@ -11,6 +11,7 @@ import {
   type PlayInitialState,
   type PlayStep,
 } from './playthroughReplay'
+import { resolveScriptPath } from './scriptPath'
 
 function dialogue(id: string, data: Record<string, unknown>): Node {
   return { id, type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id, speaker: 'Grish', line: `Ligne ${id}`, ...data } }
@@ -214,15 +215,20 @@ describe('replayPlaythrough (story 20.24)', () => {
     expect(replay.validSteps).toEqual([{ kind: 'choice', choiceIndex: 1 }])
   })
 
-  it('scène sans START : départ à la racine unique', () => {
+  it('scène sans START : même ouverture que le Script, la première réplique', () => {
     const nodes = [
-      dialogue('B', { choices: [{ text: 'x' }] }),
+      dialogue('B', { choices: [{ text: 'vers C', targetNode: 'C' }] }),
       dialogue('A', { choices: [{ text: 'vers B', targetNode: 'B' }] }),
+      dialogue('C', { choices: [{ text: 'x' }] }),
     ]
     const edges: Edge[] = [{ id: 'e', source: 'A', target: 'B' }]
-    const replay = replayPlaythrough({ nodes, edges }, [], initial())
-    expect(replay.startId).toBe('A')
-    expect(replay.crumbs).toEqual(['A'])
+    const graph = { nodes, edges }
+    const replay = replayPlaythrough(graph, [choose(0)], initial())
+    const script = resolveScriptPath(nodes.map((node) => node.data), [{ choiceIndex: 0 }])
+    expect(replay.startId).toBe('B')
+    expect(replay.reachedNodeIds).toEqual(['B', 'C'])
+    expect(script.blocks.map((block) => block.node.id)).toEqual(replay.reachedNodeIds)
+    expect(playPathTo(graph, 'C')).toEqual([{ kind: 'choice', choiceIndex: 0 }])
   })
 
   it('scène vide : rien à jouer', () => {
@@ -230,6 +236,19 @@ describe('replayPlaythrough (story 20.24)', () => {
     expect(replay.tail).toEqual({ kind: 'empty' })
     expect(replay.validSteps).toEqual([])
     expect(replay.currentNodeId).toBeNull()
+  })
+
+  it('partie qui repasse par une réplique : le pas dit laquelle, et le Script suit jusqu’au bout', () => {
+    const nodes = [
+      dialogue('START', { choices: [{ text: 'Vers A', targetNode: 'A' }, { text: 'Vers B', targetNode: 'B' }] }),
+      dialogue('A', { choices: [{ text: 'Revenir', targetNode: 'START' }] }),
+      dialogue('B', { choices: [{ text: 'Rester' }] }),
+    ]
+    const replay = replayPlaythrough({ nodes, edges: [] }, [choose(0), choose(0), choose(1)], initial())
+    expect(replay.validSteps).toEqual([choose(0), choose(0), choose(1, { revisits: 'START' })])
+    expect(projectScriptSteps(replay.validSteps)).toEqual(replay.scriptSteps)
+    const script = resolveScriptPath(nodes.map((node) => node.data), replay.scriptSteps)
+    expect(script.blocks.map((block) => block.node.id)).toEqual(replay.reachedNodeIds)
   })
 
   it('projection et compteur', () => {
@@ -450,5 +469,19 @@ describe('rejeu — lot C : chemin vers une réplique, début imposé, réputati
     expect(replay.effects.map((entry) => entry.position)).toEqual([0, 2])
     expect(replay.effects.every((entry) => entry.lines.length > 0)).toBe(true)
     expect(replay.reachedNodeIds).toEqual(['START', 'n-b', 'n-c'])
+  })
+
+  it('une réponse testée dont la cible n’existe plus suit ses issues, comme dans le Script', () => {
+    const graph = forge()
+    const start = graph.nodes[0]
+    const [tested, ...others] = (start.data as { choices: Record<string, unknown>[] }).choices
+    graph.nodes[0] = { ...start, data: { ...start.data, choices: [{ ...tested, targetNode: 'n-retiree' }, ...others] } }
+
+    const steps = playPathTo(graph, 'n-suite') as PlayStep[]
+    expect(steps[0]).toMatchObject({ outcome: 2, forced: true })
+    expect(replayPlaythrough(graph, steps, initial()).currentNodeId).toBe('n-suite')
+
+    const played = replayPlaythrough(graph, [{ kind: 'choice', choiceIndex: 0 }], initial({ Raison: 10 }, { Artisanat: 10 }))
+    expect(played.currentNodeId).toBe('n-rcrit')
   })
 })

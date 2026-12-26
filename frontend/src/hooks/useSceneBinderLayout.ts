@@ -7,8 +7,10 @@
  * story 20.16), le classeur est masqué, tiroir compris, sans toucher au repli mémorisé.
  */
 import { useCallback, useEffect, useState } from 'react'
+import { SCENE_TOUCH_TARGET_PX } from '../constants'
 import { useDrawerStore } from '../store/drawerStore'
 import { useDrawerHost } from './useDrawerHost'
+import { useCoarsePointerMatch } from './useGraphContextMenuLongPress'
 import { useMediaQuery } from './useMediaQuery'
 
 export const SCENE_BINDER_COLLAPSED_STORAGE_KEY = 'ui.sceneBinderCollapsed'
@@ -17,20 +19,38 @@ export const SCENE_WIDE_QUERY = '(min-width: 1280px)'
 export const SCENE_MEDIUM_QUERY = '(min-width: 1024px)'
 export const SCENE_TABLET_QUERY = '(min-width: 768px)'
 
-/**
- * Téléphone (< 768 px, README § 12, story 20.18 lot A) : la même requête que `compact`, pour les
- * composants profonds (Script, emplacement, cartes) sans passage de prop.
- */
-/** Lecture ponctuelle du même seuil, hors rendu (gestes servis par une fonction). */
+/** Lecture ponctuelle du seuil du téléphone, hors rendu (gestes servis par une fonction). */
 export function isScenePhoneNow(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
   return !window.matchMedia(SCENE_TABLET_QUERY).matches
 }
 
+/** Fenêtre plus étroite que le seuil `(min-width: …)` donné. */
+export function useSceneNarrowerThan(query: string): boolean {
+  const reached = useMediaQuery(query)
+  // Sans `matchMedia` (jsdom nu, vieux moteur), rien ne dit la fenêtre étroite : rendu de bureau.
+  return !reached && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+}
+
+/**
+ * Téléphone (< 768 px, README § 12, story 20.18 lot A) : la même requête que `compact`, pour les
+ * composants profonds (Script, emplacement, cartes) sans passage de prop.
+ */
 export function useScenePhone(): boolean {
-  const tablet = useMediaQuery(SCENE_TABLET_QUERY)
-  // Sans `matchMedia` (jsdom nu, vieux moteur), rien ne dit qu'on est au téléphone : rendu de bureau.
-  return !tablet && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  return useSceneNarrowerThan(SCENE_TABLET_QUERY)
+}
+
+/**
+ * Barres et rail d'une scène à 44 px (README § 11 et 12) : sous 1024 px, et au doigt à toute largeur.
+ */
+export function useSceneTouchTargets(): boolean {
+  const narrow = useSceneNarrowerThan(SCENE_MEDIUM_QUERY)
+  return useCoarsePointerMatch() || narrow
+}
+
+/** Hauteur d'un contrôle d'une barre ou du rail : celle du board à la souris, sinon 44 px. */
+export function useSceneTargetHeight(mouseHeight: number): number {
+  return useSceneTouchTargets() ? SCENE_TOUCH_TARGET_PX : mouseHeight
 }
 
 /** `wide` ≥ 1280 · `medium` 1024–1280 · `narrow` < 1024. */

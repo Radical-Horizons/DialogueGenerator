@@ -1092,3 +1092,48 @@ nouvelle entrée de `deferred-work.md`.
   evidence: "`read_json_file` rend sa valeur par défaut sur un fichier illisible, et `write_category_records` (`services/gdd_notion_sync_workspace.py`) fusionne avec ce vide (reproduit sur un `Flags.json` factice). Les bases découpées en dossier de fiches ne sont pas concernées."
   status: done (dette 2026-12-26) — `write_category_records` refuse la fusion et dit de lancer une synchronisation complète ; `test_a_lone_record_never_replaces_an_unreadable_base`.
 
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-edition-in-situ-du-dialogue-dans-le/tickets/story-indicateur-de-synchronisation-et-annonce-plan.md`
+  summary: `SceneFlagsWindow` garde son propre affichage d'état d'enregistrement (« Non enregistré », « En attente », `role="status"` relu à chaque rafale), différent de l'indicateur unique de 18.8.
+  evidence: relevé en revue 18.8 ; il lit `lastSaveError` (non nul hors ligne) au lieu de `deriveGraphSaveStatus`. Préexistant. À aligner quand la barre d'état (20.5) remplace l'en-tête.
+  status: done (dette 2026-12-26) — la fenêtre affiche `GraphSaveStatusIndicator`, comme la barre d'état ; `SceneSheetMenu.test.tsx` (échec et hors ligne).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-enveloppe-en-tete-classeur-barre-de-vue-barre-d-plan.md`
+  summary: Sous 1024 px, les boutons de la barre d'état (PROBLÈMES, MODÈLE, ?) restent à 20 px de haut dans une barre de 28 px, sous la cible de 44 px du README § 11 ; le rail, le tiroir, « Classeur » et la recherche en icône la tiennent.
+  evidence: hors des critères du lot D, qui ne fixe 44 px que pour le classeur ; agrandir la barre change sa hauteur de 28 px (board `Main`). À trancher avec la mise en page téléphone (`Mobile`, 20.18 / 20.24).
+  status: done (dette 2026-12-26) — barre et boutons à 44 px sous 1024 px et au doigt (`useSceneTouchTargets`), tous dans la fenêtre alors que MOTS et « ? » en sortaient jusqu'à 1230 px ; `SceneStatusBar.test.tsx`, `scene-mobile.spec.ts` à 768 px.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-5a-enveloppe-scene.md`
+  summary: Le menu de compte partagé (`components/layout/AccountMenu.tsx`) annonce `aria-haspopup="menu"` sans `role="menu"`/`menuitem`, ne se ferme pas à ÉCHAP, ne déplace ni ne rend le focus, a deux boutons sans `type="button"` et écoute à la fois `mousedown` et `pointerdown`.
+  evidence: relevé en revue du lot A de 20.5 ; défauts copiés tels quels de `Header.tsx` (préexistants). Désormais un seul composant à corriger pour les deux en-têtes.
+  status: done (dette 2026-12-26) — `role="menu"`, flèches, ÉCHAP, focus rendu, un seul écouteur, posé menu ouvert ; `AccountMenu.test.tsx` et parcours au clavier à 820 et 1 440 px.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-graphe-cartes-de-texte-et-flux-gauche-droite-plan.md`
+  summary: À 1440 px, quand la barre d'état est pleine (état, branche déconnectée, contexte, tokens, modèle), l'aide de gestes est tronquée (« … L : TEC… »).
+  evidence: capture headless du 2026-12-09, vue Graphe d'une scène, 1440 × 900 ; à revoir avec la vérification du libellé par 18.5b et 20.9.
+  status: done (dette 2026-12-26) — chaque geste se montre entier ou pas du tout, la liste complète est dans « ? RACCOURCIS » ; `scene-graph.spec.ts` de 1100 à 1920 px.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-jouer-plan.md`
+  summary: Entre 768 et 1023 px, les contrôles de la vue Jouer (outils de la barre de vue, champs du rail, liens d'aide, réponses non testées) restent à 22–30 px de haut, sous les 44 px du README § 11 ; au téléphone (< 768 px) le rail n'est pas monté et les cibles font 44 px.
+  evidence: revue 20.24c, constat 4 ; même arbitrage que la barre d'état de 20.5d (hauteur du chrome du board `Main`).
+  status: done (dette 2026-12-26) — outils, rail, issues et fins à 44 px (`useSceneTargetHeight`) ; `PlayView.test.tsx` à 820 px, `scene-mobile.spec.ts` à 768 px.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24a-jouer-vue.md`
+  summary: Scène sans `START` — Jouer part de `findPlaythroughStartNode` (racine sans arête entrante), le Script de `nodes[0]` : le chemin recopié peut s'appliquer depuis une autre ouverture (non vérifié, medium si avéré).
+  evidence: semer une scène sans `START` dont `nodes[0]` n'est pas la racine, jouer 2 choix, ALT+1.
+  status: done (dette 2026-12-26) — divergence reproduite au navigateur (Jouer partait de la racine, le Script de la première réplique) ; une seule règle, `openingNode`, celle de Santé côté serveur ; `playthroughReplay.test.ts` et `scriptPath.test.ts`.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24a-jouer-vue.md`
+  summary: Après un renvoi vers une réplique déjà lue, le Script s'arrête (fin « return ») alors que la partie continue : les choix joués au-delà ne s'y voient pas.
+  evidence: `resolveScriptPath` finit sur un nœud déjà montré ; `replayPlaythrough` n'a pas cette borne.
+  status: done (dette 2026-12-26) — reproduit, puis corrigé : le Script lit le chemin joué au-delà du renvoi, la réplique relue tient en une ligne « → TITRE · RÉPONSE 02 » ; `scriptPath.test.ts`, `ScriptView.test.tsx`.
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-telephone-tactile-et-petits-gestes-4-sessions-integre-18-10-plan.md`
+  summary: Au téléphone, la fiche de scène compacte n'est pas le bandeau de 44 px « fiche de scène ▾ » du board Mobile.
+  evidence: Le board `docs/design/refonte-scene/Mobile.dc.html` montre un bandeau repliable de 44 px sous l'en-tête ; le rendu actuel garde la fiche compacte livrée en 20.4/20.5, antérieure au lot A (écart préexistant, non causé par 20.18).
+  status: done (dette 2026-12-26) — bandeau de 44 px du board (`SceneSheetPhoneBand`) au lieu de 120 px environ ; `SceneSheetBar.test.tsx`, `scene-mobile.spec.ts` à 375 px.
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-ambiance-teinte-de-lieu-portraits-couvertures-3-sessions-plan.md`
+  summary: "(préexistant) Aucun champ de la fiche de scène (lieu, teinte, brief, tons, distribution) n'est une étape d'undo : CTRL+Z ne défait pas un changement de fiche."
+  evidence: "`store/slices/sceneSlice.ts` `updateScene` ne fait que `set` + `markDirty`, sans `runGraphTransaction` ; `GraphSnapshot` (`store/types/graphState.ts`) n'a pas de `scene`. Relevé à la revue du lot A de 20.20."
+  status: done (dette 2026-12-26) — chaque geste sur la fiche est une étape de CTRL+Z (`GraphSnapshot.scene`, rafale pour le brief et le lieu) ; `sceneSheet.store.test.ts` « CTRL+Z sur la fiche », `SceneSheetBar.complete.test.tsx` pour le brief et le lieu.
+
