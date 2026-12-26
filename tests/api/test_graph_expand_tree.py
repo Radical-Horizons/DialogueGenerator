@@ -244,7 +244,7 @@ def test_expand_tree_saves_a_reply_answered_without_text(
     app.dependency_overrides[get_dialogue_tree_expansion_service] = lambda: MagicMock(
         expand=AsyncMock(
             return_value=TreeExpansionResult(
-                document=tree, node_count=1, llm_calls=1, levels_expanded=0, title="Course"
+                document=tree, node_count=1, llm_calls=1, levels_expanded=0
             )
         )
     )
