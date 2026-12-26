@@ -61,7 +61,6 @@ const OVERSIZED_COMPONENTS = {
   'src/components/scene/SceneBriefField.tsx': 315,
   'src/components/scene/InSituTextField.tsx': 314,
   'src/components/graph/useGraphToolbarMenuItems.tsx': 313,
-  'src/components/scene/play/PlayRail.tsx': 308,
 }
 
 const APP_SOURCES = ['src/**/*.{ts,tsx}']

@@ -70,8 +70,8 @@ export function traceSub(step: ReplayedStep): string {
   return sub
 }
 
-/** Bouton secondaire de la barre de vue et des blocs de fin (28–30 px, cadre `control.border`). */
-export function toolButtonStyle(height = 28): CSSProperties {
+/** Bouton secondaire de la barre de vue et des blocs de fin (cadre `control.border`). */
+export function toolButtonStyle(height: number): CSSProperties {
   return {
     height,
     flex: 'none',
@@ -118,8 +118,6 @@ export const sectionStyle = {
 export const sectionLabel = { ...monoText(10, '0.1em'), color: redesignText.label }
 
 export const numberInputStyle = {
-  width: 40,
-  height: 22,
   flex: 'none',
   boxSizing: 'border-box' as const,
   padding: '0 3px',

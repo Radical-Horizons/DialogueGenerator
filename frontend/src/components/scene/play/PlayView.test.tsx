@@ -14,6 +14,7 @@ import { usePlayStore } from '../../../store/playStore'
 import { useScriptPathStore } from '../../../store/scriptPathStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { redesignText } from '../../../theme/redesignTokens'
+import { mockViewportWidth, type ViewportMock } from '../../../test/mockViewportWidth'
 import { PlayView } from './PlayView'
 
 const flagCatalog = vi.hoisted(() => ({ flags: [] as unknown[] }))
@@ -100,7 +101,14 @@ function setScores(attributes: Record<string, number>, skills: Record<string, nu
 
 const onOpenInGraph = vi.fn()
 
-function renderPlay({ compact = false }: { compact?: boolean } = {}) {
+let viewport: ViewportMock | null = null
+afterEach(() => {
+  viewport?.restore()
+  viewport = null
+})
+
+function renderPlay({ width = 1440 }: { width?: number } = {}) {
+  viewport = mockViewportWidth(width)
   const crumb = document.createElement('div')
   const tools = document.createElement('div')
   document.body.append(crumb, tools)
@@ -115,7 +123,7 @@ function renderPlay({ compact = false }: { compact?: boolean } = {}) {
         toolsSlot={tools}
         onOpenInScript={onOpenInScript}
         onOpenInGraph={onOpenInGraph}
-        compact={compact}
+        compact={width < 768}
       />
     </QueryClientProvider>,
   )
@@ -686,7 +694,7 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
   })
 
   it('téléphone : ni rail ni outils de barre, puces et ↶ ↺ de 44 px, choix épinglés en bas', () => {
-    const { tools } = renderPlay({ compact: true })
+    const { tools } = renderPlay({ width: 375 })
     expect(screen.queryByTestId('play-rail')).toBeNull()
     expect(tools).toBeEmptyDOMElement()
     const pinned = screen.getByTestId('play-pinned')
@@ -764,16 +772,43 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
 
   it('téléphone : départ de J supprimé, l\'avis dit quoi faire sans parler de J (20.18 lot C)', () => {
     usePlayStore.getState().jumpTo(SCENE, [{ kind: 'choice', choiceIndex: 0 }], 'n-disparue')
-    renderPlay({ compact: true })
+    renderPlay({ width: 375 })
     expect(screen.getByTestId('play-start-lost')).toHaveTextContent(
       "La réplique choisie comme début de la partie a été supprimée : la partie repart de l'ouverture. Choisissez une réponse pour continuer.",
     )
   })
 
   it('téléphone : les pastilles « FORCER L’ISSUE » font 44 px de haut', () => {
-    renderPlay({ compact: true })
+    renderPlay({ width: 375 })
     press('1', 'Digit1')
     expect(screen.getAllByRole('button', { name: /Forcer l'issue/ })[0]).toHaveStyle({ height: '44px' })
+  })
+
+  it('entre 768 et 1024 px : outils de la barre, rail et issues à 44 px ; 24 à 30 au-dessus', () => {
+    setGraph([
+      dialogue('START', {
+        consequences: { flag: 'MetGrish' },
+        choices: [{ choiceId: 'c-1', text: 'Suturer.', test: 'Raison+Artisanat:12', traitRequirements: [{ trait: 'Empathique', minValue: 0 }] }],
+      }),
+    ])
+    const { tools } = renderPlay({ width: 820 })
+    const rail = screen.getByTestId('play-rail')
+    const heights = () => [
+      ...within(tools).getAllByRole('button'),
+      within(rail).getByRole('button', { name: "Replier l'état de la partie" }),
+      ...within(rail).getAllByRole('spinbutton'),
+      within(rail).getByTestId('play-forced-issue'),
+    ].map((control) => control.style.height)
+    const minHeights = () => [
+      within(rail).getByRole('checkbox').closest('label')!,
+      within(rail).getByTestId('play-untested'),
+      within(rail).getByRole('button', { name: /J · ALLER/ }),
+      within(rail).getByRole('button', { name: /G · OUVRIR/ }),
+    ].map((control) => control.style.minHeight)
+    expect(new Set([...heights(), ...minHeights()])).toEqual(new Set(['44px']))
+
+    act(() => viewport?.setWidth(1440))
+    expect(new Set([...heights(), ...minHeights()])).toEqual(new Set(['28px', '24px']))
   })
 
   it('réponse verrouillée : atteignable au TAB, sa raison liée', () => {

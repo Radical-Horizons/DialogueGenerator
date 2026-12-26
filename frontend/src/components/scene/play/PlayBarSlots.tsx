@@ -1,5 +1,6 @@
 /** Ce que la vue Jouer pose dans la barre de vue : le fil de la partie et ses outils. */
 import { createPortal } from 'react-dom'
+import { useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
 import { redesignText } from '../../../theme/redesignTokens'
 import { monoText } from '../script/scriptModel'
 import { keyHintStyle, toolButtonStyle } from './playModel'
@@ -39,6 +40,7 @@ export function PlayTools({
   shortLabels: boolean
   actions: PlayActions
 }) {
+  const tool = toolButtonStyle(useSceneTargetHeight(28))
   return createPortal(
     <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
       <button
@@ -47,7 +49,7 @@ export function PlayTools({
         aria-label={shortLabels ? "Revenir d'un choix" : undefined}
         aria-keyshortcuts="Backspace"
         onClick={back}
-        style={{ ...toolButtonStyle(), color: canGoBack ? redesignText.body : redesignText.label, cursor: canGoBack ? 'pointer' : 'default' }}
+        style={{ ...tool, color: canGoBack ? redesignText.body : redesignText.label, cursor: canGoBack ? 'pointer' : 'default' }}
       >
         {shortLabels ? '↶ Revenir' : "↶ Revenir d'un choix"}
         {!noHints && <span style={keyHintStyle}>RETOUR ARRIÈRE</span>}
@@ -57,7 +59,7 @@ export function PlayTools({
         aria-keyshortcuts="R"
         aria-label={shortLabels ? 'Rejouer depuis le début' : undefined}
         onClick={restart}
-        style={toolButtonStyle()}
+        style={tool}
       >
         {shortLabels ? 'Rejouer' : 'Rejouer depuis le début'}
         {!noHints && <span style={keyHintStyle}>R</span>}
@@ -66,7 +68,7 @@ export function PlayTools({
         type="button"
         aria-label={shortLabels ? 'Ouvrir dans le script' : undefined}
         onClick={() => openInScript(null)}
-        style={toolButtonStyle()}
+        style={tool}
       >
         {shortLabels ? 'Script' : 'Ouvrir dans le script'}
         {!noHints && <span style={keyHintStyle}>CTRL+CLIC</span>}

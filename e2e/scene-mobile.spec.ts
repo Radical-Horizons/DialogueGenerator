@@ -11,10 +11,12 @@
  * - Tablette au doigt : toucher ouvre le champ, « Terminé » (44 px) le ferme, le texte est relu par
  *   GET ; un appui long sur le texte rendu de la carte n'ouvre pas le menu du nœud.
  *
+ * - Tablette : barre de vue, rail de Jouer et barre d'état à 44 px, dans la fenêtre, sans se recouvrir.
+ *
  * L'estimation est servie par une route factice : sans clé (`OPENAI_API_KEY=`), le serveur répond
  * avec ses propres chiffres, que la spec n'a pas à connaître.
  */
-import { test, expect, type APIRequestContext } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { completeEvent, mockWriteSlotJobs, singleNodeResult } from './helpers/writeSlotJob'
@@ -181,6 +183,30 @@ test.describe('Scène au téléphone (story 20.18 lot A)', () => {
 const TOUCH_LINE = '*Il repose le marteau.* Au doigt, cette fois.'
 const TOUCH_CHOICE = 'Je reviendrai.'
 
+/** Boutons, champs et cases visibles d'une barre ou du rail : taille, et bord hors de la fenêtre ou recouvert. */
+async function targetDefects(page: Page, testId: string): Promise<string[]> {
+  return page.getByTestId(testId).evaluate((root, minimum) => {
+    const controls = [...root.querySelectorAll<HTMLElement>('button, select, input')]
+      .map((element) => ({
+        name: element.getAttribute('aria-label') ?? element.textContent ?? '',
+        // Une case se touche par son libellé.
+        box: (element.matches('[type="checkbox"]') ? element.closest('label')! : element).getBoundingClientRect(),
+      }))
+    const defects: string[] = []
+    controls.forEach(({ name, box }, index) => {
+      // Onglets et lentille : 42 px dans un cadre de 1 px.
+      if (box.height < minimum - 2) defects.push(`${name} : ${box.height} px de haut`)
+      if (box.left < 0 || box.right > window.innerWidth) defects.push(`${name} : hors de la fenêtre`)
+      for (const other of controls.slice(index + 1)) {
+        const overlapX = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left)
+        const overlapY = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top)
+        if (overlapX > 0.5 && overlapY > 0.5) defects.push(`${name} recouvre ${other.name}`)
+      }
+    })
+    return defects
+  }, TOUCH)
+}
+
 test.describe('Scène au doigt sur tablette (story 20.18 lot B)', () => {
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
@@ -248,5 +274,36 @@ test.describe('Scène au doigt sur tablette (story 20.18 lot B)', () => {
         { timeout: E2E_MS.savePut },
       )
       .toBe(TOUCH_CHOICE)
+  })
+
+  test('barres et rail de Jouer : cibles de 44 px, toutes dans la fenêtre, aucune ne se recouvre', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const id = uniqueE2EDocumentId(`${PREFIX}-touch`, testInfo)
+    await seedDocumentWithRetry(request, API_BASE, id, {
+      ...FIXTURE_DOC,
+      nodes: [
+        {
+          ...FIXTURE_DOC.nodes[0],
+          consequences: { flag: 'MetGrish' },
+          choices: [
+            { choiceId: 'c-ask', text: 'Répare ma lame.', test: 'Raison+Artisanat:12', traitRequirements: [{ trait: 'Empathique', minValue: 5 }] },
+            { choiceId: 'c-leave', text: 'Je repasserai.' },
+          ],
+        },
+      ],
+    })
+
+    for (const view of ['script', 'graphe', 'jouer']) {
+      await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=${view}`)
+      await expect(page.getByTestId('btn-undo')).toBeVisible({ timeout: E2E_MS.documentLoad })
+      await expect(page.getByTestId('scene-health-button')).toBeVisible()
+      await expect(page.getByTestId('scene-lot-entry')).toBeVisible()
+      expect(await targetDefects(page, 'scene-view-bar'), `barre de vue, ${view}`).toEqual([])
+      expect(await targetDefects(page, 'scene-status-bar'), `barre d'état, ${view}`).toEqual([])
+    }
+    await expect(page.getByTestId('play-rail').getByRole('spinbutton').first()).toBeVisible()
+    expect(await targetDefects(page, 'play-rail'), 'rail de Jouer').toEqual([])
   })
 })
