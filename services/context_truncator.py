@@ -8,7 +8,7 @@ import threading
 import time
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Optional, Sequence, Tuple, Union
+from typing import Any, Iterable, Optional, Sequence, Tuple, Union
 
 import tiktoken
 
@@ -197,84 +197,45 @@ def _extract_gdd_entity_block(section_text: str, entity_name: str, entity_names:
     return section_text[start_idx:end_idx].strip()
 
 
-def cap_context_text_preserving_entities(
-    text: str,
-    max_tokens: int,
-    protect_entity_names: Sequence[str],
-    *,
-    all_entity_names: Optional[Sequence[str]] = None,
+def _cap_keeping_entities(
+    text: str, max_tokens: int, protected_names: Sequence[str], all_names: Sequence[str]
 ) -> Optional[str]:
-    """Tronque le contexte GDD en préservant les fiches ``protect_entity_names``.
-
-    Les entités protégées sont conservées intégralement ; le reste est tronqué
-    depuis la fin pour respecter ``max_tokens``.
+    """Contexte coupé par la fin, fiches protégées entières et en tête des personnages.
 
     Args:
-        text: Contexte sérialisé (format ``--- … ---``).
+        text: Contexte sérialisé (format ``--- … ---``), au-dessus du plafond.
         max_tokens: Plafond de tokens.
-        protect_entity_names: Noms de fiches à ne jamais couper.
-        all_entity_names: Tous les noms de fiches présents (délimitation des blocs).
+        protected_names: Noms de fiches à ne jamais couper.
+        all_names: Tous les noms de fiches présents (délimitation des blocs).
 
     Returns:
-        Texte tronqué, ou None si la section CHARACTERS est absente.
+        Texte tronqué, ou ``None`` si aucune fiche protégée n'y est.
     """
-    if not text or max_tokens <= 0 or not protect_entity_names:
+    header = re.search(r"\n--- CHARACTERS ---\n", text)
+    if not header:
+        return None
+    body = text[header.end() :]
+    names = list(dict.fromkeys(filter(None, all_names)))
+
+    def blocks(wanted: Iterable[str]) -> list[str]:
+        return [block for name in wanted if (block := _extract_gdd_entity_block(body, name, names))]
+
+    protected = blocks(protected_names)
+    if not protected:
         return None
 
     truncator = get_shared_truncator()
-    if truncator.count_tokens(text) <= max_tokens:
-        return text
-
-    char_match = re.search(r"\n--- CHARACTERS ---\n", text)
-    if not char_match:
-        return None
-
-    prefix = text[: char_match.end()]
-    characters_body = text[char_match.end() :]
-    names = list(dict.fromkeys(n for n in (all_entity_names or protect_entity_names) if n))
-
-    protected_blocks: list[str] = []
-    for name in protect_entity_names:
-        block = _extract_gdd_entity_block(characters_body, name, names)
-        if block:
-            protected_blocks.append(block)
-
-    if not protected_blocks:
-        return None
-
-    protected_text = "\n\n".join(protected_blocks)
-    assembled = f"{prefix}{protected_text}"
-    if truncator.count_tokens(assembled) > max_tokens:
+    head = text[: header.end()] + "\n\n".join(protected)
+    room = max_tokens - truncator.count_tokens(head)
+    if room < 0:
         return truncator.truncate_context(text, max_tokens)
+    if room == 0:
+        return head + "\n... (contexte tronqué)"
 
-    remainder_budget = max_tokens - truncator.count_tokens(assembled)
-    if remainder_budget <= 0:
-        return assembled + "\n... (contexte tronqué)"
-
-    other_blocks: list[str] = []
-    for name in names:
-        if name in protect_entity_names:
-            continue
-        block = _extract_gdd_entity_block(characters_body, name, names)
-        if block:
-            other_blocks.append(block)
-
-    categories_tail = ""
-    for marker in _GDD_CATEGORY_MARKERS:
-        pos = text.find(marker, char_match.end())
-        if pos >= 0:
-            categories_tail = text[pos:].strip()
-            break
-
-    remainder_parts = list(other_blocks)
-    if categories_tail:
-        remainder_parts.append(categories_tail)
-    remainder_text = "\n\n".join(p for p in remainder_parts if p)
-    if not remainder_text:
-        return assembled
-
-    capped_tail = truncator.truncate_context(remainder_text, remainder_budget)
-    return f"{assembled}\n\n{capped_tail}"
+    categories = next((body[body.index(m) :].strip() for m in _GDD_CATEGORY_MARKERS if m in body), "")
+    others = blocks(name for name in names if name not in protected_names)
+    rest = "\n\n".join(filter(None, [*others, categories]))
+    return f"{head}\n\n{truncator.truncate_context(rest, room)}" if rest else head
 
 
 _SHARED_TRUNCATOR: Optional["ContextTruncator"] = None
@@ -330,11 +291,8 @@ def cap_context_text_to_budget(
     if truncator.count_tokens(text) <= max_tokens:
         return text
     if protect_entity_names:
-        preserved = cap_context_text_preserving_entities(
-            text,
-            max_tokens,
-            protect_entity_names,
-            all_entity_names=all_entity_names,
+        preserved = _cap_keeping_entities(
+            text, max_tokens, protect_entity_names, all_entity_names or protect_entity_names
         )
         if preserved is not None:
             return preserved

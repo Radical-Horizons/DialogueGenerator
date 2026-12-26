@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 215f86a076f906d9
+// Schéma : 4c4368f64e2274ee
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -400,7 +400,7 @@ export interface components {
             /** @enum {string} */
             severity: "error" | "warning";
             /** @enum {string} */
-            source: "graph" | "schema" | "lore";
+            source: "graph" | "schema";
             node_id: string | null;
         };
         BatchValidationItemResponse: {

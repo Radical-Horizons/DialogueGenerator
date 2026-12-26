@@ -62,4 +62,3 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-ambiance-teinte-de-lieu-portraits-couvertures-3-sessions-plan.md`
   summary: "(préexistant) Aucun champ de la fiche de scène (lieu, teinte, brief, tons, distribution) n'est une étape d'undo : CTRL+Z ne défait pas un changement de fiche."
   evidence: "`store/slices/sceneSlice.ts` `updateScene` ne fait que `set` + `markDirty`, sans `runGraphTransaction` ; `GraphSnapshot` (`store/types/graphState.ts`) n'a pas de `scene`. Relevé à la revue du lot A de 20.20."
-

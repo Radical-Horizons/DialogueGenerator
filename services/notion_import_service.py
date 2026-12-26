@@ -1,6 +1,6 @@
 """Service pour récupérer les données depuis Notion."""
 import logging
-from typing import List, Dict, Any, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -8,6 +8,30 @@ logger = logging.getLogger(__name__)
 VOCABULARY_DATABASE_ID = "2d16e4d21b458016ba74ccb4fbd92b72"
 DIALOGUE_GUIDE_PAGE_ID = "1886e4d21b45812094c4fb4e9666e0cb"
 NARRATIVE_GUIDE_PAGE_ID = "1886e4d21b4581339cf2ef6486fa001d"
+
+
+def _runs_text(runs: List[Dict[str, Any]]) -> str:
+    return " ".join(run.get("plain_text", "") for run in runs)
+
+
+def _option_name(option: Dict[str, Any]) -> str:
+    return option.get("name", "")
+
+
+# Lecture d'une valeur non vide, selon le type de la propriété. Un type absent d'ici est ignoré.
+_PROPERTY_READERS: Mapping[str, Callable[[Any], str]] = {
+    "title": _runs_text,
+    "rich_text": _runs_text,
+    "select": _option_name,
+    "status": _option_name,
+    "multi_select": lambda options: ", ".join(map(_option_name, options)),
+    "number": str,
+    "date": lambda date: date.get("start", ""),
+    "checkbox": lambda checked: "Oui" if checked else "",
+    "url": str,
+    "email": str,
+    "phone_number": str,
+}
 
 
 class NotionImportService:
@@ -33,86 +57,19 @@ class NotionImportService:
         logger.info("NotionImportService initialisé")
     
     def _extract_property_value(self, prop: Dict[str, Any]) -> Optional[str]:
-        """Extrait la valeur d'une propriété Notion (tous types).
-        
-        Inspiré de la fonction transform_database_row de main.py.
-        
+        """Valeur d'une propriété Notion en texte, ou ``None`` si elle est vide ou d'un type ignoré.
+
         Args:
             prop: Propriété Notion au format API.
-            
-        Returns:
-            Valeur extraite sous forme de string ou None.
         """
-        if not prop or prop is None:
+        kind = prop.get("type", "")
+        reader = _PROPERTY_READERS.get(kind)
+        value = prop.get(kind)
+        if reader is None or value is None:
             return None
-        
-        prop_type = prop.get("type")
-        
-        if prop_type == "title" and prop.get("title"):
-            # Title: array de rich_text
-            value = " ".join(x.get("plain_text", "") for x in prop["title"])
-            return value if value.strip() else None
-        
-        elif prop_type == "rich_text" and prop.get("rich_text"):
-            # Rich text: array de rich_text
-            value = " ".join(x.get("plain_text", "") for x in prop["rich_text"])
-            return value if value.strip() else None
-        
-        elif prop_type == "select":
-            # Select: {"select": {"name": "..."}}
-            select_obj = prop.get("select")
-            if select_obj:
-                return select_obj.get("name", "")
-            return None
-        
-        elif prop_type == "status":
-            # Status: {"status": {"name": "..."}}
-            status_obj = prop.get("status")
-            if status_obj:
-                return status_obj.get("name", "")
-            return None
-        
-        elif prop_type == "multi_select":
-            # Multi-select: array d'objets avec "name"
-            multi = prop.get("multi_select", [])
-            if multi:
-                return ", ".join(x.get("name", "") for x in multi)
-            return None
-        
-        elif prop_type == "number":
-            # Number: valeur numérique
-            num = prop.get("number")
-            return str(num) if num is not None else None
-        
-        elif prop_type == "date":
-            # Date: {"date": {"start": "..."}}
-            date_obj = prop.get("date")
-            if date_obj:
-                return date_obj.get("start", "")
-            return None
-        
-        elif prop_type == "checkbox":
-            # Checkbox: booléen (on retourne None pour False, "Oui" pour True)
-            return "Oui" if prop.get("checkbox") else None
-        
-        elif prop_type == "url":
-            # URL: string
-            url = prop.get("url", "")
-            return url if url.strip() else None
-        
-        elif prop_type == "email":
-            # Email: string
-            email = prop.get("email", "")
-            return email if email.strip() else None
-        
-        elif prop_type == "phone_number":
-            # Phone: string
-            phone = prop.get("phone_number", "")
-            return phone if phone.strip() else None
-        
-        # Fallback: ignorer les propriétés non reconnues
-        return None
-    
+        text = reader(value)
+        return text if text.strip() else None
+
     @staticmethod
     def get_dialogue_guide_page_id() -> str:
         """Retourne l'ID de la page Guide des dialogues.

@@ -25,7 +25,7 @@ class EstimateTokensResponse(BaseModel):
             de la requête (budget utilisateur). Peut être inférieur à ``selection_tokens``.
         selection_tokens: Taille « pleine sélection » mesurée avec un plafond technique élevé
             (``Defaults.MAX_CONTEXT_TOKENS``), sans utiliser le budget comme limite de mesure.
-        context_token_breakdown: Détail par type/mode (mesures isolées ; somme potentiellement > selection_tokens).
+        context_token_breakdown: Tokens des fiches envoyées, par type et mode (somme <= selection_tokens).
         context_breakdown_note: Explication sur la cohérence somme vs total.
         token_count: Nombre total de tokens (contexte + prompt).
         total_estimated_tokens: Alias rétrocompatible de token_count (contexte + prompt).

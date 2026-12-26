@@ -55,8 +55,7 @@ def test_build_context_includes_section_body_not_titles(shard_record: dict) -> N
     """Le prompt structuré contient le texte des sections, pas seulement leur titre."""
     builder = ContextBuilder()
     builder.load_gdd_files()
-    construction = builder._context_construction_service
-    assert construction is not None
+    construction = builder.construction_service
     from services.context_organizer import ContextOrganizer
 
     organizer = ContextOrganizer()
@@ -104,5 +103,5 @@ def test_genka_lien_full_mode_includes_narrative_body() -> None:
     )
     text = builder.serialize_context_to_text(structured)
     assert "Genka naît" in text or "Naissance aux Entrailles" in text
-    tokens = builder._count_tokens(text)
+    tokens = builder.count_tokens(text)
     assert tokens > 10_000, f"attendu >10k tokens narratifs, obtenu {tokens}"

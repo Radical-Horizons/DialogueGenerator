@@ -17,6 +17,12 @@ def _normalize_phrase(text: str) -> str:
     return t
 
 
+def _choices_of(node: Optional[Dict[str, Any]]) -> List[Any]:
+    data = node.get("data") if node else None
+    choices = data.get("choices") if isinstance(data, dict) else None
+    return choices if isinstance(choices, list) else []
+
+
 def _resolve_choice_index_from_stable_handle(choices: List[Any], stable: str) -> Optional[int]:
     """Retrouve l'index du choix pour un ``sourceHandle`` ``choice:{stableId}``."""
     for idx, ch in enumerate(choices):
@@ -31,8 +37,30 @@ def _resolve_choice_index_from_stable_handle(choices: List[Any], stable: str) ->
     return None
 
 
+def _is_choice_edge(edge: Dict[str, Any], edge_data: Dict[str, Any]) -> bool:
+    handle = edge.get("sourceHandle")
+    return edge_data.get("edgeType") == "choice" or (isinstance(handle, str) and handle.startswith("choice:"))
+
+
+def _choice_index_of_edge(
+    edge: Dict[str, Any], edge_data: Dict[str, Any], nodes_by_id: Dict[str, Dict[str, Any]]
+) -> Optional[int]:
+    """Rang de la réponse d'où part l'arête : ``choiceIndex``, sinon l'id de la barre, sinon la poignée."""
+    source, target = str(edge["source"]), str(edge["target"])
+    index = edge_data.get("choiceIndex")
+    if isinstance(index, (int, float)):
+        return int(index)
+    parsed = split_test_node_id(target)
+    if parsed and parsed[0] == source:
+        return parsed[1]
+    handle = edge.get("sourceHandle")
+    if isinstance(handle, str) and handle.startswith("choice:"):
+        return _resolve_choice_index_from_stable_handle(_choices_of(nodes_by_id.get(source)), handle[7:])
+    return None
+
+
 def _build_test_node_parent_choice_map(
-    nodes: Sequence[Dict[str, Any]],
+    nodes_by_id: Dict[str, Dict[str, Any]],
     edges: Sequence[Dict[str, Any]],
 ) -> Dict[str, Tuple[str, int]]:
     """Pour chaque TestNode : (id du dialogue parent, index du choix).
@@ -40,116 +68,44 @@ def _build_test_node_parent_choice_map(
     Utilise les arêtes de type choix vers barre de test, puis repli sur le motif d'id
     ``test-node-…-choice-N`` si besoin (graphes sans ``choiceIndex`` sur l'arête).
     """
-    nodes_by_id: Dict[str, Dict[str, Any]] = {}
-    for n in nodes:
-        if isinstance(n, dict) and n.get("id") is not None:
-            nodes_by_id[str(n["id"])] = n
-
+    test_ids = {node_id for node_id, node in nodes_by_id.items() if node_id and node.get("type") == "testNode"}
     mapping: Dict[str, Tuple[str, int]] = {}
+    for edge in edges or ():
+        if not isinstance(edge, dict) or not edge.get("source") or str(edge.get("target")) not in test_ids:
+            continue
+        data = edge.get("data")
+        edge_data: Dict[str, Any] = data if isinstance(data, dict) else {}
+        if not _is_choice_edge(edge, edge_data):
+            continue
+        index = _choice_index_of_edge(edge, edge_data, nodes_by_id)
+        if index is not None:
+            mapping[str(edge["target"])] = (str(edge["source"]), index)
 
-    for e in edges or ():
-        if not isinstance(e, dict):
-            continue
-        raw_src, raw_tgt = e.get("source"), e.get("target")
-        if not raw_src or not raw_tgt:
-            continue
-        src_s, tgt_s = str(raw_src), str(raw_tgt)
-        tgt_node = nodes_by_id.get(tgt_s)
-        if not tgt_node or str(tgt_node.get("type") or "") != "testNode":
-            continue
-        data = e.get("data")
-        ed: Dict[str, Any] = data if isinstance(data, dict) else {}
-        edge_type = ed.get("edgeType")
-        sh = e.get("sourceHandle")
-        is_choice_edge = edge_type == "choice" or (
-            isinstance(sh, str) and sh.startswith("choice:")
-        )
-        if not is_choice_edge:
-            continue
-
-        idx_val: Optional[int] = None
-        if isinstance(ed.get("choiceIndex"), (int, float)):
-            idx_val = int(ed["choiceIndex"])
-        if idx_val is None and tgt_s.startswith("test-node-"):
-            parsed = split_test_node_id(tgt_s)
-            if parsed and parsed[0] == src_s:
-                idx_val = parsed[1]
-        if idx_val is None and isinstance(sh, str) and sh.startswith("choice:"):
-            stable = sh[7:]
-            parent = nodes_by_id.get(src_s)
-            if parent:
-                pdata = parent.get("data")
-                if isinstance(pdata, dict):
-                    chs = pdata.get("choices")
-                    if isinstance(chs, list):
-                        idx_val = _resolve_choice_index_from_stable_handle(chs, stable)
-        if idx_val is not None:
-            mapping[tgt_s] = (src_s, idx_val)
-
-    for n in nodes:
-        if not isinstance(n, dict):
-            continue
-        nid = str(n.get("id") or "")
-        if not nid or nid in mapping:
-            continue
-        if str(n.get("type") or "") != "testNode":
-            continue
-        parsed = split_test_node_id(nid)
+    for node_id in test_ids - mapping.keys():
+        parsed = split_test_node_id(node_id)
         if parsed:
-            mapping[nid] = parsed
-
+            mapping[node_id] = parsed
     return mapping
 
 
-def _segments_without_test_bar_choice_line_mirrors(
-    segments: List[TextSegment],
+def _copies_parent_choice(
+    segment: TextSegment,
     nodes_by_id: Dict[str, Dict[str, Any]],
     test_parent_map: Dict[str, Tuple[str, int]],
-) -> List[TextSegment]:
-    """Retire les ``line`` des TestNodes qui recopient exactement le libellé du choix parent.
+) -> bool:
+    """Vrai pour la ``line`` d'un TestNode qui recopie le libellé du choix parent.
 
     La barre de test est un nœud physique distinct dans React Flow / JSON, mais ce texte
     n'est pas une « répétition » narrative au sens AI slop.
     """
-    out: List[TextSegment] = []
-    for seg in segments:
-        if seg.field != "line":
-            out.append(seg)
-            continue
-        node = nodes_by_id.get(seg.node_id)
-        if not node or str(node.get("type") or "") != "testNode":
-            out.append(seg)
-            continue
-        parent_info = test_parent_map.get(seg.node_id)
-        if not parent_info:
-            out.append(seg)
-            continue
-        parent_id, ch_idx = parent_info
-        parent = nodes_by_id.get(parent_id)
-        if not parent:
-            out.append(seg)
-            continue
-        pdata = parent.get("data")
-        if not isinstance(pdata, dict):
-            out.append(seg)
-            continue
-        choices = pdata.get("choices")
-        if not isinstance(choices, list) or ch_idx < 0 or ch_idx >= len(choices):
-            out.append(seg)
-            continue
-        ch = choices[ch_idx]
-        if not isinstance(ch, dict):
-            out.append(seg)
-            continue
-        chtext = ch.get("text")
-        if (
-            isinstance(chtext, str)
-            and chtext.strip()
-            and _normalize_phrase(seg.text) == _normalize_phrase(chtext.strip())
-        ):
-            continue
-        out.append(seg)
-    return out
+    parent = test_parent_map.get(segment.node_id)
+    if segment.field != "line" or parent is None:
+        return False
+    parent_id, index = parent
+    choices = _choices_of(nodes_by_id.get(parent_id))
+    choice = choices[index] if 0 <= index < len(choices) else None
+    text = choice.get("text") if isinstance(choice, dict) else None
+    return isinstance(text, str) and _normalize_phrase(segment.text) == _normalize_phrase(text)
 
 
 def _display_id(node: Dict[str, Any], data: Dict[str, Any], fallback: str) -> str:
@@ -208,6 +164,43 @@ class AiSlopDetectionResult:
     occurrences: List[SlopOccurrenceInternal] = field(default_factory=list)
     repetition_groups: List[RepetitionGroupInternal] = field(default_factory=list)
     message: Optional[str] = None
+
+
+_EXCERPT_LEN = 400
+_REPETITION_SUGGESTION = (
+    "Varier la formulation ou fusionner les passages redondants pour éviter l’effet « copier-coller »."
+)
+_CUSTOM_KEYWORD_SUGGESTION = "Adapter ou retirer ce motif personnalisé selon le contexte de scène."
+
+#: Famille, motif en minuscules, conseil.
+_SearchTerm = Tuple[Literal["gpt_ism", "generic_phrase"], str, str]
+
+
+def _search_terms(options: AiSlopDetectionOptionsData) -> List[_SearchTerm]:
+    terms: List[_SearchTerm] = []
+    if options.include_gpt_isms:
+        terms.extend(("gpt_ism", pattern.lower(), suggestion) for pattern, suggestion in DEFAULT_GPT_ISMS)
+    if options.include_generic_phrases:
+        terms.extend(
+            ("generic_phrase", pattern.lower(), suggestion) for pattern, suggestion in DEFAULT_GENERIC_PHRASES
+        )
+    keywords = (str(keyword).strip().lower() for keyword in options.custom_keywords)
+    terms.extend(("gpt_ism", keyword, _CUSTOM_KEYWORD_SUGGESTION) for keyword in keywords if keyword)
+    return terms
+
+
+def _occurrence(
+    kind: Literal["gpt_ism", "repetition", "generic_phrase"], segment: TextSegment, span: str, suggestion: str
+) -> SlopOccurrenceInternal:
+    return SlopOccurrenceInternal(
+        kind=kind,
+        node_id=segment.node_id,
+        node_display_id=segment.node_display_id,
+        field=segment.field,
+        excerpt=segment.text[:_EXCERPT_LEN],
+        matched_span=span,
+        suggestion=suggestion,
+    )
 
 
 class AISlopDetector:
@@ -269,108 +262,62 @@ class AISlopDetector:
             )
             return result
 
-        nodes_by_id: Dict[str, Dict[str, Any]] = {
-            str(n["id"]): n
-            for n in nodes
-            if isinstance(n, dict) and n.get("id") is not None
-        }
-        test_parent_map = _build_test_node_parent_choice_map(nodes, edges)
-        segments_for_repetition = _segments_without_test_bar_choice_line_mirrors(
-            segments, nodes_by_id, test_parent_map
-        )
-
-        # Répétitions (phrase normalisée -> listes de segments)
-        phrase_locations: Dict[str, List[TextSegment]] = {}
-        for seg in segments_for_repetition:
-            key = _normalize_phrase(seg.text)
-            if len(key) < cls._MIN_REPETITION_LEN:
-                continue
-            phrase_locations.setdefault(key, []).append(seg)
-
-        if opts.include_repetitions:
-            for phrase, locs in phrase_locations.items():
-                if len(locs) < 2:
-                    continue
-                node_ids = []
-                seen: set[str] = set()
-                for s in locs:
-                    if s.node_id not in seen:
-                        seen.add(s.node_id)
-                        node_ids.append(s.node_id)
-                result.repetition_groups.append(
-                    RepetitionGroupInternal(
-                        normalized_phrase=phrase,
-                        occurrence_count=len(locs),
-                        node_ids=node_ids,
-                        sample_excerpt=locs[0].text[:200],
-                    )
-                )
-                for s in locs:
-                    result.occurrences.append(
-                        SlopOccurrenceInternal(
-                            kind="repetition",
-                            node_id=s.node_id,
-                            node_display_id=s.node_display_id,
-                            field=s.field,
-                            excerpt=s.text[:400],
-                            matched_span=s.text[:400],
-                            suggestion=(
-                                "Varier la formulation ou fusionner les passages redondants "
-                                "pour éviter l’effet « copier-coller »."
-                            ),
-                        )
-                    )
-
-        scan_pairs: List[Tuple[Literal["gpt_ism", "generic_phrase"], str, str]] = []
-        if opts.include_gpt_isms:
-            for sub, sug in DEFAULT_GPT_ISMS:
-                scan_pairs.append(("gpt_ism", sub.lower(), sug))
-        if opts.include_generic_phrases:
-            for sub, sug in DEFAULT_GENERIC_PHRASES:
-                scan_pairs.append(("generic_phrase", sub.lower(), sug))
-        for kw in opts.custom_keywords:
-            k = str(kw).strip()
-            if k:
-                scan_pairs.append(
-                    (
-                        "gpt_ism",
-                        k.lower(),
-                        "Adapter ou retirer ce motif personnalisé selon le contexte de scène.",
-                    )
-                )
-
-        if scan_pairs:
-            for seg in segments:
-                low = seg.text.lower()
-                for kind, sub, sug in scan_pairs:
-                    pos = 0
-                    while True:
-                        idx = low.find(sub, pos)
-                        if idx < 0:
-                            break
-                        span = seg.text[idx : idx + len(sub)]
-                        result.occurrences.append(
-                            SlopOccurrenceInternal(
-                                kind=kind,
-                                node_id=seg.node_id,
-                                node_display_id=seg.node_display_id,
-                                field=seg.field,
-                                excerpt=seg.text[:400],
-                                matched_span=span,
-                                suggestion=sug,
-                            )
-                        )
-                        pos = idx + max(1, len(sub))
-
-        # Si tout désactivé, message explicite
-        if (
-            not opts.include_gpt_isms
-            and not opts.include_repetitions
-            and not opts.include_generic_phrases
-            and not opts.custom_keywords
+        if not (
+            opts.include_gpt_isms
+            or opts.include_repetitions
+            or opts.include_generic_phrases
+            or opts.custom_keywords
         ):
             result.message = "Toutes les familles de détection sont désactivées."
-            result.occurrences.clear()
-            result.repetition_groups.clear()
+            return result
 
+        if opts.include_repetitions:
+            nodes_by_id = {
+                str(node["id"]): node
+                for node in nodes
+                if isinstance(node, dict) and node.get("id") is not None
+            }
+            test_parents = _build_test_node_parent_choice_map(nodes_by_id, edges)
+            cls._add_repetitions(
+                result,
+                [seg for seg in segments if not _copies_parent_choice(seg, nodes_by_id, test_parents)],
+            )
+        cls._add_matches(result, segments, _search_terms(opts))
         return result
+
+    @classmethod
+    def _add_repetitions(cls, result: AiSlopDetectionResult, segments: Sequence[TextSegment]) -> None:
+        by_phrase: Dict[str, List[TextSegment]] = {}
+        for segment in segments:
+            phrase = _normalize_phrase(segment.text)
+            if len(phrase) >= cls._MIN_REPETITION_LEN:
+                by_phrase.setdefault(phrase, []).append(segment)
+
+        for phrase, repeated in by_phrase.items():
+            if len(repeated) < 2:
+                continue
+            result.repetition_groups.append(
+                RepetitionGroupInternal(
+                    normalized_phrase=phrase,
+                    occurrence_count=len(repeated),
+                    node_ids=list(dict.fromkeys(segment.node_id for segment in repeated)),
+                    sample_excerpt=repeated[0].text[:200],
+                )
+            )
+            result.occurrences.extend(
+                _occurrence("repetition", segment, segment.text[:_EXCERPT_LEN], _REPETITION_SUGGESTION)
+                for segment in repeated
+            )
+
+    @staticmethod
+    def _add_matches(
+        result: AiSlopDetectionResult, segments: Sequence[TextSegment], terms: Sequence[_SearchTerm]
+    ) -> None:
+        for segment in segments:
+            lowered = segment.text.lower()
+            for kind, term, suggestion in terms:
+                start = lowered.find(term)
+                while start >= 0:
+                    end = start + len(term)
+                    result.occurrences.append(_occurrence(kind, segment, segment.text[start:end], suggestion))
+                    start = lowered.find(term, end)

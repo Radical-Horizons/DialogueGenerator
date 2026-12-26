@@ -1082,3 +1082,13 @@ nouvelle entrée de `deferred-work.md`.
   evidence: "aucun cas dans le corpus (`tests/fixtures/unity_dialogues/inputs`) ; `_open_target_copy` (`api/routers/scene_lots.py`) vide la cible absente. À trancher si un import en produit."
   status: done (dette 2026-12-26) — elle se suit désormais par ses issues des deux côtés (`readPathNodes` du front, `_script_nodes` du serveur) : un emplacement par issue vide, donc un appel par emplacement ; cas ajouté au miroir `scene_slot_cases.json`.
 
+- source_spec: `dette 2026-12-26, lot complexité (suite)`
+  summary: "La validation d'un lot de dialogues annonce un contrôle du lore qui ne trouve jamais rien : aucune écriture ne pose `gdd_lore_facts`, `context_selections` ni `generation_context` dans une scène. Chaque dialogue du rapport porte donc l'avertissement « lore non applicable »."
+  evidence: "`_persisted_lore_facts` et `_lore_issues` (`services/batch_validation_service.py`) sont les seuls lecteurs ; `git grep` ne montre aucun écrivain, et aucune scène de `Assets/` ne porte ces clés. À trancher : lire la vitalité dans le GDD, comme la validation du graphe, ou retirer le contrôle avec la source `lore` du contrat et du rapport (`BatchValidationModal.tsx`)."
+  status: done (dette 2026-12-26) — contrôle retiré avec la source `lore` du rapport : une scène ne garde pas de quoi le nourrir. La validation du lore d'une scène ouverte (`validate-lore-explicit`) reste.
+
+- source_spec: `dette 2026-12-26, lot complexité (suite)`
+  summary: "(cas limite) Synchroniser une seule fiche d'une base tenue en un seul fichier JSON illisible (marques de conflit git) réécrit ce fichier avec cette seule fiche. La synchronisation complète suivante relit toute la base et la remet."
+  evidence: "`read_json_file` rend sa valeur par défaut sur un fichier illisible, et `write_category_records` (`services/gdd_notion_sync_workspace.py`) fusionne avec ce vide (reproduit sur un `Flags.json` factice). Les bases découpées en dossier de fiches ne sont pas concernées."
+  status: done (dette 2026-12-26) — `write_category_records` refuse la fusion et dit de lancer une synchronisation complète ; `test_a_lone_record_never_replaces_an_unreadable_base`.
+

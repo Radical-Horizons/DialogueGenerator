@@ -22,7 +22,7 @@ import re
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Literal, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Literal, Mapping, Optional, Sequence, Tuple
 
 from services.document_persistence_service import (
     DialogueAccessDeniedError,
@@ -147,18 +147,57 @@ def split_test(value: str) -> Optional[_TestParts]:
     return _TestParts(prefix=head[: plus + 1], skill=head[plus + 1 :], suffix=suffix)
 
 
-def _atom_flag_paths(
-    block: Any, base: str
-) -> Iterable[Tuple[str, Dict[str, Any]]]:
-    """Atomes porteurs d'un ``flagId`` d'un bloc de conditions ``{combinator, items}``."""
-    if not isinstance(block, dict):
-        return
-    items = block.get("items")
-    if not isinstance(items, list):
-        return
-    for index, atom in enumerate(items):
-        if isinstance(atom, dict) and isinstance(atom.get("flagId"), str):
-            yield f"{base}.items.{index}.flagId", atom
+#: Une mécanique écrite quelque part : champ, chemin dans le document, valeur.
+_Place = Tuple[OccurrenceField, str, Any]
+
+
+def _objects(holder: Any, key: str) -> Iterator[Tuple[int, Mapping[str, Any]]]:
+    """Objets de la liste ``holder[key]`` avec leur rang ; rien si elle est absente ou mal formée."""
+    items = holder.get(key) if isinstance(holder, Mapping) else None
+    for index, item in enumerate(items if isinstance(items, list) else []):
+        if isinstance(item, Mapping):
+            yield index, item
+
+
+def _tested_skill(holder: Mapping[str, Any], base: str) -> Iterator[_Place]:
+    """Compétence du test d'une réplique ou d'une réponse."""
+    test = holder.get("test")
+    parts = split_test(test) if isinstance(test, str) else None
+    if parts is not None:
+        yield "test", f"{base}.test", parts.skill
+
+
+def _condition_flags(holder: Mapping[str, Any], base: str) -> Iterator[_Place]:
+    """Flags lus par les conditions d'une réplique ou d'une réponse."""
+    for index, atom in _objects(holder.get("visibilityConditions"), "items"):
+        yield "condition", f"{base}.visibilityConditions.items.{index}.flagId", atom.get("flagId")
+
+
+def _node_places(node: Mapping[str, Any], kind: MechanicKind, base: str) -> Iterator[_Place]:
+    """Mécaniques de ce type portées par la réplique elle-même."""
+    if kind == "skill":
+        yield from _tested_skill(node, base)
+    elif kind == "flag":
+        yield from _condition_flags(node, base)
+        consequences = node.get("consequences")
+        if isinstance(consequences, Mapping):
+            yield "pose", f"{base}.consequences.flag", consequences.get("flag")
+
+
+def _choice_places(choice: Mapping[str, Any], kind: MechanicKind, base: str) -> Iterator[_Place]:
+    """Mécaniques de ce type portées par une réponse."""
+    if kind == "trait":
+        for index, requirement in _objects(choice, "traitRequirements"):
+            yield "trait", f"{base}.traitRequirements.{index}.trait", requirement.get("trait")
+    elif kind == "skill":
+        yield from _tested_skill(choice, base)
+    else:
+        legacy = split_legacy_condition(choice.get("condition"))
+        if legacy is not None:
+            yield "legacy_condition", f"{base}.condition", legacy[1]
+        yield from _condition_flags(choice, base)
+        for index, effect in _objects(choice, "choiceEffects"):
+            yield "effect", f"{base}.choiceEffects.{index}.flagId", effect.get("flagId")
 
 
 def _matches(raw: Any, source: str, target: Optional[str]) -> bool:
@@ -168,12 +207,6 @@ def _matches(raw: Any, source: str, target: Optional[str]) -> bool:
     if target is not None and raw.strip() == target:
         return False
     return fold(raw) == source
-
-
-def _nodes_of(document: Mapping[str, Any]) -> List[Any]:
-    """Liste ``nodes`` du document (vide si absente ou mal formée)."""
-    nodes = document.get("nodes")
-    return nodes if isinstance(nodes, list) else []
 
 
 def find_occurrences(
@@ -198,98 +231,46 @@ def find_occurrences(
         return []
     found: List[MechanicOccurrence] = []
 
-    def add(
-        node: Optional[Mapping[str, Any]],
-        choice_index: Optional[int],
-        choice: Optional[Mapping[str, Any]],
-        field: OccurrenceField,
-        path: str,
-        value: str,
+    def keep_matching(
+        places: Iterable[_Place],
+        node: Mapping[str, Any],
+        choice_index: Optional[int] = None,
+        choice_key: Optional[str] = None,
     ) -> None:
-        """Ajoute une occurrence, avec l'extrait et la clé de réponse de son nœud."""
-        node_id = node.get("id") if node is not None else None
-        found.append(
-            MechanicOccurrence(
-                node_id=node_id if isinstance(node_id, str) else None,
-                excerpt=node_excerpt(node) if node is not None else "",
-                choice_index=choice_index,
-                choice_key=(
-                    choice_key_of(choice, choice_index)
-                    if choice is not None and choice_index is not None
-                    else None
-                ),
-                field=field,
-                path=path,
-                value=value,
-            )
-        )
+        """Garde les endroits où ``source`` est écrit, avec l'extrait de leur réplique."""
+        node_id = node.get("id")
+        for field, path, value in places:
+            if _matches(value, folded, target):
+                found.append(
+                    MechanicOccurrence(
+                        node_id=node_id if isinstance(node_id, str) else None,
+                        excerpt=node_excerpt(node),
+                        choice_index=choice_index,
+                        choice_key=choice_key,
+                        field=field,
+                        path=path,
+                        value=value,
+                    )
+                )
 
-    for node_index, node in enumerate(_nodes_of(document)):
-        if not isinstance(node, dict):
-            continue
+    for node_index, node in _objects(document, "nodes"):
         base = f"nodes.{node_index}"
-        if kind == "flag":
-            for path, atom in _atom_flag_paths(node.get("visibilityConditions"), f"{base}.visibilityConditions"):
-                if _matches(atom["flagId"], folded, target):
-                    add(node, None, None, "condition", path, atom["flagId"])
-        if kind == "skill" and isinstance(node.get("test"), str):
-            parts = split_test(node["test"])
-            if parts is not None and _matches(parts.skill, folded, target):
-                add(node, None, None, "test", f"{base}.test", parts.skill)
-        if kind == "flag":
-            consequences = node.get("consequences")
-            if isinstance(consequences, dict) and _matches(consequences.get("flag"), folded, target):
-                add(node, None, None, "pose", f"{base}.consequences.flag", consequences["flag"])
-        choices = node.get("choices")
-        if not isinstance(choices, list):
-            continue
-        for choice_index, choice in enumerate(choices):
-            if not isinstance(choice, dict):
-                continue
-            choice_base = f"{base}.choices.{choice_index}"
-            if kind == "trait" and isinstance(choice.get("traitRequirements"), list):
-                for req_index, requirement in enumerate(choice["traitRequirements"]):
-                    if isinstance(requirement, dict) and _matches(requirement.get("trait"), folded, target):
-                        add(
-                            node,
-                            choice_index,
-                            choice,
-                            "trait",
-                            f"{choice_base}.traitRequirements.{req_index}.trait",
-                            requirement["trait"],
-                        )
-            if kind == "skill" and isinstance(choice.get("test"), str):
-                parts = split_test(choice["test"])
-                if parts is not None and _matches(parts.skill, folded, target):
-                    add(node, choice_index, choice, "test", f"{choice_base}.test", parts.skill)
-            if kind == "flag":
-                legacy = split_legacy_condition(choice.get("condition"))
-                if legacy is not None and _matches(legacy[1], folded, target):
-                    add(node, choice_index, choice, "legacy_condition", f"{choice_base}.condition", legacy[1])
-                for path, atom in _atom_flag_paths(
-                    choice.get("visibilityConditions"), f"{choice_base}.visibilityConditions"
-                ):
-                    if _matches(atom["flagId"], folded, target):
-                        add(node, choice_index, choice, "condition", path, atom["flagId"])
-                effects = choice.get("choiceEffects")
-                if isinstance(effects, list):
-                    for effect_index, effect in enumerate(effects):
-                        if isinstance(effect, dict) and _matches(effect.get("flagId"), folded, target):
-                            add(
-                                node,
-                                choice_index,
-                                choice,
-                                "effect",
-                                f"{choice_base}.choiceEffects.{effect_index}.flagId",
-                                effect["flagId"],
-                            )
-
+        keep_matching(_node_places(node, kind, base), node)
+        for choice_index, choice in _objects(node, "choices"):
+            keep_matching(
+                _choice_places(choice, kind, f"{base}.choices.{choice_index}"),
+                node,
+                choice_index,
+                choice_key_of(choice, choice_index),
+            )
     if kind == "flag":
-        declarations = document.get("dialogueFlags")
-        if isinstance(declarations, list):
-            for index, declaration in enumerate(declarations):
-                if isinstance(declaration, dict) and _matches(declaration.get("flagId"), folded, target):
-                    add(None, None, None, "declaration", f"dialogueFlags.{index}.flagId", declaration["flagId"])
+        keep_matching(
+            (
+                ("declaration", f"dialogueFlags.{index}.flagId", declaration.get("flagId"))
+                for index, declaration in _objects(document, "dialogueFlags")
+            ),
+            {},
+        )
     return found
 
 

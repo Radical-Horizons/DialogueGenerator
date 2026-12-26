@@ -62,7 +62,7 @@ def _top_token_characters(builder: ContextBuilder, limit: int = 5) -> List[Tuple
         data = builder.get_character_details_by_name(name)
         if not data:
             continue
-        tokens = int(builder._count_tokens(json.dumps(data, ensure_ascii=False)))
+        tokens = int(builder.count_tokens(json.dumps(data, ensure_ascii=False)))
         if tokens >= 3_000:
             scored.append((name, tokens))
     scored.sort(key=lambda item: item[1], reverse=True)

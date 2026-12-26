@@ -148,10 +148,9 @@ def build_context_gdd(root: Path) -> ContextBuilder:
     config.write_text(json.dumps(RULES, ensure_ascii=False), encoding="utf-8")
     builder = ContextBuilder(config_file_path=config, gdd_categories_path=categories, gdd_import_path=root)
     builder.load_gdd_files()
-    construction = builder._context_construction_service
-    assert construction is not None
+    construction = builder.construction_service
     # Le conteneur de l'API injecte cet index ; sans lui, une relation n'a pas de nom à montrer.
-    construction._relation_index = build_notion_page_id_index([r for items in records.values() for r in items])
+    construction.relation_index = build_notion_page_id_index([r for items in records.values() for r in items])
     # Partagé par tout le processus et indexé par nom de fiche, pas par contenu.
     _ORGANIZE_JSON_CACHE.clear()
     return builder

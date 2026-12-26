@@ -107,7 +107,7 @@ def test_api_endpoint_uses_correct_llm_client(client_with_real_config):
     
     # Mock correct du dialogue_service avec context_builder
     mock_context_builder = MagicMock()
-    mock_context_builder._count_tokens = MagicMock(return_value=100)
+    mock_context_builder.count_tokens = MagicMock(return_value=100)
     from models.prompt_structure import PromptMetadata, PromptStructure
 
     mock_context_builder.build_context_json = MagicMock(
