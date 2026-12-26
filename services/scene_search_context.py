@@ -128,59 +128,24 @@ def build_scene_context(
 
 
 def merge_scene_search(selection: ContextSelection, context_builder: ContextBuilder) -> MergedSceneSelection:
-    """Applique les règles de fusion à une sélection enrichie.
+    """Applique les règles de fusion à une sélection enrichie qui porte une recherche.
 
     Args:
-        selection: Sélection de la scène, avec ou sans recherche.
+        selection: Sélection de la scène, avec sa recherche ou ses fiches gardées.
         context_builder: Constructeur de contexte, GDD chargé.
     """
     service_dict = selection.to_service_dict()
     modes = {category: dict(group) for category, group in (service_dict.pop("_element_modes", None) or {}).items()}
     merged = MergedSceneSelection(selected_elements=service_dict, element_modes=modes, section_filters={})
-    search = selection.gdd_search
-    if search is None:
-        return merged
+    search = selection.gdd_search or GddSearch()
     whole = {_page_key(page_id) for page_id in search.full_ids}
-    resolver = context_builder.element_resolver
-    authored: Dict[str, Dict[str, str]] = {}
-    for category in ElementResolver.CATEGORY_TO_ELEMENT_CATEGORY:
-        for name in service_dict.get(category) or []:
-            key = _fiche_key(resolver.resolve_element_data(category, name), name)
-            authored.setdefault(category, {})[key] = name
-            if looks_like_notion_uuid(key):
-                merged.scene_ids.setdefault(category, {})[name] = key
+    authored = _authored_fiches(merged, context_builder)
     for category, group in search.selected_elements.items():
-        if category in SYSTEM_TYPES:
-            for key, element in group.items():
-                page_name = selected_page_name(element, context_builder, context_builder.system_pages)
-                if page_name is not None and element.justification.reason != _IMPOSED:
-                    mode, filters = _sent_as(category, key, element, whole, context_builder)
-                    sent = element.model_copy(update={"mode": mode, "section_filters": filters})
-                    merged.system_elements.setdefault(category, {})[key] = sent
-                    merged.chosen.append(ChosenFiche(category, page_name, mode, element.id))
-            continue
-        if category not in ElementResolver.CATEGORY_TO_ELEMENT_CATEGORY:
-            continue
         for key, element in group.items():
-            wanted = _reference(key, element)
-            record = resolver.resolve_element_data(category, wanted)
-            if record is None:
-                # Fiche retirée du GDD depuis la recherche.
-                continue
-            name = authored.get(category, {}).get(_fiche_key(record, key))
-            imposed = element.justification.reason == _IMPOSED
-            if name is None:
-                if not imposed:
-                    mode, filters = _sent_as(category, key, element, whole, context_builder)
-                    _send(merged, category, wanted, mode, filters)
-                    merged.chosen.append(ChosenFiche(category, _display_name(record, key), mode, element.id))
-            elif imposed:
-                _send(merged, category, name, element.mode, element.section_filters)
-            elif category == "locations" and name == search.added_region:
-                if _page_key(element.id) in whole:
-                    _send(merged, category, name, "full", None)
-                else:
-                    _send(merged, category, name, "excerpt", _region_filters(name, element, context_builder))
+            if category in SYSTEM_TYPES:
+                _merge_system_page(merged, category, key, element, whole, context_builder)
+            elif category in ElementResolver.CATEGORY_TO_ELEMENT_CATEGORY:
+                _merge_fiche(merged, category, key, element, authored, search.added_region, whole, context_builder)
     if search.searched:
         # Sans recherche, une fiche de la scène garde le mode que l'auteur lui donne dans la fiche de scène.
         for category, names in authored.items():
@@ -188,6 +153,70 @@ def merge_scene_search(selection: ContextSelection, context_builder: ContextBuil
                 if key in whole:
                     _send(merged, category, name, "full", None)
     return merged
+
+
+def _authored_fiches(merged: MergedSceneSelection, context_builder: ContextBuilder) -> Dict[str, Dict[str, str]]:
+    """Nom sous lequel l'auteur a mis chaque fiche dans la scène, par catégorie puis identité.
+
+    Range au passage l'id de page de celles qui en ont un.
+    """
+    authored: Dict[str, Dict[str, str]] = {}
+    for category in ElementResolver.CATEGORY_TO_ELEMENT_CATEGORY:
+        for name in merged.selected_elements.get(category) or []:
+            key = _fiche_key(context_builder.element_resolver.resolve_element_data(category, name), name)
+            authored.setdefault(category, {})[key] = name
+            if looks_like_notion_uuid(key):
+                merged.scene_ids.setdefault(category, {})[name] = key
+    return authored
+
+
+def _merge_system_page(
+    merged: MergedSceneSelection,
+    category: str,
+    key: str,
+    element: SelectedElement,
+    whole: Set[str],
+    context_builder: ContextBuilder,
+) -> None:
+    """Ajoute un flag ou une règle du jeu, si sa page est toujours dans le GDD."""
+    page_name = selected_page_name(element, context_builder, context_builder.system_pages)
+    if page_name is None or element.justification.reason == _IMPOSED:
+        return
+    mode, filters = _sent_as(category, key, element, whole, context_builder)
+    sent = element.model_copy(update={"mode": mode, "section_filters": filters})
+    merged.system_elements.setdefault(category, {})[key] = sent
+    merged.chosen.append(ChosenFiche(category, page_name, mode, element.id))
+
+
+def _merge_fiche(
+    merged: MergedSceneSelection,
+    category: str,
+    key: str,
+    element: SelectedElement,
+    authored: Dict[str, Dict[str, str]],
+    added_region: Optional[str],
+    whole: Set[str],
+    context_builder: ContextBuilder,
+) -> None:
+    """Range une fiche narrative de la recherche, si elle est toujours dans le GDD.
+
+    Imposée, elle ne part que si elle est encore dans la scène ; choisie, que si l'auteur ne l'a pas
+    ajoutée lui-même. La région du lieu, ajoutée par le serveur, garde son extrait.
+    """
+    wanted = _reference(key, element)
+    record = context_builder.element_resolver.resolve_element_data(category, wanted)
+    if record is None:
+        return
+    name = authored.get(category, {}).get(_fiche_key(record, key))
+    imposed = element.justification.reason == _IMPOSED
+    if name is None and not imposed:
+        mode, filters = _sent_as(category, key, element, whole, context_builder)
+        _send(merged, category, wanted, mode, filters)
+        merged.chosen.append(ChosenFiche(category, _display_name(record, key), mode, element.id))
+    elif name is not None and imposed:
+        _send(merged, category, name, element.mode, element.section_filters)
+    elif name is not None and category == "locations" and name == added_region:
+        _send(merged, category, name, *_region_sent_as(name, element, whole, context_builder))
 
 
 def read_fiche_status(search: GddSearch, context_builder: ContextBuilder) -> FicheStatus:
@@ -286,19 +315,21 @@ def _page_key(page_id: str) -> str:
     return normalize_notion_id(page_id) if looks_like_notion_uuid(page_id) else page_id
 
 
-def _region_filters(
-    name: str, element: SelectedElement, context_builder: ContextBuilder
-) -> Optional[SectionFilters]:
-    """Extrait habituel de la région du lieu, plus les passages que le modèle y a choisis."""
+def _region_sent_as(
+    name: str, element: SelectedElement, whole: Set[str], context_builder: ContextBuilder
+) -> Tuple[str, Optional[SectionFilters]]:
+    """Mode et sections de la région du lieu : son extrait habituel, plus les passages que le modèle y a choisis."""
+    if _page_key(element.id) in whole:
+        return "full", None
     filters = element.section_filters
     if filters is None:
-        return None
+        return "excerpt", None
     usual = usual_excerpt_fields("locations", name, element, context_builder, context_builder.system_pages)
     if not usual:
-        return None
+        return "excerpt", None
     added = [path for path in filters.include if path not in usual and path not in filters.exclude]
     passages = {path: filters.passages[path] for path in added if path in filters.passages}
-    return SectionFilters(include=[*usual, *added], reason=filters.reason, passages=passages)
+    return "excerpt", SectionFilters(include=[*usual, *added], reason=filters.reason, passages=passages)
 
 
 def _with_system_pages(
