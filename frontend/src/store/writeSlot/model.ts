@@ -1,6 +1,6 @@
 /**
  * Emplacement à écrire : types, clés et lecture d'un contenu reçu ou gardé. Rien ici ne lit ni n'écrit
- * un store ; l'état et ses transitions vivent dans `store/writeSlotStore.ts`.
+ * un store ; la forme de l'état et ses transitions sont dans `state.ts`.
  */
 import type { GenerationDraft } from '../../api/graphGenerationJobs'
 import type { GenerateNodeResponse } from '../../types/graph'
