@@ -1132,7 +1132,6 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 |--------|--------|------|
 | `GET` | `/context/locations/scene/regions` | Noms du sélecteur de région d'une scène |
 | `GET` | `/context/narrative-contexts` | Structures narratives, chapitres et scènes du GDD |
-| `POST` | `/context/estimate-tokens` | Tokens d'une sélection de fiches |
 | `POST` | `/context/optimize` | Sélection réduite qui tient dans le budget de tokens |
 | `POST` | `/context/suggestions` | Fiches liées à une fiche, filtrées par les règles |
 | `POST` | `/context/gdd-content-fingerprint` | Empreinte des fiches d'une sélection |

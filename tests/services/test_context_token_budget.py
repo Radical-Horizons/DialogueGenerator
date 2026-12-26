@@ -183,7 +183,6 @@ def test_metrics_reuses_prebuilt_structure(mock_builder: MagicMock) -> None:
         prebuilt_structure=prebuilt,
     )
     assert metrics.selection_tokens == 50
-    assert metrics.serialized_text == "context-text"
     assert mock_builder.build_context_json.call_count == 0
 
 

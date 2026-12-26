@@ -1,7 +1,7 @@
 """Optimisation déterministe de la sélection GDD pour respecter un budget tokens (FR21).
 
-Utilise exclusivement ``compute_context_selection_token_metrics`` pour mesurer les tokens,
-afin de rester aligné sur ``/context/estimate-tokens``.
+Mesure par ``compute_context_selection_token_metrics``, comme l'estimation du prompt : les deux
+écrans annoncent le même nombre.
 """
 from __future__ import annotations
 
@@ -147,12 +147,12 @@ def optimize_context_selection(
     Args:
         context_builder: ContextBuilder injecté.
         initial_selection: Sélection courante (API).
-        user_instructions: Instructions scène (identiques estimate-tokens).
+        user_instructions: Instructions de scène.
         field_configs: Config champs (optionnel).
         organization_mode: Mode d'organisation narrative / default / minimal.
         budget_tokens: Plafond utilisateur (FR20 / max_context_tokens).
         rules: Règles MVP (épingles, stratégie, seuil warning).
-        measurement_max_tokens: Plafond technique de mesure (aligné estimate-tokens).
+        measurement_max_tokens: Plafond technique de mesure.
 
     Returns:
         Réponse structurée pour le client.

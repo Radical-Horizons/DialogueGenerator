@@ -6,10 +6,28 @@ et que le comptage de tokens est correct, notamment pour les grandes fiches volu
 ⚠️ IMPORTANT : Ces tests sont génériques et ne dépendent d'aucun personnage spécifique.
 Ils utilisent dynamiquement les données disponibles dans le GDD.
 """
+import json
+
 import pytest
 from fastapi.testclient import TestClient
+
 from api.main import app
-import json
+from api.schemas.dialogue import ContextSelection
+from constants import Defaults
+from services.context_token_budget import compute_context_selection_token_metrics
+
+
+def _context_tokens(character: dict, field_configs: dict[str, list[str]] | None) -> int:
+    """Tokens d'un personnage envoyé seul, budget compris, sans dramatis ni reste du prompt."""
+    return compute_context_selection_token_metrics(
+        character["context_builder"],
+        full_selection=ContextSelection(characters_full=[character["name"]]),
+        user_instructions="Test",
+        field_configs=field_configs,
+        organization_mode="narrative",
+        measurement_max_tokens=Defaults.MAX_CONTEXT_TOKENS,
+        user_budget_max_tokens=10_000,
+    ).context_tokens
 
 
 @pytest.fixture
@@ -100,45 +118,14 @@ def test_character_extraction_without_field_configs(real_client, sample_characte
 @pytest.mark.integration
 @pytest.mark.slow
 @pytest.mark.api
-def test_character_extraction_with_limited_field_configs(real_client, sample_character_with_data):
+def test_character_extraction_with_limited_field_configs(sample_character_with_data):
     """Test l'extraction avec field_configs limités (générique).
 
     Vérifie que si field_configs contient seulement quelques champs, seule une petite
-    partie est extraite. Utilise ``/context/estimate-tokens`` (sans dramatis ni excerpt
-    aléatoire) pour une mesure stable entre environnements.
+    partie est extraite.
     """
-    character = sample_character_with_data
-    character_name = character["name"]
-
-    base_payload = {
-        "context_selections": {
-            "characters_full": [character_name],
-            "locations_full": [],
-            "items_full": [],
-            "species_full": [],
-            "communities_full": [],
-        },
-        "user_instructions": "Test extraction limitée",
-        "max_context_tokens": 10000,
-    }
-
-    response_limited = real_client.post(
-        "/api/v1/context/estimate-tokens",
-        json={**base_payload, "field_configs": {"character": ["Nom"]}},
-    )
-    assert response_limited.status_code == 200, (
-        f"Erreur: {response_limited.status_code} - {response_limited.text}"
-    )
-    limited_tokens = response_limited.json().get("context_tokens", 0)
-
-    response_full = real_client.post(
-        "/api/v1/context/estimate-tokens",
-        json=base_payload,
-    )
-    assert response_full.status_code == 200, (
-        f"Erreur: {response_full.status_code} - {response_full.text}"
-    )
-    full_tokens = response_full.json().get("context_tokens", 0)
+    limited_tokens = _context_tokens(sample_character_with_data, {"character": ["Nom"]})
+    full_tokens = _context_tokens(sample_character_with_data, None)
 
     assert limited_tokens < full_tokens, (
         f"field_configs=['Nom'] devrait extraire moins que sans limite: "
@@ -161,7 +148,7 @@ def test_character_extraction_with_limited_field_configs(real_client, sample_cha
 @pytest.mark.integration
 @pytest.mark.slow
 @pytest.mark.api
-def test_character_extraction_field_configs_comparison(real_client, sample_character_with_data):
+def test_character_extraction_field_configs_comparison(sample_character_with_data):
     """Compare l'extraction avec et sans field_configs (générique).
     
     Ce test compare différents scénarios pour comprendre le comportement :
@@ -175,41 +162,12 @@ def test_character_extraction_field_configs_comparison(real_client, sample_chara
     character_name = character["name"]
     raw_tokens = character["raw_tokens"]
 
-    base_payload = {
-        "context_selections": {
-            "characters_full": [character_name],
-            "locations_full": [],
-            "items_full": [],
-            "species_full": [],
-            "communities_full": [],
-        },
-        "user_instructions": "Test",
-        "max_context_tokens": 10000,
+    results = {
+        "sans_field_configs": _context_tokens(character, None),
+        "field_configs_vide": _context_tokens(character, {}),
+        "field_configs_liste_vide": _context_tokens(character, {"character": []}),
     }
 
-    results = {}
-
-    response1 = real_client.post(
-        "/api/v1/context/estimate-tokens",
-        json=base_payload,
-    )
-    assert response1.status_code == 200
-    results["sans_field_configs"] = response1.json().get("context_tokens", 0)
-
-    response2 = real_client.post(
-        "/api/v1/context/estimate-tokens",
-        json={**base_payload, "field_configs": {}},
-    )
-    assert response2.status_code == 200
-    results["field_configs_vide"] = response2.json().get("context_tokens", 0)
-
-    response3 = real_client.post(
-        "/api/v1/context/estimate-tokens",
-        json={**base_payload, "field_configs": {"character": []}},
-    )
-    assert response3.status_code == 200
-    results["field_configs_liste_vide"] = response3.json().get("context_tokens", 0)
-    
     # Afficher les résultats
     print(f"\n=== Comparaison extraction (personnage: {character_name}) ===")
     print(f"Tokens bruts: {raw_tokens}")
