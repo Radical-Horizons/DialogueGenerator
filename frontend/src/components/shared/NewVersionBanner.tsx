@@ -47,15 +47,25 @@ const buttonStyle: CSSProperties = {
   cursor: 'pointer',
 }
 
+const RISK_CHECK_MS = 1000
+
 export function NewVersionBanner() {
   const [state, setState] = useState<'none' | 'shown' | 'reloading' | 'risky'>('none')
   useEffect(() => watchForNewVersion(() => setState('shown')), [])
+  // L'avertissement ne vaut plus une fois le texte posé ou refusé ; plusieurs stores en décident, d'où la relecture.
+  useEffect(() => {
+    if (state !== 'risky') return
+    const timer = window.setInterval(() => {
+      if (!wouldLoseText()) setState('shown')
+    }, RISK_CHECK_MS)
+    return () => window.clearInterval(timer)
+  }, [state])
   if (state === 'none') return null
   const reloading = state === 'reloading'
   const reload = () => {
-    if (state === 'risky') return window.location.reload()
+    const warned = state === 'risky'
     setState('reloading')
-    void reloadAfterSave(() => (wouldLoseText() ? setState('risky') : window.location.reload()))
+    void reloadAfterSave(() => (!warned && wouldLoseText() ? setState('risky') : window.location.reload()))
   }
   return (
     <div role="status" style={bannerStyle}>
