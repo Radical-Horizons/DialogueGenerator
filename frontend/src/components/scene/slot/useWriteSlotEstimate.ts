@@ -10,14 +10,13 @@ import { useGraphStore } from '../../../store/graphStore'
 import { generateNodeParentContent, reopenTarget } from '../../../store/slices/generationSlice'
 import { useLLMStore } from '../../../store/llmStore'
 import { useSceneGenerationSettingsStore } from '../../../store/sceneGenerationSettingsStore'
-import type { WriteSlotTarget } from '../../../store/writeSlotStore'
 import type { EstimateCostRequest } from '../../../types/graph'
 import type { EstimateTokensRequest } from '../../../types/api'
 import { serializeDialogueNodesForApi } from '../../../utils/dialoguePathContext'
 import { currentGraphGenerationSettings, GRAPH_AUTO_CONTEXT_TOKENS } from '../../../utils/graphGenerationSettings'
 import { composeSceneInstructions, GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../../utils/sceneSheet'
 import { OPENING_NODE_ID } from '../../../utils/scriptPath'
-import { OPENING_DEFAULT_INSTRUCTION } from '../../../store/writeSlotStore'
+import { OPENING_DEFAULT_INSTRUCTION, type WriteSlotTarget } from '../../../store/writeSlot/model'
 
 /**
  * `reopenNodeId` : estimation d'une variante (story 20.11 lot C), la réponse qui mène à cette

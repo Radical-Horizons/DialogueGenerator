@@ -40,6 +40,7 @@ import {
 } from '../../utils/nodeTargetLabel'
 import { useTemplateSessionStore, getAppliedTemplateLogFields } from '../templateSessionStore'
 import { toGraphEdgePayloads, toGraphNodePayloads } from '../../utils/graphPayload'
+import { receivedGddNote } from '../../utils/gddContextNote'
 import {
   rulesToDetectOptions,
   withAntiDropClause,
@@ -491,12 +492,7 @@ export const createGenerationSlice: StateCreator<
           ...generatedNode,
           status: nodeStatus,
           ...(instructions ? { lastGenerationInstructions: instructions } : {}),
-          ...(response.context_gdd_content_fingerprint && {
-            contextGddContentFingerprint: response.context_gdd_content_fingerprint,
-          }),
-          ...(response.context_gdd_selections && {
-            gddContextSelectionsSnapshot: response.context_gdd_selections,
-          }),
+          ...receivedGddNote(response),
         }
         if (!nodeHasStructuralDisplayName(nodeData)) {
           nodeData.displayName = deriveAutoDisplayName({

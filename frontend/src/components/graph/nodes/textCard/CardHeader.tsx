@@ -1,4 +1,4 @@
-import type { ReplyOptions } from '../../../../store/writeSlotStore'
+import type { ReplyOptions } from '../../../../store/writeSlot/model'
 import { theme } from '../../../../theme'
 import {
   redesignAccent,

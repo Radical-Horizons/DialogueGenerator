@@ -14,6 +14,7 @@ from services.gdd_loader import GDDLoader
 from services.gdd_name_resolver import GddNameResolver
 from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
 from services.gdd_notion_manifest import load_manifest, save_manifest
+from services.gdd_notion_sync_dates import record_synced
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
 from services.gdd_notion_sync_errors import SYNC_RECOVERABLE_ERRORS
 from services.gdd_notion_sync_log import log_sync_event
@@ -429,6 +430,7 @@ async def sync_entity(
         if not changed_outside_sync:
             workspace.record_category_digests([cat_file], manifest)
         save_manifest(workspace.manifest_path, manifest)
+        record_synced(workspace.gdd_root, cat_file, [page_id])
 
         append_entity_history(
             cat_file,

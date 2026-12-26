@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import sqlite3
 
 from services.repositories.sqlite.connection import DatabaseConnection
+from services.repositories.sqlite.id_list import IN_ID_LIST, id_list
 
 
 @dataclass(frozen=True)
@@ -98,24 +99,20 @@ class DialogueSharesRepository:
         document_ids: list[str],
     ) -> dict[str, int]:
         """Compte les partages writer actifs par document (une requête)."""
-        unique_ids = list(dict.fromkeys(document_ids))
-        if not unique_ids:
-            return {}
-        placeholders = ", ".join("?" for _ in unique_ids)
         rows = self._database.execute_fetchall(
             f"""
             SELECT s.document_id, COUNT(*)
             FROM dialogue_shares AS s
             INNER JOIN users AS u ON u.id = s.user_id
-            WHERE s.document_id IN ({placeholders})
+            WHERE s.document_id {IN_ID_LIST}
               AND s.permission = 'writer'
               AND u.role = 'writer'
               AND u.is_active = 1
             GROUP BY s.document_id
             """,
-            tuple(unique_ids),
+            (id_list(document_ids),),
         )
-        counts = {document_id: 0 for document_id in unique_ids}
+        counts = {document_id: 0 for document_id in document_ids}
         counts.update({str(row[0]): max(0, int(row[1])) for row in rows})
         return counts
 

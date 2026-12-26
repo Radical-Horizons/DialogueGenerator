@@ -13,6 +13,7 @@ import { remSize } from '../../theme/uiTypography'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 type Phase = 'loading' | 'preview' | 'report'
 
@@ -156,7 +157,7 @@ export function ContextOptimizeModal({ open, onClose, onApplied, source }: Conte
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 12000,
+        zIndex: layer.top,
         backgroundColor: redesignBackdrop.a55,
         display: 'flex',
         alignItems: 'center',

@@ -36,6 +36,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import type { ScenePreviewTarget } from './SceneEntryPreview'
 import { SCENE_CATEGORY_LABELS, fieldStyle, monoLabel } from './sceneStyles'
 
@@ -348,7 +349,7 @@ export function SceneBriefField({
             position: 'absolute',
             top: '100%',
             left: 0,
-            zIndex: 20,
+            zIndex: layer.inlinePopover,
             width: 340,
             maxWidth: '100%',
             margin: 0,

@@ -12,7 +12,7 @@ from services.gdd_relation_resolver import (
     get_gdd_property,
     resolve_relation_field_to_names,
 )
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 

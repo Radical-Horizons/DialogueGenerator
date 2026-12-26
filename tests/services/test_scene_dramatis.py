@@ -1,7 +1,7 @@
 """Tests PJ/PNJ et enrichissement contexte scène."""
 from __future__ import annotations
 
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from constants import PlayableCharacters
 from services.scene_dramatis import (
     context_has_location,

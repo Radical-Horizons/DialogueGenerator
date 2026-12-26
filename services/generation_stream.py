@@ -23,7 +23,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from pydantic import ValidationError
 
-from api.exceptions import APIException
+from core.errors import AuthorFacingError
 from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
 from core.llm.usage_recording import interruptible_calls
@@ -534,7 +534,7 @@ def describe_generation_error(exc: BaseException) -> Tuple[str, str]:
     failure = provider_failure(exc)
     if failure is not None:
         return str(failure), failure.event_code
-    if isinstance(exc, APIException):
+    if isinstance(exc, AuthorFacingError):
         return str(exc.detail), str(exc.code).lower()
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
         return "Le modèle n'a pas répondu à temps.", "timeout"

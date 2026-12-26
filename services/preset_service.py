@@ -2,12 +2,11 @@
 import json
 import logging
 from pathlib import Path
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional, Set, Tuple
 
-from models.preset import Preset, PresetValidationResult
+from models.preset import Preset, PresetConfiguration, PresetValidationResult
 from services.configuration_service import ConfigurationService
 from core.context.context_builder import ContextBuilder
-from services.gdd_name_resolver import GddNameResolver
 
 logger = logging.getLogger(__name__)
 
@@ -102,31 +101,6 @@ class PresetService:
 
         return preset.model_copy(update={"configuration": config})
 
-    def _resolve_reference_name(
-        self,
-        resolver: GddNameResolver,
-        *,
-        kind: str,
-        name: str,
-        valid_names: set[str],
-    ) -> tuple[Optional[str], bool]:
-        """Résout une référence preset vers un nom canonique GDD.
-
-        Returns:
-            Tuple (nom canonique ou None, True si résolution alias/fuzzy).
-        """
-        if name in valid_names:
-            return name, False
-
-        if kind == "character":
-            canonical = resolver.resolve_character(name)
-        else:
-            canonical = resolver.resolve_location(name)
-
-        if canonical and canonical in valid_names:
-            return canonical, canonical != name
-        return None, False
-
     def list_presets(self) -> List[Preset]:
         """Liste tous les presets disponibles, dans l'ordre des noms de fichiers.
         
@@ -152,10 +126,31 @@ class PresetService:
         logger.debug(f"Liste presets chargée: {len(presets)} presets trouvés")
         return presets
     
+    @staticmethod
+    def _referenced_names(configuration: PresetConfiguration) -> Tuple[Set[str], Set[str]]:
+        """Personnages et lieux que nomme un preset, tous champs confondus."""
+
+        def selected(category: str) -> List[str]:
+            selections = configuration.contextSelections or {}
+            lists = (selections.get(f"{category}_{mode}") for mode in ("full", "excerpt"))
+            return [str(name) for names in lists if isinstance(names, list) for name in names if name]
+
+        characters = [*configuration.characters, *selected("characters")]
+        locations = [
+            *configuration.locations,
+            configuration.region,
+            configuration.subLocation,
+            configuration.selectedRegion,
+            *(configuration.selectedSubLocations or []),
+            *selected("locations"),
+        ]
+        return {name for name in characters if name}, {name for name in locations if name}
+
     def validate_preset_references(self, preset: Preset) -> PresetValidationResult:
         """Valide les références GDD d'un preset (personnages, lieux).
         
-        Vérifie que les IDs référencés dans le preset existent dans le GDD actuel.
+        Un nom absent du GDD est obsolète ; un alias ou une graphie proche est rendu avec le
+        nom de sa fiche.
         
         Args:
             preset: Preset à valider
@@ -167,70 +162,30 @@ class PresetService:
         warnings: List[str] = []
         resolved_refs: Dict[str, str] = {}
 
-        resolver = self.context_builder.name_resolver()
-        valid_character_names = set(self.context_builder.get_characters_names())
-        valid_location_names = set(self.context_builder.get_locations_names())
+        builder = self.context_builder
+        resolver = builder.name_resolver()
+        characters, locations = self._referenced_names(preset.configuration)
+        for label, names, fiches, resolve in (
+            ("Character", characters, set(builder.get_characters_names()), resolver.resolve_character),
+            ("Location", locations, set(builder.get_locations_names()), resolver.resolve_location),
+        ):
+            for name in sorted(names - fiches):
+                canonical = resolve(name)
+                if canonical and canonical in fiches:
+                    resolved_refs[name] = canonical
+                    warnings.append(f"{label} '{name}' resolved to '{canonical}'")
+                else:
+                    obsolete_refs.append(name)
+                    warnings.append(f"{label} '{name}' not found in GDD")
 
-        character_refs: set[str] = set(preset.configuration.characters)
-        location_refs: set[str] = set(preset.configuration.locations)
-        if preset.configuration.region:
-            location_refs.add(preset.configuration.region)
-        if preset.configuration.subLocation:
-            location_refs.add(preset.configuration.subLocation)
-        if preset.configuration.selectedRegion:
-            location_refs.add(preset.configuration.selectedRegion)
-        for sub_loc in preset.configuration.selectedSubLocations or []:
-            if sub_loc:
-                location_refs.add(sub_loc)
-        if isinstance(preset.configuration.contextSelections, dict):
-            for key in ("characters_full", "characters_excerpt"):
-                raw = preset.configuration.contextSelections.get(key)
-                if isinstance(raw, list):
-                    character_refs.update(str(n) for n in raw if n)
-            for key in ("locations_full", "locations_excerpt"):
-                raw = preset.configuration.contextSelections.get(key)
-                if isinstance(raw, list):
-                    location_refs.update(str(n) for n in raw if n)
-
-        for char_name in sorted(character_refs):
-            canonical, was_resolved = self._resolve_reference_name(
-                resolver,
-                kind="character",
-                name=char_name,
-                valid_names=valid_character_names,
-            )
-            if canonical and was_resolved:
-                resolved_refs[char_name] = canonical
-                warnings.append(f"Character '{char_name}' resolved to '{canonical}'")
-            elif not canonical:
-                obsolete_refs.append(char_name)
-                warnings.append(f"Character '{char_name}' not found in GDD")
-
-        for loc_name in sorted(location_refs):
-            canonical, was_resolved = self._resolve_reference_name(
-                resolver,
-                kind="location",
-                name=loc_name,
-                valid_names=valid_location_names,
-            )
-            if canonical and was_resolved:
-                resolved_refs[loc_name] = canonical
-                warnings.append(f"Location '{loc_name}' resolved to '{canonical}'")
-            elif not canonical:
-                obsolete_refs.append(loc_name)
-                warnings.append(f"Location '{loc_name}' not found in GDD")
-
-        result = PresetValidationResult(
-            valid=len(obsolete_refs) == 0,
+        if obsolete_refs:
+            logger.warning(f"Preset {preset.name} has {len(obsolete_refs)} obsolete references")
+        return PresetValidationResult(
+            valid=not obsolete_refs,
             warnings=warnings,
             obsoleteRefs=obsolete_refs,
             resolvedRefs=resolved_refs,
         )
-        
-        if not result.valid:
-            logger.warning(f"Preset {preset.name} has {len(obsolete_refs)} obsolete references")
-        
-        return result
     
     def _load_preset_from_disk(self, preset_file: Path) -> Preset:
         """Lit un preset depuis son fichier.

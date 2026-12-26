@@ -6,6 +6,7 @@ import type { BatchGenerateProgress } from '../../hooks/useBatchGenerateFromNode
 import type { BatchGenerateReport } from '../../api/batchNodeGeneration'
 import { useBatchNodeGenerationJobStore } from '../../store/batchNodeGenerationJobStore'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface BatchGenerateFromNodesModalProps {
   open: boolean
@@ -45,7 +46,7 @@ export function BatchGenerateFromNodesModal({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1200,
+        zIndex: layer.batchDialog,
         backgroundColor: redesignBackdrop.a45,
         display: 'flex',
         alignItems: 'center',

@@ -124,8 +124,8 @@ describe('useDiscussionAvailability (story 20.21)', () => {
 
     await act(async () => {
       await useWriteSlotStore.getState().keepOption('START')
-      await vi.advanceTimersByTimeAsync(UNKNOWN_NODE_REFRESH_MS)
     })
+    await act(async () => {})
     expect(llmUsageAPI.postOptionKept).toHaveBeenCalledWith('call-2', expect.objectContaining({ option_rank: 2 }))
     expect(useDiscussionStore.getState().generated?.has('START')).toBe(true)
   })

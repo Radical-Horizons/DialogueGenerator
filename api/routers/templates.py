@@ -1,9 +1,11 @@
 """Router FastAPI pour les endpoints /api/v1/templates (CRUD)."""
 import asyncio
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated, Any, Dict, List
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 
 from api.dependencies import (
     get_config_service,
@@ -23,7 +25,8 @@ from api.dependencies import (
     get_token_estimation_service,
     require_non_guest,
 )
-from api.exceptions import public_error_message
+from api.exceptions import APIException
+from core.errors import public_error_message
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
 from models.preset import PresetValidationResult
@@ -31,17 +34,20 @@ from api.schemas.template import (
     ABTestCreateRequest,
     ABTestCreateResponse,
     ABTestFeedbackRequest,
-    PrebuiltTemplate,
-    Template,
     TemplateCreate,
     TemplateCreateResponse,
-    TemplateSuggestionItem,
     TemplateSuggestionRequest,
     TemplateUpdate,
+)
+from models.template import (
+    PrebuiltTemplate,
+    Template,
+    TemplateSuggestionItem,
     TemplateVersionSummary,
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
 from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
+from api.utils.owned_item_errors import not_found, owned_item_errors
 from services.job_ownership import template_owner_key
 from constants import ModelNames
 from core.context.context_builder import ContextBuilder
@@ -118,19 +124,12 @@ def list_templates(
     Returns:
         Liste filtrée (vide si aucun).
     """
-    try:
-        templates = access_service.list_visible(
-            template_service.list_templates(),
-            current_user,
-        )
-        logger.info("Liste templates retournée: %s templates", len(templates))
-        return templates
-    except Exception as exc:
-        logger.exception("Erreur liste templates")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error listing templates",
-        ) from exc
+    templates = access_service.list_visible(
+        template_service.list_templates(),
+        current_user,
+    )
+    logger.info("Liste templates retournée: %s templates", len(templates))
+    return templates
 
 
 @router.post("", response_model=TemplateCreateResponse, status_code=status.HTTP_201_CREATED)
@@ -152,35 +151,16 @@ def create_template(
         500: Erreur d'écriture disque ou permissions.
     """
     require_non_guest(current_user)
-    try:
-        payload = template_data.model_dump()
-        payload["owner_id"] = template_owner_key(current_user) or None
+    payload = template_data.model_dump()
+    payload["owner_id"] = template_owner_key(current_user) or None
 
-        template, warnings = template_service.create_template(payload)
-        annotated = access_service.annotate(template, current_user)
-        logger.info("Template créé: %s (ID: %s)", template.name, template.id)
-        return TemplateCreateResponse(
-            **annotated.model_dump(),
-            warnings=warnings,
-        )
-    except PermissionError as exc:
-        logger.exception("Permission denied creating template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Permission denied",
-        ) from exc
-    except OSError as exc:
-        logger.exception("Disk error creating template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Disk error",
-        ) from exc
-    except Exception as exc:
-        logger.exception("Erreur création template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error creating template",
-        ) from exc
+    template, warnings = template_service.create_template(payload)
+    annotated = access_service.annotate(template, current_user)
+    logger.info("Template créé: %s (ID: %s)", template.name, template.id)
+    return TemplateCreateResponse(
+        **annotated.model_dump(),
+        warnings=warnings,
+    )
 
 
 @router.post("/suggestions", response_model=List[TemplateSuggestionItem])
@@ -193,21 +173,14 @@ def suggest_templates(
     ),
 ) -> List[TemplateSuggestionItem]:
     """Classe les templates lisibles selon le scénario (déterministe, sans LLM)."""
-    try:
-        return suggestion_service.suggest(
-            current_user=current_user,
-            template_service=template_service,
-            instructions=payload.instructions,
-            scene_type=payload.sceneType,
-            characters=payload.characters,
-            locations=payload.locations,
-        )
-    except Exception as exc:
-        logger.exception("Erreur suggestions templates")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error suggesting templates",
-        ) from exc
+    return suggestion_service.suggest(
+        current_user=current_user,
+        template_service=template_service,
+        instructions=payload.instructions,
+        scene_type=payload.sceneType,
+        characters=payload.characters,
+        locations=payload.locations,
+    )
 
 
 @router.get("/prebuilt", response_model=List[PrebuiltTemplate])
@@ -219,22 +192,9 @@ def list_prebuilt_templates(
     Returns:
         Catalogue versionné (vide si fichier absent).
     """
-    try:
-        templates = template_service.list_prebuilt_templates()
-        logger.info("Liste pré-built retournée: %s fiches", len(templates))
-        return templates
-    except ValueError as exc:
-        logger.exception("Catalogue pré-built invalide")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error listing prebuilt templates",
-        ) from exc
-    except Exception as exc:
-        logger.exception("Erreur liste pré-built")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error listing prebuilt templates",
-        ) from exc
+    templates = template_service.list_prebuilt_templates()
+    logger.info("Liste pré-built retournée: %s fiches", len(templates))
+    return templates
 
 
 @router.get("/prebuilt/{slug}", response_model=PrebuiltTemplate)
@@ -247,39 +207,20 @@ def get_prebuilt_template(
     Raises:
         404: Slug absent.
     """
-    try:
+    with owned_item_errors("Prebuilt template not found"):
         return template_service.get_prebuilt_template(slug)
-    except FileNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Prebuilt template not found",
-        ) from exc
-    except ValueError as exc:
-        logger.exception("Catalogue pré-built invalide")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error loading prebuilt template",
-        ) from exc
-    except Exception as exc:
-        logger.exception("Erreur chargement pré-built")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error loading prebuilt template",
-        ) from exc
 
 
 
-def _raise_ab_http(exc: Exception) -> None:
-    """Convertit les erreurs A/B métier en HTTP 400/404."""
-    if isinstance(exc, TemplateABTestValidationError):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    if isinstance(exc, TemplateABTestNotFoundError):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    if isinstance(exc, FileNotFoundError):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    if isinstance(exc, ItemAccessNotFoundError):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    raise exc
+@contextmanager
+def _ab_test_errors() -> Iterator[None]:
+    """Traduit les refus d'un essai A/B : réglage invalide (400), essai ou template absent (404)."""
+    try:
+        yield
+    except TemplateABTestValidationError as exc:
+        raise APIException(status.HTTP_400_BAD_REQUEST, "VALIDATION_ERROR", str(exc)) from exc
+    except (TemplateABTestNotFoundError, FileNotFoundError, ItemAccessNotFoundError) as exc:
+        raise not_found(str(exc)) from exc
 
 
 def _schedule_ab_job(
@@ -441,7 +382,7 @@ async def start_ab_test(
     il n'a pas à engager le budget LLM du projet.
     """
     require_non_guest(current_user)
-    try:
+    with _ab_test_errors():
         ab_service.validate_launch_params(
             body.templateAId,
             body.templateBId,
@@ -477,14 +418,6 @@ async def start_ab_test(
             owner_key=template_owner_key(current_user),
             winner_mode=body.winnerMode,
         )
-    except (
-        TemplateABTestValidationError,
-        TemplateABTestNotFoundError,
-        FileNotFoundError,
-        ItemAccessNotFoundError,
-    ) as exc:
-        _raise_ab_http(exc)
-        raise
     try:
         return _schedule_ab_job(
             test_id=str(payload["testId"]),
@@ -499,13 +432,8 @@ async def start_ab_test(
             request_id=request_id,
         )
     except Exception as exc:
-        payload["error"] = str(exc)
         ab_service.mark_failed(str(payload["testId"]), public_error_message(exc))
-        logger.exception("Impossible de démarrer le job A/B %s", payload["testId"])
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error starting A/B test job",
-        ) from exc
+        raise
 
 
 @router.get("/ab-test/{test_id}")
@@ -516,16 +444,13 @@ def get_ab_test(
     job_manager: TemplateABTestJobManager = Depends(get_template_ab_test_job_manager),
 ) -> Dict[str, Any]:
     """Statut et résultats d'un test A/B."""
-    try:
+    with _ab_test_errors():
         payload = ab_service.get_test(test_id)
         ab_service.assert_visible(
             payload,
             owner_key=template_owner_key(current_user),
             is_admin=_ab_is_admin(current_user),
         )
-    except TemplateABTestNotFoundError as exc:
-        _raise_ab_http(exc)
-        raise
     job = job_manager.get_job(test_id)
     if job:
         payload["current"] = job.get("current", payload.get("current"))
@@ -546,7 +471,7 @@ def patch_ab_test_feedback(
 ) -> Dict[str, Any]:
     """Pouce haut/bas/none sur une génération."""
     require_non_guest(current_user)
-    try:
+    with _ab_test_errors():
         payload = ab_service.get_test(test_id)
         ab_service.assert_visible(
             payload,
@@ -554,9 +479,6 @@ def patch_ab_test_feedback(
             is_admin=_ab_is_admin(current_user),
         )
         return ab_service.apply_feedback(test_id, body.generationId, body.thumb)
-    except (TemplateABTestValidationError, TemplateABTestNotFoundError) as exc:
-        _raise_ab_http(exc)
-        raise
 
 
 @router.post(
@@ -588,7 +510,7 @@ async def rerun_ab_test(
     Même garde que le lancement : une relance dépense autant qu'un run initial.
     """
     require_non_guest(current_user)
-    try:
+    with _ab_test_errors():
         parent = ab_service.get_test(test_id)
         ab_service.assert_visible(
             parent,
@@ -611,9 +533,6 @@ async def rerun_ab_test(
             request_id=request_id,
         )
         queued = ab_service.prepare_rerun(test_id)
-    except (TemplateABTestValidationError, TemplateABTestNotFoundError, FileNotFoundError) as exc:
-        _raise_ab_http(exc)
-        raise
     try:
         return _schedule_ab_job(
             test_id=str(queued["testId"]),
@@ -629,11 +548,7 @@ async def rerun_ab_test(
         )
     except Exception as exc:
         ab_service.mark_failed(str(queued["testId"]), public_error_message(exc))
-        logger.exception("Impossible de relancer le job A/B %s", queued["testId"])
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error starting A/B test job",
-        ) from exc
+        raise
 
 
 
@@ -645,17 +560,12 @@ def list_template_versions(
     access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> List[TemplateVersionSummary]:
     """Snapshots d'un custom (lecture)."""
-    try:
+    with owned_item_errors("Template not found"):
         access_service.require_readable(
             template_service.get_template(template_id),
             current_user,
         )
         return template_service.list_versions(template_id)
-    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Template not found",
-        ) from exc
 
 
 @router.post(
@@ -671,7 +581,7 @@ def restore_template_version(
 ) -> TemplateCreateResponse:
     """Restaure un snapshot (owner / can_edit)."""
     require_non_guest(current_user)
-    try:
+    with owned_item_errors("Template not found"):
         access_service.require_writable(
             template_service.get_template(template_id),
             current_user,
@@ -679,16 +589,6 @@ def restore_template_version(
         template, warnings = template_service.restore_version(template_id, version_id)
         annotated = access_service.annotate(template, current_user)
         return TemplateCreateResponse(**annotated.model_dump(), warnings=warnings)
-    except ItemAccessForbiddenError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
-    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Template not found",
-        ) from exc
 
 
 @router.get("/{template_id}/validate", response_model=PresetValidationResult)
@@ -703,7 +603,7 @@ def validate_template(
     Raises:
         404: Template absent ou hors visibilité.
     """
-    try:
+    with owned_item_errors("Template not found"):
         access_service.require_readable(
             template_service.get_template(template_id),
             current_user,
@@ -716,17 +616,6 @@ def validate_template(
                 len(result.obsoleteRefs),
             )
         return result
-    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Template not found",
-        ) from exc
-    except Exception as exc:
-        logger.exception("Erreur validation template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error validating template",
-        ) from exc
 
 
 @router.get("/{template_id}", response_model=Template)
@@ -741,22 +630,11 @@ def get_template(
     Raises:
         404: Template absent ou hors visibilité.
     """
-    try:
+    with owned_item_errors("Template not found"):
         return access_service.require_readable(
             template_service.get_template(template_id),
             current_user,
         )
-    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Template not found",
-        ) from exc
-    except Exception as exc:
-        logger.exception("Erreur chargement template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error loading template",
-        ) from exc
 
 
 @router.put("/{template_id}", response_model=TemplateCreateResponse)
@@ -778,7 +656,7 @@ def update_template(
         500: Erreur disque.
     """
     require_non_guest(current_user)
-    try:
+    with owned_item_errors("Template not found"):
         existing = template_service.get_template(template_id)
         access_service.require_writable(existing, current_user)
         # Un destinataire avec droit d'édition modifie le contenu, pas le statut :
@@ -799,34 +677,6 @@ def update_template(
             **annotated.model_dump(),
             warnings=warnings,
         )
-    except ItemAccessForbiddenError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
-    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Template not found",
-        ) from exc
-    except PermissionError as exc:
-        logger.exception("Permission denied updating template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Permission denied",
-        ) from exc
-    except OSError as exc:
-        logger.exception("Disk error updating template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Disk error",
-        ) from exc
-    except Exception as exc:
-        logger.exception("Erreur mise à jour template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error updating template",
-        ) from exc
 
 
 @router.delete("/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -843,26 +693,10 @@ def delete_template(
         403: Destinataire (lecture seule).
     """
     require_non_guest(current_user)
-    try:
+    with owned_item_errors("Template not found"):
         access_service.require_deletable(
             template_service.get_template(template_id),
             current_user,
         )
         template_service.delete_template(template_id)
         logger.info("Template supprimé: %s", template_id)
-    except ItemAccessForbiddenError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
-    except (ItemAccessNotFoundError, FileNotFoundError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Template not found",
-        ) from exc
-    except Exception as exc:
-        logger.exception("Erreur suppression template")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error deleting template",
-        ) from exc

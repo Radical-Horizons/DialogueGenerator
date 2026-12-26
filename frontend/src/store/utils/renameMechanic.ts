@@ -57,10 +57,8 @@ export function renameMechanicInStore(
 ): number {
   const document = buildSavePayload(get()).document
   const occurrences = findMechanicOccurrences(document, kind, source, target)
-  if (occurrences.length === 0) {
-    renameMechanicInOptions(kind, source, target, null)
-    return 0
-  }
+  const rewrittenOptions = renameMechanicInOptions(kind, source, target)
+  if (occurrences.length === 0) return 0
   const renamed = renameMechanicInDocument(document, kind, source, target).document
 
   const written = new Map<string, boolean>()
@@ -97,15 +95,12 @@ export function renameMechanicInStore(
   }
 
   get().endFieldEditBurst()
-  const stepBefore = get().undoStack.at(-1)
   get().runAsSingleUndoStep(() => {
     for (const occurrence of occurrences) {
       const key = keyOf(occurrence)
       if (!written.has(key)) written.set(key, write(occurrence))
     }
-  })
+  }, rewrittenOptions)
   get().endFieldEditBurst()
-  const step = get().undoStack.at(-1)
-  renameMechanicInOptions(kind, source, target, step && step !== stepBefore ? step : null)
   return occurrences.filter((occurrence) => written.get(keyOf(occurrence)) === true).length
 }

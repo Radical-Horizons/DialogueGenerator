@@ -4,7 +4,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextOptimizationRules, ContextSelection
+from models.context_optimization import ContextOptimizationRules
+from models.context_selection import ContextSelection
 from constants import Defaults
 from models.prompt_structure import PromptMetadata, PromptStructure
 from services import context_token_budget
@@ -183,7 +184,6 @@ def test_metrics_reuses_prebuilt_structure(mock_builder: MagicMock) -> None:
         prebuilt_structure=prebuilt,
     )
     assert metrics.selection_tokens == 50
-    assert metrics.serialized_text == "context-text"
     assert mock_builder.build_context_json.call_count == 0
 
 

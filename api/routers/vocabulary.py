@@ -11,7 +11,8 @@ from api.dependencies import (
     get_notion_import_service,
     get_request_id
 )
-from api.exceptions import InternalServerException, public_error_message
+from api.exceptions import InternalServerException
+from core.errors import public_error_message
 from api.schemas.vocabulary import (
     VocabularySyncResponse,
     VocabularyStatsResponse,

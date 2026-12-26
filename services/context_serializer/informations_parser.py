@@ -6,7 +6,7 @@ champs déjà présents dans les sections structurées.
 """
 import xml.etree.ElementTree as ET
 import logging
-from typing import Any, Dict, Optional, Set, TYPE_CHECKING
+from typing import AbstractSet, Any, Dict, Optional, Set, TYPE_CHECKING
 
 from utils.xml_utils import clean_xml_text
 from services.context_serializer.field_normalizer import FieldNormalizer
@@ -18,6 +18,9 @@ if TYPE_CHECKING:
     from models.prompt_structure import ItemSection
 
 logger = logging.getLogger(__name__)
+
+# Balises que ``get_section_tag`` rend pour un label qui n'a pas de section à lui.
+_CATEGORY_LIKE_TAGS = ("informations", "section", "metadata")
 
 
 class InformationsSectionParser:
@@ -51,130 +54,50 @@ class InformationsSectionParser:
         self._json_parser = json_parser or JsonParser()
     
     def parse(
-        self, 
-        content: str, 
-        parent_elem: ET.Element, 
-        already_processed_fields: Optional[Set[str]] = None
+        self,
+        content: str,
+        parent_elem: ET.Element,
+        already_processed_fields: AbstractSet[str] = frozenset(),
     ) -> None:
-        """Parse une section "INFORMATIONS" et crée une structure XML hiérarchique.
-        
-        Parse le format "Label: Valeur\nLabel: Valeur" et crée des éléments XML
-        organisés par catégorie (identity, metadata, relationships).
-        
-        IMPORTANT : Ignore les champs déjà traités dans les sections structurées
-        pour éviter les duplications.
-        
+        """Range les lignes « Label: Valeur » d'une section "INFORMATIONS" dans l'élément de la fiche.
+
+        Chaque champ rejoint sa catégorie (identity, metadata, relationships), créée au premier
+        champ qui y va. Un champ déjà traité dans une section structurée, ou dont le label est
+        celui d'une section, est laissé de côté.
+
         Args:
             content: Contenu de la section "INFORMATIONS" (format texte).
             parent_elem: Élément XML parent où ajouter la structure parsée.
-            already_processed_fields: Set de noms de champs normalisés déjà traités
-                                     dans des sections structurées (optionnel).
+            already_processed_fields: Noms de champs normalisés déjà traités dans des sections
+                structurées.
         """
-        if not content or not content.strip():
-            return
-        
-        if already_processed_fields is None:
-            already_processed_fields = set()
-        
-        # Structures pour organiser les champs par catégorie
-        identity_elem = None
-        metadata_elem = None
-        relationships_elem = None
-        
-        # Parser ligne par ligne
-        lines = content.split('\n')
-        for line in lines:
-            line = line.strip()
-            if not line:
+        category_elems: Dict[str, ET.Element] = {}
+        for line in content.split("\n"):
+            label, _, value = (part.strip() for part in line.partition(":"))
+            if not label or not value:
                 continue
-            
-            # Détecter le format "Label: Valeur"
-            if ':' in line:
-                parts = line.split(':', 1)
-                if len(parts) == 2:
-                    field_label = parts[0].strip()
-                    field_value = parts[1].strip()
-                    
-                    if field_label and field_value:
-                        # Normaliser le nom du champ pour comparaison
-                        normalized_field = self._field_normalizer.normalize_for_comparison(field_label)
-                        
-                        # Vérifier si la valeur est du JSON à déstructurer
-                        json_in_value = self._json_parser.parse(field_value)
-                        # Ignorer si le champ a déjà été traité dans une section structurée
-                        if normalized_field in already_processed_fields:
-                            logger.debug(
-                                f"Champ '{field_label}' ignoré dans AUTRES INFORMATIONS "
-                                f"(déjà traité dans une section structurée)"
-                            )
-                            continue
-                        
-                        # Catégoriser le champ pour déterminer où créer l'élément
-                        category, tag = self._section_mapper.categorize_field(field_label)
-                        
-                        # Ignorer si c'est une section structurée (None indique qu'il faut ignorer)
-                        if category is None or tag is None:
-                            logger.debug(
-                                f"Champ '{field_label}' ignoré dans INFORMATIONS "
-                                f"(section structurée, sera créée séparément)"
-                            )
-                            continue
-                        
-                        # Si la valeur contient du JSON, déstructurer au lieu d'ajouter comme texte brut
-                        if json_in_value:
-                            # Vérifier si ce champ correspond à une section structurée
-                            # Si oui, créer une section séparée au lieu de l'ajouter dans metadata
-                            section_tag, _ = self._section_mapper.get_section_tag(field_label)
-                            if section_tag not in ("informations", "section", "metadata"):
-                                # C'est une section structurée (introduction, caracterisation, background, arcs_narratifs, etc.)
-                                # Créer une section séparée directement sous parent_elem (pas dans metadata)
-                                section_elem = ET.SubElement(parent_elem, section_tag)
-                                if isinstance(json_in_value, dict):
-                                    self._xml_builder.build_from_dict(section_elem, json_in_value, None)
-                                else:
-                                    section_elem.text = clean_xml_text(field_value)
-                                continue  # Ne pas ajouter dans metadata
-                            
-                            # Sinon, traitement normal : créer l'élément de catégorie si nécessaire
-                            if category == "identity":
-                                if identity_elem is None:
-                                    identity_elem = ET.SubElement(parent_elem, "identity")
-                                target_elem = identity_elem
-                            elif category == "relationships":
-                                if relationships_elem is None:
-                                    relationships_elem = ET.SubElement(parent_elem, "relationships")
-                                target_elem = relationships_elem
-                            else:  # metadata
-                                if metadata_elem is None:
-                                    metadata_elem = ET.SubElement(parent_elem, "metadata")
-                                target_elem = metadata_elem
-                            
-                            # Créer l'élément pour ce champ et déstructurer le JSON
-                            field_elem = ET.SubElement(target_elem, tag)
-                            if isinstance(json_in_value, dict):
-                                self._xml_builder.build_from_dict(field_elem, json_in_value, None)
-                            else:
-                                field_elem.text = clean_xml_text(field_value)
-                        else:
-                            # Pas de JSON, traitement normal
-                            # Créer l'élément de catégorie si nécessaire
-                            if category == "identity":
-                                if identity_elem is None:
-                                    identity_elem = ET.SubElement(parent_elem, "identity")
-                                target_elem = identity_elem
-                            elif category == "relationships":
-                                if relationships_elem is None:
-                                    relationships_elem = ET.SubElement(parent_elem, "relationships")
-                                target_elem = relationships_elem
-                            else:  # metadata
-                                if metadata_elem is None:
-                                    metadata_elem = ET.SubElement(parent_elem, "metadata")
-                                target_elem = metadata_elem
-                            
-                            # Créer l'élément pour ce champ
-                            field_elem = ET.SubElement(target_elem, tag)
-                            field_elem.text = clean_xml_text(field_value)
-    
+            if self._field_normalizer.normalize_for_comparison(label) in already_processed_fields:
+                logger.debug("Champ '%s' déjà traité dans une section structurée", label)
+                continue
+            category, tag = self._section_mapper.categorize_field(label)
+            if category is None or tag is None:
+                continue
+
+            # Un JSON vide ne déstructure rien : il reste du texte.
+            json_value = self._json_parser.parse(value) or None
+            section_tag, _ = self._section_mapper.get_section_tag(label)
+            if json_value and section_tag not in _CATEGORY_LIKE_TAGS:
+                field_elem = ET.SubElement(parent_elem, section_tag)
+            else:
+                if category not in category_elems:
+                    category_elems[category] = ET.SubElement(parent_elem, category)
+                field_elem = ET.SubElement(category_elems[category], tag)
+
+            if isinstance(json_value, dict):
+                self._xml_builder.build_from_dict(field_elem, json_value, None)
+            else:
+                field_elem.text = clean_xml_text(value)
+
     def extract_fields_from_dict(self, data: Dict[str, Any]) -> Set[str]:
         """Extrait récursivement tous les noms de champs d'un dictionnaire.
         

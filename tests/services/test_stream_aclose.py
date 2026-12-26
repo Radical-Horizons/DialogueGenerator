@@ -123,7 +123,8 @@ async def test_openai_client_closes_sdk_stream_when_consumer_leaves() -> None:
 @pytest.mark.asyncio
 async def test_interrupted_opening_closes_provider_stream() -> None:
     """Une ouverture interrompue en cours de flux referme celui du fournisseur."""
-    from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueRequest
+    from models.context_selection import ContextSelection
+    from services.opening_request import GenerateUnityDialogueRequest
     from services.generation_stream import GenerationStreamSink, stream_generation_to
     from services.graph_node_orchestrator import GraphNodeOrchestrator
 

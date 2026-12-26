@@ -11,7 +11,8 @@ import pytest
 from openai.types.responses import ResponseFunctionToolCall
 from pydantic import ValidationError
 
-from api.schemas.context import ContextSelectionResult, SelectContextRequest, SelectedElement
+from models.context_selection import SelectedElement
+from models.gdd_search import ContextSelectionResult, SelectContextRequest
 from constants import ModelNames
 from core.llm.llm_client import DummyLLMClient
 from core.llm.openai.client import OpenAIClient

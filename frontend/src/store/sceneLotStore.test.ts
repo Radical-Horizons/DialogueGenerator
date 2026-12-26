@@ -10,7 +10,8 @@ import { useGraphStore } from './graphStore'
 import { useDrawerStore } from './drawerStore'
 import { useSceneLotStore } from './sceneLotStore'
 import { useEditJournalStore } from './editJournalStore'
-import { generatedKey, useWriteSlotStore } from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { generatedKey } from './writeSlot/model'
 import {
   acknowledgeSceneLotResults,
   getSceneLot,

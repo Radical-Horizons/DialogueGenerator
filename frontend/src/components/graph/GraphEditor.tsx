@@ -46,11 +46,11 @@ import { GraphExportFormatDialog } from './GraphExportFormatDialog'
 import { useGraphStore } from '../../store/graphStore'
 import { textCardsDirection } from '../../utils/textCardLayout'
 import { useGraphViewStore } from '../../store/graphViewStore'
-import { useTemplateSessionStore } from '../../store/templateSessionStore'
 import { useToast } from '../shared'
 import { theme } from '../../theme'
 import { redesignAccent, redesignMonoLabelStyle, redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import { resolveGraphRouteTarget } from './graphRouteTarget'
+import { useContextDroppingToast } from '../../hooks/useContextDroppingToast'
 import { useDialogueLoader } from '../../hooks/useDialogueLoader'
 import { useGraphToolbar } from '../../hooks/useGraphToolbar'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
@@ -96,16 +96,7 @@ export const GraphEditor = memo(function GraphEditor({
   useLayoutEffect(() => () => useGraphStore.getState().clearUndoHistory(), [])
   const toast = useToast()
   const queryClient = useQueryClient()
-  const contextDroppingWarning = useTemplateSessionStore((s) => s.contextDroppingWarning)
-  const setContextDroppingWarning = useTemplateSessionStore((s) => s.setContextDroppingWarning)
-
-  useEffect(() => {
-    if (!contextDroppingWarning) {
-      return
-    }
-    toast(contextDroppingWarning, 'warning')
-    setContextDroppingWarning(null)
-  }, [contextDroppingWarning, toast, setContextDroppingWarning])
+  useContextDroppingToast(toast)
 
   const routeTarget = useMemo(
     () => resolveGraphRouteTarget(routeDialogueId),

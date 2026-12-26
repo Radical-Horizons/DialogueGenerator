@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Set
 
 import pytest
 
 from services import gdd_notion_sync_source
+from services.gdd_fiches_service import GddFichesService
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
+from services.gdd_notion_sync_dates import SYNC_DATES_FILE, WHOLE_BASE
 from services.gdd_notion_sync_service import GddNotionSyncService
 
 PERSONNAGES_DB = "1886e4d2-1b45-81a2-9340-f77f5f2e5885"
@@ -258,3 +261,74 @@ async def test_page_not_written_is_not_recorded_as_up_to_date(
     await service.run_sync()
 
     assert heros_shard.is_file()
+
+
+LONG_AGO = "2026-01-01T00:00:00+00:00"
+
+
+def _shown_dates(gdd_root: Path) -> Dict[str, str | None]:
+    """Date « SYNCHRONISÉE LE » de chaque personnage, telle que l'écran Fiches la reçoit."""
+    fiches = GddFichesService(gdd_root=gdd_root, dialogues_dir=None, can_list=lambda _id, _path: False)
+    return {fiche["name"]: fiche["synced_at"] for fiche in fiches.list_fiches()["categories"][0]["fiches"]}
+
+
+def _age_dates(gdd_root: Path) -> None:
+    """Ramène la dernière synchro des personnages à une date ancienne."""
+    (gdd_root / SYNC_DATES_FILE).write_text(
+        json.dumps({"personnages": {WHOLE_BASE: LONG_AGO}}), encoding="utf-8"
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_git_pull_does_not_change_the_sync_date(
+    service: GddNotionSyncService, heros_shard: Path, tmp_path: Path
+) -> None:
+    """Fichier de la fiche réécrit tel quel : la date reste celle de la synchro."""
+    await service.run_sync(force_full=True)
+    before = _shown_dates(tmp_path / "gdd")
+    os.utime(heros_shard, (4_000_000_000, 4_000_000_000))
+
+    assert _shown_dates(tmp_path / "gdd") == before
+    assert None not in before.values()
+
+
+@pytest.mark.asyncio
+async def test_only_what_a_sync_wrote_takes_its_date(
+    service: GddNotionSyncService, notion: FakeNotion, heros_shard: Path, tmp_path: Path
+) -> None:
+    """Fiche seule, puis synchro qui n'a pas pu lire l'une des deux : l'autre garde sa date."""
+    root = tmp_path / "gdd"
+    await service.run_sync(force_full=True)
+    _age_dates(root)
+    assert (await service.sync_entity_by_name(name="Héros"))["success"]
+    dates = _shown_dates(root)
+    assert (dates["Héros"] != LONG_AGO, dates["Figurant"]) == (True, LONG_AGO)
+
+    _age_dates(root)
+    _roll_back(heros_shard)
+    notion.unreadable = {HEROS}
+    await service.run_sync()
+    dates = _shown_dates(root)
+    assert (dates["Héros"], dates["Figurant"] != LONG_AGO) == (LONG_AGO, True)
+
+
+@pytest.mark.asyncio
+async def test_a_full_sync_dates_a_base_in_one_line_and_skips_the_others(
+    service: GddNotionSyncService, notion: FakeNotion, tmp_path: Path
+) -> None:
+    """Sync complète : une date par base découpée en fiches, aucune pour une base non promue."""
+    root = tmp_path / "gdd"
+    await service.run_sync(force_full=True)
+    recorded = json.loads((root / SYNC_DATES_FILE).read_text(encoding="utf-8"))
+    assert {base: list(dates) for base, dates in recorded.items()} == {"personnages": [WHOLE_BASE]}
+
+    _age_dates(root)
+    notion.unlisted = {PERSONNAGES_DB}
+    await service.run_sync(force_full=True)
+    assert (await service.run_sync(force_full=True, apply_staging_despite_errors=True)).success
+    assert set(_shown_dates(root).values()) == {LONG_AGO}
+
+    notion.unlisted = {ACTES_DB}
+    await service.run_sync(force_full=True)
+    assert (await service.run_sync(force_full=True, apply_staging_despite_errors=True)).success
+    assert LONG_AGO not in _shown_dates(root).values()

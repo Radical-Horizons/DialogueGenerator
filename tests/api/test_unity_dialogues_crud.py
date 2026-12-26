@@ -251,9 +251,7 @@ class TestUnityDialoguesRead:
         
         # THEN
         assert response.status_code == 404
-        error_data = response.json()
-        message = error_data.get("error", {}).get("message", "") if isinstance(error_data.get("error"), dict) else str(error_data)
-        assert "not found" in message.lower() or "non trouvé" in message.lower()
+        assert response.json()["error"]["message"] == "Scène introuvable (ID : nonexistent.json)"
     
     def test_read_dialogue_invalid_json(
         self, client: TestClient, mock_config_service, tmp_path: Path

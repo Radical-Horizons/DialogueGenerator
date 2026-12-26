@@ -22,12 +22,14 @@ from api.middleware.active_requests import ActiveRequestsMiddleware
 from api.middleware.billable_user_context import BillableUserContextMiddleware
 from api.middleware.cost_governance import CostGovernanceMiddleware, budget_check_error_response
 from api.authz import deny_guest_by_default, require_admin_user
-from api.exceptions import APIException, INTERNAL_ERROR_MESSAGE
+from api.exceptions import APIException, ValidationException
+from core.errors import AuthorFacingError, INTERNAL_ERROR_MESSAGE
 from api.config.cors_resolution import resolve_production_cors_origins
 from api.middleware.rate_limiter import get_limiter, rate_limit_exception_handler
 from api.app_version import APP_VERSION
 from api.utils.timestamps import utc_now_iso
 from constants import current_environment, is_production_environment
+from services.dialogue_metadata_service import DialogueMetadataUnreadableError
 from services.repositories.cost_budget_repository import CostBudgetUnreadableError
 
 # Charger le fichier .env en dev (éviter sous pytest pour des tests déterministes)
@@ -278,16 +280,18 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
 
 
 # Handler global d'exceptions
+# ``APIException`` aussi : sinon le handler de ``HTTPException``, dont elle hérite d'abord, la prend.
 @app.exception_handler(APIException)
-async def api_exception_handler(request: Request, exc: APIException) -> JSONResponse:
-    """Gère les exceptions API personnalisées.
+@app.exception_handler(AuthorFacingError)
+async def api_exception_handler(request: Request, exc: AuthorFacingError) -> JSONResponse:
+    """Rend une erreur dont le message s'adresse à l'auteur.
 
     En production, le message et les détails d'une erreur interne (souvent le texte d'une
     exception Python) restent au journal ; les autres codes portent un message destiné à l'interface.
 
     Args:
         request: La requête HTTP.
-        exc: L'exception API.
+        exc: L'erreur.
         
     Returns:
         Réponse JSON avec format d'erreur standardisé.
@@ -315,6 +319,21 @@ async def api_exception_handler(request: Request, exc: APIException) -> JSONResp
 async def unreadable_budget_handler(request: Request, exc: CostBudgetUnreadableError) -> JSONResponse:
     """Budget illisible sur une route payante hors du pré-filtre : même refus que le middleware."""
     return budget_check_error_response(exc, getattr(request.state, "request_id", "unknown"))
+
+
+@app.exception_handler(DialogueMetadataUnreadableError)
+async def unreadable_scene_handler(
+    request: Request, exc: DialogueMetadataUnreadableError
+) -> JSONResponse:
+    """Scène présente au fichier abîmé : l'auteur ne doit pas la croire effacée.
+
+    Sans ``details`` : l'interface recopie sous le message ce qu'elle y trouve.
+    """
+    logger.warning("Scène illisible : %s (%s)", exc, exc.__cause__)
+    return await api_exception_handler(
+        request,
+        ValidationException(message="Le fichier de cette scène est illisible."),
+    )
 
 
 @app.exception_handler(Exception)
@@ -401,6 +420,7 @@ from api.routers import (
     config,
     context_build,
     context_entities,
+    context_fields,
     context_locations,
     context_rules,
     context_select,
@@ -453,6 +473,7 @@ app.include_router(dialogue_shares.router, prefix="/api/v1/dialogues", tags=["Di
 app.include_router(unity_dialogues.router, prefix="/api/v1/unity-dialogues", tags=["Unity Dialogues"])
 app.include_router(documents.router, prefix="/api/v1/documents", tags=["Documents"])
 app.include_router(config.router, prefix="/api/v1/config", tags=["Configuration"])
+app.include_router(context_fields.router, prefix="/api/v1/config", tags=["Configuration"])
 app.include_router(llm_usage.router, prefix="/api/v1/llm-usage", tags=["LLM Usage"])
 app.include_router(exports.router, prefix="/api/v1/exports", tags=["Exports"])
 app.include_router(costs.router, prefix="/api/v1/costs", tags=["Cost Governance"])

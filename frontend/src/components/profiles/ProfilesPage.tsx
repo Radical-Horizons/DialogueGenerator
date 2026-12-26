@@ -5,19 +5,17 @@
  * catalogue en mode gestion. Sous 1024 px, les colonnes s'empilent. Invité : tout se lit,
  * rien ne s'écrit, la barre d'état le dit.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useAppPageSize } from '../../hooks/useAppPageSize'
-import { useNewScene } from '../../hooks/useNewScene'
-import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { useAuthStore } from '../../store/authStore'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import { useTemplateStore } from '../../store/templateStore'
 import { redesignText } from '../../theme/redesignTokens'
 import { AppPageSaveState, AppPageShell, AppPageTitle } from '../layout/AppPageShell'
-import { FICHES_PATH } from '../fiches/gddFichesModel'
+import { usePageCommands } from '../layout/usePageCommands'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { settingsHref, type SettingsSaveState } from '../../utils/settingsModel'
 import { ProfilesSectionsColumn } from './ProfilesSectionsColumn'
@@ -35,7 +33,6 @@ export function ProfilesPage() {
   const section = resolveProfilesSection(searchParams.get(PROFILES_SECTION_PARAM))
   const { stacked, compact } = useAppPageSize()
   const navigate = useNavigate()
-  const { canCreate, createNewScene } = useNewScene()
   const isGuest = useAuthStore(selectIsGuest)
 
   useKeyboardShortcuts(
@@ -54,16 +51,7 @@ export function ProfilesPage() {
     ],
     [isGuest, navigate],
   )
-  const paletteCommands = useMemo<PaletteCommand[]>(() => {
-    const list: PaletteCommand[] = []
-    if (canCreate) {
-      list.push({ id: 'scene.new', label: 'Nouvelle scène', shortcut: 'alt+n', run: () => void createNewScene() })
-    }
-    list.push({ id: 'nav.fiches', label: 'Fiches du GDD', run: () => navigate(FICHES_PATH) })
-    if (!isGuest) list.push({ id: 'nav.usage', label: 'Usage et coûts', run: () => navigate('/usage') })
-    if (!isGuest) list.push({ id: 'nav.settings', label: 'Réglages', shortcut: 'ctrl+,', run: () => navigate(settingsHref()) })
-    return list
-  }, [canCreate, createNewScene, navigate, isGuest])
+  const paletteCommands = usePageCommands()
 
   const voices = useSceneProfileStore((s) => s.voices)
   const voicesStatus = useSceneProfileStore((s) => s.status)

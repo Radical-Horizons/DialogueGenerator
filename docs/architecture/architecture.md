@@ -42,8 +42,9 @@ navigateur : React + TypeScript (Vite)            serveur : FastAPI (Python)
 | `core/` | contexte du GDD (`context/`), prompt (`prompt/`), clients LLM (`llm/`) |
 | `factories/llm_factory.py` | client du modèle demandé : OpenAI, Mistral, OpenRouter, ou `DummyLLMClient` sans clé ; repli vers un autre modèle si configuré |
 
-`services/`, `core/` et `models/` ne devraient rien importer d'`api/` ; la dette restante est
-figée dans `tests/test_layering.py`, qui refuse tout nouvel import.
+`services/`, `core/`, `models/` et `utils/` n'importent rien d'`api/` (`tests/test_layering.py`) :
+les modèles partagés sont dans `models/`, et un refus lisible par l'auteur est une
+`AuthorFacingError` (`core/errors.py`), que l'API rend avec son statut et son code.
 
 **Erreurs** : toute erreur sort sous la forme
 `{ "error": { "code", "message", "details", "request_id" } }`, avec le même `request_id` que

@@ -87,13 +87,15 @@ export const createNodeContentSlice: StateCreator<GraphState, [], [], NodeConten
     if (!node || node.type !== 'dialogueNode') return
     const data: Record<string, unknown> = { ...(node.data as Record<string, unknown>), ...content }
     let base = state
-    if (Array.isArray(content.choices) && content.choices.length > 0) {
-      delete data.nextNode
-      // Le document n'écrit `nextNode` que s'il est défini : une réplique à réponses le perd ici.
+    const removed = Object.entries(content).filter(([, value]) => value === undefined).map(([field]) => field)
+    if (content.choices.length > 0) removed.push('nextNode')
+    if (removed.length > 0) {
+      for (const field of removed) delete data[field]
+      // Une mise à jour n'écrit au document que les champs définis : ceux que l'option n'a pas se retirent ici.
       if (state.document != null) {
         const document = JSON.parse(JSON.stringify(state.document)) as { nodes?: Record<string, unknown>[] }
         const docNode = document.nodes?.find((n) => n.id === nodeId)
-        if (docNode) delete docNode.nextNode
+        if (docNode) for (const field of removed) delete docNode[field]
         base = { ...state, document: document as GraphState['document'] }
       }
     }

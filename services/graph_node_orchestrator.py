@@ -395,7 +395,6 @@ class GraphNodeOrchestrator:
                     parent_node_content=parent_node_content,
                     parent_choices=parent_choices,
                     instructions=instructions,
-                    context_selections=context_selections or {},
                     system_prompt_override=system_prompt_override,
                     max_choices=max_choices,
                     dialogue_nodes=dialogue_nodes,
@@ -523,7 +522,6 @@ class GraphNodeOrchestrator:
         parent_node_content: Dict[str, Any],
         parent_choices: list,
         instructions: str,
-        context_selections: Dict[str, Any],
         system_prompt_override: Optional[str],
         max_choices: Optional[int],
         dialogue_nodes: Optional[List[Dict[str, Any]]] = None,
@@ -541,7 +539,6 @@ class GraphNodeOrchestrator:
         batch_result = await graph_gen.generate_nodes_for_all_choices(
             parent_node=parent_node,
             instructions=instructions,
-            context=context_selections,
             llm_client=llm_client,
             system_prompt_override=system_prompt_override,
             max_choices=max_choices,

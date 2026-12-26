@@ -3,12 +3,12 @@
  */
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { TemplateEditorModal } from '../components/generation/TemplateEditorModal'
 import {
   TEMPLATE_GUEST_TEXT,
   TEMPLATE_NAME_REQUIRED,
   TEMPLATE_TEXT_SAVE_DELAY_MS,
-  TemplateEditorModal,
-} from '../components/generation/TemplateEditorModal'
+} from '../components/generation/useTemplateEditor'
 import { useAuthStore } from '../store/authStore'
 import { useTemplateStore } from '../store/templateStore'
 import type { Template } from '../types/template'

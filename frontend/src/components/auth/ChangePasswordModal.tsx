@@ -11,6 +11,7 @@ import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { PasswordInput } from '../shared/PasswordInput'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface ChangePasswordModalProps {
   isOpen: boolean
@@ -105,7 +106,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 2000,
+          zIndex: layer.modal,
           background: redesignBackdrop.a55,
           display: 'flex',
           alignItems: 'center',

@@ -47,7 +47,7 @@ from api.routers.graph_generation import (
     generation_action,
 )
 from api.routers.graph_router_helpers import require_generation_rights
-from api.schemas.dialogue import GenerateUnityDialogueRequest
+from services.opening_request import GenerateUnityDialogueRequest
 from api.schemas.generation_jobs import GenerationJobResponse
 from api.schemas.graph import (
     EstimateCostRequest,
@@ -519,7 +519,7 @@ async def cancel_generate_node_job(
     job = manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="GenerateNodeJob",
+            resource_type="Génération",
             resource_id=job_id,
             request_id=request_id,
         )

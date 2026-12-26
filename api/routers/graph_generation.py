@@ -26,13 +26,11 @@ from api.dependencies import (
     get_token_estimation_service,
 )
 from api.exceptions import (
-    AllLLMProvidersUnavailableError,
-    APIException,
     InternalServerException,
     NotFoundException,
     ValidationException,
-    public_error_message,
 )
+from core.errors import AuthorFacingError, public_error_message
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
@@ -51,7 +49,7 @@ from api.schemas.batch_node_generation import (
     BatchGenerateParentItemResponse,
     SuggestedConnectionPayload,
 )
-from api.schemas.dialogue import GenerateUnityDialogueRequest
+from services.opening_request import GenerateUnityDialogueRequest
 from api.schemas.graph import (
     EstimateCostRequest,
     GenerateNodeRequest,
@@ -183,7 +181,7 @@ def _assert_job_owner(
     owner = str(job.get("owner_username") or "")
     if owner != _owner_key(current_user) and current_user.get("role") != "admin":
         raise NotFoundException(
-            resource_type="BatchGenerateJob",
+            resource_type="Lot de génération",
             resource_id=job_id,
             request_id=request_id,
         )
@@ -248,7 +246,6 @@ async def execute_generate_node(
         configure_client(llm_client)
 
     intentions: Mapping[str, str] = {}
-    noted: Optional[NotedGddContext] = None
     attachment: Dict[str, Optional[str]] = {}
     with collect_node_provenance() as provenance:
         if isinstance(request_data, GenerateUnityDialogueRequest):
@@ -260,9 +257,6 @@ async def execute_generate_node(
                 result = await _generate_continuation(
                     request_data, llm_client, orchestrator, context_builder
                 )
-            noted = await asyncio.to_thread(
-                note_gdd_context_safe, context_builder, request_data.context_selections
-            )
             attachment = {
                 "template_id": request_data.template_id,
                 "template_name": request_data.template_name,
@@ -270,6 +264,9 @@ async def execute_generate_node(
             }
     if provenance_out is not None:
         provenance_out.update(provenance)
+    noted = await asyncio.to_thread(
+        note_gdd_context_safe, context_builder, _sent_selections(request_data)
+    )
 
     logger.info(
         "Génération terminée: %d nœud(s), parent: %s (request_id: %s)",
@@ -306,6 +303,13 @@ async def execute_generate_node(
         warnings=result.warnings or None,
         intentions=_intentions_of(result.nodes, intentions),
     )
+
+
+def _sent_selections(request_data: GenerationRequest) -> Dict[str, Any]:
+    """Sélection telle que le front l'a envoyée, pour une suite comme pour une ouverture."""
+    if isinstance(request_data, GenerateUnityDialogueRequest):
+        return request_data.context_selections.model_dump(mode="json", exclude_unset=True, exclude_none=True)
+    return request_data.context_selections
 
 
 async def _generate_continuation(
@@ -422,9 +426,7 @@ async def generate_node(
             message=str(e),
             request_id=request_id,
         )
-    except APIException:
-        raise
-    except AllLLMProvidersUnavailableError:
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception("Erreur lors de la génération de nœud (request_id: %s)", request_id)
@@ -489,7 +491,7 @@ async def start_batch_generate_from_nodes_job(
         resume_job_id=request_data.resume_job_id,
         item_ids=parent_ids,
         current_user=current_user,
-        resource_type="BatchGenerateJob",
+        resource_type="Lot de génération",
         request_id=request_id,
     )
     # Seuls les succès sont acquis : erreurs et skips repassent à la reprise.
@@ -689,7 +691,7 @@ async def get_batch_generate_from_nodes_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchGenerateJob",
+            resource_type="Lot de génération",
             resource_id=job_id,
             request_id=request_id,
         )
@@ -734,7 +736,7 @@ async def cancel_batch_generate_from_nodes_job(
     job = job_manager.get_job(job_id)
     if job is None:
         raise NotFoundException(
-            resource_type="BatchGenerateJob",
+            resource_type="Lot de génération",
             resource_id=job_id,
             request_id=request_id,
         )

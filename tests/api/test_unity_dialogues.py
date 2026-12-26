@@ -456,7 +456,7 @@ class TestListUnityDialoguesSearchFields:
         self, client, mock_config_service, tmp_path
     ):
         """search_text est borné à SEARCH_TEXT_MAX_CHARS (2000)."""
-        from api.routers.unity_dialogues import SEARCH_TEXT_MAX_CHARS
+        from services.unity_dialogue_search_fields import SEARCH_TEXT_MAX_CHARS
 
         target = tmp_path / "long"
         long_line = "mot " * 1000  # ~4000 caractères

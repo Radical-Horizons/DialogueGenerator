@@ -22,7 +22,6 @@ vi.mock('../../api/templates', () => ({
   getAbTestApi: (...args: unknown[]) => mockGet(...args),
   patchAbTestFeedbackApi: (...args: unknown[]) => mockFeedback(...args),
   rerunAbTestApi: (...args: unknown[]) => mockRerun(...args),
-  listMarketplaceTemplatesApi: () => Promise.resolve([]),
 }))
 
 vi.mock('../shared', () => ({

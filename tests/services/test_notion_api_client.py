@@ -1,4 +1,6 @@
 """Tests pour le service NotionAPIClient."""
+from typing import Dict, List, Optional
+
 import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
 import httpx
@@ -485,3 +487,43 @@ class TestNotionAPIClient:
         assert out is not None
         assert "## Détail" in out
         assert "Ligne interne." in out
+
+
+MAIN, REWARDS, OTHER = (f"{digit * 8}-{digit * 4}-{digit * 4}-{digit * 4}-{digit * 12}" for digit in "abc")
+
+
+@pytest.mark.parametrize(
+    ("title", "sources", "explicit", "queried"),
+    [
+        ("Quêtes", {MAIN: "Vue libre"}, None, [MAIN]),
+        ("Quêtes", {OTHER: "Suivi", MAIN: " quêtes "}, None, [MAIN]),
+        ("Quêtes", {REWARDS: "Récompenses types", MAIN: "Suivi"}, None, [MAIN]),
+        ("Quêtes", {REWARDS: "Rewards", OTHER: "Suivi", MAIN: "Archives"}, None, [OTHER]),
+        ("Quêtes", {REWARDS: "Récompenses", OTHER: "Rewards"}, None, [REWARDS]),
+        ("", {OTHER: "", MAIN: ""}, None, [OTHER]),
+        ("Quêtes", {MAIN: "Quêtes", REWARDS: "Récompenses", OTHER: "Suivi"}, [OTHER, REWARDS, OTHER], [OTHER, REWARDS]),
+        ("Quêtes", {MAIN: "Quêtes", REWARDS: "Récompenses"}, [OTHER], [MAIN]),
+        ("Quêtes", {}, [OTHER, MAIN], [OTHER, MAIN]),
+    ],
+    ids=[
+        "source-unique", "nom-de-la-base", "hors-recompenses", "premiere-hors-recompenses",
+        "que-des-recompenses", "sans-nom", "reglage", "reglage-inconnu-de-notion", "reglage-et-liste-vide",
+    ],
+)
+async def test_chosen_data_sources_of_a_base(
+    monkeypatch: pytest.MonkeyPatch,
+    title: str,
+    sources: Dict[str, str],
+    explicit: Optional[List[str]],
+    queried: List[str],
+) -> None:
+    """Une base à plusieurs vues ne rend que la bonne : une vue annexe mêlerait ses pages au GDD."""
+    client = NotionAPIClient(api_key="test_key")
+    meta = {"id": "base", "title": title, "data_sources": [{"id": i, "name": n} for i, n in sources.items()]}
+    monkeypatch.setattr(client, "_retrieve_database_for_data_sources", AsyncMock(return_value=meta))
+    query = AsyncMock(return_value=[])
+    monkeypatch.setattr(client, "_query_data_source", query)
+
+    await client.query_database("base", data_source_ids=explicit)
+
+    assert [call.args[0] for call in query.await_args_list] == queried

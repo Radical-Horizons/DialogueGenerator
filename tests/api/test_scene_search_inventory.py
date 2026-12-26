@@ -90,7 +90,6 @@ JOB_ROUTES = {
 OTHER_ROUTES = {
     f"{GRAPH}/validate-lore-explicit": "structure lue sans prompt : tests/services/test_scene_search_context.py",
     f"{GRAPH}/detect-context-dropping": "noms lus sans contexte : tests/services/test_scene_search_context.py",
-    "/api/v1/context/estimate-tokens": "compteur du panneau de contexte historique, hors scène",
     "/api/v1/context/optimize": "OPTIMISER, inactif sous une recherche ; fiches gardées comptées : tests/services/test_context_token_budget.py",
     "/api/v1/context/suggestions": "le front exclut les fiches choisies par leur nom",
     "/api/v1/context/gdd-content-fingerprint": "reçoit la sélection notée sur la réplique (`searched_fiches`), pas la recherche : tests/api/test_gdd_fingerprint_generation_parity.py",

@@ -5,6 +5,7 @@
  */
 import { type CSSProperties, type ReactNode } from 'react'
 import { theme } from '../../theme'
+import { layer } from '../../theme/layers'
 import type { DialogueBatchActions } from '../../hooks/useDialogueBatchActions'
 import { SchemaValidationPanel } from '../graph/SchemaValidationPanel'
 import { BatchExportProgressBar } from './BatchExportProgressBar'
@@ -31,7 +32,6 @@ const panelStyle: CSSProperties = {
 function Overlay({
   label,
   onClose,
-  zIndex,
   align,
   backdrop,
   contentStyle,
@@ -39,7 +39,6 @@ function Overlay({
 }: {
   label: string
   onClose: () => void
-  zIndex: number
   align: 'center' | 'end'
   backdrop: string
   contentStyle: CSSProperties
@@ -52,11 +51,11 @@ function Overlay({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
+        className="dg-focus-panel"
         style={{
-          outline: 'none',
           position: 'fixed',
           inset: 0,
-          zIndex,
+          zIndex: layer.batchDialog,
           backgroundColor: backdrop,
           display: 'flex',
           alignItems: align === 'center' ? 'center' : 'stretch',
@@ -100,7 +99,6 @@ export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchAction
         <Overlay
           label="Options téléchargement"
           onClose={() => actions.setShowDownloadOptionsPanel(false)}
-          zIndex={1850}
           align="center"
           backdrop={redesignBackdrop.a45}
           contentStyle={panelStyle}
@@ -126,7 +124,6 @@ export function DialogueBatchDialogs({ actions }: { actions: DialogueBatchAction
         <Overlay
           label="Logs d'export"
           onClose={() => actions.setShowExportLogsPanel(false)}
-          zIndex={1900}
           align="end"
           backdrop={redesignBackdrop.a55}
           contentStyle={{

@@ -199,8 +199,9 @@ class TestTemplates:
         
         assert response.status_code == 200
         data = response.json()
-        assert data["scene_instructions_dir"].endswith("scene_instructions")
-        assert data["author_profiles_dir"].endswith("author_profiles")
+        assert set(data) == {"system_prompt_path", "config_dir"}
+        assert Path(data["system_prompt_path"]).is_file()
+        assert Path(data["config_dir"]).is_dir()
 
 
 class TestDefaultSystemPrompt:

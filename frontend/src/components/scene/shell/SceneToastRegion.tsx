@@ -4,6 +4,7 @@
  * `placement: 'scene'` tant qu'elle est montée ; sans elle, ils vont au conteneur global.
  */
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { layer } from '../../../theme/layers'
 import { useToastExpiry } from '../../../hooks/useToast'
 import { ToastCountdownBar, ToastMessageText } from '../../shared/Toast'
 import { toastDurationMs, toastManager, type Toast } from '../../../store/toastStore'
@@ -172,7 +173,7 @@ export function SceneToastRegion() {
         left: 14,
         right: 14,
         bottom: 14,
-        zIndex: 20,
+        zIndex: layer.sceneNotice,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

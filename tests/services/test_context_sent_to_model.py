@@ -14,7 +14,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from api.routers.dialogues import _build_prompt_from_request
-from api.schemas.dialogue import ContextSelection, EstimateTokensRequest
+from api.schemas.dialogue import EstimateTokensRequest
+from models.context_selection import ContextSelection
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import BuiltPrompt, PromptEngine
 from models.prompt_structure import PromptStructure

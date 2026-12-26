@@ -115,7 +115,7 @@ def _raise_http(exc: Exception, request_id: Optional[str], conversation_id: str 
     """Traduit une erreur de domaine en réponse HTTP (matrice de la spec)."""
     if isinstance(exc, AIConversationNotFoundError):
         raise NotFoundException(
-            resource_type="AIConversation",
+            resource_type="Conversation",
             resource_id=conversation_id,
             request_id=request_id,
         ) from exc

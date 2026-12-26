@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional
 
 import httpx
 import pytest
@@ -31,7 +31,8 @@ from api.dependencies import (
     get_scene_lot_job_manager,
     get_token_estimation_service,
 )
-from api.exceptions import AllLLMProvidersUnavailableError, ValidationException
+from api.exceptions import ValidationException
+from core.llm.errors import AllLLMProvidersUnavailableError
 from api.main import app
 from services.billable_user import get_billable_user_id
 from api.routers.auth import get_current_user
@@ -902,6 +903,23 @@ async def test_complete_has_no_intentions_by_default(api: Dict[str, Any]) -> Non
 
     assert events[-1]["type"] == "complete", events[-1]
     assert events[-1]["result"].get("intentions") is None
+
+
+@both
+async def test_result_notes_the_context_it_was_sent(
+    api: Dict[str, Any], make_body: Callable[..., Dict[str, Any]]
+) -> None:
+    """« GDD modifié » couvre une ouverture comme une suite : même sélection, même empreinte que le contrôle."""
+    selections = {"characters_full": ["L'aubergiste"], "locations_excerpt": ["L'auberge"]}
+    events = await _drain(await _start(api["http"], make_body(context_selections=selections)))
+    result = events[-1]["result"]
+    assert result["context_gdd_selections"] == selections
+
+    check = await api["http"].post(
+        "/api/v1/context/gdd-content-fingerprint",
+        json={"context_selections": result["context_gdd_selections"]},
+    )
+    assert result["context_gdd_content_fingerprint"] == check.json()["fingerprint"]
 
 
 async def test_opening_result_is_a_start_node_without_parent(

@@ -17,7 +17,7 @@ import httpx
 from mistralai.models import ChatCompletionResponse, SDKError, UsageInfo
 import pytest
 
-from api.exceptions import AllLLMProvidersUnavailableError
+from core.llm.errors import AllLLMProvidersUnavailableError
 from core.llm import circuit_breaker
 from core.llm import provider_call
 from core.llm.answers import UnusableAnswer, UnusableReason

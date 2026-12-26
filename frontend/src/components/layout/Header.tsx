@@ -4,7 +4,7 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
-import { useCommandPalette } from '../../hooks/useCommandPalette'
+import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { settingsHref } from '../../utils/settingsModel'
 import { useOpenSettings } from '../../hooks/useOpenSettings'
@@ -28,20 +28,18 @@ const headerMonoLinkStyle: CSSProperties = {
   minWidth: TOUCH_TARGET_MIN_PX,
   boxSizing: 'border-box',
   padding: '0 0.25rem',
-  backgroundColor: 'transparent',
   border: 'none',
   cursor: 'pointer',
   fontFamily: redesignFont.mono,
   fontSize: '10.5px',
   letterSpacing: '0.08em',
   textTransform: 'uppercase',
-  color: redesignText.label,
   whiteSpace: 'nowrap',
 }
 
 export function Header() {
   const { user, isAuthenticated } = useAuthStore()
-  const commandPalette = useCommandPalette()
+  const openPalette = useCommandPaletteStore((s) => s.open)
   const { openSettings } = useOpenSettings()
   // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
   const canOpenSettings = Boolean(isAuthenticated && user && user.role !== 'guest')
@@ -49,7 +47,7 @@ export function Header() {
     [
       {
         key: 'ctrl+k',
-        handler: () => commandPalette.open(),
+        handler: openPalette,
         description: 'Ouvrir la palette de commandes',
         enabled: isAuthenticated,
       },
@@ -60,7 +58,7 @@ export function Header() {
         enabled: canOpenSettings,
       },
     ],
-    [canOpenSettings, openSettings, isAuthenticated, commandPalette]
+    [canOpenSettings, openSettings, isAuthenticated]
   )
 
   return (
@@ -152,8 +150,9 @@ export function Header() {
           {/* Écran 1c : la recherche est un libellé mono, pas un champ. */}
           <button
             type="button"
-            onClick={() => commandPalette.open()}
+            onClick={openPalette}
             aria-label="Rechercher une action, un personnage, un lieu"
+            className="dg-label-btn"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -161,21 +160,13 @@ export function Header() {
               minHeight: TOUCH_TARGET_MIN_PX,
               boxSizing: 'border-box',
               padding: '0 0.25rem',
-              backgroundColor: 'transparent',
               border: 'none',
               cursor: 'pointer',
               fontFamily: redesignFont.mono,
               fontSize: '10.5px',
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
-              color: redesignText.label,
               whiteSpace: 'nowrap',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = theme.text.secondary
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = redesignText.label
             }}
           >
             <span aria-hidden>{formatShortcut('ctrl+k')}</span>
@@ -192,13 +183,8 @@ export function Header() {
             to={settingsHref()}
             data-testid="header-settings-link"
             aria-keyshortcuts="Control+,"
+            className="dg-label-btn"
             style={{ ...headerMonoLinkStyle, textDecoration: 'none' }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = theme.text.secondary
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = redesignText.label
-            }}
           >
             Réglages
           </Link>

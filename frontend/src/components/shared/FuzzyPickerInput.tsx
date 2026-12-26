@@ -18,6 +18,7 @@ import { remSize } from '../../theme/uiTypography'
 import { fieldErrorBorder } from './InlineFieldError'
 import { rankFuzzyOptions } from '../../utils/fuzzyMatch'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface FuzzyPickerOption {
   id: string
@@ -169,7 +170,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
               top: dropdownBox.top,
               left: dropdownBox.left,
               width: dropdownBox.width,
-              zIndex: 12000,
+              zIndex: layer.top,
               backgroundColor: theme.background.panel,
               border: `1px solid ${theme.border.primary}`,
               borderRadius: 4,

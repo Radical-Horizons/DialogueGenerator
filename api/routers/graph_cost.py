@@ -22,7 +22,7 @@ from api.dependencies import (
     require_non_guest,
 )
 from api.routers.auth import get_current_user
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from services.scene_search_context import merge_scene_search
 from services.graph_prompt_preview import PreviewInput, split_prompt_sections
 from services.graph_prompt_context import GraphPromptContextFactory

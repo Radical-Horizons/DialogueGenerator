@@ -15,6 +15,7 @@ import {
   redesignSpacing,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 import type { DialogueMetadataResponse } from '../../types/api'
 import { getErrorMessage } from '../../types/errors'
 import { formatCostEur } from '../../utils/dialogueMetadataFormat'
@@ -155,7 +156,7 @@ export function DialogueMetadataPanel({
         style={{
           position: 'fixed',
           inset: 0,
-          zIndex: 1000,
+          zIndex: layer.popover,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

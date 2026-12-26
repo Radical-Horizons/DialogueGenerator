@@ -40,6 +40,7 @@ def test_split_category_dry_run_no_files(tmp_path: Path) -> None:
     assert not (tmp_path / "quetes").exists()
 
 
-def test_split_category_rejects_non_list(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="non-liste"):
+def test_split_category_rejects_unknown_category(tmp_path: Path) -> None:
+    """Un nom hors de la table du chargeur créerait un dossier que rien ne lit."""
+    with pytest.raises(ValueError, match="inconnue"):
         split_category_to_shards(tmp_path, "structure_macro")

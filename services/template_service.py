@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
 
 from models.preset import Preset, PresetConfiguration, PresetMetadata, PresetValidationResult
-from api.schemas.template import (
+from models.template import (
     PREBUILT_SLUG_PATTERN,
     PrebuiltTemplate,
     Template,

@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 7631784ca82f5b9c
+// Schéma : 215f86a076f906d9
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -949,8 +949,8 @@ export interface components {
             in_game_flags?: any[] | null;
             /** @default gpt-6-luna */
             llm_model_identifier?: string;
-            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             max_completion_tokens?: number | null;
+            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             field_configs?: {
                 [key: string]: string[];
             } | null;
@@ -1596,8 +1596,8 @@ export interface components {
             in_game_flags?: any[] | null;
             /** @default gpt-6-luna */
             llm_model_identifier?: string;
-            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             max_completion_tokens?: number | null;
+            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             dialogue_id?: string | null;
             /** @default false */
             variant?: boolean;
@@ -2000,8 +2000,8 @@ export interface components {
             in_game_flags?: any[] | null;
             /** @default gpt-6-luna */
             llm_model_identifier?: string;
-            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             max_completion_tokens?: number | null;
+            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             field_configs?: {
                 [key: string]: string[];
             } | null;
@@ -2105,8 +2105,8 @@ export interface components {
             in_game_flags?: any[] | null;
             /** @default gpt-6-luna */
             llm_model_identifier?: string;
-            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             max_completion_tokens?: number | null;
+            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             field_configs?: {
                 [key: string]: string[];
             } | null;
@@ -2821,8 +2821,6 @@ export interface components {
         };
         TemplateFilePathsResponse: {
             system_prompt_path: string;
-            scene_instructions_dir: string;
-            author_profiles_dir: string;
             config_dir: string;
         };
         TemplateHistoryEntry: {
@@ -2833,7 +2831,7 @@ export interface components {
         };
         TemplateSuggestionItem: {
             /** @enum {string} */
-            source: "custom" | "prebuilt" | "marketplace";
+            source: "custom" | "prebuilt";
             id: string;
             name: string;
             /** @default  */

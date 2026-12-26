@@ -38,12 +38,8 @@ from api.routers.graph_router_helpers import (
     require_dialogue_edit,
     resolve_and_enrich_graph_context,
 )
-from api.schemas.scene_review import (
-    SceneReviewEstimate,
-    SceneReviewNote,
-    SceneReviewRequest,
-    SceneReviewResponse,
-)
+from api.schemas.scene_review import SceneReviewEstimate, SceneReviewRequest, SceneReviewResponse
+from models.scene_review import SceneReviewNote
 from api.utils.graph_estimation import resolve_model_and_provider
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService

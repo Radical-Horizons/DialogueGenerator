@@ -8,7 +8,7 @@
  */
 import type { Ref } from 'react'
 import { redesignNodeBorder, redesignText } from '../../../theme/redesignTokens'
-import type { WriteSlotTarget } from '../../../store/writeSlotStore'
+import type { WriteSlotTarget } from '../../../store/writeSlot/model'
 import { WriteSlot } from '../slot/WriteSlot'
 import { monoText } from './scriptModel'
 

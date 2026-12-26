@@ -56,6 +56,7 @@ from services.template_suggestion_service import TemplateSuggestionService
 from services.collection_service import CollectionService
 from services.ai_conversation_service import AIConversationService
 from services.dialogue_index_service import DialogueIndexService
+from services.dialogue_listing_service import DialogueListingService
 from services.dialogue_metadata_service import DialogueMetadataService
 from services.audit_log_service import AuditLogService
 from services.flag_catalog_service import FlagCatalogService
@@ -165,6 +166,23 @@ def get_dialogue_index_service(request: Request) -> DialogueIndexService:
 def get_dialogue_metadata_service(request: Request) -> DialogueMetadataService:
     """Retourne le service d'agrégation des métadonnées dialogue."""
     return get_service_container(request).get_dialogue_metadata_service()
+
+
+def get_dialogue_listing_service(
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
+    sharing_service: Annotated[DialogueSharingService, Depends(get_dialogue_sharing_service)],
+    user_repository: Annotated[UserRepository, Depends(get_user_repository)],
+    metadata_service: Annotated[DialogueMetadataService, Depends(get_dialogue_metadata_service)],
+) -> DialogueListingService:
+    """Retourne le service qui liste les scènes visibles par un compte."""
+    return DialogueListingService(
+        persistence_service=persistence_service,
+        sharing_service=sharing_service,
+        user_repository=user_repository,
+        metadata_service=metadata_service,
+    )
 
 
 def get_batch_validation_service(request: Request) -> BatchValidationService:

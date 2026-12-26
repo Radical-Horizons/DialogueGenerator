@@ -55,7 +55,7 @@ def _validate_dialogue_exists(
     path = unity_dir / fname
     if not path.exists():
         raise NotFoundException(
-            resource_type="Dialogue Unity",
+            resource_type="Scène",
             resource_id=fname,
             request_id=request_id,
         )
@@ -88,7 +88,7 @@ def _reconstruct_prompt_for_node(
     node = next((n for n in nodes if n.get("id") == node_id), None)
     if not node:
         raise NotFoundException(
-            resource_type="Node",
+            resource_type="Réplique",
             resource_id=node_id,
             request_id=request_id,
         )
@@ -182,7 +182,7 @@ def get_node_prompt(
         raise
     except FileNotFoundError as e:
         raise NotFoundException(
-            resource_type="Dialogue Unity",
+            resource_type="Scène",
             resource_id=dialogue_id,
             request_id=request_id,
         ) from e

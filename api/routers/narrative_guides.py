@@ -10,7 +10,7 @@ from api.dependencies import (
     get_notion_import_service,
     get_request_id
 )
-from api.exceptions import public_error_message
+from core.errors import public_error_message
 from api.schemas.vocabulary import NarrativeGuidesSyncResponse
 from services.notion_import_service import NotionImportService
 from services.notion_cache import get_notion_cache
