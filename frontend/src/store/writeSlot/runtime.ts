@@ -1,7 +1,7 @@
 /**
  * Ce que les emplacements suivent hors de leur état affiché : flux ouverts, groupes « 4 ISSUES »,
  * texte en train d'être posé, avertissement de budget, garde du lot. Un seul propriétaire, remis à
- * zéro par `useWriteSlotStore.reset()`.
+ * zéro par `useWriteSlotStore.reset()`, sauf la garde du lot et la suite des identifiants (voir `reset`).
  */
 import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import type { JobStream } from './jobStream'

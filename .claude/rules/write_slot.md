@@ -17,7 +17,7 @@ paths:
 
 - **Qui tient quoi** (`store/writeSlot/`, découpage du 2026-12-26) : `store/writeSlotStore.ts` réunit les modules et ne porte que l'état, les abonnements et les hooks. Chacun s'importe de son fichier, sans réexport :
   - `state.ts` : forme de l'état et transitions simples, sans autre store ;
-  - `runtime.ts` : tout ce qui vit hors de l'état (flux ouverts, groupes « 4 ISSUES », texte en train d'être posé, avertissement de budget, garde du lot), un seul propriétaire remis à zéro par `useWriteSlotStore.reset()` ; aucune variable de module ailleurs ;
+  - `runtime.ts` : tout ce qui vit hors de l'état (flux ouverts, groupes « 4 ISSUES », texte en train d'être posé, avertissement de budget, garde du lot), un seul propriétaire remis à zéro par `useWriteSlotStore.reset()`, sauf la garde du lot (posée une fois par `sceneLotStore` : un test qui en enregistre une la retire lui-même) et la suite des identifiants ; aucune variable de module ailleurs ;
   - `model.ts` : types, clés et lecture d'un contenu reçu ; `targets.ts` : la réponse visée, retrouvée dans les `nodes` qu'on lui passe ;
   - `launches.ts` : départs (suite, « 4 ISSUES », ouverture, « Réessayer ») et refus d'une suite déjà payée ailleurs ;
   - `jobs.ts` : un job, de sa création à sa fin, arrêt et reprise compris ; `jobStream.ts` : son flux SSE, sans rien savoir de l'emplacement ;
