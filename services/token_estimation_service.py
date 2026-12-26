@@ -12,9 +12,10 @@ logger = logging.getLogger(__name__)
 # Estimation typique de tokens pour un nœud de dialogue généré (réponse LLM).
 DEFAULT_COMPLETION_TOKENS_PER_NODE = 350
 
-#: Raisonnement d'un appel, facturé au prix de la réponse. Ordres de grandeur : une réplique à l'effort
-#: par défaut (« medium ») rend 360 à 740 tokens tout compris (docs/architecture/conversations-ia.md) ;
-#: les autres niveaux sont extrapolés de part et d'autre, sans mesure.
+#: Raisonnement d'un appel, facturé au prix de la réponse. Ordres de grandeur supposés, aucun niveau n'est
+#: calé sur une série : le dépôt n'a que deux relevés (docs/architecture/conversations-ia.md), une réplique
+#: de Sol à 0,0226 $, soit environ 740 tokens de sortie en tout, et 184 tokens de raisonnement à l'effort
+#: « high » sur une consigne courte. À recaler sur le suivi d'usage.
 REASONING_TOKENS_BY_EFFORT: dict[str, int] = {
     "none": 0,
     "low": 100,
@@ -26,9 +27,9 @@ REASONING_TOKENS_BY_EFFORT: dict[str, int] = {
 #: Effort de l'API quand la demande n'en donne pas.
 _API_DEFAULT_EFFORT = "medium"
 
-#: Intention écrite avant la réplique : 100 à 200 tokens mesurés
-#: (docs/Studies/notes-d-intention-2026-12-19.md).
-INTENT_NOTE_COMPLETION_TOKENS = 150
+#: Intention écrite avant la réplique : 56 à 74 tokens pour les cinq publiées dans
+#: docs/Studies/notes-d-intention-2026-12-19.md, plus son champ JSON.
+INTENT_NOTE_COMPLETION_TOKENS = 80
 
 
 def count_prompt_tokens_for_model(
