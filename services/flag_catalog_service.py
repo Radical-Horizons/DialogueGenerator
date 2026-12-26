@@ -1,13 +1,15 @@
-"""Service de lecture du catalogue des flags in-game depuis le CSV Unity."""
+"""Catalogue des flags du jeu : ceux du GDD, complétés par le CSV Unity."""
 import csv
 import logging
 from pathlib import Path
-from typing import List, Optional, Dict, Any, Union
+from typing import List, Optional, Dict, Any, Tuple, Union
 
 from services.dialogue_flag_validation import (
     default_counter_bounds,
     infer_semantic_type,
 )
+from services.gdd_flag_definitions import flag_definitions_from_gdd
+from services.gdd_system_pages import FLAGS, GddSystemPagesReader
 
 logger = logging.getLogger(__name__)
 
@@ -37,23 +39,20 @@ def _parse_optional_numeric(val: Optional[str]) -> Optional[Union[int, float]]:
 
 
 class FlagCatalogService:
-    """Lit le catalogue des flags in-game : le CSV FlagCatalog.csv partagé avec Unity."""
-    
-    def __init__(self, csv_path: Optional[Path] = None):
-        """Initialise le service avec le chemin du CSV.
-        
+    """Flags du GDD et de ``FlagCatalog.csv`` ; à nom égal, la fiche du GDD l'emporte."""
+
+    def __init__(self, csv_path: Optional[Path] = None, gdd_pages: Optional[GddSystemPagesReader] = None):
+        """Prépare le catalogue.
+
         Args:
-            csv_path: Chemin vers le fichier CSV. Si None, utilise le chemin par défaut
-                     (data/UnityData/FlagCatalog.csv).
+            csv_path: Fichier partagé avec Unity ; ``None`` = ``data/UnityData/FlagCatalog.csv``.
+            gdd_pages: Lecteur des pages système du GDD ; ``None`` = CSV seul.
         """
         if csv_path is None:
-            # Chemin par défaut relatif à la racine du projet
-            project_root = Path(__file__).resolve().parent.parent
-            csv_path = project_root / "data" / "UnityData" / "FlagCatalog.csv"
-        
-        self.csv_path = csv_path.resolve()  # Résoudre le symlink si présent
-        self._flags: Optional[List[Dict[str, Any]]] = None
-        logger.info(f"FlagCatalogService initialisé avec le chemin: {self.csv_path}")
+            csv_path = Path(__file__).resolve().parent.parent / "data" / "UnityData" / "FlagCatalog.csv"
+        self.csv_path = csv_path.resolve()
+        self._gdd_pages = gdd_pages
+        self._loaded: Optional[Tuple[Any, Optional[int], List[Dict[str, Any]]]] = None
 
     def _enrich_flag_definition(self, flag_dict: Dict[str, Any]) -> None:
         """Complète ``semanticType``, ``scope``, bornes numériques pour les compteurs."""
@@ -114,33 +113,42 @@ class FlagCatalogService:
             return value_str
     
     def load_definitions(self) -> List[Dict[str, Any]]:
-        """Charge la liste des définitions de flags depuis le CSV.
-        
-        Returns:
-            Liste de dictionnaires contenant les définitions de flags.
-            Format: [{
-                "id": "PLAYER_KILLED_BOSS",
-                "type": "bool",
-                "category": "Event",
-                "label": "Player killed boss",
-                "description": "Player has defeated the final boss",
-                "defaultValue": "false",
-                "tags": ["quest", "main"],
-                "isFavorite": True
-            }, ...]
-            
+        """Définitions du GDD puis celles que seul le CSV connaît.
+
+        La même liste est rendue tant que ni les fiches ni le CSV ne changent : une synchro Notion
+        se voit sans redémarrer.
+
         Raises:
-            FileNotFoundError: Si le fichier CSV n'existe pas.
-            ValueError: Si le CSV est mal formaté ou ne contient pas les colonnes attendues.
+            ValueError: Si le CSV est mal formaté ou n'a pas les colonnes attendues.
         """
-        if self._flags is not None:
-            return self._flags
-        
+        records = self._gdd_pages.load()[FLAGS] if self._gdd_pages is not None else None
+        csv_mtime = self.csv_path.stat().st_mtime_ns if self.csv_path.exists() else None
+        loaded = self._loaded
+        if loaded is not None and loaded[0] is records and loaded[1] == csv_mtime:
+            return loaded[2]
+
+        definitions = flag_definitions_from_gdd(records or ())
+        for definition in definitions:
+            definition["defaultValueParsed"] = self.parse_default_value(
+                definition["defaultValue"], definition["type"]
+            )
+            self._enrich_flag_definition(definition)
+        unity_rows = self._read_csv()
+        in_unity = {row["id"] for row in unity_rows}
+        in_gdd = {definition["id"] for definition in definitions}
+        definitions.extend(row for row in unity_rows if row["id"] not in in_gdd)
+        for definition in definitions:
+            definition["inUnity"] = definition["id"] in in_unity
+        self._loaded = (records, csv_mtime, definitions)
+        logger.info("Catalogue de flags : %d du GDD, %d du CSV Unity", len(in_gdd), len(definitions) - len(in_gdd))
+        return definitions
+
+    def _read_csv(self) -> List[Dict[str, Any]]:
+        """Définitions du CSV Unity ; vides si le fichier n'existe pas."""
         if not self.csv_path.exists():
-            logger.warning(f"Fichier CSV introuvable: {self.csv_path}. Retour d'une liste vide.")
-            self._flags = []
-            return self._flags
-        
+            logger.warning("Fichier CSV introuvable : %s", self.csv_path)
+            return []
+
         flags = []
         
         try:
@@ -203,8 +211,6 @@ class FlagCatalogService:
                     self._enrich_flag_definition(flag_dict)
                     flags.append(flag_dict)
             
-            self._flags = flags
-            logger.info(f"Chargement réussi: {len(flags)} flags depuis {self.csv_path}")
             return flags
             
         except csv.Error as e:

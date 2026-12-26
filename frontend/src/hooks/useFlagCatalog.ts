@@ -12,8 +12,8 @@ export interface UseFlagCatalogResult {
 const NONE: FlagDefinition[] = []
 
 /**
- * Catalogue des flags (`FlagCatalog.csv`), un seul `listFlags` pour l'app (story 20.19) : condition,
- * flag posé, puces. Un flag ajouté au catalogue depuis la fiche de scène n'apparaît qu'au rechargement.
+ * Catalogue des flags (GDD et `FlagCatalog.csv`), un seul `listFlags` pour l'app (story 20.19) :
+ * conditions, effets, flag posé, puces, vue Jouer. Un flag venu d'une synchro Notion apparaît au rechargement.
  */
 export function useFlagCatalog(enabled = true): UseFlagCatalogResult {
   const { status, data } = flagCatalogResource.useCatalog(enabled)

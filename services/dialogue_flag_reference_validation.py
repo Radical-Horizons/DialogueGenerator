@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, FrozenSet, Iterator, List, Mapping, MutableMapping, Optional, Sequence, Tuple
+from typing import Any, FrozenSet, Iterator, List, Literal, Mapping, MutableMapping, Optional, Sequence, Tuple
 
 from pydantic import TypeAdapter
 
@@ -51,10 +51,11 @@ class FlagReferenceErrorDetail:
 
 @dataclass(frozen=True)
 class FlagReferenceWarningDetail:
-    """Flag déclaré mais jamais référencé."""
+    """Flag déclaré mais jamais référencé, ou référencé mais inconnu du jeu."""
 
     flag_id: str
     message: str
+    kind: Literal["unused", "not_in_unity"] = "unused"
 
 
 @dataclass(frozen=True)
@@ -246,12 +247,14 @@ def analyze_dialogue_flag_references(
     document: Mapping[str, Any],
     *,
     catalog_flag_ids: FrozenSet[str],
+    unknown_to_unity: FrozenSet[str] = frozenset(),
 ) -> FlagReferenceAnalysisResult:
     """Compare références flag dans conditions/effets aux déclarations dialogue.
 
     Args:
         document: Document canonique (racine avec ``dialogueFlags``, ``nodes``).
-        catalog_flag_ids: Identifiants connus du catalogue CSV (suggestions typo).
+        catalog_flag_ids: Identifiants connus du catalogue (suggestions typo).
+        unknown_to_unity: Flags du GDD absents de ``FlagCatalog.csv`` : le jeu les ignorerait.
 
     Returns:
         Erreurs (référence non déclarée pour ce dialogue), warnings (déclaré inutilisé),
@@ -295,6 +298,18 @@ def analyze_dialogue_flag_references(
                 message=(
                     f"Flag « {fid} » déclaré dans dialogueFlags mais non utilisé dans des "
                     "conditions ni effets pour ce dialogue."
+                ),
+            )
+        )
+
+    for fid in sorted(used & unknown_to_unity):
+        warnings.append(
+            FlagReferenceWarningDetail(
+                flag_id=fid,
+                kind="not_in_unity",
+                message=(
+                    f"Flag « {fid} » défini dans le GDD mais absent de FlagCatalog.csv : le jeu ne le "
+                    "connaît pas encore (``python -m scripts.generate_unity_catalogs_from_gdd --flags``)."
                 ),
             )
         )

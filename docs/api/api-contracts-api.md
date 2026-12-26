@@ -608,7 +608,7 @@ Préfixe `/api`, sans `v1`. Le contenu (termes, texte des guides) ne sort pas pa
 ## Mechanics Flags (`/api/v1/mechanics/flags`)
 
 ### GET `/mechanics/flags`
-Catalogue des flags, lu dans `data/UnityData/*.csv`. L'API ne l'écrit pas.
+Catalogue des flags : fiches « Flags » du GDD et lignes de `data/UnityData/FlagCatalog.csv` (`inUnity` dit si le jeu connaît le flag). L'API ne l'écrit pas.
 
 **Query Parameters (optionnels) :** `q`, `category`, `favorites_only`, `semantic_type`, `scope`.
 

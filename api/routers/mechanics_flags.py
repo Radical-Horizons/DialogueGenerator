@@ -9,7 +9,7 @@ from api.schemas.flags import (
     FlagDefinition,
 )
 from api.exceptions import InternalServerException
-from api.dependencies import get_request_id
+from api.dependencies import get_flag_catalog_service, get_request_id
 from services.flag_catalog_service import FlagCatalogService
 
 logger = logging.getLogger(__name__)
@@ -19,15 +19,6 @@ router = APIRouter(
     tags=["Mechanics - Flags"],
     dependencies=[Depends(get_current_user)],
 )
-
-
-def get_flag_catalog_service() -> FlagCatalogService:
-    """Retourne une instance du service de catalogue de flags.
-    
-    Returns:
-        Instance de FlagCatalogService.
-    """
-    return FlagCatalogService()
 
 
 @router.get(
@@ -89,6 +80,7 @@ def list_flags(
                 minValue=flag.get("minValue"),
                 maxValue=flag.get("maxValue"),
                 enumValues=list(flag.get("enumValues") or []),
+                inUnity=flag.get("inUnity", True),
             )
             flag_definitions.append(flag_def)
         

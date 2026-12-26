@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
-import { listFlags } from '../../../api/flags'
+import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
 import { getTraitAxes, traitAxesQueryKey } from '../../../api/gddFiches'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore, type PreviewCatalogMap } from '../../../store/graphViewStore'
@@ -238,23 +238,14 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript, onOpenInGraph
   const catalogById = useGraphViewStore((s) => s.previewCatalogById)
   const game = usePlayGame(sceneId)
 
-  // Catalogue des flags : nature (compteur, énumération) et bornes des compteurs.
+  // Catalogue des flags : nature (compteur, énumération) et bornes des compteurs. Sans lui, la
+  // nature d'un flag se déduit de sa liaison ou de sa valeur.
+  const { flags: flagCatalog } = useFlagCatalog()
   useEffect(() => {
-    let cancelled = false
-    listFlags()
-      .then((res) => {
-        if (cancelled) return
-        const map: PreviewCatalogMap = {}
-        for (const flag of res.flags) map[flag.id] = flag
-        useGraphViewStore.getState().setPreviewCatalogById(map)
-      })
-      .catch(() => {
-        // Sans catalogue, la nature d'un flag se déduit de sa liaison ou de sa valeur.
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    if (flagCatalog.length === 0) return
+    const map: PreviewCatalogMap = Object.fromEntries(flagCatalog.map((flag) => [flag.id, flag]))
+    useGraphViewStore.getState().setPreviewCatalogById(map)
+  }, [flagCatalog])
   const railOpen = usePlayStore((s) => s.railOpen)
   const { sheet } = useSceneSheet()
   const { ref: hintsRef, isNarrow: noHints } = useNarrowInlineSize(TOOL_HINTS_MIN_WIDTH)

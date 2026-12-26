@@ -7,6 +7,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
 import { getTraitAxes } from '../../../api/gddFiches'
+import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { usePlayStore } from '../../../store/playStore'
@@ -126,6 +127,7 @@ const press = (key: string, code?: string) => fireEvent.keyDown(document.body, {
 
 describe('PlayView (story 20.24, lot A)', () => {
   beforeEach(() => {
+    flagCatalogResource.reset()
     usePlayStore.getState().reset()
     useScriptPathStore.getState().reset()
     useCommandPaletteStore.getState().close()
@@ -395,6 +397,7 @@ const NODES_B: Node[] = [
 
 describe('PlayView — moteur (story 20.24, lot B)', () => {
   beforeEach(() => {
+    flagCatalogResource.reset()
     usePlayStore.getState().reset()
     useScriptPathStore.getState().reset()
     useCommandPaletteStore.getState().close()
@@ -534,6 +537,7 @@ describe('PlayView — moteur (story 20.24, lot B)', () => {
 
 describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, lot C)', () => {
   beforeEach(() => {
+    flagCatalogResource.reset()
     usePlayStore.getState().reset()
     useScriptPathStore.getState().reset()
     useCommandPaletteStore.getState().close()

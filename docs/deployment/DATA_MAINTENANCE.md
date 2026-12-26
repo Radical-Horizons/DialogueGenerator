@@ -66,7 +66,13 @@ Ces fichiers sont utilisés par l'application pour valider et référencer les t
 
 Un trait est une entrée des bases **Qualités** ou **Défauts** ; la relation « Défaut opposé » forme l'axe. On n'ajoute pas de trait à la main dans le CSV : on l'ajoute dans Notion. `tests/services/test_unity_catalogs_present.py` vérifie que le catalogue colle aux bases synchronisées.
 
-`FlagCatalog.csv` reste à maintenir à la main.
+Les flags du GDD (base Notion « Flags ») sont proposés dans l'app dès leur synchronisation, à côté de ceux de `FlagCatalog.csv`. Le jeu, lui, ne lit que le CSV : la validation d'une scène avertit quand elle utilise un flag qui n'y est pas. Pour l'y ajouter :
+
+```
+python -m scripts.generate_unity_catalogs_from_gdd --flags
+```
+
+Les lignes écrites à la main (`PLAYER_KILLED_BOSS`, `CADRAN_EMPORTE`…) sont gardées ; celles des flags `Flag_…` et `Compteur_…` sont réécrites depuis le GDD.
 
 ### Export des Dialogues Unity JSON
 

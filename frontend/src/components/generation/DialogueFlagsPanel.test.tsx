@@ -6,6 +6,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DialogueFlagsPanel } from './DialogueFlagsPanel'
 import * as flagsAPI from '../../api/flags'
+import { flagCatalogResource } from '../../hooks/useFlagCatalog'
 import { useGraphStore } from '../../store/graphStore'
 
 vi.mock('../../api/flags', () => ({
@@ -14,6 +15,7 @@ vi.mock('../../api/flags', () => ({
 
 describe('DialogueFlagsPanel', () => {
   beforeEach(() => {
+    flagCatalogResource.reset()
     vi.mocked(flagsAPI.listFlags).mockResolvedValue({
       total: 2,
       flags: [
@@ -94,5 +96,31 @@ describe('DialogueFlagsPanel', () => {
     })
 
     expect(await screen.findByText(/Liaisons « conversationnelles »/)).toBeInTheDocument()
+  })
+
+  it('n’affiche qu’une tranche d’un grand catalogue, la recherche mène au reste sans accent', async () => {
+    const user = userEvent.setup()
+    vi.mocked(flagsAPI.listFlags).mockResolvedValue({
+      total: 200,
+      flags: Array.from({ length: 200 }, (_, i) => ({
+        id: `Flag_${i}`,
+        type: 'bool',
+        category: 'Lieu',
+        label: i === 199 ? 'Zone Éthérée' : `Lieu ${String(i).padStart(3, '0')}`,
+        defaultValue: 'false',
+        tags: [],
+        isFavorite: false,
+        semanticType: 'bool',
+      })),
+    })
+    render(<DialogueFlagsPanel />)
+
+    expect(await screen.findByText(/60 flags affichés sur 200/)).toBeInTheDocument()
+    expect(screen.queryByText('Zone Éthérée')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Recherche catalogue flags'), 'etheree')
+
+    expect(screen.getByText('Zone Éthérée')).toBeInTheDocument()
+    expect(screen.queryByText(/flags affichés sur/)).not.toBeInTheDocument()
   })
 })

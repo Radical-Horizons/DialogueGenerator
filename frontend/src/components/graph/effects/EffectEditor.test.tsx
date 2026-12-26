@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FormProvider, useForm } from 'react-hook-form'
 
 import * as flagsAPI from '../../../api/flags'
 import * as contextAPI from '../../../api/context'
+import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
 import type { DialogueNodeData } from '../../../types/dialogueNode'
 import { EffectEditor } from './EffectEditor'
 
@@ -33,6 +34,7 @@ function Wrap({ choiceEffects }: { choiceEffects?: DialogueNodeData['choices'] }
 
 describe('EffectEditor', () => {
   beforeEach(() => {
+    flagCatalogResource.reset()
     vi.mocked(contextAPI.listCommunities).mockResolvedValue({
       communities: [{ name: 'Guilde des Cartographes', data: {} }],
       total: 1,
@@ -93,5 +95,40 @@ describe('EffectEditor', () => {
     expect(screen.getByLabelText('Axe réputation effet')).toHaveValue('Prestige')
     expect(screen.getByLabelText('Communauté réputation effet')).toHaveDisplayValue('— communauté —')
     expect(await screen.findByRole('option', { name: 'Guilde des Cartographes' })).toBeInTheDocument()
+  })
+
+  it('ne propose que les flags de la nature de l’effet et n’écrit qu’un flag connu', async () => {
+    const user = userEvent.setup()
+    const flag = (id: string, semanticType: 'bool' | 'enum', enumValues?: string[]) => ({
+      id,
+      type: semanticType === 'enum' ? ('string' as const) : ('bool' as const),
+      semanticType,
+      category: 't',
+      label: id,
+      defaultValue: '',
+      tags: [],
+      isFavorite: false,
+      enumValues,
+    })
+    vi.mocked(flagsAPI.listFlags).mockResolvedValue({
+      flags: [flag('PORTE_OUVERTE', 'bool'), flag('Flag_lieu_krypte_acces', 'enum', ['FERMÉ', 'OUVERT'])],
+      total: 2,
+    })
+    render(<Wrap />)
+    await user.selectOptions(await screen.findByLabelText('Ajouter un effet'), 'set_enum')
+    const field = await screen.findByLabelText("Flag de l'effet")
+    await waitFor(() => expect(document.querySelectorAll('datalist option')).toHaveLength(1))
+
+    await user.type(field, 'PORTE_OUVERTE')
+    await user.tab()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '« PORTE_OUVERTE » est un flag vrai ou faux, il faut ici un flag à états.',
+    )
+
+    await user.clear(field)
+    await user.type(field, 'flag_lieu_krypte_acces')
+    await user.tab()
+
+    expect(await screen.findByText(/Flag_lieu_krypte_acces → FERMÉ/)).toBeInTheDocument()
   })
 })

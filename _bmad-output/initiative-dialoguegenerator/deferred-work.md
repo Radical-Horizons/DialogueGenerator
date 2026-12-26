@@ -358,6 +358,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-06.md`
   summary: Sortir `_FLAG_NOMS_CACHE` du niveau module et l'invalider après une resync GDD.
   evidence: `services/template_suggestion_service.py` cache la liste des flags dans un global chargé une fois par process. Une sync Notion ne le rafraîchit pas : le scoring « rencontre initiale » travaille sur une liste potentiellement obsolète jusqu'au redémarrage. Contraire à la règle DI du dépôt (pas de singleton global).
+  status: done (dette 2026-12-26) — les noms viennent du lecteur partagé `GddSystemPagesReader`, relu à chaque changement de fichier.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-06.md`
   summary: Retirer les schémas Pydantic orphelins du marketplace et faire remonter les erreurs des routeurs templates/profils via `api/exceptions.py`.
   evidence: Neuf classes de `api/schemas/template.py` (partage nominatif, marketplace) n'ont plus d'appelant ; `VALID_SOURCES` accepte encore `"marketplace"`. Les deux routeurs lèvent des `HTTPException` brutes, donc leurs 500 ne remontent pas à Sentry et perdent leur code structuré — ce qui a retardé la détection de deux bloquants.

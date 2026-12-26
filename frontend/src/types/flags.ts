@@ -18,6 +18,8 @@ export interface FlagDefinition {
   minValue?: boolean | number | string
   maxValue?: boolean | number | string
   enumValues?: string[]
+  /** Présent dans `FlagCatalog.csv` ; sinon le jeu ne le connaît pas encore. */
+  inUnity?: boolean
 }
 
 export interface FlagsCatalogResponse {

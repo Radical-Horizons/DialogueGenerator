@@ -38,6 +38,8 @@ OccurrenceField = Literal["trait", "test", "condition", "effect", "pose", "decla
 # Longueur de l'extrait d'une réplique (en caractères Unicode, comme ``Array.from`` du front).
 EXCERPT_MAX = 80
 
+#: Format de ``consequences.flag`` dans le schéma Unity.
+_POSED_FLAG = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _WHITESPACE = re.compile(r"\s+")
 
 logger = logging.getLogger(__name__)
@@ -464,11 +466,15 @@ def skill_catalog_names(entries: Iterable[Any]) -> List[CatalogName]:
 
 
 def flag_catalog_names(definitions: Iterable[Mapping[str, Any]]) -> List[CatalogName]:
-    """Flags de ``FlagCatalog.csv``, désignés par leur id."""
+    """Flags du catalogue qu'une réplique peut poser, désignés par leur id.
+
+    Un renommage touche aussi les flags posés (``consequences.flag``), que le schéma Unity n'accepte
+    qu'en majuscules : un flag du GDD (``Flag_lieu_…``) n'est donc pas une cible.
+    """
     names: List[CatalogName] = []
     for definition in definitions:
         flag_id = str(definition.get("id") or "").strip()
-        if flag_id:
+        if _POSED_FLAG.match(flag_id):
             names.append(CatalogName(value=flag_id, names=(flag_id,)))
     return names
 

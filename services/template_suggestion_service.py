@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import dataclass
-from functools import lru_cache
-from pathlib import Path
 from typing import Any, Callable, List, Mapping, Optional, Sequence
 
 from api.schemas.template import (
@@ -28,31 +25,9 @@ from services.template_suggestion_score import (
 )
 
 logger = logging.getLogger(__name__)
-_GDD_FLAGS_PATH = (
-    Path(__file__).resolve().parent.parent / "data" / "GDD_categories" / "Flags.json"
-)
 FlagNamesLoader = Callable[[], Sequence[str]]
 #: Fiche GDD d'un personnage, par son nom.
 CharacterLoader = Callable[[str], Optional[dict[str, Any]]]
-
-
-def load_gdd_flag_noms(path: Path = _GDD_FLAGS_PATH) -> Sequence[str]:
-    """Lit les ``Nom`` de ``Flags.json`` (catalogue GDD, pas le CSV Unity)."""
-    try:
-        return _read_flag_noms(path, path.stat().st_mtime_ns)
-    except (OSError, json.JSONDecodeError) as exc:
-        logger.warning("Flags.json illisible (%s): %s", path, exc)
-        return ()
-
-
-@lru_cache(maxsize=1)
-def _read_flag_noms(path: Path, _mtime_ns: int) -> tuple[str, ...]:
-    """Relu dès que la date du fichier change : une synchro Notion le réécrit en marche."""
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, list):
-        return ()
-    names = (item.get("Nom") for item in payload if isinstance(item, dict))
-    return tuple(name.strip() for name in names if isinstance(name, str) and name.strip())
 
 
 def _normalize_scene_type(scene_type: str) -> str:
@@ -97,7 +72,7 @@ class TemplateSuggestionService:
         """Injecte le service d'accès, la lecture des fiches et du catalogue de flags GDD."""
         self._sharing = access_service
         self._character_loader = character_loader
-        self._flag_names_loader = flag_names_loader or load_gdd_flag_noms
+        self._flag_names_loader = flag_names_loader or tuple
 
     def suggest(
         self,

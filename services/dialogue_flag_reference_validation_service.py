@@ -17,22 +17,20 @@ class DialogueFlagReferenceValidationService:
     """Analyse déclarations dialogue vs usages dans conditions et effets."""
 
     def __init__(self, catalog: FlagCatalogService) -> None:
-        """Initialise avec le catalogue CSV Unity.
+        """Initialise avec le catalogue des flags.
 
         Args:
             catalog: Lecture des définitions pour suggestions typo.
         """
         self._catalog = catalog
 
-    def _catalog_flag_ids(self) -> frozenset[str]:
-        defs = self._catalog.load_definitions()
-        return frozenset(str(d.get("id", "")).strip() for d in defs if str(d.get("id", "")).strip())
-
     def analyze_document(self, document: Mapping[str, Any]) -> FlagReferenceAnalysisResult:
         """Lance l'analyse FR93 sur un document canonique."""
+        definitions = self._catalog.load_definitions()
         return analyze_dialogue_flag_references(
             document,
-            catalog_flag_ids=self._catalog_flag_ids(),
+            catalog_flag_ids=frozenset(d["id"] for d in definitions),
+            unknown_to_unity=frozenset(d["id"] for d in definitions if not d["inUnity"]),
         )
 
 
@@ -63,7 +61,7 @@ def analysis_to_validation_api_payload(
     for w in result.warnings:
         warns.append(
             ValidationErrorDetail(
-                type="dialogue_flag_unused",
+                type="dialogue_flag_unused" if w.kind == "unused" else "dialogue_flag_not_in_unity",
                 node_id=None,
                 message=w.message,
                 severity="warning",
