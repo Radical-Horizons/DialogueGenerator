@@ -39,7 +39,6 @@ LOOP_OWNED_ROUTES: dict[str, str] = {
     "scene_lots.cancel_scene_lot": "annule la tâche asyncio du lot",
     "scene_lots.get_scene_lot": "lit l'état du lot que sa tâche écrit",
     "scene_lots.get_scene_lot_for_dialogue": "lit l'état du lot que sa tâche écrit",
-    "streaming.stream_job": "s'abonne au flux d'une tâche de la boucle",
 }
 
 

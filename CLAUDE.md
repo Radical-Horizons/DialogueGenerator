@@ -98,6 +98,7 @@ Grille complète : **`/test-tiers`**. Obligations agents et protocole Vitest : `
 - **E2E** : `npm run test:e2e:smoke` (fumée) · `npm run test:e2e:verify` (complet) · `npm run test:e2e:pwa` (PWA, non inclus dans verify) · `npm run test:e2e:scene` (vrai serveur au modèle factice, ports 4343/3300 ; toutes les specs, une nouvelle y entre seule, joué par la CI en quatre parts ; restent locales `e2e-llm-preflight`, à clé réelle, et `perf-document-load`, une mesure)
 - **Lint frontend** : `npm --prefix frontend run lint` — baseline **zéro erreur**
 - **Lint Python** : `npm run lint:python` (`ruff.toml` : F et E9 seulement) — baseline **zéro erreur**, bloquant en CI, premier geste de `test:premerge`
+- **Types Python** : `npm run typecheck:python` (mypy, `mypy.ini`, une quinzaine de secondes) — baseline **zéro erreur**, bloquant en CI et dans `test:premerge`
 - **Typecheck frontend** : `npm --prefix frontend run typecheck` (`tsc --noEmit`) — baseline **zéro erreur**, tests inclus. Ni `vite build` (transpile seul) ni Vitest ne vérifient les types : c'est le seul garde-fou. Même job CI que l'ESLint.
 
 **Quelle gate selon la cible** — détail : `.claude/rules/branching.md`.

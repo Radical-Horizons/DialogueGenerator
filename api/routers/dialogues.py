@@ -809,8 +809,9 @@ async def start_batch_validate_job(
             payload = _merge_validation_report(
                 merged, run.cancelled, run.started_at, run.finished_at
             ).model_dump()
-            final_status = "cancelled" if run.cancelled else "completed"
-            job_manager.complete(job_id, status=final_status, report=payload)
+            job_manager.complete(
+                job_id, status="cancelled" if run.cancelled else "completed", report=payload
+            )
         except Exception as exc:  # noqa: BLE001
             logger.exception(
                 "Job batch-validate %s échoué (request_id: %s)", job_id, request_id

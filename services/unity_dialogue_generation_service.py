@@ -17,7 +17,6 @@ from services.generation_stream import (
     GenerationStreamSink,
     current_generation_sink,
     describe_generation_error,
-    is_simulated_client,
 )
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.dialogue_path_context import DialoguePathStep, format_path_history_lines
@@ -182,7 +181,7 @@ class UnityDialogueGenerationService:
         sink.begin_call(
             prompt,
             system_prompt_override or llm_client.system_prompt_template,
-            simulated=is_simulated_client(llm_client),
+            simulated=llm_client.simulated,
         )
         result: Any = None
         try:

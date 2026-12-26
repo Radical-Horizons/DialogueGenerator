@@ -12,7 +12,7 @@ description: "Gate obligatoire — suite CI complète avant un déploiement et a
 `tests/test_ci_workflows.py` refuse qu'un contrôle de `ci.yml` y manque. Dans l'ordre, chaque étape se
 relançant seule :
 
-1. **Style et types** : `npm run lint:python`, `npm --prefix frontend run lint`, `npm --prefix frontend run typecheck`
+1. **Style et types** : `npm run lint:python`, `npm run typecheck:python`, `npm --prefix frontend run lint`, `npm --prefix frontend run typecheck`
 2. **Backend** : `npm run test:backend:full`
 3. **Frontend** : `npm run test:frontend:vitest:full`
 4. **Auth E2E** : `npm run test:e2e:auth` (`e2e/auth.spec.ts` sur un serveur qui exige un vrai jeton : cold `/login`, login admin, invité en lecture seule, scène écrite sous un compte)

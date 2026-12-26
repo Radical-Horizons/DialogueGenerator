@@ -7,7 +7,7 @@ La CI est déclenchée sur **pull request** vers `main`, sur **push** vers `main
 - **Fichier** : `.github/workflows/ci.yml`
 - **Jobs** (dépendances verrouillées ; versions de Python et de Node dans le workflow) :
   - **Frontend lint** : ESLint à zéro erreur, `tsc`, vulnérabilités des paquets livrés
-  - **Backend** : `ruff check` (bloquant), vulnérabilités (informatif), pytest
+  - **Backend** : `ruff check` et `mypy` (bloquants), vulnérabilités (informatif), pytest
   - **Frontend** : Vitest, en deux parts
   - **PWA** : build, poids du premier écran, `npm run test:e2e:pwa`
   - **Auth E2E** : `npm run test:e2e:auth`

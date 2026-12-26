@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import numbers
 from dataclasses import dataclass
 from typing import Annotated, Any, AsyncGenerator, Dict, Mapping, Optional
 from urllib.parse import quote_plus
@@ -74,6 +73,7 @@ from api.utils.sse_stream import (
 )
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
+from core.llm.llm_client import ILLMClient
 from core.llm.usage_recording import INTERRUPTED_MESSAGE
 from models.llm_usage import OPENING_ENDPOINT
 from services.configuration_service import ConfigurationService
@@ -94,7 +94,6 @@ from services.graph_choice_slots import (
 )
 from services.graph_node_orchestrator import GraphNodeOrchestrator, targets_tested_choice
 from services.graph_prompt_context import GraphPromptContextFactory
-from services.llm_cost_estimation import as_float
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
@@ -190,13 +189,6 @@ def _ensure_job_access(
         )
 
 
-def _as_int(value: Any) -> int:
-    """Entier d'usage, 0 pour un mock ou une absence."""
-    if isinstance(value, numbers.Real) and not isinstance(value, bool):
-        return int(value)
-    return 0
-
-
 def _call_id_of(response: Any, provenance: Mapping[str, str]) -> Optional[str]:
     """``call_id`` de l'appel dont sort le nœud rendu (``None`` sans suivi d'usage).
 
@@ -261,9 +253,9 @@ async def run_graph_generation_job(
     job = manager.get_job(job_id)
     if job is not None:
         job["stream_sink"] = sink
-    clients: list[Any] = []
+    clients: list[ILLMClient] = []
 
-    def ask_for_trace(llm_client: Any) -> None:
+    def ask_for_trace(llm_client: ILLMClient) -> None:
         """Garde le client (coût réel à la fin) et lui demande le résumé de raisonnement."""
         clients.append(llm_client)
         llm_client.reasoning_summary = "auto"
@@ -284,16 +276,16 @@ async def run_graph_generation_job(
                 configure_client=ask_for_trace,
                 provenance_out=provenance,
             )
-        llm_client = clients[0] if clients else None
-        cost_usd = 0.0 if sink.simulated else as_float(llm_client.last_call_cost)
-        completion_tokens = _as_int(llm_client.last_usage_completion_tokens)
+        llm_client = clients[0]
+        cost_usd = 0.0 if sink.simulated else llm_client.last_call_cost
+        completion_tokens = llm_client.last_usage_completion_tokens
         manager.append_event(
             job_id,
             {
                 "type": "complete",
                 "result": response.model_dump(mode="json"),
                 "cost_usd": cost_usd,
-                "prompt_tokens": _as_int(llm_client.last_usage_prompt_tokens),
+                "prompt_tokens": llm_client.last_usage_prompt_tokens,
                 "completion_tokens": completion_tokens,
                 "trace": sink.trace,
                 "cost_engaged_usd": cost_usd,

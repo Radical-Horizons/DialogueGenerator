@@ -11,7 +11,7 @@ from copy import deepcopy
 import json
 import logging
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, NoReturn
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import JSONResponse
@@ -92,7 +92,7 @@ def _with_scene(document: dict, scene: dict | None) -> dict:
     return document if scene is None else {**document, SCENE_KEY: scene}
 
 
-def _raise_access_denied(document_id: str) -> None:
+def _raise_access_denied(document_id: str) -> NoReturn:
     """Traduit un refus métier en réponse HTTP 403 stable."""
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
