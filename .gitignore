@@ -167,7 +167,6 @@ tmp/vitest-*.json
 *.tmp
 *.bak
 *.swp
-test_prompt_output.txt
 
 # User interface settings file
 ui_settings.json
