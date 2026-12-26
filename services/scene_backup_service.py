@@ -1,4 +1,4 @@
-"""Sauvegarde de toutes les scènes (story 10.3, R4) : créer, lister, faire tourner, récupérer.
+"""Sauvegarde des scènes et des données d'auteur (story 10.3, R4) : créer, lister, faire tourner, récupérer.
 
 Le dossier des archives fait foi : l'échéance, la liste et la rotation s'y lisent, aucun registre
 ne peut en diverger. ``state.json`` ne garde que ce qu'une archive ne dit pas (derniers échecs,
@@ -16,11 +16,14 @@ import logging
 import os
 from pathlib import Path
 import re
+import sqlite3
+import tempfile
 import threading
-from typing import Any, Callable, Iterator, Literal, Mapping
+from typing import IO, Any, Callable, Iterator, Literal, Mapping
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+from services.author_data_backup import AuthorData
 from services.document_id_validation import validate_document_id
 from services.document_persistence_service import (
     DocumentPersistenceService,
@@ -34,7 +37,9 @@ from services.scene_backup_archive import (
     SceneManifest,
     read_archive,
     read_archived_scene,
+    read_outside_tree,
     write_archive,
+    write_tree,
 )
 from services.scene_backup_remote import (
     SEND_FAILED,
@@ -54,6 +59,7 @@ RETRY_DELAY = timedelta(hours=1)
 DISK_FULL = "disque du serveur plein"
 WRITE_FAILED = "écriture impossible dans le dossier des sauvegardes"
 READ_FAILED = "une scène ne peut pas être lue sur le disque"
+AUTHOR_DATA_UNREADABLE = "la base des comptes ou un fichier d'auteur ne peut pas être lu"
 NO_SCENE_LEFT = "aucune scène trouvée sur le serveur, alors que la dernière sauvegarde en contient"
 UNEXPECTED = "erreur inattendue du serveur"
 
@@ -145,12 +151,13 @@ def backup_version_name(created_at: datetime) -> str:
 
 
 class SceneBackupService:
-    """Archives des scènes : une par nuit, plus celles qu'on demande."""
+    """Archives des scènes et des données d'auteur : une par nuit, plus celles qu'on demande."""
 
     def __init__(
         self,
         persistence: DocumentPersistenceService,
         documents_dir: Callable[[], Path | None],
+        author_data: AuthorData,
         directory: Path,
         remote: SceneBackupRemote | None = None,
         *,
@@ -161,12 +168,14 @@ class SceneBackupService:
         Args:
             persistence: Autorité d'écriture des scènes, qui les lit et les récupère sous verrou.
             documents_dir: Dossier des dialogues.
+            author_data: Comptes, conversations, templates, profils, images et réglages locaux.
             directory: Dossier des archives, hors de celui de l'application en production.
             remote: Dépôt privé ; ``None`` si aucun n'est réglé.
             clock: Heure courante, avec fuseau.
         """
         self._persistence = persistence
         self._documents_dir = documents_dir
+        self._author_data = author_data
         self._directory = directory
         self._remote = remote
         self._clock = clock
@@ -182,7 +191,7 @@ class SceneBackupService:
     # --- Créer ---------------------------------------------------------------------------------
 
     def create(self) -> SceneArchive:
-        """Archive toutes les scènes ; une demande faite pendant une autre en a le résultat.
+        """Archive tout ; une demande faite pendant une autre en a le résultat.
 
         Raises:
             SceneBackupError: Rien n'a été écrit ; ``reason`` dit pourquoi.
@@ -218,7 +227,9 @@ class SceneBackupService:
             created_at = now
             while (path := self._directory / f"scenes-{created_at:{_NAME_FORMAT}}.zip").exists():
                 created_at += timedelta(seconds=1)
-            manifest = write_archive(path, created_at, self._read_scenes(base_dir))
+            manifest = write_archive(
+                path, created_at, self._read_scenes(base_dir), self._read_author_data()
+            )
             size = self._remember(path, manifest)
         except SceneBackupError as exc:
             self._note(last_failure={"at": now.isoformat(), "reason": exc.reason})
@@ -268,6 +279,13 @@ class SceneBackupService:
             # Dossier des scènes perdu : une archive vide passerait pour bonne, puis chasserait les autres.
             logger.error("Aucune scène à sauvegarder dans %s", base_dir)
             raise SceneBackupError(NO_SCENE_LEFT)
+
+    def _read_author_data(self) -> Iterator[tuple[str, bytes]]:
+        try:
+            yield from self._author_data.read()
+        except (OSError, sqlite3.Error) as exc:
+            logger.error("Donnée d'auteur illisible", exc_info=True)
+            raise SceneBackupError(AUTHOR_DATA_UNREADABLE) from exc
 
     # --- Lister --------------------------------------------------------------------------------
 
@@ -357,6 +375,35 @@ class SceneBackupService:
             raise SceneArchiveNotFoundError(document_id)
         name = backup_version_name(manifest.created_at)
         return SceneRecovery(self._persistence.recover_scene(base_dir, scene, name, user), name)
+
+    # --- Sortir du serveur ---------------------------------------------------------------------
+
+    def outside_copy(self, archive_id: str, *, author_data: bool) -> IO[bytes]:
+        """Zip téléchargeable d'une archive : jamais de compte ni de mot de passe.
+
+        Args:
+            archive_id: Archive voulue.
+            author_data: Faux : les scènes seules.
+
+        Returns:
+            Fichier sans nom, au début ; sa fermeture l'efface.
+
+        Raises:
+            SceneArchiveNotFoundError: Archive inconnue.
+            SceneArchiveUnreadableError: Archive abîmée : impossible d'en retirer les comptes.
+        """
+        archive = self.find(archive_id)
+        try:
+            tree = read_outside_tree(archive.path, author_data=author_data)
+        except FileNotFoundError as exc:
+            raise SceneArchiveNotFoundError(archive_id) from exc
+        except SceneArchiveUnreadableError:
+            self._remember(archive.path, None)
+            raise
+        copy = tempfile.TemporaryFile(dir=self._directory)
+        write_tree(copy, tree)
+        copy.seek(0)
+        return copy
 
     # --- Envoyer -------------------------------------------------------------------------------
 

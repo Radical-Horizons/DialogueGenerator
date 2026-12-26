@@ -1,12 +1,29 @@
-# Sauvegardes des scènes
+# Sauvegardes
 
-Story 10.3. L'application archive toutes les scènes chaque nuit, et en envoie le contenu à un dépôt Git privé dès qu'il est réglé. Écran : Réglages › Sauvegardes (tout compte, sauf invité).
+Story 10.3. L'application archive chaque nuit les scènes et les données d'auteur, et en envoie une copie sans compte à un dépôt Git privé dès qu'il est réglé. Écran : Réglages › Sauvegardes (tout compte, sauf invité).
 
 ## Ce qui est sauvegardé
 
-Un fichier `scenes-AAAAMMJJTHHMMSSZ.zip` par archive (heure UTC) : pour chaque scène, son dialogue, sa fiche, ses positions, son journal d'édition et ses versions, plus un `manifest.json` (titre, identifiant du propriétaire, dates, empreinte de chaque fichier).
+Un fichier `scenes-AAAAMMJJTHHMMSSZ.zip` par archive (heure UTC), avec un `manifest.json` (scènes, dates, empreinte de chaque fichier) :
 
-**Pas dedans** : les comptes, les mots de passe, les clés, le GDD (Notion en est la source), les images, les coûts. Les versions d'une scène contiennent déjà le nom affiché de leur auteur : il part avec elles.
+- **Scènes** : dialogue, fiche, positions, journal d'édition, versions.
+- **Base de l'application** (`data/app.db`) : comptes, préférences, partages, collections, conversations avec l'IA. Copiée proprement pendant que l'application tourne.
+- **Fichiers d'auteur** : templates et leurs versions, profils, images des fiches, essais A/B, règles de contexte, budget.
+- **Réglages locaux** : modèles, prix et synchro Notion changés sur ce serveur (`*.local.json`).
+
+**Pas dedans** : `.env` et la clé Notion (`notion_token.secret`), le GDD (Notion en est la source), le suivi des coûts (`data/llm_usage/`), les journaux. Une archive d'avant le 26 décembre 2026 n'a que les scènes : l'écran la marque « SCÈNES SEULES ».
+
+### Ce qui sort du serveur
+
+L'archive complète reste sur le serveur, dans un dossier que seul le compte du service peut lire. Ce qui en sort est réduit :
+
+| Copie | Contenu |
+|---|---|
+| Dépôt privé | Tout, mais chaque compte n'y garde que son identifiant technique et son rôle : ni nom, ni adresse, ni mot de passe ; le journal d'audit est vidé |
+| Téléchargement par l'administrateur | Le même contenu |
+| Téléchargement par un autre compte | Les scènes seules |
+
+Les versions d'une scène contiennent déjà le nom affiché de leur auteur : il part avec elles.
 
 ## Quand, et combien de temps
 
@@ -22,6 +39,8 @@ Un fichier `scenes-AAAAMMJJTHHMMSSZ.zip` par archive (heure UTC) : pour chaque s
 | `SCENE_BACKUP_DIR` | Dossier des archives | `~/DialogueGenerator-sauvegardes` en production (celui du compte qui lance le service), `data/scene_backups/` ailleurs |
 | `SCENE_BACKUP_GIT_URL` | Dépôt privé qui reçoit chaque archive | vide : aucun envoi |
 | `SCENE_BACKUP_GIT_SSH_KEY` | Chemin de la clé SSH privée de ce dépôt | vide |
+
+Place à prévoir : une vingtaine de fois le poids des scènes et des images (les images ne se compressent pas).
 
 ⚠️ Ne jamais mettre `SCENE_BACKUP_DIR` dans le dossier de l'application : le déploiement y fait `git reset --hard`. Le compte du service doit pouvoir y écrire.
 
@@ -58,7 +77,7 @@ L'envoi fait un commit par archive et n'est jamais forcé. Un échec ne touche p
 | Envoi refusé par le dépôt | Règle de protection sur la branche du dépôt : la retirer |
 | Git absent du serveur | `sudo apt install git openssh-client` |
 
-⚠️ L'historique Git garde pour toujours les scènes supprimées. Le dépôt doit rester privé.
+⚠️ L'historique Git garde pour toujours les scènes et les conversations supprimées. Le dépôt doit rester privé.
 
 ## Récupérer une scène
 
@@ -67,12 +86,26 @@ Réglages › Sauvegardes, « Récupérer une scène » sur l'archive voulue. Ri
 - scène **absente** du serveur : elle revient à l'Accueil de son propriétaire, avec sa fiche, ses positions, son journal, ses versions et ses dates. Si le serveur ne connaît pas ce propriétaire (compte disparu, ou scène qui n'en avait pas), elle va au compte qui la récupère ;
 - scène **présente** : son contenu ne change pas ; l'état d'alors s'ajoute à ses versions sous « Sauvegarde du … ».
 
-Une archive « ILLISIBLE » (fichier abîmé) se télécharge encore, mais rien ne s'en récupère ; les autres restent utilisables.
+Une archive « ILLISIBLE » (fichier abîmé) reste sur le serveur : rien ne s'en récupère, et elle ne se télécharge pas, faute de pouvoir en retirer les mots de passe. Les autres restent utilisables.
+
+## Remettre les données d'auteur
+
+Comptes, conversations, templates, profils, images et réglages reviennent **tous ensemble**, à l'état de l'archive. Sur le serveur, avec le compte du service, dans le dossier de l'application :
+
+```bash
+sudo systemctl stop dialogue-generator
+.venv/bin/python scripts/restore_author_data.py donnees ~/DialogueGenerator-sauvegardes/scenes-<date>.zip
+sudo systemctl start dialogue-generator
+```
+
+- L'archive entière est vérifiée avant toute écriture. Service encore en marche, archive abîmée ou « scènes seules » : rien n'est modifié.
+- Ce qui était en place part dans `data/avant-restauration-<date>/` ; à supprimer une fois le résultat vérifié (il contient des mots de passe chiffrés).
+- Les scènes ne bougent pas : elles se récupèrent depuis l'écran.
 
 ## Après la perte du serveur
 
-1. Réinstaller l'application et recréer les comptes.
-2. Remettre une archive dans `SCENE_BACKUP_DIR` : une archive téléchargée, ou une tirée du dépôt privé (la branche est `main` si le dépôt était vide au départ) :
+1. Réinstaller l'application (`docs/deployment/PRODUCTION.md`, `.env` compris), **sans la démarrer**.
+2. Trouver une archive : une copie du dossier du serveur, un téléchargement de l'administrateur, ou une tirée du dépôt privé (la branche est `main` si le dépôt était vide au départ) :
 
    ```bash
    git clone git@github.com:<compte>/<depot-prive>.git scenes && cd scenes
@@ -83,8 +116,24 @@ Une archive « ILLISIBLE » (fichier abîmé) se télécharge encore, mais rien 
    ⚠️ Un serveur réinstallé peut envoyer d'abord un état vide, à la suite des autres : prendre le dernier commit **d'avant la perte**, pas le plus récent.
 
    Utiliser `git archive`, pas le bouton « Download ZIP » de GitHub, qui ajoute un dossier autour des fichiers.
-3. Elle apparaît dans Réglages › Sauvegardes à sa date d'origine : récupérer les scènes une par une.
+3. La mettre dans `SCENE_BACKUP_DIR`, puis remettre les données d'auteur :
+
+   ```bash
+   .venv/bin/python scripts/restore_author_data.py donnees ~/DialogueGenerator-sauvegardes/archive.zip
+   ```
+
+4. Archive du dépôt ou téléchargée : la commande liste les comptes à rouvrir (identifiant, rôle, nombre de scènes et de conversations). Redonner à chacun un nom et un mot de passe, demandé deux fois ; l'administrateur s'appelle `admin`, sinon l'application en crée un autre au démarrage :
+
+   ```bash
+   .venv/bin/python scripts/restore_author_data.py compte <identifiant> admin
+   .venv/bin/python scripts/restore_author_data.py compte <identifiant> <nom>
+   ```
+
+   Un compte pas encore rouvert garde tout ce qu'il possède, mais personne ne peut s'y connecter. Une archive complète du serveur n'a rien à rouvrir.
+5. Démarrer l'application. L'archive apparaît dans Réglages › Sauvegardes à sa date d'origine : récupérer les scènes une par une. Chacune retrouve son propriétaire, ses partages et ses collections.
+
+Procédure jouée par `tests/test_restore_author_data.py`.
 
 ## Vérifier de temps en temps
 
-Télécharger une archive de production, la déposer dans `data/scene_backups/` d'une copie locale de l'application, et y récupérer une scène.
+Télécharger une archive de production, la déposer dans `data/scene_backups/` d'une copie locale de l'application, et y récupérer une scène. Pour les données d'auteur, jouer `restore_author_data.py donnees` sur cette même copie.

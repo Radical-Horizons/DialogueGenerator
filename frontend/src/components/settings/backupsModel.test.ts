@@ -22,6 +22,7 @@ const archive = (over: Partial<SceneArchive> = {}): SceneArchive => ({
   readable: true,
   scene_count: 35,
   unreadable_scene_count: 0,
+  has_author_data: true,
   kept_as: 'daily',
   ...over,
 })
@@ -119,6 +120,8 @@ describe('archives et scènes', () => {
   it('étiquettes et tailles', () => {
     expect(archiveTag(archive())).toBeNull()
     expect(archiveTag(archive({ kept_as: 'monthly' }))?.label).toBe('1RE DU MOIS')
+    expect(archiveTag(archive({ has_author_data: false }))?.label).toBe('SCÈNES SEULES')
+    expect(archiveTag(archive({ kept_as: 'monthly', has_author_data: false }))?.label).toBe('1RE DU MOIS · SCÈNES SEULES')
     expect(archiveTag(archive({ readable: false, kept_as: null }))?.label).toBe('▲ ARCHIVE ILLISIBLE')
     expect(archiveTag(archive({ unreadable_scene_count: 1 }))?.label).toBe('▲ 1 SCÈNE ABÎMÉE')
     expect([archiveSize(10), archiveSize(412 * 1024), archiveSize(1024 * 1024 * 2.5)]).toEqual(['1 Ko', '412 Ko', '2,5 Mo'])

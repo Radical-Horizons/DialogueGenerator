@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from services.graph_prompt_context import GraphPromptContextFactory
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import PromptEngine
+from services.author_data_backup import AuthorData, default_author_data_root
 from services.configuration_service import ConfigurationService
 from services.vocabulary_service import VocabularyService
 from services.narrative_guides_service import NarrativeGuidesService
@@ -440,7 +441,7 @@ class ServiceContainer:
             return self._document_persistence_service
 
     def get_scene_backup_service(self) -> SceneBackupService:
-        """Retourne les sauvegardes de scènes (story 10.3), réglées par ``SCENE_BACKUP_*``."""
+        """Retourne les sauvegardes (story 10.3), réglées par ``SCENE_BACKUP_*``."""
         with self._creation_lock:
             if self._scene_backup_service is None:
                 config = self.get_config_service()
@@ -449,6 +450,9 @@ class ServiceContainer:
                 self._scene_backup_service = SceneBackupService(
                     self.get_document_persistence_service(),
                     config.get_unity_dialogues_path,
+                    AuthorData(
+                        default_author_data_root(), self.get_database_connection().database_path
+                    ),
                     directory,
                     SceneBackupRemote(directory, url, config.get_scene_backup_git_ssh_key())
                     if url

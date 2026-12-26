@@ -133,7 +133,13 @@ export function archiveTag(archive: SceneArchive): { label: string; tone: Backup
   if (archive.unreadable_scene_count > 0) {
     return { label: `▲ ${plural(archive.unreadable_scene_count, 'SCÈNE ABÎMÉE', 'SCÈNES ABÎMÉES')}`, tone: 'pending' }
   }
-  return archive.kept_as === 'monthly' ? { label: '1RE DU MOIS', tone: 'muted' } : null
+  const label = [
+    archive.kept_as === 'monthly' ? '1RE DU MOIS' : null,
+    archive.has_author_data ? null : 'SCÈNES SEULES',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return label ? { label, tone: 'muted' } : null
 }
 
 export function archivedSceneMeta(scene: ArchivedScene): string {

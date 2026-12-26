@@ -14,7 +14,7 @@ import pytest
 
 from services import scene_backup_remote
 from services.repositories.sqlite.connection import DatabaseConnection
-from services.scene_backup_archive import read_archive_tree
+from services.scene_backup_archive import read_outside_tree
 from services.scene_backup_remote import (
     ACCESS_DENIED,
     CLONE_DIRECTORY,
@@ -93,7 +93,7 @@ def test_two_days_then_unreachable_repository(
     ]
     # Chaque état est l'arbre exact de son archive ; la scène supprimée reste dans l'historique.
     for revision, archive in zip(("main", "main~1"), service.overview().archives, strict=True):
-        tree = read_archive_tree(archive.path)
+        tree = read_outside_tree(archive.path)
         names = _git(depot, "ls-tree", "-r", "-z", "--name-only", revision).decode("utf-8")
         assert set(names.strip("\0").split("\0")) == {*tree, ".gitattributes"}
         for name, content in tree.items():

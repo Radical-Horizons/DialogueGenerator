@@ -128,7 +128,7 @@ export function BackupsSettings({ stacked }: BackupsSettingsProps) {
 
       <StatusRow
         title="Sur le serveur"
-        description="Une archive par nuit : dialogues, fiches, positions, journaux et versions."
+        description="Une archive par nuit : scènes et versions, comptes, conversations, templates, profils et images."
         status={serverStatus(backups, busy)}
         stacked={stacked}
         testId="backups-server"
@@ -141,7 +141,7 @@ export function BackupsSettings({ stacked }: BackupsSettingsProps) {
       />
       <StatusRow
         title="Hors du serveur"
-        description="Copie de chaque archive dans un dépôt Git privé."
+        description="Copie de chaque archive dans un dépôt Git privé, sans les comptes ni les mots de passe."
         status={remoteStatus(backups.remote)}
         stacked={stacked}
         testId="backups-remote"
@@ -162,7 +162,8 @@ export function BackupsSettings({ stacked }: BackupsSettingsProps) {
             {archives.length > 0 ? `ARCHIVES · ${archives.length}` : 'ARCHIVES'}
           </h2>
           <span style={secondaryText}>
-            Gardées : les 14 derniers jours, et la première de chacun des 6 derniers mois.
+            Gardées : les 14 derniers jours, et la première de chacun des 6 derniers mois. Un téléchargement ne contient
+            jamais de mot de passe.
           </span>
         </div>
         {archives.length === 0 ? (
@@ -311,25 +312,27 @@ function ArchiveRow({ archive, open, onToggle, stacked }: ArchiveRowProps) {
             flexBasis: stacked ? '100%' : undefined,
           }}
         >
-          <button
-            type="button"
-            aria-label={`Télécharger l’archive du ${date.toLowerCase()}`}
-            disabled={download.isPending}
-            onClick={() => download.mutate()}
-            style={button}
-          >
-            {download.isPending ? 'Téléchargement…' : 'Télécharger'}
-          </button>
           {archive.readable && (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={open ? panelId : undefined}
-              onClick={onToggle}
-              style={{ ...button, background: open ? redesignSurface.nodeHeader : 'transparent' }}
-            >
-              Récupérer une scène <span aria-hidden="true">{open ? '▴' : '▾'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                aria-label={`Télécharger l’archive du ${date.toLowerCase()}`}
+                disabled={download.isPending}
+                onClick={() => download.mutate()}
+                style={button}
+              >
+                {download.isPending ? 'Téléchargement…' : 'Télécharger'}
+              </button>
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={open ? panelId : undefined}
+                onClick={onToggle}
+                style={{ ...button, background: open ? redesignSurface.nodeHeader : 'transparent' }}
+              >
+                Récupérer une scène <span aria-hidden="true">{open ? '▴' : '▾'}</span>
+              </button>
+            </>
           )}
         </span>
       </div>

@@ -1,5 +1,5 @@
 /**
- * Client des sauvegardes de scènes (story 10.3, R4) : `/api/v1/scene-backups`. Invité : 403.
+ * Client des sauvegardes (story 10.3, R4) : `/api/v1/scene-backups`. Invité : 403.
  * Récupérer ne remplace jamais une scène présente ; la réponse dit ce que le serveur a fait.
  */
 import apiClient from './client'
@@ -13,10 +13,12 @@ export interface SceneArchive {
   id: string
   created_at: string
   size_bytes: number
-  /** Faux : archive abîmée, seulement téléchargeable. */
+  /** Faux : archive abîmée, qui reste sur le serveur. */
   readable: boolean
   scene_count: number | null
   unreadable_scene_count: number
+  /** Faux : les scènes seules, sans comptes, templates ni images (archives d'avant le 26/12/2026). */
+  has_author_data: boolean
   kept_as: 'daily' | 'monthly' | null
 }
 

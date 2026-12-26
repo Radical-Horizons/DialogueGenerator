@@ -149,6 +149,10 @@ def isolated_local_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
             / f"{base.stem}.local.json"
         ),
     )
+    # Sauvegardes : ni templates, ni profils, ni images, ni réglages du poste dans une archive.
+    monkeypatch.setattr(
+        "services.author_data_backup._AUTHOR_DATA_ROOT", tmp_path / ".pytest-author-data"
+    )
     # Archives de scènes (story 10.3) : jamais celles du poste, jamais d'envoi réglé sur le poste.
     monkeypatch.setenv("SCENE_BACKUP_DIR", str(tmp_path / ".pytest-scene-backups"))
     monkeypatch.delenv("SCENE_BACKUP_GIT_URL", raising=False)

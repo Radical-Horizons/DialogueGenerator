@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from services.author_data_backup import AuthorData
 from services.document_persistence_service import (
     DocumentPersistenceService,
     scene_companion_paths,
@@ -54,6 +55,7 @@ class SceneLibrary:
         self.backups = root / "sauvegardes"
         self.clock = Clock()
         self.database = database
+        self.author_data = AuthorData(root / "application", database.database_path)
         for user in (MARC, LEA):
             database.execute(
                 """
@@ -72,7 +74,12 @@ class SceneLibrary:
     def backup_service(self, remote: SceneBackupRemote | None = None) -> SceneBackupService:
         """Service sans mémoire : ce que voit un serveur redémarré."""
         return SceneBackupService(
-            self.persistence, lambda: self.base_dir, self.backups, remote, clock=self.clock
+            self.persistence,
+            lambda: self.base_dir,
+            self.author_data,
+            self.backups,
+            remote,
+            clock=self.clock,
         )
 
     def write(self, scene_id: str, content: dict[str, Any], user: dict[str, object] = MARC) -> None:
