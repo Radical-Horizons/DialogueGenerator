@@ -18,6 +18,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { toastManager } from '../store/toastStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import { mockViewportWidth } from '../test/mockViewportWidth'
 
 vi.mock('../components/context/ContextRulesEditor', () => ({
@@ -109,6 +110,20 @@ describe('GraphEditor', () => {
     expect(within(empty).getByRole('link', { name: "l'Accueil" })).toHaveAttribute('href', '/scene')
     expect(empty.textContent ?? '').not.toMatch(/\p{Extended_Pictographic}/u)
     expect(empty.querySelector('svg, img')).toBeNull()
+  })
+
+  it('contexte abandonné par une génération : un avertissement par signalement, même texte compris', () => {
+    const show = vi.spyOn(toastManager, 'show')
+    mountGraphEditor()
+    const warn = () => act(() => useTemplateSessionStore.getState().setContextDroppingWarning('Lore dans le mauvais champ'))
+    const warned = () => show.mock.calls.filter(([message, type]) => message === 'Lore dans le mauvais champ' && type === 'warning')
+
+    warn()
+    expect(warned()).toHaveLength(1)
+    expect(useTemplateSessionStore.getState().contextDroppingWarning).toBeNull()
+
+    warn()
+    expect(warned()).toHaveLength(2)
   })
 
   it('suppression et relecture de la liste sont renvoyées à l’enveloppe', () => {

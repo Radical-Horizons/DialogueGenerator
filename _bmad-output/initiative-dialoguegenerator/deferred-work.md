@@ -81,6 +81,7 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-templates-et-reutilisabilite/tickets/story-configurer-templates-anti-context-dropping-plan.md`
   summary: Toast GraphEditor du warning post-detect non couvert par un test de montage GraphEditor.
   evidence: Revue 6.5 — le store et generationSlice sont testés ; monter GraphEditor pour l’effet toast est hors budget T1.
+  status: done (dette 2026-12-26) — test de montage « contexte abandonné par une génération » dans `GraphEditor.test.tsx` : un toast par signalement, même texte compris ; il échoue sans l'effet.
 
 - source_spec: `_bmad-output/backlog/story-fix-event-loop-blocking-context-endpoints-plan.md`
   summary: `GddNotionSyncService._sync_progress` (dict d'état muté par `_sync_progress_update`) est maintenant écrit depuis des threads workers (`_apply_staging_despite_errors`, l'écriture par source, `_promote_and_finalize`, tous déportés en v3) pendant que `read_sync_progress()` continue de le lire depuis la boucle event via le polling de statut — aucune synchronisation ajoutée alors que la docstring de la méthode suppose un seul thread.
