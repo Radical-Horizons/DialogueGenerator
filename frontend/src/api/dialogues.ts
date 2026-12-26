@@ -3,7 +3,6 @@
  */
 import apiClient from './client'
 import { API_TIMEOUTS } from '../constants'
-import { buildCostEstimateHeaders, type CostEstimateHeadersInput } from './costEstimateHeaders'
 import type {
   GenerateUnityDialogueRequest,
   BatchExportRequest,
@@ -20,17 +19,15 @@ import type { ValidateSchemaResponse, ExportPreviewResponse } from '../types/gra
 /**
  * Crée un job de génération Unity Dialogue avec streaming SSE (Story 0.2).
  * 
- * Retourne un job_id et une stream_url pour EventSource.
+ * Retourne un job_id et une stream_url pour EventSource. Le serveur estime lui-même le prompt
+ * réel et refuse en 429 (`QUOTA_EXCEEDED`) avant de créer le job.
  */
 export async function createGenerationJob(
-  request: GenerateUnityDialogueRequest,
-  costEstimate?: CostEstimateHeadersInput
+  request: GenerateUnityDialogueRequest
 ): Promise<{ job_id: string; stream_url: string; status: string }> {
-  const hdr = buildCostEstimateHeaders(costEstimate)
   const response = await apiClient.post<{ job_id: string; stream_url: string; status: string }>(
     '/api/v1/dialogues/generate/jobs',
-    request,
-    hdr ? { headers: hdr } : {}
+    request
   )
   return response.data
 }

@@ -1,5 +1,4 @@
 """Service pour générer des dialogues au format Unity JSON."""
-import asyncio
 import inspect
 import logging
 import uuid
@@ -10,6 +9,7 @@ from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueGenerationResponse,
     UnityDialogueChoiceContent
 )
+from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.llm_client import ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from services.generation_intention import generation_response_model, record_node_intention
@@ -24,6 +24,7 @@ from services.dialogue_path_context import DialoguePathStep, format_path_history
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.document_choice_id_service import stable_choice_id
 from services.generated_markup_cleanup import tidy_choice_action_markup
+from services.sibling_tasks import sibling_tasks
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_node_validation_service import validate_enriched_node
 
@@ -82,14 +83,9 @@ def resolve_generated_display_name(
     return start_id
 
 
-def unusable_answer_message(answer: str) -> str:
-    """Phrase pour l'auteur quand le modèle a répondu sans rendre de nœud.
-
-    Args:
-        answer: Texte rendu par le client (``Erreur: …`` ou texte libre), pour le journal seulement.
-    """
-    # Raison d'une réponse ``incomplete`` (``OpenAIResponseParser.truncation_message``).
-    return TRUNCATED_ANSWER_MESSAGE if "max_output_tokens" in answer else UNUSABLE_ANSWER_MESSAGE
+def unusable_answer_message(answer: UnusableAnswer) -> str:
+    """Phrase pour l'auteur quand le modèle a répondu sans rendre de nœud."""
+    return TRUNCATED_ANSWER_MESSAGE if answer.reason is UnusableReason.OUTPUT_LIMIT else UNUSABLE_ANSWER_MESSAGE
 
 
 def unwritten_outcomes_message(failed_outcomes: List[Dict[str, str]]) -> str:
@@ -138,7 +134,6 @@ class UnityDialogueGenerationService:
             Réponse contenant les nœuds générés par l'IA (sans IDs techniques).
         """
         logger.info("Génération d'un nœud de dialogue Unity via Structured Output")
-        model_name = getattr(llm_client, 'model_name', 'unknown')
         sink = current_generation_sink()
         streaming = native_streaming_method(llm_client) if sink is not None else None
         # Schéma d'aujourd'hui, sauf si la requête a ouvert les notes d'intention (20.23).
@@ -162,7 +157,7 @@ class UnityDialogueGenerationService:
         result = self.normalize_generation_response(
             result,
             max_choices=max_choices,
-            model_name=str(model_name),
+            model_name=llm_client.model_name,
             response_model=response_model,
         )
         logger.info("Nœud généré avec succès")
@@ -183,10 +178,9 @@ class UnityDialogueGenerationService:
             LLMProviderError: Le fournisseur n'a pas répondu, ou échoue en cours de flux.
             ValueError: Le flux finit sans résultat.
         """
-        system_prompt = system_prompt_override or getattr(llm_client, "system_prompt_template", None)
         sink.begin_call(
             prompt,
-            system_prompt if isinstance(system_prompt, str) else None,
+            system_prompt_override or llm_client.system_prompt_template,
             simulated=is_simulated_client(llm_client),
         )
         result: Any = None
@@ -210,7 +204,7 @@ class UnityDialogueGenerationService:
             raise
         finally:
             sink.flush()
-        sink.end_call(result is not None and not isinstance(result, str))
+        sink.end_call(result is not None)
         if result is None:
             raise ValueError("Aucune variante générée par le LLM")
         return result
@@ -239,8 +233,8 @@ class UnityDialogueGenerationService:
         Raises:
             ValueError: Si la réponse n'est pas un structured output valide (phrase pour l'auteur).
         """
-        if isinstance(result, str):
-            logger.error("Réponse inutilisable du modèle %s : %s", model_name, result[:500])
+        if isinstance(result, UnusableAnswer):
+            logger.error("Réponse inutilisable du modèle %s, %s", model_name, result)
             raise ValueError(unusable_answer_message(result))
 
         if isinstance(result, dict):
@@ -254,7 +248,7 @@ class UnityDialogueGenerationService:
                 raise ValueError(UNUSABLE_ANSWER_MESSAGE) from exc
 
         if not isinstance(result, UnityDialogueGenerationResponse):
-            logger.error("Type de réponse inattendu du modèle %s : %s", model_name, type(result))
+            logger.error("Réponse inattendue du modèle %s (%s) : %.500s", model_name, type(result).__name__, result)
             raise ValueError(UNUSABLE_ANSWER_MESSAGE)
 
         node = result.node
@@ -317,6 +311,7 @@ class UnityDialogueGenerationService:
         render_prompt: Optional[Callable[[str, Optional[int]], str]] = None,
         outcomes: Optional[Collection[str]] = None,
         max_choices: Optional[int] = None,
+        allow_partial: bool = True,
     ) -> Dict[str, Any]:
         """Génère les nœuds d'issues d'un choix avec attribut test (4 par défaut).
 
@@ -337,6 +332,7 @@ class UnityDialogueGenerationService:
             outcomes: Issues à écrire (``critical-failure``, ``failure``, ``success``,
                 ``critical-success``) ; ``None`` = les quatre.
             max_choices: Plafond des réponses de chaque issue (Réglages) ; ``None`` = libre.
+            allow_partial: Si False, la première issue en échec arrête les autres.
 
         Returns:
             Dictionnaire contenant:
@@ -346,7 +342,8 @@ class UnityDialogueGenerationService:
             - "failed_outcomes": Issues en échec (``outcome``, ``label``, ``error`` lisible)
 
         Raises:
-            Exception: Aucune issue n'a pu être écrite (erreur de la première).
+            Exception: Aucune issue n'a pu être écrite (erreur de la première), ou une issue a
+                échoué sans ``allow_partial``.
         """
         if not choice_content.test:
             raise ValueError("Le choix doit avoir un attribut test pour générer 4 nœuds")
@@ -421,7 +418,7 @@ Instructions pour la suite:
             prompt = (
                 render_prompt(enriched_prompt, max_choices) if render_prompt else enriched_prompt
             )
-            # Capture posée dans la tâche de gather : chaque issue retrouve son propre appel.
+            # Capture posée dans la tâche de l'issue : chacune retrouve son propre appel.
             with capture_llm_calls() as llm_calls:
                 response = await self.generate_dialogue_node(
                     llm_client=llm_client,
@@ -446,16 +443,23 @@ Instructions pour la suite:
             record_node_intention(produced_ids, response)
             return node_id, enriched
 
-        # Une issue en échec ne perd pas les autres : elles sont déjà payées.
-        results = await asyncio.gather(
-            *[generate_one(rc) for rc in result_contexts],
-            return_exceptions=True,
-        )
+        async def write_or_fail(result_context: Dict[str, str]) -> tuple[str, List[Dict[str, Any]]] | Exception:
+            """Issue écrite, ou son erreur : elle ne perd pas les autres, déjà payées."""
+            try:
+                return await generate_one(result_context)
+            except Exception as exc:
+                if not allow_partial:
+                    raise
+                return exc
+
+        async with sibling_tasks() as group:
+            tasks = [group.create_task(write_or_fail(rc)) for rc in result_contexts]
         generated_nodes: List[Dict[str, Any]] = []
         node_ids: Dict[str, str] = {}
         errors: List[Exception] = []
         failed_outcomes: List[Dict[str, str]] = []
-        for result_context, result in zip(result_contexts, results):
+        for result_context, task in zip(result_contexts, tasks):
+            result = task.result()
             if isinstance(result, Exception):
                 logger.error("Issue %s en échec: %s", result_context["name"], result, exc_info=result)
                 errors.append(result)
@@ -466,9 +470,6 @@ Instructions pour la suite:
                         "error": describe_generation_error(result)[0],
                     }
                 )
-            elif isinstance(result, BaseException):
-                # Annulation : ``gather`` la rend comme un résultat.
-                raise result
             else:
                 node_id, enriched = result
                 node_ids[result_context["name"]] = node_id

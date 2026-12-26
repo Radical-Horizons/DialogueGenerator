@@ -1,7 +1,6 @@
 """Expansion BFS d'un dialogue Unity complet (START + N rounds de choix PJ)."""
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 from dataclasses import dataclass, field
@@ -23,6 +22,7 @@ from services.scene_dramatis import (
     place_scene_selections,
     resolve_scene_dramatis,
 )
+from services.sibling_tasks import sibling_tasks
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 from services.unity_node_validation_service import (
     ChoicesMode,
@@ -231,7 +231,8 @@ class DialogueTreeExpansionService:
             progress_callback: ``(level, current, total, node_count)``.
             max_concurrency: Parallélisme max par niveau BFS.
             choices_mode: Mode capped/free (aligné UI ; défaut capped si plafond).
-            allow_partial: Si False, échec immédiat ; si True, statut partial.
+            allow_partial: Si False, la première réponse en échec arrête l'arbre et ses appels en
+                cours ; si True, statut partial.
             system_prompt_override: Prompt système des Réglages (vide = celui du serveur).
             game_rules: Règles du jeu des Réglages, pour le START comme pour les suites.
             max_completion_tokens: Longueur maximale du START (les suites : client du router).
@@ -243,7 +244,7 @@ class DialogueTreeExpansionService:
             Résultat avec document Unity et métriques.
 
         Raises:
-            TreeExpansionError: Échec parent en mode fail-fast.
+            TreeExpansionError: Une réponse a échoué sans ``allow_partial``.
         """
         from constants import Defaults
 
@@ -310,8 +311,6 @@ class DialogueTreeExpansionService:
         levels_expanded = 0
         ceiling_reached = False
 
-        semaphore = asyncio.Semaphore(max(1, max_concurrency))
-
         for round_num in range(1, max_depth + 1):
             child_max_choices = 0 if round_num == max_depth else max_choices
             parents_to_expand = [
@@ -335,58 +334,54 @@ class DialogueTreeExpansionService:
                     ceiling_reached = True
                     return
                 llm_calls += parent_calls
-                async with semaphore:
-                    try:
-                        result = await self._graph_orchestrator.generate(
-                            llm_client=llm_client,
-                            parent_node_id=parent_id,
-                            parent_node_content=parent,
-                            user_instructions=user_instructions.strip(),
-                            context_selections=context_dict,
-                            max_choices=child_max_choices,
-                            generate_all_choices=True,
-                            dialogue_nodes=list(node_registry.values()),
-                            player_character_id=dramatis.player_character_id,
-                            npc_speaker_id=dramatis.npc_speaker_id,
-                            max_depth=max_depth,
-                            choices_mode=effective_choices_mode,
-                            system_prompt_override=system_prompt_override,
-                            game_rules=game_rules,
-                            max_context_tokens=effective_max_context,
-                        )
-                    except Exception as exc:
-                        failure = TreeExpansionParentFailure(
-                            parent_id=parent_id,
-                            round_num=round_num,
-                            error=describe_generation_error(exc)[0],
-                        )
-                        logger.error(
-                            "Échec expansion parent %s (round %s): %s",
-                            parent_id,
-                            round_num,
-                            exc,
-                            exc_info=True,
-                        )
-                        if not allow_partial:
-                            raise TreeExpansionError(
-                                f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
-                                failure=failure,
-                            ) from exc
-                        failed_parents.append(parent_id)
-                        failed_parent_details.append(failure)
-                        return
-
-                if result.failed_choices_count:
+                try:
+                    result = await self._graph_orchestrator.generate(
+                        llm_client=llm_client,
+                        parent_node_id=parent_id,
+                        parent_node_content=parent,
+                        user_instructions=user_instructions.strip(),
+                        context_selections=context_dict,
+                        max_choices=child_max_choices,
+                        generate_all_choices=True,
+                        dialogue_nodes=list(node_registry.values()),
+                        player_character_id=dramatis.player_character_id,
+                        npc_speaker_id=dramatis.npc_speaker_id,
+                        max_depth=max_depth,
+                        choices_mode=effective_choices_mode,
+                        system_prompt_override=system_prompt_override,
+                        game_rules=game_rules,
+                        max_context_tokens=effective_max_context,
+                        allow_partial=allow_partial,
+                    )
+                except Exception as exc:
                     failure = TreeExpansionParentFailure(
-                        parent_id=parent_id, round_num=round_num, error=" ".join(result.warnings)
+                        parent_id=parent_id,
+                        round_num=round_num,
+                        error=describe_generation_error(exc)[0],
+                    )
+                    logger.error(
+                        "Échec expansion parent %s (round %s): %s",
+                        parent_id,
+                        round_num,
+                        exc,
+                        exc_info=True,
                     )
                     if not allow_partial:
                         raise TreeExpansionError(
                             f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
                             failure=failure,
-                        )
+                        ) from exc
                     failed_parents.append(parent_id)
                     failed_parent_details.append(failure)
+                    return
+
+                if result.failed_choices_count:
+                    failed_parents.append(parent_id)
+                    failed_parent_details.append(
+                        TreeExpansionParentFailure(
+                            parent_id=parent_id, round_num=round_num, error=" ".join(result.warnings)
+                        )
+                    )
 
                 for generated in result.nodes:
                     if child_max_choices > 0:
@@ -415,12 +410,16 @@ class DialogueTreeExpansionService:
                 if progress_callback:
                     progress_callback(round_num, index + 1, total_parents, len(node_registry))
 
-            await asyncio.gather(
-                *[
-                    expand_one_parent(parent, idx)
-                    for idx, parent in enumerate(parents_to_expand)
-                ]
-            )
+            # File partagée plutôt qu'un sémaphore : la place d'un parent en échec n'est reprise par personne.
+            waiting = enumerate(parents_to_expand)
+
+            async def expand_waiting_parents() -> None:
+                for index, parent in waiting:
+                    await expand_one_parent(parent, index)
+
+            async with sibling_tasks() as level:
+                for _ in range(min(max(1, max_concurrency), total_parents)):
+                    level.create_task(expand_waiting_parents())
             frontier = next_frontier
 
         if ceiling_reached:

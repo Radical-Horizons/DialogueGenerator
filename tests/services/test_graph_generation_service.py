@@ -1,4 +1,6 @@
 """Tests unitaires pour GraphGenerationService."""
+import asyncio
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 from typing import Dict, Any
@@ -449,3 +451,38 @@ async def test_generate_nodes_for_all_choices_expands_test_choices_to_four_nodes
     choice_conns = [c for c in result["connections"] if c.get("connection_type") == "choice"]
     assert len(choice_conns) == 1
     assert choice_conns[0]["via_choice_index"] == 2
+
+
+@pytest.mark.asyncio
+async def test_cancelled_batch_stops_its_calls(
+    mock_llm_client, mock_generation_service, sample_parent_node_with_choices
+) -> None:
+    """Lot interrompu : ses appels en vol s'arrêtent avec lui au lieu de finir, facturés, sans lecteur."""
+    in_flight = asyncio.Event()
+    cancelled = []
+
+    async def never_answers(**_):
+        in_flight.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.append(True)
+            raise
+
+    mock_generation_service.generate_dialogue_node = never_answers
+    batch = asyncio.create_task(
+        GraphGenerationService(mock_generation_service).generate_nodes_for_all_choices(
+            parent_node=sample_parent_node_with_choices,
+            instructions="Continue",
+            context={},
+            llm_client=mock_llm_client,
+        )
+    )
+    await in_flight.wait()
+    await asyncio.sleep(0)
+
+    batch.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await batch
+
+    assert len(cancelled) == 3

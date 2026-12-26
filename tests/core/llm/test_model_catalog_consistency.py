@@ -62,7 +62,7 @@ def test_saved_legacy_choices_migrate_by_role(legacy: str, current: str) -> None
 
 @pytest.mark.parametrize("model", ModelNames.CURRENT_OPENAI_MODELS)
 def test_current_models_never_receive_temperature(model: str) -> None:
-    """temperature / top_p sont omis pour toute la famille courante, même avec effort « none »."""
+    """La température est omise pour toute la famille courante, même avec effort « none »."""
     params = OpenAIParameterBuilder.build_responses_params(
         model_name=model,
         messages=[{"role": "user", "content": "x"}],
@@ -72,10 +72,8 @@ def test_current_models_never_receive_temperature(model: str) -> None:
         reasoning_effort="none",
         reasoning_summary=None,
         instructions="sys",
-        top_p=0.9,
     )
     assert "temperature" not in params
-    assert "top_p" not in params
 
 
 def test_effort_none_becomes_low_where_refused() -> None:

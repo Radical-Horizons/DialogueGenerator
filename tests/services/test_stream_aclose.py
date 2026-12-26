@@ -158,7 +158,6 @@ async def test_orchestrator_closes_provider_stream_when_cancelled() -> None:
     llm_client.model_name = "gpt-5.6-terra"
     llm_client.max_tokens = 32000
     llm_client.reasoning_trace = None
-    llm_client.warning = None
     llm_client.generate_variants_streaming = probe.stream
 
     request = GenerateUnityDialogueRequest(

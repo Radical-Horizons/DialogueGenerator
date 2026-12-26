@@ -2,20 +2,32 @@
 import hashlib
 import json
 import logging
+import os
 import re
 import threading
+import time
 from collections import OrderedDict
+from pathlib import Path
 from typing import Any, Optional, Sequence, Tuple, Union
 
-# Import tiktoken avec gestion d'erreur
-try:
-    import tiktoken
-    TIKTOKEN_AVAILABLE = True
-except ImportError:
-    tiktoken = None
-    TIKTOKEN_AVAILABLE = False
+import tiktoken
 
 logger = logging.getLogger(__name__)
+
+ENCODING_NAME = "cl100k_base"
+# Le fichier porte le nom que tiktoken lui cherche (empreinte SHA-1 de son adresse). Sans lui, tiktoken
+# le télécharge au premier compte et le range dans le dossier temporaire, que ``PrivateTmp`` vide à
+# chaque redémarrage du service. Posé ici, seul module qui charge un encodage : le serveur, les scripts
+# et les tests passent tous par lui.
+BUNDLED_ENCODINGS_DIR = Path(__file__).resolve().parent / "tiktoken_encodings"
+os.environ.setdefault("TIKTOKEN_CACHE_DIR", str(BUNDLED_ENCODINGS_DIR))
+
+# Un encodage illisible se redemande, mais pas à chaque texte compté : sans fichier local, chaque
+# essai est un téléchargement.
+_ENCODING_RETRY_SECONDS = 60.0
+_next_encoding_attempt = 0.0
+
+_CHARS_PER_TOKEN = 4
 
 _TOKEN_COUNT_CACHE_MAX = 4096
 # Sous cette longueur, encoder prend quelques microsecondes, et une réponse diffusée, comptée
@@ -59,30 +71,37 @@ def _encoded_length(tokenizer: Any, text: str) -> int:
     return count
 
 
+def _load_encoding() -> Optional[tiktoken.Encoding]:
+    """Encodage partagé par le processus, ou ``None`` tant qu'il est illisible (tiktoken le garde en mémoire)."""
+    global _next_encoding_attempt
+    if time.monotonic() < _next_encoding_attempt:
+        return None
+    try:
+        return tiktoken.get_encoding(ENCODING_NAME)
+    except Exception as exc:
+        _next_encoding_attempt = time.monotonic() + _ENCODING_RETRY_SECONDS
+        logger.warning("Encodage %s illisible, tokens estimés à la longueur : %s", ENCODING_NAME, exc)
+        return None
+
+
 class ContextTruncator:
     """Gère le comptage de tokens et la troncature de contexte.
     
-    Utilise tiktoken pour un comptage précis des tokens, avec fallback
-    sur un comptage naïf basé sur les mots si tiktoken n'est pas disponible.
+    Compte avec tiktoken ; tant que l'encodage est illisible, estime à quatre caractères par token.
     """
     
-    def __init__(self, tokenizer=None):
+    def __init__(self, tokenizer: Optional[Any] = None) -> None:
         """Initialise le tronqueur avec un tokenizer optionnel.
         
         Args:
-            tokenizer: Tokenizer tiktoken (si None, sera créé automatiquement si disponible).
+            tokenizer: Tokenizer qui compte (l'encodage partagé par défaut).
         """
-        if tokenizer is not None:
-            self.tokenizer = tokenizer
-        elif TIKTOKEN_AVAILABLE and tiktoken:
-            try:
-                self.tokenizer = tiktoken.get_encoding("cl100k_base")
-            except Exception:
-                self.tokenizer = None
-                logger.warning("tiktoken n'est pas disponible. La gestion précise du nombre de tokens sera désactivée.")
-        else:
-            self.tokenizer = None
-            logger.warning("tiktoken n'est pas installé. La gestion précise du nombre de tokens sera désactivée.")
+        self._tokenizer = tokenizer
+
+    @property
+    def tokenizer(self) -> Optional[Any]:
+        """Tokenizer qui compte, redemandé à chaque lecture : un échec passé ne dégrade pas l'instance."""
+        return self._tokenizer if self._tokenizer is not None else _load_encoding()
     
     def estimate_tokens(self, text: str) -> int:
         """Estimation rapide du nombre de tokens sans appeler tiktoken.
@@ -98,7 +117,7 @@ class ContextTruncator:
         """
         if not text:
             return 0
-        return max(1, len(text) // 4)
+        return max(1, len(text) // _CHARS_PER_TOKEN)
 
     def count_tokens(self, text: Union[str, Any]) -> int:
         """Compte le nombre de tokens dans un texte.
@@ -107,17 +126,17 @@ class ContextTruncator:
             text: Texte à analyser.
             
         Returns:
-            Nombre de tokens (ou nombre de mots si tiktoken non disponible).
+            Nombre de tokens, estimé à la longueur du texte si l'encodage est illisible.
         """
         if not isinstance(text, str):
             if isinstance(text, (dict, list)):
                 text = json.dumps(text, ensure_ascii=False)
             else:
                 text = str(text)
-        if self.tokenizer:
-            return _encoded_length(self.tokenizer, text)
-        else:
-            return len(text.split())
+        tokenizer = self.tokenizer
+        if tokenizer is None:
+            return self.estimate_tokens(text)
+        return _encoded_length(tokenizer, text)
     
     def truncate_context(self, context: str, max_tokens: int) -> str:
         """Tronque un contexte pour respecter une limite de tokens.
@@ -136,20 +155,12 @@ class ContextTruncator:
         
         logger.warning(f"ContextTruncator: Limite de tokens ({max_tokens}) atteinte. Troncature du contexte ({tokens} tokens).")
         
-        # Tronquer en utilisant tiktoken si disponible
-        if self.tokenizer:
-            try:
-                encoded = self.tokenizer.encode(context)
-                truncated_encoded = encoded[:max_tokens]
-                truncated_text = self.tokenizer.decode(truncated_encoded)
-                return truncated_text + "\n... (contexte tronqué)"
-            except Exception as e:
-                logger.warning(f"Erreur lors de la troncature avec tiktoken: {e}, utilisation du fallback")
-        
-        # Fallback naïf : découpe sur les mots
-        words = context.split()
-        truncated_words = words[:max_tokens]
-        return " ".join(truncated_words) + "\n... (contexte tronqué)"
+        tokenizer = self.tokenizer
+        if tokenizer is None:
+            kept = context[: max_tokens * _CHARS_PER_TOKEN]
+        else:
+            kept = tokenizer.decode(tokenizer.encode(context)[:max_tokens])
+        return kept + "\n... (contexte tronqué)"
 
 
 _GDD_CATEGORY_MARKERS: tuple[str, ...] = (
@@ -337,9 +348,10 @@ def count_literal_tokens(text: str) -> int:
     ordinaire ; par défaut, tiktoken le refuse par une ``ValueError``.
     """
     truncator = get_shared_truncator()
-    if truncator.tokenizer is None:
-        return truncator.count_tokens(text)
-    return len(truncator.tokenizer.encode(text, disallowed_special=()))
+    tokenizer = truncator.tokenizer
+    if tokenizer is None:
+        return truncator.estimate_tokens(text)
+    return len(tokenizer.encode(text, disallowed_special=()))
 
 
 def count_tokens_in_prompt_context_element(raw_xml: str) -> int:

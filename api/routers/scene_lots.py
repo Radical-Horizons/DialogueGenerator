@@ -488,7 +488,7 @@ async def _run_scene_lot(
                     status="ok",
                     response=response.model_dump(mode="json", by_alias=True),
                     call_id=provenance.get(str(node_id)) if node_id else None,
-                    cost_usd=as_float(getattr(clients[0], "last_call_cost", 0.0)) if clients else 0.0,
+                    cost_usd=as_float(clients[0].last_call_cost) if clients else 0.0,
                 )
             except asyncio.CancelledError:
                 raise
@@ -498,7 +498,7 @@ async def _run_scene_lot(
                 result.update(
                     status="error",
                     error=message or type(exc).__name__,
-                    cost_usd=as_float(getattr(clients[0], "last_call_cost", 0.0)) if clients else 0.0,
+                    cost_usd=as_float(clients[0].last_call_cost) if clients else 0.0,
                 )
             result["finished_at"] = _now()
             job_manager.record_item(job_id, slot.key, result)

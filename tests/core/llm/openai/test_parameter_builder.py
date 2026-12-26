@@ -69,7 +69,7 @@ class TestOpenAIParameterBuilder:
     def test_build_responses_params_gpt6_requests_reasoning_summary_by_default(
         self, model_name: str
     ) -> None:
-        """GPT-6.x sans effort ni summary : ``reasoning == {"summary": "auto"}``, ni temperature ni top_p."""
+        """GPT-6.x sans effort ni summary : ``reasoning == {"summary": "auto"}``, sans temperature."""
         params = OpenAIParameterBuilder.build_responses_params(
             model_name=model_name,
             messages=[{"role": "user", "content": "Test"}],
@@ -78,12 +78,10 @@ class TestOpenAIParameterBuilder:
             temperature=0.7,
             reasoning_effort=None,
             reasoning_summary=None,
-            top_p=0.9,
         )
 
         assert params["reasoning"] == {"summary": "auto"}
         assert "temperature" not in params
-        assert "top_p" not in params
 
     def test_build_reasoning_config_medium_effort(self):
         """Test construction reasoning config avec effort=medium."""
@@ -166,10 +164,8 @@ class TestOpenAIParameterBuilder:
             temperature=0.7,
             reasoning_effort=None,
             reasoning_summary=None,
-            top_p=0.9,
         )
         assert "temperature" not in params
-        assert "top_p" not in params
         assert params["max_output_tokens"] == 1500
     
     def test_build_responses_params_with_streaming(self):
@@ -189,23 +185,6 @@ class TestOpenAIParameterBuilder:
         assert params["stream"] is True
         assert "stream_options" not in params  # Responses API n'utilise pas stream_options
     
-    def test_build_responses_params_top_p_validation(self):
-        """Test que top_p hors limites est ignoré."""
-        messages = [{"role": "user", "content": "Test"}]
-        params = OpenAIParameterBuilder.build_responses_params(
-            model_name="gpt-5.6-terra",
-            messages=messages,
-            response_model=None,
-            max_tokens=1500,
-            temperature=0.7,
-            reasoning_effort=None,
-            reasoning_summary=None,
-            top_p=1.5,  # Hors limites
-        )
-        
-        # top_p hors limites ne doit pas être inclus
-        assert "top_p" not in params
-
     def test_build_responses_params_with_structured_output(self):
         """Test construction paramètres avec structured output."""
         messages = [{"role": "user", "content": "Test"}]
@@ -262,21 +241,4 @@ class TestOpenAIParameterBuilder:
         assert params["input"] == messages
         assert params["instructions"] == instructions
         assert params["max_output_tokens"] == 1500
-        assert "temperature" not in params
-    
-    def test_build_responses_params_with_top_p(self):
-        """GPT-5.6 : top_p omis comme temperature."""
-        messages = [{"role": "user", "content": "Test"}]
-        params = OpenAIParameterBuilder.build_responses_params(
-            model_name="gpt-5.6-terra",
-            messages=messages,
-            response_model=None,
-            max_tokens=1500,
-            temperature=0.7,
-            reasoning_effort=None,
-            reasoning_summary=None,
-            top_p=0.9,
-        )
-        
-        assert "top_p" not in params
         assert "temperature" not in params

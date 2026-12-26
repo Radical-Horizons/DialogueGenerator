@@ -12,6 +12,7 @@ from fastapi import status
 from api.exceptions import APIException, ValidationException
 from api.middleware.billable_user_context import get_billable_user_id
 from core.context.context_builder import ContextBuilder
+from core.llm.llm_client import ILLMClient
 from factories.llm_factory import UnknownLLMModelError, create_llm_client_with_configured_fallback
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
@@ -216,21 +217,20 @@ def create_llm_client_for_router(
         ) from exc
 
 
-def apply_max_completion_tokens(llm_client: Any, max_completion_tokens: Optional[int]) -> None:
+def apply_max_completion_tokens(llm_client: ILLMClient, max_completion_tokens: Optional[int]) -> None:
     """Applique la longueur maximale des Réglages, comme ``UnityDialogueOrchestrator``.
 
-    Absent = défaut du client (``llm_config.json``). Un client sans ``max_tokens`` l'ignore.
+    Absent = défaut du modèle (``llm_config.json``).
 
     Args:
         llm_client: Client issu de :func:`create_llm_client_for_router`.
         max_completion_tokens: Plafond de tokens de la réponse, ``None`` pour le défaut.
     """
-    if max_completion_tokens is None or not hasattr(llm_client, "max_tokens"):
-        return
-    llm_client.max_tokens = max_completion_tokens
+    if max_completion_tokens is not None:
+        llm_client.max_tokens = max_completion_tokens
 
 
-def apply_reasoning_effort(llm_client: Any, reasoning_effort: Optional[str]) -> None:
+def apply_reasoning_effort(llm_client: ILLMClient, reasoning_effort: Optional[str]) -> None:
     """Applique le niveau de raisonnement demandé, comme ``UnityDialogueOrchestrator``.
 
     Absent = défaut du modèle. Un client sans raisonnement (Mistral, factice) l'ignore.
@@ -239,9 +239,8 @@ def apply_reasoning_effort(llm_client: Any, reasoning_effort: Optional[str]) -> 
         llm_client: Client issu de :func:`create_llm_client_for_router`.
         reasoning_effort: Niveau demandé par la session, ``None`` pour le défaut.
     """
-    if reasoning_effort is None or not hasattr(llm_client, "reasoning_effort"):
-        return
-    llm_client.reasoning_effort = reasoning_effort
+    if reasoning_effort is not None:
+        llm_client.reasoning_effort = reasoning_effort
 
 
 def nodes_of_unity_json(json_content: str) -> list[dict[str, Any]]:

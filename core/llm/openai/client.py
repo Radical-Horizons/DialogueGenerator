@@ -6,11 +6,20 @@ import json
 import logging
 import os
 import time
+from dataclasses import replace
 from functools import partial
-from typing import List, Optional, Type, Union, Dict, Any, Callable, Coroutine, AsyncGenerator, AsyncIterator
+from typing import Any, AsyncGenerator, AsyncIterator, Callable, Coroutine, Dict, List, Optional, Tuple, Type, Union
 from pydantic import BaseModel
 from openai import AsyncOpenAI
 
+from core.llm.answers import (
+    Answer,
+    CallUsage,
+    UnusableAnswer,
+    UnusableReason,
+    has_usable_answer,
+    read_structured_answer,
+)
 from core.llm.errors import LLMProviderError, failed_response_error
 from core.llm.llm_client import ILLMClient
 from core.llm.provider_call import call_deadline, call_provider, read_provider_stream
@@ -19,18 +28,25 @@ from core.llm.tracking_format import (
     TRACKED_PROMPT_INPUT_MARKER,
     format_tracked_prompt,
 )
-from core.llm.usage_recording import CALL_CANCELLED_MESSAGE, record_off_loop
+from core.llm.usage_recording import (
+    cancellation_reason,
+    cancelled_in_flight,
+    claim_cancelled_call,
+    record_off_loop,
+)
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
 from core.llm.openai.prompt_cache import build_user_message
 from core.llm.openai.response_parser import OpenAIResponseParser
 from core.llm.openai.reasoning_extractor import OpenAIReasoningExtractor
 from core.llm.openai.usage_tracker import OpenAIUsageTracker
 from core.llm.openai.stream_parser import OpenAIStreamParser, StreamChunk, StreamEventType
-from core.llm.tool_calling import ToolCall, ToolTurn, ToolTurnError, ToolTurnUsage
+from core.llm.tool_calling import ToolCall, ToolTurn, ToolTurnError
 from constants import ModelNames
 from services.context_truncator import count_literal_tokens
 
 logger = logging.getLogger(__name__)
+
+_STREAM_ABANDONED_MESSAGE = "Flux quitté par l'appelant avant sa réponse."
 
 # Réexportés ici pour les imports existants ; la source est ``core/llm/tracking_format.py``.
 __all__ = [
@@ -85,7 +101,6 @@ class OpenAIClient(ILLMClient):
         self.max_tokens = self.llm_config.get("max_tokens", 32000)
         self.reasoning_effort = self.llm_config.get("reasoning_effort", None)
         self.reasoning_summary = self.llm_config.get("reasoning_summary", None)
-        self.top_p = self.llm_config.get("top_p", None)
         
         self.system_prompt_template = self.llm_config.get(
             "system_prompt_template",
@@ -99,16 +114,40 @@ class OpenAIClient(ILLMClient):
         
         # Callback pour streaming du reasoning trace (optionnel)
         self.reasoning_callback = reasoning_callback
-        self.reasoning_trace: Optional[Dict[str, Any]] = None
-        self.last_call_cost: float = 0.0
-        self.last_usage_prompt_tokens: int = 0
-        self.last_usage_completion_tokens: int = 0
         
         logger.info(
             f"OpenAIClient initialisé avec le modèle: {self.model_name}, "
             f"API Key présente: {'Oui' if api_key else 'Non'}."
         )
         logger.info(f"System prompt template utilisé: '{self.system_prompt_template}'")
+
+    def _build_request(
+        self,
+        prompt: str,
+        response_model: Optional[Type[BaseModel]],
+        previous_dialogue_context: Optional[List[Dict[str, Any]]],
+        user_system_prompt_override: Optional[str],
+        *,
+        stream: bool = False,
+    ) -> Tuple[Dict[str, Any], str]:
+        """Paramètres de l'appel, et le prompt tel que le suivi d'usage le garde."""
+        instructions = user_system_prompt_override or self.system_prompt_template
+        if response_model:
+            instructions += STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
+        previous = previous_dialogue_context or []
+        params = OpenAIParameterBuilder.build_responses_params(
+            model_name=self.model_name,
+            messages=[*previous, build_user_message(prompt, self.model_name)],
+            response_model=response_model,
+            max_tokens=self.max_tokens,
+            temperature=self.temperature,
+            reasoning_effort=self.reasoning_effort,
+            reasoning_summary=self.reasoning_summary,
+            instructions=instructions,
+            stream=stream,
+        )
+        messages = [*previous, {"role": "user", "content": prompt}]
+        return params, format_tracked_prompt(instructions, json.dumps(messages, ensure_ascii=False))
 
     async def generate_variants(
         self,
@@ -117,136 +156,92 @@ class OpenAIClient(ILLMClient):
         response_model: Optional[Type[BaseModel]] = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-    ) -> List[Union[BaseModel, str]]:
-        """Génère k variantes de texte à partir du prompt donné.
-        
-        Args:
-            prompt: Le prompt à envoyer au LLM.
-            k: Le nombre de variantes à générer.
-            response_model: Le modèle Pydantic attendu pour la sortie structurée.
-            previous_dialogue_context: Contexte de dialogue précédent.
-            user_system_prompt_override: Pour surcharger le system prompt.
-            
-        Returns:
-            Liste de k éléments, chaque élément étant une variante ou une instance de response_model
-            (``Erreur: …`` si la réponse, facturée, est inutilisable).
+    ) -> List[Answer]:
+        """Demande ``k`` variantes, l'une après l'autre (contrat : ``ILLMClient.generate_variants``)."""
+        params, tracked_prompt = self._build_request(
+            prompt, response_model, previous_dialogue_context, user_system_prompt_override
+        )
+        answers: List[Answer] = []
+        for rank in range(1, k + 1):
+            try:
+                answers.append(await self._ask(params, response_model, tracked_prompt, rank, k))
+            except LLMProviderError as exc:
+                if not has_usable_answer(answers):
+                    raise
+                logger.warning("Variantes %d à %d non rendues, les précédentes sont gardées : %s", rank, k, exc)
+                break
+        return answers
+
+    async def _ask(
+        self,
+        params: Dict[str, Any],
+        response_model: Optional[Type[BaseModel]],
+        tracked_prompt: str,
+        rank: int,
+        k: int,
+    ) -> Answer:
+        """Un appel d'un bloc et son inscription à l'usage, quelle que soit son issue.
 
         Raises:
-            LLMProviderError: Le fournisseur n'a pas rendu de réponse.
+            LLMProviderError: Le fournisseur n'a pas rendu de réponse, ou la déclare en échec.
         """
-        generated_results = []
-        
-        # Construire les instructions système (séparées de input)
-        system_message_content = (
-            user_system_prompt_override if user_system_prompt_override else self.system_prompt_template
-        )
-        if response_model:
-            system_message_content += STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
-        
-        # Construire les messages (sans system message si on utilise instructions séparé)
-        # Le system message sera passé via le paramètre instructions
-        messages: List[Dict[str, Any]] = []
-        if previous_dialogue_context:
-            messages.extend(previous_dialogue_context)
-        messages.append({"role": "user", "content": prompt})
-
-        logger.debug(f"Messages envoyés au LLM (input, sans system): {messages}")
-        logger.debug(f"Instructions système (séparées): {system_message_content[:100]}...")
-
-        # Construire les paramètres pour Responses API
-        responses_params = OpenAIParameterBuilder.build_responses_params(
-            model_name=self.model_name,
-            messages=messages[:-1] + [build_user_message(prompt, self.model_name)],
-            response_model=response_model,
-            max_tokens=self.max_tokens,
-            temperature=self.temperature,
-            reasoning_effort=self.reasoning_effort,
-            reasoning_summary=self.reasoning_summary,
-            instructions=system_message_content,
-            top_p=self.top_p,
-        )
-
-        # Prompt complet pour le tracking (Story 1.15)
-        full_prompt_str = format_tracked_prompt(
-            system_message_content, json.dumps(messages, ensure_ascii=False)
-        )
-
-        # Générer k variantes
-        for i in range(k):
-            start_time = time.time()
-            success = False
-            error_message = None
-            received_text: Optional[str] = None
-            response: Optional[Any] = None
-
-            try:
-                logger.info(f"Début de la génération de la variante {i+1}/{k} pour le prompt.")
-                
-                # Appel API avec retry et circuit breaker
-                response = await self._make_api_call_with_protection(responses_params)
-                
-                # Logger la réponse brute
-                try:
-                    logger.info(
-                        f"Réponse BRUTE de l'API OpenAI reçue pour la variante {i+1} "
-                        f"(modèle: {self.model_name}, api=responses):\n"
-                        f"{response.model_dump_json(indent=2)}"
-                    )
-                except Exception:
-                    logger.info(
-                        f"Réponse reçue (non sérialisable) pour la variante {i+1} "
-                        f"(modèle: {self.model_name}, api=responses)."
-                    )
-                
-                if response.status == "failed":
-                    raise failed_response_error(response.error, billed=bool(response.usage))
-
-                # Extraire le reasoning trace
-                self.reasoning_trace = await OpenAIReasoningExtractor.extract_and_notify_reasoning(
-                    response, i + 1, self.reasoning_callback, self.model_name
+        start_time = time.time()
+        response: Optional[Any] = None
+        received_text: Optional[str] = None
+        failure: Optional[str] = None
+        by_author = False
+        try:
+            response = await self._make_api_call_with_protection(params)
+            if response.status == "failed":
+                raise failed_response_error(response.error, billed=bool(response.usage))
+            self.reasoning_trace = await OpenAIReasoningExtractor.extract_and_notify_reasoning(
+                response, rank, self.reasoning_callback, self.model_name
+            )
+            answer = self._with_usage(OpenAIResponseParser.parse_response(response, response_model), response)
+            failure = str(answer) if isinstance(answer, UnusableAnswer) else None
+            return answer
+        except asyncio.CancelledError as exc:
+            failure, by_author = cancellation_reason()
+            if cancelled_in_flight(exc):
+                received_text = ""
+            claim_cancelled_call()
+            raise
+        except LLMProviderError as exc:
+            failure = exc.provider_detail
+            if exc.timed_out:
+                received_text = ""
+                exc.recorded = True
+            raise
+        except Exception as exc:
+            failure = str(exc)
+            raise
+        finally:
+            await record_off_loop(
+                partial(
+                    self._track_variant,
+                    response,
+                    received_text=received_text,
+                    prompt=tracked_prompt,
+                    duration_ms=int((time.time() - start_time) * 1000),
+                    failure=failure,
+                    interrupted=by_author,
+                    k=k,
                 )
-                # Parser la réponse
-                parsed_output, error_message, success = OpenAIResponseParser.parse_response(
-                    response, response_model, self.model_name, i + 1
-                )
-                
-                if success and parsed_output is not None:
-                    generated_results.append(parsed_output)
-                else:
-                    # Construire un message d'erreur approprié
-                    if error_message:
-                        error_msg = f"Erreur: {error_message}"
-                    else:
-                        error_msg = f"Erreur: Réponse vide ou inattendue pour la variante {i+1}"
-                    generated_results.append(error_msg)
-                    
-            except asyncio.CancelledError:
-                error_message = CALL_CANCELLED_MESSAGE
-                raise
-            except LLMProviderError as e:
-                error_message = e.provider_detail
-                if e.timed_out:
-                    received_text = ""
-                    e.recorded = True
-                raise
-            except Exception as e:
-                error_message = str(e)
-                raise
-            finally:
-                await record_off_loop(
-                    partial(
-                        self._track_variant,
-                        response,
-                        received_text=received_text,
-                        prompt=full_prompt_str,
-                        duration_ms=int((time.time() - start_time) * 1000),
-                        success=success,
-                        error_message=error_message,
-                        k=k,
-                    )
-                )
+            )
 
-        return generated_results
+    def _with_usage(self, answer: Answer, response: Optional[Any]) -> Answer:
+        """Donne à une réponse inutilisable les tokens que l'appel a coûtés."""
+        if not isinstance(answer, UnusableAnswer):
+            return answer
+        usage = OpenAIUsageTracker.extract_usage_metrics(response)
+        answer = replace(
+            answer,
+            usage=CallUsage(usage["prompt_tokens"], usage["completion_tokens"], usage["total_tokens"]),
+        )
+        logger.warning(
+            "Réponse inutilisable du modèle %s (%d tokens), %s", self.model_name, answer.usage.total_tokens, answer
+        )
+        return answer
 
     def _track_variant(
         self,
@@ -255,8 +250,8 @@ class OpenAIClient(ILLMClient):
         received_text: Optional[str] = None,
         prompt: str,
         duration_ms: int,
-        success: bool,
-        error_message: Optional[str],
+        failure: Optional[str],
+        interrupted: bool,
         k: int,
     ) -> None:
         """Inscrit une variante à l'usage, aux tokens de sa réponse (0 sans réponse).
@@ -267,8 +262,8 @@ class OpenAIClient(ILLMClient):
                 finale : l'entrée et ce texte sont comptés par estimation.
             prompt: Prompt envoyé, instructions système comprises.
             duration_ms: Durée de l'appel.
-            success: La réponse est exploitable.
-            error_message: Raison de l'échec, détail du fournisseur compris.
+            failure: Raison de l'échec, détail du fournisseur compris ; ``None`` = réponse exploitable.
+            interrupted: L'auteur a demandé l'arrêt.
             k: Nombre de variantes de la demande.
         """
         if not self.usage_service:
@@ -288,26 +283,23 @@ class OpenAIClient(ILLMClient):
                 request_id=self.request_id,
                 model_name=self.model_name,
                 duration_ms=duration_ms,
-                success=success,
+                success=failure is None,
                 endpoint=self.endpoint,
                 k_variants=k,
-                error_message=error_message,
+                error_message=failure,
+                interrupted=interrupted,
                 prompt=prompt,
                 response=raw_response,
                 **usage,
             )
-            self.last_usage_prompt_tokens = usage["prompt_tokens"] if success else 0
-            self.last_usage_completion_tokens = usage["completion_tokens"] if success else 0
-            self.last_call_cost = (
-                self.usage_service.pricing_service.calculate_cost(
-                    model_name=self.model_name,
-                    prompt_tokens=usage["prompt_tokens"],
-                    completion_tokens=usage["completion_tokens"],
-                    cached_tokens=usage["cached_tokens"],
-                    cache_write_tokens=usage["cache_write_tokens"],
-                )
-                if success
-                else 0.0
+            self.last_usage_prompt_tokens = usage["prompt_tokens"]
+            self.last_usage_completion_tokens = usage["completion_tokens"]
+            self.last_call_cost = self.usage_service.pricing_service.calculate_cost(
+                model_name=self.model_name,
+                prompt_tokens=usage["prompt_tokens"],
+                completion_tokens=usage["completion_tokens"],
+                cached_tokens=usage["cached_tokens"],
+                cache_write_tokens=usage["cache_write_tokens"],
             )
         except Exception as tracking_error:
             logger.error(
@@ -323,84 +315,44 @@ class OpenAIClient(ILLMClient):
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
         chunk_callback: Optional[Callable[[StreamChunk], Coroutine[Any, Any, None]]] = None,
-    ) -> AsyncIterator[Union[StreamChunk, BaseModel, str]]:
-        """Génère k variantes avec streaming natif.
-        
+    ) -> AsyncIterator[Union[StreamChunk, Answer]]:
+        """Demande ``k`` variantes et rend leurs morceaux à mesure qu'ils arrivent.
+
         Args:
-            prompt: Le prompt à envoyer au LLM.
-            k: Le nombre de variantes à générer.
-            response_model: Le modèle Pydantic attendu pour la sortie structurée.
-            previous_dialogue_context: Contexte de dialogue précédent.
-            user_system_prompt_override: Pour surcharger le system prompt.
-            chunk_callback: Callback appelé pour chaque chunk streaming (optionnel, déprécié - utiliser les chunks yieldés).
-            
+            prompt: Prompt envoyé au modèle.
+            k: Nombre de variantes.
+            response_model: Schéma demandé, ``None`` pour un texte libre.
+            previous_dialogue_context: Messages précédents de la conversation.
+            user_system_prompt_override: Remplace les instructions système du client.
+            chunk_callback: Appelé pour chaque morceau (déprécié : lire les morceaux rendus).
+
         Yields:
-            Chunks de streaming (StreamChunk) pendant la génération, puis les résultats finaux (BaseModel ou str).
+            Les ``StreamChunk`` d'une variante, puis sa réponse (inutilisable, elle est déjà inscrite à l'usage).
 
         Raises:
             LLMProviderError: Le fournisseur n'a pas répondu, ou déclare sa réponse en échec
                 (``response.failed`` n'est jamais rendu comme un morceau).
         """
-        # Construire les instructions système (séparées de input)
-        system_message_content = (
-            user_system_prompt_override if user_system_prompt_override else self.system_prompt_template
+        params, tracked_prompt = self._build_request(
+            prompt, response_model, previous_dialogue_context, user_system_prompt_override, stream=True
         )
-        if response_model:
-            system_message_content += STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
-        
-        # Construire les messages (sans system message)
-        messages: List[Dict[str, Any]] = []
-        if previous_dialogue_context:
-            messages.extend(previous_dialogue_context)
-        messages.append({"role": "user", "content": prompt})
-        
-        logger.debug(f"Messages envoyés au LLM (input, sans system): {messages}")
-        logger.debug(f"Instructions système (séparées): {system_message_content[:100]}...")
-        
-        # Construire les paramètres pour Responses API avec streaming
-        responses_params = OpenAIParameterBuilder.build_responses_params(
-            model_name=self.model_name,
-            messages=messages[:-1] + [build_user_message(prompt, self.model_name)],
-            response_model=response_model,
-            max_tokens=self.max_tokens,
-            temperature=self.temperature,
-            reasoning_effort=self.reasoning_effort,
-            reasoning_summary=self.reasoning_summary,
-            instructions=system_message_content,
-            top_p=self.top_p,
-            stream=True,
-        )
-        
-        # Prompt complet pour le tracking (Story 1.15)
-        full_prompt_str = format_tracked_prompt(
-            system_message_content, json.dumps(messages, ensure_ascii=False)
-        )
-        
-        # Générer k variantes avec streaming
-        for i in range(k):
+        for rank in range(1, k + 1):
             start_time = time.time()
-            success = False
-            error_message = None
+            failure: Optional[str] = _STREAM_ABANDONED_MESSAGE
+            by_author = False
             emitted = False
             received_text: Optional[str] = None
-            parsed_output: Optional[Union[BaseModel, str]] = None
             # Réponse finale, terminée ou non : c'est elle qui porte l'usage facturé.
             final_response: Optional[Any] = None
+            cut_off: Optional[UnusableAnswer] = None
+            arguments: Optional[str] = None
             stream: Optional[Any] = None
             chunks: Optional[AsyncGenerator[StreamChunk, None]] = None
             stream_parser = OpenAIStreamParser(reasoning_callback=self.reasoning_callback)
 
             try:
-                logger.info(f"Début de la génération streaming de la variante {i+1}/{k} pour le prompt.")
-                
-                # Appel API avec streaming
                 deadline = call_deadline()
-                stream = await self._make_api_call_streaming(responses_params, deadline)
-                
-                # Parser le stream
-                function_call_arguments: Optional[str] = None
-                item_id: Optional[str] = None
-                
+                stream = await self._make_api_call_streaming(params, deadline)
                 chunks = stream_parser.parse_stream(
                     read_provider_stream(self.model_name, stream, deadline=deadline)
                 )
@@ -410,73 +362,46 @@ class OpenAIClient(ILLMClient):
                         final_response = chunk.data.get("response")
                     elif chunk.event_type == StreamEventType.RESPONSE_INCOMPLETE.value:
                         final_response = _billed(chunk.data.get("response"))
-                        error_message = OpenAIResponseParser.truncation_message(chunk.data.get("response"), i + 1)
-                        logger.warning("Streaming : %s", error_message)
+                        cut_off = OpenAIResponseParser.cut_off_answer(chunk.data.get("response"))
+                        failure = str(cut_off)
                     elif chunk.event_type == StreamEventType.RESPONSE_FAILED.value:
                         final_response = _billed(chunk.data.get("response"))
                         raise failed_response_error(chunk.data.get("error"), billed=final_response is not None)
+                    elif chunk.event_type == StreamEventType.FUNCTION_CALL_ARGUMENTS_DONE.value:
+                        arguments = chunk.data.get("arguments")
 
-                    # Yielder le chunk pour feedback temps réel (priorité sur callback)
                     emitted = True
                     yield chunk
-                    
-                    # Appeler le callback si fourni (pour compatibilité)
+
                     if chunk_callback:
                         try:
                             await chunk_callback(chunk)
                         except Exception as e:
                             logger.warning(f"Erreur dans chunk_callback: {e}")
-                    
-                    # Accumuler les function call arguments
-                    if chunk.event_type == "response.function_call_arguments.delta":
-                        item_id = chunk.data.get("item_id")
-                        if item_id:
-                            function_call_arguments = stream_parser.get_completed_function_call_arguments(item_id)
-                    
-                    elif chunk.event_type == "response.function_call_arguments.done":
-                        item_id = chunk.data.get("item_id")
-                        if item_id:
-                            function_call_arguments = stream_parser.get_completed_function_call_arguments(item_id)
-                            if not function_call_arguments:
-                                # Utiliser arguments fourni dans l'événement done
-                                function_call_arguments = chunk.data.get("arguments")
-                    
-                    elif chunk.event_type == "response.completed":
-                        if final_response:
-                            # Extraire le reasoning trace
-                            self.reasoning_trace = await OpenAIReasoningExtractor.extract_and_notify_reasoning(
-                                final_response, i + 1, self.reasoning_callback, self.model_name
-                            )
-                            
-                            # Parser la réponse finale
-                            if function_call_arguments and response_model:
-                                # Utiliser les arguments accumulés pour parser
-                                try:
-                                    parsed_output = response_model.model_validate_json(function_call_arguments)
-                                    success = True
-                                    logger.info(f"Variante {i+1} générée et validée avec succès (streaming, structured).")
-                                except Exception as e:
-                                    logger.error(f"Erreur de validation Pydantic pour la variante {i+1}: {e}", exc_info=True)
-                                    error_message = f"Validation error: {e}"
-                            else:
-                                # Parser normalement depuis la réponse complète
-                                parsed_output, error_message, success = OpenAIResponseParser.parse_response(
-                                    final_response, response_model, self.model_name, i + 1
-                                )
 
-                # Yielder le résultat final
-                if success and parsed_output is not None:
-                    yield parsed_output
+                answer: Answer
+                if cut_off is not None:
+                    answer = cut_off
+                elif final_response is None:
+                    answer = UnusableAnswer(UnusableReason.EMPTY, "Flux terminé sans réponse finale")
                 else:
-                    error_str = f"Erreur: {error_message}" if error_message else f"Erreur: Réponse vide ou inattendue pour la variante {i+1}"
-                    logger.error(f"Yielding erreur: {error_str}")
-                    yield error_str
-                    
+                    self.reasoning_trace = await OpenAIReasoningExtractor.extract_and_notify_reasoning(
+                        final_response, rank, self.reasoning_callback, self.model_name
+                    )
+                    if arguments and response_model:
+                        answer = read_structured_answer(arguments, response_model)
+                    else:
+                        answer = OpenAIResponseParser.parse_response(final_response, response_model)
+                if final_response is None:
+                    received_text = stream_parser.received_text
+                answer = self._with_usage(answer, final_response)
+                failure = str(answer) if isinstance(answer, UnusableAnswer) else None
+                yield answer
             except asyncio.CancelledError:
-                error_message = CALL_CANCELLED_MESSAGE
+                failure, by_author = cancellation_reason()
                 raise
             except LLMProviderError as e:
-                error_message = e.provider_detail
+                failure = e.provider_detail
                 # Sans réponse finale, personne d'autre ne compte ce que le modèle a déjà facturé :
                 # tous les appelants n'ont pas de puits de diffusion.
                 if final_response is None and (e.timed_out or emitted):
@@ -484,7 +409,7 @@ class OpenAIClient(ILLMClient):
                     e.recorded = True
                 raise
             except Exception as e:
-                error_message = str(e)
+                failure = str(e)
                 raise
             finally:
                 # Sortie anticipée de l'appelant : fermer ici le parseur et la connexion
@@ -498,10 +423,10 @@ class OpenAIClient(ILLMClient):
                             self._track_variant,
                             final_response,
                             received_text=received_text,
-                            prompt=full_prompt_str,
+                            prompt=tracked_prompt,
                             duration_ms=int((time.time() - start_time) * 1000),
-                            success=success,
-                            error_message=error_message,
+                            failure=failure,
+                            interrupted=by_author,
                             k=k,
                         )
                     )
@@ -567,7 +492,7 @@ class OpenAIClient(ILLMClient):
             if service_tier:
                 # Un appel rétrogradé par le fournisseur est servi, et facturé, en ``default``.
                 service_tier = response.service_tier or service_tier
-            turn_usage = ToolTurnUsage(
+            turn_usage = CallUsage(
                 prompt_tokens=usage["prompt_tokens"],
                 completion_tokens=usage["completion_tokens"],
                 total_tokens=usage["total_tokens"],
@@ -654,19 +579,15 @@ class OpenAIClient(ILLMClient):
                 service_tier=service_tier,
                 **usage,
             )
-            self.last_usage_prompt_tokens = usage["prompt_tokens"] if success else 0
-            self.last_usage_completion_tokens = usage["completion_tokens"] if success else 0
-            self.last_call_cost = (
-                self.usage_service.pricing_service.calculate_cost(
-                    model_name=self.model_name,
-                    prompt_tokens=usage["prompt_tokens"],
-                    completion_tokens=usage["completion_tokens"],
-                    cached_tokens=usage["cached_tokens"],
-                    cache_write_tokens=usage["cache_write_tokens"],
-                    service_tier=service_tier,
-                )
-                if success
-                else 0.0
+            self.last_usage_prompt_tokens = usage["prompt_tokens"]
+            self.last_usage_completion_tokens = usage["completion_tokens"]
+            self.last_call_cost = self.usage_service.pricing_service.calculate_cost(
+                model_name=self.model_name,
+                prompt_tokens=usage["prompt_tokens"],
+                completion_tokens=usage["completion_tokens"],
+                cached_tokens=usage["cached_tokens"],
+                cache_write_tokens=usage["cache_write_tokens"],
+                service_tier=service_tier,
             )
         except Exception as tracking_error:
             logger.error(
@@ -707,26 +628,9 @@ class OpenAIClient(ILLMClient):
             self.model_name, lambda: self.client.responses.create(**responses_params), deadline=deadline
         )
 
-    def get_max_tokens(self) -> int:
-        """Retourne le nombre maximum de tokens que le modèle peut gérer pour un prompt.
-        
-        Returns:
-            Nombre maximum de tokens.
-        """
-        model_lower = self.model_name.lower()
-        if model_lower.startswith(("gpt-6", "gpt-5.6", "gpt-5.4", "gpt-5.2")):
-            return 128000  # GPT-5.x / GPT-6.x : 128k tokens de sortie max
-        else:
-            logger.warning(
-                f"Modèle OpenAI inconnu ou non listé pour get_max_tokens: {self.model_name}. "
-                f"Retourne 4096 par défaut."
-            )
-            return 4096
-
-    async def close(self):
-        """Ferme le client OpenAI."""
-        if self.client:
-            await self.client.close()
+    async def close(self) -> None:
+        """Ferme la connexion HTTP du SDK."""
+        await self.client.close()
 
 
 def _without_encrypted(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

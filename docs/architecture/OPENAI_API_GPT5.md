@@ -61,7 +61,7 @@ Tout passe par `client.responses.create(...)`, jamais par Chat Completions.
 
 ### Température
 
-`temperature` et `top_p` ne partent jamais vers les familles à raisonnement
+`temperature` ne part jamais vers les familles à raisonnement (et l'application n'a pas de réglage `top_p`)
 (`ModelNames.is_reasoning_family`) : l'API répond
 `400 Unsupported parameter: 'temperature' is not supported with this model` (constaté le
 2026-07-17). L'interface règle l'effort de raisonnement à la place.

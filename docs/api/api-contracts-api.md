@@ -360,9 +360,12 @@ Generate Unity dialogue nodes using LLM.
 Le job d'ouverture d'une scène (`POST /dialogues/generate/jobs`) prend le même corps ; `variant: true` y inscrit
 l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique ».
 
-**Request Body:** `GenerateUnityDialogueRequest` — les champs communs de `BasePromptRequest`, plus `reasoning_effort`, `reasoning_summary`, `top_p`, `dialogue_id` et `variant`.
+Les deux routes estiment le prompt qu'elles enverront et répondent 429 `QUOTA_EXCEEDED`, avant tout job et tout
+appel, si son coût dépasse le budget mensuel.
 
-**Response:** `GenerateUnityDialogueResponse` — `json_content`, `title`, `raw_prompt`, `prompt_hash`, `estimated_tokens`, `warning`, `structured_prompt`, `reasoning_trace`.
+**Request Body:** `GenerateUnityDialogueRequest` — les champs communs de `BasePromptRequest`, plus `reasoning_effort`, `reasoning_summary`, `dialogue_id` et `variant`.
+
+**Response:** `GenerateUnityDialogueResponse` — `json_content`, `title`, `raw_prompt`, `prompt_hash`, `estimated_tokens`, `structured_prompt`, `reasoning_trace`.
 
 ### POST `/dialogues/batch-export`
 Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.

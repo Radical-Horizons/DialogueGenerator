@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
+from services.context_truncator import BUNDLED_ENCODINGS_DIR
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
 from services.repositories.sqlite.bootstrap import initialize_database
 from services.repositories.sqlite.connection import DatabaseConnection
@@ -35,6 +36,10 @@ os.environ["LOG_DIR"] = str(
 os.environ["LLM_USAGE_DIR"] = str(
     Path(tempfile.gettempdir()) / "dialoguegenerator-pytest" / f"llm-usage{_PYTEST_PART and '-' + _PYTEST_PART}"
 )
+
+# L'encodage de tokens livré avec l'app, même si la machine a son propre cache : aucun test n'a besoin
+# du réseau pour compter.
+os.environ["TIKTOKEN_CACHE_DIR"] = str(BUNDLED_ENCODINGS_DIR)
 
 # Clés des services facturés ou distants. Sur un poste de dev elles vivent souvent dans
 # l'environnement utilisateur Windows : pytest en hérite, et le garde `load_dotenv` de

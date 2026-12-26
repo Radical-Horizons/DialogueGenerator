@@ -71,10 +71,12 @@ from api.utils.sse_stream import (
 )
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
+from core.llm.usage_recording import INTERRUPTED_MESSAGE
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
 from services.generation_stream import (
+    SERVER_STOPPED_MESSAGE,
     GenerationStreamSink,
     describe_generation_error,
     empty_draft,
@@ -108,8 +110,6 @@ MULTI_CALL_TESTED_CHOICE = (
     "Un choix testé sans issue choisie écrit plusieurs issues : choisissez l'issue à écrire "
     "(target_outcome) ou passez par generate-node."
 )
-INTERRUPTED_MESSAGE = "Génération interrompue par l'auteur"
-SERVER_STOPPED_MESSAGE = "Génération interrompue par l'arrêt du serveur"
 
 
 def _targets_tested_choice(request_data: GenerateNodeRequest) -> bool:
@@ -236,6 +236,7 @@ async def run_graph_generation_job(
     sink = GenerationStreamSink(
         model_name=model_id,
         publish=lambda payload: manager.append_event(job_id, payload),
+        stopped_by_author=lambda: manager.is_cancelled(job_id),
         pricing_service=pricing_service,
     )
     job = manager.get_job(job_id)
@@ -246,8 +247,7 @@ async def run_graph_generation_job(
     def ask_for_trace(llm_client: Any) -> None:
         """Garde le client (coût réel à la fin) et lui demande le résumé de raisonnement."""
         clients.append(llm_client)
-        if hasattr(llm_client, "reasoning_summary"):
-            llm_client.reasoning_summary = "auto"
+        llm_client.reasoning_summary = "auto"
 
     provenance: Dict[str, str] = {}
     billable_token = push_billable_user_id(billable_user_id)
@@ -266,16 +266,16 @@ async def run_graph_generation_job(
                 provenance_out=provenance,
             )
         llm_client = clients[0] if clients else None
-        cost_usd = 0.0 if sink.simulated else as_float(getattr(llm_client, "last_call_cost", 0.0))
+        cost_usd = 0.0 if sink.simulated else as_float(llm_client.last_call_cost)
         result = response.model_dump(mode="json")
-        completion_tokens = _as_int(getattr(llm_client, "last_usage_completion_tokens", 0))
+        completion_tokens = _as_int(llm_client.last_usage_completion_tokens)
         manager.append_event(
             job_id,
             {
                 "type": "complete",
                 "result": result,
                 "cost_usd": cost_usd,
-                "prompt_tokens": _as_int(getattr(llm_client, "last_usage_prompt_tokens", 0)),
+                "prompt_tokens": _as_int(llm_client.last_usage_prompt_tokens),
                 "completion_tokens": completion_tokens,
                 "trace": sink.trace,
                 "cost_engaged_usd": cost_usd,
@@ -292,7 +292,6 @@ async def run_graph_generation_job(
             request_id=job_id,
             endpoint=USAGE_ENDPOINT,
             error_message=INTERRUPTED_MESSAGE if by_author else SERVER_STOPPED_MESSAGE,
-            interrupted=by_author,
         )
         if not by_author:
             # Le journal se clôt comme une interruption.

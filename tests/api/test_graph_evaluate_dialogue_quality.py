@@ -5,6 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 from api.main import app
 from api.dependencies import get_llm_quality_judge_service
+from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.llm_client import ILLMClient
 from services.llm_quality_judge_service import LLMQualityJudgeService
 from api.schemas.dialogue_quality import EvaluateDialogueQualityResponse
 
@@ -68,6 +70,30 @@ def test_evaluate_dialogue_quality_llm_failure_returns_error(client: TestClient)
         assert "timeout" in msg.lower()
     finally:
         app.dependency_overrides.pop(get_llm_quality_judge_service, None)
+
+
+def test_unusable_judge_answer_is_told_plainly_and_counted_once(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Réponse du juge coupée : phrase pour l'auteur, et aucune ligne d'usage en plus de celle du client."""
+    from api.dependencies import get_llm_usage_service
+
+    usage_service = MagicMock()
+    llm_client = MagicMock(spec=ILLMClient)
+    llm_client.generate_variants = AsyncMock(
+        return_value=[UnusableAnswer(UnusableReason.OUTPUT_LIMIT, "détail technique")]
+    )
+    monkeypatch.setattr("api.routers.graph_quality.create_llm_client_for_router", lambda *_, **__: llm_client)
+    app.dependency_overrides[get_llm_usage_service] = lambda: usage_service
+    try:
+        r = client.post("/api/v1/unity-dialogues/graph/evaluate-dialogue-quality", json=_minimal_graph())
+    finally:
+        app.dependency_overrides.pop(get_llm_usage_service, None)
+
+    assert r.status_code == 500
+    assert "inutilisable" in r.json()["error"]["message"]
+    assert "détail technique" not in r.text
+    usage_service.track_usage.assert_not_called()
 
 
 def test_successful_evaluation_is_not_tracked_by_the_route(client: TestClient) -> None:

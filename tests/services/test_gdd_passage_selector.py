@@ -15,7 +15,8 @@ from api.schemas.context import ContextSelectionResult, SelectContextRequest, Se
 from constants import ModelNames
 from core.llm.llm_client import DummyLLMClient
 from core.llm.openai.client import OpenAIClient
-from core.llm.tool_calling import ToolTurnError, ToolTurnUsage
+from core.llm.answers import CallUsage
+from core.llm.tool_calling import ToolTurnError
 from services.element_repository import ElementRepository
 from services.gdd_passage_selector import (
     CHOOSE_TOOL, GddPassageSelector, ImposedAndExcludedError, create_selection_client,
@@ -176,9 +177,9 @@ async def test_hints_are_always_present(select: Select) -> None:
     [
         (ScriptedClient([RuntimeError("API en panne")]), "llm_error", 0),
         (ScriptedClient([TimeoutError("réseau")]), "llm_error", 0),
-        (ScriptedClient([ToolTurnError("Réponse failed", ToolTurnUsage(900, 100, 1000))]), "llm_error", 1000),
+        (ScriptedClient([ToolTurnError("Réponse failed", CallUsage(900, 100, 1000))]), "llm_error", 1000),
         (
-            ScriptedClient([ToolTurnError("Coupée", ToolTurnUsage(900, 100, 1000), output_limit_reached=True)]),
+            ScriptedClient([ToolTurnError("Coupée", CallUsage(900, 100, 1000), output_limit_reached=True)]),
             "token_limit", 1000,
         ),
         (ScriptedClient([[]]), "no_submission", 1100),

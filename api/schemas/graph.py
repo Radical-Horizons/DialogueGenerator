@@ -721,7 +721,7 @@ class ExpandTreeRequest(GraphGenerationSettings):
     )
     allow_partial: bool = Field(
         False,
-        description="Si False, échec immédiat sur parent invalide ; si True, statut partial.",
+        description="Si False, la première réponse en échec arrête tout ; si True, statut partial.",
     )
 
     @model_validator(mode="after")

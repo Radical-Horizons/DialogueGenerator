@@ -5,8 +5,8 @@ from typing import Any, Dict, List
 import pytest
 from unittest.mock import MagicMock, AsyncMock
 
+from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.errors import LLMProviderError
-from core.llm.openai.response_parser import OpenAIResponseParser
 from services.unity_dialogue_generation_service import (
     TRUNCATED_ANSWER_MESSAGE,
     UNUSABLE_ANSWER_MESSAGE,
@@ -18,9 +18,8 @@ from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueChoiceContent
 )
 
-TRUNCATED = OpenAIResponseParser.truncation_message(
-    MagicMock(incomplete_details=MagicMock(reason="max_output_tokens"))
-)
+TRUNCATED = UnusableAnswer(UnusableReason.OUTPUT_LIMIT, "Réponse coupée par l'API (max_output_tokens)")
+OFF_SCHEMA = UnusableAnswer(UnusableReason.INVALID, "1 validation error\nhttps://errors.pydantic.dev/x")
 
 
 @pytest.fixture
@@ -216,14 +215,13 @@ async def _four_outcomes(service: UnityDialogueGenerationService, *replies: Any)
     ("reply", "reason"),
     [
         (LLMProviderError(503, provider_detail="req_1"), str(LLMProviderError(503))),
-        ([f"Erreur: {TRUNCATED}"], TRUNCATED_ANSWER_MESSAGE),
-        (["Erreur: Validation error: 1 validation error\nhttps://errors.pydantic.dev/x"], UNUSABLE_ANSWER_MESSAGE),
-        (["Erreur de validation: champ manquant - Données: {}"], UNUSABLE_ANSWER_MESSAGE),
+        ([TRUNCATED], TRUNCATED_ANSWER_MESSAGE),
+        ([OFF_SCHEMA], UNUSABLE_ANSWER_MESSAGE),
         (["Bien sûr, voici la suite."], UNUSABLE_ANSWER_MESSAGE),
         ([{"title": "Suite"}], UNUSABLE_ANSWER_MESSAGE),
         (_outcome("Une seule réponse", choices=1), "seulement 1 choix"),
     ],
-    ids=["fournisseur", "tronquée", "hors schéma", "hors schéma Mistral", "texte libre", "dict invalide", "hors règle"],
+    ids=["fournisseur", "tronquée", "hors schéma", "texte libre", "dict invalide", "hors règle"],
 )
 async def test_one_failed_outcome_keeps_the_three_others(
     unity_service: UnityDialogueGenerationService, reply: Any, reason: str
@@ -243,8 +241,8 @@ async def test_one_failed_outcome_keeps_the_three_others(
 @pytest.mark.parametrize(
     ("answer", "message"),
     [
-        (f"Erreur: {TRUNCATED}", TRUNCATED_ANSWER_MESSAGE),
-        ("Erreur: Structured output not received from Responses API", UNUSABLE_ANSWER_MESSAGE),
+        (TRUNCATED, TRUNCATED_ANSWER_MESSAGE),
+        (UnusableAnswer(UnusableReason.UNSTRUCTURED, "Texte à la place de l'outil"), UNUSABLE_ANSWER_MESSAGE),
         ({"title": "Suite"}, UNUSABLE_ANSWER_MESSAGE),
         (42, UNUSABLE_ANSWER_MESSAGE),
     ],

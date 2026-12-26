@@ -5,10 +5,13 @@ Les clients écrivent le prompt dans le suivi d'usage avec ces conventions ;
 pour qu'un changement d'un côté ne casse pas l'autre en silence.
 """
 
+STRUCTURED_TOOL_NAME = "generate_interaction"
+"""Outil que le modèle doit appeler pour rendre une réponse structurée."""
+
 # Ajouté aux instructions système quand une sortie structurée est demandée : le prompt
 # tracké le contient donc. Une conversation qui rejoue la génération en texte libre le retire.
 STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX = (
-    " Tu DOIS utiliser la fonction 'generate_interaction' pour formater ta réponse."
+    f" Tu DOIS utiliser la fonction '{STRUCTURED_TOOL_NAME}' pour formater ta réponse."
 )
 
 # Prompt tracké par le client OpenAI : ``{instructions}{marqueur}{messages JSON}``.

@@ -20,7 +20,7 @@ def count_prompt_tokens_for_model(
     """Compte les tokens d'un prompt brut pour un identifiant de modèle (chemin partagé UI / PromptEngine).
 
     Mistral : approximation caractères/4 (tokenizer SP hors tiktoken). Autres modèles : ``ContextTruncator``
-    (cl100k_base si tiktoken disponible).
+    (cl100k_base).
 
     Args:
         text: Texte complet du prompt.
@@ -72,7 +72,7 @@ class TokenEstimationService:
     def estimate_tokens(self, prompt_text: str, model_id: str) -> Tuple[int, int]:
         """Estime les tokens pour un prompt sans appel LLM.
 
-        Pour les modèles OpenAI, utilise tiktoken (cl100k_base) si disponible.
+        Pour les modèles OpenAI, utilise tiktoken (cl100k_base).
         Pour les modèles Mistral, tiktoken n'est pas compatible ; on utilise l'approximation
         caractères/4 (précision ±10–15%, suffisante pour une estimation de coût avant génération).
 

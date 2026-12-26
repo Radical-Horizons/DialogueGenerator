@@ -130,7 +130,6 @@ async def test_orchestrator_generate_with_events_sequence(orchestrator, sample_r
     # Mock LLM client factory
     mock_llm_client = AsyncMock()
     mock_llm_client.reasoning_trace = None
-    mock_llm_client.warning = None
     mock_llm_client.last_call_cost = 0.001
     
     # Créer un async generator pour generate_variants_streaming
@@ -290,7 +289,6 @@ async def test_orchestrator_generate_rest_usage(orchestrator, sample_request_dat
     # Mock LLM client factory
     mock_llm_client = Mock()
     mock_llm_client.reasoning_trace = None
-    mock_llm_client.warning = None
     mock_llm_client.last_call_cost = 0.001
     
     with patch('services.unity_dialogue_orchestrator.LLMClientFactory') as mock_factory:

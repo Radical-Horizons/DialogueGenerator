@@ -15,8 +15,10 @@ Inventaire pour `/llm-model-update`. Mettre à jour cette liste si un nouveau po
 
 | Chemin | Rôle |
 |--------|------|
-| `core/llm/openai/parameter_builder.py` | temperature / top_p / reasoning |
-| `core/llm/openai/client.py` | `default_model`, `get_max_tokens` |
+| `core/llm/openai/parameter_builder.py` | temperature / reasoning |
+| `core/llm/openai/client.py` | `default_model`, forme de la requête Responses |
+| `core/llm/chat_tools_client.py` | Base commune Mistral / OpenRouter : boucle, usage, erreurs ; un fournisseur « chat à outils » de plus n'écrit que son appel et la lecture de son texte |
+| `core/llm/llm_client.py` → `ILLMClient` | Réglages d'appel déclarés (`max_tokens`, `reasoning_effort`, `reasoning_summary`…) ; en ajouter un ici, puis dans `_apply_settings` de `fallback_client.py` |
 | `factories/llm_factory.py` | Résolution client + legacy map |
 
 ## Contrats API
@@ -30,7 +32,7 @@ Inventaire pour `/llm-model-update`. Mettre à jour cette liste si un nouveau po
 
 | Chemin | Rôle |
 |--------|------|
-| `frontend/src/components/scene/shell/SceneContextDrawer.tsx` | Sélecteur effort / top_p |
+| `frontend/src/components/scene/shell/SceneContextDrawer.tsx` | Sélecteur effort |
 | `frontend/src/store/llmStore.ts` | Fallback localStorage |
 | `frontend/src/components/scene/shell/SceneModelPopover.tsx` | Modèle de la scène |
 
