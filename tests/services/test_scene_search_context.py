@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.context_selection import GddSearch
+from models.context_selection import GddSearch
 from api.schemas.dialogue import ContextSelection
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import PromptStructure

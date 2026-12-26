@@ -21,7 +21,7 @@ from api.dependencies import (
 )
 from api.exceptions import APIException, InternalServerException, ValidationException
 from api.routers.auth import get_current_user
-from api.schemas.dialogue_quality import (
+from models.dialogue_quality import (
     EvaluateDialogueQualityRequest,
     EvaluateDialogueQualityResponse,
 )

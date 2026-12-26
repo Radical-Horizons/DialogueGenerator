@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, MutableMapping, Union
 
-from api.schemas.visibility_conditions import (
+from models.visibility_conditions import (
     FlagBoolCondition,
     FlagCounterCondition,
     FlagEnumCondition,

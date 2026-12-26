@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID, uuid4
 
-from api.schemas.preset import Preset, PresetConfiguration, PresetMetadata, PresetValidationResult
+from models.preset import Preset, PresetConfiguration, PresetMetadata, PresetValidationResult
 from api.schemas.template import (
     PREBUILT_SLUG_PATTERN,
     PrebuiltTemplate,

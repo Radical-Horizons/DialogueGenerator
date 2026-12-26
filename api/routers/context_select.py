@@ -38,7 +38,7 @@ from api.schemas.context import (
     SelectContextRequest,
     SelectContextResponse,
 )
-from api.schemas.context_selection import GddSearch
+from models.context_selection import GddSearch
 from constants import ModelNames
 from core.context.context_builder import ContextBuilder
 from services.context_search_stops import ContextSearchStops

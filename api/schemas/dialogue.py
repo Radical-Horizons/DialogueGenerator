@@ -2,7 +2,7 @@
 from typing import Optional, List, Dict, Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 from constants import Defaults, ModelNames
-from api.schemas.context_selection import GddSearch
+from models.context_selection import GddSearch
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 from core.llm.unity_allowed_models import get_unity_structured_output_allowed_models

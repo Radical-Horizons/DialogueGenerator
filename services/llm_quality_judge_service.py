@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional, Set
 
-from api.schemas.dialogue_quality import (
+from models.dialogue_quality import (
     DialogueQualityCriterionDetail,
     EvaluateDialogueQualityResponse,
 )

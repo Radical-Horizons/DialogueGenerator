@@ -12,14 +12,14 @@ from typing import Any, FrozenSet, Iterator, List, Literal, Mapping, MutableMapp
 
 from pydantic import TypeAdapter
 
-from api.schemas.choice_effects import (
+from models.choice_effects import (
     AdjustCounterEffect,
     ChoiceEffectAtom,
     ReputationDeltaEffect,
     SetBoolEffect,
     SetEnumEffect,
 )
-from api.schemas.visibility_conditions import (
+from models.visibility_conditions import (
     FlagBoolCondition,
     FlagCounterCondition,
     FlagEnumCondition,

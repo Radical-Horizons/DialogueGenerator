@@ -1,7 +1,7 @@
 """Schémas Pydantic pour le contexte GDD."""
 from typing import List, Literal, Optional, Dict, Any
 from pydantic import BaseModel, Field, field_validator, model_validator
-from api.schemas.context_selection import (
+from models.context_selection import (
     SectionFilters as SectionFilters,
     SelectedElement as SelectedElement,
     SelectedElements,

@@ -9,7 +9,7 @@ from core.context.context_builder import ContextBuilder
 from services.gdd_loader import GDDData
 from services.gdd_name_resolver import GddNameResolver
 from services.preset_service import PresetService
-from api.schemas.preset import Preset, PresetMetadata, PresetConfiguration
+from models.preset import Preset, PresetMetadata, PresetConfiguration
 
 
 @pytest.fixture
