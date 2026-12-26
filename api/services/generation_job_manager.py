@@ -308,6 +308,10 @@ class GenerationJobManager:
         else:
             logger.debug(f"Attempted to unregister non-existent task for job {job_id}")
     
+    def live_task_count(self) -> int:
+        """Nombre de générations qui tournent : un job jamais suivi reste en file sans rien coûter."""
+        return sum(not task.done() for task in self._tasks.values())
+
     def get_task(self, job_id: str) -> Optional[asyncio.Task]:
         """Tâche de génération du job, si elle tourne encore."""
         return self._tasks.get(job_id)

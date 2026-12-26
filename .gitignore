@@ -112,13 +112,19 @@ data/notion_cache/
 data/batch_jobs/
 # Images des fiches du GDD (story 20.20 lot B) : dépôts d'auteur et copies Notion, des données.
 data/gdd_images/
-# Archives des scènes hors production (story 10.3)
+# Archives hors production (story 10.3), et ce qu'une restauration a remplacé.
 data/scene_backups/
+data/avant-restauration-*/
+data/.restauration-*/
 # Benchmarks : runs = sortie locale (plusieurs Mo) ; criteria/ et suites/ sont semés
 # au démarrage (marqueur .seeded), comme data/presets/ — régénérables, non versionnés.
 data/benchmarks/
 data/gdd_notion_sync/notion_token.secret
-# État / cache sync Notion (régénérable). settings.json / status.json versionnés si l’équipe les suit.
+# Surcharges locales des réglages versionnés : ce que l'administrateur a changé sur cette machine.
+config/*.local.json
+data/gdd_notion_sync/settings.local.json
+# État / cache sync Notion (régénérable).
+data/gdd_notion_sync/status.json
 data/gdd_notion_sync/notion_search_snapshot.json
 data/gdd_notion_sync/full_sync_checkpoint.json
 data/gdd_notion_sync/full_sync_checkpoint.manifest.json

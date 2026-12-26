@@ -103,6 +103,7 @@ export default defineConfig({
         LLM_USAGE_DIR,
         SCENE_BACKUP_GIT_URL: '',
         SCENE_BACKUP_GIT_SSH_KEY: '',
+        SCENE_BACKUP_HEARTBEAT_URL: '',
         ...(DUMMY_LLM
           ? { OPENAI_API_KEY: '', MISTRAL_API_KEY: '', DUMMY_LLM_DELAY_SECONDS: '3', DUMMY_TOOL_SCRIPT }
           : {}),

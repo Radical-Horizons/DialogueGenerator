@@ -13,7 +13,7 @@ Les fiches viennent de Notion et leurs champs changent : un chemin écrit là pe
 Il est **ignoré à la génération** : `ContextFieldManager.filter_fields_by_condition_flags` ne garde que
 les champs qui existent. Au démarrage, une alerte donne le nombre de champs écartés, et le serveur
 démarre quand même, production comprise. Le détail : `STARTUP_REPORT=full`, ou
-`npm run diagnose:prod-context`.
+`npm run diagnose:context-fields`.
 
 `npm run dev:fast` saute ce contrôle ; à ne pas utiliser quand on touche au fichier.
 

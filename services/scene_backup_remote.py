@@ -1,8 +1,9 @@
-"""Copie des archives de scènes dans un dépôt Git privé (story 10.3, R4).
+"""Copie des archives dans un dépôt Git privé (story 10.3, R4).
 
-Un commit par archive : l'arbre du dépôt est le contenu de l'archive, ``manifest.json`` compris,
-donc ``git archive --format=zip`` en rend une que l'application sait lire. Le clone est nu : les
-commits se construisent par ``git fast-import``, sans arbre de travail ni conversion de fins de ligne.
+Un commit par archive : l'arbre du dépôt est le contenu de l'archive sans compte ni secret
+(``read_outside_tree``), donc ``git archive --format=zip`` en rend une que l'application sait lire.
+Le clone est nu : les commits se construisent par ``git fast-import``, sans arbre de travail ni
+conversion de fins de ligne.
 
 Ni l'adresse du dépôt, ni le chemin de la clé, ni la sortie de ``git`` ne vont dans un journal ou
 une erreur : seule la raison en clair sort d'ici.
@@ -27,7 +28,7 @@ from services.scene_backup_archive import (
     MANIFEST_NAME,
     SceneArchiveUnreadableError,
     parse_manifest,
-    read_archive_tree,
+    read_outside_tree,
 )
 
 logger = logging.getLogger(__name__)
@@ -166,7 +167,7 @@ class SceneBackupRemote:
         parent = tip
         for created_at, path in pending:
             try:
-                tree = read_archive_tree(path)
+                tree = read_outside_tree(path)
             except (SceneArchiveUnreadableError, FileNotFoundError):
                 logger.warning("Archive %s non envoyée : illisible ou retirée.", path.name)
                 continue

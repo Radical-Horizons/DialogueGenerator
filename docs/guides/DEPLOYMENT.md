@@ -48,9 +48,10 @@ Sécurité : [SECURITY.md](SECURITY.md).
 
 ## 3. L'API : Gunicorn et systemd
 
-Copier [`gunicorn.conf.example`](../deployment/gunicorn.conf.example) sur `gunicorn.conf.py` et y
-changer `chdir`. **Garder un seul worker** : les générations en cours et leurs flux vivent dans la
-mémoire du processus, un deuxième worker répondrait « job introuvable ».
+`gunicorn.conf.py`, à la racine du dépôt, sert tel quel ; gunicorn et uvicorn-worker sont dans
+`requirements.lock`. Une autre adresse d'écoute se donne en ligne de commande (`--bind`). **Garder un
+seul worker** : les générations en cours et leurs flux vivent dans la mémoire du processus, un deuxième
+worker répondrait « job introuvable ».
 
 `/etc/systemd/system/dialogue-generator.service` :
 

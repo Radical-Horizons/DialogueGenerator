@@ -1,4 +1,4 @@
-"""Schémas des sauvegardes de scènes (story 10.3, R4)."""
+"""Schémas des sauvegardes (story 10.3, R4)."""
 
 from __future__ import annotations
 
@@ -14,10 +14,13 @@ class SceneArchiveItem(BaseModel):
     id: str
     created_at: datetime
     size_bytes: int
-    readable: bool = Field(..., description="Faux : archive abîmée, seulement téléchargeable.")
+    readable: bool = Field(..., description="Faux : archive abîmée, qui reste sur le serveur.")
     scene_count: int | None = Field(None, description="Absent si l'archive est illisible.")
     unreadable_scene_count: int = Field(
         0, description="Scènes archivées telles quelles alors que leur JSON était illisible."
+    )
+    has_author_data: bool = Field(
+        ..., description="Faux : archive des scènes seules, sans comptes, templates ni images."
     )
     kept_as: Literal["daily", "monthly"] | None = Field(
         None, description="Règle qui la garde ; absent : déposée à la main ou illisible."

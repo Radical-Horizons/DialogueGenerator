@@ -59,9 +59,16 @@ def test_file_unreadable_at_startup_is_never_rewritten(
 
 
 def test_adding_a_model_keeps_the_other_keys(llm_config_file: Path) -> None:
-    """Le fichier relu porte le modèle ajouté et tout ce qu'il contenait déjà."""
+    """La relecture rend le modèle ajouté et tout le reste ; le fichier versionné n'a pas bougé."""
+    before = llm_config_file.read_bytes()
     ConfigurationService().upsert_llm_model({"api_identifier": "modele-c"})
 
-    saved = json.loads(llm_config_file.read_text(encoding="utf-8"))
-    assert saved == {**_CONFIG, "available_models": [{"api_identifier": "modele-c"}]}
-    assert [p.name for p in llm_config_file.parent.iterdir()] == ["llm_config.json"]
+    assert ConfigurationService().get_llm_config() == {
+        **_CONFIG,
+        "available_models": [{"api_identifier": "modele-c"}],
+    }
+    assert llm_config_file.read_bytes() == before
+    assert sorted(p.name for p in llm_config_file.parent.iterdir()) == [
+        "llm_config.json",
+        "llm_config.local.json",
+    ]

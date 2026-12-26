@@ -66,7 +66,7 @@
     "deploy": "powershell -ExecutionPolicy Bypass -File scripts/deploy-production.ps1",
     "deploy:skip-build": "powershell -ExecutionPolicy Bypass -File scripts/deploy-production.ps1 -SkipBuild",
     "deploy:skip-restart": "powershell -ExecutionPolicy Bypass -File scripts/deploy-production.ps1 -SkipRestart",
-    "diagnose:prod-context": "node scripts/getPythonPath.js scripts/diagnose_prod_context_validation.py",
+    "diagnose:context-fields": "node scripts/getPythonPath.js scripts/validate_fields.py --report",
     "start:prod": "powershell -ExecutionPolicy Bypass -File scripts/start-production.ps1",
     "start:debug": "powershell -ExecutionPolicy Bypass -File scripts/start-debug.ps1",
     "start:api": "powershell -ExecutionPolicy Bypass -Command \"$env:API_PORT='4243'; node scripts/getPythonPath.js -m api.main\"",

@@ -1,6 +1,7 @@
 """Tests pour le service GDDLoader."""
 import pytest
 import json
+from pathlib import Path
 from services.gdd_loader import GDDLoader, GDDData
 
 
@@ -145,6 +146,35 @@ class TestGDDLoader:
         
         # Devrait retourner la valeur par défaut (liste vide)
         assert result == []
+
+    @pytest.mark.parametrize(
+        "content", [b'{"Nom": "Uthie', b"[1, 2]", b'{"Nom": "Uth\xe9ien"}'],
+        ids=["tronqué", "liste", "pas en UTF-8"],
+    )
+    def test_unreadable_shard_is_named_and_never_cached(
+        self, tmp_gdd_categories_dir: Path, tmp_import_dir: Path, content: bytes
+    ) -> None:
+        """Une fiche illisible est nommée à chaque chargement, sans faire perdre les autres."""
+        species = tmp_gdd_categories_dir / "especes"
+        species.mkdir()
+        (species / "avili.json").write_text('{"Nom": "Avili"}', encoding="utf-8")
+        (species / "uthiens.json").write_bytes(content)
+        loader = GDDLoader(categories_path=tmp_gdd_categories_dir, import_path=tmp_import_dir)
+
+        for _ in range(2):
+            data = loader.load_all()
+            assert [entry["Nom"] for entry in data.species] == ["Avili"]
+            assert data.unreadable_files == ["especes/uthiens.json"]
+
+    def test_unreadable_monolith_and_vision_are_named(
+        self, tmp_gdd_categories_dir: Path, tmp_import_dir: Path
+    ) -> None:
+        """Vision.json et un monolithe illisibles comptent comme les fiches."""
+        (tmp_import_dir / "Vision.json").write_text("{", encoding="utf-8")
+        (tmp_gdd_categories_dir / "chapitres.json").write_text('{"autre": []}', encoding="utf-8")
+        loader = GDDLoader(categories_path=tmp_gdd_categories_dir, import_path=tmp_import_dir)
+
+        assert sorted(loader.load_all().unreadable_files) == ["Vision.json", "chapitres.json"]
     
     def test_load_category_with_cache(self, tmp_gdd_categories_dir, sample_character_data):
         """Test de chargement (le cache est testé via l'interface publique)."""

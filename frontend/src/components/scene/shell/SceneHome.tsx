@@ -58,6 +58,7 @@ import {
 import { sceneHomeSummary } from './sceneHomeModel'
 import { sceneCover, sceneCoverWantsIndex } from './sceneCoverModel'
 import { ErrorLine } from './home/ErrorLine'
+import { HomeBackupAlert } from './home/HomeBackupAlert'
 import { secondaryText } from './home/homeStyles'
 import type { CoverContext, SceneMenuRequest } from './home/homeTypes'
 import { NewSceneButton } from './home/NewSceneButton'
@@ -358,6 +359,7 @@ export function SceneHome({
         }}
       >
         {noticeLine}
+        <HomeBackupAlert compact={compact} />
         <h1
           style={{
             margin: '0 0 9px',
@@ -472,6 +474,7 @@ export function SceneHome({
         </div>
         {createError && <ErrorLine message={createError} />}
         {noticeLine}
+        <HomeBackupAlert compact={compact} />
       </div>
 
       {hasList ? (

@@ -24,7 +24,7 @@ function Get-PythonCandidate {
     Resolve a usable Python command on Windows.
 
     .DESCRIPTION
-    Tries "python" first, then the Windows launcher "py" for 3.12/3.11/3.10.
+    Tries "python" first, then the Windows launcher "py" for 3.12/3.11.
     Returns a PSCustomObject with Exe, Args, VersionText, Major, Minor.
     Returns $null if nothing works.
     #>
@@ -34,7 +34,6 @@ function Get-PythonCandidate {
         @{ Exe = "python"; Args = @() },
         @{ Exe = "py"; Args = @("-3.12") },
         @{ Exe = "py"; Args = @("-3.11") },
-        @{ Exe = "py"; Args = @("-3.10") },
         @{ Exe = "py"; Args = @("-3") }
     )
 
@@ -69,14 +68,14 @@ Write-Host "[1/4] Checking Python..." -ForegroundColor Cyan
 $python = Get-PythonCandidate
 if (-not $python) {
     Write-Host "  ERROR: Python was not found on PATH." -ForegroundColor Red
-    Write-Host "  Install Python 3.10+ from https://www.python.org/downloads/ (recommended)." -ForegroundColor Yellow
+    Write-Host "  Install Python 3.11+ from https://www.python.org/downloads/." -ForegroundColor Yellow
     Write-Host "  Tip: if typing 'python' opens the Microsoft Store, install Python from python.org (includes 'py')." -ForegroundColor Gray
     exit 1
 }
 
-if ($python.Major -lt 3 -or ($python.Major -eq 3 -and $python.Minor -lt 10)) {
+if ($python.Major -lt 3 -or ($python.Major -eq 3 -and $python.Minor -lt 11)) {
     Write-Host ("  ERROR: Unsupported Python version: {0}" -f $python.VersionText) -ForegroundColor Red
-    Write-Host "  Required: Python 3.10+" -ForegroundColor Yellow
+    Write-Host "  Required: Python 3.11+" -ForegroundColor Yellow
     exit 1
 }
 

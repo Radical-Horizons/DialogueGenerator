@@ -3,21 +3,24 @@ import os
 import logging
 import sqlite3
 import tempfile
-from typing import Dict, Any, Optional
-from pathlib import Path
+from typing import Dict, Any, Optional, Sequence
 from api.config.security_config import get_security_config
 from api.app_version import APP_VERSION
 from services.configuration_service import DEFAULT_UNITY_DIALOGUES_PATH
+from services.gdd_loader import GDDLoader
 from services.repositories.sqlite.state import get_database_status
 
-# Import canonique (évite les imports racine dépréciés). Optionnel pour éviter dépendances circulaires.
-try:
-    from core.context.context_builder import ContextBuilder, PROJECT_ROOT_DIR
-except ImportError:
-    ContextBuilder = None  # type: ignore[misc, assignment]
-    PROJECT_ROOT_DIR = None  # type: ignore[misc, assignment]
-
 logger = logging.getLogger(__name__)
+
+#: Raison publique par vérification : ``/health`` est anonyme, donc ni chemin ni texte d'erreur.
+PUBLIC_REASONS = {
+    "config": "Configuration de sécurité à corriger",
+    "storage": "Dossier des scènes inaccessible en écriture",
+    "database": "Base de données indisponible",
+    "gdd_files": "GDD incomplet : fichiers illisibles ou absents",
+    "startup": "Démarrage incomplet : voir le journal du serveur",
+    "llm_connectivity": "Clé d'API du modèle absente",
+}
 
 
 class HealthCheckResult:
@@ -54,121 +57,34 @@ class HealthCheckResult:
         return result
 
 
-def _find_file_case_insensitive(directory: Path, filename: str) -> Optional[Path]:
-    """Trouve un fichier dans un répertoire de manière case-insensitive.
-    
+def check_gdd_files(unreadable_files: Sequence[str] = ()) -> HealthCheckResult:
+    """Dit si le GDD est servi en entier.
+
     Args:
-        directory: Répertoire dans lequel chercher.
-        filename: Nom du fichier à chercher.
-        
+        unreadable_files: Fichiers trouvés illisibles au dernier chargement.
+
     Returns:
-        Chemin vers le fichier trouvé, ou None si non trouvé.
+        ``degraded`` si une source manque ou si un fichier est illisible : l'application
+        fonctionne, mais les fiches concernées n'arrivent plus dans le contexte.
     """
-    if not directory.exists() or not directory.is_dir():
-        return None
-    
-    filename_lower = filename.lower()
-    for file_path in directory.iterdir():
-        if file_path.is_file() and file_path.name.lower() == filename_lower:
-            return file_path
-    
-    return None
+    issues = [*GDDLoader().missing_sources(), *(f"Fichier illisible : {name}" for name in unreadable_files)]
+    if issues:
+        return HealthCheckResult(
+            name="gdd_files", status="degraded", message="GDD incomplet", details={"issues": issues}
+        )
+    return HealthCheckResult(name="gdd_files", status="healthy", message="Fichiers GDD lisibles")
 
 
-def check_gdd_files() -> HealthCheckResult:
-    """Vérifie que les fichiers GDD sont accessibles.
-    
-    Utilise les variables d'environnement GDD_CATEGORIES_PATH et GDD_IMPORT_PATH
-    si définies, sinon utilise les chemins par défaut.
-    
-    Returns:
-        HealthCheckResult avec le statut de vérification.
-    """
-    try:
-        import os
-        
-        # Utiliser les variables d'environnement si définies, sinon les chemins par défaut
-        env_categories_path = os.getenv("GDD_CATEGORIES_PATH")
-        if env_categories_path:
-            gdd_base_path = Path(env_categories_path)
-        else:
-            # Chemin par défaut : DialogueGenerator/data/GDD_categories
-            project_root = Path(__file__).resolve().parent.parent.parent
-            gdd_base_path = project_root / "data" / "GDD_categories"
-        
-        env_import_path = os.getenv("GDD_IMPORT_PATH")
-        if env_import_path:
-            import_base_path = Path(env_import_path)
-            # Si le chemin pointe directement vers Vision.json, c'est bon
-            if import_base_path.name.lower() == "vision.json":
-                vision_file_path = import_base_path
-            # Si le chemin pointe vers Bible_Narrative, chercher Vision.json dedans
-            elif import_base_path.name == "Bible_Narrative":
-                vision_file_path = import_base_path / "Vision.json"
-            # Sinon, chercher Vision.json directement dans le répertoire (data/)
-            else:
-                vision_file_path = import_base_path / "Vision.json"
-        else:
-            # Chemin par défaut : data/Vision.json dans le projet
-            project_root = Path(__file__).resolve().parent.parent.parent
-            vision_file_path = project_root / "data" / "Vision.json"
-            import_base_path = project_root / "data"
-        
-        # Vérifier que les répertoires existent
-        issues = []
-        
-        if not gdd_base_path.exists():
-            issues.append(f"Répertoire GDD non trouvé: {gdd_base_path}")
-        elif not gdd_base_path.is_dir():
-            issues.append(f"Chemin GDD n'est pas un répertoire: {gdd_base_path}")
-        
-        # Vérifier Vision.json (case-insensitive)
-        vision_file_found = _find_file_case_insensitive(import_base_path, "Vision.json")
-        if vision_file_found is None:
-            issues.append(f"Fichier Vision.json non trouvé dans: {import_base_path}")
-        else:
-            vision_file_path = vision_file_found
-        
-        if issues:
-            return HealthCheckResult(
-                name="gdd_files",
-                status="degraded",
-                message="Certains répertoires GDD sont inaccessibles",
-                details={"issues": issues, "gdd_path": str(gdd_base_path), "import_path": str(import_base_path)}
-            )
-        
-        # Vérifier quelques fichiers clés (optionnel, car ils peuvent ne pas tous exister)
-        # Recherche case-insensitive pour compatibilité Windows/Linux
-        key_files = ["personnages.json", "lieux.json"]
-        missing_files = []
-        for key_file in key_files:
-            file_path = _find_file_case_insensitive(gdd_base_path, key_file)
-            if file_path is None:
-                missing_files.append(key_file)
-        
-        if missing_files:
-            return HealthCheckResult(
-                name="gdd_files",
-                status="degraded",
-                message="Certains fichiers GDD clés manquants",
-                details={"missing_files": missing_files, "note": "L'application peut fonctionner avec des fichiers partiels"}
-            )
-        
+def check_startup(failed_steps: Sequence[str] = ()) -> HealthCheckResult:
+    """Rappelle les étapes facultatives du démarrage qui ont échoué (``api/startup.py``)."""
+    if failed_steps:
         return HealthCheckResult(
-            name="gdd_files",
-            status="healthy",
-            message="Fichiers GDD accessibles",
-            details={"gdd_path": str(gdd_base_path), "vision_path": str(vision_file_path)}
+            name="startup",
+            status="degraded",
+            message="Des étapes du démarrage ont échoué",
+            details={"failed_steps": list(failed_steps)},
         )
-    
-    except Exception as e:
-        logger.exception("Erreur lors de la vérification des fichiers GDD")
-        return HealthCheckResult(
-            name="gdd_files",
-            status="unhealthy",
-            message=f"Erreur lors de la vérification: {str(e)}",
-            details={"error": str(e)}
-        )
+    return HealthCheckResult(name="startup", status="healthy", message="Démarrage complet")
 
 
 def check_storage() -> HealthCheckResult:
@@ -242,11 +158,6 @@ def check_config() -> HealthCheckResult:
         issues = []
         
         # Vérifier JWT_SECRET_KEY (si en production)
-        if security_config.is_production and security_config.jwt_secret_key == "your-secret-key-change-in-production":
-            issues.append("JWT_SECRET_KEY utilise la valeur par défaut en production")
-        
-        # Vérifier que la config est valide (sans logger de warnings répétés)
-        # On vérifie seulement les erreurs critiques (production)
         if security_config.is_production and security_config.jwt_secret_key == "your-secret-key-change-in-production":
             issues.append("JWT_SECRET_KEY utilise la valeur par défaut en production")
         
@@ -374,44 +285,38 @@ def check_llm_connectivity() -> HealthCheckResult:
         )
 
 
-def perform_health_checks(detailed: bool = False) -> Dict[str, Any]:
-    """Effectue tous les health checks.
-    
+def perform_health_checks(
+    detailed: bool = False,
+    unreadable_gdd_files: Sequence[str] = (),
+    startup_failures: Sequence[str] = (),
+) -> Dict[str, Any]:
+    """Effectue les health checks.
+
     Args:
-        detailed: Si True, effectue tous les checks détaillés. Si False, retourne juste le statut basique.
-        
+        detailed: Ajoute la vérification du modèle.
+        unreadable_gdd_files: Fichiers GDD illisibles au dernier chargement.
+        startup_failures: Étapes facultatives du démarrage en échec.
+
     Returns:
-        Dictionnaire avec le statut global et les détails des checks.
+        État global, raisons publiques, détail par vérification et version servie.
     """
     checks = [
         check_config(),
         check_storage(),
         check_database(),
+        check_gdd_files(unreadable_gdd_files),
+        check_startup(startup_failures),
     ]
-    
     if detailed:
-        checks.extend([
-            check_gdd_files(),
-            check_llm_connectivity()
-        ])
-    
-    # Déterminer le statut global
-    statuses = [check.status for check in checks]
-    if "unhealthy" in statuses:
-        overall_status = "unhealthy"
-    elif "degraded" in statuses:
-        overall_status = "degraded"
-    else:
-        overall_status = "healthy"
-    
-    # Convertir les résultats en dictionnaires
-    checks_dict = [check.to_dict() for check in checks]
-    
-    result: Dict[str, Any] = {
+        checks.append(check_llm_connectivity())
+
+    statuses = {check.status for check in checks}
+    overall_status = next(
+        (status for status in ("unhealthy", "degraded") if status in statuses), "healthy"
+    )
+    return {
         "status": overall_status,
-        "checks": checks_dict,
-        "timestamp": None,  # Sera ajouté par l'endpoint
+        "reasons": [PUBLIC_REASONS[check.name] for check in checks if check.status != "healthy"],
+        "checks": [check.to_dict() for check in checks],
         "app_version": APP_VERSION,
     }
-    return result
-

@@ -12,7 +12,7 @@ from api.dependencies import (
     get_config_service,
     get_context_builder,
     get_request_id,
-    get_llm_pricing_service,
+    get_llm_catalog_service,
 )
 from api.exceptions import InternalServerException, ValidationException, NotFoundException
 from api.schemas.config import (
@@ -30,7 +30,7 @@ from services.context_field_detector import ContextFieldDetector
 from services.field_suggestion_service import FieldSuggestionService
 from services.context_field_cache import get_context_field_cache
 from core.context.context_builder import ContextBuilder
-from services.llm_pricing_service import LLMPricingService
+from services.llm_catalog_service import LLMCatalogService, ModelPrice
 
 logger = logging.getLogger(__name__)
 
@@ -259,6 +259,19 @@ def _model_to_response(model: Dict[str, Any]) -> LLMModelResponse:
     )
 
 
+def _price_from(
+    body: LLMModelUpsertRequest | LLMModelPatchRequest, default_description: str
+) -> ModelPrice | None:
+    """Tarif demandé, ``None`` si la requête n'en porte pas (les deux prix vont ensemble)."""
+    if body.input_price_per_1M is None or body.output_price_per_1M is None:
+        return None
+    return ModelPrice(
+        input_per_1m=body.input_price_per_1M,
+        output_per_1m=body.output_price_per_1M,
+        description=body.pricing_description or default_description,
+    )
+
+
 @router.post(
     "/llm/models",
     response_model=LLMModelResponse,
@@ -268,7 +281,7 @@ def create_llm_model(
     body: LLMModelUpsertRequest,
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    catalog: Annotated[LLMCatalogService, Depends(get_llm_catalog_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> LLMModelResponse:
     """Ajoute (ou remplace) un modèle LLM dans le catalogue (admin)."""
@@ -315,22 +328,7 @@ def create_llm_model(
                 },
                 request_id=request_id,
             )
-        saved = config_service.upsert_llm_model(entry)
-        if body.input_price_per_1M is not None and body.output_price_per_1M is not None:
-            try:
-                pricing_service.upsert_model_pricing(
-                    model_name=body.api_identifier.strip(),
-                    input_price_per_1M=body.input_price_per_1M,
-                    output_price_per_1M=body.output_price_per_1M,
-                    description=body.pricing_description or body.display_name,
-                )
-            except OSError as pricing_exc:
-                config_service.remove_llm_model(body.api_identifier.strip())
-                raise InternalServerException(
-                    message="Échec de la sauvegarde du tarif LLM (modèle annulé).",
-                    details={"error": str(pricing_exc)},
-                    request_id=request_id,
-                ) from pricing_exc
+        saved = catalog.save_model(entry, _price_from(body, body.display_name))
         return _model_to_response(saved)
     except ValidationException:
         raise
@@ -358,7 +356,7 @@ def patch_llm_model(
     body: LLMModelPatchRequest,
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    catalog: Annotated[LLMCatalogService, Depends(get_llm_catalog_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> LLMModelResponse:
     """Met à jour partiellement un modèle LLM (admin)."""
@@ -404,18 +402,10 @@ def patch_llm_model(
             request_id=request_id,
         )
     try:
-        saved = config_service.upsert_llm_model(existing)
-        if (
-            existing.get("client_type") == "openrouter"
-            and body.input_price_per_1M is not None
-            and body.output_price_per_1M is not None
-        ):
-            pricing_service.upsert_model_pricing(
-                model_name=api_identifier,
-                input_price_per_1M=body.input_price_per_1M,
-                output_price_per_1M=body.output_price_per_1M,
-                description=body.pricing_description or saved.get("display_name"),
-            )
+        price = _price_from(body, existing.get("display_name", api_identifier))
+        saved = catalog.save_model(
+            existing, price if existing.get("client_type") == "openrouter" else None
+        )
         return _model_to_response(saved)
     except OSError as exc:
         raise InternalServerException(
@@ -433,7 +423,7 @@ def delete_llm_model(
     api_identifier: str,
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    catalog: Annotated[LLMCatalogService, Depends(get_llm_catalog_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> None:
     """Supprime un modèle LLM du catalogue (admin)."""
@@ -459,7 +449,7 @@ def delete_llm_model(
             request_id=request_id,
         )
     try:
-        removed = config_service.remove_llm_model(api_identifier)
+        removed = catalog.remove_model(api_identifier)
     except OSError as exc:
         raise InternalServerException(
             message="Échec de la suppression du modèle LLM",
@@ -472,7 +462,6 @@ def delete_llm_model(
             resource_id=api_identifier,
             request_id=request_id,
         )
-    pricing_service.remove_model_pricing(api_identifier)
 
 
 @router.post(

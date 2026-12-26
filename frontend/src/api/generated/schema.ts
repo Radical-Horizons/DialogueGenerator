@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : d88a9bf324f01fd2
+// Schéma : 0985066a6db3840a
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -2327,6 +2327,7 @@ export interface components {
             scene_count: number | null;
             /** @default 0 */
             unreadable_scene_count: number;
+            has_author_data: boolean;
             kept_as: ("daily" | "monthly") | null;
         };
         SceneBackupRemoteStatus: {
