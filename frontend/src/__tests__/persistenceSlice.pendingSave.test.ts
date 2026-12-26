@@ -38,8 +38,10 @@ const refusal = (status: number, data: Record<string, unknown> = {}) =>
 const puts = () => vi.mocked(documentsAPI.putDocument).mock.calls.map(([, body]) => body)
 const unanswered = () => state().unansweredSaves.map(({ saveId }) => saveId)
 
-/** Le prochain envoi du document attend sa réponse. */
-function holdPut(put: typeof documentsAPI.putDocument | typeof documentsAPI.putDocumentKeepalive) {
+/** Le prochain envoi attend sa réponse. */
+function holdPut(
+  put: typeof documentsAPI.putDocument | typeof documentsAPI.putDocumentKeepalive | typeof documentsAPI.putLayout,
+) {
   let answer!: (value: { revision: number }) => void
   let refuse!: (error: unknown) => void
   vi.mocked(put).mockReturnValueOnce(new Promise((resolve, reject) => ([answer, refuse] = [resolve, reject])))
@@ -170,6 +172,49 @@ describe('écrit pendant l’envoi', () => {
   })
 })
 
+describe('réponse de la disposition arrivée trop tard', () => {
+  /** Document accepté, disposition en vol. */
+  async function saveUntilLayout() {
+    state().updateNodePosition('node-a', { x: 900, y: 80 })
+    const { answer } = holdPut(documentsAPI.putLayout)
+    const saved = state().saveDialogue()
+    await vi.waitFor(() => expect(documentsAPI.putLayout).toHaveBeenCalledTimes(1))
+    return { answer, saved }
+  }
+
+  it('autre scène ouverte entre-temps : elle garde son document et sa révision, et ce qui y est tapé reste à enregistrer', async () => {
+    const { answer, saved } = await saveUntilLayout()
+    vi.mocked(documentsAPI.getDocument).mockResolvedValue({
+      document: { ...documentOf('Dehors.'), title: 'Cour' },
+      schemaVersion: '1.2.0',
+      revision: 30,
+    })
+    state().incrementLoadSeq()
+    await state().loadDialogueByDocumentId('scene-b')
+    type('Ouvre.')
+    const { document } = state()
+    answer({ revision: 2 })
+    await saved
+    expect(document).toMatchObject({ title: 'Cour' })
+    expect(state().document).toBe(document)
+    expect(state()).toMatchObject({ documentId: 'scene-b', documentRevision: 30, hasUnsavedChanges: true })
+  })
+
+  it('page quittée entre-temps : la scène reste en cours d’enregistrement jusqu’à la réponse du dernier envoi', async () => {
+    const { answer, saved } = await saveUntilLayout()
+    const last = holdPut(documentsAPI.putDocumentKeepalive)
+    const left = state().saveDialogue({ keepalive: true })
+    answer({ revision: 2 })
+    await saved
+    const { isSaving } = state()
+    // Répondu avant toute vérification : un envoi laissé en vol bloquerait la file des tests suivants.
+    last.answer({ revision: 5 })
+    await left
+    expect(isSaving).toBe(true)
+    expect(state()).toMatchObject({ isSaving: false, documentRevision: 5 })
+  })
+})
+
 describe('disposition en échec après l’accord du document', () => {
   it('le document est acquis : sa copie et sa révision sont tenues, l’enregistrement reste en erreur', async () => {
     type('Entre donc.')
@@ -282,19 +327,20 @@ describe('conflits', () => {
 
   it('la fusion est recopiée au journal local avant de repartir', async () => {
     type('Entre donc.')
-    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
-      refusal(409, { document: documentOf('Reste debout.'), revision: 9 }),
-    )
-    const { answer } = holdPut(documentsAPI.putDocument)
-    const saved = state().saveDialogue()
-    await vi.waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalledTimes(2))
-    const entry = await journal.readJournalEntry({ userId: 'ana', documentId: DOC_ID })
-    expect(entry).toMatchObject({
+    // Demandée au moment du second envoi : la file du journal ne rend que ce qui y est entré avant lui,
+    // jamais la copie que `graphJournalWriter` fait de la même saisie au bout de 150 ms.
+    let journaled: ReturnType<typeof journal.readJournalEntry> | undefined
+    vi.mocked(documentsAPI.putDocument)
+      .mockRejectedValueOnce(refusal(409, { document: documentOf('Reste debout.'), revision: 9 }))
+      .mockImplementationOnce(async () => {
+        journaled = journal.readJournalEntry({ userId: 'ana', documentId: DOC_ID })
+        return { revision: 10 }
+      })
+    await state().saveDialogue()
+    expect(await journaled).toMatchObject({
       baseRevision: 9,
       document: { nodes: [{ line: 'Entre donc.' }, { line: 'Reste debout.' }] },
     })
-    answer({ revision: 10 })
-    await saved
   })
 
   it('page quittée, document et disposition partis ensemble : la fusion attend l’issue de la seconde, perdue, puis la renvoie', async () => {
