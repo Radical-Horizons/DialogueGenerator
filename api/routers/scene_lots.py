@@ -560,13 +560,13 @@ async def preview_scene_lot(
             continue
         selection = select_scene_slots(
             slots,
-            scope,  # type: ignore[arg-type]
+            scope,
             filters,
             parent_node_id=request_data.parent_node_id,
             choice_index=request_data.choice_index,
             busy=busy,
         )
-        scopes.append(_counts(scope, selection))  # type: ignore[arg-type]
+        scopes.append(_counts(scope, selection))
         if scope == request_data.scope:
             selected = selection
     assert selected is not None

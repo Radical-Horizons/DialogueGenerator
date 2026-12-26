@@ -27,6 +27,7 @@ from models.context_selection import (
 )
 from models.gdd_search import (
     ContextSelectionResult,
+    SearchFallbackReason,
     SelectContextRequest,
     SelectionDecision,
     SelectionTrace,
@@ -109,7 +110,7 @@ class ImposedAndExcludedError(ValueError):
 class _Fallback(Exception):
     """Recherche sans résultat : seules les fiches imposées restent."""
 
-    def __init__(self, reason: str, detail: str) -> None:
+    def __init__(self, reason: SearchFallbackReason, detail: str) -> None:
         """Garde le code et le détail pour la trace."""
         super().__init__(detail)
         self.reason = reason
@@ -252,7 +253,7 @@ class GddPassageSelector:
         try:
             chosen = await self._choose(search, should_stop)
         except _Fallback as stop:
-            search.trace.fallback_reason = stop.reason  # type: ignore[assignment]
+            search.trace.fallback_reason = stop.reason
             search.trace.fallback_detail = stop.detail
             level = logging.INFO if stop.reason == "cancelled" else logging.WARNING
             logger.log(level, "Recherche dans le GDD sans résultat (%s) : %s", stop.reason, stop.detail)

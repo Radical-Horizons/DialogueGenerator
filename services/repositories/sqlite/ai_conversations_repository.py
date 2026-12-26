@@ -107,7 +107,7 @@ class AIConversationsRepository:
             reasoning_summary=str(row[5]) if row[5] is not None else None,
             llm_call_id=str(row[6]) if row[6] is not None else None,
             model_name=str(row[7]) if row[7] is not None else None,
-            cost_usd=float(row[8]) if row[8] is not None else None,  # type: ignore[arg-type]
+            cost_usd=float(row[8]) if row[8] is not None else None,
             created_at=str(row[9]),
         )
 

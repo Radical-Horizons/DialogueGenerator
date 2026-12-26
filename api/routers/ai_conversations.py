@@ -57,14 +57,14 @@ def _message_response(view: AIConversationMessageView) -> AIConversationMessageR
     return AIConversationMessageResponse(
         id=view.id,
         position=view.position,
-        role=view.role,  # type: ignore[arg-type]
+        role=view.role,
         content=view.content,
         reasoning_summary=view.reasoning_summary,
         llm_call_id=view.llm_call_id,
         model_name=view.model_name,
         cost_usd=view.cost_usd,
         created_at=view.created_at,
-        sources=view.sources,  # type: ignore[arg-type]
+        sources=view.sources,
     )
 
 

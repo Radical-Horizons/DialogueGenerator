@@ -55,17 +55,6 @@ class ICostBudgetRepository(Protocol):
         """
         ...
 
-    def update_budget(self, user_id: str, month: str, amount: float, quota: float) -> None:
-        """Met à jour le budget pour un utilisateur et un mois.
-        
-        Args:
-            user_id: ID de l'utilisateur.
-            month: Mois au format "YYYY-MM".
-            amount: Montant dépensé.
-            quota: Quota mensuel.
-        """
-        ...
-    
     def add_cost(self, user_id: str, month: str, delta: float, quota: float) -> float:
         """Ajoute un coût au montant dépensé de manière atomique.
 
@@ -192,30 +181,6 @@ class FileCostBudgetRepository:
         """
         return self._load_all_budgets().get(user_id)
     
-    def update_budget(self, user_id: str, month: str, amount: float, quota: float) -> None:
-        """Met à jour le budget pour un utilisateur et un mois.
-        
-        Opération atomique avec protection contre les race conditions.
-        
-        Args:
-            user_id: ID de l'utilisateur.
-            month: Mois au format "YYYY-MM".
-            amount: Montant dépensé.
-            quota: Quota mensuel.
-        """
-        with self._lock:  # Protection contre les race conditions (opération atomique)
-            budgets = self._load_all_budgets()
-            
-            budgets[user_id] = {
-                "month": month,
-                "amount": amount,
-                "quota": quota,
-                "updated_at": datetime.now().isoformat()
-            }
-            
-            self._save_all_budgets(budgets)
-            logger.debug(f"Budget mis à jour pour {user_id} ({month}): {amount:.2f}€ / {quota:.2f}€")
-
     def add_cost(self, user_id: str, month: str, delta: float, quota: float) -> float:
         """Ajoute un coût au budget (opération atomique, thread-safe).
 

@@ -195,7 +195,7 @@ def _expand_tree_response_from_result(
             )
             for f in result.failed_parent_details
         ],
-        expansion_status=result.expansion_status,  # type: ignore[arg-type]
+        expansion_status=result.expansion_status,
         validation_warnings=validation_warnings,
         cost_usd=cost_usd,
         llm_model_identifier=llm_model,
