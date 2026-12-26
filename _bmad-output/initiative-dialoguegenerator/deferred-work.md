@@ -72,6 +72,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-infrastructure-setup-brownfield/tickets/story-multi-provider-llm-avec-openrouter-extension-adr-plan.md`
   summary: Rollback transactionnel complet create/patch/delete entre llm_config et llm_pricing (pricing OSError après delete catalogue).
   evidence: Edge Case Hunter — états partiels possibles hors chemin create déjà rollbacké ; rare en single-process file I/O.
+  status: done (dette 2026-12-26) — `LLMCatalogService` (services/llm_catalog_service.py) écrit ou remet les deux fichiers ; tests/services/test_llm_catalog_service.py refuse l'écriture de chacun, à la création, au remplacement et au retrait.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-infrastructure-setup-brownfield/tickets/story-multi-provider-llm-avec-openrouter-extension-adr-plan.md`
   summary: Validation stricte du provider localStorage et message explicite si bascule modèle Unity silencieuse.
   evidence: Edge Case Hunter — pattern de fallback déjà utilisé pour GPT-5.6 ; hors scope MVP OpenRouter.

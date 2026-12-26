@@ -22,8 +22,9 @@ ssh ubuntu@137.74.115.203
 ### Déploiement : Git sur le VPS
 
 - `npm run deploy` part d'un dépôt local propre et identique à `origin/<branche>`, sinon il refuse (`-SkipPreflight` pour passer outre). `npm run deploy -- -DryRun` affiche les commandes distantes sans rien lancer.
-- Déroulé : build local → envoi dans `frontend/dist.next` → sauvegarde → **`git reset --hard origin/main`** → **`pip install`** → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
+- Déroulé : build local → envoi dans `frontend/dist.next` → sauvegarde → **`git reset --hard origin/main`** → réglages du serveur remis en surcharge → **`pip install`** → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
 - Les modifications faites sur le serveur dans des fichiers suivis (ex. `data/GDD_categories`) sont **écrasées** par GitHub — comportement voulu — mais copiées d'abord dans la sauvegarde.
+- Les modèles, tarifs et réglages de synchro changés depuis l'application vivent dans `config/llm_config.local.json`, `config/llm_pricing.local.json` et `data/gdd_notion_sync/settings.local.json` : git les ignore, un déploiement ne les touche pas. Les supprimer, c'est revenir aux valeurs livrées (puis redémarrer).
 - Ancien mode merge : lancer le script PowerShell avec **`-GitUseAutostash`** si tu dois absolument tenter un `git pull --autostash`.
 - Branche suivie : **`main`**. Un correctif : `npm run deploy -- -GitRemoteBranch hotfix/1.14.7`, depuis cette branche.
 

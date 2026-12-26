@@ -6,7 +6,7 @@ from typing import Optional, Dict, Any, List, Union
 import logging
 
 from constants import is_production_environment
-from services.atomic_io import write_text_atomic
+from services.layered_config import LLM_CONFIG_COLLECTIONS, LayeredConfigFile
 
 logger = logging.getLogger(__name__)
 
@@ -22,11 +22,8 @@ DEFAULT_UNITY_DIALOGUES_PATH = DIALOGUE_GENERATOR_DIR / "Assets" / "Dialogue"
 
 class ConfigurationService:
     def __init__(self):
-        # Fichiers illisibles au chargement : le service tourne sur leurs valeurs par défaut,
-        # et les enregistrer effacerait toutes les autres clés du fichier.
-        self._unreadable_files: set[Path] = set()
-
-        self.llm_config: Dict[str, Any] = self._load_json_file(LLM_CONFIG_FILE_PATH, default={})
+        self._llm_config_file = LayeredConfigFile(LLM_CONFIG_FILE_PATH, LLM_CONFIG_COLLECTIONS)
+        self.llm_config: Dict[str, Any] = self._load_llm_config()
         self.context_config: Dict[str, Any] = self._load_json_file(CONTEXT_CONFIG_FILE_PATH, default={})
         self.prompts_metadata: Dict[str, Any] = self._load_json_file(PROMPTS_METADATA_FILE_PATH, default={})
 
@@ -54,32 +51,7 @@ class ConfigurationService:
                 logger.warning(f"Error decoding {file_path}. Returning default: {default}")
             except IOError as e:
                 logger.error(f"Could not read {file_path}: {e}. Returning default: {default}")
-            self._unreadable_files.add(file_path)
         return default
-
-    def _save_json_file(self, file_path: Path, data: Dict[str, Any]) -> bool:
-        """Saves data to a JSON file.
-
-        Args:
-            file_path (Path): The path to the JSON file.
-            data (Dict[str, Any]): The data to save.
-        
-        Returns:
-            bool: True if successful, False otherwise (écriture ratée, ou fichier illisible
-            au démarrage : il faut le réparer puis relancer l'application).
-        """
-        if file_path in self._unreadable_files:
-            logger.error(f"{file_path} was unreadable at startup: not overwritten.")
-            return False
-        try:
-            write_text_atomic(file_path, json.dumps(data, indent=4))
-            return True
-        except IOError:
-            logger.error(f"Could not write to {file_path}.")
-            return False
-        except Exception as e:
-            logger.error(f"An unexpected error occurred while saving to {file_path}: {e}")
-            return False
 
     # --- LLM Config specific methods ---
     def get_llm_config(self) -> Dict[str, Any]:
@@ -90,10 +62,56 @@ class ConfigurationService:
         """Gets a specific LLM setting."""
         return self.llm_config.get(key, default)
 
-    def save_llm_config(self, config: Dict[str, Any]) -> bool: # Added if LLM config can be modified
-        """Saves LLM configuration to the file."""
-        self.llm_config = config.copy()
-        return self._save_json_file(LLM_CONFIG_FILE_PATH, self.llm_config)
+    def _load_llm_config(self) -> Dict[str, Any]:
+        """Lit ``llm_config.json`` et sa surcharge, sans choix local devenu sans objet.
+
+        Un modèle par défaut ou une chaîne de repli réglés sur place peuvent viser un modèle que
+        la version suivante a retiré du catalogue : la valeur livrée reprend alors sa place.
+        """
+        config = self._llm_config_file.load()
+        shipped = self._llm_config_file.load_base()
+        known = {self._model_id(model) for model in config.get("available_models") or []}
+        if config.get("default_model") != shipped.get("default_model") and (
+            config.get("default_model") not in known
+        ):
+            logger.warning(
+                "Modèle par défaut %r retiré du catalogue : retour à %r.",
+                config.get("default_model"),
+                shipped.get("default_model"),
+            )
+            config["default_model"] = shipped.get("default_model")
+        if config.get("fallback_chain") != shipped.get("fallback_chain"):
+            chain = [model for model in config.get("fallback_chain") or [] if model in known]
+            config["fallback_chain"] = chain or shipped.get("fallback_chain") or []
+        return config
+
+    @staticmethod
+    def _model_id(model: Any) -> str:
+        """Identifiant d'une entrée du catalogue, vide si elle n'en a pas."""
+        if not isinstance(model, dict):
+            return ""
+        return str(model.get("api_identifier") or model.get("model_identifier") or "").strip()
+
+    def save_llm_config(self, config: Dict[str, Any]) -> bool:
+        """Enregistre la configuration LLM dans la surcharge locale.
+
+        Args:
+            config: Configuration complète.
+
+        Returns:
+            Faux si l'écriture a échoué ; la configuration d'avant reste alors en service.
+        """
+        try:
+            self._persist_llm_config(config)
+        except OSError as error:
+            logger.error("Configuration LLM non enregistrée : %s", error)
+            return False
+        return True
+
+    def _persist_llm_config(self, config: Dict[str, Any]) -> None:
+        """Écrit puis met en service ; un échec d'écriture (``OSError``) ne change rien."""
+        self._llm_config_file.save(config)
+        self.llm_config = dict(config)
 
     def get_available_llm_models(self) -> List[Dict[str, Any]]:
         """Retrieves the list of available LLM models from the LLM config."""
@@ -113,24 +131,19 @@ class ConfigurationService:
 
         Raises:
             ValueError: Si api_identifier manque.
+            OSError: Écriture impossible ; le catalogue n'a pas changé.
         """
         api_id = model_entry.get("api_identifier")
         if not isinstance(api_id, str) or not api_id.strip():
             raise ValueError("api_identifier requis")
         api_id = api_id.strip()
         models = list(self.llm_config.get("available_models", []))
-        replaced = False
-        for index, existing in enumerate(models):
-            existing_id = existing.get("api_identifier") or existing.get("model_identifier")
-            if existing_id == api_id:
-                models[index] = model_entry
-                replaced = True
-                break
-        if not replaced:
-            models.append(model_entry)
-        self.llm_config["available_models"] = models
-        if not self._save_json_file(LLM_CONFIG_FILE_PATH, self.llm_config):
-            raise OSError("Échec de la sauvegarde de llm_config.json")
+        position = next(
+            (index for index, model in enumerate(models) if self._model_id(model) == api_id),
+            len(models),
+        )
+        models[position : position + 1] = [model_entry]
+        self._persist_llm_config({**self.llm_config, "available_models": models})
         return model_entry
 
     def remove_llm_model(self, api_identifier: str) -> bool:
@@ -141,21 +154,16 @@ class ConfigurationService:
 
         Returns:
             True si un modèle a été retiré.
+
+        Raises:
+            OSError: Écriture impossible ; le catalogue n'a pas changé.
         """
         api_identifier = str(api_identifier or "").strip()
         models = list(self.llm_config.get("available_models", []))
-        filtered = [
-            m
-            for m in models
-            if isinstance(m, dict)
-            and str(m.get("api_identifier") or m.get("model_identifier") or "").strip()
-            != api_identifier
-        ]
+        filtered = [model for model in models if self._model_id(model) != api_identifier]
         if len(filtered) == len(models):
             return False
-        self.llm_config["available_models"] = filtered
-        if not self._save_json_file(LLM_CONFIG_FILE_PATH, self.llm_config):
-            raise OSError("Échec de la sauvegarde de llm_config.json")
+        self._persist_llm_config({**self.llm_config, "available_models": filtered})
         return True
 
     def get_llm_fallback_chain(self) -> List[str]:

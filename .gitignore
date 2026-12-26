@@ -116,7 +116,11 @@ data/scene_backups/
 # au démarrage (marqueur .seeded), comme data/presets/ — régénérables, non versionnés.
 data/benchmarks/
 data/gdd_notion_sync/notion_token.secret
-# État / cache sync Notion (régénérable). settings.json / status.json versionnés si l’équipe les suit.
+# Surcharges locales des réglages versionnés : ce que l'administrateur a changé sur cette machine.
+config/*.local.json
+data/gdd_notion_sync/settings.local.json
+# État / cache sync Notion (régénérable).
+data/gdd_notion_sync/status.json
 data/gdd_notion_sync/notion_search_snapshot.json
 data/gdd_notion_sync/full_sync_checkpoint.json
 data/gdd_notion_sync/full_sync_checkpoint.manifest.json

@@ -252,7 +252,7 @@ async def endpoint(
 
 ### Configuration Files
 
-- `config/llm_config.json`: LLM model configuration
+- `config/llm_config.json`: LLM model configuration (shipped base; per-machine changes go to the git-ignored `config/llm_config.local.json`)
 - `config/context_config.json`: Context field definitions
 - `config/system_prompts.json`: System prompt templates
 - `config/scene_instructions/`: Scene instruction templates

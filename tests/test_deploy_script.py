@@ -196,7 +196,15 @@ def sandbox(tmp_path: Path) -> Iterator[Sandbox]:
     (local / "scripts").mkdir(parents=True)
     shutil.copy(SCRIPT, local / "scripts")
     shutil.copy(ROOT / "scripts/verify-app-version.js", local / "scripts")
-    _write(local / ".gitignore", "dist/\ndist.next/\n/data/app.db\n.env\n.venv/\n__pycache__/\n")
+    shutil.copy(ROOT / "scripts/keep_server_config.py", local / "scripts")
+    (local / "services").mkdir()
+    for module in ("layered_config.py", "atomic_io.py"):
+        shutil.copy(ROOT / "services" / module, local / "services")
+    _write(
+        local / ".gitignore",
+        "dist/\ndist.next/\n/data/app.db\n.env\n.venv/\n__pycache__/\nconfig/*.local.json\n",
+    )
+    _write(local / "config/llm_config.json", json.dumps({"default_model": "a", "temperature": 0.7}))
     _write(local / "requirements.lock", "")
     _write(local / "data/presets/réglage un.json", "origine")
     _write(local / "data/a_supprimer.json", "origine")
@@ -212,6 +220,7 @@ def sandbox(tmp_path: Path) -> Iterator[Sandbox]:
 
     box.set_version("1.0.1")
     _write(local / "data/nouveau.json", "version de la cible")
+    _write(local / "config/llm_config.json", json.dumps({"default_model": "b", "temperature": 0.7}))
     box.commit("1.0.1")
     box.git(local, "push", "-q", "origin", "hotfix/1.0.1")
     for name in ("index.html", "sw.js", "manifest.webmanifest", "assets/index-NOUVEAU.js"):
@@ -221,6 +230,7 @@ def sandbox(tmp_path: Path) -> Iterator[Sandbox]:
     _write(server / "data/presets/réglage un.json", SECRET)
     (server / "data/a_supprimer.json").unlink()
     _write(server / "data/nouveau.json", "non suivi sur le serveur")
+    _write(server / "config/llm_config.json", json.dumps({"default_model": "a", "temperature": 0.2}))
     _write(server / ".env", SECRET)
     with sqlite3.connect(server / "data/app.db") as connection:
         connection.execute("CREATE TABLE t (v TEXT)")
@@ -265,7 +275,7 @@ def test_dry_run_shows_the_remote_commands_in_order_and_contacts_nothing() -> No
     assert run.returncode == 0, run.stdout + run.stderr
     steps = [
         "npm run build", "scp -r", "'.backup app.db'", "git reset --hard --quiet",
-        "pip install -r", "systemctl restart", "/health", "Nouveau frontend en ligne",
+        "python scripts/keep_server_config.py", "pip install -r", "systemctl restart", "/health", "Nouveau frontend en ligne",
     ]  # fmt: skip
     positions = [run.stdout.index(step) for step in steps]
     assert positions == sorted(positions)
@@ -299,6 +309,11 @@ def test_full_deploy_saves_then_switches(sandbox: Sandbox) -> None:
     head = sandbox.git(sandbox.local, "rev-parse", "HEAD")
     assert sandbox.git(sandbox.server, "rev-parse", "HEAD") == head
     assert (sandbox.server / ".env").read_text(encoding="utf-8") == SECRET
+    settings = [
+        json.loads((sandbox.server / "config" / name).read_text(encoding="utf-8"))
+        for name in ("llm_config.json", "llm_config.local.json")
+    ]
+    assert settings == [{"default_model": "b", "temperature": 0.7}, {"temperature": 0.2}]
     assert sandbox.restarts() == 1
     assert {sandbox.online(name) for name in ("index.html", "sw.js", "assets/index-NOUVEAU.js")} == {
         "nouveau"

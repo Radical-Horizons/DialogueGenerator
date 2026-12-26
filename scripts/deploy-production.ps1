@@ -5,8 +5,8 @@
 #   npm run deploy -- -GitRemoteBranch hotfix/1.14.7
 #   npm run deploy -- -DryRun -SkipBuild      (affiche les commandes distantes, n'en lance aucune)
 #
-# Ordre : préalables -> build -> dist.next -> nginx -> sauvegarde -> git -> pip -> redémarrage
-#         -> /health à la bonne version -> bascule de dist -> contrôle public.
+# Ordre : préalables -> build -> dist.next -> nginx -> sauvegarde -> git -> réglages du serveur
+#         -> pip -> redémarrage -> /health à la bonne version -> bascule de dist -> contrôle public.
 # Le premier échec arrête tout avec le code 1 ; ce que les visiteurs voient ne change qu'à la bascule.
 #
 # Fichier UTF-8 sans BOM : PowerShell 5.1 le lit en Windows-1252. D'où des messages affichés et des
@@ -355,6 +355,16 @@ git log -1 --format='Code : %h %s'
 cd "$REPO"
 git reset --hard --quiet "refs/remotes/origin/$BRANCHE"
 git log -1 --format='Code : %h %s'
+'@
+}
+
+if (-not $SkipGitPull) {
+    Write-Step "Reglages faits sur le serveur"
+    Invoke-Remote -Variables "REPO='$ServerPath'" -FailureMessage "Les reglages du serveur n'ont pas pu etre gardes. Le service n'a pas ete redemarre. $rollbackHint" -Script @'
+cd "$REPO"
+# Celle que l'etape de sauvegarde vient d'ecrire.
+DEST="$(find "$REPO-backups" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*-[0-9]*' | sort | tail -n 1)"
+.venv/bin/python scripts/keep_server_config.py "$DEST"
 '@
 }
 

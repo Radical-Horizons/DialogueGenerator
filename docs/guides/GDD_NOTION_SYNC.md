@@ -8,9 +8,10 @@ Le backend peut **télécharger le GDD depuis Notion** et l’écrire sous `data
 
 | Élément | Emplacement |
 |--------|-------------|
-| Paramètres (sources, intervalle, filtres) | `data/gdd_notion_sync/settings.json` |
+| Paramètres livrés (sources, intervalle, filtres) | `data/gdd_notion_sync/settings.json` (versionné) |
+| Paramètres changés sur cette machine | `data/gdd_notion_sync/settings.local.json` (ignoré par git, seulement les différences) |
 | Token Notion (prioritaire sur l’env) | `data/gdd_notion_sync/notion_token.secret` |
-| Statut dernier run | `data/gdd_notion_sync/status.json` |
+| Statut dernier run | `data/gdd_notion_sync/status.json` (ignoré par git) |
 | Manifeste incrémental | `data/.gdd_snapshot/manifest.json` |
 | Checkpoint sync complète | `data/gdd_notion_sync/full_sync_checkpoint.json` (+ `.manifest.json`) |
 | Snapshots avant promotion | `data/GDD_categories/.archive/<id>/` |
@@ -33,7 +34,7 @@ Deux mécanismes distincts contrôlent quelles sources sont synchronisées :
 
 | Mécanisme | Où | Usage |
 |-----------|-----|--------|
-| **`included_categories` persisté** | `settings.json` | Défaut pour chaque run (`included_filter=persisted`, défaut API). Mis à jour via `PUT /config` ou bouton **Sauver** de l’UI. |
+| **`included_categories` persisté** | `settings.json` et sa surcharge locale | Défaut pour chaque run (`included_filter=persisted`, défaut API). Mis à jour via `PUT /config` ou bouton **Sauver** de l’UI. |
 | **Filtre éphémère UI** | Query `included_filter=ui` + `included_category` répété | Cases cochées **sans** sauvegarde : le prochain run utilise uniquement cette sélection. L’UI envoie ce mode à chaque sync depuis v1.8.4. |
 
 **Sync incrémentale et complète** appliquent le même filtre de périmètre (`collect_eligible_sources` dans `services/gdd_notion_sync_scope.py`). Avant juillet 2026, la sync incrémentale ignorait parfois le périmètre coché — corrigé ; les deux modes sont alignés.

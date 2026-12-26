@@ -1,58 +1,61 @@
 """Service de calcul des prix pour les appels LLM."""
-import json
 import logging
-from datetime import date
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from constants import is_production_environment
-from services.atomic_io import write_text_atomic
+from services.layered_config import LLM_PRICING_COLLECTIONS, LayeredConfigFile
 
 logger = logging.getLogger(__name__)
 
-# Coefficients du cache de prompt, gardés quand l'admin modifie le prix d'un modèle.
-_CACHE_RATE_KEYS: tuple[str, ...] = ("cached_input_rate", "cache_write_rate")
+# Coefficients du modèle, gardés quand l'admin modifie son prix.
+_RATE_KEYS: tuple[str, ...] = ("cached_input_rate", "cache_write_rate", "fast_rate")
 
 # Chemin vers le fichier de configuration des prix
 PRICING_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "llm_pricing.json"
 
 
 class LLMPricingService:
-    """Service pour calculer les coûts des appels LLM basés sur les modèles.
-    
-    Charge les tarifs depuis config/llm_pricing.json et calcule les coûts
-    en fonction du nombre de tokens (input/output).
+    """Calcule le coût des appels LLM d'après ``config/llm_pricing.json`` et sa surcharge locale.
+
+    Le middleware de budget, le suivi d'usage et l'écran d'administration ont chacun leur
+    instance : un tarif enregistré par l'une est relu par les autres dès l'appel suivant.
     """
-    
+
     def __init__(self, config_path: Optional[Path] = None):
         """Initialise le service de pricing.
-        
+
         Args:
             config_path: Chemin vers le fichier de configuration des prix.
                         Si None, utilise le chemin par défaut.
         """
-        self.config_path = config_path or PRICING_CONFIG_PATH
-        self._pricing_config: Optional[Dict] = None
-        self._load_config()
-    
-    def _load_config(self) -> None:
-        """Charge la configuration des prix depuis le fichier JSON.
-        
-        Raises:
-            FileNotFoundError: Si le fichier de configuration n'existe pas.
-            json.JSONDecodeError: Si le fichier JSON est invalide.
-        """
-        try:
-            with open(self.config_path, 'r', encoding='utf-8') as f:
-                self._pricing_config = json.load(f)
-            logger.info(f"Configuration des prix LLM chargée depuis {self.config_path}")
-        except FileNotFoundError:
-            logger.error(f"Fichier de configuration des prix introuvable: {self.config_path}")
-            self._pricing_config = {}
-        except json.JSONDecodeError as e:
-            logger.error(f"Erreur de décodage JSON dans {self.config_path}: {e}")
-            self._pricing_config = {}
-    
+        self._file = LayeredConfigFile(config_path or PRICING_CONFIG_PATH, LLM_PRICING_COLLECTIONS)
+        self._pricing_config: Dict[str, Any] = {}
+        self._stamp: tuple[tuple[int, int] | None, ...] | None = None
+        self._refresh()
+
+    def _refresh(self) -> None:
+        """Relit la grille si l'un des deux fichiers a changé."""
+        stamp = self._file.stamp()
+        if stamp == self._stamp:
+            return
+        self._stamp = stamp
+        self._pricing_config = self._file.load()
+        if not self._models():
+            logger.error("Aucun tarif LLM dans %s", self._file.base_path)
+
+    def _models(self) -> Dict[str, Any]:
+        """Tarifs par modèle."""
+        models = self._pricing_config.get("models")
+        return models if isinstance(models, dict) else {}
+
+    def _save(self, models: Dict[str, Any]) -> None:
+        """Enregistre une grille ; en cas d'échec, celle d'avant reste en mémoire et sur disque."""
+        self._file.save({**self._pricing_config, "models": models})
+        self._stamp = None
+        self._refresh()
+
     def max_reference_cost(self, prompt_tokens: int, completion_tokens: int) -> float:
         """Coût maximal parmi tous les modèles connus (pré-check conservateur).
 
@@ -63,13 +66,9 @@ class LLMPricingService:
         Returns:
             Coût USD maximal théorique sur la grille chargée, ou 0.0 si grille vide.
         """
-        if not self._pricing_config:
-            return 0.0
-        models = self._pricing_config.get("models", {})
-        if not isinstance(models, dict) or not models:
-            return 0.0
+        self._refresh()
         best = 0.0
-        for _name, pricing in models.items():
+        for pricing in self._models().values():
             if not isinstance(pricing, dict):
                 continue
             inp = float(pricing.get("input_price_per_1M", 0.0) or 0.0)
@@ -88,11 +87,8 @@ class LLMPricingService:
             Dictionnaire avec 'input_price_per_1M' et 'output_price_per_1M',
             ou None si le modèle n'est pas trouvé.
         """
-        if not self._pricing_config:
-            return None
-        
-        models = self._pricing_config.get("models", {})
-        return models.get(model_name)
+        self._refresh()
+        return self._models().get(model_name)
     
     def calculate_cost(
         self,
@@ -161,14 +157,6 @@ class LLMPricingService:
         
         return total_cost
     
-    def reload_config(self) -> None:
-        """Recharge la configuration des prix depuis le fichier.
-        
-        Utile pour mettre à jour les prix sans redémarrer l'application.
-        """
-        self._load_config()
-        logger.info("Configuration des prix LLM rechargée")
-
     def upsert_model_pricing(
         self,
         model_name: str,
@@ -176,7 +164,7 @@ class LLMPricingService:
         output_price_per_1M: float,
         description: Optional[str] = None,
     ) -> None:
-        """Crée ou met à jour le tarif d'un modèle dans ``llm_pricing.json``.
+        """Crée ou met à jour le tarif d'un modèle dans la surcharge locale.
 
         Args:
             model_name: Identifiant API du modèle.
@@ -191,41 +179,35 @@ class LLMPricingService:
         if not model_name or not str(model_name).strip():
             raise ValueError("model_name requis pour upsert_model_pricing")
 
-        if self._pricing_config is None:
-            self._pricing_config = {"models": {}}
-
-        models = self._pricing_config.setdefault("models", {})
-        if not isinstance(models, dict):
-            models = {}
-            self._pricing_config["models"] = models
-
+        self._refresh()
+        previous = self._models().get(model_name)
+        kept = previous if isinstance(previous, dict) else {}
         entry: Dict[str, Any] = {
             "input_price_per_1M": float(input_price_per_1M),
             "output_price_per_1M": float(output_price_per_1M),
+            **{key: kept[key] for key in ("description", *_RATE_KEYS) if key in kept},
         }
         if description is not None:
             entry["description"] = description
-        elif isinstance(models.get(model_name), dict) and "description" in models[model_name]:
-            entry["description"] = models[model_name]["description"]
-        previous = models.get(model_name)
-        if isinstance(previous, dict):
-            for rate_key in _CACHE_RATE_KEYS:
-                if rate_key in previous:
-                    entry[rate_key] = previous[rate_key]
 
-        models[model_name] = entry
-        self._pricing_config["last_updated"] = date.today().isoformat()
-
-        self._write_config()
+        self._save({**self._models(), model_name: entry})
         logger.info("Tarif LLM upsert pour %s", model_name)
 
-    def _write_config(self) -> None:
-        """Enregistre les tarifs puis les relit."""
-        write_text_atomic(
-            Path(self.config_path),
-            json.dumps(self._pricing_config, indent=2, ensure_ascii=False) + "\n",
-        )
-        self.reload_config()
+    def restore_model_pricing(self, model_name: str, previous: Optional[Dict[str, Any]]) -> None:
+        """Remet le tarif relevé avant une opération qui n'est pas allée au bout.
+
+        Args:
+            model_name: Identifiant API du modèle.
+            previous: Tarif d'avant (``get_model_pricing``), ``None`` s'il n'y en avait pas.
+
+        Raises:
+            OSError: Si l'écriture du fichier échoue.
+        """
+        if previous is None:
+            self.remove_model_pricing(model_name)
+            return
+        self._refresh()
+        self._save({**self._models(), model_name: deepcopy(previous)})
 
     def remove_model_pricing(self, model_name: str) -> bool:
         """Supprime le tarif d'un modèle s'il existe.
@@ -235,13 +217,12 @@ class LLMPricingService:
 
         Returns:
             True si une entrée a été supprimée.
-        """
-        if not self._pricing_config:
-            return False
-        models = self._pricing_config.get("models", {})
-        if not isinstance(models, dict) or model_name not in models:
-            return False
-        del models[model_name]
-        self._write_config()
-        return True
 
+        Raises:
+            OSError: Si l'écriture du fichier échoue.
+        """
+        self._refresh()
+        if model_name not in self._models():
+            return False
+        self._save({name: price for name, price in self._models().items() if name != model_name})
+        return True
