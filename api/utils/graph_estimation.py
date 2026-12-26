@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Iterable, List, Optional, Union
 
 from api.routers.graph_router_helpers import raise_if_over_budget, resolve_and_enrich_graph_context
+from api.schemas.dialogue import GenerateUnityDialogueRequest
 from api.schemas.graph import EstimateCostRequest
 from constants import Defaults, PlayableCharacters
 from core.context.context_builder import ContextBuilder
@@ -320,3 +321,40 @@ async def raise_if_requests_over_budget(
         parent_count=len(requests),
         slot_count=call_count,
     )
+
+
+async def raise_if_opening_over_budget(
+    request_data: GenerateUnityDialogueRequest,
+    *,
+    config_service: ConfigurationService,
+    token_service: TokenEstimationService,
+    prompt_context_factory: GraphPromptContextFactory,
+    pricing_service: LLMPricingService,
+    cost_service: CostGovernanceService,
+    request_id: str,
+) -> None:
+    """Refuse, avant tout job et tout appel, une ouverture qui dépasse le budget mensuel.
+
+    Raises:
+        APIException: 429 ``QUOTA_EXCEEDED``.
+    """
+
+    def check() -> None:
+        model_id = request_data.llm_model_identifier
+        system_prompt = request_data.system_prompt_override or config_service.get_llm_config().get(
+            "system_prompt_template", ""
+        )
+        prompt = prompt_context_factory.build_opening(request_data).raw_prompt
+        prompt_tokens, completion_tokens = token_service.estimate_tokens(
+            f"{system_prompt}\n\n{prompt}", model_id
+        )
+        estimated_cost = pricing_service.calculate_cost(
+            model_name=model_id,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=capped_completion_tokens(
+                completion_tokens, request_data.max_completion_tokens
+            ),
+        )
+        raise_if_over_budget(cost_service, estimated_cost, request_id)
+
+    await asyncio.to_thread(check)

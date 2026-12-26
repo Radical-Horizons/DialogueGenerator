@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Dict, Iterator
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock
 from uuid import uuid4
 
 import pytest
@@ -28,9 +28,20 @@ from models.dialogue_quality import (
     EvaluateDialogueQualityResponse,
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
-from services.dialogue_tree_expansion_service import TreeExpansionError, TreeExpansionResult
+from core.llm.llm_client import ILLMClient
+from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
+from services.dialogue_tree_expansion_service import (
+    DialogueTreeExpansionService,
+    TreeExpansionError,
+    TreeExpansionResult,
+)
+from services.graph_node_orchestrator import GraphNodeOrchestrator
+from services.llm_cost_estimation import USD_TO_EUR_RATE
+from services.llm_pricing_service import LLMPricingService
+from services.llm_usage_service import LLMUsageService
 from services.preset_service import PresetService
-from services.template_ab_testing_service import TemplateABTestingService
+from services.repositories.llm_usage_repository import FileLLMUsageRepository
+from services.template_ab_testing_service import AB_TEST_USAGE_ENDPOINT, TemplateABTestingService
 from services.template_service import TemplateService
 
 
@@ -714,3 +725,57 @@ def test_ab_test_expand_uses_luna(ab_client: TestClient) -> None:
     kwargs = expansion.expand.await_args.kwargs
     assert kwargs["llm_model_identifier"] == "gpt-6-luna"
     assert kwargs["allow_partial"] is False
+
+
+@pytest.mark.asyncio
+async def test_ab_test_cost_counts_the_start(
+    ab_client: TestClient, template_service: TemplateService, tmp_path: Path
+) -> None:
+    """Le coût d'une génération couvre tout l'arbre, première réplique comprise."""
+    usage = LLMUsageService(
+        repository=FileLLMUsageRepository(storage_dir=str(tmp_path / "usage")),
+        pricing_service=LLMPricingService(),
+    )
+
+    class PaidClient(ILLMClient):
+        """Un nœud à deux réponses par appel, inscrit sous l'essai A/B."""
+
+        model_name = "gpt-6-luna"
+
+        async def generate_variants(self, *_args: Any, **_kwargs: Any) -> list[Any]:
+            """Inscrit l'appel, puis rend le nœud."""
+            usage.track_usage(
+                request_id="ab", model_name=self.model_name, prompt_tokens=1000, completion_tokens=100,
+                total_tokens=1100, duration_ms=1, success=True, endpoint=AB_TEST_USAGE_ENDPOINT,
+            )
+            node = {"line": "« Soit. »", "choices": [{"text": "A"}, {"text": "B"}]}
+            return [UnityDialogueGenerationResponse.model_validate({"title": "Scène", "node": node})]
+
+    ab_service = TemplateABTestingService(
+        template_service=template_service, storage_dir=tmp_path / "ab-tests"
+    )
+    queued = ab_service.create_queued_test(
+        template_a_id=_create_custom(ab_client, name="Alpha"),
+        template_b_id=_create_custom(ab_client, name="Beta"),
+        generations_per_template=1,
+        max_depth=1,
+    )
+    context_builder = MagicMock()
+    context_builder.get_characters_names.return_value = ["char-alpha"]
+    result = await ab_service.run_ab_test(
+        str(queued["testId"]),
+        expansion_service=DialogueTreeExpansionService(
+            GraphNodeOrchestrator(prompt_context_factory=MagicMock()), context_builder
+        ),
+        generation_llm_client=PaidClient(),
+        judge_llm_client=Mock(),
+        judge_service=Mock(evaluate_graph=AsyncMock(return_value=_judge_response(8))),
+        config_service=Mock(),
+        usage_service=usage,
+    )
+
+    records = usage.repository.get_all()
+    nodes = sum(len(row["document"]["nodes"]) for row in result["generations"])
+    assert len(records) == nodes == 6
+    spent = sum(record.estimated_cost for record in records) * USD_TO_EUR_RATE
+    assert sum(row["costEur"] for row in result["generations"]) == pytest.approx(spent, rel=1e-3)

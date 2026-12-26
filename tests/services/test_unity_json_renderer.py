@@ -1,7 +1,6 @@
 """Tests for UnityJsonRenderer."""
 
 import pytest
-import json
 
 from services.json_renderer import UnityJsonRenderer
 # Imports d'Interaction supprimés - système obsolète
@@ -152,13 +151,14 @@ class TestUnityJsonRenderer:
         assert len(errors) == 0
         # "END" est reconnu comme nœud spécial valide
     
-    def test_render_unity_nodes(self, renderer: UnityJsonRenderer):
-        """Test de rendu de nœuds Unity en JSON."""
+    def test_normalized_nodes(self, renderer: UnityJsonRenderer):
+        """Nœuds valides rendus tels quels, sans leurs champs vides."""
         nodes = [
             {
                 "id": "START",
                 "speaker": "TEST_NPC",
                 "line": "Hello",
+                "nextNode": "",
                 "choices": [
                     {
                         "text": "Choice 1",
@@ -168,20 +168,17 @@ class TestUnityJsonRenderer:
             }
         ]
         
-        json_str = renderer.render_unity_nodes(nodes, normalize=True)
-        
-        # Vérifier que c'est du JSON valide
-        parsed = json.loads(json_str)
-        assert isinstance(parsed, list)
+        parsed = renderer.normalized_nodes(nodes)
         assert len(parsed) == 1
+        assert "nextNode" not in parsed[0]
         assert parsed[0]["id"] == "START"
         assert parsed[0]["speaker"] == "TEST_NPC"
         assert parsed[0]["line"] == "Hello"
         assert len(parsed[0]["choices"]) == 1
         assert parsed[0]["choices"][0]["targetNode"] == "END"
     
-    def test_render_unity_nodes_validation_error(self, renderer: UnityJsonRenderer):
-        """Test que render_unity_nodes lève une erreur si la validation échoue."""
+    def test_normalized_nodes_validation_error(self, renderer: UnityJsonRenderer):
+        """Test que normalized_nodes lève une erreur si la validation échoue."""
         nodes = [
             {
                 "id": "NODE_1",
@@ -190,4 +187,4 @@ class TestUnityJsonRenderer:
         ]
         
         with pytest.raises(ValueError, match="Erreurs de validation"):
-            renderer.render_unity_nodes(nodes)
+            renderer.normalized_nodes(nodes)

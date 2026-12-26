@@ -16,8 +16,6 @@ from api.schemas.dialogue import (
     EstimateTokensResponse,
     PreviewPromptRequest,
     PreviewPromptResponse,
-    GenerateUnityDialogueRequest,
-    GenerateUnityDialogueResponse,
     BatchExportRequest,
     BatchExportResponse,
     BatchExportFailedItemResponse,
@@ -40,25 +38,18 @@ from api.dependencies import (
     get_request_id,
     get_prompt_engine,
     get_config_service,
-    get_cost_governance_service,
     get_llm_pricing_service,
     get_skill_catalog_service,
     get_trait_catalog_service,
-    get_unity_dialogue_orchestrator,
     get_export_log_service,
     get_document_persistence_service,
     get_dialogue_metadata_service,
     get_batch_validation_service,
     get_batch_validation_job_manager,
     get_llm_usage_service,
-    get_token_estimation_service,
-    require_non_guest,
 )
-from api.routers.graph_router_helpers import annotate_opening_nodes
-from services.llm_call_provenance import collect_node_provenance
 from core.prompt.prompt_engine import PromptEngine, PromptInput, BuiltPrompt
 from api.exceptions import (
-    APIException,
     InternalServerException,
     NotFoundException,
     ValidationException,
@@ -111,19 +102,15 @@ from api.schemas.unity_export import (
     ExportPreviewResponse,
     ValidateSchemaResponse,
 )
-from api.utils.opening_estimation import raise_if_opening_over_budget
-from services.cost_governance_service import CostGovernanceService
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import (
     DEFAULT_COMPLETION_TOKENS_PER_NODE,
-    TokenEstimationService,
     capped_completion_tokens,
 )
 from constants import Defaults
 from services.context_token_budget import compute_context_selection_token_metrics
 from services.context_truncator import cap_context_text_to_budget, count_tokens_in_prompt_context_element
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -248,9 +235,6 @@ def get_dialogue_metadata(
             resource_id=document_id,
             request_id=request_id,
         ) from exc
-
-
-# NOTE: L'endpoint /generate/interactions a été supprimé. Utiliser /generate/unity-dialogue à la place.
 
 
 def _build_prompt_from_request(
@@ -581,62 +565,6 @@ async def estimate_tokens(
             details=error_details,
             request_id=request_id
         )
-
-
-@router.post(
-    "/generate/unity-dialogue",
-    response_model=GenerateUnityDialogueResponse,
-    status_code=status.HTTP_200_OK
-)
-async def generate_unity_dialogue(
-    request_data: GenerateUnityDialogueRequest,
-    orchestrator: Annotated[UnityDialogueOrchestrator, Depends(get_unity_dialogue_orchestrator)],
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    request_id: Annotated[str, Depends(get_request_id)],
-    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
-    persistence_service: Annotated[
-        DocumentPersistenceService, Depends(get_document_persistence_service)
-    ],
-    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
-    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
-    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
-) -> GenerateUnityDialogueResponse:
-    """Génère un nœud de dialogue au format Unity JSON.
-    
-    Utilise UnityDialogueOrchestrator pour factoriser la logique
-    avec le streaming SSE. Avec ``dialogue_id``, le nœud créé est rattaché à son appel.
-    """
-    require_non_guest(current_user)
-    await raise_if_opening_over_budget(
-        request_data,
-        orchestrator=orchestrator,
-        token_service=token_service,
-        pricing_service=pricing_service,
-        cost_service=cost_service,
-        request_id=request_id,
-    )
-    try:
-        # Appel simple sans streaming (usage REST)
-        with collect_node_provenance() as provenance:
-            result = await orchestrator.generate(request_data)
-        if request_data.dialogue_id:
-            await asyncio.to_thread(
-                annotate_opening_nodes,
-                usage_service,
-                persistence_service,
-                current_user,
-                provenance,
-                result.json_content,
-                request_data.dialogue_id,
-            )
-        return result
-        
-    except Exception as e:
-        if isinstance(e, APIException):
-            raise
-        logger.exception(f"Erreur lors de la génération Unity JSON (request_id: {request_id})")
-        raise InternalServerException(message=str(e), request_id=request_id)
-
 
 
 @router.post(

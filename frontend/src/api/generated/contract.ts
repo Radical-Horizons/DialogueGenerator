@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 576a8ad6348c9116
+// Schéma : 419ade100e83259d
 
 import type { components } from './schema'
 import type * as M0 from '@/types/template'
@@ -139,7 +139,6 @@ export type Contract = [
   Sent<M2.GenerateNodeRequest, Api['GenerateNodeRequest'], Unknown<M2.GenerateNodeRequest, Api['GenerateNodeRequest']>>,
   Received<M2.GenerateNodeResponse, Api['GenerateNodeResponse'], Unknown<M2.GenerateNodeResponse, Api['GenerateNodeResponse']>>,
   Sent<M4.GenerateUnityDialogueRequest, Api['GenerateUnityDialogueRequest'], Unknown<M4.GenerateUnityDialogueRequest, Api['GenerateUnityDialogueRequest']>>,
-  Received<M4.GenerateUnityDialogueResponse, Api['GenerateUnityDialogueResponse'], Unknown<M4.GenerateUnityDialogueResponse, Api['GenerateUnityDialogueResponse']>>,
   Received<M22.GenerationDraft, Api['GenerationDraft'], Unknown<M22.GenerationDraft, Api['GenerationDraft']>>,
   Received<M3.GenerationLogEntry, Api['GenerationLogEntry'], Unknown<M3.GenerationLogEntry, Api['GenerationLogEntry']>>,
   Received<M3.GenerationLogsResponse, Api['GenerationLogsResponse'], Unknown<M3.GenerationLogsResponse, Api['GenerationLogsResponse']>>,

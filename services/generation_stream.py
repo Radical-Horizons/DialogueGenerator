@@ -6,8 +6,8 @@ les reçoit (``StreamChunk``), en tire un **brouillon** (titre, réplique, texte
 réponses) et tient le coût engagé, que l'appel aille au bout ou non.
 
 Le puits passe par une ``ContextVar``, comme la provenance : seul
-``UnityDialogueGenerationService.generate_dialogue_node`` (et la boucle de la page
-Générer) le lit, l'orchestrateur du graphe et son aiguillage n'en savent rien.
+``UnityDialogueGenerationService.generate_dialogue_node`` le lit, l'orchestrateur du
+graphe et son aiguillage n'en savent rien.
 """
 
 from __future__ import annotations

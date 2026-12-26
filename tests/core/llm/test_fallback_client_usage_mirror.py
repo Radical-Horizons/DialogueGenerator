@@ -32,7 +32,6 @@ class _StubFallback(ILLMClient):
         self.last_call_cost = 0.042
         self.last_usage_prompt_tokens = 100
         self.last_usage_completion_tokens = 200
-        self.reasoning_trace = {"summary": "Je réfléchis."}
 
     async def generate_variants(
         self,
@@ -69,4 +68,3 @@ async def test_fallback_mirrors_last_usage_after_success() -> None:
     assert fb.last_call_cost == pytest.approx(0.042)
     assert fb.last_usage_prompt_tokens == 100
     assert fb.last_usage_completion_tokens == 200
-    assert fb.reasoning_trace == {"summary": "Je réfléchis."}

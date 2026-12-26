@@ -34,7 +34,6 @@ from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
 from services.scene_dramatis import context_has_location
 from services.template_service import TemplateService
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -371,7 +370,6 @@ class TemplateABTestingService:
         test_id: str,
         *,
         expansion_service: DialogueTreeExpansionService,
-        unity_orchestrator: UnityDialogueOrchestrator,
         generation_llm_client: Any,
         judge_llm_client: Any,
         judge_service: LLMQualityJudgeService,
@@ -384,7 +382,6 @@ class TemplateABTestingService:
         Args:
             test_id: Test queued.
             expansion_service: Expand-tree (persist=false).
-            unity_orchestrator: Orchestrateur START.
             generation_llm_client: Client Luna (ou dummy).
             judge_llm_client: Client juge 4.7.
             judge_service: ``LLMQualityJudgeService``.
@@ -423,7 +420,6 @@ class TemplateABTestingService:
                         index=index,
                         max_depth=max_depth,
                         expansion_service=expansion_service,
-                        unity_orchestrator=unity_orchestrator,
                         generation_llm_client=generation_llm_client,
                         judge_llm_client=judge_llm_client,
                         judge_service=judge_service,
@@ -458,7 +454,6 @@ class TemplateABTestingService:
         index: int,
         max_depth: int,
         expansion_service: DialogueTreeExpansionService,
-        unity_orchestrator: UnityDialogueOrchestrator,
         generation_llm_client: Any,
         judge_llm_client: Any,
         judge_service: LLMQualityJudgeService,
@@ -488,14 +483,12 @@ class TemplateABTestingService:
         }
         try:
             result: TreeExpansionResult = await expansion_service.expand(
-                unity_orchestrator=unity_orchestrator,
                 llm_client=generation_llm_client,
                 user_instructions=instructions,
                 context_selections=context,
                 max_depth=max_depth,
                 max_choices=max_choices,
                 llm_model_identifier=ModelNames.ECONOMY,
-                title=f"A/B {template_name} #{index + 1}",
                 scene_type=config.sceneType or None,
                 include_narrative_guides=True,
                 organization_mode="narrative",

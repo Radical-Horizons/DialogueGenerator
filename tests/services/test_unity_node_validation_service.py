@@ -23,7 +23,7 @@ def test_validate_choice_count_capped_allows_single_choice() -> None:
 
 
 def test_validate_enriched_nodes_detects_duplicate_ids() -> None:
-    """IDs dupliqués détectés comme en render_unity_nodes."""
+    """IDs dupliqués détectés comme par UnityJsonRenderer."""
     nodes = [
         {"id": "A", "line": "x", "choices": [{"text": "c", "targetNode": "END"}]},
         {"id": "A", "line": "y"},

@@ -1,24 +1,24 @@
 /**
  * Première réplique d'une scène vide, sur le **vrai serveur** et son client LLM factice : job créé, texte
- * posé en `START`, puis la même demande refusée quand le quota ne couvre pas son vrai prompt.
+ * posé en `START` ; interruption, reprise après un rechargement ; refus quand le quota ne couvre pas son
+ * vrai prompt.
  */
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 import { gotoSceneGraphAndWaitForDocument, seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
-const OPENING_JOBS = '/api/v1/dialogues/generate/jobs'
+const OPENING_JOBS = '/api/v1/unity-dialogues/graph/opening/jobs'
 
 test.describe('Première réplique', () => {
   test.skip(process.env.E2E_DUMMY_LLM !== '1', 'Vrai serveur au client factice seulement : npm run test:e2e:scene')
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
 
-  test('écrite par le job d’ouverture, refusée sans job quand le quota ne la couvre pas', async ({
-    page,
-    request,
-  }, testInfo) => {
-    const id = `${uniqueE2EDocumentId('e2e-opening', testInfo)}-${Date.now().toString(36)}`
+  let id = ''
+
+  test.beforeEach(async ({ request }, testInfo) => {
+    id = `${uniqueE2EDocumentId('e2e-opening', testInfo)}-${Date.now().toString(36)}`
     await seedDocumentWithRetry(request, API_BASE, id, {
       schemaVersion: '1.2.0',
       title: id,
@@ -31,18 +31,65 @@ test.describe('Première réplique', () => {
       },
       nodes: [],
     })
+  })
+  test.afterEach(async ({ request }) => {
+    await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
+  })
+
+  const slotOf = (page: Page) => page.getByRole('region', { name: 'Première réplique à écrire' })
+  const start = (page: Page) => page.locator('.react-flow__node[data-id="START"]')
+
+  /** Lance l'ouverture et rend le corps de sa demande. */
+  async function generate(page: Page): Promise<Record<string, unknown>> {
+    const field = slotOf(page).getByTestId('write-slot-instructions')
+    await field.fill('Il attend devant la forge.')
+    const sent = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith(OPENING_JOBS))
+    await field.press('Control+Enter')
+    return (await sent).postDataJSON() as Record<string, unknown>
+  }
+  /** Le texte arrive par morceaux : l'emplacement écrit, sa réplique n'est pas encore posée. */
+  const expectWriting = async (slot: Locator) => {
+    await expect(slot).toHaveAttribute('data-slot-status', 'streaming', { timeout: E2E_MS.ui })
+    await expect(slot.getByTestId('write-slot-draft')).toContainText(/\S/, { timeout: E2E_MS.ui })
+  }
+
+  test('interrompue : le texte reçu reste, « Garder ce qui est écrit » le pose en START', async ({ page }) => {
+    await gotoSceneGraphAndWaitForDocument(page, id)
+    await generate(page)
+    const slot = slotOf(page)
+    await expectWriting(slot)
+    await slot.getByTestId('write-slot-interrupt').click()
+    await expect(slot).toHaveAttribute('data-slot-status', 'interrupted', { timeout: E2E_MS.ui })
+    await expect(start(page)).toHaveCount(0)
+    await slot.getByTestId('write-slot-keep').click()
+    await expect(start(page)).toBeVisible({ timeout: E2E_MS.graphField })
+  })
+
+  test('page rechargée pendant l’écriture : le même job reprend et pose START', async ({ page }) => {
+    const created: string[] = []
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().endsWith(OPENING_JOBS)) created.push(req.url())
+    })
+    await gotoSceneGraphAndWaitForDocument(page, id)
+    await generate(page)
+    await expectWriting(slotOf(page))
+    const reopened = page.waitForRequest((req) => /\/generate-node\/jobs\/[^/]+\/stream/.test(req.url()))
+    await page.reload()
+    await reopened
+    await expect(start(page)).toBeVisible({ timeout: E2E_MS.documentLoad })
+    await expect(slotOf(page)).toHaveCount(0)
+    expect(created).toHaveLength(1)
+  })
+
+  test('écrite par le job d’ouverture, refusée sans job quand le quota ne la couvre pas', async ({ page, request }) => {
     const budgetUrl = `${API_BASE}/api/v1/costs/budget`
     const { quota } = (await (await request.get(budgetUrl)).json()) as { quota: number }
     try {
       await gotoSceneGraphAndWaitForDocument(page, id)
-      const slot = page.getByRole('region', { name: 'Première réplique à écrire' })
-      await slot.getByTestId('write-slot-instructions').fill('Il attend devant la forge.')
-      const sent = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith(OPENING_JOBS))
-      await slot.getByTestId('write-slot-instructions').press('Control+Enter')
-      const body = (await sent).postDataJSON() as Record<string, unknown>
+      const body = await generate(page)
 
-      await expect(page.locator('.react-flow__node[data-id="START"]')).toBeVisible({ timeout: E2E_MS.graphField })
-      await expect(slot).toHaveCount(0)
+      await expect(start(page)).toBeVisible({ timeout: E2E_MS.graphField })
+      await expect(slotOf(page)).toHaveCount(0)
 
       await request.put(budgetUrl, { data: { quota: 0.0001 } })
       const refused = await request.post(`${API_BASE}${OPENING_JOBS}`, { data: body })
@@ -52,7 +99,6 @@ test.describe('Première réplique', () => {
       expect(error.details.estimated_cost).toBeGreaterThan(0.0001)
     } finally {
       await request.put(budgetUrl, { data: { quota } })
-      await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`).catch(() => {})
     }
   })
 })

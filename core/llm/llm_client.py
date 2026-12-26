@@ -38,9 +38,6 @@ class ILLMClient(ABC):
     simulated: bool = False
     """Client factice : rien n'est facturé ni inscrit à l'usage."""
 
-    reasoning_trace: Optional[Dict[str, Any]] = None
-    """Résumé de raisonnement du dernier appel, s'il en a donné un."""
-
     last_call_cost: float = 0.0
     """Coût du dernier appel inscrit à l'usage, en dollars, réponse inutilisable comprise."""
 

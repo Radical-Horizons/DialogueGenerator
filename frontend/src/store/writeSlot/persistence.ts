@@ -3,6 +3,7 @@
  * de l'onglet), textes payés pas encore posés (`localStorage`, story 20.29).
  */
 import type { GenerationDraft } from '../../api/graphGenerationJobs'
+import type { GenerateNodeResponse } from '../../types/graph'
 import { ACTIVE_STATUSES, holdsText, lostStream, type WriteSlotGeneration } from './model'
 
 /** Ce qu'il faut garder d'un job en cours pour rouvrir son flux après un rechargement. */
@@ -24,11 +25,16 @@ export type PersistedJob = Pick<
 
 export const JOBS_STORAGE_KEY = 'dialogueGenerator.writeSlotJobs.v1'
 
+/** Flux d'ouverture d'avant la chaîne unique : son adresse n'existe plus, la rouvrir dirait « connexion perdue ». */
+const RETIRED_STREAMS = '/api/v1/dialogues/generate/jobs/'
+
 export function readPersistedJobs(): Record<string, PersistedJob> {
   try {
     const raw = sessionStorage.getItem(JOBS_STORAGE_KEY)
     const parsed = raw ? (JSON.parse(raw) as unknown) : null
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, PersistedJob>) : {}
+    if (!parsed || typeof parsed !== 'object') return {}
+    const jobs = Object.entries(parsed as Record<string, PersistedJob>)
+    return Object.fromEntries(jobs.filter(([, job]) => !job.streamUrl.includes(RETIRED_STREAMS)))
   } catch {
     return {}
   }
@@ -75,11 +81,24 @@ export type PersistedResult = Omit<PersistedJob, 'streamUrl'> & {
   costEngagedUsd?: number
 }
 
+/** Ouverture payée, gardée avant la chaîne unique : son dialogue en texte devient le nœud reçu. */
+function withReceivedNode(stored: PersistedResult): PersistedResult {
+  const former = stored.result?.response as { json_content?: string; title?: string } | undefined
+  if (!stored.result || !former?.json_content) return stored
+  const [node] = JSON.parse(former.json_content) as Record<string, unknown>[]
+  return {
+    ...stored,
+    result: { ...stored.result, response: { node: { title: former.title, ...node } } as unknown as GenerateNodeResponse },
+  }
+}
+
 export function readPersistedResults(): Record<string, PersistedResult> {
   try {
     const raw = localStorage.getItem(RESULTS_STORAGE_KEY)
     const parsed = raw ? (JSON.parse(raw) as unknown) : null
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, PersistedResult>) : {}
+    if (!parsed || typeof parsed !== 'object') return {}
+    const results = Object.entries(parsed as Record<string, PersistedResult>)
+    return Object.fromEntries(results.map(([key, stored]) => [key, withReceivedNode(stored)]))
   } catch {
     return {}
   }

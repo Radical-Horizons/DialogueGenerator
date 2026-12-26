@@ -11,7 +11,7 @@ import type { GddSearchSelection } from './sceneSearch'
 
 /**
  * Type pour le prompt brut réellement utilisé pour la génération.
- * Ce prompt provient de raw_prompt dans EstimateTokensResponse ou GenerateUnityDialogueResponse.
+ * Ce prompt provient de raw_prompt dans EstimateTokensResponse.
  * C'est le SEUL prompt qui doit être affiché comme "PROMPT BRUT" dans l'UI.
  */
 export type RawPrompt = string
@@ -395,29 +395,10 @@ export interface GenerateUnityDialogueRequest extends BasePromptRequest {
   max_completion_tokens?: number | null
   reasoning_effort?: ReasoningEffort | null
   organization_mode?: string
-  /** Aligné Pydantic ``reasoning_summary`` (ex. ``"auto"``). */
-  reasoning_summary?: 'auto' | null
   /** Dialogue auquel rattacher le nœud créé (coût par nœud, conversations IA). */
   dialogue_id?: string | null
   /** Autre option d'une première réplique déjà écrite (type d'action au suivi d'usage). */
   variant?: boolean
-}
-
-export interface ReasoningTrace {
-  effort?: string
-  summary?: string
-  items?: Array<Record<string, unknown> | string>
-  items_count?: number
-}
-
-export interface GenerateUnityDialogueResponse {
-  json_content: string
-  title?: string | null
-  reasoning_trace?: ReasoningTrace | null
-  raw_prompt: RawPrompt
-  prompt_hash: string
-  estimated_tokens: number
-  structured_prompt?: import('./prompt').PromptStructure | null
 }
 
 export interface BatchExportFailedItem {

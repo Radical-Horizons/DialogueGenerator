@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import asdict
-from typing import Annotated, Any, Callable, Dict, List, Mapping, Optional
+from typing import Annotated, Any, Callable, Dict, List, Mapping, Optional, Union
 
 from fastapi import APIRouter, Depends, status
 
@@ -51,6 +51,7 @@ from api.schemas.batch_node_generation import (
     BatchGenerateParentItemResponse,
     SuggestedConnectionPayload,
 )
+from api.schemas.dialogue import GenerateUnityDialogueRequest
 from api.schemas.graph import (
     EstimateCostRequest,
     GenerateNodeRequest,
@@ -62,6 +63,8 @@ from api.utils.batch_job_resume import resolve_resume_job_id
 from api.utils.graph_estimation import raise_if_requests_over_budget
 from services.job_ownership import job_owner_key
 from core.context.context_builder import ContextBuilder
+from core.llm.llm_client import ILLMClient
+from models.llm_usage import OPENING_ENDPOINT
 from services.batch_node_generation_service import (
     BATCH_GENERATE_HARD_MAX,
     BATCH_GENERATE_JOB_MIN,
@@ -73,7 +76,7 @@ from services.batch_node_generation_service import (
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
-from services.graph_node_orchestrator import GraphNodeOrchestrator
+from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.generation_intention import intent_notes, resolve_intent_notes
 from services.llm_call_provenance import collect_node_provenance
@@ -184,13 +187,19 @@ def _assert_job_owner(
         )
 
 
-def generation_action(request_data: GenerateNodeRequest) -> UsageAction:
-    """Type d'action d'une demande ``generate-node`` au suivi d'usage."""
-    return "variant" if request_data.variant else "continuation"
+#: Suite d'une réplique, ou ouverture d'une scène (sans parent).
+GenerationRequest = Union[GenerateNodeRequest, GenerateUnityDialogueRequest]
+
+
+def generation_action(request_data: GenerationRequest) -> UsageAction:
+    """Type d'action d'une génération de réplique au suivi d'usage."""
+    if request_data.variant:
+        return "variant"
+    return "opening" if isinstance(request_data, GenerateUnityDialogueRequest) else "continuation"
 
 
 async def execute_generate_node(
-    request_data: GenerateNodeRequest,
+    request_data: GenerationRequest,
     *,
     current_user: Mapping[str, object],
     config_service: ConfigurationService,
@@ -202,11 +211,11 @@ async def execute_generate_node(
     configure_client: Optional[Callable[[Any], None]] = None,
     provenance_out: Optional[Dict[str, str]] = None,
 ) -> GenerateNodeResponse:
-    """Génère le(s) nœud(s) d'une demande ``generate-node`` (budget déjà contrôlé).
+    """Génère le(s) nœud(s) d'une suite, ou la première réplique d'une scène (budget déjà contrôlé).
 
-    Partagé par ``POST /generate-node`` et le job diffusé (story 20.11) : même client,
-    même contexte, même provenance et même réponse. Les exceptions remontent telles
-    quelles ; chaque route les traduit.
+    Partagé par ``POST /generate-node``, les jobs diffusés (story 20.11) et le lot de scène : même
+    client, même provenance et même réponse. Les exceptions remontent telles quelles ; chaque
+    route les traduit.
 
     Args:
         request_data: Demande de génération.
@@ -229,54 +238,40 @@ async def execute_generate_node(
         config_service,
         usage_service,
         request_id,
+        endpoint=OPENING_ENDPOINT if isinstance(request_data, GenerateUnityDialogueRequest) else None,
     )
     apply_reasoning_effort(llm_client, request_data.reasoning_effort)
     apply_max_completion_tokens(llm_client, request_data.max_completion_tokens)
     if configure_client is not None:
         configure_client(llm_client)
 
-    dramatis, enriched_context = resolve_and_enrich_graph_context(
-        request_data.context_selections,
-        player_character_id=request_data.player_character_id,
-        npc_speaker_id=request_data.npc_speaker_id,
-        context_builder=context_builder,
-    )
-
-    with collect_node_provenance() as provenance, intent_notes(
-        resolve_intent_notes(request_data.intent_notes, config_service)
-    ) as intentions:
-        result = await orchestrator.generate(
-            llm_client=llm_client,
-            parent_node_id=request_data.parent_node_id,
-            parent_node_content=request_data.parent_node_content,
-            user_instructions=request_data.user_instructions,
-            context_selections=enriched_context,
-            system_prompt_override=request_data.system_prompt_override,
-            max_choices=request_data.max_choices,
-            target_choice_index=request_data.target_choice_index,
-            generate_all_choices=request_data.generate_all_choices,
-            dialogue_nodes=request_data.dialogue_nodes,
-            player_character_id=dramatis.player_character_id,
-            choices_mode=request_data.choices_mode,
-            npc_speaker_id=dramatis.npc_speaker_id,
-            narrative_tags=request_data.narrative_tags,
-            author_profile=request_data.author_profile,
-            llm_model_identifier=request_data.llm_model_identifier,
-            max_context_tokens=request_data.max_context_tokens,
-            target_outcome=request_data.target_outcome,
-            game_rules=request_data.game_rules,
-        )
+    intentions: Mapping[str, str] = {}
+    fingerprint: Optional[str] = None
+    template: Dict[str, Optional[str]] = {}
+    with collect_node_provenance() as provenance:
+        if isinstance(request_data, GenerateUnityDialogueRequest):
+            result = await orchestrator.generate_opening(request_data, llm_client)
+        else:
+            with intent_notes(
+                resolve_intent_notes(request_data.intent_notes, config_service)
+            ) as intentions:
+                result = await _generate_continuation(
+                    request_data, llm_client, orchestrator, context_builder
+                )
+            fingerprint = await asyncio.to_thread(
+                fingerprint_for_selections_safe, context_builder, request_data.context_selections
+            )
+            template = {
+                "template_id": request_data.template_id,
+                "template_name": request_data.template_name,
+            }
     if provenance_out is not None:
         provenance_out.update(provenance)
 
-    suggested_connections = [
-        SuggestedConnection(**conn) for conn in result.suggested_connections
-    ]
-
     logger.info(
-        "generate-node terminé: %d nœud(s), parent: %s (request_id: %s)",
+        "Génération terminée: %d nœud(s), parent: %s (request_id: %s)",
         len(result.nodes),
-        result.parent_node_id,
+        result.parent_node_id or "aucun (ouverture)",
         request_id,
     )
 
@@ -289,30 +284,60 @@ async def execute_generate_node(
             provenance,
             result.nodes,
             request_data.dialogue_id,
-            template_id=request_data.template_id,
-            template_name=request_data.template_name,
             compute_relevance=True,
+            **template,
         )
-
-    gdd_fp = await asyncio.to_thread(
-        fingerprint_for_selections_safe,
-        context_builder,
-        request_data.context_selections,
-    )
 
     return GenerateNodeResponse(
         node=result.nodes[0] if result.nodes else None,
         nodes=result.nodes if len(result.nodes) > 1 else None,
-        suggested_connections=suggested_connections,
+        suggested_connections=[SuggestedConnection(**conn) for conn in result.suggested_connections],
         parent_node_id=result.parent_node_id,
         batch_count=result.batch_count,
         generated_choices_count=result.generated_choices_count,
         connected_choices_count=result.connected_choices_count,
         failed_choices_count=result.failed_choices_count,
         total_choices_count=result.total_choices_count,
-        context_gdd_content_fingerprint=gdd_fp,
+        context_gdd_content_fingerprint=fingerprint,
         warnings=result.warnings or None,
         intentions=_intentions_of(result.nodes, intentions),
+    )
+
+
+async def _generate_continuation(
+    request_data: GenerateNodeRequest,
+    llm_client: ILLMClient,
+    orchestrator: GraphNodeOrchestrator,
+    context_builder: ContextBuilder,
+) -> GenerationResult:
+    """Suite(s) d'une réplique, sur le contexte enrichi de la scène."""
+    dramatis, enriched_context = resolve_and_enrich_graph_context(
+        request_data.context_selections,
+        player_character_id=request_data.player_character_id,
+        npc_speaker_id=request_data.npc_speaker_id,
+        context_builder=context_builder,
+    )
+
+    return await orchestrator.generate(
+        llm_client=llm_client,
+        parent_node_id=request_data.parent_node_id,
+        parent_node_content=request_data.parent_node_content,
+        user_instructions=request_data.user_instructions,
+        context_selections=enriched_context,
+        system_prompt_override=request_data.system_prompt_override,
+        max_choices=request_data.max_choices,
+        target_choice_index=request_data.target_choice_index,
+        generate_all_choices=request_data.generate_all_choices,
+        dialogue_nodes=request_data.dialogue_nodes,
+        player_character_id=dramatis.player_character_id,
+        choices_mode=request_data.choices_mode,
+        npc_speaker_id=dramatis.npc_speaker_id,
+        narrative_tags=request_data.narrative_tags,
+        author_profile=request_data.author_profile,
+        llm_model_identifier=request_data.llm_model_identifier,
+        max_context_tokens=request_data.max_context_tokens,
+        target_outcome=request_data.target_outcome,
+        game_rules=request_data.game_rules,
     )
 
 
@@ -348,7 +373,7 @@ async def generate_node(
     cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> GenerateNodeResponse:
-    """Génère un nœud en contexte (extension de /generate/unity-dialogue).
+    """Génère un nœud en contexte.
 
     Délègue la logique métier à ``GraphNodeOrchestrator`` et se limite à :
     1. Instancier le client LLM

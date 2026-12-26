@@ -1,12 +1,13 @@
-"""Router API — génération diffusée d'un nœud du graphe (story 20.11 lot A).
+"""Router API — génération diffusée d'une réplique (story 20.11 lot A) : suite ou ouverture.
 
-    1. ``POST /generate-node/jobs`` : budget et forme de la demande contrôlés, job lancé.
-    2. ``GET /generate-node/jobs/{id}/stream`` : flux SSE du journal du job.
+    1. ``POST /generate-node/jobs`` (suite d'une réplique) ou ``POST /opening/jobs`` (première
+       réplique d'une scène) : budget et forme de la demande contrôlés, job lancé.
+    2. ``GET /generate-node/jobs/{id}/stream`` : flux SSE du journal du job, quelle que soit la demande.
     3. ``POST /generate-node/jobs/{id}/cancel`` : interruption, brouillon et coût engagé rendus.
 
 Événements, chacun avec ``cost_engaged_usd`` et ``received_tokens`` : ``draft`` (instantané complet du nœud en
 cours), ``trace`` (delta du résumé de raisonnement), puis un terminal : ``complete``
-(même ``result`` que ``POST /generate-node``), ``cancelled`` ou ``error``. Le job tourne
+(``result`` a la forme de la réponse de ``POST /generate-node``), ``cancelled`` ou ``error``. Le job tourne
 dans sa propre tâche : fermer le flux ne l'arrête pas, ``Last-Event-ID`` reprend la suite.
 
 Seules les demandes à un appel LLM passent ici : « tous les choix » et un choix testé
@@ -18,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import numbers
+from dataclasses import dataclass
 from typing import Annotated, Any, AsyncGenerator, Dict, Mapping, Optional
 from urllib.parse import quote_plus
 
@@ -40,8 +42,13 @@ from api.dependencies import (
 )
 from api.exceptions import NotFoundException, ValidationException
 from services.billable_user import get_billable_user_id, push_billable_user_id, reset_billable_user_id
-from api.routers.graph_generation import execute_generate_node, generation_action
+from api.routers.graph_generation import (
+    GenerationRequest,
+    execute_generate_node,
+    generation_action,
+)
 from api.routers.graph_router_helpers import require_generation_rights
+from api.schemas.dialogue import GenerateUnityDialogueRequest
 from api.schemas.generation_jobs import GenerationJobResponse
 from api.schemas.graph import (
     EstimateCostRequest,
@@ -50,8 +57,8 @@ from api.schemas.graph import (
     GenerationDraft,
 )
 from api.services.auth_service import AuthService
-from api.services.generation_job_manager import get_graph_job_manager, has_terminal_event
-from api.utils.graph_estimation import raise_if_requests_over_budget
+from api.services.generation_job_manager import get_job_manager
+from api.utils.graph_estimation import raise_if_opening_over_budget, raise_if_requests_over_budget
 from services.job_ownership import job_owner_key
 from api.utils.sse_job_token import create_sse_job_token
 from api.utils.sse_stream import (
@@ -68,6 +75,7 @@ from api.utils.sse_stream import (
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
 from core.llm.usage_recording import INTERRUPTED_MESSAGE
+from models.llm_usage import OPENING_ENDPOINT
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
@@ -96,7 +104,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-USAGE_ENDPOINT = "graph/generate-node"
+CONTINUATION_ENDPOINT = "graph/generate-node"
 JOBS_PATH = "/api/v1/unity-dialogues/graph/generate-node/jobs"
 
 MULTI_CALL_ALL_CHOICES = (
@@ -106,6 +114,26 @@ MULTI_CALL_TESTED_CHOICE = (
     "Un choix testé sans issue choisie écrit plusieurs issues : choisissez l'issue à écrire "
     "(target_outcome) ou passez par generate-node."
 )
+
+
+@dataclass
+class GenerationServices:
+    """Services d'une génération diffusée, du contrôle du budget à l'annotation du nœud."""
+
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)]
+    orchestrator: Annotated[GraphNodeOrchestrator, Depends(get_graph_node_orchestrator)]
+    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)]
+    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)]
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ]
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)]
+    prompt_context_factory: Annotated[
+        GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
+    ]
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)]
+    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)]
+    auth_service: Annotated[AuthService, Depends(get_auth_service)]
 
 
 def _targets_tested_choice(request_data: GenerateNodeRequest) -> bool:
@@ -198,15 +226,10 @@ def _cancelled_payload(sink: Optional[GenerationStreamSink]) -> Dict[str, Any]:
 async def run_graph_generation_job(
     job_id: str,
     *,
-    request_data: GenerateNodeRequest,
+    request_data: GenerationRequest,
     current_user: Mapping[str, object],
     billable_user_id: str,
-    config_service: ConfigurationService,
-    orchestrator: GraphNodeOrchestrator,
-    usage_service: LLMUsageService,
-    context_builder: ContextBuilder,
-    persistence_service: DocumentPersistenceService,
-    pricing_service: LLMPricingService,
+    services: GenerationServices,
 ) -> None:
     """Exécute la génération d'un job et écrit chaque événement dans son journal.
 
@@ -217,23 +240,23 @@ async def run_graph_generation_job(
 
     Args:
         job_id: Job à exécuter.
-        request_data: Demande ``generate-node`` (un seul appel).
+        request_data: Suite ou ouverture (un seul appel).
         current_user: Auteur (annotation du dialogue).
         billable_user_id: Utilisateur facturé, lu à la création du job.
-        config_service: Configuration LLM.
-        orchestrator: Orchestrateur du graphe.
-        usage_service: Suivi d'usage.
-        context_builder: Contexte GDD.
-        persistence_service: Accès aux dialogues.
-        pricing_service: Prix des modèles (coût engagé).
+        services: Services de la génération.
     """
-    manager = get_graph_job_manager()
+    manager = get_job_manager()
     model_id = request_data.llm_model_identifier or Defaults.MODEL_ID
+    usage_endpoint = (
+        OPENING_ENDPOINT
+        if isinstance(request_data, GenerateUnityDialogueRequest)
+        else CONTINUATION_ENDPOINT
+    )
     sink = GenerationStreamSink(
         model_name=model_id,
         publish=lambda payload: manager.append_event(job_id, payload),
         stopped_by_author=lambda: manager.is_cancelled(job_id),
-        pricing_service=pricing_service,
+        pricing_service=services.pricing_service,
     )
     job = manager.get_job(job_id)
     if job is not None:
@@ -252,24 +275,23 @@ async def run_graph_generation_job(
             response = await execute_generate_node(
                 request_data,
                 current_user=current_user,
-                config_service=config_service,
-                orchestrator=orchestrator,
-                usage_service=usage_service,
-                context_builder=context_builder,
-                persistence_service=persistence_service,
+                config_service=services.config_service,
+                orchestrator=services.orchestrator,
+                usage_service=services.usage_service,
+                context_builder=services.context_builder,
+                persistence_service=services.persistence_service,
                 request_id=job_id,
                 configure_client=ask_for_trace,
                 provenance_out=provenance,
             )
         llm_client = clients[0] if clients else None
         cost_usd = 0.0 if sink.simulated else as_float(llm_client.last_call_cost)
-        result = response.model_dump(mode="json")
         completion_tokens = _as_int(llm_client.last_usage_completion_tokens)
         manager.append_event(
             job_id,
             {
                 "type": "complete",
-                "result": result,
+                "result": response.model_dump(mode="json"),
                 "cost_usd": cost_usd,
                 "prompt_tokens": _as_int(llm_client.last_usage_prompt_tokens),
                 "completion_tokens": completion_tokens,
@@ -279,32 +301,32 @@ async def run_graph_generation_job(
                 "call_id": _call_id_of(response, provenance),
             },
         )
-        manager.update_status(job_id, "completed", result=result)
+        manager.update_status(job_id, "completed")
     except asyncio.CancelledError:
         by_author = manager.is_cancelled(job_id)
         record_interrupted_usage(
             sink,
-            usage_service,
+            services.usage_service,
             request_id=job_id,
-            endpoint=USAGE_ENDPOINT,
+            endpoint=usage_endpoint,
             error_message=INTERRUPTED_MESSAGE if by_author else SERVER_STOPPED_MESSAGE,
         )
         if not by_author:
             # Le journal se clôt comme une interruption.
             manager.append_event(job_id, _cancelled_payload(sink))
-            manager.update_status(job_id, "cancelled", error=SERVER_STOPPED_MESSAGE)
+            manager.update_status(job_id, "error")
         raise
     except Exception as exc:  # noqa: BLE001 - toute erreur devient un événement du flux
         message, code = describe_generation_error(exc)
         if code == "internal":
             logger.exception("Génération diffusée %s en échec", job_id)
         else:
-            logger.warning("Génération diffusée %s en échec (%s) : %s", job_id, code, message)
+            logger.warning("Génération diffusée %s en échec (%s) : %s", job_id, code, exc)
         record_interrupted_usage(
             sink,
-            usage_service,
+            services.usage_service,
             request_id=job_id,
-            endpoint=USAGE_ENDPOINT,
+            endpoint=usage_endpoint,
             error_message=message,
         )
         manager.append_event(
@@ -318,7 +340,7 @@ async def run_graph_generation_job(
                 "received_tokens": sink.received_tokens,
             },
         )
-        manager.update_status(job_id, "error", error=message)
+        manager.update_status(job_id, "error")
     finally:
         try:
             reset_billable_user_id(billable_token)
@@ -336,30 +358,17 @@ async def run_graph_generation_job(
 async def create_generate_node_job(
     current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     request_data: GenerateNodeRequest,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    orchestrator: Annotated[GraphNodeOrchestrator, Depends(get_graph_node_orchestrator)],
-    usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
-    context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
-    persistence_service: Annotated[
-        DocumentPersistenceService, Depends(get_document_persistence_service)
-    ],
-    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
-    prompt_context_factory: Annotated[
-        GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
-    ],
-    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
-    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
-    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    services: Annotated[GenerationServices, Depends()],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> GenerationJobResponse:
-    """Crée et lance un job de génération diffusée d'un nœud (un seul appel LLM).
+    """Crée et lance un job de génération diffusée d'une suite (un seul appel LLM).
 
     Forme de la demande (422) et budget (429) sont contrôlés ici, avant toute création
     de job ou tout appel ; le job part aussitôt, son flux ne fait que suivre le journal.
     """
     _reject_unless_single_call(request_data, request_id)
     await require_generation_rights(
-        persistence_service, current_user, request_data.dialogue_id, request_id
+        services.persistence_service, current_user, request_data.dialogue_id, request_id
     )
     await raise_if_requests_over_budget(
         [
@@ -368,19 +377,57 @@ async def create_generate_node_job(
             )
         ],
         request_data.llm_model_identifier,
-        token_service=token_service,
-        prompt_context_factory=prompt_context_factory,
-        context_builder=context_builder,
-        pricing_service=pricing_service,
-        cost_service=cost_service,
+        token_service=services.token_service,
+        prompt_context_factory=services.prompt_context_factory,
+        context_builder=services.context_builder,
+        pricing_service=services.pricing_service,
+        cost_service=services.cost_service,
         request_id=request_id,
     )
+    return _launch_job(request_data, current_user, services, request_id)
 
-    manager = get_graph_job_manager()
+
+@router.post(
+    "/opening/jobs",
+    response_model=GenerationJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def create_opening_job(
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
+    request_data: GenerateUnityDialogueRequest,
+    services: Annotated[GenerationServices, Depends()],
+    request_id: Annotated[str, Depends(get_request_id)],
+) -> GenerationJobResponse:
+    """Crée et lance un job de génération diffusée de la première réplique d'une scène.
+
+    Droits (403) et budget (429, sur le prompt réel) contrôlés avant toute création de job ; flux,
+    interruption et résultat sont ceux de ``generate-node/jobs``.
+    """
+    await require_generation_rights(
+        services.persistence_service, current_user, request_data.dialogue_id, request_id
+    )
+    await raise_if_opening_over_budget(
+        request_data,
+        config_service=services.config_service,
+        token_service=services.token_service,
+        prompt_context_factory=services.prompt_context_factory,
+        pricing_service=services.pricing_service,
+        cost_service=services.cost_service,
+        request_id=request_id,
+    )
+    return _launch_job(request_data, current_user, services, request_id)
+
+
+def _launch_job(
+    request_data: GenerationRequest,
+    current_user: Mapping[str, object],
+    services: GenerationServices,
+    request_id: str,
+) -> GenerationJobResponse:
+    """Lance la génération tout de suite : le budget vient d'être contrôlé, pas à l'ouverture du flux."""
+    manager = get_job_manager()
     owner = job_owner_key(current_user)
-    job_id = manager.create_job(request_data.model_dump(mode="json"), owner_username=owner)
-    # Lancé tout de suite : le budget vient d'être contrôlé, pas à l'ouverture du flux.
-    await manager.try_claim_stream_job(job_id)
+    job_id = manager.create_job(owner_username=owner)
     # La tâche copie le contexte à sa création : le type couvre aussi la ligne d'un arrêt.
     with usage_action(generation_action(request_data)):
         task = asyncio.create_task(
@@ -389,22 +436,18 @@ async def create_generate_node_job(
                 request_data=request_data,
                 current_user=current_user,
                 billable_user_id=get_billable_user_id(),
-                config_service=config_service,
-                orchestrator=orchestrator,
-                usage_service=usage_service,
-                context_builder=context_builder,
-                persistence_service=persistence_service,
-                pricing_service=pricing_service,
+                services=services,
             )
         )
     manager.register_task(job_id, task)
 
-    sse_token = create_sse_job_token(job_id=job_id, username=owner, auth_service=auth_service)
+    sse_token = create_sse_job_token(
+        job_id=job_id, username=owner, auth_service=services.auth_service
+    )
     logger.info("Job de génération diffusée %s créé (request_id: %s)", job_id, request_id)
     return GenerationJobResponse(
         job_id=job_id,
         stream_url=f"{JOBS_PATH}/{job_id}/stream?sse_token={quote_plus(sse_token)}",
-        status="queued",
     )
 
 
@@ -424,7 +467,7 @@ async def stream_graph_generation(
     Yields:
         Événements SSE ``id: N`` / ``data: {...}``, et un battement en cas de silence.
     """
-    manager = get_graph_job_manager()
+    manager = get_job_manager()
     job = manager.get_job(job_id)
     if not job:
         yield format_sse({"type": "error", "message": GENERATION_LOST_MESSAGE, "code": "not_found"})
@@ -438,12 +481,6 @@ async def stream_graph_generation(
         index, payload = item
         yield format_sse(payload, index)
 
-    job_now = manager.get_job(job_id)
-    if job_now is not None and not has_terminal_event(job_now):
-        status_now = job_now.get("status")
-        message = job_now.get("error") or f"Job en état terminal: {status_now}"
-        yield format_sse({"type": "error", "message": message, "code": status_now})
-
 
 @router.get("/generate-node/jobs/{job_id}/stream", response_class=StreamingResponse)
 async def stream_generate_node_job(
@@ -455,7 +492,7 @@ async def stream_generate_node_job(
 
     Un job inconnu répond en SSE par un ``error`` : ``EventSource`` ne lit pas un 404.
     """
-    job = get_graph_job_manager().get_job(job_id)
+    job = get_job_manager().get_job(job_id)
     if job:
         _ensure_job_access(
             job, stream_auth.user, via_sse_token=stream_auth.authenticated_via_sse_token
@@ -485,7 +522,7 @@ async def cancel_generate_node_job(
     Job déjà fini, ou appel LLM déjà terminé (le nœud payé s'achève) : ``success`` faux,
     brouillon et coût tels qu'ils étaient.
     """
-    manager = get_graph_job_manager()
+    manager = get_job_manager()
     job = manager.get_job(job_id)
     if job is None:
         raise NotFoundException(

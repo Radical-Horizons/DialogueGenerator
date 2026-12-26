@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 576a8ad6348c9116
+// Schéma : 419ade100e83259d
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -1596,19 +1596,9 @@ export interface components {
             llm_model_identifier?: string;
             max_completion_tokens?: number | null;
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            reasoning_summary?: "auto" | null;
             dialogue_id?: string | null;
             /** @default false */
             variant?: boolean;
-        };
-        GenerateUnityDialogueResponse: {
-            json_content: string;
-            title: string | null;
-            raw_prompt: string;
-            prompt_hash: string;
-            estimated_tokens: number;
-            structured_prompt: any | null;
-            reasoning_trace: any | null;
         };
         GenerationDraft: {
             /** @default  */
@@ -1616,42 +1606,6 @@ export interface components {
             /** @default  */
             line: string;
             choices: string[];
-        };
-        GenerationJobCreate: {
-            user_instructions: string;
-            context_selections: components["schemas"]["ContextSelection-Input"];
-            npc_speaker_id?: string | null;
-            player_character_id?: string | null;
-            /** @default 40000 */
-            max_context_tokens?: number;
-            system_prompt_override?: string | null;
-            author_profile?: string | null;
-            game_rules?: string | null;
-            max_choices?: number | null;
-            /**
-             * @default free
-             * @enum {string}
-             */
-            choices_mode?: "free" | "capped";
-            narrative_tags?: string[] | null;
-            vocabulary_config?: {
-                [key: string]: string;
-            } | null;
-            /** @default true */
-            include_narrative_guides?: boolean;
-            scene_type?: string | null;
-            /** @default narrative */
-            organization_mode?: string | null;
-            previous_dialogue_preview?: string | null;
-            in_game_flags?: any[] | null;
-            /** @default gpt-6-luna */
-            llm_model_identifier?: string;
-            max_completion_tokens?: number | null;
-            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            reasoning_summary?: "auto" | null;
-            dialogue_id?: string | null;
-            /** @default false */
-            variant?: boolean;
         };
         GenerationJobResponse: {
             job_id: string;
