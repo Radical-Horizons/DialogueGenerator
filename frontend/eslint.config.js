@@ -38,6 +38,31 @@ const RAW_LAYER = [
     'Couche écrite en nombre : prendre `layer.<nom>` (`src/theme/layers.ts`), la seule échelle. Un ordre local à un bloc reste sous 10.',
 }))
 
+const MAX_COMPONENT_LINES = 300
+
+const componentSize = (max) => ({
+  // Lignes de code : ni commentaire ni ligne vide, pour ne jamais faire supprimer une explication.
+  'max-lines-per-function': ['error', { max, skipComments: true, skipBlankLines: true }],
+})
+
+/** Composants encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part. */
+const OVERSIZED_COMPONENTS = {
+  'src/components/context/ContextOptimizeModal.tsx': 421,
+  'src/components/scene/script/ScriptView.tsx': 400,
+  'src/components/generation/TemplateCatalog.tsx': 396,
+  'src/components/fiches/FicheArticle.tsx': 396,
+  'src/components/generation/TemplateCreatorModal.tsx': 395,
+  'src/components/scene/shell/SceneShell.tsx': 357,
+  'src/components/generation/VocabularyGuidesTab.tsx': 331,
+  'src/components/admin/UserManagementPanel.tsx': 330,
+  'src/components/scene/InSituLineField.tsx': 327,
+  'src/components/generation/DialogueFlagsPanel.tsx': 323,
+  'src/components/scene/SceneBriefField.tsx': 315,
+  'src/components/scene/InSituTextField.tsx': 314,
+  'src/components/graph/useGraphToolbarMenuItems.tsx': 313,
+  'src/components/scene/play/PlayRail.tsx': 308,
+}
+
 const APP_SOURCES = ['src/**/*.{ts,tsx}']
 const TEST_SOURCES = ['**/*.test.{ts,tsx}', 'src/__tests__/**']
 
@@ -69,6 +94,16 @@ export default tseslint.config(
       'src/components/scene/shell/{SceneToastRegion,SceneHomeSelectionBar}.tsx',
     ],
     rules: { 'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS] },
+  },
+  { files: ['src/**/*.tsx'], ignores: TEST_SOURCES, rules: componentSize(MAX_COMPONENT_LINES) },
+  ...Object.entries(OVERSIZED_COMPONENTS).map(([file, max]) => ({ files: [file], rules: componentSize(max) })),
+  {
+    // Modifiés par d'autres lots (décembre 2026) : leur donner un plafond ci-dessus, puis retirer ce bloc.
+    files: [
+      'src/components/graph/GraphEditor.tsx',
+      'src/components/scene/shell/{SceneHome,SceneHealthPopover}.tsx',
+    ],
+    rules: { 'max-lines-per-function': 'off' },
   },
   {
     // Une seule direction : les composants lisent les stores, les hooks et les utilitaires.
