@@ -10,6 +10,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueResponse
+from core.llm.answers import Answer, UnusableAnswer, UnusableReason
+from core.llm.llm_client import ILLMClient
 from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueChoiceContent,
     UnityDialogueGenerationResponse,
@@ -308,6 +310,82 @@ async def test_first_blocking_failure_stops_the_sibling_calls(
         assert (cancelled, after_failure) == (["N1"], [])
 
     assert len(started) == started_parents
+
+
+async def _loop_turns(count: int) -> None:
+    """Attente en tours de boucle : l'ordre des appels ne dépend pas de la charge de la machine."""
+    for _ in range(count):
+        await asyncio.sleep(0)
+
+
+class _CountingClient(ILLMClient):
+    """Modèle dont une seule réponse, la ``failing_call``-ième, est inutilisable ; il compte ses appels.
+
+    Les appels du même niveau finissent après elle : partis avant l'échec, ils sont en vol.
+    """
+
+    model_name = "gpt-6-luna"
+
+    def __init__(self, failing_call: int, *, level_start: int, tested: bool) -> None:
+        """Chaque nœud rendu porte trois réponses ; ``tested`` : la première est à test."""
+        self.failing_call = failing_call
+        self.level_start = level_start
+        self.first_choice = UnityDialogueChoiceContent(
+            text="Choix 0", test="Raison+Diplomatie:8" if tested else None
+        )
+        self.calls = 0
+        self.failed = asyncio.Event()
+        self.started_after_failure: List[int] = []
+        self.finished_after_failure: List[int] = []
+
+    async def generate_variants(self, *_args: Any, **_kwargs: Any) -> List[Answer]:
+        """Répond ; les parents du niveau en échec ne finissent pas tous ensemble."""
+        self.calls += 1
+        rank = self.calls
+        if self.failed.is_set():
+            self.started_after_failure.append(rank)
+        if rank == self.failing_call:
+            await _loop_turns(50)
+            self.failed.set()
+            return [UnusableAnswer(UnusableReason.OUTPUT_LIMIT, "coupée")]
+        if rank >= self.level_start:
+            await self.failed.wait()
+            await _loop_turns(200 * (1 + rank // 3 % 3))
+        if self.failed.is_set():
+            self.finished_after_failure.append(rank)
+        choices = [self.first_choice, *(UnityDialogueChoiceContent(text=f"Choix {i}") for i in (1, 2))]
+        return [
+            UnityDialogueGenerationResponse(
+                title="Suite", node=UnityDialogueNodeContent(speaker="PNJ", line="« Soit. »", choices=choices)
+            )
+        ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("tested", "level_start", "failing_call"),
+    [(False, 4, 5), (False, 13, 14), (False, 13, 18), (True, 4, 5), (True, 22, 24)],
+    ids=["réponse, niveau 2", "réponse, niveau 3", "autre parent, niveau 3", "issue, niveau 2", "issue, niveau 3"],
+)
+async def test_first_unusable_answer_stops_every_call(
+    tested: bool, level_start: int, failing_call: int
+) -> None:
+    """Vrai service du graphe : une seule réponse en échec, et plus aucun appel ne part ni ne va à son terme."""
+    client = _CountingClient(failing_call, level_start=level_start, tested=tested)
+
+    with pytest.raises(TreeExpansionError, match="coupée"):
+        await DialogueTreeExpansionService().expand(
+            unity_orchestrator=_start_with(3),
+            llm_client=client,
+            user_instructions="Scène de test",
+            context_selections=ContextSelection(characters_full=["Uresaïr"]),
+            max_depth=3,
+            max_choices=3,
+            llm_model_identifier="gpt-6-luna",
+        )
+
+    assert (client.started_after_failure, client.finished_after_failure) == ([], [])
+    assert asyncio.all_tasks() == {asyncio.current_task()}
 
 
 OUTCOME_FIELDS = (

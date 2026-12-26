@@ -231,7 +231,7 @@ class DialogueTreeExpansionService:
             progress_callback: ``(level, current, total, node_count)``.
             max_concurrency: Parallélisme max par niveau BFS.
             choices_mode: Mode capped/free (aligné UI ; défaut capped si plafond).
-            allow_partial: Si False, le premier parent en échec arrête l'arbre et ses appels en
+            allow_partial: Si False, la première réponse en échec arrête l'arbre et ses appels en
                 cours ; si True, statut partial.
             system_prompt_override: Prompt système des Réglages (vide = celui du serveur).
             game_rules: Règles du jeu des Réglages, pour le START comme pour les suites.
@@ -244,7 +244,7 @@ class DialogueTreeExpansionService:
             Résultat avec document Unity et métriques.
 
         Raises:
-            TreeExpansionError: Échec parent en mode fail-fast.
+            TreeExpansionError: Une réponse a échoué sans ``allow_partial``.
         """
         from constants import Defaults
 
@@ -351,6 +351,7 @@ class DialogueTreeExpansionService:
                         system_prompt_override=system_prompt_override,
                         game_rules=game_rules,
                         max_context_tokens=effective_max_context,
+                        allow_partial=allow_partial,
                     )
                 except Exception as exc:
                     failure = TreeExpansionParentFailure(
@@ -375,16 +376,12 @@ class DialogueTreeExpansionService:
                     return
 
                 if result.failed_choices_count:
-                    failure = TreeExpansionParentFailure(
-                        parent_id=parent_id, round_num=round_num, error=" ".join(result.warnings)
-                    )
-                    if not allow_partial:
-                        raise TreeExpansionError(
-                            f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
-                            failure=failure,
-                        )
                     failed_parents.append(parent_id)
-                    failed_parent_details.append(failure)
+                    failed_parent_details.append(
+                        TreeExpansionParentFailure(
+                            parent_id=parent_id, round_num=round_num, error=" ".join(result.warnings)
+                        )
+                    )
 
                 for generated in result.nodes:
                     if child_max_choices > 0:

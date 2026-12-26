@@ -91,6 +91,7 @@ class GraphGenerationService:
         player_choice_label: str = "PJ",
         choices_mode: ChoicesMode = "capped",
         render_prompt: Optional[PromptRenderer] = None,
+        allow_partial: bool = True,
     ) -> Dict[str, Any]:
         """Génère la suite pour chaque choix du parent sans cible (ou END).
 
@@ -107,9 +108,14 @@ class GraphGenerationService:
             max_choices: Nombre maximum de choix pour chaque nœud généré (optionnel).
             render_prompt: Enveloppe chaque corps dans le prompt complet (contexte GDD,
                 catalogues) ; sans lui, le corps part seul.
+            allow_partial: Si False, la première réponse en échec arrête les autres, issues de
+                test comprises.
 
         Returns:
             Dictionnaire avec ``nodes``, ``connections`` (SuggestedConnection), compteurs batch.
+
+        Raises:
+            Exception: Une réponse a échoué sans ``allow_partial``, ou le fournisseur n'en a rendu aucune.
         """
         parent_id = parent_node.get("id", "UNKNOWN")
         parent_choices = parent_node.get("choices", [])
@@ -184,6 +190,7 @@ class GraphGenerationService:
                         render_prompt=render_prompt,
                         outcomes=open_test_outcomes(choice),
                         max_choices=llm_max_choices,
+                        allow_partial=allow_partial,
                     )
                     nodes = result.get("nodes") or []
                     conns_raw = result.get("connections") or []
@@ -314,6 +321,9 @@ class GraphGenerationService:
 
             for coro in asyncio.as_completed(tasks):
                 result = await coro
+                failure = result[3]
+                if failure is not None and not allow_partial:
+                    raise failure.get("exception") or ValueError(failure["error"])
                 completed_count += 1
                 results.append(result)
 
