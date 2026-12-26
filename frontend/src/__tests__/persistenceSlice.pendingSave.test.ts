@@ -222,6 +222,53 @@ describe('envois sans réponse', () => {
   })
 })
 
+describe('page quittée pendant un envoi', () => {
+  const leaving = () => vi.mocked(documentsAPI.putDocumentKeepalive).mock.calls.map(([, body]) => body)
+
+  it('deux départs de suite : le second part de la révision que le premier va produire, même le premier envoi revenu', async () => {
+    const first = holdPut(documentsAPI.putDocument)
+    const second = holdPut(documentsAPI.putDocumentKeepalive)
+    vi.mocked(documentsAPI.putDocumentKeepalive).mockResolvedValue({ revision: 6 })
+    const saved = state().saveDialogue()
+    const left = state().saveDialogue({ keepalive: true })
+    first.answer({ revision: 4 })
+    await saved
+    const leftAgain = state().saveDialogue({ keepalive: true })
+    expect(leaving().map(({ revision }) => revision)).toEqual([4, 5])
+    expect(leaving()[1].afterSaveId).toBe(leaving()[0].saveId)
+    second.answer({ revision: 5 })
+    await Promise.all([left, leftAgain])
+  })
+
+  it('page gardée finalement : l’enregistrement suivant attend tous ceux en vol', async () => {
+    const first = holdPut(documentsAPI.putDocument)
+    vi.mocked(documentsAPI.putDocumentKeepalive).mockResolvedValue({ revision: 5 })
+    const saved = state().saveDialogue()
+    await state().saveDialogue({ keepalive: true })
+    const next = state().saveDialogue()
+    await new Promise((done) => setTimeout(done, 20))
+    expect(documentsAPI.putDocument).toHaveBeenCalledTimes(1)
+    first.answer({ revision: 4 })
+    await Promise.all([saved, next])
+    expect(puts().map(({ revision }) => revision)).toEqual([3, 5])
+  })
+
+  it('disposition d’une autre scène envoyée avant : elle ne sert pas à deviner la révision de celle-ci', async () => {
+    state().updateNodePosition('node-a', { x: 900, y: 80 })
+    await state().saveDialogue()
+    vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: { nodes: {}, nodesLR: HOME }, revision: 7 })
+    state().incrementLoadSeq()
+    await state().loadDialogueByDocumentId('scene-b')
+    const { answer } = holdPut(documentsAPI.putDocument)
+    const saved = state().saveDialogue()
+    state().updateNodePosition('node-a', { x: 900, y: 80 })
+    await state().saveDialogue({ keepalive: true })
+    expect(vi.mocked(documentsAPI.putLayoutKeepalive).mock.calls[0][1].revision).toBe(7)
+    answer({ revision: 4 })
+    await saved
+  })
+})
+
 describe('conflits', () => {
   it('disposition réécrite sans fin ailleurs : l’envoi renonce au lieu de tourner', async () => {
     state().updateNodePosition('node-a', { x: 900, y: 80 })

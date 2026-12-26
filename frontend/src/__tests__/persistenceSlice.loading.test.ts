@@ -1,6 +1,7 @@
 /** Ouvrir une scène : ce que rend sa lecture, depuis le serveur ou son fichier, et ce qu'une lecture dépassée laisse. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as documentsAPI from '../api/documents'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 
 vi.mock('../api/documents', () => ({
@@ -22,7 +23,7 @@ const state = () => useGraphStore.getState()
 const positions = () => state().nodes.map(({ position }) => position)
 
 /** Le prochain appel attend sa réponse. */
-function hold(call: typeof documentsAPI.getDocument | typeof documentsAPI.getLayout) {
+function hold(call: (...args: never[]) => Promise<unknown>) {
   let answer!: (value: never) => void
   let refuse!: (error: unknown) => void
   vi.mocked(call).mockReturnValueOnce(new Promise((resolve, reject) => ([answer, refuse] = [resolve, reject])) as never)
@@ -89,7 +90,21 @@ describe('depuis le serveur', () => {
       documentRevision: 3,
       layoutRevision: 2,
       acknowledgedLayout: { nodesLR: LAYOUT.nodesLR },
+      dialogueMetadata: { node_count: 2, edge_count: 1, filename: DOC_ID },
     })
+  })
+
+  it('première disposition envoyée puis autre scène ouverte : sa révision n’est pas pour elle', async () => {
+    useAuthStore.setState({ user: { id: 'ana', username: 'ana', role: 'writer', is_active: true } })
+    vi.mocked(documentsAPI.getLayout).mockResolvedValueOnce({ layout: {}, revision: 1 })
+    const first = hold(documentsAPI.putLayout)
+    await state().loadDialogueByDocumentId(DOC_ID)
+    expect(documentsAPI.putLayout).toHaveBeenCalledTimes(1)
+    state().incrementLoadSeq()
+    await state().loadDialogueByDocumentId('scene-b')
+    first.answer({ revision: 40 })
+    await new Promise((done) => setTimeout(done))
+    expect(state()).toMatchObject({ documentId: 'scene-b', layoutRevision: 2, loadedByUserId: 'ana' })
   })
 
   it('en échec : l’erreur remonte et le chargement s’arrête', async () => {

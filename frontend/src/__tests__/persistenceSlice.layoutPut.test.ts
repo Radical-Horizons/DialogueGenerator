@@ -145,6 +145,7 @@ describe('PUT de la disposition', () => {
     move(HOME)
     await state().saveDialogue({ keepalive: true })
     expect(sentPositions(documentsAPI.putLayoutKeepalive)).toEqual([HOME])
+    expect(vi.mocked(documentsAPI.putLayoutKeepalive).mock.calls[0][1].revision).toBe(2)
     inFlight.resolve({ revision: 2 })
     await saving
 
