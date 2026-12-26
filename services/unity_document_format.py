@@ -1,9 +1,14 @@
 """Version et forme canonique d'un dialogue Unity : le seul endroit du backend qui les connaît.
 
-Toute lecture d'un dialogue enregistré passe par ``to_canonical_document`` : un ancien fichier
-(liste nue de répliques, version antérieure, réponses sans identifiant) prend la forme
-d'aujourd'hui en mémoire. Le fichier n'est pas réécrit pour autant : il change de forme au
-premier enregistrement de sa scène.
+Un dialogue lu pour être ouvert, enregistré, versionné, archivé, contrôlé ou exporté passe par
+``to_canonical_document`` : un ancien fichier (liste nue de répliques, version antérieure,
+réponses sans identifiant) prend la forme d'aujourd'hui en mémoire. Le fichier n'est pas réécrit
+pour autant : il change de forme au premier enregistrement de sa scène.
+
+Exception : les lectures en masse qui n'en tirent que des comptes et des textes (liste des scènes,
+métadonnées, index de recherche, scènes citées par une fiche du GDD, ``scripts/infer_scene_places.py``)
+lisent le JSON brut et admettent elles-mêmes la liste nue. Un changement de format qui toucherait
+les champs qu'elles lisent est à y reporter.
 
 Le frontend a la même version dans ``frontend/src/utils/unitySchemaVersion.ts`` ;
 ``tests/services/test_unity_document_format.py`` compare les deux au schéma partagé avec Unity.

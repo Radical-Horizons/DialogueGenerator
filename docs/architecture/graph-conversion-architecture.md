@@ -46,8 +46,10 @@ endroits, qui doivent rester alignés :
 | | Interface | Serveur |
 |---|---|---|
 | Document → graphe | `documentToGraph` | `GraphConversionService.unity_json_to_graph` |
-| Graphe → document | `graphToDocument` | `GraphConversionService.graph_to_unity_document` |
-| Sert à | afficher et enregistrer sans aller-retour | valider, évaluer ou exporter un graphe reçu par l'API |
+| Graphe → document | `graphToDocument` | `GraphConversionService.graph_to_unity_json` |
+| Sert à | afficher et enregistrer sans aller-retour | contrôler un lot de scènes, rendre en graphe un JSON reçu par l'API, faire juger le graphe affiché par l'IA |
+
+Ni l'une ni l'autre ne sert à l'export : il part du document enregistré (plus bas).
 
 Une réponse testée y gagne un **nœud de test** (`testNode`), intermédiaire entre la réponse et
 ses quatre issues : c'est un artefact de projection, jamais écrit dans le document. Le canvas des
