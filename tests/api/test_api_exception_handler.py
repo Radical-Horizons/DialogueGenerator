@@ -11,12 +11,9 @@ import pytest
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 
-from api.exceptions import (
-    INTERNAL_ERROR_MESSAGE,
-    AllLLMProvidersUnavailableError,
-    InternalServerException,
-    NotFoundException,
-)
+from api.exceptions import InternalServerException, NotFoundException, ValidationException
+from core.errors import INTERNAL_ERROR_MESSAGE
+from core.llm.errors import AllLLMProvidersUnavailableError
 from api.main import api_exception_handler, app, http_exception_handler, unreadable_budget_handler
 from services.repositories.cost_budget_repository import CostBudgetUnreadableError
 
@@ -63,12 +60,18 @@ def test_api_exception_handler_keeps_non_internal_details_in_production(
     monkeypatch.setenv("ENVIRONMENT", "production")
     request = MagicMock()
     request.state.request_id = "req-2"
-    exc = NotFoundException(resource_type="Document", resource_id="x", request_id="req-2")
+    exc = ValidationException(message="Refusé", details={"field": "titre"}, request_id="req-2")
 
-    response = asyncio.run(api_exception_handler(request, exc))
-    payload = response.body.decode("utf-8")
+    assert _error(asyncio.run(api_exception_handler(request, exc)))["details"] == {"field": "titre"}
 
-    assert "Document" in payload
+
+def test_a_missing_resource_is_named_once_and_in_french() -> None:
+    """Sans ``details`` : l'interface les recopie sous le message, qui dit déjà tout."""
+    exc = NotFoundException(resource_type="Scène", resource_id="port_brumeux")
+
+    error = _error(asyncio.run(api_exception_handler(_request(), exc)))
+
+    assert (error["message"], error["details"]) == ("Scène introuvable (ID : port_brumeux)", {})
 
 
 def _request(request_id: str = "req-9") -> MagicMock:

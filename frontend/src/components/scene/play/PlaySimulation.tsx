@@ -65,7 +65,6 @@ export interface PlaySimulationProps {
   onForcedIssue: (outcome: ScriptOutcome | null) => void
   /** `null` : aucune condition dans la scène. */
   visibility: PlaySimVisibility | null
-  limits: string[]
   /** `null` : aucun effet joué ni effacé. */
   history: { lines: string[]; cleared: boolean } | null
   onClearHistory: () => void
@@ -235,20 +234,13 @@ export function PlaySimulation(props: PlaySimulationProps) {
         </Section>
       )}
 
-      {(visibility || props.limits.length > 0) && (
+      {visibility && (
         <Section testId="play-sim-visibility" label="VISIBILITÉ">
-          {visibility && (
-            <span style={{ ...monoText(10, '0.04em'), lineHeight: 1.6, color: redesignText.muted }}>
-              {`RÉPLIQUES ${visibility.nodesAccessible} ACCESSIBLES · ${visibility.nodesMasked} MASQUÉES`}
-              <br />
-              {`RÉPONSES ${visibility.choicesAccessible} ACCESSIBLES · ${visibility.choicesMasked} MASQUÉES`}
-            </span>
-          )}
-          {props.limits.map((limit) => (
-            <span key={limit} role="note" style={bodyText}>
-              {limit}
-            </span>
-          ))}
+          <span style={{ ...monoText(10, '0.04em'), lineHeight: 1.6, color: redesignText.muted }}>
+            {`RÉPLIQUES ${visibility.nodesAccessible} ACCESSIBLES · ${visibility.nodesMasked} MASQUÉES`}
+            <br />
+            {`RÉPONSES ${visibility.choicesAccessible} ACCESSIBLES · ${visibility.choicesMasked} MASQUÉES`}
+          </span>
         </Section>
       )}
 

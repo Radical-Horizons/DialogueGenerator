@@ -2,6 +2,7 @@
  * Vue Jouer (story 20.24, lot A ; board `Jouer`) : libellés, couleurs et styles partagés.
  */
 import type { CSSProperties } from 'react'
+import type { Node } from 'reactflow'
 import {
   redesignControl,
   redesignFont,
@@ -12,7 +13,7 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import type { PlayResolution, ReplayedStep } from '../../../utils/playthroughReplay'
-import { SCRIPT_OUTCOME_LABELS } from '../../../utils/scriptPath'
+import { SCRIPT_OUTCOME_LABELS, type ScriptChoice } from '../../../utils/scriptPath'
 import { monoText } from '../script/scriptModel'
 
 /** Couleur de chaque issue, de É. CRIT à R. CRIT. */
@@ -129,4 +130,21 @@ export const numberInputStyle = {
   fontFamily: redesignFont.mono,
   fontSize: '11px',
   textAlign: 'right' as const,
+}
+
+/** Phrase de fin, dans le ton de la narration : scène vide, suite à écrire, fin de la scène. */
+export const endTextStyle: CSSProperties = {
+  margin: 0,
+  fontFamily: redesignFont.serif,
+  fontSize: '19.5px',
+  lineHeight: 1.5,
+  color: redesignText.muted,
+}
+
+export const upper = (value: string) => value.toLocaleUpperCase('fr-FR')
+
+/** Réponses d'un nœud du graphe, liste vide s'il n'en porte pas. */
+export function choicesOfNode(node: Node): ScriptChoice[] {
+  const raw = (node.data as { choices?: unknown } | undefined)?.choices
+  return Array.isArray(raw) ? (raw as ScriptChoice[]) : []
 }

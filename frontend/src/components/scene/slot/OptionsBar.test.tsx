@@ -10,13 +10,8 @@ import { OptionsActions } from './OptionsBar'
 import { estimateCost } from '../../../api/graph'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
-import {
-  generatedKey,
-  useReplyOptions,
-  useWriteSlotStore,
-  variantKey,
-  type ReplyOption,
-} from '../../../store/writeSlotStore'
+import { useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
+import { generatedKey, variantKey, type ReplyOption } from '../../../store/writeSlot/model'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../../utils/sceneSheet'
 
 vi.mock('../../../api/costs', () => ({

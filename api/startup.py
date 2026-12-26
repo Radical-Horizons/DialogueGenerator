@@ -17,11 +17,7 @@ from fastapi import FastAPI
 
 from api.config.security_config import get_security_config
 from api.container import ServiceContainer
-from api.services.generation_job_manager import (
-    GenerationJobManager,
-    get_graph_job_manager,
-    get_job_manager,
-)
+from api.services.generation_job_manager import GenerationJobManager, get_job_manager
 from api.services.in_memory_batch_job_manager import InMemoryBatchJobManager
 from api.utils.log_cleanup import cleanup_on_startup
 from api.utils.startup_timing import StartupPhaseTimer, is_startup_timing_enabled
@@ -145,7 +141,6 @@ class ApiLifecycle:
         """Lance la purge des générations finies : jamais relues, elles restaient en mémoire."""
         factories: tuple[Callable[[], GenerationJobManager | InMemoryBatchJobManager], ...] = (
             get_job_manager,
-            get_graph_job_manager,
             container.get_batch_validation_job_manager,
             container.get_batch_node_generation_job_manager,
             container.get_scene_lot_job_manager,

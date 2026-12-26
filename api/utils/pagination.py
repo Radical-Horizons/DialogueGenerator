@@ -62,6 +62,12 @@ class PaginationParams:
         """
         return self.page_size
 
+    def page_count(self, total: int) -> Optional[int]:
+        """Nombre de pages pour ``total`` éléments, au moins une ; ``None`` sans pagination."""
+        if not self.is_enabled:
+            return None
+        return max(1, (total + self.page_size - 1) // self.page_size)
+
 
 def paginate_list(
     items: List[T],

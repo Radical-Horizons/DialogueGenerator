@@ -1,14 +1,16 @@
 /**
- * Génération diffusée d'un nœud du graphe (story 20.11) : création du job, interruption, et les
- * événements de son flux SSE (`stream_url`, jeton `sse_token` compris).
+ * Génération diffusée d'une réplique (story 20.11), suite ou ouverture d'une scène : création du
+ * job, interruption, et les événements de son flux SSE (`stream_url`, jeton `sse_token` compris).
  *
  * Chaque événement porte `cost_engaged_usd` et `received_tokens`. `draft` est un instantané
  * complet du nœud en cours : il remplace le précédent, il ne s'y ajoute pas.
  */
 import apiClient from './client'
+import type { GenerateUnityDialogueRequest } from '../types/api'
 import type { GenerateNodeRequest, GenerateNodeResponse } from '../types/graph'
 
 const JOBS_PATH = '/api/v1/unity-dialogues/graph/generate-node/jobs'
+const OPENING_JOBS_PATH = '/api/v1/unity-dialogues/graph/opening/jobs'
 
 export interface GenerationDraft {
   title: string
@@ -36,6 +38,8 @@ interface EventBase {
 }
 
 export type GraphGenerationEvent =
+  /** Prompt parti : son coût est déjà engagé. */
+  | (EventBase & { type: 'sent' })
   | (EventBase & { type: 'draft'; draft: GenerationDraft })
   | (EventBase & { type: 'trace'; delta: string })
   | (EventBase & {
@@ -54,6 +58,12 @@ export type GraphGenerationEvent =
 /** 202 : job créé et lancé. 422 (plusieurs appels), 429 (budget) : aucun appel parti. */
 export async function createGenerateNodeJob(request: GenerateNodeRequest): Promise<GenerateNodeJob> {
   const response = await apiClient.post<GenerateNodeJob>(JOBS_PATH, request)
+  return response.data
+}
+
+/** Première réplique d'une scène : même job, même flux, même interruption qu'une suite. */
+export async function createOpeningJob(request: GenerateUnityDialogueRequest): Promise<GenerateNodeJob> {
+  const response = await apiClient.post<GenerateNodeJob>(OPENING_JOBS_PATH, request)
   return response.data
 }
 

@@ -1,54 +1,47 @@
-"""Golden de l'export Unity, chemins Python (Story 20.1, risque R-01).
+"""Golden de l'export Unity, chemins serveur (Story 20.1, risque R-01).
 
-Quatre chemins, comparés au texte de ``tests/fixtures/unity_dialogues/expected/<chemin>/<fixture>.json``
-(ou ``.error.txt`` si le chemin rejette l'entrée) :
+Deux chemins, comparés au texte de ``tests/fixtures/unity_dialogues/expected/<chemin>/<fixture>.json``
+(ou ``.error.txt`` si l'export refuse le dialogue) :
 
-- ``python-graphe`` : ``POST /api/v1/unity-dialogues/graph/save-and-write`` (vraie route,
-  validation de schéma comprise) sur le corps que le front lui envoie, figé par Vitest dans
-  ``expected/front-payload/`` ; un refus HTTP est figé dans ``.error.txt`` ;
-- ``python-lot`` : ``export_persisted_document`` (export par lot) puis téléchargement sur la fixture d'entrée ;
-- ``python-lot-valide`` : le même, validation comprise (défaut de ``POST /dialogues/batch-export``) ;
-- ``python-apercu`` : ``preview_persisted_document``, le rendu de ``GET /dialogues/{id}/preview-export``
-  que télécharge « Exporter » pour un dialogue enregistré (``useUnityExport``).
+- ``export-fichier`` : le fichier d'entrée, tel qu'il est sur le disque, passe par les services qui
+  livrent (``render_deliverable_export``, archive ZIP) ;
+- ``export-apres-edition`` : la chaîne entière. Le document que l'éditeur enregistre, figé par
+  Vitest dans ``expected/front-canonique/``, passe par la vraie route d'enregistrement puis celle
+  du téléchargement.
 
-Les attendus figent le comportement actuel, défauts compris : un écart est une
-régression, ou un changement de contrat qui se régénère dans une PR à part
+Les attendus figent le comportement actuel, défauts compris : un écart est une régression, ou un
+changement de contrat qui se justifie dans le README des fixtures et se régénère
 (``UPDATE_GOLDEN=1``, Vitest d'abord). Pendant front :
 ``frontend/src/__tests__/unityExport.golden.test.ts``.
 """
 from __future__ import annotations
 
+import io
 import json
 import os
+import zipfile
 from pathlib import Path
 from typing import Any, Callable, Optional, Tuple
 from unittest.mock import create_autospec
 
 import pytest
 
-from services.batch_export_service import export_persisted_document
-from services.unity_dialogue_download_service import read_document_download_payload
 from services.configuration_service import ConfigurationService
-from services.unity_export_preview_service import preview_persisted_document
+from services.unity_dialogue_download_service import build_batch_download_zip
+from services.unity_export_rendering import UnityExportRefusedError, render_deliverable_export
 
 GOLDEN_ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "unity_dialogues"
 INPUTS_DIR = GOLDEN_ROOT / "inputs"
 EXPECTED_DIR = GOLDEN_ROOT / "expected"
 UPDATE_ENV = "UPDATE_GOLDEN"
-FRONT_PAYLOAD = "front-payload"
-# Chemins figés par le test Vitest : seuls connus ici pour signaler les attendus orphelins.
-FRONT_PATHS = frozenset({"front-canonique", FRONT_PAYLOAD})
+FRONT_SAVED = "front-canonique"
+STORED_FILE = "export-fichier"
 EXTENSIONS = (".json", ".error.txt")
-SAVE_AND_WRITE_URL = "/api/v1/unity-dialogues/graph/save-and-write"
 VOLATILE_ERROR_KEYS = frozenset({"request_id", "timestamp"})
 
 
 class GoldenHarnessError(Exception):
     """Défaillance du banc (entrée manquante) : le test échoue, rien n'est figé."""
-
-
-class FrontPayloadRejected(Exception):
-    """Le front n'envoie aucun corps pour cette fixture : ``python-graphe`` n'a pas d'entrée."""
 
 
 class HttpRejection(Exception):
@@ -79,19 +72,34 @@ def describe_http_rejection(status_code: int, body: Any, unity_dir: Path) -> str
     return f"HTTP {status_code}: {text}\n"
 
 
-def render_python_graph(raw: str, fixture: str, work_dir: Path) -> str:
-    """``POST save-and-write`` du corps que le front envoie pour cette fixture.
+def render_stored_file(raw: str, fixture: str, work_dir: Path) -> str:
+    """Copie d'export du fichier d'entrée ; l'archive doit contenir le même texte, au caractère près.
 
-    La vraie route tourne (validation de schéma, titre, flags, écriture) avec un dossier
-    Unity dans ``work_dir`` ; la sortie est le ``json_content`` de la réponse.
+    Ni l'un ni l'autre ne réécrit le fichier de l'auteur.
     """
-    payload_dir = EXPECTED_DIR / FRONT_PAYLOAD
-    payload_path = payload_dir / f"{fixture}.json"
-    if not payload_path.exists():
-        if (payload_dir / f"{fixture}.error.txt").exists():
-            raise FrontPayloadRejected(f"{FRONT_PAYLOAD} rejette {fixture} : aucun corps à envoyer")
+    work_dir.mkdir(parents=True, exist_ok=True)
+    stored = work_dir / f"{fixture}.json"
+    stored.write_bytes(raw.encode("utf-8"))
+    config = _config_for(work_dir)
+    try:
+        content = render_deliverable_export(config, fixture).json_content
+    except UnityExportRefusedError as exc:
+        raise ValueError(f"{exc} : {'; '.join(exc.errors)}") from exc
+    archive_bytes, _name = build_batch_download_zip(config, [stored.name])
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+        if archive.read(stored.name).decode("utf-8") != content:
+            raise GoldenHarnessError(f"l'archive ne livre pas le même {fixture}.json")
+    if stored.read_bytes() != raw.encode("utf-8"):
+        raise GoldenHarnessError(f"l'export a réécrit {fixture}.json")
+    return content
+
+
+def render_after_edit(raw: str, fixture: str, work_dir: Path) -> str:
+    """Ouvrir, laisser l'éditeur enregistrer, télécharger : les vraies routes, sur disque temporaire."""
+    saved_path = EXPECTED_DIR / FRONT_SAVED / f"{fixture}.json"
+    if not saved_path.exists():
         raise GoldenHarnessError(
-            f"{FRONT_PAYLOAD}/{fixture}.json absent : lancer d'abord le golden Vitest "
+            f"{FRONT_SAVED}/{fixture}.json absent : lancer d'abord le golden Vitest "
             f"avec {UPDATE_ENV}=1"
         )
     # Import local : ``scripts/golden-export-local.py`` réutilise ce module sans charger l'API.
@@ -101,82 +109,43 @@ def render_python_graph(raw: str, fixture: str, work_dir: Path) -> str:
     from api.main import app
 
     unity_dir = work_dir / "unity"
+    unity_dir.mkdir(parents=True)
     app.dependency_overrides[get_config_service] = lambda: _config_for(unity_dir)
     try:
-        response = TestClient(app).post(
-            SAVE_AND_WRITE_URL,
-            content=payload_path.read_bytes(),
-            headers={"Content-Type": "application/json"},
+        client = TestClient(app)
+        saved = client.put(
+            f"/api/v1/documents/{fixture}",
+            json={
+                "document": json.loads(saved_path.read_text(encoding="utf-8")),
+                "revision": 1,
+                "validationMode": "draft",
+            },
         )
+        if saved.status_code != 200:
+            raise GoldenHarnessError(f"enregistrement refusé : {saved.text}")
+        response = client.get(f"/api/v1/dialogues/{fixture}/download")
     finally:
         app.dependency_overrides.pop(get_config_service, None)
-    if not 200 <= response.status_code < 300:
+    if response.status_code != 200:
         raise HttpRejection(describe_http_rejection(response.status_code, response.json(), unity_dir))
-    return str(response.json()["json_content"])
-
-
-def _persist(raw: str, fixture: str, work_dir: Path) -> ConfigurationService:
-    """Dépose la fixture comme document persisté de ``work_dir`` (dossier Unity)."""
-    work_dir.mkdir(parents=True, exist_ok=True)
-    (work_dir / f"{fixture}.json").write_bytes(raw.encode("utf-8"))
-    return _config_for(work_dir)
-
-
-def _render_lot(raw: str, fixture: str, work_dir: Path, *, skip_validation: bool) -> str:
-    """Export par lot puis téléchargement ; le document persisté doit rester intact."""
-    config = _persist(raw, fixture, work_dir)
-    export_persisted_document(config, fixture, skip_validation=skip_validation)
-    content, _name = read_document_download_payload(config, fixture)
-    if (work_dir / f"{fixture}.json").read_bytes() != raw.encode("utf-8"):
-        raise GoldenHarnessError(f"l'export par lot a réécrit {fixture}.json")
-    return content
-
-
-def render_python_lot(raw: str, fixture: str, work_dir: Path) -> str:
-    """Export par lot sans validation, puis téléchargement."""
-    return _render_lot(raw, fixture, work_dir, skip_validation=True)
-
-
-def render_python_lot_validated(raw: str, fixture: str, work_dir: Path) -> str:
-    """Export par lot avec la validation de schéma Unity (défaut de la route)."""
-    return _render_lot(raw, fixture, work_dir, skip_validation=False)
-
-
-def render_python_preview(raw: str, fixture: str, work_dir: Path) -> str:
-    """Rendu ``preview-export`` d'un document persisté, servi par « Exporter ».
-
-    Un document que le schéma refuse est figé en erreur : la route le sert quand même,
-    mais ``useUnityExport`` a déjà bloqué l'export sur ``validate-schema``.
-    """
-    config = _persist(raw, fixture, work_dir)
-    result = preview_persisted_document(config, fixture)
-    if not result.schema_valid:
-        raise ValueError("; ".join(result.errors))
-    return result.json_content
+    return response.content.decode("utf-8")
 
 
 PATHS: dict[str, Callable[[str, str, Path], str]] = {
-    "python-graphe": render_python_graph,
-    "python-lot": render_python_lot,
-    "python-lot-valide": render_python_lot_validated,
-    "python-apercu": render_python_preview,
+    STORED_FILE: render_stored_file,
+    "export-apres-edition": render_after_edit,
 }
-
-
-def _to_lf(text: str) -> str:
-    """Ramène les fins de ligne à LF (``write_text`` écrit en CRLF sous Windows)."""
-    return text.replace("\r\n", "\n")
 
 
 def render(path_name: str, raw: str, fixture: str, work_dir: Path) -> Tuple[str, str]:
     """Exécute un chemin et renvoie ``(extension, texte)``.
 
     Un chemin qui lève fige son erreur (type et message, ou refus HTTP) dans
-    ``.error.txt`` ; une erreur du banc, ou l'absence de corps front, remonte telle quelle.
+    ``.error.txt`` ; une erreur du banc remonte telle quelle.
     """
     try:
-        return ".json", _to_lf(PATHS[path_name](raw, fixture, work_dir))
-    except (GoldenHarnessError, FrontPayloadRejected):
+        return ".json", PATHS[path_name](raw, fixture, work_dir)
+    except GoldenHarnessError:
         raise
     except HttpRejection as exc:
         return ".error.txt", str(exc)
@@ -264,48 +233,43 @@ def orphan_expected(
     return orphans
 
 
-def stale_expected_without_input(
-    path_name: str,
-    fixture: str,
-    *,
-    expected_dir: Path = EXPECTED_DIR,
-    update: bool = False,
-) -> Optional[str]:
-    """Attendu restant pour un chemin privé d'entrée ; retiré en mode mise à jour.
-
-    Returns:
-        Message d'écart si un attendu subsiste hors mode mise à jour, sinon ``None``.
-    """
-    stale = [expected_dir / path_name / f"{fixture}{ext}" for ext in EXTENSIONS]
-    stale = [path for path in stale if path.exists()]
-    if update:
-        for path in stale:
-            path.unlink()
-        return None
-    if stale:
-        names = ", ".join(path.name for path in stale)
-        return (
-            f"golden {fixture} / {path_name} : {FRONT_PAYLOAD} rejette l'entrée, mais "
-            f"l'attendu {names} subsiste — lancer avec {UPDATE_ENV}=1"
-        )
-    return None
-
-
 @pytest.mark.p0
 @pytest.mark.unit
 @pytest.mark.parametrize("path_name", sorted(PATHS))
 @pytest.mark.parametrize("fixture", fixture_names())
 def test_unity_export_matches_golden(fixture: str, path_name: str, tmp_path: Path) -> None:
-    """La sortie de chaque chemin Python est identique, au caractère près, à son attendu."""
+    """La sortie de chaque chemin serveur est identique, au caractère près, à son attendu."""
     update = os.environ.get(UPDATE_ENV) == "1"
-    try:
-        extension, actual = render(path_name, read_input(fixture), fixture, tmp_path)
-    except FrontPayloadRejected as exc:
-        stale = stale_expected_without_input(path_name, fixture, update=update)
-        assert stale is None, stale
-        pytest.skip(str(exc))
+    extension, actual = render(path_name, read_input(fixture), fixture, tmp_path)
     message = compare_with_golden(path_name, fixture, extension, actual, update=update)
     assert message is None, message
+
+
+def _without_unused_targets(exported: str) -> dict[str, Any]:
+    """Export sans la cible des réponses à test : leurs quatre issues les mènent, pas elle."""
+    document = json.loads(exported)
+    for node in document["nodes"]:
+        for choice in node.get("choices", []):
+            if choice.get("test"):
+                choice.pop("targetNode", None)
+    return document
+
+
+@pytest.mark.p0
+@pytest.mark.unit
+@pytest.mark.parametrize("fixture", fixture_names())
+def test_opening_a_scene_does_not_change_its_export(fixture: str) -> None:
+    """Ouvrir puis laisser enregistrer rend au jeu la même scène que le fichier d'origine."""
+    before, after = (
+        EXPECTED_DIR / path_name / f"{fixture}.json"
+        for path_name in (STORED_FILE, "export-apres-edition")
+    )
+
+    assert after.exists() is before.exists()
+    if before.exists():
+        assert _without_unused_targets(after.read_text(encoding="utf-8")) == (
+            _without_unused_targets(before.read_text(encoding="utf-8"))
+        )
 
 
 @pytest.mark.p0
@@ -318,8 +282,8 @@ def test_golden_has_input_fixtures() -> None:
 @pytest.mark.p0
 @pytest.mark.unit
 def test_golden_has_no_orphan_expected() -> None:
-    """Chaque attendu correspond à une fixture et à un chemin, Python ou front."""
-    orphans = orphan_expected(EXPECTED_DIR, fixture_names(), frozenset(PATHS) | FRONT_PATHS)
+    """Chaque attendu correspond à une fixture et à un chemin, serveur ou front."""
+    orphans = orphan_expected(EXPECTED_DIR, fixture_names(), frozenset({*PATHS, FRONT_SAVED}))
     assert not orphans, f"attendus orphelins (fixture ou chemin retiré) : {orphans}"
 
 
@@ -327,58 +291,58 @@ def test_golden_has_no_orphan_expected() -> None:
 def test_orphan_expected_flags_unknown_fixture_and_path(tmp_path: Path) -> None:
     """Un attendu sans entrée, ou sous un chemin disparu, est signalé."""
     expected_dir = tmp_path / "expected"
-    (expected_dir / "python-lot").mkdir(parents=True)
-    (expected_dir / "python-lot" / "demo.json").write_bytes(b"{}")
-    (expected_dir / "python-lot" / "retire.error.txt").write_bytes(b"x")
+    (expected_dir / "export-fichier").mkdir(parents=True)
+    (expected_dir / "export-fichier" / "demo.json").write_bytes(b"{}")
+    (expected_dir / "export-fichier" / "retire.error.txt").write_bytes(b"x")
     (expected_dir / "ancien-chemin").mkdir()
     (expected_dir / "ancien-chemin" / "demo.json").write_bytes(b"{}")
     (expected_dir / "demo.json").write_bytes(b"{}")
 
-    orphans = orphan_expected(expected_dir, ["demo"], frozenset({"python-lot"}))
+    orphans = orphan_expected(expected_dir, ["demo"], frozenset({"export-fichier"}))
 
-    assert orphans == ["demo.json", "ancien-chemin/demo.json", "python-lot/retire.error.txt"]
+    assert orphans == ["demo.json", "ancien-chemin/demo.json", "export-fichier/retire.error.txt"]
 
 
 @pytest.mark.unit
 def test_golden_reports_fixture_path_and_first_different_line(tmp_path: Path) -> None:
     """Un écart nomme la fixture, le chemin et la première ligne qui diffère."""
-    (tmp_path / "python-lot").mkdir()
-    (tmp_path / "python-lot" / "demo.json").write_bytes(b'{\n  "a": 1\n}')
+    (tmp_path / "export-fichier").mkdir()
+    (tmp_path / "export-fichier" / "demo.json").write_bytes(b'{\n  "a": 1\n}')
 
     message = compare_with_golden(
-        "python-lot", "demo", ".json", '{\n  "a": 2\n}', expected_dir=tmp_path
+        "export-fichier", "demo", ".json", '{\n  "a": 2\n}', expected_dir=tmp_path
     )
 
     assert message is not None
-    assert "demo / python-lot" in message
+    assert "demo / export-fichier" in message
     assert "ligne 2" in message
 
 
 @pytest.mark.unit
 def test_golden_missing_expected_asks_for_update_and_writes_nothing(tmp_path: Path) -> None:
     """Sans attendu, le test échoue et ne crée rien hors du mode mise à jour."""
-    message = compare_with_golden("python-graphe", "neuf", ".json", "{}", expected_dir=tmp_path)
+    message = compare_with_golden("export-apres-edition", "neuf", ".json", "{}", expected_dir=tmp_path)
 
     assert message is not None
     assert f"{UPDATE_ENV}=1" in message
-    assert not (tmp_path / "python-graphe").exists()
+    assert not (tmp_path / "export-apres-edition").exists()
 
 
 @pytest.mark.unit
 def test_golden_update_mode_rewrites_expected_and_drops_other_form(tmp_path: Path) -> None:
     """En mode mise à jour, l'attendu est réécrit et l'ancienne forme (.error.txt) retirée."""
-    target = tmp_path / "python-lot"
+    target = tmp_path / "export-fichier"
     target.mkdir()
     (target / "demo.error.txt").write_bytes(b"ValueError: ancien\n")
 
     message = compare_with_golden(
-        "python-lot", "demo", ".json", '{\n  "a": 1\n}', expected_dir=tmp_path, update=True
+        "export-fichier", "demo", ".json", '{\n  "a": 1\n}', expected_dir=tmp_path, update=True
     )
 
     assert message is None
     assert (target / "demo.json").read_bytes() == b'{\n  "a": 1\n}'
     assert not (target / "demo.error.txt").exists()
-    assert compare_with_golden("python-lot", "demo", ".json", '{\n  "a": 1\n}', expected_dir=tmp_path) is None
+    assert compare_with_golden("export-fichier", "demo", ".json", '{\n  "a": 1\n}', expected_dir=tmp_path) is None
 
 
 @pytest.mark.unit
@@ -390,14 +354,14 @@ def test_golden_freezes_error_of_a_path_that_rejects_its_input(
     def _rejects(raw: str, fixture: str, work_dir: Path) -> str:
         raise ValueError("entrée refusée")
 
-    monkeypatch.setitem(PATHS, "python-lot", _rejects)
-    extension, text = render("python-lot", "[]", "demo", tmp_path / "work")
+    monkeypatch.setitem(PATHS, "export-fichier", _rejects)
+    extension, text = render("export-fichier", "[]", "demo", tmp_path / "work")
 
     assert (extension, text) == (".error.txt", "ValueError: entrée refusée\n")
     expected_dir = tmp_path / "expected"
-    compare_with_golden("python-lot", "demo", extension, text, expected_dir=expected_dir, update=True)
-    assert compare_with_golden("python-lot", "demo", extension, text, expected_dir=expected_dir) is None
-    mismatch = compare_with_golden("python-lot", "demo", ".json", "{}", expected_dir=expected_dir)
+    compare_with_golden("export-fichier", "demo", extension, text, expected_dir=expected_dir, update=True)
+    assert compare_with_golden("export-fichier", "demo", extension, text, expected_dir=expected_dir) is None
+    mismatch = compare_with_golden("export-fichier", "demo", ".json", "{}", expected_dir=expected_dir)
     assert mismatch is not None and "demo.error.txt" in mismatch
 
 
@@ -410,28 +374,10 @@ def test_golden_harness_error_is_raised_not_frozen(
     def _missing_input(raw: str, fixture: str, work_dir: Path) -> str:
         raise GoldenHarnessError("entrée du banc absente")
 
-    monkeypatch.setitem(PATHS, "python-graphe", _missing_input)
+    monkeypatch.setitem(PATHS, "export-apres-edition", _missing_input)
 
     with pytest.raises(GoldenHarnessError):
-        render("python-graphe", "{}", "demo", tmp_path)
-
-
-@pytest.mark.unit
-def test_stale_expected_fails_when_input_is_rejected_and_is_removed_on_update(
-    tmp_path: Path,
-) -> None:
-    """Sans corps front, un ancien attendu python-graphe fait échouer, puis s'efface en mise à jour."""
-    (tmp_path / "python-graphe").mkdir()
-    (tmp_path / "python-graphe" / "demo.json").write_bytes(b"{}")
-
-    message = stale_expected_without_input("python-graphe", "demo", expected_dir=tmp_path)
-
-    assert message is not None and "demo.json" in message
-    assert stale_expected_without_input(
-        "python-graphe", "demo", expected_dir=tmp_path, update=True
-    ) is None
-    assert not (tmp_path / "python-graphe" / "demo.json").exists()
-    assert stale_expected_without_input("python-graphe", "demo", expected_dir=tmp_path) is None
+        render("export-apres-edition", "{}", "demo", tmp_path)
 
 
 @pytest.mark.unit
@@ -452,9 +398,6 @@ def test_http_rejection_text_drops_request_id_and_unity_dir(tmp_path: Path) -> N
     assert str(tmp_path) not in text and "<unity_dir>" in text
 
 
-SCENE_PATHS = ("python-apercu", "python-lot", "python-lot-valide")
-
-
 def _dict_fixtures() -> list[str]:
     """Fixtures au format document : seules elles peuvent porter ``scene``."""
     return [name for name in fixture_names() if isinstance(json.loads(read_input(name)), dict)]
@@ -462,26 +405,24 @@ def _dict_fixtures() -> list[str]:
 
 @pytest.mark.p0
 @pytest.mark.unit
-@pytest.mark.parametrize("path_name", SCENE_PATHS)
 @pytest.mark.parametrize("fixture", _dict_fixtures())
-def test_unity_export_drops_scene_sheet(fixture: str, path_name: str, tmp_path: Path) -> None:
+def test_unity_export_drops_scene_sheet(fixture: str, tmp_path: Path) -> None:
     """Un document portant ``scene`` s'exporte comme sans elle : attendus inchangés."""
     document = json.loads(read_input(fixture))
     document["scene"] = {"brief": "Jamais exporté", "npcs": [{"entryId": None, "name": "X"}]}
     raw = json.dumps(document, ensure_ascii=False, indent=2)
 
-    extension, actual = render(path_name, raw, fixture, tmp_path)
+    extension, actual = render(STORED_FILE, raw, fixture, tmp_path)
 
     assert "Jamais exporté" not in actual
-    message = compare_with_golden(path_name, fixture, extension, actual)
+    message = compare_with_golden(STORED_FILE, fixture, extension, actual)
     assert message is None, message
 
 
 @pytest.mark.p0
 @pytest.mark.unit
-@pytest.mark.parametrize("path_name", SCENE_PATHS)
 @pytest.mark.parametrize("fixture", fixture_names())
-def test_unity_export_ignores_edit_journal(fixture: str, path_name: str, tmp_path: Path) -> None:
+def test_unity_export_ignores_edit_journal(fixture: str, tmp_path: Path) -> None:
     """Un journal d'édition (story 20.17, A12) à côté du document ne change aucune sortie."""
     work_dir = tmp_path / "Dialogue"
     journal_dir = tmp_path / "Journal"
@@ -499,8 +440,8 @@ def test_unity_export_ignores_edit_journal(fixture: str, path_name: str, tmp_pat
     )
     (journal_dir / f"{fixture}.journal.meta").write_text('{"revision": 4}', encoding="utf-8")
 
-    extension, actual = render(path_name, read_input(fixture), fixture, work_dir)
+    extension, actual = render(STORED_FILE, read_input(fixture), fixture, work_dir)
 
     assert "Jamais exporté" not in actual
-    message = compare_with_golden(path_name, fixture, extension, actual)
+    message = compare_with_golden(STORED_FILE, fixture, extension, actual)
     assert message is None, message

@@ -24,7 +24,7 @@ from services import gdd_catalog
 from services.context_search_stops import ContextSearchStops
 from services.document_persistence_service import DialogueAccessDeniedError
 from services.gdd_passage_selector import GddPassageSelector
-from services.llm_call_provenance import report_llm_cost
+from services.llm_call_provenance import BilledCall, report_llm_cost
 from services.llm_pricing_service import LLMPricingService
 from tests.fixtures.mini_gdd import AMBRE
 from tests.fixtures.scripted_selection import (
@@ -179,7 +179,7 @@ def _spending(steps: Sequence[Step], cost_usd: float) -> ClosingClient:
         try:
             return await turn(**options)
         finally:
-            report_llm_cost(cost_usd)
+            report_llm_cost(BilledCall(cost_usd, prompt_tokens=9_000, completion_tokens=200))
 
     model.run_tool_turn = billed  # type: ignore[method-assign]
     return model

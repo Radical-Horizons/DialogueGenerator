@@ -1,8 +1,10 @@
 """Tests module archive / miroir sync GDD Notion."""
+import json
 from pathlib import Path
 
 import pytest
 
+from services.gdd_notion_sync_dates import SYNC_DATES_FILE, read_sync_dates, record_synced
 from services.gdd_notion_sync_mirror import (
     archive_gdd_snapshot,
     archive_gdd_snapshot_if_delta,
@@ -180,6 +182,29 @@ def test_restore_gdd_from_archive_backup_current(tmp_path: Path) -> None:
     assert (gdd / "data.json").read_text(encoding="utf-8") == "one"
 
 
+def test_restoring_an_archive_without_sync_dates_keeps_them(tmp_path: Path) -> None:
+    """Archive d'avant ``.dates_synchro`` : aucune fiche ne redevient « jamais synchronisée ».
+
+    Une base relue depuis l'archive ne garde pas sa date récente, son contenu n'est plus celui-là.
+    """
+    snap = tmp_path / ".archive" / "20261219T100000Z_aaaaaaaa"
+    (snap / "personnages").mkdir(parents=True)
+    (snap / "personnages" / "a.json").write_text('{"Nom":"A"}', encoding="utf-8")
+    before, after = "2026-08-15T16:17:19+00:00", "2026-12-26T17:25:47+00:00"
+    dates = tmp_path / SYNC_DATES_FILE
+    dates.write_text(
+        json.dumps({"objets": {"base": before}, "personnages": {"base": before, "a": after}}),
+        encoding="utf-8",
+    )
+
+    restore_gdd_from_archive(tmp_path, snap, backup_current=False)
+
+    assert read_sync_dates(dates) == {
+        "objets": {"base": before},
+        "personnages": {"base": before, "a": "2026-12-19T10:00:00+00:00"},
+    }
+
+
 def test_gdd_live_matches_snapshot_dir_detects_delta(tmp_path: Path) -> None:
     gdd = tmp_path / "gdd"
     gdd.mkdir()
@@ -188,6 +213,19 @@ def test_gdd_live_matches_snapshot_dir_detects_delta(tmp_path: Path) -> None:
     assert gdd_live_matches_snapshot_dir(gdd, snap) is True
     (gdd / "a.json").write_text("y", encoding="utf-8")
     assert gdd_live_matches_snapshot_dir(gdd, snap) is False
+
+
+def test_new_sync_dates_alone_do_not_archive_the_gdd_again(tmp_path: Path) -> None:
+    """Chaque run change les dates de synchro ; un GDD inchangé réutilise la dernière archive."""
+    gdd = tmp_path / "gdd"
+    gdd.mkdir()
+    (gdd / "x.json").write_text("1", encoding="utf-8")
+    first = archive_gdd_snapshot_if_delta(gdd)
+    record_synced(gdd, "Personnages.json")
+
+    second = archive_gdd_snapshot_if_delta(gdd)
+
+    assert (second.created_new, second.archive_rel) == (False, first.archive_rel)
 
 
 def test_archive_gdd_snapshot_if_delta_skips_when_same_as_latest(tmp_path: Path) -> None:

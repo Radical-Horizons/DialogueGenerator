@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from api.schemas.graph_rewrite import utf16_offset_to_index
+from utils.utf16 import utf16_offset_to_index
 from core.llm.llm_client import DummyLLMClient
 from services.scene_review import (
     MAX_REVIEW_NOTES,

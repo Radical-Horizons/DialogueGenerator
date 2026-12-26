@@ -35,6 +35,15 @@ export function formatArchiveSizeBytes(n: number): string {
   return `${rounded} ${units[i]}`
 }
 
+/** Bloc du panneau (export, résumé, paramètres, sauvegardes). */
+export const blockStyle: CSSProperties = {
+  marginBottom: '1rem',
+  padding: '0.75rem',
+  borderRadius: '6px',
+  border: `1px solid ${theme.border.primary}`,
+  backgroundColor: theme.background.panel,
+}
+
 export const labelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',

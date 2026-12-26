@@ -10,7 +10,8 @@ import { useGraphStore } from './graphStore'
 import { useDrawerStore } from './drawerStore'
 import { useSceneLotStore } from './sceneLotStore'
 import { useEditJournalStore } from './editJournalStore'
-import { generatedKey, useWriteSlotStore } from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { generatedKey } from './writeSlot/model'
 import {
   acknowledgeSceneLotResults,
   getSceneLot,
@@ -150,6 +151,7 @@ function job(overrides: Partial<SceneLotJob> = {}): SceneLotJob {
     prompt_tokens: 2000,
     completion_tokens: 400,
     estimated_cost_eur: 0.046,
+    spent_tokens: 11_830,
     spent_cost_eur: 0.0184,
     ...overrides,
   }

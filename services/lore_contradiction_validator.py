@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional, Sequence, Tuple
 
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from models.prompt_structure import ContextCategory, ContextItem, PromptStructure
 
 if TYPE_CHECKING:
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 from services.graph_dialogue_text import build_node_id_to_lore_text, iter_dialogue_like_nodes
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
 from services.scene_search_context import build_scene_context, merge_scene_search
-from services.text_folding import comparable_name, fold_search_text
+from utils.text_folding import comparable_name, fold_search_text
 from services.lore_vague_reference import (
     LoreGddEntityCandidate,
     extract_ambiguity_scope_entities_from_prompt_structure,

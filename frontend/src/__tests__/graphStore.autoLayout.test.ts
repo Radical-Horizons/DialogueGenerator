@@ -9,7 +9,6 @@ import { estimateTextCardHeight } from '../utils/textCardLayout'
 import type { Node } from 'reactflow'
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

@@ -151,7 +151,7 @@ def test_logout_everywhere_revokes_all_devices(author: UserRecord) -> None:
 @pytest.mark.parametrize(
     "stream_url",
     [
-        "/api/v1/dialogues/generate/jobs/inconnu/stream",
+        "/api/v1/unity-dialogues/graph/generate-node/jobs/inconnu/stream",
         "/api/v1/unity-dialogues/graph/generate-node/jobs/inconnu/stream",
     ],
 )

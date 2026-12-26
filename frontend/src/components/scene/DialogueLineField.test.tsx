@@ -22,7 +22,8 @@ import { caretAfterRestore } from '../../utils/restoredCaret'
 import { IN_SITU_FIELD_HINT, InSituTextField } from './InSituTextField'
 import { OptionsNav } from './slot/OptionsBar'
 import { useEditJournalStore } from '../../store/editJournalStore'
-import { generatedKey, useWriteSlotStore, type ReplyOption } from '../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../store/writeSlotStore'
+import { generatedKey, type ReplyOption } from '../../store/writeSlot/model'
 
 vi.mock('../../api/editJournal', () => ({
   getEditJournal: vi.fn().mockResolvedValue({ journal: { entries: {} }, revision: 1 }),

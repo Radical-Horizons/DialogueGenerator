@@ -16,8 +16,7 @@ import { useAuthStore } from '../store/authStore'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { flagCatalogResource } from '../hooks/useFlagCatalog'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 vi.mock('../api/flags', () => ({
   listFlags: vi.fn().mockResolvedValue({
     flags: [{ id: 'MET_GRISH', type: 'bool', category: 'Event', label: 'Met Grish' }],

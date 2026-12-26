@@ -15,7 +15,6 @@ import {
 } from '../utils/dialogueOrigin'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
 import { emptySelection, composeSceneInstructions } from '../../utils/sceneSheet'
-import { withoutGddSearch } from '../../utils/sceneSearch'
 import { openSceneGeneration } from './sceneSlice'
 import {
   currentGraphGenerationSettings,
@@ -42,6 +41,7 @@ import {
 } from '../../utils/nodeTargetLabel'
 import { useTemplateSessionStore, getAppliedTemplateLogFields } from '../templateSessionStore'
 import { toGraphEdgePayloads, toGraphNodePayloads } from '../../utils/graphPayload'
+import { receivedGddNote } from '../../utils/gddContextNote'
 import {
   rulesToDetectOptions,
   withAntiDropClause,
@@ -76,13 +76,6 @@ function schedulePostGenerateContextDropDetect(
     .catch((detectError: unknown) => {
       console.warn('Post-detect context dropping ignoré:', detectError)
     })
-}
-
-/** Hash simple pour contexte GDD (Story 1.10 AC#5 - stockage). */
-function simpleHash(s: string): string {
-  let h = 0
-  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0
-  return String(Math.abs(h))
 }
 
 /** API peut renvoyer from_node/to_node (noms Pydantic) au lieu de from/to (alias). */
@@ -310,7 +303,7 @@ export async function buildGenerateNodeRequest(
     llm_model_identifier: llmModelIdentifier,
     target_choice_index: targetChoiceIndex,
     ...(targetOutcome ? { target_outcome: targetOutcome } : {}),
-    ...(reopenedNodeId ? { variant: true } : {}),
+    ...(reopenedNodeId ? { variant_of: reopenedNodeId } : {}),
     generate_all_choices: generateAllChoices,
     dialogue_id: dialogueIdForCosts,
     dialogue_nodes: dialogueNodesForApi,
@@ -402,10 +395,6 @@ export const createGenerationSlice: StateCreator<
         throw new Error(`Nœud parent ${parentNodeId} introuvable`)
       }
 
-      const contextSelections =
-        typeof options.context_selections === 'object' && options.context_selections != null
-          ? (options.context_selections as Record<string, unknown>)
-          : {}
       const instructions =
         typeof options.instructions === 'string' ? options.instructions : ''
       const targetChoiceIndex =
@@ -499,28 +488,12 @@ export const createGenerationSlice: StateCreator<
       }
       nodesToAdd.forEach(({ node: generatedNode }, index) => {
         const isChoiceSpecific = !isBatch && targetChoiceIndex !== null && parentChoicesCount > 0
-        const nodeSelections = withoutGddSearch(contextSelections)
-        const contextGddHash =
-          Object.keys(nodeSelections).length > 0
-            ? simpleHash(JSON.stringify(nodeSelections))
-            : undefined
-        const gddSnapshot =
-          Object.keys(nodeSelections).length > 0
-            ? (JSON.parse(JSON.stringify(nodeSelections)) as Record<string, unknown>)
-            : undefined
-        const apiFp =
-          typeof response.context_gdd_content_fingerprint === 'string' &&
-          response.context_gdd_content_fingerprint.length > 0
-            ? response.context_gdd_content_fingerprint
-            : undefined
         const nodeStatus = totalToAdd === 1 ? ('pending' as const) : ('accepted' as const)
         const nodeData: Record<string, unknown> = {
           ...generatedNode,
           status: nodeStatus,
           ...(instructions ? { lastGenerationInstructions: instructions } : {}),
-          ...(contextGddHash !== undefined && { contextGddHash }),
-          ...(apiFp !== undefined && { contextGddContentFingerprint: apiFp }),
-          ...(gddSnapshot !== undefined && { gddContextSelectionsSnapshot: gddSnapshot }),
+          ...receivedGddNote(response),
         }
         if (!nodeHasStructuralDisplayName(nodeData)) {
           nodeData.displayName = deriveAutoDisplayName({

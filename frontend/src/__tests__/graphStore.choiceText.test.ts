@@ -9,8 +9,7 @@ import { documentToGraph } from '../utils/documentToGraph'
 import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 function makeDocument() {
   return {

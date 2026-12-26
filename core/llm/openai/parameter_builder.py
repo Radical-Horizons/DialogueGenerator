@@ -142,24 +142,12 @@ class OpenAIParameterBuilder:
         reasoning_config = {}
         
         if reasoning_effort is not None:
-            # GPT-5.6 : none | low | medium | high | xhigh | max
-            # « minimal » (legacy mini/nano) → low
-            if reasoning_effort == "minimal":
+            sent_effort = ModelNames.sent_reasoning_effort(model_name, reasoning_effort)
+            if sent_effort != reasoning_effort:
                 logger.info(
-                    f"reasoning.effort='minimal' (legacy) pour {model_name} → 'low'."
+                    f"reasoning.effort='{reasoning_effort}' refusé par {model_name} → '{sent_effort}' (guide OpenAI)."
                 )
-                reasoning_config["effort"] = "low"
-            elif (
-                reasoning_effort == "none"
-                and ModelNames.normalize_model_id(model_name)
-                in ModelNames.MODELS_WITHOUT_REASONING_NONE
-            ):
-                logger.info(
-                    f"reasoning.effort='none' refusé par {model_name} → 'low' (guide OpenAI)."
-                )
-                reasoning_config["effort"] = "low"
-            else:
-                reasoning_config["effort"] = reasoning_effort
+            reasoning_config["effort"] = sent_effort
             
             # Activer automatiquement summary selon le modèle
             # IMPORTANT: Nous utilisons uniquement "auto" car "detailed" nécessite une organisation OpenAI vérifiée (Tier 2/3).

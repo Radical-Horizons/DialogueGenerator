@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useDetachWarningStore } from '../../../store/detachWarningStore'
 import { ConfirmDialog } from '../../shared'
+import { layer } from '../../../theme/layers'
 
 export function DetachWarning() {
   const question = useDetachWarningStore((s) => s.question)
@@ -14,7 +15,7 @@ export function DetachWarning() {
   const links = many ? `Ses ${question.count} suites ne seront plus reliées` : 'Sa suite ne sera plus reliée'
   return createPortal(
     // Au-dessus de « Comparer les options », d'où part aussi une variante.
-    <div style={{ position: 'relative', zIndex: 10003 }}>
+    <div style={{ position: 'relative', zIndex: layer.comparisonConfirm }}>
       <ConfirmDialog
         isOpen
         title={many ? `Détacher ${question.count} suites ?` : 'Détacher la suite ?'}

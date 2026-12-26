@@ -23,8 +23,7 @@ class TestMetrics:
             
             assert result is not None
             mock_instrumentator.instrument.assert_called_once_with(app)
-            # expose peut être appelé via le chaînage
-            assert mock_instrumentator.expose.called or True  # Peut être appelé différemment
+            mock_instrumentator.expose.assert_called_once_with(app, endpoint="/metrics")
     
     def test_setup_prometheus_metrics_disabled(self, monkeypatch):
         """Test de configuration des métriques désactivées."""

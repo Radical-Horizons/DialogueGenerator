@@ -94,4 +94,19 @@ test.describe('Palette CTRL+K (story 20.25)', () => {
     await expect(page).toHaveURL(new RegExp(`/fiches\\?cat=${fiche.category}&fiche=${fiche.id}`))
     await expect(page.getByTestId('fiches-breadcrumb-name')).toHaveText(fiche.name, { timeout: E2E_MS.ui })
   })
+
+  test('pages hors scène : la même palette sur Usage et Administration', async ({ page }) => {
+    for (const url of ['/usage', '/admin']) {
+      await page.goto(url)
+      await expect(page.getByRole('button', { name: 'Rechercher une action, un personnage, un lieu' })).toBeVisible({
+        timeout: E2E_MS.graphLoad,
+      })
+      await page.keyboard.press('Control+K')
+      const palette = page.getByRole('dialog', { name: 'Chercher, aller à, demander' })
+      await expect(palette.getByTestId('scene-palette-input')).toBeFocused()
+      await expect(palette.getByRole('group', { name: 'COMMANDES' }).getByRole('option').first()).toHaveText(/Toutes les scènes/)
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(/\/scene(\?vue=graphe)?$/)
+    }
+  })
 })

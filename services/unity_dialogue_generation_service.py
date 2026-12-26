@@ -17,13 +17,13 @@ from services.generation_stream import (
     GenerationStreamSink,
     current_generation_sink,
     describe_generation_error,
-    is_simulated_client,
 )
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.dialogue_path_context import DialoguePathStep, format_path_history_lines
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.document_choice_id_service import stable_choice_id
 from services.generated_markup_cleanup import tidy_choice_action_markup
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.sibling_tasks import sibling_tasks
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_node_validation_service import validate_enriched_node
@@ -40,7 +40,7 @@ def native_streaming_method(llm_client: Any) -> Optional[Callable[..., Any]]:
     """``generate_variants_streaming`` du client s'il diffuse vraiment, sinon ``None``.
 
     ``hasattr`` ne suffit pas : un ``MagicMock`` a tous les attributs. Seule une méthode
-    asynchrone (générateur ou coroutine) compte, comme dans ``UnityDialogueOrchestrator``.
+    asynchrone (générateur ou coroutine) compte.
     """
     streaming = getattr(llm_client, "generate_variants_streaming", None)
     if streaming is None or not callable(streaming):
@@ -121,8 +121,8 @@ class UnityDialogueGenerationService:
 
         Sous un puits de diffusion actif (:func:`services.generation_stream.stream_generation_to`)
         et avec un client qui diffuse, l'appel est diffusé : chaque morceau passe au puits
-        (brouillon, trace, coût engagé). Sinon, appel d'un bloc. Même validation dans les
-        deux cas.
+        (brouillon, trace, coût engagé). Sinon, appel d'un bloc, dont le puits n'apprend que le
+        départ. Même validation dans les deux cas.
 
         Args:
             llm_client: Client LLM pour la génération.
@@ -144,12 +144,19 @@ class UnityDialogueGenerationService:
                 llm_client, streaming, sink, prompt, system_prompt_override, response_model
             )
         else:
-            variants = await llm_client.generate_variants(
-                prompt=prompt,
-                k=1,
-                response_model=response_model,
-                user_system_prompt_override=system_prompt_override
-            )
+            if sink is not None:
+                self._announce_call(sink, llm_client, prompt, system_prompt_override)
+            try:
+                variants = await llm_client.generate_variants(
+                    prompt=prompt,
+                    k=1,
+                    response_model=response_model,
+                    user_system_prompt_override=system_prompt_override
+                )
+            finally:
+                if sink is not None:
+                    # Un client qui ne diffuse pas inscrit lui-même chacun de ses appels, coupés compris.
+                    sink.end_call(True)
             if not variants or len(variants) == 0:
                 raise ValueError("Aucune variante générée par le LLM")
             result = variants[0]
@@ -162,6 +169,20 @@ class UnityDialogueGenerationService:
         )
         logger.info("Nœud généré avec succès")
         return result
+
+    @staticmethod
+    def _announce_call(
+        sink: GenerationStreamSink,
+        llm_client: ILLMClient,
+        prompt: str,
+        system_prompt_override: Optional[str],
+    ) -> None:
+        """Dit au puits que le prompt part, avec les instructions système réellement envoyées."""
+        sink.begin_call(
+            prompt,
+            system_prompt_override or llm_client.system_prompt_template,
+            simulated=llm_client.simulated,
+        )
 
     async def _generate_streamed(
         self,
@@ -178,11 +199,7 @@ class UnityDialogueGenerationService:
             LLMProviderError: Le fournisseur n'a pas répondu, ou échoue en cours de flux.
             ValueError: Le flux finit sans résultat.
         """
-        sink.begin_call(
-            prompt,
-            system_prompt_override or llm_client.system_prompt_template,
-            simulated=is_simulated_client(llm_client),
-        )
+        self._announce_call(sink, llm_client, prompt, system_prompt_override)
         result: Any = None
         try:
             # Refermé dans cette tâche à toute sortie : le suivi d'usage du client y court.
@@ -218,7 +235,7 @@ class UnityDialogueGenerationService:
     ) -> UnityDialogueGenerationResponse:
         """Valide et normalise une réponse de génération déjà produite.
 
-        Partagée par l'appel d'un bloc et l'appel diffusé (graphe et page Générer) :
+        Partagée par l'appel d'un bloc et l'appel diffusé :
         mêmes invariants de type et de cardinalité des choix.
 
         Args:
@@ -614,8 +631,10 @@ Instructions pour la suite:
         # Le validateur accepte "END" comme référence valide même sans nœud explicite.
         # Cela évite d'afficher un nœud "END" éditable dans l'interface, car ce n'est pas un vrai nœud.
         logger.info("Enrichissement terminé: nœud avec ID")
+        # Cette réplique va à l'auteur, pas au jeu : une réponse rendue sans texte lui revient à écrire.
         normalized = normalize_unity_export_document(
-            {"schemaVersion": "1.2.0", "nodes": [node_dict]},
+            {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [node_dict]},
+            keep_author_input=True,
         )
         return normalized["nodes"]
 

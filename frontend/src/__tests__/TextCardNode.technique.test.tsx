@@ -16,8 +16,7 @@ import { useAuthStore } from '../store/authStore'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { flagCatalogResource } from '../hooks/useFlagCatalog'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 vi.mock('../api/flags', () => ({ listFlags: vi.fn().mockResolvedValue({ flags: [], total: 0 }) }))
 vi.mock('../api/context', () => ({ listCommunities: vi.fn().mockResolvedValue({ communities: [], total: 0 }) }))
 vi.mock('../api/skillCheckCatalog', () => ({

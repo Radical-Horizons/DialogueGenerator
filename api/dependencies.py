@@ -56,6 +56,7 @@ from services.template_suggestion_service import TemplateSuggestionService
 from services.collection_service import CollectionService
 from services.ai_conversation_service import AIConversationService
 from services.dialogue_index_service import DialogueIndexService
+from services.dialogue_listing_service import DialogueListingService
 from services.dialogue_metadata_service import DialogueMetadataService
 from services.audit_log_service import AuditLogService
 from services.flag_catalog_service import FlagCatalogService
@@ -68,7 +69,6 @@ if TYPE_CHECKING:
     from services.graph_node_orchestrator import GraphNodeOrchestrator
     from services.graph_prompt_context import GraphPromptContextFactory
     from services.llm_quality_judge_service import LLMQualityJudgeService
-    from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +166,23 @@ def get_dialogue_index_service(request: Request) -> DialogueIndexService:
 def get_dialogue_metadata_service(request: Request) -> DialogueMetadataService:
     """Retourne le service d'agrégation des métadonnées dialogue."""
     return get_service_container(request).get_dialogue_metadata_service()
+
+
+def get_dialogue_listing_service(
+    persistence_service: Annotated[
+        DocumentPersistenceService, Depends(get_document_persistence_service)
+    ],
+    sharing_service: Annotated[DialogueSharingService, Depends(get_dialogue_sharing_service)],
+    user_repository: Annotated[UserRepository, Depends(get_user_repository)],
+    metadata_service: Annotated[DialogueMetadataService, Depends(get_dialogue_metadata_service)],
+) -> DialogueListingService:
+    """Retourne le service qui liste les scènes visibles par un compte."""
+    return DialogueListingService(
+        persistence_service=persistence_service,
+        sharing_service=sharing_service,
+        user_repository=user_repository,
+        metadata_service=metadata_service,
+    )
 
 
 def get_batch_validation_service(request: Request) -> BatchValidationService:
@@ -436,26 +453,6 @@ def get_service_container(request: Request) -> ServiceContainer:
             "ServiceContainer not initialized in app.state. Ensure app.state.container is set in lifespan."
         )
     return container
-
-
-def get_unity_dialogue_orchestrator(
-    request: Request,
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> "UnityDialogueOrchestrator":
-    """Retourne l'orchestrateur Unity Dialogue via le container.
-
-    Le ``request_id`` de la requête est injecté pour homogénéiser les
-    métadonnées de logs et faciliter les tests.
-
-    Args:
-        request: La requête HTTP.
-        request_id: Identifiant de la requête.
-
-    Returns:
-        Instance de UnityDialogueOrchestrator.
-    """
-    container = get_service_container(request)
-    return container.get_unity_dialogue_orchestrator(request_id=request_id)
 
 
 def get_graph_prompt_context_factory(request: Request) -> "GraphPromptContextFactory":

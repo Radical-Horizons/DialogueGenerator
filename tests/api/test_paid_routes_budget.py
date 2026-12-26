@@ -16,11 +16,17 @@ from fastapi.testclient import TestClient
 from api.dependencies import get_cost_governance_service
 from api.main import app
 from api.middleware.cost_governance import CostGovernanceMiddleware
-from api.routers import graph_expansion, graph_quality, templates
+from api.routers import graph_expansion, graph_generation_stream, graph_quality, templates
+from api.schemas.generation_jobs import GenerationJobResponse
 from api.services.generation_job_manager import GenerationJobManager
 from factories.llm_factory import LLMClientFactory
 from services.llm_pricing_service import LLMPricingService
-from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE, TokenEstimationService
+from services.token_estimation_service import (
+    DEFAULT_COMPLETION_TOKENS_PER_NODE,
+    REASONING_TOKENS_BY_EFFORT,
+    TokenEstimationService,
+    expected_completion_tokens,
+)
 
 GRAPH = "/api/v1/unity-dialogues/graph"
 
@@ -39,6 +45,7 @@ OPENING: dict[str, Any] = {
     "context_selections": CONTEXTE,
     "llm_model_identifier": "gpt-6.1-terra",
 }
+JOB_LANCE = GenerationJobResponse(job_id="job-1", stream_url="/flux")
 EVALUATION: dict[str, Any] = {
     "nodes": [{"id": "A", "type": "dialogueNode", "data": {"id": "A", "line": "Bonjour."}}],
     "edges": [],
@@ -76,8 +83,7 @@ def aucun_client_llm(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     [
         (f"{GRAPH}/expand-tree", EXPANSION),
         (f"{GRAPH}/evaluate-dialogue-quality", EVALUATION),
-        ("/api/v1/dialogues/generate/jobs", OPENING),
-        ("/api/v1/dialogues/generate/unity-dialogue", OPENING),
+        (f"{GRAPH}/opening/jobs", OPENING),
     ],
 )
 def test_budget_epuise_refuse_avant_tout_appel(
@@ -103,7 +109,7 @@ def test_ouverture_refusee_ne_cree_aucun_job(
     create_job = MagicMock()
     monkeypatch.setattr(GenerationJobManager, "create_job", create_job)
 
-    assert client.post("/api/v1/dialogues/generate/jobs", json=OPENING).status_code == 429
+    assert client.post(f"{GRAPH}/opening/jobs", json=OPENING).status_code == 429
     create_job.assert_not_called()
 
 
@@ -116,7 +122,7 @@ def test_ouverture_estimee_sur_son_prompt_et_non_au_forfait(
 
     def estimated_cost(**changes: Any) -> float:
         budget_epuise.check_budget.reset_mock()
-        response = client.post("/api/v1/dialogues/generate/jobs", json={**OPENING, **changes})
+        response = client.post(f"{GRAPH}/opening/jobs", json={**OPENING, **changes})
         assert response.status_code == 429, response.text
         budget_epuise.check_budget.assert_called_once()
         return budget_epuise.check_budget.call_args.kwargs["estimated_cost"]
@@ -127,9 +133,47 @@ def test_ouverture_estimee_sur_son_prompt_et_non_au_forfait(
     assert longer - base >= pricing.calculate_cost("gpt-6.1-terra", 4_000, 0)
     with_system_prompt = estimated_cost(system_prompt_override=" encore" * 4_000)
     assert with_system_prompt - base > pricing.calculate_cost("gpt-6.1-terra", 3_000, 0)
+    expected = expected_completion_tokens(DEFAULT_COMPLETION_TOKENS_PER_NODE, "gpt-6.1-terra")
     assert base - estimated_cost(max_completion_tokens=100) == pytest.approx(
-        pricing.calculate_cost("gpt-6.1-terra", 0, DEFAULT_COMPLETION_TOKENS_PER_NODE - 100)
+        pricing.calculate_cost("gpt-6.1-terra", 0, expected - 100)
     )
+    assert estimated_cost(reasoning_effort="max") - base == pytest.approx(
+        pricing.calculate_cost(
+            "gpt-6.1-terra", 0, REASONING_TOKENS_BY_EFFORT["max"] - REASONING_TOKENS_BY_EFFORT["medium"]
+        )
+    )
+
+
+@pytest.mark.parametrize("longueur_maximale", [None, 64_000])
+def test_ouverture_auto_passe_loin_du_plafond(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    longueur_maximale: int | None,
+) -> None:
+    """La longueur maximale (celle du modèle sur AUTO) ne compte pas comme une réponse attendue.
+
+    Comptée en entier sur Sol, elle vaudrait 0,64 $ à elle seule et refuserait un auteur à qui il
+    reste 0,20 $.
+    """
+    budget = MagicMock()
+    budget.check_budget.side_effect = lambda *, user_id, estimated_cost: {
+        "allowed": estimated_cost < 0.2,
+        "percentage": 98.0,
+        "warning": "Budget mensuel atteint",
+    }
+    app.dependency_overrides[get_cost_governance_service] = lambda: budget
+    monkeypatch.setattr(graph_generation_stream, "_launch_job", MagicMock(return_value=JOB_LANCE))
+    try:
+        response = client.post(
+            f"{GRAPH}/opening/jobs",
+            json={**OPENING, "llm_model_identifier": "gpt-6.2-sol", "max_completion_tokens": longueur_maximale},
+        )
+    finally:
+        app.dependency_overrides.pop(get_cost_governance_service, None)
+
+    assert response.status_code == 202, response.text
+    budget.check_budget.assert_called_once()
+    assert 0 < budget.check_budget.call_args.kwargs["estimated_cost"] < 0.2
 
 
 def test_expansion_trop_grande_refusee(client: TestClient, aucun_client_llm: MagicMock) -> None:
@@ -166,4 +210,5 @@ def test_estimation_d_un_arbre_compte_le_prompt_de_chaque_appel() -> None:
         pricing_service=pricing_service,
     )
 
-    assert pricing_service.calculate_cost.call_args.args[1:] == (7_000, 700)
+    reasoning = REASONING_TOKENS_BY_EFFORT["medium"]
+    assert pricing_service.calculate_cost.call_args.args[1:] == (7_000, 7 * (100 + reasoning))

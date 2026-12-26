@@ -9,15 +9,13 @@ import asyncio
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
-from api.schemas.context import (
-    ContextSelectionResult,
+from models.context_selection import (
     SectionFilters,
-    SelectContextRequest,
-    SelectContextResponse,
     SelectedElement,
     SelectedElements,
     SelectedSection,
 )
+from models.gdd_search import ContextSelectionResult, SelectContextRequest, SelectContextResponse
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import (
     ContextCategory,
@@ -29,7 +27,7 @@ from models.prompt_structure import (
 )
 from services.context_serializer.deduplicator import _is_admin_value_path
 from services.context_token_reconciler import reconcile_prompt_structure_token_counts
-from services.text_folding import fold_search_text
+from utils.text_folding import fold_search_text
 from services.gdd_system_pages import FLAGS, SYSTEM_PAGE_SPECS, GddSystemPagesReader
 from services.gdd_catalog import SYSTEM_TYPES, GddCatalog, GddEntry, UnknownFicheError
 from services.gdd_passage_selector import GddPassageSelector, context_build_selection, section_title

@@ -1,9 +1,8 @@
 """Router FastAPI des profils d'auteur (`/api/v1/author-profiles`)."""
 
-import logging
 from typing import Annotated, List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 
 from api.dependencies import (
     get_author_profile_service,
@@ -11,24 +10,14 @@ from api.dependencies import (
     require_non_guest,
 )
 from api.routers.auth import get_current_user
-from api.schemas.author_profile import (
-    AuthorProfile,
-    AuthorProfileCreate,
-    AuthorProfileUpdate,
-    PrebuiltAuthorProfile,
-)
-from services.job_ownership import template_owner_key
+from api.schemas.author_profile import AuthorProfileCreate, AuthorProfileUpdate
+from models.author_profile import AuthorProfile, PrebuiltAuthorProfile
+from api.utils.owned_item_errors import owned_item_errors
 from services.author_profile_service import AuthorProfileService
-from services.owned_item_access import (
-    ItemAccessForbiddenError,
-    ItemAccessNotFoundError,
-    OwnedItemAccessService,
-)
+from services.job_ownership import template_owner_key
+from services.owned_item_access import ItemAccessForbiddenError, OwnedItemAccessService
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
-logger = logging.getLogger(__name__)
-
-
 
 
 @router.get("/prebuilt", response_model=List[PrebuiltAuthorProfile])
@@ -60,15 +49,7 @@ def create_author_profile(
     require_non_guest(current_user)
     payload = body.model_dump()
     payload["owner_id"] = template_owner_key(current_user) or None
-    try:
-        created = service.create_profile(payload)
-    except OSError as exc:
-        logger.exception("Erreur disque à la création d'un profil d'auteur")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Disk error",
-        ) from exc
-    return access.annotate(created, current_user)
+    return access.annotate(service.create_profile(payload), current_user)
 
 
 @router.get("/{profile_id}", response_model=AuthorProfile)
@@ -83,12 +64,8 @@ def get_author_profile(
     Raises:
         404: Profil absent ou hors visibilité.
     """
-    try:
+    with owned_item_errors("Author profile not found"):
         return access.require_readable(service.get_profile(profile_id), current_user)
-    except (FileNotFoundError, ItemAccessNotFoundError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Author profile not found"
-        ) from exc
 
 
 @router.put("/{profile_id}", response_model=AuthorProfile)
@@ -106,7 +83,7 @@ def update_author_profile(
         404: Profil absent ou hors visibilité.
     """
     require_non_guest(current_user)
-    try:
+    with owned_item_errors("Author profile not found"):
         existing = service.get_profile(profile_id)
         access.require_writable(existing, current_user)
         if body.visibility is not None and not access.can_change_visibility(
@@ -115,12 +92,6 @@ def update_author_profile(
             raise ItemAccessForbiddenError("Changement de visibilité refusé")
         updated = service.update_profile(profile_id, body.model_dump(exclude_none=True))
         return access.annotate(updated, current_user)
-    except ItemAccessForbiddenError as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
-    except (FileNotFoundError, ItemAccessNotFoundError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Author profile not found"
-        ) from exc
 
 
 @router.delete("/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -137,12 +108,6 @@ def delete_author_profile(
         404: Profil absent ou hors visibilité.
     """
     require_non_guest(current_user)
-    try:
+    with owned_item_errors("Author profile not found"):
         access.require_deletable(service.get_profile(profile_id), current_user)
         service.delete_profile(profile_id)
-    except ItemAccessForbiddenError as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
-    except (FileNotFoundError, ItemAccessNotFoundError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Author profile not found"
-        ) from exc

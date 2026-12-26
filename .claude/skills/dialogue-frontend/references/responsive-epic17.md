@@ -39,7 +39,7 @@ Largeur d'une colonne ou d'une toolbar → conteneur. Mobile/tablette → viewpo
 | Graphe | `GRAPH_VIEWPORT_INTERACTION_OPTIONS` — garder pan/zoom/pinch |
 | Clic droit | `useGraphContextMenuLongPress` ou menu visible |
 | Montage tardif | Hook dans composant qui monte le DOM ou callback ref 17.8 |
-| Clavier narrow | `useShellKeyboardFocusScroller` + scroller `MainLayout` ; scène : `useKeepFieldAboveKeyboard` |
+| Clavier narrow | palette : `useVisualViewportBottomInsetPx` (hauteur réduite d'autant) ; scène : `useKeepFieldAboveKeyboard` |
 | Safe areas | `shellSafeAreaCssVars` + `App.css` (`env` via variables CSS) |
 | Layout narrow | Deux layouts explicites — pas seulement `overflow: hidden` |
 
@@ -50,7 +50,7 @@ Largeur d'une colonne ou d'une toolbar → conteneur. Mobile/tablette → viewpo
 | 17.1 FR118 | Pas de scroll horizontal document | `MainLayout` |
 | 17.2 FR119 | 44px, pan/zoom, équivalent clic droit | `fr119-touch.chrome.test.tsx`, `graphViewportInteraction.ts`, `useGraphContextMenuLongPress` |
 | 17.3 FR120 | Drawers &lt;1024, fermeture | `NarrowOverlayDrawer` |
-| 17.4 | Clavier + safe areas | `useShellKeyboardFocusScroller`, `index.html` |
+| 17.4 | Clavier + safe areas | `useVisualViewportBottomInsetPx`, `index.html` |
 | 17.5 FR121 | PWA | `npm run test:e2e:pwa` si manifest/SW |
 | 17.6 | Typo/densité | `responsiveChrome.ts` |
 | 17.8 | Callback ref hook | `useNarrowInlineSize.test.tsx` |

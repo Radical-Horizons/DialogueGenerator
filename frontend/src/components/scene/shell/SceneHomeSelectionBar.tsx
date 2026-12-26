@@ -6,6 +6,7 @@
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { DialogueCollection } from '../../../api/collections'
+import { layer } from '../../../theme/layers'
 import { lastInteractionWasKeyboard } from '../../../utils/inputModality'
 import {
   redesignControl,
@@ -16,6 +17,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { homeGutter } from './home/homeStyles'
 import { selectedScenesLabel } from './sceneHomeModel'
 
 const CLOSED_SELECT_CHANGE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
@@ -77,7 +79,7 @@ export function SceneHomeSelectionBar({
   onClear,
 }: SceneHomeSelectionBarProps) {
   const [selectFocus, setSelectFocus] = useState(false)
-  const gutter = compact ? 14 : 40
+  const gutter = homeGutter(compact)
   const addDisabled = addingToCollection || !collections || collections.length === 0
   return (
     <div
@@ -217,14 +219,12 @@ export function SceneHomeSelectionBar({
 export interface SceneHomeExportsMenuProps {
   /** Absent pour un invité : le journal lui est refusé, l'entrée n'est pas proposée. */
   onOpenLogs?: () => void
-  onOpenExportOptions: () => void
   onOpenDownloadOptions: () => void
   compact?: boolean
 }
 
 const EXPORT_MENU_ITEMS = [
   { key: 'logs', label: "Journal d'export", testId: 'scene-home-exports-logs' },
-  { key: 'export', label: "Options d'export", testId: 'scene-home-exports-options' },
   { key: 'download', label: 'Options de téléchargement', testId: 'scene-home-exports-download' },
 ] as const
 
@@ -235,7 +235,6 @@ const EXPORT_MENU_ITEMS = [
  */
 export function SceneHomeExportsMenu({
   onOpenLogs,
-  onOpenExportOptions,
   onOpenDownloadOptions,
   compact = false,
 }: SceneHomeExportsMenuProps) {
@@ -263,7 +262,6 @@ export function SceneHomeExportsMenu({
   const choose = (key: (typeof EXPORT_MENU_ITEMS)[number]['key']) => {
     close()
     if (key === 'logs') onOpenLogs?.()
-    else if (key === 'export') onOpenExportOptions()
     else onOpenDownloadOptions()
   }
 
@@ -339,7 +337,7 @@ export function SceneHomeExportsMenu({
             position: 'absolute',
             top: 'calc(100% + 5px)',
             right: 0,
-            zIndex: 20,
+            zIndex: layer.inlinePopover,
             minWidth: 220,
             boxSizing: 'border-box',
             display: 'flex',

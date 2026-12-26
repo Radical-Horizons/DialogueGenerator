@@ -35,7 +35,7 @@ Focus exclusively on:
 - Is `api/container.py` correctly providing services without creating hidden singletons?
 
 ### Streaming/SSE
-- Does `api/routers/streaming.py` handle client disconnects gracefully?
+- Does `api/routers/graph_generation_stream.py` handle client disconnects gracefully?
 - Are partial JSON frames handled safely on the frontend (`frontend/src/hooks/useSSEStreaming*`)?
 
 ## Output format

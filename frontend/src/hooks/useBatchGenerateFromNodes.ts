@@ -27,13 +27,11 @@ import {
   openDialogueRef,
   type DialogueRef,
 } from '../store/utils/dialogueOrigin'
-import type { ContextSelection } from '../types/api'
 import { getErrorMessage } from '../types/errors'
 import { choiceHasOpenSlot, type SlotChoice } from '../utils/graphChoiceLabels'
 import {
   buildParentSpec,
   buildSceneBatchCommonBody,
-  sceneGenerationFor,
   shownParent,
 } from '../utils/sceneLotRequest'
 
@@ -58,10 +56,6 @@ export interface UseBatchGenerateFromNodesResult {
 function hasUnconnectedChoice(node: Node | undefined): boolean {
   const choices = node?.data?.choices
   return Array.isArray(choices) && (choices as SlotChoice[]).some(choiceHasOpenSlot)
-}
-
-function contextForParent(parentId: string): ContextSelection {
-  return sceneGenerationFor(parentId).contextSelections
 }
 
 function summarizeLocal(items: BatchGenerateParentItem[], cancelled: boolean): BatchGenerateReport {
@@ -153,7 +147,7 @@ export function useBatchGenerateFromNodes(
     reportDialogueRef.current = target
     void (async () => {
       const apply = useGraphStore.getState().applyGenerateNodeResponse
-      const { choiceKeys } = job
+      const { choiceKeys, contexts } = job
       const documentId = target?.documentId ?? openDialogueId(useGraphStore.getState())
       const stillOpen = () => {
         const state = useGraphStore.getState()
@@ -187,10 +181,11 @@ export function useBatchGenerateFromNodes(
               failed_choices_count: item.failed_choices_count,
               total_choices_count: item.total_choices_count,
               context_gdd_content_fingerprint: item.context_gdd_content_fingerprint,
+              context_gdd_selections: item.context_gdd_selections,
               batch_count: placed.nodes.length,
             },
             {
-              context_selections: contextForParent(item.parent_node_id),
+              context_selections: contexts[item.parent_node_id],
               instructions: '',
               generate_all_choices: true,
             }
@@ -424,8 +419,14 @@ export function useBatchGenerateFromNodes(
       const state = useGraphStore.getState()
       const dialogue = openDialogueRef(state)
       const choiceKeys = Object.fromEntries(specs.map(({ parent_node_id: id }) => [id, choiceKeysOfNode(id)]))
-      // Reprise : les répliques déjà écrites l'ont été sur les réponses du premier départ.
-      if (resumeJobId === held.jobId) Object.assign(choiceKeys, held.choiceKeys)
+      const contexts = Object.fromEntries(specs.map((spec) => [spec.parent_node_id, spec.context_selections]))
+      if (resumeJobId === held.jobId) {
+        // Reprise : les répliques déjà écrites l'ont été sur les réponses et le contexte du premier départ.
+        Object.assign(choiceKeys, held.choiceKeys)
+        for (const item of held.report?.items ?? []) {
+          if (item.status === 'ok') contexts[item.parent_node_id] = held.contexts[item.parent_node_id]
+        }
+      }
       // Tons et profil sont ceux du dialogue : un seul envoi pour tous les parents.
       const created = await startBatchGenerateFromNodesJob({
         document_id: state.dialogueMetadata.filename || undefined,
@@ -438,7 +439,7 @@ export function useBatchGenerateFromNodes(
         total: created.total,
         detail: resumeJobId ? 'Reprise du lot' : 'Job démarré',
       })
-      startPolling(created.job_id, dialogue, choiceKeys)
+      startPolling(created.job_id, dialogue, choiceKeys, contexts)
       // Relais vers `jobIsPolling` : ce hook n'est plus "local" une fois le
       // job accepté par le serveur — évite que `isGenerating` reste bloqué
       // à `true` une fois le job (et le polling) terminés.

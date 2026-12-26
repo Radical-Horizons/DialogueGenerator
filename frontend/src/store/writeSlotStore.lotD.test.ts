@@ -7,19 +7,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
-import {
-  firstOpenTarget,
-  freeOutcomesOf,
-  isGroupTarget,
-  resetBudgetWarningForTests,
-  useWriteSlotStore,
-  writeSlotKey,
-  type WriteSlotTarget,
-} from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { writeSlotKey, type WriteSlotTarget } from './writeSlot/model'
+import { firstOpenTarget, freeOutcomesOf, isGroupTarget } from './writeSlot/targets'
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { getBudget } from '../api/costs'
 import { toastManager } from './toastStore'
+import { FakeEventSource } from '../testFixtures/generationJobs'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -47,27 +42,6 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-
-class FakeEventSource {
-  static readonly CONNECTING = 0
-  static readonly OPEN = 1
-  static readonly CLOSED = 2
-  static instances: FakeEventSource[] = []
-  readyState = 1
-  onopen: (() => void) | null = null
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeEventSource.instances.push(this)
-  }
-  addEventListener() {}
-  close() {
-    this.readyState = 2
-  }
-  emit(data: Record<string, unknown>) {
-    this.onmessage?.({ data: JSON.stringify(data) })
-  }
-}
 
 const SCENE = 'forge'
 const JOBS_STORAGE_KEY = 'dialogueGenerator.writeSlotJobs.v1'
@@ -105,6 +79,7 @@ async function generate(target: WriteSlotTarget = GROUP, expectedTokens = 4000) 
   return launched
 }
 
+const nodes = () => useGraphStore.getState().nodes
 const jobRequests = () => vi.mocked(createGenerateNodeJob).mock.calls.map(([request]) => request)
 const persisted = () => JSON.parse(sessionStorage.getItem(JOBS_STORAGE_KEY) ?? '{}') as Record<string, { jobId: string; streamUrl: string }>
 
@@ -138,9 +113,9 @@ describe('writeSlotStore — 20.11 lot D', () => {
 
   describe('« 4 ISSUES » en groupe', () => {
     it('réponse testée sans issue nommée = groupe ; issue nommée ou réponse sans test non', () => {
-      expect(isGroupTarget(GROUP)).toBe(true)
-      expect(isGroupTarget({ ...GROUP, outcome: 'failure' })).toBe(false)
-      expect(freeOutcomesOf('START', 1)).toEqual(['critical-failure', 'failure', 'critical-success'])
+      expect(isGroupTarget(nodes(), GROUP)).toBe(true)
+      expect(isGroupTarget(nodes(), { ...GROUP, outcome: 'failure' })).toBe(false)
+      expect(freeOutcomesOf(nodes(), 'START', 1)).toEqual(['critical-failure', 'failure', 'critical-success'])
     })
 
     it('CTRL+↵ : un job par issue vide, chacun sur son issue, consigne commune, chacun dans son emplacement', async () => {
@@ -185,7 +160,6 @@ describe('writeSlotStore — 20.11 lot D', () => {
     })
 
     it('budget à 92 % : les jobs partent et un seul avertissement le dit (repris de la page Générer)', async () => {
-      resetBudgetWarningForTests()
       vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 18.4, percentage: 92, remaining: 1.6 } as never)
       const shown = vi.spyOn(toastManager, 'show')
       try {
@@ -203,7 +177,6 @@ describe('writeSlotStore — 20.11 lot D', () => {
     })
 
     it('budget à 50 % : aucun avertissement', async () => {
-      resetBudgetWarningForTests()
       const shown = vi.spyOn(toastManager, 'show')
       try {
         await generate({ ...GROUP, outcome: 'failure' })
@@ -329,7 +302,7 @@ describe('writeSlotStore — 20.11 lot D', () => {
           TESTED_DOC.nodes[1],
         ],
       })
-      expect(isGroupTarget(GROUP)).toBe(true)
+      expect(isGroupTarget(nodes(), GROUP)).toBe(true)
       expect(await generate()).toBe(false)
       expect(createGenerateNodeJob).not.toHaveBeenCalled()
     })
@@ -343,23 +316,23 @@ describe('writeSlotStore — 20.11 lot D', () => {
 
     it('réponse sans suite d’abord, même après une réponse testée', async () => {
       await load(doc([{ choiceId: 'a', text: 'A', test: 'Force:8' }, { choiceId: 'b', text: 'B', targetNode: 'node-ok' }, { choiceId: 'c', text: 'C' }]))
-      expect(firstOpenTarget('START')).toMatchObject({ choiceIndex: 2, outcome: null })
+      expect(firstOpenTarget(nodes(), 'START')).toMatchObject({ choiceIndex: 2, outcome: null })
     })
 
     it('sinon une issue vide : le groupe si aucune n’est écrite, la première vide sinon', async () => {
       await load(doc([{ choiceId: 'a', text: 'A', test: 'Force:8' }]))
-      expect(firstOpenTarget('START')).toMatchObject({ choiceIndex: 0, outcome: null })
+      expect(firstOpenTarget(nodes(), 'START')).toMatchObject({ choiceIndex: 0, outcome: null })
       await load(doc([{ choiceId: 'a', text: 'A', test: 'Force:8', testCriticalFailureNode: 'node-ok' }]))
-      expect(firstOpenTarget('START')).toMatchObject({ choiceIndex: 0, outcome: 'failure' })
+      expect(firstOpenTarget(nodes(), 'START')).toMatchObject({ choiceIndex: 0, outcome: 'failure' })
     })
 
     it('sinon la SUITE d’une réplique sans réponse ; fin voulue et tout écrit : rien', async () => {
       await load(doc([]))
-      expect(firstOpenTarget('START')).toMatchObject({ choiceIndex: null, outcome: null })
+      expect(firstOpenTarget(nodes(), 'START')).toMatchObject({ choiceIndex: null, outcome: null })
       await load(doc([], { nextNode: 'node-ok' }))
-      expect(firstOpenTarget('START')).toBeNull()
+      expect(firstOpenTarget(nodes(), 'START')).toBeNull()
       await load(doc([{ choiceId: 'a', text: 'A', targetNode: 'END', intendedEnd: true }]))
-      expect(firstOpenTarget('START')).toBeNull()
+      expect(firstOpenTarget(nodes(), 'START')).toBeNull()
     })
   })
 

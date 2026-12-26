@@ -3,7 +3,7 @@
  * nouvelle scène, démontage du graphe). Une réponse (génération payée, saisie) peut arriver
  * pendant le PUT : on réenregistre donc tant qu'il en arrive.
  */
-import type { SaveGraphResponse } from '../../types/graph'
+import type { SaveOutcome } from '../../types/graph'
 import { API_TIMEOUTS } from '../../constants'
 import { useGraphStore } from '../graphStore'
 import { captureDialogueOrigin, isOriginStillOpen } from './dialogueOrigin'
@@ -39,7 +39,7 @@ const waitForInFlightSave = (timeoutMs: number) => waitUntilIdle((state) => stat
 
 /** Rejette avec l'erreur de l'enregistrement ; résout quand plus rien n'est en attente. */
 export async function saveGraphBeforeLeaving(
-  onSaved?: (response: SaveGraphResponse | undefined) => void,
+  onSaved?: (response: SaveOutcome | undefined) => void,
 ): Promise<void> {
   let sentSeq: number | null = null
   const deadline = Date.now() + IN_FLIGHT_SAVE_WAIT_MS
@@ -65,7 +65,7 @@ export async function saveGraphBeforeLeaving(
  * fermer sur un autre écran.
  */
 export async function saveGraphOnUnmount(
-  onSaved?: (response: SaveGraphResponse | undefined) => void,
+  onSaved?: (response: SaveOutcome | undefined) => void,
 ): Promise<void> {
   const origin = captureDialogueOrigin(useGraphStore.getState())
   await Promise.resolve()

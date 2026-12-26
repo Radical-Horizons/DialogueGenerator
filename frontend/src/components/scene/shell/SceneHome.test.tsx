@@ -15,7 +15,9 @@ import * as batchValidationAPI from '../../../api/batchValidation'
 import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHomeStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { SCENE_RESUME_STORAGE_KEY, type SceneResume } from '../../../utils/sceneResume'
-import { SCENE_HOME_EMPTY_TEXT, SCENE_HOME_READ_ONLY, SceneHome, type SceneHomeProps } from './SceneHome'
+import { SCENE_HOME_EMPTY_TEXT } from './home/EmptySceneHome'
+import { SCENE_HOME_READ_ONLY } from './home/NewSceneButton'
+import { SceneHome, type SceneHomeProps } from './SceneHome'
 import { castInitials, sceneCast, sceneExcerptView } from './sceneHomeModel'
 import { formatSceneModified } from '../../../utils/sceneRoute'
 import { toastManager } from '../../../store/toastStore'
@@ -776,10 +778,10 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     } as never)
     renderHome({ canWrite: true })
     validateFromMenu()
-    expect(dialoguesAPI.validateDocumentSchema).toHaveBeenCalledExactlyOnceWith('forgeron')
     await waitFor(() =>
       expect(screen.getByTestId('schema-validation-panel')).toHaveTextContent('line manquant sur START'),
     )
+    expect(dialoguesAPI.validateDocumentSchema).toHaveBeenCalledExactlyOnceWith('forgeron')
   })
 
   it('validation du schéma en échec : le panneau dit pourquoi', async () => {

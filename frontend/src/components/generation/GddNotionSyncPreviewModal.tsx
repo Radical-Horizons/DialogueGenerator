@@ -6,6 +6,7 @@ import type { GddNotionPreviewDatabaseResponse } from '../../api/gddNotionSync'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { buttonStyle } from './gddNotionSyncStyles'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 export interface GddNotionSyncPreviewModalProps {
   previewForFile: string | null
@@ -29,11 +30,11 @@ export function GddNotionSyncPreviewModal({
         aria-modal="true"
         aria-labelledby="gdd-preview-title"
         tabIndex={-1}
+        className="dg-focus-panel"
         style={{
-          outline: 'none',
           position: 'fixed',
           inset: 0,
-          zIndex: 2150,
+          zIndex: layer.nestedModal,
           backgroundColor: redesignBackdrop.a65,
           display: 'flex',
           alignItems: 'center',

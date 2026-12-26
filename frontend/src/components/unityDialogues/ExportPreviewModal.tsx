@@ -3,15 +3,17 @@
  */
 import { memo, useCallback, useState } from 'react'
 import { theme } from '../../theme'
+import { layer } from '../../theme/layers'
 import { redesignBackdrop, redesignRadius, redesignState } from '../../theme/redesignTokens'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
 import { formatBytes } from '../../utils/formatBytes'
 import { LARGE_DOWNLOAD_THRESHOLD_BYTES } from '../../utils/downloadBlob'
-import type { ExportPreviewModalMode, ExportPreviewResponse } from '../../types/graph'
+import type { ExportPreviewModalMode, ExportPreviewResponse, ValidateSchemaResponse } from '../../types/graph'
 import type { BatchExportPreviewResponse } from '../../types/api'
 import * as dialoguesAPI from '../../api/dialogues'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
+import { SchemaValidationIssueList } from '../graph/SchemaValidationIssueList'
 import { ExportPreviewJsonTree } from './ExportPreviewJsonTree'
 
 const modalStyle: React.CSSProperties = {
@@ -24,7 +26,7 @@ const modalStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  zIndex: 2000,
+  zIndex: layer.modal,
 }
 
 const panelStyle: React.CSSProperties = {
@@ -47,9 +49,24 @@ export interface ExportPreviewModalProps {
   error?: string | null
   singlePreview?: ExportPreviewResponse | null
   batchPreview?: BatchExportPreviewResponse | null
-  isExporting?: boolean
   onClose: () => void
   onExport?: () => void
+}
+
+/** Pourquoi le schéma refuse ce fichier : rien ne se télécharge tant que ces erreurs sont là. */
+function SchemaRefusal({ validation, testIdPrefix }: { validation: ValidateSchemaResponse; testIdPrefix: string }) {
+  if (validation.is_valid) return null
+  const count = validation.error_count
+  return (
+    <div role="alert" style={{ marginBottom: '0.75rem' }}>
+      <SchemaValidationIssueList
+        title={`Refusé par le schéma Unity : ${count} erreur${count > 1 ? 's' : ''}`}
+        issues={validation.errors.map((message) => ({ code: 'schema', message }))}
+        variant="error"
+        testIdPrefix={testIdPrefix}
+      />
+    </div>
+  )
 }
 
 export const ExportPreviewModal = memo(function ExportPreviewModal({
@@ -59,7 +76,6 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
   error = null,
   singlePreview = null,
   batchPreview = null,
-  isExporting = false,
   onClose,
   onExport,
 }: ExportPreviewModalProps) {
@@ -113,7 +129,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
   }, [])
 
   const handleBackdropClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget && !isExporting) onClose()
+    if (e.target === e.currentTarget) onClose()
   }
 
   if (!isOpen) return null
@@ -125,7 +141,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
   const showLargeWarning = sizeBytes >= LARGE_DOWNLOAD_THRESHOLD_BYTES
 
   return (
-    <ModalFocusTrap onClose={isExporting ? undefined : onClose}>
+    <ModalFocusTrap onClose={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -195,6 +211,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
                 <span data-testid="export-preview-size">{formatBytes(singlePreview.size_bytes)}</span> ·{' '}
                 {singlePreview.filename}
               </p>
+              <SchemaRefusal validation={singlePreview.validation} testIdPrefix="export-preview-refusal" />
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
                 <button
                   type="button"
@@ -254,6 +271,10 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
                         {expanded ? '▼' : '▶'} {item.filename} — {formatBytes(item.size_bytes)} —{' '}
                         {item.node_count} nœud{item.node_count !== 1 ? 's' : ''}
                       </button>
+                      <SchemaRefusal
+                        validation={item.validation}
+                        testIdPrefix={`export-preview-refusal-${item.document_id}`}
+                      />
                       {expanded && (
                         <div style={{ marginTop: '0.5rem' }}>
                           <button
@@ -304,24 +325,23 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
               <button
                 type="button"
                 data-testid="export-preview-export-button"
-                disabled={isExporting || isLoading || !singlePreview?.schema_valid}
-                onClick={() => void onExport()}
+                disabled={!singlePreview?.validation.is_valid}
+                onClick={onExport}
                 style={{
                   padding: '0.5rem 1rem',
                   borderRadius: '4px',
                   border: 'none',
                   background: theme.button.primary.background,
                   color: theme.button.primary.color,
-                  cursor: isExporting ? 'wait' : 'pointer',
+                  cursor: 'pointer',
                 }}
               >
-                {isExporting ? 'Export…' : 'Exporter'}
+                Exporter
               </button>
             )}
             <button
               type="button"
               data-testid="export-preview-close"
-              disabled={isExporting}
               onClick={onClose}
               style={{
                 padding: '0.5rem 1rem',

@@ -58,7 +58,7 @@ Autres constats :
 |---|---|---|
 | A. Rejeu natif (items chiffrés ou `previous_response_id`) | Rien de plus que B en conversation (mesuré) ; 30 jours max ; OpenAI seulement | Écartée |
 | **B. Rejeu textuel de l'instantané + résumé lisible** | Contexte exact, réponse exacte, résumé de réflexion si fourni ; tous fournisseurs | **Retenue, livrée** |
-| C. « Notes d'intention » capturées à la génération (champ dans la sortie structurée, non exporté vers Unity) | La seule justification produite **avec** le raisonnement en contexte, fiable à 100 % | **Livrée (20.23), activée par défaut** depuis l'expérience appariée du 2026-12-19 (−0,21 / 10, seuil −0,3) : ~100–200 tokens de sortie par nœud (≈ 0,001–0,002 $ en 6.2 Sol), peut peser sur la qualité. Voir « Notes d'intention » ci-dessous |
+| C. « Notes d'intention » capturées à la génération (champ dans la sortie structurée, non exporté vers Unity) | La seule justification produite **avec** le raisonnement en contexte, fiable à 100 % | **Livrée (20.23), coupée par défaut** (décision de l'auteur après l'expérience appariée du 2026-12-19 : −0,21 / 10) : 56 à 74 tokens de sortie pour les cinq intentions publiées (moins de 0,001 $ par nœud en 6.2 Sol), peut peser sur la qualité. Voir « Notes d'intention » ci-dessous |
 | D. Explication demandée juste après la génération, même config | Impossible : la config identique force un nouvel appel `generate_interaction` (ligne 2 de la sonde) | Écartée |
 
 ## Architecture livrée (back-end)
@@ -221,7 +221,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   tête, absent sans intention. Ni le tiroir Versions, ni l'emplacement, ni les cartes ne la montrent.
 - **Non couverts** (restent sans intention même interrupteur ouvert) : lot FR88 de la sélection
   multiple (`/batch-generate`), `expand-tree` (`api/routers/graph_expansion.py`) et ouverture d'une
-  scène vide (`/dialogues/generate/jobs`).
+  scène vide (`/graph/opening/jobs`).
 - **Expérience** : `scripts/llm_probes/intent_notes_experiment.py`. 20 réponses déjà reliées de
   vraies scènes (4 par scène au plus, graine fixe, scènes à fiche d'abord ; fixtures `e2e-*`,
   `voknir_latelier_du_cartographe` et `Dialogue_Unity` écartées d'office), chacune seul lien vers

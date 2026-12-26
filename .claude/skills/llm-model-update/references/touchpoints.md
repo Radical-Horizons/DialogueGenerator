@@ -40,7 +40,6 @@ Inventaire pour `/llm-model-update`. Mettre à jour cette liste si un nouveau po
 
 | Chemin | Rôle |
 |--------|------|
-| `scripts/generate_dialogue_tree.py` | CLI expand-tree |
 | `e2e/multi-provider-llm.spec.ts` | `selectOption` modèle |
 | `data/presets/*.json` | `llmModel` persisté |
 | `docs/troubleshooting/e2e-llm.md` | Preflight E2E LLM |

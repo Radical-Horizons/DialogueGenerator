@@ -37,7 +37,7 @@ def test_cap_context_preserves_npc_speaker_block() -> None:
 
 def test_character_order_npc_first_in_enrich() -> None:
     """PNJ speaker avant PJ dans la sélection fusionnée."""
-    from api.schemas.dialogue import ContextSelection
+    from models.context_selection import ContextSelection
     from constants import PlayableCharacters
     from services.scene_dramatis import (
         SceneDramatis,

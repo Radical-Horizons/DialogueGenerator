@@ -70,7 +70,7 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
       jobStatus({ status: 'interrupted', report: partialReport })
     )
 
-    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' }, {}, {})
     await vi.advanceTimersByTimeAsync(0)
 
     const state = useBatchNodeGenerationJobStore.getState()
@@ -91,7 +91,7 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
       .mockRejectedValueOnce({ response: { status: 502 } })
       .mockResolvedValueOnce(jobStatus({ status: 'interrupted', report: partialReport }))
 
-    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' }, {}, {})
     await vi.advanceTimersByTimeAsync(0)
     expect(useBatchNodeGenerationJobStore.getState().isPolling).toBe(true)
 
@@ -107,7 +107,7 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
       .mockResolvedValueOnce(jobStatus({}))
       .mockResolvedValue(jobStatus({ status: 'interrupted', report: partialReport }))
 
-    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' }, {}, {})
     await vi.advanceTimersByTimeAsync(0)
     useBatchNodeGenerationJobStore.getState().cancelActiveJob()
     await vi.advanceTimersByTimeAsync(800)
@@ -123,7 +123,7 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
       jobStatus({ status: 'error', error: 'disque plein', report: partialReport })
     )
 
-    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' }, {}, {})
     await vi.advanceTimersByTimeAsync(0)
 
     const state = useBatchNodeGenerationJobStore.getState()
@@ -146,7 +146,7 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
       })
     )
 
-    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' }, {}, {})
     await vi.advanceTimersByTimeAsync(0)
 
     expect(useBatchNodeGenerationJobStore.getState().pendingApplyReport).toBeNull()
@@ -157,7 +157,7 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
     vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue(jobStatus({}))
     vi.mocked(batchApi.cancelBatchGenerateFromNodesJob).mockRejectedValueOnce(new Error('Network Error'))
 
-    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' }, {}, {})
     await vi.advanceTimersByTimeAsync(0)
     useBatchNodeGenerationJobStore.getState().cancelActiveJob()
     await vi.advanceTimersByTimeAsync(0)
@@ -178,7 +178,7 @@ describe('batchNodeGenerationJobStore — redémarrage serveur', () => {
       response: { status: 404 },
     })
 
-    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' })
+    useBatchNodeGenerationJobStore.getState().startPolling('job-1', { documentId: 'demo', label: 'demo' }, {}, {})
     await vi.advanceTimersByTimeAsync(0)
 
     const state = useBatchNodeGenerationJobStore.getState()

@@ -10,6 +10,7 @@ import type { DocumentFieldError } from '../../utils/documentValidationFieldErro
 import type { SceneSheet } from '../../utils/sceneSheet'
 import type { MergeReport, RemoteChanges } from '../../utils/sceneMerge'
 import type { JournalEntry } from '../../utils/graphJournal'
+import type { GddContextNote } from '../../utils/gddContextNote'
 import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../../utils/textCardLayout'
 import type { SceneVersionContent } from '../../types/sceneVersions'
@@ -36,6 +37,27 @@ export interface StoredScene {
 /** Document parti au serveur, sous le nom que lui donne `saveId`. */
 export type SentSave = Omit<StoredScene, 'layout'> & { saveId: string }
 
+/** Réponses d'une option masquée, avant et après l'étape qui les a changées. */
+export interface HiddenChoicesChange {
+  /** Réplique, par `dialogue|nœud`. */
+  reply: string
+  /** Rang (à partir de 0) de l'option. */
+  option: number
+  before: Record<string, unknown>[]
+  after: Record<string, unknown>[]
+}
+
+/**
+ * Options des répliques générées, qui vivent hors du graphe. Changer d'option n'est pas une étape :
+ * chacune dit donc laquelle était affichée.
+ */
+export interface StepReplyOptions {
+  /** Texte reçu de l'option affichée (`null` : texte d'avant les options), par `dialogue|nœud`. */
+  shown: ReadonlyMap<string, object | null>
+  /** Options masquées changées avec l'étape (renommage d'une mécanique). */
+  rewritten: readonly HiddenChoicesChange[]
+}
+
 /** Story 2.14 FR35: snapshot du graphe pour undo/redo (incl. SoT document + layout). */
 export interface GraphSnapshot {
   nodes: Node[]
@@ -53,6 +75,7 @@ export interface GraphSnapshot {
   dialogueFlagBindings?: DialogueFlagBinding[]
   /** Posé par la seule restauration d'une version (10.5) : une étape ordinaire ne revient pas dessus. */
   header?: GraphSnapshotHeader
+  replyOptions: StepReplyOptions
 }
 
 /** Ce que le graphe ne porte pas et qu'une version de la scène remplace aussi. */
@@ -262,12 +285,12 @@ export interface GraphState {
    */
   endFieldEditBurst: () => void
   /**
-   * Option affichée d'une réplique générée (story 20.11 lot C) : titre, réplique et réponses
-   * remplacés sans étape d'undo, arêtes reprojetées, document marqué modifié.
+   * Option affichée d'une réplique générée (story 20.11 lot C) : titre, réplique, réponses et
+   * contexte noté remplacés sans étape d'undo, arêtes reprojetées, document marqué modifié.
    */
   showNodeContent: (
     nodeId: string,
-    content: { title: string; line: string; choices: Record<string, unknown>[] },
+    content: { title: string; line: string; choices: Record<string, unknown>[] } & GddContextNote,
   ) => void
   /**
    * Ajoute une réponse vide (story 18.6, lot B) : `choiceId` neuf (`newChoiceId`), cible `END`,
@@ -424,6 +447,7 @@ export interface GraphState {
       total_choices_count?: number | null
       batch_count?: number | null
       context_gdd_content_fingerprint?: string | null
+      context_gdd_selections?: Record<string, unknown> | null
       warnings?: string[] | null
     },
     options?: Record<string, unknown>
@@ -464,11 +488,17 @@ export interface GraphState {
   redo: () => void
   canUndo: () => boolean
   canRedo: () => boolean
-  /** `withHeader` : l'étape reviendra aussi sur le titre, la fiche, les flags et les cycles voulus. */
-  _pushUndoSnapshot: (options?: { withHeader?: boolean }) => void
+  /**
+   * `withHeader` : l'étape reviendra aussi sur le titre, la fiche, les flags et les cycles voulus.
+   * `rewrittenOptions` : options masquées changées avec elle, qu'elle rendra.
+   */
+  _pushUndoSnapshot: (options?: {
+    withHeader?: boolean
+    rewrittenOptions?: readonly HiddenChoicesChange[]
+  }) => void
   clearUndoHistory: () => void
   /** Exécute plusieurs mutations synchrones comme une seule étape de Ctrl+Z. */
-  runAsSingleUndoStep: (action: () => void) => void
+  runAsSingleUndoStep: (action: () => void, rewrittenOptions?: readonly HiddenChoicesChange[]) => void
   /**
    * Exécute des mutations synchrones sans pousser d'étape d'undo : elles prolongent l'étape au
    * sommet de la pile (acceptation changement par changement d'une réécriture, story 20.13).

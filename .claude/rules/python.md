@@ -7,9 +7,10 @@ paths:
 - Imports : Préférer `from core.context.context_builder import ContextBuilder` aux anciens imports racine (modules supprimés)
 - Configuration : Utiliser `services.configuration_service.ConfigurationService` uniquement
 - Injection de dépendances : Via `api/container.py` (ServiceContainer), pas de singletons globaux
-- Conserver l’architecture existante (répertoires `core/`, `domain/`, `services/`, `ui/`, `models/`) et réutiliser les services plutôt que dupliquer la logique.
+- Conserver l’architecture existante (répertoires `core/`, `services/`, `models/`, `utils/`, qui n'importent jamais `api/` : `tests/test_layering.py`) et réutiliser les services plutôt que dupliquer la logique.
 - Windows-first: utiliser `pathlib.Path`, encodage `utf-8`, éviter les hypothèses POSIX (chemins, commandes, signaux).
 - Pour tout code Python modifié/ajouté: annotations de types complètes + docstrings PEP257 (fonctions, méthodes, classes). Ne pas supprimer les commentaires existants.
+- Types : `npm run typecheck:python` (mypy) reste à zéro. Une erreur se corrige par le type juste, pas par `# type: ignore` ni `Any` ; l'une d'elles cachait des avertissements de schéma affichés en dictionnaire brut à l'auteur (2026-12-26). Un attribut que `ILLMClient` déclare se lit directement : pas de `getattr` ni de conversion pour ménager un mock.
 - Erreurs: messages utiles + logging contextualisé; pas de `except Exception` silencieux. Le système de logs archive automatiquement dans `data/logs/` (voir `.claude/rules/logging.md`).
 - Config/secrets: aucun secret en dur; passer par variables d'environnement et config existante (ex: `OPENAI_API_KEY`, `config/*.json`).
 - Chemins GDD: utiliser `data/GDD_categories/` (lien symbolique). Voir `.claude/rules/gdd_paths.md`.
@@ -28,3 +29,5 @@ paths:
 
 
 - **Comparer deux noms** (personnage, lieu, fiche, flag du GDD) : `services/text_folding.comparable_name`, jamais une normalisation écrite sur place. Une dizaine de copies avaient divergé : « L’Éthérée » (apostrophe typographique) échappait à certaines, et le contrôle de contradictions du lore ne reconnaissait aucun nom accentué dans le texte (2026-12-26). `fold_search_text` garde la longueur du texte, pour les extraits et les positions ; `gdd_fiches_service.normalize_name` garde les accents, qui distinguent deux fiches.
+
+- **Complexité** (C901, `max-complexity` de `ruff.toml`) : le seuil est la complexité de la pire fonction du dépôt, tests compris. Il vaut ce que le code permet, pas un idéal : il arrête une fonction qui deviendrait la pire, et **ne peut que baisser**. Simplifier la pire fonction oblige à l'abaisser (`tests/test_complexity_ratchet.py`). Un dépassement se règle en simplifiant (branche morte, repli d'un format disparu, étape qui a un nom), jamais par un `noqa`, un seuil relevé ou un découpage qui ne sert que le chiffre. Ce qui reste au-dessus de 15 : `ruff check . --select C901 --config 'lint.mccabe.max-complexity=15'`.

@@ -8,8 +8,7 @@ import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 import { openScene } from '../testFixtures/openScene'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 const N1: Node = {
   id: 'n1',

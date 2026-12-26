@@ -1,6 +1,6 @@
 /**
  * Extrait un aperçu (résumé) depuis les données GDD pour affichage dans les listes.
- * Conforme à la structure Notion/GDD : Nom, Résumé, sections, Introduction, values, _general.
+ * Conforme à la structure Notion/GDD : Nom, Résumé, sections, Introduction, values.
  * Gère les blocs Notion (rich_text) quand les fiches ne sont pas normalisées en chaîne.
  */
 
@@ -95,7 +95,7 @@ function getNestedString(obj: unknown, key: string): string | undefined {
   if (fromVal) return fromVal
   if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
     const nested = v as Record<string, unknown>
-    const intro = nested['Introduction'] ?? nested['Résumé'] ?? nested['_general']
+    const intro = nested['Introduction'] ?? nested['Résumé']
     return extractTextFromGddValue(intro)
   }
   return undefined
@@ -143,34 +143,6 @@ function trySummaryFromValues(values: Record<string, unknown>): string | undefin
   return undefined
 }
 
-/** Extrait un paragraphe après **Résumé** / **Résumé de la fiche** dans ``sections._general``. */
-function trySummaryFromGeneralMarkdown(general: string): string | undefined {
-  const patterns = [
-    /\*\*Résumé de la fiche\*\*\s*\n+([\s\S]*?)(?=\n\n\*\*|\n\n#{1,3}|\n#{1,3}|\s*$)/i,
-    /\*\*Résumé\*\*\s*\n+([\s\S]*?)(?=\n\n\*\*|\n\n#{1,3}|\n#{1,3}|\s*$)/i,
-  ]
-  for (const re of patterns) {
-    const m = general.match(re)
-    if (m?.[1]) {
-      const t = m[1].trim().replace(/\s+/g, ' ')
-      if (t) return t
-    }
-  }
-  return undefined
-}
-
-/** Première ligne utile du markdown (hors titres # et étiquettes **…** :). */
-function excerptFirstLineFromGeneral(general: string): string | undefined {
-  const lines = general.split(/\r?\n/)
-  for (const line of lines) {
-    let s = line.trim()
-    if (!s) continue
-    s = s.replace(/^#{1,3}\s+/, '').replace(/^\*\*[^*]+\*\*\s*:\s*/, '').trim()
-    if (s) return s
-  }
-  return undefined
-}
-
 export function getGddEntitySummary(
   data: Record<string, unknown> | undefined,
   maxLength: number = MAX_SUMMARY_LENGTH,
@@ -201,15 +173,6 @@ export function getGddEntitySummary(
   if (rawValues && typeof rawValues === 'object' && !Array.isArray(rawValues)) {
     const fromVals = trySummaryFromValues(rawValues as Record<string, unknown>)
     if (fromVals) return slice(fromVals)
-  }
-  if (sections && typeof sections === 'object') {
-    const gen = sections['_general']
-    if (typeof gen === 'string' && gen.trim()) {
-      const fromMd = trySummaryFromGeneralMarkdown(gen)
-      if (fromMd) return slice(fromMd)
-      const line = excerptFirstLineFromGeneral(gen)
-      if (line) return slice(line)
-    }
   }
   return ''
 }

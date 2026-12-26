@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Annotated, Optional
 
@@ -21,10 +22,9 @@ from api.dependencies import (
     get_llm_usage_service,
     get_request_id,
     get_token_estimation_service,
-    get_unity_dialogue_orchestrator,
     require_non_guest,
 )
-from api.exceptions import APIException, InternalServerException, ValidationException
+from api.exceptions import InternalServerException, ValidationException
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import (
     annotate_generated_nodes,
@@ -37,12 +37,13 @@ from api.schemas.graph import (
     ExpandTreeParentFailureDetail,
     ExpandTreeRequest,
     ExpandTreeResponse,
-    SchemaValidationIssueDetail,
 )
+from api.schemas.unity_export import SchemaValidationIssueDetail
 from api.utils.document_paths import resolve_document_base
 from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
 from constants import PlayableCharacters
 from core.context.context_builder import ContextBuilder
+from core.errors import AuthorFacingError
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.graph_prompt_context import GraphPromptContextFactory
@@ -61,8 +62,8 @@ from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
-from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
+from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
+from services.unity_document_format import empty_document
 from services.unity_export_validation_service import validate_unity_export_document
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 
@@ -116,12 +117,12 @@ def _estimate_tree_cost_usd(
         system_prompt_override=request_data.system_prompt_override,
         game_rules=request_data.game_rules,
     )
-    prompt_tokens, completion_tokens_per_node = token_service.estimate_tokens(
-        representative_prompt,
+    prompt_tokens, written_tokens = token_service.estimate_tokens(representative_prompt, model_id)
+    completion_tokens_per_node = expected_completion_tokens(
+        written_tokens,
         model_id,
-    )
-    completion_tokens_per_node = capped_completion_tokens(
-        completion_tokens_per_node, request_data.max_completion_tokens
+        reasoning_effort=request_data.reasoning_effort,
+        max_completion_tokens=request_data.max_completion_tokens,
     )
     total_calls = estimate_tree_llm_calls(request_data.max_depth, request_data.max_choices)
     return pricing_service.calculate_cost(
@@ -141,7 +142,8 @@ def _assert_export_document_valid(
     Returns:
         Avertissements non bloquants pour la réponse API.
     """
-    validation = validate_unity_export_document(document)
+    # Sur une copie : la validation retire ce qui ne part pas dans le jeu, l'arbre s'enregistre entier.
+    validation = validate_unity_export_document(deepcopy(document))
     if not validation.is_valid:
         raise ValidationException(
             message="Document généré invalide (schéma Unity)",
@@ -209,7 +211,6 @@ async def expand_tree(
     request_data: ExpandTreeRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     expansion_service: Annotated[DialogueTreeExpansionService, Depends(get_dialogue_tree_expansion_service)],
-    unity_orchestrator: Annotated[UnityDialogueOrchestrator, Depends(get_unity_dialogue_orchestrator)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
@@ -280,7 +281,7 @@ async def expand_tree(
         )
         if request_data.dry_run:
             return ExpandTreeResponse(
-                document={"schemaVersion": "1.2.0", "nodes": []},
+                document=empty_document(),
                 node_count=0,
                 llm_calls_estimated=estimated_calls,
                 levels_expanded=0,
@@ -306,7 +307,6 @@ async def expand_tree(
         try:
             with usage_action("lot"), collect_node_provenance() as provenance:
                 result = await expansion_service.expand(
-                    unity_orchestrator=unity_orchestrator,
                     llm_client=llm_client,
                     user_instructions=request_data.user_instructions,
                     context_selections=request_data.context_selections,
@@ -315,7 +315,6 @@ async def expand_tree(
                     npc_speaker_id=request_data.npc_speaker_id,
                     player_character_id=request_data.player_character_id,
                     llm_model_identifier=llm_model,
-                    title=request_data.title,
                     scene_type=request_data.scene_type,
                     include_narrative_guides=request_data.include_narrative_guides,
                     organization_mode=request_data.organization_mode,
@@ -324,8 +323,6 @@ async def expand_tree(
                     allow_partial=request_data.allow_partial,
                     system_prompt_override=request_data.system_prompt_override,
                     game_rules=request_data.game_rules,
-                    max_completion_tokens=request_data.max_completion_tokens,
-                    reasoning_effort=request_data.reasoning_effort,
                     max_llm_calls=MAX_TREE_LLM_CALLS,
                 )
         except TreeExpansionError as exc:
@@ -402,7 +399,7 @@ async def expand_tree(
             validation_warnings=validation_warnings,
         )
 
-    except (APIException, HTTPException):
+    except (AuthorFacingError, HTTPException):
         raise
     except Exception as exc:
         logger.exception("Erreur expand-tree (request_id: %s)", request_id)

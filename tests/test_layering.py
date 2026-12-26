@@ -1,9 +1,7 @@
-"""Cliquet d'architecture : les couches métier n'importent pas davantage la couche API.
+"""Couches : le métier (``services/``, ``core/``, ``models/``, ``utils/``) n'importe jamais ``api/``.
 
-``services/``, ``core/`` et ``models/`` devraient se passer de FastAPI, de ses schémas et de
-ses exceptions HTTP. La dette existante est figée ici, couple par couple : un import nouveau
-fait échouer le test, un import retiré aussi, pour que la liste ne puisse que rétrécir.
-Entre routers, aucun emprunt de nom privé.
+Il sert aussi hors HTTP (scripts, tests, tâches de fond) ; c'est l'API qui traduit, jamais
+l'inverse. Entre routers, aucun emprunt de nom privé.
 """
 from __future__ import annotations
 
@@ -14,43 +12,7 @@ import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-LOWER_LAYERS = ("services", "core", "models")
-
-#: ``(fichier, module api importé)``. Ne jamais allonger cette liste.
-KNOWN_API_IMPORTS: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("core/llm/errors.py", "api.exceptions"),
-        ("core/llm/fallback_client.py", "api.exceptions"),
-        ("services/ai_conversation_service.py", "api.exceptions"),
-        ("services/author_profile_service.py", "api.schemas.author_profile"),
-        ("services/batch_export_service.py", "api.exceptions"),
-        ("services/context_construction_service.py", "api.schemas.context"),
-        ("services/context_field_manager.py", "api.schemas.context"),
-        ("services/context_selection_optimizer.py", "api.schemas.dialogue"),
-        ("services/context_token_budget.py", "api.schemas.dialogue"),
-        ("services/dialogue_flag_reference_validation_service.py", "api.schemas.graph"),
-        ("services/dialogue_tree_expansion_service.py", "api.schemas.dialogue"),
-        ("services/export_log_recorder.py", "api.exceptions"),
-        ("services/gdd_passage_selector.py", "api.schemas.context"),
-        ("services/generation_stream.py", "api.exceptions"),
-        ("services/graph_prompt_context.py", "api.schemas.dialogue"),
-        ("services/graph_validation_service.py", "api.schemas.graph"),
-        ("services/lore_contradiction_validator.py", "api.schemas.dialogue"),
-        ("services/scene_dramatis.py", "api.schemas.dialogue"),
-        ("services/scene_review.py", "api.schemas.graph_rewrite"),
-        ("services/scene_review.py", "api.schemas.scene_review"),
-        ("services/scene_search_context.py", "api.schemas.dialogue"),
-        ("services/selected_context_service.py", "api.schemas.context"),
-        ("services/template_ab_testing_service.py", "api.exceptions"),
-        ("services/template_ab_testing_service.py", "api.schemas.dialogue"),
-        ("services/template_ab_testing_service.py", "api.schemas.template"),
-        ("services/template_service.py", "api.schemas.template"),
-        ("services/template_suggestion_service.py", "api.schemas.template"),
-        ("services/unity_dialogue_orchestrator.py", "api.exceptions"),
-        ("services/unity_dialogue_orchestrator.py", "api.schemas.dialogue"),
-        ("services/unity_persisted_document_io.py", "api.exceptions"),
-    }
-)
+LOWER_LAYERS = ("services", "core", "models", "utils")
 
 
 def _api_modules_imported(source: str) -> set[str]:
@@ -89,24 +51,14 @@ def _as_lines(pairs: set[tuple[str, str]]) -> str:
     return "\n".join(f"  - {file} importe {module}" for file, module in sorted(pairs))
 
 
-def test_no_new_api_import_in_lower_layers() -> None:
-    """Un fichier métier ne se met pas à dépendre d'un module ``api.*`` de plus."""
-    added = _current_api_imports() - KNOWN_API_IMPORTS
-    assert not added, (
-        "Nouvel import de la couche API dans services/, core/ ou models/ :\n"
-        f"{_as_lines(added)}\n"
-        "Placer le code partagé dans models/, services/ ou utils/, ou laisser le router "
-        "traduire (schéma, exception HTTP). Ne pas allonger KNOWN_API_IMPORTS."
-    )
-
-
-def test_removed_api_imports_leave_the_known_list() -> None:
-    """Un import retiré sort de la liste, sinon il pourrait revenir sans bruit."""
-    removed = set(KNOWN_API_IMPORTS) - _current_api_imports()
-    assert not removed, (
-        "Ces imports n'existent plus : les retirer de KNOWN_API_IMPORTS "
-        "(tests/test_layering.py).\n"
-        f"{_as_lines(removed)}"
+def test_lower_layers_never_import_the_api() -> None:
+    """Aucun fichier métier ne dépend d'un module ``api.*``."""
+    found = _current_api_imports()
+    assert not found, (
+        "Import de la couche API dans une couche métier :\n"
+        f"{_as_lines(found)}\n"
+        "Un modèle partagé va dans models/, un refus lisible par l'auteur est une "
+        "AuthorFacingError (core/errors.py) que l'API rend telle quelle."
     )
 
 

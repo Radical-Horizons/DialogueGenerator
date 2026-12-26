@@ -8,8 +8,7 @@ import { useGraphStore } from '../store/graphStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 const state = () => useGraphStore.getState()
 const docNodeOf = (id: string) =>

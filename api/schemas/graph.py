@@ -3,9 +3,11 @@ from datetime import datetime
 from typing import List, Dict, Any, Optional, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from api.schemas.dialogue import ContextSelection
 from api.schemas.graph_generation_settings import GraphGenerationSettings, GraphReasoningEffort
+from api.schemas.unity_export import SchemaValidationIssueDetail
 from constants import Defaults, ModelNames
+from models.context_selection import ContextSelection
+from models.graph_validation import FlowCoverageStats, ValidationErrorDetail
 from services.scene_dramatis import context_has_location
 
 
@@ -31,39 +33,6 @@ class LoadGraphResponse(BaseModel):
     nodes: List[Dict[str, Any]] = Field(..., description="Nœuds ReactFlow")
     edges: List[Dict[str, Any]] = Field(..., description="Edges ReactFlow")
     metadata: GraphMetadata = Field(..., description="Métadonnées du graphe")
-
-
-class SaveGraphRequest(BaseModel):
-    """Requête pour sauvegarder un graphe modifié."""
-    nodes: List[Dict[str, Any]] = Field(..., description="Nœuds ReactFlow")
-    edges: List[Dict[str, Any]] = Field(..., description="Edges ReactFlow")
-    metadata: GraphMetadata = Field(..., description="Métadonnées du graphe")
-    seq: Optional[int] = Field(None, description="Séquence monotone côté client (ADR-006)")
-    document_id: Optional[str] = Field(None, description="ID stable du document (ex. filename)")
-    dialogue_flags: Optional[List[Dict[str, Any]]] = Field(
-        default=None,
-        description="Liaisons dialogueFlags GDD à inclure à l'export (Story 5.3)",
-    )
-
-
-class SaveGraphResponse(BaseModel):
-    """Réponse après sauvegarde d'un graphe."""
-    success: bool = Field(..., description="Succès de l'opération")
-    filename: str = Field(..., description="Nom du fichier sauvegardé")
-    json_content: str = Field(..., description="Contenu Unity JSON généré")
-    ack_seq: Optional[int] = Field(None, description="Séquence reconnue par le serveur (ADR-006)")
-    last_seq: Optional[int] = Field(None, description="Dernier seq connu pour ce document (ADR-006)")
-
-
-class ExportPreviewResponse(BaseModel):
-    """Réponse preview export graphe ou bibliothèque (Story 5.5 / FR53)."""
-
-    json_content: str = Field(..., description="JSON Unity formaté indent 2")
-    size_bytes: int = Field(..., description="Taille UTF-8 en octets")
-    node_count: int = Field(..., description="Nombre de nœuds exportés")
-    filename: str = Field(..., description="Nom de fichier estimé")
-    schema_valid: bool = Field(True, description="Conformité schéma Unity")
-    errors: List[str] = Field(default_factory=list, description="Erreurs validation si invalide")
 
 
 class EstimateCostRequest(GraphGenerationSettings):
@@ -205,9 +174,12 @@ class GenerateNodeRequest(GraphGenerationSettings):
             "absente = toutes les issues vides. Issue déjà écrite ou choix sans test : 422."
         ),
     )
-    variant: bool = Field(
-        False,
-        description="Autre option d'une réplique déjà écrite (type « Variante » au suivi d'usage)",
+    variant_of: Optional[str] = Field(
+        None,
+        description=(
+            "Réplique déjà écrite dont on demande une autre option : l'appel lui est rattaché "
+            "(type « Variante » au suivi d'usage)"
+        ),
     )
     dialogue_id: Optional[str] = Field(None, description="ID du dialogue (pour annotation post-hoc des coûts)")
     template_id: Optional[str] = Field(
@@ -247,6 +219,10 @@ class GenerateNodeResponse(BaseModel):
     context_gdd_content_fingerprint: Optional[str] = Field(
         None,
         description="Empreinte SHA-256 du contexte GDD structuré au moment de la génération (Story 3.9)",
+    )
+    context_gdd_selections: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Fiches GDD à garder sur la réplique, celles de la recherche comprises : base de l'empreinte",
     )
     batch_count: Optional[int] = Field(None, description="Nombre total de nœuds générés en batch (si applicable)")
     generated_choices_count: Optional[int] = Field(
@@ -302,50 +278,6 @@ class ValidateGraphRequest(BaseModel):
     document: Optional[Dict[str, Any]] = Field(
         default=None,
         description="Document canonique (schemaVersion, dialogueFlags, nodes) pour FR93.",
-    )
-
-
-class LoreAmbiguityCandidatePayload(BaseModel):
-    """Candidat GDD pour une ambiguïté de mention vague (FR39)."""
-
-    name: str = Field(..., description="Nom affichable de l'entité")
-    category: str = Field(..., description="Catégorie GDD (ex. locations)")
-    gdd_path: str = Field(..., description="Chemin stable affichable (ex. Lieux › Nom)")
-
-
-class ValidationErrorDetail(BaseModel):
-    """Détail d'une erreur de validation."""
-    type: str = Field(..., description="Type d'erreur")
-    node_id: Optional[str] = Field(None, description="ID du nœud concerné")
-    message: str = Field(..., description="Message d'erreur")
-    severity: str = Field("error", description="Sévérité (error, warning)")
-    target: Optional[str] = Field(None, description="Cible de la référence (si applicable)")
-    cycle_path: Optional[str] = Field(None, description="Chemin complet du cycle (format: 'A → B → C → A')")
-    cycle_nodes: Optional[List[str]] = Field(None, description="Liste des nœuds dans le cycle")
-    cycle_id: Optional[str] = Field(None, description="ID stable du cycle (pour marquage intentionnel)")
-    gdd_reference: Optional[str] = Field(
-        None,
-        description="Référence entrée GDD (ex. catégorie › nom) pour erreurs lore (FR38)",
-    )
-    lore_subtype: Optional[str] = Field(
-        None,
-        description="Sous-type heuristique pour avertissements lore (FR39)",
-    )
-    lore_warning_key: Optional[str] = Field(
-        None,
-        description="Clé stable pour persistance état warning (FR39, ex. localStorage)",
-    )
-    ambiguity_candidates: Optional[List[LoreAmbiguityCandidatePayload]] = Field(
-        None,
-        description="Candidats GDD lorsque type=lore_potential_ambiguity (FR39)",
-    )
-    referenced_flag_id: Optional[str] = Field(
-        None,
-        description="Identifiant flag catalogue concerné (Story 9.5)",
-    )
-    suggested_flag_id: Optional[str] = Field(
-        None,
-        description="Suggestion de correction typo (Story 9.5)",
     )
 
 
@@ -434,20 +366,6 @@ class SimulateFlowRequest(BaseModel):
     edges: List[Dict[str, Any]] = Field(..., description="Arêtes ReactFlow")
 
 
-class FlowCoverageStats(BaseModel):
-    """Statistiques de couverture après simulation de flux (FR47).
-
-    Exclut ``endNode``/``testNode``/``startNode`` de ``total_nodes``.
-    ``coverage_percentage`` vaut 100.0 quand ``total_nodes == 0``.
-    """
-
-    total_nodes: int = Field(..., description="Nœuds contenu (hors END, testNode)")
-    accessible_count: int = Field(..., description="Nœuds contenu atteignables")
-    dead_end_count: int = Field(..., description="Nœuds inatteignables (dead ends)")
-    cul_de_sac_count: int = Field(..., description="Nœuds cul-de-sacs")
-    coverage_percentage: float = Field(..., description="Pourcentage de couverture (0–100, 1 décimale)")
-
-
 class SimulateFlowResponse(BaseModel):
     """Réponse de simulation de flux (FR46 + FR47).
 
@@ -470,47 +388,6 @@ class SimulateFlowResponse(BaseModel):
     )
 
 
-class ValidateSchemaRequest(BaseModel):
-    """Requête de validation conformité schéma JSON Unity (FR48 / Story 4.13)."""
-
-    nodes: List[Dict[str, Any]] = Field(..., description="Nœuds ReactFlow")
-    edges: List[Dict[str, Any]] = Field(..., description="Arêtes ReactFlow")
-    dialogue_flags: Optional[List[Dict[str, Any]]] = Field(
-        default=None,
-        description="Liaisons dialogueFlags GDD pour validation export (Story 5.3)",
-    )
-
-
-class SchemaValidationIssueDetail(BaseModel):
-    """Erreur ou avertissement structuré validation schéma Unity (Story 5.3 / FR51)."""
-
-    code: str = Field(..., description="Code machine stable")
-    message: str = Field(..., description="Message utilisateur en français")
-    path: Optional[str] = Field(default=None, description="Chemin JSON (dot notation)")
-    node_id: Optional[str] = Field(default=None, description="Identifiant nœud si résolu")
-
-
-class ValidateSchemaResponse(BaseModel):
-    """Réponse de validation conformité schéma JSON Unity (FR48 / Story 4.13, FR51).
-
-    ``is_valid`` : True si le document Unity produit est 100% conforme au schéma.
-    ``errors`` : liste des messages d'erreur (vide si conforme).
-    ``error_count`` : raccourci ``len(errors)`` pour faciliter l'affichage UI.
-    ``warnings`` : avertissements GDD non bloquants (Story 5.3).
-    ``structured_errors`` : erreurs structurées avec code/path/node_id.
-    """
-
-    is_valid: bool = Field(..., description="True si le schéma Unity est conforme à 100%")
-    errors: List[str] = Field(..., description="Messages d'erreur détectés")
-    error_count: int = Field(..., description="Nombre d'erreurs (== len(errors))")
-    warnings: List[SchemaValidationIssueDetail] = Field(
-        default_factory=list,
-        description="Avertissements non bloquants (seuils GDD, volumétrie)",
-    )
-    structured_errors: List[SchemaValidationIssueDetail] = Field(
-        default_factory=list,
-        description="Erreurs structurées pour navigation vers nœuds",
-    )
 
 
 class AcceptNodeRequest(BaseModel):

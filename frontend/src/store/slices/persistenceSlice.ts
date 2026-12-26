@@ -14,7 +14,6 @@ import {
   toTextCardsWorkingLayout,
 } from '../../utils/syncDocLayout'
 import { textCardsDirection } from '../../utils/textCardLayout'
-import { documentRequiresChoiceIdMigration } from '../../utils/graphNormalizers'
 import { readIntentionalCycleIdsFromLayout } from '../../utils/layoutIntentionalCycles'
 import { parseBindingsFromDocument } from '../../utils/dialogueFlagBindings'
 import { getErrorMessage } from '../../types/errors'
@@ -36,6 +35,7 @@ import {
 import { useAuthStore } from '../authStore'
 import { parseSceneSheet } from '../../utils/sceneSheet'
 import { cloneJson } from '../../utils/cloneJson'
+import { UNITY_SCHEMA_VERSION } from '../../utils/unitySchemaVersion'
 import { randomUuid } from '../../utils/randomId'
 import { sameJson } from '../../utils/sameJson'
 import { mergeScene, remoteChanges, type RemoteChanges } from '../../utils/sceneMerge'
@@ -374,7 +374,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
   set,
   get,
 ) => ({
-  /** Charge depuis le JSON brut (frontend uniquement). Fallback 404 documents ou 422 missing_choice_id. */
+  /** Charge depuis le JSON brut (frontend uniquement). Repli quand la route des documents rend 404. */
   loadDialogueFromRawJson: async (jsonContent: string, documentId: string) => {
     const loadSeq = get().activeLoadSeq
     set({ isLoading: true })
@@ -387,7 +387,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       }
       const { document: doc, scene } = splitScene(
         Array.isArray(parsed)
-          ? { schemaVersion: '1.1.0', nodes: parsed }
+          ? { schemaVersion: UNITY_SCHEMA_VERSION, nodes: parsed }
           : (parsed as Record<string, unknown>),
       )
 
@@ -700,9 +700,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       // Instantané de l'envoi : repris de la scène ouverte après chaque fusion, saisie comprise.
       let snap = get()
       let payload = buildSavePayload(snap)
-      if (documentRequiresChoiceIdMigration(payload.document)) {
-        throw refuse("Ce dialogue doit être migré avec l'outil de migration choiceId.")
-      }
       let versionMark: VersionMark | undefined = snap.pendingVersionOrigins[documentId]
       let documentRevision = expected?.document ?? snap.documentRevision ?? 1
       let layoutRevision = expected?.layout ?? snap.layoutRevision ?? 1

@@ -1,11 +1,11 @@
 /** Données d'une réplique et de ses réponses, telles que le document enregistré les porte. */
-import type { ChoiceEffectAtom } from './choiceEffects'
+import type { ChoiceEffect } from './choiceEffects'
 import type { RegenerationEntry } from './graph'
-import type { ConditionAtomForm, VisibilityCombinator } from './visibilityConditions'
+import type { ConditionAtom, VisibilityCombinator } from './visibilityConditions'
 
 type EditableVisibilityConditions = {
   combinator: VisibilityCombinator
-  items: ConditionAtomForm[]
+  items: ConditionAtom[]
 }
 
 export type Choice = {
@@ -15,7 +15,7 @@ export type Choice = {
   targetNode?: string
   condition?: string
   visibilityConditions?: EditableVisibilityConditions
-  choiceEffects?: ChoiceEffectAtom[]
+  choiceEffects?: ChoiceEffect[]
   traitRequirements?: { trait: string; minValue: number }[]
   test?: string
   testCriticalFailureNode?: string
@@ -40,7 +40,6 @@ export type DialogueNodeData = {
   nextNode?: string
   lastGenerationInstructions?: string
   regenerationHistory?: RegenerationEntry[]
-  contextGddHash?: string
   contextGddContentFingerprint?: string
   gddContextSelectionsSnapshot?: Record<string, unknown>
 }

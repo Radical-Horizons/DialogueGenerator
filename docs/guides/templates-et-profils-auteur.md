@@ -19,7 +19,7 @@ qui partagent le même modèle de possession et de visibilité.
 | | Template | Profil d'auteur |
 |---|---|---|
 | Sur disque | `data/templates/custom/{uuid}.json` | `data/author_profiles/{uuid}.json` |
-| Schéma | `api/schemas/template.py` | `api/schemas/author_profile.py` |
+| Schéma | `models/template.py`, `api/schemas/template.py` | `models/author_profile.py`, `api/schemas/author_profile.py` |
 | Service | `services/template_service.py` | `services/author_profile_service.py` |
 
 Les deux répertoires `data/` sont **gitignorés** (avec un `.gitkeep`) : ce sont des données
@@ -30,15 +30,21 @@ utilisateur, pas du code.
 Trois objets couvraient autrefois la même idée — « une configuration que je réutilise » :
 les **presets** (`data/presets/`, avec leur propre menu « Charger preset »), les **fiches
 livrées** (`config/prebuilt_templates.json`, en lecture seule) et les templates.
-`TemplateConvergenceService` les importe au démarrage comme templates ordinaires, une
+`TemplateConvergenceService` les importe au démarrage comme templates ordinaires, chacun une
 seule fois.
+
+Pour livrer une fiche de plus : l'ajouter à `config/prebuilt_templates.json` avec un identifiant
+et un nom neufs. Elle arrive au démarrage suivant sur toute installation. Modifier une fiche déjà
+livrée n'a d'effet que sur une installation neuve : les autres ont leur copie, peut-être retouchée.
 
 Une fiche livrée n'était pas figée par choix de conception : elle l'était parce qu'elle
 vivait dans un fichier de config. Convergée, elle s'édite comme le reste.
 
 La convergence **copie** : `data/presets/` et le catalogue restent intacts. Le marqueur
 `.convergence-terminee` n'est posé qu'après un passage complet, et la reprise se fait
-par nom — un passage interrompu ne duplique rien. Il est ignoré par git : toute installation
+par nom — un passage interrompu ne duplique rien. Il liste les identifiants livrés : une fiche
+supprimée ou renommée par l'auteur ne revient donc pas (vide, il vaut les dix fiches d'avant le
+2026-12-26). Il est ignoré par git : toute installation
 sans marqueur importe donc ce qui lui manque, même si elle a déjà des templates (l'ancien
 marqueur, versionné, avait empêché l'import partout, production comprise).
 
@@ -200,17 +206,15 @@ laisse l'utilisateur exactement où il était.
 ## Dette connue
 
 L'écart avec l'epic est comblé : liste unique, deux statuts, tout éditable. Ce qui reste
-est suivi dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md` — écriture non
-atomique des profils d'auteur, cache de flags GDD jamais invalidé, schémas orphelins du
-marketplace, erreurs non typées dans les deux routeurs.
+est suivi dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
 
 ---
 
 ## Pièges vérifiés — ne pas les refaire
 
 - **Un endpoint sans client n'implique pas un fichier sans lecteur.**
-  `config/scene_instruction_templates.json` a failli être supprimé avec son endpoint : il
-  alimente aussi `scene_instruction_loader`, donc la génération.
+  `config/author_profile_templates.json` n'a plus d'endpoint de catalogue, mais
+  `author_profile_service.list_prebuilt()` le lit toujours.
 - **`model_copy(update=…)` ne revalide pas.** Une valeur hors `Literal` traverse un GET en
   silence, puis fait tomber le premier constructeur Pydantic qui la reçoit. C'est ainsi qu'un
   `relation` désaligné donnait 500 sur les suggestions et rien sur la liste.

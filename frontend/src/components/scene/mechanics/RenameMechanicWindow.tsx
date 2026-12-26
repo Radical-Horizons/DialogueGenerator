@@ -62,6 +62,7 @@ const FIELD_LABELS: Record<MechanicOccurrence['field'], string> = {
   trait: 'trait requis',
   test: 'test',
   condition: 'condition',
+  legacy_condition: 'ancienne condition',
   effect: 'effet',
   pose: 'flag posé',
   declaration: 'déclaration du dialogue',

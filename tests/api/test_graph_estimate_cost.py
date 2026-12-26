@@ -8,17 +8,19 @@ from api.dependencies import (
     get_config_service,
     get_llm_pricing_service,
 )
-from api.routers.graph_cost import _estimate_cost_cache
+from api.routers.graph_cost import _prompt_cache
+from constants import ModelNames
 from services.configuration_service import ConfigurationService
 from services.llm_pricing_service import LLMPricingService
+from services.token_estimation_service import INTENT_NOTE_COMPLETION_TOKENS, REASONING_TOKENS_BY_EFFORT
 
 
 @pytest.fixture(autouse=True)
 def clear_estimate_cache():
     """Vide le cache TTL entre chaque test pour éviter les faux positifs (M2)."""
-    _estimate_cost_cache.clear()
+    _prompt_cache.clear()
     yield
-    _estimate_cost_cache.clear()
+    _prompt_cache.clear()
 
 
 @pytest.fixture
@@ -122,14 +124,14 @@ def test_estimate_cost_batch_count(client, valid_estimate_body):
 
 
 def test_estimate_cost_default_model(client, valid_estimate_body):
-    """Sans llm_model_identifier, le premier modèle disponible est utilisé."""
+    """Sans llm_model_identifier, le modèle estimé est celui que ``generate-node`` appelle."""
     del valid_estimate_body["llm_model_identifier"]
     response = client.post(
         "/api/v1/unity-dialogues/graph/estimate-cost",
         json=valid_estimate_body,
     )
     assert response.status_code == 200
-    assert response.json()["model_id"] == "gpt-4o"
+    assert response.json()["model_id"] == ModelNames.STANDARD
 
 
 def test_estimate_cost_unknown_model_returns_zero_cost(client, valid_estimate_body):
@@ -212,3 +214,33 @@ def test_estimate_cost_batch_skips_intended_end(client, valid_estimate_body):
         "/api/v1/unity-dialogues/graph/estimate-cost", json=valid_estimate_body
     ).json()
     assert data["batch_count"] == 2
+
+
+def _completion_tokens(client, body, **changes):
+    response = client.post(
+        "/api/v1/unity-dialogues/graph/estimate-cost",
+        json={**body, "llm_model_identifier": "gpt-6.1-terra", **changes},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["completion_tokens"]
+
+
+def test_estimate_cost_follows_reasoning_effort(client, valid_estimate_body):
+    """Le raisonnement est facturé avec la réponse : l'estimation suit l'effort choisi."""
+    without = _completion_tokens(client, valid_estimate_body, reasoning_effort="none")
+
+    for effort, tokens in REASONING_TOKENS_BY_EFFORT.items():
+        assert _completion_tokens(client, valid_estimate_body, reasoning_effort=effort) == without + tokens
+
+
+def test_estimate_cost_counts_intent_notes(client, mock_config_service, valid_estimate_body):
+    """Notes demandées, ou ouvertes par défaut au serveur : la note s'ajoute à la réponse estimée."""
+    mock_config_service.get_llm_setting.return_value = False
+    without = _completion_tokens(client, valid_estimate_body)
+    assert _completion_tokens(client, valid_estimate_body, intent_notes=True) == (
+        without + INTENT_NOTE_COMPLETION_TOKENS
+    )
+
+    mock_config_service.get_llm_setting.return_value = True
+    assert _completion_tokens(client, valid_estimate_body) == without + INTENT_NOTE_COMPLETION_TOKENS
+    assert _completion_tokens(client, valid_estimate_body, intent_notes=False) == without

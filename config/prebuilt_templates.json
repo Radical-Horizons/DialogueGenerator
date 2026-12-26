@@ -41,7 +41,7 @@
       "objectif": "Exposer un conflit d’intérêts et forcer des prises de position.",
       "casUsage": "Dispute, intimidation, bras de fer diplomatique, escalade.",
       "examples": [
-        "skillCheckConfig : Puissance ou Sociabilité, DD variable",
+        "Test : Puissance ou Sociabilité, DD variable",
         "Delta Crainte ±N selon succès/échec ; flag bool de confrontation"
       ],
       "addedAt": "2026-08-16T00:00:00Z",
@@ -191,7 +191,7 @@
       "objectif": "Résoudre un obstacle par un unique skill check lisible.",
       "casUsage": "Serrure, bluff, endurance, perception d’un piège.",
       "examples": [
-        "skillCheckConfig : caractéristique + DD",
+        "Test : caractéristique + DD",
         "Échec / succès / succès critique avec coûts d’Effort distincts"
       ],
       "addedAt": "2026-08-16T00:00:00Z",
@@ -200,7 +200,7 @@
         "locations": [],
         "region": "",
         "sceneType": "Generic",
-        "instructions": "Centre la scène sur UN test de caractéristique (parmi les 8) avec un DD explicite. Branche succès, échec, et si pertinent un succès coûteux en Effort. Le skillCheckConfig doit être complet dans le JSON (caractéristique, DD). Le dialogue prépare le jet puis commente le résultat, sans noyer le test dans du lore implicite.",
+        "instructions": "Centre la scène sur UN test de caractéristique (parmi les 8) avec un DD explicite. Branche succès, échec, et si pertinent un succès coûteux en Effort. Le test de la réponse doit être complet (Caractéristique+Compétence:DD). Le dialogue prépare le jet puis commente le résultat, sans noyer le test dans du lore implicite.",
         "contextDroppingRules": {
           "rules_profile": "strict",
           "tolerance": null,
@@ -291,6 +291,168 @@
         "region": "",
         "sceneType": "Generic",
         "instructions": "Ton calme et émotionnel. Privilégie les répliques LONGUES et DÉVELOPPÉES (2-4 phrases). Laisse le temps aux émotions de s'exprimer. Les répliques courtes sont rares et réservées aux moments de silence éloquent ou d'hésitation. Alterne entre répliques développées pour l'émotion et pauses courtes pour la réflexion.",
+        "contextDroppingRules": {
+          "rules_profile": "light",
+          "tolerance": null,
+          "mandatory_info": [],
+          "dialogue_type_overrides": {},
+          "schema_version": "1.0"
+        }
+      }
+    },
+    {
+      "id": "brief-premiere-rencontre",
+      "name": "Première rencontre (brief narratif)",
+      "description": "Ton adaptatif, établissement de la relation, présentation du personnage. Idéal pour la première interaction in-game entre le joueur et un PNJ, même si une relation préexistante peut exister.",
+      "category": "Salutation",
+      "icon": "👋",
+      "gddSystem": "Aucun — brief narratif",
+      "sceneTypeHint": "rencontre_initiale",
+      "objectif": "Créer une première impression mémorable du personnage",
+      "casUsage": "Première rencontre in-game, établissement de la relation, présentation du personnage.",
+      "examples": [],
+      "addedAt": "2026-12-26T00:00:00Z",
+      "configuration": {
+        "characters": [],
+        "locations": [],
+        "region": "",
+        "sceneType": "Generic",
+        "instructions": "Rôle narratif : Première rencontre in-game, établissement de la relation, présentation du personnage.\n\nObjectifs :\n- Créer une première impression mémorable du personnage\n- Établir le ton de la relation future (amical, hostile, neutre, etc.)\n- Présenter la personnalité, les motivations ou le contexte du personnage\n- Donner envie au joueur d'interagir à nouveau avec ce personnage\n- Adapter le dialogue selon qu'une relation préexistante existe ou non (même si c'est la première rencontre in-game)\n\nTensions : Variables selon le contexte. Peut aller de la curiosité bienveillante à la méfiance, en passant par la neutralité.\n\nCe qui doit s'y produire : Établissement de la relation, révélation de la personnalité du PNJ, création d'un moment marquant qui donne envie de revenir interagir avec ce personnage. Le dialogue doit s'adapter au contexte : si le joueur et le PNJ se connaissent déjà (hors jeu), la première rencontre in-game peut faire référence à cette relation tout en restant une première interaction dans le jeu.\n\nTon adaptatif et engageant. Privilégie les répliques MESURÉES (1-3 phrases) qui établissent la relation et présentent le personnage. Les répliques courtes créent de la dynamique et de la curiosité. Les répliques plus longues servent à révéler la personnalité, les motivations ou le contexte. Alterne entre répliques courtes (premiers échanges, hésitations) et moyennes (présentation, établissement du ton de la relation). Cette première rencontre doit marquer le joueur et donner envie d'interagir à nouveau avec ce personnage.",
+        "contextDroppingRules": {
+          "rules_profile": "light",
+          "tolerance": null,
+          "mandatory_info": [],
+          "dialogue_type_overrides": {},
+          "schema_version": "1.0"
+        }
+      }
+    },
+    {
+      "id": "brief-conversation",
+      "name": "Conversation (brief narratif)",
+      "description": "Ton équilibré, répliques naturelles, dialogue classique. Idéal pour les conversations quotidiennes, échanges normaux, interactions standards.",
+      "category": "Conversation",
+      "icon": "💬",
+      "gddSystem": "Aucun — brief narratif",
+      "sceneTypeHint": "conversation",
+      "objectif": "Établir ou approfondir la relation entre les personnages",
+      "casUsage": "Exposition, développement de relation, transition, établissement d'atmosphère.",
+      "examples": [],
+      "addedAt": "2026-12-26T00:00:00Z",
+      "configuration": {
+        "characters": [],
+        "locations": [],
+        "region": "",
+        "sceneType": "Generic",
+        "instructions": "Rôle narratif : Exposition, développement de relation, transition, établissement d'atmosphère.\n\nObjectifs :\n- Établir ou approfondir la relation entre les personnages\n- Transmettre des informations de base nécessaires à la compréhension\n- Créer une atmosphère et un contexte pour les interactions futures\n- Permettre au joueur de découvrir le monde et ses personnages\n\nTensions : Faibles à modérées. L'enjeu est la compréhension et la connexion, pas le conflit.\n\nCe qui doit s'y produire : Échange d'informations, établissement de la relation, révélation de traits de personnalité par le dialogue naturel.\n\nTon naturel et équilibré. Varie la longueur des répliques pour créer un rythme naturel (1-3 phrases). Les répliques courtes créent de la dynamique, les longues développent l'information. Alterne entre répliques courtes et moyennes pour maintenir un rythme conversationnel fluide. Évite les monologues trop longs (max 3-4 phrases par réplique).",
+        "contextDroppingRules": {
+          "rules_profile": "light",
+          "tolerance": null,
+          "mandatory_info": [],
+          "dialogue_type_overrides": {},
+          "schema_version": "1.0"
+        }
+      }
+    },
+    {
+      "id": "brief-confrontation",
+      "name": "Confrontation (brief narratif)",
+      "description": "Ton tendu, répliques percutantes, tension conflictuelle. Idéal pour les disputes, négociations tendues, moments de conflit.",
+      "category": "Confrontation",
+      "icon": "⚔️",
+      "gddSystem": "Aucun — brief narratif",
+      "sceneTypeHint": "confrontation",
+      "objectif": "Exposer un conflit d'intérêts, de valeurs ou de positions",
+      "casUsage": "Conflit, négociation tendue, opposition d'intérêts ou de valeurs.",
+      "examples": [],
+      "addedAt": "2026-12-26T00:00:00Z",
+      "configuration": {
+        "characters": [],
+        "locations": [],
+        "region": "",
+        "sceneType": "Generic",
+        "instructions": "Rôle narratif : Conflit, négociation tendue, opposition d'intérêts ou de valeurs.\n\nObjectifs :\n- Exposer un conflit d'intérêts, de valeurs ou de positions\n- Créer de la tension conflictuelle\n- Forcer des choix difficiles ou des prises de position\n- Faire progresser le conflit vers une résolution ou une escalade\n\nTensions : Élevées. L'enjeu est l'opposition, la négociation, le conflit de valeurs ou d'intérêts.\n\nCe qui doit s'y produire : Opposition claire, négociation ou confrontation, choix difficiles, progression du conflit vers résolution ou escalade.\n\nTon tendu et conflictuel. Privilégie les répliques PERCUTANTES et MESURÉES (1-3 phrases). Les répliques courtes créent de la tension conflictuelle. Les répliques plus longues sont réservées aux arguments développés ou aux moments de révélation dans le conflit. Alterne entre répliques courtes (attaques) et moyennes (défenses, arguments).",
+        "contextDroppingRules": {
+          "rules_profile": "strict",
+          "tolerance": null,
+          "mandatory_info": [],
+          "dialogue_type_overrides": {},
+          "schema_version": "1.0"
+        }
+      }
+    },
+    {
+      "id": "brief-revelation",
+      "name": "Révélation (brief narratif)",
+      "description": "Ton dramatique, progression graduelle, tension narrative. Idéal pour les révélations de plot, découvertes importantes, moments de bascule.",
+      "category": "Révélation",
+      "icon": "🕯️",
+      "gddSystem": "Aucun — brief narratif",
+      "sceneTypeHint": "revelation",
+      "objectif": "Révéler une information cruciale qui change la compréhension de la situation",
+      "casUsage": "Révélation de plot, découverte importante, moment de bascule narrative.",
+      "examples": [],
+      "addedAt": "2026-12-26T00:00:00Z",
+      "configuration": {
+        "characters": [],
+        "locations": [],
+        "region": "",
+        "sceneType": "Generic",
+        "instructions": "Rôle narratif : Révélation de plot, découverte importante, moment de bascule narrative.\n\nObjectifs :\n- Révéler une information cruciale qui change la compréhension de la situation\n- Créer un moment de bascule dans la narration\n- Modifier les enjeux ou les perspectives\n- Préparer les développements futurs de l'histoire\n\nTensions : Élevées. L'enjeu est la compréhension, la vérité, les conséquences de la révélation.\n\nCe qui doit s'y produire : Découverte d'une vérité importante, changement de perspective, modification des enjeux, préparation des développements narratifs futurs.\n\nTon dramatique et tendu. Construis la tension avec une PROGRESSION GRADUELLE. Commence par des répliques de longueur moyenne, puis alterne entre courtes (tension) et longues (révélation). Les répliques les plus longues doivent être réservées au moment de la révélation elle-même. Crée un crescendo narratif jusqu'à la révélation.",
+        "contextDroppingRules": {
+          "rules_profile": "light",
+          "tolerance": null,
+          "mandatory_info": [],
+          "dialogue_type_overrides": {},
+          "schema_version": "1.0"
+        }
+      }
+    },
+    {
+      "id": "brief-scene-action",
+      "name": "Scène d'action (brief narratif)",
+      "description": "Ton rapide, répliques courtes, tension élevée. Idéal pour les combats, poursuites, moments intenses.",
+      "category": "Action",
+      "icon": "⚡",
+      "gddSystem": "Aucun — brief narratif",
+      "sceneTypeHint": "scene-action",
+      "objectif": "Créer de la tension immédiate et de l'urgence",
+      "casUsage": "Climax, confrontation physique, résolution de conflit, moment d'action immédiate.",
+      "examples": [],
+      "addedAt": "2026-12-26T00:00:00Z",
+      "configuration": {
+        "characters": [],
+        "locations": [],
+        "region": "",
+        "sceneType": "Generic",
+        "instructions": "Rôle narratif : Climax, confrontation physique, résolution de conflit, moment d'action immédiate.\n\nObjectifs :\n- Créer de la tension immédiate et de l'urgence\n- Faire avancer l'action de manière décisive\n- Résoudre ou intensifier un conflit en cours\n- Maintenir l'engagement du joueur dans un moment critique\n\nTensions : Élevées. L'enjeu est immédiat, concret, souvent physique ou vital.\n\nCe qui doit s'y produire : Décisions rapides, conséquences immédiates, progression de l'action, résolution ou escalade du conflit.\n\nTon tendu et dynamique. Privilégie les répliques COURTES et PERCUTANTES (1-2 phrases maximum). Crée de la tension avec des échanges rapides. Les répliques longues sont rares et réservées aux moments de révélation ou d'émotion intense. Alterne entre répliques très courtes pour l'action et légèrement plus longues pour les moments clés.",
+        "contextDroppingRules": {
+          "rules_profile": "light",
+          "tolerance": null,
+          "mandatory_info": [],
+          "dialogue_type_overrides": {},
+          "schema_version": "1.0"
+        }
+      }
+    },
+    {
+      "id": "brief-moment-intime",
+      "name": "Moment intime (brief narratif)",
+      "description": "Ton calme, répliques longues, émotion profonde. Idéal pour les conversations personnelles, révélations émotionnelles, moments de vulnérabilité.",
+      "category": "Intime",
+      "icon": "🕯️",
+      "gddSystem": "Aucun — brief narratif",
+      "sceneTypeHint": "moment-intime",
+      "objectif": "Révéler l'intériorité et la vulnérabilité des personnages",
+      "casUsage": "Caractérisation profonde, pivot émotionnel, développement de la relation intime.",
+      "examples": [],
+      "addedAt": "2026-12-26T00:00:00Z",
+      "configuration": {
+        "characters": [],
+        "locations": [],
+        "region": "",
+        "sceneType": "Generic",
+        "instructions": "Rôle narratif : Caractérisation profonde, pivot émotionnel, développement de la relation intime.\n\nObjectifs :\n- Révéler l'intériorité et la vulnérabilité des personnages\n- Développer la relation émotionnelle entre les personnages\n- Créer un moment de connexion authentique\n- Permettre au joueur de comprendre les motivations profondes\n\nTensions : Modérées mais intenses émotionnellement. L'enjeu est la connexion, la confiance, la révélation de soi.\n\nCe qui doit s'y produire : Vulnérabilité, connexion authentique, révélation personnelle, développement émotionnel de la relation.\n\nTon calme et émotionnel. Privilégie les répliques LONGUES et DÉVELOPPÉES (2-4 phrases). Laisse le temps aux émotions de s'exprimer. Les répliques courtes sont rares et réservées aux moments de silence éloquent ou d'hésitation. Alterne entre répliques développées pour l'émotion et pauses courtes pour la réflexion.",
         "contextDroppingRules": {
           "rules_profile": "light",
           "tolerance": null,

@@ -31,7 +31,6 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("GET", "/api/v1/context/rules/by-dialogue-type/{dialogue_type}"),
     ("GET", "/api/v1/context/species"),
     ("GET", "/api/v1/context/species/{name}"),
-    ("POST", "/api/v1/context/estimate-tokens"),
     ("POST", "/api/v1/context/gdd-content-fingerprint"),
     ("POST", "/api/v1/context/optimize"),
     ("POST", "/api/v1/context/rules"),

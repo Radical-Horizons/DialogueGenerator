@@ -11,7 +11,7 @@ Quelle commande lancer, et où vit quoi. La grille complète des niveaux T0 à T
 | Un fichier Python | `node scripts/getPythonPath.js -m pytest tests/<fichier>.py` |
 | Un fichier d'interface | `npx vitest run src/<fichier>.test.ts --reporter=dot`, depuis `frontend/` |
 | Types et style de l'interface | `npm --prefix frontend run typecheck` et `npm --prefix frontend run lint` |
-| Style Python | `npm run lint:python` |
+| Style et types Python | `npm run lint:python` et `npm run typecheck:python` |
 | Avant une PR | `npm run test:premerge` |
 | Un parcours complet, sans modèle payant | `npm run test:e2e:scene -- e2e/<spec>.spec.ts` |
 | Tout, comme la CI sur `main` (avant un déploiement) | `npm run test:ci:local` |

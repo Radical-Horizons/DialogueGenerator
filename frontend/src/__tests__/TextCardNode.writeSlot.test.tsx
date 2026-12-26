@@ -15,7 +15,9 @@ import { useGraphStore } from '../store/graphStore'
 import { openScene } from '../testFixtures/openScene'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
-import { generatedKey, slotChildPosition, useWriteSlotStore, writeSlotKey } from '../store/writeSlotStore'
+import { useWriteSlotStore } from '../store/writeSlotStore'
+import { generatedKey, writeSlotKey } from '../store/writeSlot/model'
+import { slotChildPosition } from '../store/writeSlot/targets'
 import { EMPTY_GENERATION_DRAFT } from '../api/graphGenerationJobs'
 
 vi.mock('../api/costs', () => ({
@@ -267,7 +269,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
     })
     renderCard()
     fireEvent.click(screen.getByRole('button', { name: 'Écrire la suite de la réponse 01' }))
-    const child = slotChildPosition({ parentNodeId: 'START', choiceIndex: 0 })
+    const child = slotChildPosition(useGraphStore.getState(), { parentNodeId: 'START', choiceIndex: 0 })
     expect(child).toBeDefined()
     const block = screen.getByTestId('card-write-slots')
     expect(block.style.left).toBe(`${child!.x - 100}px`)

@@ -9,7 +9,7 @@ from core.llm.answers import Answer
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
 from core.llm.tool_calling import ToolTurn
-from api.exceptions import AllLLMProvidersUnavailableError
+from core.llm.errors import AllLLMProvidersUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +112,6 @@ class FallbackLLMClient(ILLMClient):
         self._request_id = request_id or ""
         self._clients: List[Optional[ILLMClient]] = [None] * len(model_ids)
         self.model_name = self._model_ids[0]
-        self._last_used_fallback: Optional[tuple[str, str]] = None  # (fallback_from, fallback_to)
 
     @property
     def simulated(self) -> bool:  # type: ignore[override]
@@ -125,11 +124,10 @@ class FallbackLLMClient(ILLMClient):
         return self._get_client(0).system_prompt_template
 
     def _adopt_result_of(self, client: ILLMClient) -> None:
-        """Reprend le coût, l'usage et la trace du client qui a répondu."""
+        """Reprend le coût et l'usage du client qui a répondu."""
         self.last_call_cost = client.last_call_cost
         self.last_usage_prompt_tokens = client.last_usage_prompt_tokens
         self.last_usage_completion_tokens = client.last_usage_completion_tokens
-        self.reasoning_trace = client.reasoning_trace
 
     def _apply_settings(self, client: ILLMClient) -> None:
         """Pose sur un client de la chaîne les réglages demandés ; les autres restent ceux du modèle."""
@@ -199,7 +197,6 @@ class FallbackLLMClient(ILLMClient):
                     user_system_prompt_override=user_system_prompt_override,
                 )
                 if i > 0:
-                    self._last_used_fallback = (self._model_ids[0], self._model_ids[i])
                     logger.info(
                         "Fallback: %s → %s (reason: %s)",
                         self._model_ids[0],
@@ -235,6 +232,7 @@ class FallbackLLMClient(ILLMClient):
         # Un seul appel peut-être facturé et pas encore inscrit suffit pour compter l'ensemble.
         last.recorded = all(failure.refused or failure.recorded for failure in failures)
         last.refused = all(failure.refused for failure in failures)
+        logger.error("Chaîne de repli épuisée (request_id: %s) : %s", self._request_id or None, last)
         return AllLLMProvidersUnavailableError(
             message=str(last),
             request_id=self._request_id or None,
@@ -303,7 +301,6 @@ class FallbackLLMClient(ILLMClient):
             try:
                 if streaming_attr is not None and has_streaming:
                     if i > 0:
-                        self._last_used_fallback = (self._model_ids[0], self._model_ids[i])
                         logger.info(
                             "Fallback (streaming): %s → %s (reason: %s)",
                             self._model_ids[0],
@@ -334,7 +331,6 @@ class FallbackLLMClient(ILLMClient):
                     user_system_prompt_override=user_system_prompt_override,
                 )
                 if i > 0:
-                    self._last_used_fallback = (self._model_ids[0], self._model_ids[i])
                     logger.info(
                         "Fallback (non-streaming): %s → %s (reason: %s)",
                         self._model_ids[0],

@@ -22,7 +22,7 @@ Pour exécuter les tests d'intégration (avec vraies données) :
 """
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, AsyncMock
+from unittest.mock import MagicMock
 from api.main import app
 from services.dialogue_generation_service import DialogueGenerationService
 # InteractionService et Interaction supprimés - système obsolète
@@ -222,85 +222,6 @@ def test_preview_prompt_invalid_request(client):
 
 
 # test_generate_dialogue_variants et test_generate_dialogue_variants_invalid_request supprimés - système texte libre obsolète, utiliser Unity JSON à la place
-
-# Tests pour /generate/interactions (endpoint supprimé) retirés.
-# Remplacé par /generate/unity-dialogue, couvert par TestGenerateUnityDialogue.
-
-
-class TestGenerateUnityDialogue:
-    """Tests pour l'endpoint POST /api/v1/dialogues/generate/unity-dialogue."""
-
-    @pytest.mark.unit
-    @pytest.mark.api
-    @pytest.mark.p0
-    @pytest.mark.asyncio
-    async def test_generate_unity_dialogue_success(self, client, mock_dialogue_service, monkeypatch):
-        """Test de génération Unity dialogue avec succès."""
-        from api.schemas.dialogue import GenerateUnityDialogueResponse
-        import json
-        
-        # Mock UnityDialogueOrchestrator qui est utilisé dans le router
-        mock_orchestrator = MagicMock()
-        mock_response = GenerateUnityDialogueResponse(
-            json_content=json.dumps({"title": "Test Dialogue", "nodes": []}),
-            raw_prompt=json.dumps({"system": "", "user": ""}),  # raw_prompt est une string JSON
-            prompt_hash="test_hash",
-            estimated_tokens=100,
-            reasoning_trace=None
-        )
-        mock_orchestrator.generate = AsyncMock(return_value=mock_response)
-        
-        monkeypatch.setattr("services.unity_dialogue_orchestrator.UnityDialogueOrchestrator", lambda *args, **kwargs: mock_orchestrator)
-        
-        request_data = {
-            "context_selections": {
-                "characters_full": ["Test Character"],
-                "locations_full": [],
-                "items_full": [],
-                "species_full": [],
-                "communities_full": []
-            },
-            "user_instructions": "Test instructions",
-            "llm_model_identifier": "gpt-5.6-luna",
-            "max_context_tokens": 10000,
-            "max_choices": 2
-        }
-        
-        response = client.post("/api/v1/dialogues/generate/unity-dialogue", json=request_data)
-
-        assert response.status_code == 200
-        data = response.json()
-        assert "json_content" in data
-        assert "title" in data
-        assert "raw_prompt" in data
-
-    @pytest.mark.p1
-    def test_generate_unity_dialogue_no_characters(self, client):
-        """Test de génération Unity dialogue sans personnages."""
-        request_data = {
-            "context_selections": {
-                "characters_full": [],
-                "locations_full": [],
-                "items_full": [],
-                "species_full": [],
-                "communities_full": []
-            },
-            "user_instructions": "Test instructions",
-            "llm_model_identifier": "gpt-5.6-luna"
-        }
-        
-        response = client.post("/api/v1/dialogues/generate/unity-dialogue", json=request_data)
-        
-        assert response.status_code == 422
-        data = response.json()
-        assert "detail" in data or "error" in data
-    
-    @pytest.mark.p1
-    def test_generate_unity_dialogue_invalid_request(self, client):
-        """Test de génération Unity dialogue avec requête invalide."""
-        response = client.post("/api/v1/dialogues/generate/unity-dialogue", json={})
-
-        assert response.status_code == 422
 
 
 # Classes TestGenerateVariants et TestGenerateChoices retirées (endpoints non exposés dans dialogues.py).

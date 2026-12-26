@@ -6,6 +6,7 @@ from typing import Any
 from dataclasses import dataclass
 
 from services.repositories.sqlite.connection import DatabaseConnection
+from services.repositories.sqlite.id_list import IN_ID_LIST, id_list
 
 _CONVERSATION_COLUMNS = (
     "id, owner_id, subject_kind, subject_key, subject_json, title, model_name, "
@@ -198,13 +199,10 @@ class AIConversationsRepository:
 
     def message_counts(self, conversation_ids: list[str]) -> dict[str, int]:
         """Nombre de messages par conversation (0 pour une conversation sans message)."""
-        if not conversation_ids:
-            return {}
-        placeholders = ", ".join("?" for _ in conversation_ids)
         rows = self._database.execute_fetchall(
             "SELECT conversation_id, COUNT(*) FROM ai_conversation_messages "
-            f"WHERE conversation_id IN ({placeholders}) GROUP BY conversation_id",
-            tuple(conversation_ids),
+            f"WHERE conversation_id {IN_ID_LIST} GROUP BY conversation_id",
+            (id_list(conversation_ids),),
         )
         counts = {conversation_id: 0 for conversation_id in conversation_ids}
         counts.update({str(row[0]): int(row[1]) for row in rows})

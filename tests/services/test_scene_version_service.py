@@ -22,6 +22,7 @@ from services.scene_version_service import (
     SceneVersionUnreadableError,
     scene_versions_dir,
 )
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 
 USER: dict[str, object] = {"id": "marc-1", "username": "marc", "role": "writer", "is_active": True}
 
@@ -43,8 +44,13 @@ def _node(node_id: str, line: str, **extra: Any) -> dict[str, Any]:
     return {"id": node_id, "speaker": "PNJ", "line": line, **extra}
 
 
+def _choice(choice_id: str, text: str, target: str | None = None) -> dict[str, Any]:
+    choice = {"choiceId": choice_id, "text": text}
+    return choice if target is None else {**choice, "targetNode": target}
+
+
 def _document(*nodes: dict[str, Any], **extra: Any) -> dict[str, Any]:
-    return {"schemaVersion": "1.2.0", "title": "Scène", "nodes": list(nodes), **extra}
+    return {"schemaVersion": UNITY_SCHEMA_VERSION, "title": "Scène", "nodes": list(nodes), **extra}
 
 
 class Library:
@@ -152,7 +158,7 @@ def test_fast_deletion_keeps_the_lines_with_their_links(library: Library) -> Non
     library.clock.advance(minutes=1)
     written = _document(
         _node("START", "Départ, corrigé.", nextNode="A"),
-        _node("A", "Un.", choices=[{"text": "Oui", "targetNode": "B"}, {"text": "Non", "targetNode": "C"}]),
+        _node("A", "Un.", choices=[_choice("oui", "Oui", "B"), _choice("non", "Non", "C")]),
         _node("B", "Deux."),
         _node("C", "Trois."),
     )
@@ -163,14 +169,14 @@ def test_fast_deletion_keeps_the_lines_with_their_links(library: Library) -> Non
     library.write(
         _document(
             _node("START", "Départ, corrigé.", nextNode="A"),
-            _node("A", "Un.", choices=[{"text": "Oui", "targetNode": "B"}, {"text": "Non"}]),
+            _node("A", "Un.", choices=[_choice("oui", "Oui", "B"), _choice("non", "Non")]),
             _node("B", "Deux."),
         )
     )
     library.write(
         _document(
             _node("START", "Départ, corrigé.", nextNode="A"),
-            _node("A", "Un.", choices=[{"text": "Oui"}, {"text": "Non"}]),
+            _node("A", "Un.", choices=[_choice("oui", "Oui"), _choice("non", "Non")]),
         )
     )
     library.write(_document(_node("START", "Départ, corrigé.")))
@@ -497,4 +503,7 @@ def test_legacy_list_document_is_kept_as_a_document(library: Library) -> None:
     )
     library.write(_document(_node("START", "Convertie.")))
     _, state = library.versions.read_version(library.base_dir, "scene", library.list()[0].id)
-    assert state.document == {"schemaVersion": "1.1.0", "nodes": [_node("START", "Héritée.")]}
+    assert state.document == {
+        "schemaVersion": UNITY_SCHEMA_VERSION,
+        "nodes": [_node("START", "Héritée.")],
+    }

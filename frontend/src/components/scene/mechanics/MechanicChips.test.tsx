@@ -22,8 +22,7 @@ import { traitCatalogResource } from '../../../hooks/useTraitCatalog'
 import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
 import * as skillCheckCatalogAPI from '../../../api/skillCheckCatalog'
 
-vi.mock('../../../api/graph', () => ({
-}))
+vi.mock('../../../api/graph', () => ({}))
 vi.mock('../../../api/flags', () => ({ listFlags: vi.fn().mockResolvedValue({ flags: [], total: 0 }) }))
 vi.mock('../../../api/context', () => ({ listCommunities: vi.fn().mockResolvedValue({ communities: [], total: 0 }) }))
 vi.mock('../../../api/skillCheckCatalog', () => ({

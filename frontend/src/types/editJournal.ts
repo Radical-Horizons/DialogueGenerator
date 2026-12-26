@@ -4,7 +4,7 @@
  * relecture écartées. Artefact serveur à côté du layout (`GET/PUT /documents/{id}/journal`), à sa
  * propre révision, jamais lu par l'export.
  */
-import type { GeneratedProvenance, ReplyOption, ReplySource } from '../store/writeSlotStore'
+import type { GeneratedProvenance, ReplyOption, ReplySource } from '../store/writeSlot/model'
 
 /** `originale` : texte qu'avait la réplique avant sa première version au journal. */
 export type JournalVersionKind = 'generee' | 'retouchee' | 'regeneree' | 'restauree' | 'originale'

@@ -11,7 +11,6 @@ import * as graphDevLog from '../utils/graphDevLog'
 
 // Mock graphAPI
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),

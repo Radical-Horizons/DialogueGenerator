@@ -7,8 +7,7 @@ import { useGraphStore } from '../store/graphStore'
 import { openScene } from '../testFixtures/openScene'
 import { documentToGraph } from '../utils/documentToGraph'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 const N1: Node = {
   id: 'n1',

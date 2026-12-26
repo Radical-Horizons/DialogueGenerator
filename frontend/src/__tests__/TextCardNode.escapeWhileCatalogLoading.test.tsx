@@ -23,8 +23,7 @@ const pendingFlags = vi.hoisted(() => {
   return { promise, resolve: (value: unknown) => resolve(value) }
 })
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 vi.mock('../api/flags', () => ({ listFlags: vi.fn(() => pendingFlags.promise) }))
 vi.mock('../api/context', () => ({ listCommunities: vi.fn().mockResolvedValue({ communities: [], total: 0 }) }))
 vi.mock('../api/skillCheckCatalog', () => ({

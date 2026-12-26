@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from typing import Any, Iterable, Mapping, Optional
 
@@ -21,6 +20,7 @@ from services.document_persistence_service import (
     DialogueAccessDeniedError,
     DocumentPersistenceService,
 )
+from services.gdd_context_fingerprint import NotedGddContext, note_gdd_context
 from services.llm_usage_service import LLMUsageService
 from services.scene_dramatis import (
     SceneDramatis,
@@ -157,21 +157,18 @@ def resolve_and_enrich_graph_context(
     return dramatis, enriched_dict
 
 
-def fingerprint_for_selections_safe(
+def note_gdd_context_safe(
     context_builder: ContextBuilder,
     selections: dict,
-) -> Optional[str]:
-    """Empreinte des fiches GDD sélectionnées ; None si vide ou erreur.
+) -> Optional[NotedGddContext]:
+    """Fiches GDD à noter sur une réplique et leur empreinte ; None si vide ou erreur.
 
-    Prend la sélection brute du front : c'est elle que le nœud garde en snapshot et que le
-    contrôle de péremption reprend, pas le contexte enrichi pour la génération.
+    Prend la sélection brute du front, pas le contexte enrichi pour la génération.
     """
     if not selections:
         return None
     try:
-        from services.gdd_context_fingerprint import compute_gdd_content_fingerprint
-
-        return compute_gdd_content_fingerprint(context_builder, selections)
+        return note_gdd_context(context_builder, selections)
     except Exception as exc:
         logger.warning("Empreinte contexte GDD omise: %s", exc)
         return None
@@ -218,7 +215,7 @@ def create_llm_client_for_router(
 
 
 def apply_max_completion_tokens(llm_client: ILLMClient, max_completion_tokens: Optional[int]) -> None:
-    """Applique la longueur maximale des Réglages, comme ``UnityDialogueOrchestrator``.
+    """Applique la longueur maximale des Réglages.
 
     Absent = défaut du modèle (``llm_config.json``).
 
@@ -231,7 +228,7 @@ def apply_max_completion_tokens(llm_client: ILLMClient, max_completion_tokens: O
 
 
 def apply_reasoning_effort(llm_client: ILLMClient, reasoning_effort: Optional[str]) -> None:
-    """Applique le niveau de raisonnement demandé, comme ``UnityDialogueOrchestrator``.
+    """Applique le niveau de raisonnement demandé.
 
     Absent = défaut du modèle. Un client sans raisonnement (Mistral, factice) l'ignore.
 
@@ -241,55 +238,6 @@ def apply_reasoning_effort(llm_client: ILLMClient, reasoning_effort: Optional[st
     """
     if reasoning_effort is not None:
         llm_client.reasoning_effort = reasoning_effort
-
-
-def nodes_of_unity_json(json_content: str) -> list[dict[str, Any]]:
-    """Nœuds d'une réponse Unity JSON (liste, ``{"nodes": [...]}`` ou nœud seul) ; ``[]`` si illisible."""
-    try:
-        parsed = json.loads(json_content)
-    except (TypeError, ValueError):
-        logger.warning("Réponse Unity JSON illisible : aucun nœud à annoter")
-        return []
-    if isinstance(parsed, dict):
-        parsed = parsed.get("nodes", [parsed])
-    if not isinstance(parsed, list):
-        return []
-    return [node for node in parsed if isinstance(node, dict)]
-
-
-def annotate_opening_nodes(
-    usage_service: LLMUsageService,
-    persistence_service: DocumentPersistenceService,
-    current_user: Mapping[str, object],
-    provenance: Mapping[str, str],
-    json_content: str,
-    dialogue_id: str,
-) -> list[str]:
-    """Annote le record d'usage du nœud créé par la page Générer (réplique d'ouverture).
-
-    Même règle que :func:`annotate_generated_nodes` (droit d'édition exigé) ; bloquante,
-    à appeler via ``asyncio.to_thread``.
-
-    Args:
-        usage_service: Suivi d'usage.
-        persistence_service: Autorité d'accès aux dialogues.
-        current_user: Auteur de la génération.
-        provenance: Table ``node_id → call_id`` de la génération.
-        json_content: ``json_content`` de la réponse ``GenerateUnityDialogueResponse``.
-        dialogue_id: Dialogue auquel rattacher le record.
-
-    Returns:
-        Les ``call_id`` annotés.
-    """
-    return annotate_generated_nodes(
-        usage_service,
-        persistence_service,
-        current_user,
-        provenance,
-        nodes_of_unity_json(json_content),
-        dialogue_id,
-        compute_relevance=True,
-    )
 
 
 def annotate_generated_nodes(
@@ -302,6 +250,7 @@ def annotate_generated_nodes(
     *,
     template_id: Optional[str] = None,
     template_name: Optional[str] = None,
+    variant_of: Optional[str] = None,
     compute_relevance: bool = False,
 ) -> list[str]:
     """Annote le record LLM de chaque nœud renvoyé avec le dialogue et le nœud final.
@@ -326,6 +275,8 @@ def annotate_generated_nodes(
         dialogue_id: Dialogue auquel rattacher les records, tel que reçu par la route.
         template_id: Template appliqué, optionnel.
         template_name: Nom snapshoté du template, optionnel.
+        variant_of: Réplique dont ces nœuds sont une autre option : l'appel lui est rattaché, la
+            scène ne recevant jamais l'identifiant généré.
         compute_relevance: Calcule aussi la pertinence de contexte des appels annotés.
 
     Returns:
@@ -352,7 +303,7 @@ def annotate_generated_nodes(
             call_id = provenance.get(generated_id)
             if not call_id:
                 continue
-            annotations.append((call_id, generated_id))
+            annotations.append((call_id, variant_of or generated_id))
 
         annotated = usage_service.annotate_calls(
             annotations,
