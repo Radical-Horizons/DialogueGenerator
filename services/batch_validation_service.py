@@ -61,65 +61,47 @@ class BatchValidationReport:
     finished_at: str = ""
 
 
+def _reported(
+    payload: dict[str, Any], *, severity: Literal["error", "warning"], source: IssueSource, default_type: str
+) -> BatchValidationIssue:
+    """Constat rendu par un validateur, à la forme du rapport."""
+    return BatchValidationIssue(
+        type=str(payload.get("type") or default_type),
+        message=str(payload.get("message") or ""),
+        severity=severity,
+        source=source,
+        node_id=payload.get("node_id"),
+    )
+
+
 def _now_iso() -> str:
     """Horodatage UTC ISO-8601."""
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _extract_lore_context(
-    document: dict[str, Any],
-) -> tuple[Optional[dict[str, Any]], list[LoreGddFact], str]:
-    """Extrait un contexte lore persisté s'il est exploitable.
-
-    Returns:
-        Tuple (context_selections ou None, faits lore, scene_instruction).
-    """
+def _persisted_lore_facts(document: dict[str, Any]) -> Optional[list[LoreGddFact]]:
+    """Faits du GDD gardés avec la scène, ou ``None`` si elle ne porte aucun contexte."""
     nested = document.get("generation_context")
-    nested_dict = nested if isinstance(nested, dict) else {}
-    selections = document.get("context_selections")
-    if not isinstance(selections, dict):
-        selections = nested_dict.get("context_selections")
-    if not isinstance(selections, dict):
-        selections = None
-
-    raw_facts = document.get("gdd_lore_facts")
-    if not isinstance(raw_facts, list):
-        raw_facts = nested_dict.get("gdd_lore_facts")
-    facts: list[LoreGddFact] = []
-    if isinstance(raw_facts, list):
-        for entry in raw_facts:
-            if not isinstance(entry, dict):
-                continue
-            entity = entry.get("entity_name") or entry.get("entity")
-            path = entry.get("gdd_path") or entry.get("path") or ""
-            category = entry.get("category") or "Personnages"
-            vitality_raw = entry.get("vitality")
-            vitality = vitality_raw if vitality_raw in ("alive", "dead") else None
-            if entity and vitality:
-                try:
-                    facts.append(
-                        LoreGddFact(
-                            entity_name=str(entity),
-                            category=str(category),
-                            gdd_path=str(path),
-                            vitality=vitality,
-                        )
-                    )
-                except (TypeError, ValueError):
-                    continue
-
-    scene = document.get("scene_instruction")
-    if not isinstance(scene, str):
-        scene = nested_dict.get("scene_instruction")
-    if not isinstance(scene, str):
-        scene = ""
-
-    has_selections = bool(
-        selections and any(bool(v) for v in selections.values())
+    holders = [document, nested] if isinstance(nested, dict) else [document]
+    selections: dict[str, Any] = next(
+        (h["context_selections"] for h in holders if isinstance(h.get("context_selections"), dict)), {}
     )
-    if not has_selections and not facts:
-        return None, [], scene
-    return selections or {}, facts, scene
+    raw_facts: list[Any] = next(
+        (h["gdd_lore_facts"] for h in holders if isinstance(h.get("gdd_lore_facts"), list)), []
+    )
+    facts = [
+        LoreGddFact(
+            entity_name=str(entry.get("entity_name") or entry.get("entity")),
+            category=str(entry.get("category") or "Personnages"),
+            gdd_path=str(entry.get("gdd_path") or entry.get("path") or ""),
+            vitality=entry["vitality"],
+        )
+        for entry in raw_facts
+        if isinstance(entry, dict)
+        and (entry.get("entity_name") or entry.get("entity"))
+        and entry.get("vitality") in ("alive", "dead")
+    ]
+    return facts if facts or any(selections.values()) else None
 
 
 class BatchValidationService:
@@ -143,230 +125,150 @@ class BatchValidationService:
     ) -> BatchValidationItem:
         """Valide un dialogue accessible ou renvoie denied/skipped."""
         validated_at = _now_iso()
+
+        def not_validated(
+            status: BatchItemStatus, issue_type: str, message: str
+        ) -> BatchValidationItem:
+            issue = BatchValidationIssue(
+                type=issue_type, message=message, severity="error", source="graph"
+            )
+            return BatchValidationItem(
+                document_id=document_id, status=status, issues=[issue], validated_at=validated_at
+            )
+
         try:
-            doc_id = safe_document_id(document_id)
+            document_id = safe_document_id(document_id)
         except ValueError:
-            return BatchValidationItem(
-                document_id=document_id,
-                status="skipped",
-                issues=[
-                    BatchValidationIssue(
-                        type="invalid_document_id",
-                        message="Identifiant de dialogue invalide",
-                        severity="error",
-                        source="graph",
-                    )
-                ],
-                validated_at=validated_at,
-            )
-
+            return not_validated("skipped", "invalid_document_id", "Identifiant de dialogue invalide")
         if not access_allowed:
-            return BatchValidationItem(
-                document_id=doc_id,
-                status="denied",
-                issues=[
-                    BatchValidationIssue(
-                        type="access_denied",
-                        message="Dialogue inaccessible",
-                        severity="error",
-                        source="graph",
-                    )
-                ],
-                validated_at=validated_at,
-            )
-
-        issues: list[BatchValidationIssue] = []
+            return not_validated("denied", "access_denied", "Dialogue inaccessible")
         try:
-            unity_dir = resolve_unity_dir(self._config)
-            document = read_document_blob(unity_dir, doc_id)
+            document = read_document_blob(resolve_unity_dir(self._config), document_id)
         except FileNotFoundError:
-            return BatchValidationItem(
-                document_id=doc_id,
-                status="skipped",
-                issues=[
-                    BatchValidationIssue(
-                        type="not_found",
-                        message="Dialogue introuvable sur le disque",
-                        severity="error",
-                        source="graph",
-                    )
-                ],
-                validated_at=validated_at,
-            )
+            return not_validated("skipped", "not_found", "Dialogue introuvable sur le disque")
         except Exception as exc:  # noqa: BLE001 — isolé par item
-            logger.warning("Lecture batch-validate échouée pour %s: %s", doc_id, exc)
-            return BatchValidationItem(
-                document_id=doc_id,
-                status="skipped",
-                issues=[
-                    BatchValidationIssue(
-                        type="read_error",
-                        message=f"Lecture impossible: {exc}",
-                        severity="error",
-                        source="graph",
-                    )
-                ],
-                validated_at=validated_at,
-            )
+            logger.warning("Lecture batch-validate échouée pour %s: %s", document_id, exc)
+            return not_validated("skipped", "read_error", f"Lecture impossible: {exc}")
 
-        # 1) Graphe
+        issues = [
+            *self._graph_issues(document_id, document),
+            *self._schema_issues(document_id),
+            *self._lore_issues(document_id, document),
+        ]
+        has_errors = any(issue.severity == "error" for issue in issues)
+        return BatchValidationItem(
+            document_id=document_id,
+            status="invalid" if has_errors else "valid",
+            issues=issues,
+            validated_at=validated_at,
+        )
+
+    def _graph_issues(
+        self, document_id: str, document: dict[str, Any]
+    ) -> list[BatchValidationIssue]:
+        """Constats du validateur de graphe ; une panne en est un."""
         try:
-            nodes_payload = document.get("nodes") if isinstance(document, dict) else document
-            json_content = (
-                json.dumps(nodes_payload, ensure_ascii=False)
-                if not isinstance(nodes_payload, str)
-                else nodes_payload
+            nodes, edges = GraphConversionService.unity_json_to_graph(
+                json.dumps(document.get("nodes"), ensure_ascii=False)
             )
-            rf_nodes, rf_edges = GraphConversionService.unity_json_to_graph(json_content)
-            graph_result = self._graph_validator.validate_graph(
-                rf_nodes,
-                rf_edges,
-            )
-            for err in graph_result.errors:
-                payload = err.to_dict()
-                issues.append(
-                    BatchValidationIssue(
-                        type=str(payload.get("type") or "graph_error"),
-                        message=str(payload.get("message") or ""),
-                        severity="error",
-                        source="graph",
-                        node_id=payload.get("node_id"),
-                    )
-                )
-            for warn in graph_result.warnings:
-                payload = warn.to_dict()
-                issues.append(
-                    BatchValidationIssue(
-                        type=str(payload.get("type") or "graph_warning"),
-                        message=str(payload.get("message") or ""),
-                        severity="warning",
-                        source="graph",
-                        node_id=payload.get("node_id"),
-                    )
-                )
+            result = self._graph_validator.validate_graph(nodes, edges)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Validation graphe batch échouée pour %s: %s", doc_id, exc)
-            issues.append(
+            logger.warning("Validation graphe batch échouée pour %s: %s", document_id, exc)
+            return [
                 BatchValidationIssue(
                     type="graph_validation_failed",
                     message=f"Échec validation graphe: {exc}",
                     severity="error",
                     source="graph",
                 )
-            )
+            ]
+        return [
+            _reported(found.to_dict(), severity="error", source="graph", default_type="graph_error")
+            for found in result.errors
+        ] + [
+            _reported(found.to_dict(), severity="warning", source="graph", default_type="graph_warning")
+            for found in result.warnings
+        ]
 
-        # 2) Schéma Unity
+    def _schema_issues(self, document_id: str) -> list[BatchValidationIssue]:
+        """Constats de l'export Unity ; une panne en est un."""
         try:
-            schema_result = render_persisted_export(self._config, doc_id).validation
-            by_severity: dict[Literal["error", "warning"], list[dict[str, Any]]] = {
-                "error": schema_result.errors_structured,
-                "warning": schema_result.warnings,
-            }
-            for severity, found in by_severity.items():
-                issues.extend(
-                    BatchValidationIssue(
-                        type=f"schema_{severity}",
-                        message=issue["message"],
-                        severity=severity,
-                        source="schema",
-                        node_id=issue.get("node_id"),
-                    )
-                    for issue in found
-                )
+            result = render_persisted_export(self._config, document_id).validation
         except FileNotFoundError:
-            issues.append(
+            return [
                 BatchValidationIssue(
                     type="schema_not_found",
                     message="Document absent pour validation schéma",
                     severity="error",
                     source="schema",
                 )
-            )
+            ]
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Validation schéma batch échouée pour %s: %s", doc_id, exc)
-            issues.append(
+            logger.warning("Validation schéma batch échouée pour %s: %s", document_id, exc)
+            return [
                 BatchValidationIssue(
                     type="schema_validation_failed",
                     message=f"Échec validation schéma: {exc}",
                     severity="error",
                     source="schema",
                 )
+            ]
+        by_severity: dict[Literal["error", "warning"], list[dict[str, Any]]] = {
+            "error": result.errors_structured,
+            "warning": result.warnings,
+        }
+        return [
+            BatchValidationIssue(
+                type=f"schema_{severity}",
+                message=issue["message"],
+                severity=severity,
+                source="schema",
+                node_id=issue.get("node_id"),
             )
+            for severity, found in by_severity.items()
+            for issue in found
+        ]
 
-        # 3) Lore (si contexte exploitable)
-        selections, facts, scene = _extract_lore_context(
-            document if isinstance(document, dict) else {}
-        )
-        if selections is None:
-            issues.append(
+    def _lore_issues(
+        self, document_id: str, document: dict[str, Any]
+    ) -> list[BatchValidationIssue]:
+        """Contradictions avec les faits que porte la scène ; une panne n'est qu'un avertissement."""
+        facts = _persisted_lore_facts(document)
+        if facts is None:
+            return [
                 BatchValidationIssue(
                     type="lore_not_applicable",
                     message="lore non applicable",
                     severity="warning",
                     source="lore",
                 )
+            ]
+        try:
+            nodes, edges = GraphConversionService.unity_json_to_graph(
+                json.dumps(document.get("nodes"), ensure_ascii=False)
             )
-        else:
-            try:
-                nodes_list = (
-                    document.get("nodes", [])
-                    if isinstance(document, dict)
-                    else []
+            _valid, errors, warnings, *_rest = validate_explicit_lore_contradictions(
+                nodes, edges, facts
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Validation lore batch échouée pour %s: %s", document_id, exc)
+            return [
+                BatchValidationIssue(
+                    type="lore_validation_failed",
+                    message=f"Échec validation lore: {exc}",
+                    severity="warning",
+                    source="lore",
                 )
-                if not isinstance(nodes_list, list):
-                    nodes_list = []
-                rf_nodes, rf_edges = GraphConversionService.unity_json_to_graph(
-                    json.dumps(nodes_list, ensure_ascii=False)
-                )
-                _valid, lore_errors, lore_warnings, *_rest = (
-                    validate_explicit_lore_contradictions(
-                        rf_nodes,
-                        rf_edges,
-                        facts,
-                    )
-                )
-                for entry in lore_errors:
-                    issues.append(
-                        BatchValidationIssue(
-                            type=str(entry.get("type") or "lore_contradiction_explicit"),
-                            message=str(entry.get("message") or ""),
-                            severity="error",
-                            source="lore",
-                            node_id=entry.get("node_id")
-                            if isinstance(entry.get("node_id"), str)
-                            else None,
-                        )
-                    )
-                for entry in lore_warnings:
-                    issues.append(
-                        BatchValidationIssue(
-                            type=str(entry.get("type") or "lore_warning"),
-                            message=str(entry.get("message") or ""),
-                            severity="warning",
-                            source="lore",
-                            node_id=entry.get("node_id")
-                            if isinstance(entry.get("node_id"), str)
-                            else None,
-                        )
-                    )
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("Validation lore batch échouée pour %s: %s", doc_id, exc)
-                issues.append(
-                    BatchValidationIssue(
-                        type="lore_validation_failed",
-                        message=f"Échec validation lore: {exc}",
-                        severity="warning",
-                        source="lore",
-                    )
-                )
-
-        has_errors = any(issue.severity == "error" for issue in issues)
-        return BatchValidationItem(
-            document_id=doc_id,
-            status="invalid" if has_errors else "valid",
-            issues=issues,
-            validated_at=validated_at,
-        )
+            ]
+        return [
+            _reported(
+                found, severity="error", source="lore", default_type="lore_contradiction_explicit"
+            )
+            for found in errors
+        ] + [
+            _reported(found, severity="warning", source="lore", default_type="lore_warning")
+            for found in warnings
+        ]
 
     def validate_batch(
         self,
