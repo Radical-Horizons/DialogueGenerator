@@ -26,6 +26,8 @@ export const TEXT_CARD_WIDTH = 360
 export const TEXT_CARD_DRAG_HANDLE_CLASS = 'text-card-drag-handle'
 /** Classe du nœud React Flow d'une carte : son anneau de focus et ses touches (story 18.9). */
 export const TEXT_CARD_NODE_CLASS = 'dg-text-card'
+/** Phrase du canvas qui dit les touches d'une carte aux lecteurs d'écran (`aria-describedby`). */
+export const CARD_KEYS_HELP_ID = 'text-card-keys-help'
 export const TEXT_CARD_MAX_LINES = 12
 export const TEXT_CARD_LINE_PX = 22.72
 const HEADER_PX = 31

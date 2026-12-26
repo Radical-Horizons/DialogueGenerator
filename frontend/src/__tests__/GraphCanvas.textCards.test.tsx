@@ -650,6 +650,31 @@ describe('GraphCanvas — cartes de texte de la scène (stories 20.2, 20.7)', ()
       expect(useGraphViewStore.getState().nodeEditRequest).toBeNull()
     })
 
+    it('carte sélectionnée : une flèche déplace la vue, jamais la carte', () => {
+      renderCanvas()
+      act(() => useGraphStore.getState().setSelectedNode('START'))
+      const before = useGraphStore.getState().nodes.map((n) => [n.id, n.position])
+      act(() => wrapper().focus())
+      for (const key of ['ArrowRight', 'ArrowDown']) fireEvent.keyDown(wrapper(), { key })
+      expect(useGraphStore.getState().nodes.map((n) => [n.id, n.position])).toEqual(before)
+    })
+
+    it('la carte et ses liens s’annoncent en français, selon ce que le lecteur peut faire', () => {
+      const { unmount } = renderCanvas()
+      expect(wrapper()).toHaveAccessibleDescription(
+        'ENTRÉE : écrire la réplique. TAB : carte suivante. Flèches : déplacer la vue.'
+      )
+      expect(captured.edges.map((e) => e.ariaLabel)).toEqual(['Lien de START vers node-a'])
+      unmount()
+      useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+      renderCanvas()
+      expect(wrapper()).toHaveAccessibleDescription(
+        'ENTRÉE : sélectionner la carte. TAB : carte suivante. Flèches : déplacer la vue.'
+      )
+      // React Flow garde ses phrases anglaises dans la page : plus rien ne doit y renvoyer.
+      expect(window.document.querySelector('[aria-describedby^="react-flow__"], [id^="react-flow__aria-live"]')).toBeNull()
+    })
+
     it('ENTRÉE à 50 % : vue à 100 % centrée sur la carte, carte seule sélectionnée, réplique ouverte curseur en fin', () => {
       renderCanvas()
       zoomTo(0.5)
