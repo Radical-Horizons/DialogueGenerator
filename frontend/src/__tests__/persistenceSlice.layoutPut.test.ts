@@ -156,6 +156,74 @@ describe('PUT de la disposition', () => {
     expect(documentsAPI.putLayout).toHaveBeenCalledTimes(2)
   })
 
+  it('deux envois croisés, le dernier parti revenu en dernier : le doute reste, la suivante repart', async () => {
+    await open()
+    move(MOVED)
+    const [first, second] = [deferred<{ revision: number }>(), deferred<{ revision: number }>()]
+    vi.mocked(documentsAPI.putLayout).mockReturnValueOnce(first.promise as never)
+    vi.mocked(documentsAPI.putLayoutKeepalive).mockReturnValueOnce(second.promise as never)
+    const saving = state().saveDialogue()
+    await vi.waitFor(() => expect(documentsAPI.putLayout).toHaveBeenCalledTimes(1))
+    move(HOME)
+    const leaving = state().saveDialogue({ keepalive: true })
+    first.resolve({ revision: 2 })
+    second.resolve({ revision: 3 })
+    await Promise.all([saving, leaving])
+
+    type('« Entre donc. »')
+    await state().saveDialogue()
+    expect(sentPositions(documentsAPI.putLayout)).toEqual([MOVED, HOME])
+  })
+
+  it('envoi terminé pendant que la scène se relit : la disposition lue est peut-être celle d’avant, elle repart', async () => {
+    await open()
+    const reading = deferred<{ layout: Record<string, unknown>; revision: number }>()
+    vi.mocked(documentsAPI.getLayout).mockReturnValueOnce(reading.promise as never)
+    const loading = state().loadDialogueByDocumentId(DOC_ID)
+    move(MOVED)
+    await state().saveDialogue({ keepalive: true })
+    expect(sentPositions(documentsAPI.putLayoutKeepalive)).toEqual([MOVED])
+    reading.resolve({ layout: { nodes: {}, nodesLR: { START: { x: 0, y: 0 }, 'node-a': HOME } }, revision: 1 })
+    await loading
+
+    type('« Entre donc. »')
+    await state().saveDialogue()
+    expect(sentPositions(documentsAPI.putLayout)).toEqual([HOME])
+  })
+
+  it('autre scène ouverte pendant l’envoi : sa disposition acquittée reste la sienne', async () => {
+    await open()
+    move(MOVED)
+    const inFlight = deferred<{ revision: number }>()
+    vi.mocked(documentsAPI.putLayout).mockReturnValueOnce(inFlight.promise as never)
+    const saving = state().saveDialogue()
+    await vi.waitFor(() => expect(documentsAPI.putLayout).toHaveBeenCalledTimes(1))
+    state().incrementLoadSeq()
+    await state().loadDialogueByDocumentId('scene-b')
+    const { acknowledgedLayout, acknowledgedScene } = state()
+    inFlight.resolve({ revision: 2 })
+    await saving
+    expect([state().acknowledgedLayout, state().acknowledgedScene]).toEqual([acknowledgedLayout, acknowledgedScene])
+  })
+
+  it('carte enregistrée ici puis déplacée ailleurs : celle d’ailleurs l’emporte', async () => {
+    await open()
+    move(MOVED)
+    await state().saveDialogue()
+    type('« Entre donc. »')
+    vi.mocked(documentsAPI.getLayout).mockResolvedValue({
+      layout: { nodes: {}, nodesLR: { START: { x: 0, y: 0 }, 'node-a': HOME } },
+      revision: 6,
+    })
+    const { document } = await documentsAPI.getDocument(DOC_ID)
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      Object.assign(new Error('Conflit'), { response: { status: 409, data: { revision: 9, document } } }),
+    )
+    await state().saveDialogue()
+    expect(state().nodes[1].position).toEqual(HOME)
+    expect(sentPositions(documentsAPI.putLayout)).toEqual([MOVED])
+  })
+
   it('scène modifiée ailleurs : la carte bougée là-bas y reste, celle bougée ici part', async () => {
     await open()
     move(MOVED)

@@ -1,0 +1,291 @@
+/**
+ * Un enregistrement en vol : ce que la barre d'état en montre, ce que l'auteur écrit pendant ce temps
+ * et les envois encore sans réponse, d'où une fusion sait reconnaître les nôtres.
+ */
+import { IDBFactory } from 'fake-indexeddb'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as documentsAPI from '../api/documents'
+import { useAuthStore } from '../store/authStore'
+import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
+import * as journal from '../utils/graphJournal'
+
+vi.mock('../api/documents', () => ({
+  getDocument: vi.fn(),
+  getLayout: vi.fn(),
+  putDocument: vi.fn(),
+  putLayout: vi.fn(),
+  putDocumentKeepalive: vi.fn(),
+  putLayoutKeepalive: vi.fn(),
+}))
+vi.mock('../api/graph', () => ({ validateGraph: vi.fn().mockResolvedValue({ errors: [], warnings: [] }) }))
+
+const DOC_ID = 'scene-a'
+const HOME = { START: { x: 0, y: 0 }, 'node-a': { x: 520, y: 0 } }
+const documentOf = (line: string) => ({
+  schemaVersion: '1.2.0',
+  title: 'Atelier',
+  nodes: [
+    { id: 'START', speaker: 'Korga', line: 'Entre.', nextNode: 'node-a' },
+    { id: 'node-a', speaker: 'Korga', line },
+  ],
+})
+
+const state = () => useGraphStore.getState()
+const type = (line: string) => state().updateNode('START', { data: { ...state().nodes[0].data, line } })
+const refusal = (status: number, data: Record<string, unknown> = {}) =>
+  Object.assign(new Error('refusé'), { response: { status, data } })
+const puts = () => vi.mocked(documentsAPI.putDocument).mock.calls.map(([, body]) => body)
+const unanswered = () => state().unansweredSaves.map(({ saveId }) => saveId)
+
+/** Le prochain envoi du document attend sa réponse. */
+function holdPut(put: typeof documentsAPI.putDocument | typeof documentsAPI.putDocumentKeepalive) {
+  let answer!: (value: { revision: number }) => void
+  let refuse!: (error: unknown) => void
+  vi.mocked(put).mockReturnValueOnce(new Promise((resolve, reject) => ([answer, refuse] = [resolve, reject])))
+  return { answer, refuse }
+}
+
+beforeEach(async () => {
+  await journal.resetGraphJournalForTests()
+  vi.stubGlobal('indexedDB', new IDBFactory())
+  vi.clearAllMocks()
+  state().resetGraph()
+  useGraphStore.setState({ pendingVersionOrigins: {} })
+  useAuthStore.setState({ user: { id: 'ana', username: 'ana', role: 'writer', is_active: true } })
+  vi.mocked(documentsAPI.getDocument).mockResolvedValue({
+    document: documentOf('Assieds-toi.'),
+    schemaVersion: '1.2.0',
+    revision: 3,
+  })
+  vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: { nodes: {}, nodesLR: HOME }, revision: 1 })
+  vi.mocked(documentsAPI.putDocument).mockReset().mockResolvedValue({ revision: 4 })
+  vi.mocked(documentsAPI.putLayout).mockReset().mockResolvedValue({ revision: 2 })
+  vi.mocked(documentsAPI.putDocumentKeepalive).mockReset().mockResolvedValue(null)
+  vi.mocked(documentsAPI.putLayoutKeepalive).mockReset().mockResolvedValue(null)
+  state().incrementLoadSeq()
+  await state().loadDialogueByDocumentId(DOC_ID)
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('ce que l’écran montre', () => {
+  it('l’erreur et les champs en faute d’avant partent dès l’envoi', async () => {
+    useGraphStore.setState({
+      lastSaveError: 'Panne',
+      documentFieldErrors: [{ nodeId: 'START', field: 'line', message: 'Vide' }],
+    })
+    const { answer } = holdPut(documentsAPI.putDocument)
+    const saved = state().saveDialogue()
+    expect(state()).toMatchObject({ isSaving: true, lastSaveError: null, documentFieldErrors: [] })
+    answer({ revision: 4 })
+    await saved
+  })
+
+  it('champ refusé : la réplique est montrée et le champ marqué, sans message global', async () => {
+    const issue = { message: 'Réplique vide', path: 'nodes.1.line', node_id: 'node-a' }
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      refusal(422, { error: { details: { structured_errors: [issue] } } }),
+    )
+    useGraphViewStore.getState().clearFocus()
+    await expect(state().saveDialogue()).rejects.toThrow()
+    expect(state()).toMatchObject({
+      documentFieldErrors: [{ nodeId: 'node-a', field: 'line', message: 'Réplique vide' }],
+      selectedNodeId: 'node-a',
+      lastSaveError: null,
+      isSaving: false,
+      syncStatus: 'error',
+    })
+    expect(useGraphViewStore.getState().focusQueue).toEqual(['node-a'])
+  })
+
+  it('refus sans champ à montrer : sa raison, pas l’enveloppe', async () => {
+    const error = { message: 'Validation échouée', details: { structured_errors: [{ message: 'Scène trop longue' }] } }
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(refusal(422, { error }))
+    await expect(state().saveDialogue()).rejects.toThrow()
+    expect(state()).toMatchObject({ documentFieldErrors: [], lastSaveError: 'Scène trop longue' })
+  })
+
+  it('sans scène ouverte : refus dit à l’écran, rien n’est envoyé', async () => {
+    state().resetGraph()
+    await expect(state().saveDialogue()).rejects.toThrow('Aucun document canonique chargé')
+    expect(state()).toMatchObject({
+      isSaving: false,
+      lastSaveError: 'Aucun document canonique chargé',
+      syncStatus: 'error',
+    })
+    expect(documentsAPI.putDocument).not.toHaveBeenCalled()
+  })
+})
+
+describe('écrit pendant l’envoi', () => {
+  it('titre effacé : il ne revient pas avec la réponse, et reste à enregistrer', async () => {
+    state().setDocumentTitle('Forge')
+    const { answer } = holdPut(documentsAPI.putDocument)
+    const saved = state().saveDialogue()
+    state().setDocumentTitle(null)
+    answer({ revision: 4 })
+    await saved
+    expect(state().document).not.toHaveProperty('title')
+    expect(state()).toMatchObject({ titleDirty: true, hasUnsavedChanges: true })
+  })
+
+  it('flag changé : il reste à enregistrer, l’envoi en vol portait l’ancien', async () => {
+    const flag = (value: boolean) => [{ flagId: 'porte', flagName: 'porte', value }]
+    state().setDialogueFlagBindings(flag(true) as never)
+    const { answer } = holdPut(documentsAPI.putDocument)
+    const saved = state().saveDialogue()
+    state().setDialogueFlagBindings(flag(false) as never)
+    answer({ revision: 4 })
+    await saved
+    expect(state()).toMatchObject({ flagsDirty: true, hasUnsavedChanges: true })
+    await state().saveDialogue()
+    expect(state()).toMatchObject({ flagsDirty: false, hasUnsavedChanges: false })
+  })
+
+  it('autre état du serveur à garder, demandé pendant l’envoi : sa marque attend le suivant', async () => {
+    useGraphStore.setState({ pendingVersionOrigins: { [DOC_ID]: { origin: 'lot' } } })
+    const { answer } = holdPut(documentsAPI.putDocument)
+    const saved = state().saveDialogue()
+    useGraphStore.setState({ pendingVersionOrigins: { [DOC_ID]: { origin: 'merge' } } })
+    answer({ revision: 4 })
+    await saved
+    expect(state().pendingVersionOrigins).toEqual({ [DOC_ID]: { origin: 'merge' } })
+  })
+
+  it('disposition remplacée pendant l’envoi : celle qui est partie ne la recouvre pas', async () => {
+    const { answer } = holdPut(documentsAPI.putDocument)
+    const saved = state().saveDialogue()
+    const replaced = { nodes: {}, nodesLR: { START: { x: 40, y: 40 }, 'node-a': { x: 600, y: 40 } } }
+    useGraphStore.setState({ layout: replaced })
+    answer({ revision: 4 })
+    await saved
+    expect(state().layout).toBe(replaced)
+  })
+
+  it('après la réponse, le document tenu est celui qui est parti', async () => {
+    type('Entre donc.')
+    await state().saveDialogue()
+    expect(state().document).toEqual(puts()[0].document)
+  })
+})
+
+describe('disposition en échec après l’accord du document', () => {
+  it('le document est acquis : sa copie et sa révision sont tenues, l’enregistrement reste en erreur', async () => {
+    type('Entre donc.')
+    state().updateNodePosition('node-a', { x: 900, y: 80 })
+    vi.mocked(documentsAPI.putLayout).mockRejectedValueOnce(refusal(500))
+    await expect(state().saveDialogue()).rejects.toThrow()
+    expect(state().document).toEqual(puts()[0].document)
+    expect(state()).toMatchObject({ documentRevision: 4, hasUnsavedChanges: true, syncStatus: 'error' })
+  })
+})
+
+describe('scène ouverte depuis son fichier, jamais enregistrée', () => {
+  it('une fois créée au serveur, elle ne se recrée plus : supprimée ailleurs, l’envoi est refusé', async () => {
+    state().incrementLoadSeq()
+    await state().loadDialogueFromRawJson(JSON.stringify(documentOf('Assieds-toi.')), DOC_ID)
+    await state().saveDialogue()
+    await state().saveDialogue()
+    expect(puts().map(({ mustExist }) => mustExist)).toEqual([undefined, true])
+  })
+})
+
+describe('envois sans réponse', () => {
+  it('sans réponse ou en panne, un envoi a pu arriver : il est retenu ; un refus net, non', async () => {
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(new Error('réseau')).mockRejectedValueOnce(refusal(422))
+    await expect(state().saveDialogue()).rejects.toThrow()
+    await expect(state().saveDialogue()).rejects.toThrow()
+    expect(unanswered()).toEqual([puts()[0].saveId])
+  })
+
+  it('une réponse solde les envois d’avant, pas celui parti depuis', async () => {
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(new Error('réseau'))
+    await expect(state().saveDialogue()).rejects.toThrow()
+    const first = holdPut(documentsAPI.putDocument)
+    const last = holdPut(documentsAPI.putDocumentKeepalive)
+    const saved = state().saveDialogue()
+    const left = state().saveDialogue({ keepalive: true })
+    const leaving = vi.mocked(documentsAPI.putDocumentKeepalive).mock.calls[0][1].saveId
+    first.answer({ revision: 4 })
+    await saved
+    expect(unanswered()).toEqual([leaving])
+    last.answer({ revision: 5 })
+    await left
+    expect(unanswered()).toEqual([])
+  })
+
+  it('une longue panne n’en garde que les cinquante derniers', async () => {
+    vi.mocked(documentsAPI.putDocument).mockRejectedValue(new Error('réseau'))
+    for (let sent = 0; sent < 52; sent += 1) await expect(state().saveDialogue()).rejects.toThrow()
+    expect(unanswered()).toEqual(puts().slice(2).map(({ saveId }) => saveId))
+  })
+})
+
+describe('conflits', () => {
+  it('disposition réécrite sans fin ailleurs : l’envoi renonce au lieu de tourner', async () => {
+    state().updateNodePosition('node-a', { x: 900, y: 80 })
+    vi.mocked(documentsAPI.putLayout).mockImplementation(async (_id, { revision }) => {
+      throw refusal(409, { layout: { nodes: {}, nodesLR: HOME }, revision: revision + 1 })
+    })
+    await expect(state().saveDialogue()).rejects.toThrow()
+    expect(documentsAPI.putLayout).toHaveBeenCalledTimes(6)
+    expect(state().syncStatus).toBe('error')
+  })
+
+  it('la fusion est recopiée au journal local avant de repartir', async () => {
+    type('Entre donc.')
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      refusal(409, { document: documentOf('Reste debout.'), revision: 9 }),
+    )
+    const { answer } = holdPut(documentsAPI.putDocument)
+    const saved = state().saveDialogue()
+    await vi.waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalledTimes(2))
+    const entry = await journal.readJournalEntry({ userId: 'ana', documentId: DOC_ID })
+    expect(entry).toMatchObject({
+      baseRevision: 9,
+      document: { nodes: [{ line: 'Entre donc.' }, { line: 'Reste debout.' }] },
+    })
+    answer({ revision: 10 })
+    await saved
+  })
+
+  it('page quittée, document et disposition partis ensemble : la fusion attend l’issue de la seconde, perdue, puis la renvoie', async () => {
+    state().updateNodePosition('node-a', { x: 900, y: 80 })
+    vi.mocked(documentsAPI.putDocumentKeepalive).mockRejectedValueOnce(
+      refusal(409, { document: documentOf('Reste debout.'), revision: 9 }),
+    )
+    let loseLayout!: (error: unknown) => void
+    vi.mocked(documentsAPI.putLayoutKeepalive).mockReturnValueOnce(new Promise((_, reject) => (loseLayout = reject)))
+    vi.mocked(documentsAPI.getLayout).mockClear()
+    vi.mocked(documentsAPI.getLayout).mockResolvedValue({
+      layout: { nodes: {}, nodesLR: { ...HOME, START: { x: 0, y: 300 } } },
+      revision: 6,
+    })
+    const saved = state().saveDialogue({ keepalive: true })
+    await new Promise((done) => setTimeout(done, 20))
+    expect(documentsAPI.getLayout).not.toHaveBeenCalled()
+
+    loseLayout(new Error('réseau'))
+    await saved
+    expect(vi.mocked(documentsAPI.putLayoutKeepalive).mock.calls[1][1]).toMatchObject({
+      revision: 6,
+      layout: { nodesLR: { START: { x: 0, y: 300 }, 'node-a': { x: 900, y: 80 } } },
+    })
+  })
+
+  it('disposition d’ouverture encore en vol pendant la relecture : on ne sait plus ce que le serveur tient, elle repart', async () => {
+    vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: {}, revision: 1 })
+    vi.mocked(documentsAPI.putLayout).mockReturnValueOnce(new Promise(() => {}))
+    state().incrementLoadSeq()
+    await state().loadDialogueByDocumentId(DOC_ID)
+    const opening = vi.mocked(documentsAPI.putLayout).mock.calls[0][1].layout
+    vi.mocked(documentsAPI.getLayout).mockResolvedValue({ layout: opening, revision: 1 })
+    type('Entre donc.')
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
+      refusal(409, { document: documentOf('Reste debout.'), revision: 9 }),
+    )
+    await state().saveDialogue()
+    expect(vi.mocked(documentsAPI.putLayout).mock.calls.map(([, { layout }]) => layout)).toEqual([opening, opening])
+  })
+})
