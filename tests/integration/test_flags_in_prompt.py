@@ -24,7 +24,7 @@ def mock_services():
     mock_dialogue_service.context_builder.build_context_json = MagicMock(return_value={})
     mock_dialogue_service.context_builder.serialize_context_to_text = MagicMock(return_value="Test context")
     mock_dialogue_service.context_builder._context_serializer.serialize_to_xml = MagicMock(return_value=ET.Element("context"))
-    mock_dialogue_service.context_builder._count_tokens = MagicMock(return_value=100)
+    mock_dialogue_service.context_builder.count_tokens = MagicMock(return_value=100)
     
     # Mock PromptEngine
     mock_prompt_engine = MagicMock()

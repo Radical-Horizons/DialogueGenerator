@@ -42,7 +42,7 @@ _SUMMARY_MARKS = ("resume", "re_sume", "summary")
 
 def index_gdd(context_builder: ContextBuilder, system_pages: GddSystemPagesReader) -> None:
     """Indexe le GDD s'il ne l'est pas encore (2 s environ, bloquant) ; sans effet si aucun GDD n'est chargé."""
-    if context_builder._element_repository is not None:
+    if context_builder.is_loaded:
         _gdd_catalog(context_builder, system_pages)
 
 
@@ -226,16 +226,15 @@ def usual_excerpt_fields(
     """
     if entry_type in SYSTEM_TYPES:
         return _usual_page_fields(_gdd_catalog(context_builder, system_pages).resolve(element.id))
-    resolver = context_builder._element_resolver
-    fields = context_builder._context_field_manager
-    construction = context_builder._context_construction_service
-    if resolver is None or fields is None or construction is None:
-        raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
+    resolver = context_builder.element_resolver
     record = resolver.resolve_element_data(entry_type, element.id) or resolver.resolve_element_data(entry_type, key)
     if record is None:
         return []
-    return fields.resolve_fields_for_element(
-        resolver.get_element_type(entry_type), record, "excerpt", relation_index=construction._relation_index
+    return context_builder.field_manager.resolve_fields_for_element(
+        resolver.get_element_type(entry_type),
+        record,
+        "excerpt",
+        relation_index=context_builder.construction_service.relation_index,
     )
 
 
@@ -259,25 +258,21 @@ def has_lost_sections(
     if filters is None or entry_type == FLAGS:
         # Un flag part toujours entier.
         return False
-    fields = context_builder._context_field_manager
-    construction = context_builder._context_construction_service
-    if fields is None or construction is None:
-        raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
+    relation_index = context_builder.construction_service.relation_index
     if entry_type not in SYSTEM_TYPES:
         record = context_builder.element_resolver.resolve_element_data(entry_type, element.id)
         record = record or context_builder.element_resolver.resolve_element_data(entry_type, key)
-        return record is not None and fields.has_lost_sections(record, filters, construction._relation_index)
+        return record is not None and context_builder.field_manager.has_lost_sections(record, filters, relation_index)
     catalog = _gdd_catalog(context_builder, system_pages)
     try:
         entry = catalog.resolve(element.id)
     except UnknownFicheError:
         return False
     asked = [path for path in filters.include if path != "Nom"]
-    relation_index = construction._relation_index or {}
     return bool(asked) and not any(
         path in entry.fields
         and not _is_admin_value_path(path)
-        and _chosen_text(catalog, entry, path, relation_index, filters)
+        and _chosen_text(catalog, entry, path, relation_index or {}, filters)
         for path in asked
     )
 
@@ -287,9 +282,7 @@ def has_lost_sections(
 
 def _gdd_catalog(context_builder: ContextBuilder, system_pages: GddSystemPagesReader) -> GddCatalog:
     """Accès aux fiches par le corpus déjà indexé pour la sélection."""
-    if context_builder._element_repository is None:
-        raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
-    return GddCatalog(context_builder._element_repository, system_pages)
+    return GddCatalog(context_builder.element_repository, system_pages)
 
 
 def selected_page_name(
@@ -310,8 +303,7 @@ def system_categories(
     if not chosen:
         return []
     catalog = _gdd_catalog(context_builder, system_pages)
-    construction = context_builder._context_construction_service
-    relation_index = (construction._relation_index if construction else None) or {}
+    relation_index = context_builder.construction_service.relation_index or {}
     categories: List[ContextCategory] = []
     for entry_type, group in chosen:
         items: List[ContextItem] = []

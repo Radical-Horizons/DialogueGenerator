@@ -589,11 +589,8 @@ class ServiceContainer:
 
     def _inject_relation_index_into_context_builder(self) -> None:
         """Injecte l'index relation dans le ContextConstructionService du ContextBuilder."""
-        if self._context_builder is None:
-            return
-        ccs = getattr(self._context_builder, "_context_construction_service", None)
-        if ccs is not None:
-            ccs._relation_index = self.get_global_relation_index()
+        if self._context_builder is not None and self._context_builder.is_loaded:
+            self._context_builder.construction_service.relation_index = self.get_global_relation_index()
 
     @_created_once
     def get_gdd_system_pages(self) -> GddSystemPagesReader:

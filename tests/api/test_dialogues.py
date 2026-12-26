@@ -54,7 +54,7 @@ def mock_dialogue_service():
     mock_service.context_builder.serialize_context_to_text = MagicMock(
         return_value="context text"
     )
-    mock_service.context_builder._count_tokens = MagicMock(return_value=100)
+    mock_service.context_builder.count_tokens = MagicMock(return_value=100)
     mock_service.prompt_engine = MagicMock()
     mock_built = BuiltPrompt(
         raw_prompt="prompt",

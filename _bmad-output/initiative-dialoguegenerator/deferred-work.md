@@ -62,9 +62,3 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-ambiance-teinte-de-lieu-portraits-couvertures-3-sessions-plan.md`
   summary: "(préexistant) Aucun champ de la fiche de scène (lieu, teinte, brief, tons, distribution) n'est une étape d'undo : CTRL+Z ne défait pas un changement de fiche."
   evidence: "`store/slices/sceneSlice.ts` `updateScene` ne fait que `set` + `markDirty`, sans `runGraphTransaction` ; `GraphSnapshot` (`store/types/graphState.ts`) n'a pas de `scene`. Relevé à la revue du lot A de 20.20."
-- source_spec: `dette 2026-12-26, lot complexité (suite)`
-  summary: "La validation d'un lot de dialogues annonce un contrôle du lore qui ne trouve jamais rien : aucune écriture ne pose `gdd_lore_facts`, `context_selections` ni `generation_context` dans une scène. Chaque dialogue du rapport porte donc l'avertissement « lore non applicable »."
-  evidence: "`_persisted_lore_facts` et `_lore_issues` (`services/batch_validation_service.py`) sont les seuls lecteurs ; `git grep` ne montre aucun écrivain, et aucune scène de `Assets/` ne porte ces clés. À trancher : lire la vitalité dans le GDD, comme la validation du graphe, ou retirer le contrôle avec la source `lore` du contrat et du rapport (`BatchValidationModal.tsx`)."
-- source_spec: `dette 2026-12-26, lot complexité (suite)`
-  summary: "(cas limite) Synchroniser une seule fiche d'une base tenue en un seul fichier JSON illisible (marques de conflit git) réécrit ce fichier avec cette seule fiche. La synchronisation complète suivante relit toute la base et la remet."
-  evidence: "`read_json_file` rend sa valeur par défaut sur un fichier illisible, et `write_category_records` (`services/gdd_notion_sync_workspace.py`) fusionne avec ce vide (reproduit sur un `Flags.json` factice). Les bases découpées en dossier de fiches ne sont pas concernées."

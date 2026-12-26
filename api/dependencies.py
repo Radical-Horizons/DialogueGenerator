@@ -403,9 +403,7 @@ async def get_gdd_passage_selector(
     Le dépôt de fiches est lu à chaque requête : le ``ContextBuilder`` le remplace quand le GDD est
     rechargé.
     """
-    repository = context_builder._element_repository
-    if repository is None:
-        raise RuntimeError("GDD non chargé : appelez load_gdd_files() d'abord.")
+    repository = context_builder.element_repository
     client = await asyncio.to_thread(
         create_selection_client, config_service, usage_service, getattr(request.state, "request_id", None)
     )

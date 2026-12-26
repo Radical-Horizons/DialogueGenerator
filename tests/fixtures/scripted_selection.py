@@ -104,9 +104,8 @@ def build_selection_gdd(
     config.write_text(json.dumps(_RULES, ensure_ascii=False), encoding="utf-8")
     builder = ContextBuilder(config_file_path=config, gdd_categories_path=categories, gdd_import_path=root)
     builder.load_gdd_files()
-    construction = builder._context_construction_service
-    assert construction is not None
+    construction = builder.construction_service
     records = [json.loads(path.read_text(encoding="utf-8")) for path in categories.glob("*/*.json")]
-    construction._relation_index = build_notion_page_id_index(records)
+    construction.relation_index = build_notion_page_id_index(records)
     _ORGANIZE_JSON_CACHE.clear()
     return builder, GddSystemPagesReader(categories)

@@ -328,7 +328,7 @@ def _compile_single_variant(
 
     from services.context_organizer import ContextOrganizer
 
-    organizer = ContextOrganizer(relation_index=construction._relation_index)
+    organizer = ContextOrganizer(relation_index=construction.relation_index)
     context_item = construction._build_context_item(
         element_data=element_data,
         element_type=element_type,
@@ -403,9 +403,7 @@ def compile_and_save_variant(
             f"(catégories supportées : {sorted(STEM_TO_CATEGORY_KEY)})"
         )
     nom = str(record.get("Nom") or "").strip() or "unknown"
-    construction = context_builder._context_construction_service
-    if construction is None:
-        raise RuntimeError("ContextConstructionService non initialisé")
+    construction = context_builder.construction_service
     effective_field_configs = None if fields_profile_id == _STANDARD_FIELDS_PROFILE else field_configs
     variant = _compile_single_variant(
         construction,

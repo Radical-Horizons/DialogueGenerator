@@ -72,7 +72,7 @@ def _make_blocking_context_builder(started_event: threading.Event) -> MagicMock:
 
     builder.build_context_json = MagicMock(side_effect=_blocking_build_context_json)
     builder.serialize_context_to_text = MagicMock(return_value="fake context text")
-    builder._count_tokens = MagicMock(return_value=42)
+    builder.count_tokens = MagicMock(return_value=42)
     builder.count_tokens = MagicMock(return_value=42)
     return builder
 

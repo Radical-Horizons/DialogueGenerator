@@ -11,10 +11,6 @@ from typing import Any, Callable, Literal, Optional
 from services.configuration_service import ConfigurationService
 from services.graph_conversion_service import GraphConversionService
 from services.graph_validation_service import GraphValidationService
-from services.lore_contradiction_validator import (
-    LoreGddFact,
-    validate_explicit_lore_contradictions,
-)
 from services.unity_export_rendering import render_persisted_export
 from services.unity_persisted_document_io import (
     read_document_blob,
@@ -25,7 +21,7 @@ from services.unity_persisted_document_io import (
 logger = logging.getLogger(__name__)
 
 BatchItemStatus = Literal["valid", "invalid", "skipped", "cancelled", "denied"]
-IssueSource = Literal["graph", "schema", "lore"]
+IssueSource = Literal["graph", "schema"]
 
 BATCH_VALIDATE_JOB_MIN = 20
 
@@ -79,33 +75,8 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _persisted_lore_facts(document: dict[str, Any]) -> Optional[list[LoreGddFact]]:
-    """Faits du GDD gardés avec la scène, ou ``None`` si elle ne porte aucun contexte."""
-    nested = document.get("generation_context")
-    holders = [document, nested] if isinstance(nested, dict) else [document]
-    selections: dict[str, Any] = next(
-        (h["context_selections"] for h in holders if isinstance(h.get("context_selections"), dict)), {}
-    )
-    raw_facts: list[Any] = next(
-        (h["gdd_lore_facts"] for h in holders if isinstance(h.get("gdd_lore_facts"), list)), []
-    )
-    facts = [
-        LoreGddFact(
-            entity_name=str(entry.get("entity_name") or entry.get("entity")),
-            category=str(entry.get("category") or "Personnages"),
-            gdd_path=str(entry.get("gdd_path") or entry.get("path") or ""),
-            vitality=entry["vitality"],
-        )
-        for entry in raw_facts
-        if isinstance(entry, dict)
-        and (entry.get("entity_name") or entry.get("entity"))
-        and entry.get("vitality") in ("alive", "dead")
-    ]
-    return facts if facts or any(selections.values()) else None
-
-
 class BatchValidationService:
-    """Orchestre graphe + schéma Unity + lore pour un ou plusieurs dialogues."""
+    """Orchestre graphe + schéma Unity pour un ou plusieurs dialogues."""
 
     def __init__(
         self,
@@ -153,7 +124,6 @@ class BatchValidationService:
         issues = [
             *self._graph_issues(document_id, document),
             *self._schema_issues(document_id),
-            *self._lore_issues(document_id, document),
         ]
         has_errors = any(issue.severity == "error" for issue in issues)
         return BatchValidationItem(
@@ -227,47 +197,6 @@ class BatchValidationService:
             )
             for severity, found in by_severity.items()
             for issue in found
-        ]
-
-    def _lore_issues(
-        self, document_id: str, document: dict[str, Any]
-    ) -> list[BatchValidationIssue]:
-        """Contradictions avec les faits que porte la scène ; une panne n'est qu'un avertissement."""
-        facts = _persisted_lore_facts(document)
-        if facts is None:
-            return [
-                BatchValidationIssue(
-                    type="lore_not_applicable",
-                    message="lore non applicable",
-                    severity="warning",
-                    source="lore",
-                )
-            ]
-        try:
-            nodes, edges = GraphConversionService.unity_json_to_graph(
-                json.dumps(document.get("nodes"), ensure_ascii=False)
-            )
-            _valid, errors, warnings, *_rest = validate_explicit_lore_contradictions(
-                nodes, edges, facts
-            )
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Validation lore batch échouée pour %s: %s", document_id, exc)
-            return [
-                BatchValidationIssue(
-                    type="lore_validation_failed",
-                    message=f"Échec validation lore: {exc}",
-                    severity="warning",
-                    source="lore",
-                )
-            ]
-        return [
-            _reported(
-                found, severity="error", source="lore", default_type="lore_contradiction_explicit"
-            )
-            for found in errors
-        ] + [
-            _reported(found, severity="warning", source="lore", default_type="lore_warning")
-            for found in warnings
         ]
 
     def validate_batch(

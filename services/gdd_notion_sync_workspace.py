@@ -1,6 +1,7 @@
 """Disque local de la synchro GDD Notion : dossiers, empreintes, suites d'une écriture."""
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +13,7 @@ from services.gdd_image_service import (
     GddImageService,
     default_gdd_images_root,
 )
-from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
+from services.gdd_notion_atomic_io import write_json_atomic
 from services.gdd_notion_manifest import GddNotionManifest, content_digest
 from services.gdd_notion_sync_mapper import merge_records_by_nom
 from services.gdd_notion_sync_mirror import resolve_gdd_live_path_for_category_file
@@ -128,6 +129,24 @@ class GddSyncWorkspace:
         return []
 
 
+def _records_on_disk(path: Path) -> List[Dict[str, Any]]:
+    """Fiches d'une base tenue en un seul fichier ; aucune si elle n'a jamais été écrite.
+
+    Raises:
+        ValueError: Fichier illisible : y fusionner une fiche effacerait toutes les autres.
+    """
+    if not path.exists():
+        return []
+    try:
+        records = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"{path.name} est illisible (marques de conflit git ?). "
+            "Lancez une synchronisation complète : elle relit toute la base."
+        ) from exc
+    return records if isinstance(records, list) else []
+
+
 def write_category_records(
     root: Path,
     cat_file: str,
@@ -146,6 +165,9 @@ def write_category_records(
 
     Returns:
         Chemin de chaque fiche écrite, relatif à ``root``.
+
+    Raises:
+        ValueError: Sans ``replace``, base en un seul fichier illisible ; rien n'est écrit.
     """
     list_key = category_stem_to_list_category_key(Path(cat_file).stem)
     if list_key is not None:
@@ -156,8 +178,7 @@ def write_category_records(
     path = root / cat_file
     written = [record for _page_id, record in records]
     if not replace:
-        existing = read_json_file(path, default=[])
-        written = merge_records_by_nom(existing if isinstance(existing, list) else [], written)
+        written = merge_records_by_nom(_records_on_disk(path), written)
     write_json_atomic(path, written)
     return [cat_file] * len(records)
 

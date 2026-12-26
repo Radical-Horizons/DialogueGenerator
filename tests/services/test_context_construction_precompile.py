@@ -44,7 +44,7 @@ def test_build_context_json_reads_disk_precompile_cache(
     if variant is None:
         pytest.skip(f"Pas de variante précompilée pour {name}")
 
-    service = context_builder._context_construction_service
+    service = context_builder.construction_service
     assert service is not None
     with patch.object(service, "_build_context_item") as mock_build:
         result = context_builder.build_context_json(

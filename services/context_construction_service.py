@@ -80,7 +80,7 @@ class ContextConstructionService:
         self._element_resolver = element_resolver
         self._context_field_manager = context_field_manager
         self._context_builder: Optional[Any] = None
-        self._relation_index: Optional[Dict[str, str]] = relation_index
+        self.relation_index: Optional[Dict[str, str]] = relation_index
     
     def _get_field_manager(self) -> 'ContextFieldManager':
         """Retourne le ContextFieldManager, en levant une erreur si non initialisé.
@@ -280,7 +280,7 @@ class ContextConstructionService:
         element_label = resolver.get_element_label(category_key)
         element_mode = _setting_for_element(settings.element_modes, category_key, name, canonical_name) or "full"
         filters = _setting_for_element(settings.section_filters, category_key, name, canonical_name)
-        record = self._get_field_manager().chosen_record(record, filters, self._relation_index)
+        record = self._get_field_manager().chosen_record(record, filters, self.relation_index)
         fields, field_labels_map = self.resolve_render_fields(
             element_type,
             record,
@@ -390,7 +390,7 @@ class ContextConstructionService:
                 fields_to_include,
                 include_dialogue_type=include_dialogue_type,
                 section_filters=section_filters,
-                relation_index=self._relation_index,
+                relation_index=self.relation_index,
             )
         else:
             configured = field_manager.get_field_config_for_mode(element_type, element_mode, fields_to_include)
@@ -446,7 +446,7 @@ class ContextConstructionService:
                 include_dialogue_type=include_dialogue_type,
                 element_modes=element_modes,
                 section_filters=section_filters,
-                organizer=ContextOrganizer(relation_index=self._relation_index),
+                organizer=ContextOrganizer(relation_index=self.relation_index),
             ),
         )
 
