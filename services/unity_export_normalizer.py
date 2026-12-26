@@ -1,13 +1,13 @@
 """Normalisation des documents Unity avant validation/export (Epic 5 retro T1).
 
 Retire les emplacements de choix vides (``__idx_N``), les champs ``null`` rejetés
-par le schéma JSON et les chaînes legacy vides (``condition``, ``test``), ainsi que
-la fiche de scène (``scene``) et la fin voulue d'une réponse (``intendedEnd``), métadonnées
-d'auteur qui ne partent pas dans le jeu.
-Ajoute ``choiceId`` manquants et ``targetNode`` par défaut (``END``) pour l'export graphe.
+par le schéma JSON et les chaînes legacy vides (``condition``, ``test``), ainsi que les
+champs d'éditeur (``EDITOR_ONLY_*_FIELDS``), qui ne partent pas dans le jeu.
+Ajoute ``choiceId`` manquants et ``targetNode`` par défaut (``END``).
 
-Les retraits de choix et la mise au format des conditions valent pour la copie qui part
-dans le jeu : à l'enregistrement, ``keep_author_input`` garde ce que l'auteur a créé.
+Les retraits de choix et de champs d'éditeur, et la mise au format des conditions, valent
+pour la copie qui part dans le jeu : à l'enregistrement, ``keep_author_input`` garde ce que
+l'auteur a créé.
 """
 from __future__ import annotations
 
@@ -17,8 +17,24 @@ import unicodedata
 from typing import Any, Dict, List, Union
 
 from services.document_choice_id_service import ensure_document_choice_ids
-from services.graph_choice_slots import INTENDED_END_FIELD
+from services.graph_choice_slots import INTENDED_END_FIELD, choice_has_test
 from services.unity_document_format import to_canonical_document
+
+# Ce que l'éditeur écrit pour lui-même dans le dialogue enregistré : la seule liste des champs
+# qui ne partent pas dans le jeu. Un champ d'éditeur nouveau s'ajoute ici, et nulle part ailleurs.
+EDITOR_ONLY_DOCUMENT_FIELDS = frozenset({"scene"})
+EDITOR_ONLY_NODE_FIELDS = frozenset(
+    {
+        "contextGddContentFingerprint",
+        "contextGddHash",
+        "gddContextSelectionsSnapshot",
+        "lastGenerationInstructions",
+        "regenerationHistory",
+        "status",
+        "tag",
+    }
+)
+EDITOR_ONLY_CHOICE_FIELDS = frozenset({INTENDED_END_FIELD})
 
 _PLACEHOLDER_CHOICE_ID = re.compile(r"^__idx_\d+$")
 _NULLABLE_INT_FIELDS = ("influenceDelta", "respectDelta")
@@ -118,9 +134,18 @@ def _remove_empty_visibility_conditions(payload: Dict[str, Any]) -> None:
         payload.pop("visibilityConditions", None)
 
 
+def _without_editor_fields(payload: Dict[str, Any], fields: frozenset[str]) -> Dict[str, Any]:
+    """Copie sans les champs d'éditeur, ordre des clés gardé."""
+    return {key: value for key, value in payload.items() if key not in fields}
+
+
 def _clean_choice(choice: Dict[str, Any], *, keep_author_input: bool) -> Dict[str, Any]:
     """Nettoie un choix pour conformité schéma Unity."""
-    cleaned = dict(choice)
+    cleaned = (
+        dict(choice)
+        if keep_author_input
+        else _without_editor_fields(choice, EDITOR_ONLY_CHOICE_FIELDS)
+    )
     _remove_empty_visibility_conditions(cleaned)
     for key in _NULLABLE_INT_FIELDS:
         if cleaned.get(key) is None:
@@ -134,18 +159,21 @@ def _clean_choice(choice: Dict[str, Any], *, keep_author_input: bool) -> Dict[st
     test_value = cleaned.get("test")
     if test_value is None or (isinstance(test_value, str) and not test_value.strip()):
         cleaned.pop("test", None)
-    if not keep_author_input:
-        # Fin voulue : métadonnée d'éditeur, le jeu lit ``END``.
-        cleaned.pop(INTENDED_END_FIELD, None)
     target = cleaned.get("targetNode")
     if not isinstance(target, str) or not target.strip():
-        cleaned["targetNode"] = "END"
+        if keep_author_input and choice_has_test(cleaned):
+            # Ses quatre issues la mènent : ``END`` n'est que le champ requis par le jeu.
+            cleaned.pop("targetNode", None)
+        else:
+            cleaned["targetNode"] = "END"
     return cleaned
 
 
 def _clean_node(node: Dict[str, Any], *, keep_author_input: bool) -> Dict[str, Any]:
-    """Nettoie un nœud Unity (choix, métadonnées vides)."""
-    cleaned = dict(node)
+    """Nettoie un nœud Unity (choix, champs d'éditeur, titre vide)."""
+    cleaned = (
+        dict(node) if keep_author_input else _without_editor_fields(node, EDITOR_ONLY_NODE_FIELDS)
+    )
     _remove_empty_visibility_conditions(cleaned)
     if cleaned.get("title") == "":
         cleaned.pop("title", None)
@@ -181,14 +209,16 @@ def normalize_unity_export_document(
         document: Document ``{ schemaVersion, nodes, … }``.
         in_place: Si True, modifie ``document`` directement.
         keep_author_input: Si True (enregistrement), garde les choix encore sans
-            texte ni cible, même à test, que l'export retire, et les conditions
-            telles que saisies.
+            texte ni cible, même à test, que l'export retire, les champs d'éditeur, les
+            conditions telles que saisies, et n'écrit pas ``END`` sur une réponse testée.
 
     Returns:
         Document normalisé (copie profonde par défaut).
     """
     doc = document if in_place else copy.deepcopy(document)
-    doc.pop("scene", None)
+    if not keep_author_input:
+        for field in EDITOR_ONLY_DOCUMENT_FIELDS:
+            doc.pop(field, None)
     ensure_document_choice_ids(doc, in_place=True)
     nodes = doc.get("nodes")
     if isinstance(nodes, list):

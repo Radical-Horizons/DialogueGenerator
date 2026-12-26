@@ -10,6 +10,9 @@ import pytest
 from api.utils.unity_schema_validator import validate_unity_json_structured
 from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_export_normalizer import (
+    EDITOR_ONLY_CHOICE_FIELDS,
+    EDITOR_ONLY_DOCUMENT_FIELDS,
+    EDITOR_ONLY_NODE_FIELDS,
     normalize_unity_export_document,
     prepare_unity_export_document,
 )
@@ -271,35 +274,99 @@ class TestUnityExportNormalizer:
         assert "choice_START_0" not in errors[0]["message"]
 
 
-def _document_with_intended_end() -> dict:
-    """Document dont une réponse porte une fin voulue (story 20.8 lot B)."""
+def _document_with_editor_fields() -> dict:
+    """Dialogue enregistré portant chaque champ d'éditeur, à son étage."""
     return {
-        "schemaVersion": "1.1.0",
+        "schemaVersion": UNITY_SCHEMA_VERSION,
+        **{field: {"note": field} for field in EDITOR_ONLY_DOCUMENT_FIELDS},
         "nodes": [
             {
                 "id": "START",
                 "speaker": "PNJ",
+                "displayName": "Adieux",
                 "line": "Adieu.",
+                **{field: f"note {field}" for field in EDITOR_ONLY_NODE_FIELDS},
                 "choices": [
-                    {"choiceId": "c1", "text": "Je m'en vais", "targetNode": "END", "intendedEnd": True},
+                    {
+                        "choiceId": "c1",
+                        "text": "Je m'en vais",
+                        "targetNode": "END",
+                        **{field: True for field in EDITOR_ONLY_CHOICE_FIELDS},
+                    },
                 ],
             }
         ],
     }
 
 
-def test_intended_end_removed_from_export_copy() -> None:
-    """La fin voulue ne part pas dans le jeu : retirée, ``END`` gardé, schéma valide."""
-    exported = normalize_unity_export_document(_document_with_intended_end())
+def test_editor_fields_do_not_leave_in_the_export_copy() -> None:
+    """Rien de ce que l'éditeur écrit pour lui-même ne part dans le jeu, le reste oui."""
+    exported = normalize_unity_export_document(_document_with_editor_fields())
 
-    choice = exported["nodes"][0]["choices"][0]
-    assert "intendedEnd" not in choice
-    assert choice["targetNode"] == "END"
-    assert validate_unity_export_document(_document_with_intended_end()).is_valid
+    assert exported == {
+        "schemaVersion": UNITY_SCHEMA_VERSION,
+        "nodes": [
+            {
+                "id": "START",
+                "speaker": "PNJ",
+                "displayName": "Adieux",
+                "line": "Adieu.",
+                "choices": [{"choiceId": "c1", "text": "Je m'en vais", "targetNode": "END"}],
+            }
+        ],
+    }
+    assert validate_unity_export_document(_document_with_editor_fields()).is_valid
 
 
-def test_intended_end_kept_on_author_save() -> None:
-    """À l'enregistrement, la marque de l'auteur reste dans le fichier."""
-    saved = normalize_unity_export_document(_document_with_intended_end(), keep_author_input=True)
+def test_editor_fields_stay_in_the_saved_document() -> None:
+    """À l'enregistrement, l'éditeur retrouve tous ses champs."""
+    saved = normalize_unity_export_document(
+        _document_with_editor_fields(), keep_author_input=True
+    )
 
-    assert saved["nodes"][0]["choices"][0]["intendedEnd"] is True
+    assert saved == _document_with_editor_fields()
+
+
+def test_unity_schema_ignores_every_editor_field() -> None:
+    """Le schéma partagé avec Unity ne déclare, donc n'exige, aucun champ d'éditeur."""
+    schema = json.loads(
+        (Path(__file__).resolve().parents[2] / "docs/resources/dialogue-format.schema.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    node = schema["properties"]["nodes"]["items"]
+    choice = node["properties"]["choices"]["items"]
+
+    for level, fields in (
+        (schema, EDITOR_ONLY_DOCUMENT_FIELDS),
+        (node, EDITOR_ONLY_NODE_FIELDS),
+        (choice, EDITOR_ONLY_CHOICE_FIELDS),
+    ):
+        assert not fields & set(level["properties"])
+        assert not fields & set(level["required"])
+
+
+def _tested_choice(**fields: object) -> dict:
+    return {
+        "schemaVersion": UNITY_SCHEMA_VERSION,
+        "nodes": [
+            {
+                "id": "START",
+                "line": "Bonjour",
+                "choices": [
+                    {"choiceId": "c1", "text": "Convaincre", "test": "Raison+Rhétorique:8", **fields}
+                ],
+            }
+        ],
+    }
+
+
+@pytest.mark.parametrize("target", [{}, {"targetNode": ""}, {"targetNode": None}])
+def test_saving_does_not_add_end_to_a_tested_choice(target: dict) -> None:
+    """Ses quatre issues mènent une réponse testée : l'enregistrement n'invente pas de cible."""
+    saved = normalize_unity_export_document(_tested_choice(**target), keep_author_input=True)
+    exported = normalize_unity_export_document(_tested_choice(**target))
+
+    assert "targetNode" not in saved["nodes"][0]["choices"][0]
+    # Le champ reste requis par le schéma Unity : la copie du jeu le porte.
+    assert exported["nodes"][0]["choices"][0]["targetNode"] == "END"

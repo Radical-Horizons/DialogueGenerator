@@ -93,29 +93,6 @@
           "targetNode": "END"
         }
       ],
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "319559136",
-      "contextGddContentFingerprint": "d24aad11879a4684442f1eadfcf209fc6406885e816c5ee0c50aaa3d240eee51",
-      "gddContextSelectionsSnapshot": {
-        "characters_full": [
-          "Grish T’vok",
-          "Uresaïr"
-        ],
-        "characters_excerpt": [],
-        "locations_full": [],
-        "locations_excerpt": [],
-        "items_full": [],
-        "items_excerpt": [],
-        "species_full": [],
-        "species_excerpt": [],
-        "communities_full": [],
-        "communities_excerpt": [],
-        "dialogues_examples": [],
-        "narrative_structures": [],
-        "chapters": [],
-        "scenes": []
-      },
       "displayName": "*Grish referme brusquement les doigts sur la bourse ; au-dehors, un cri métallique résonne contre les volets.* « La route n’est pas dangereuse : elle est surveillée. Les Marais se souviennent de ceux qui les traversent, et cette nuit, quelqu’un s’attend à nous voir arriver. Je peux te donner un guide et une carte, mais la caisse devra repartir avec moi — ou tu peux prendre la bourse et accepter que je fasse disparaître ton nom avant l’aube. »"
     }
   ]

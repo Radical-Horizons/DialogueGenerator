@@ -105,9 +105,9 @@ d'un dialogue sans `documentId` y garde l'issue à `END` (`testCriticalFailureNo
 perdait en relisant les issues sur les arêtes ; il les lit désormais dans la réponse testée. Il
 retire aussi `intendedEnd` (fin voulue, métadonnée d'éditeur) de toute copie livrée.
 
-Reste ouvert (`deferred-work.md`) : métadonnées éditeur (`status`, `contextGddHash`…)
-retirées par `python-graphe`, gardées par le lot et l'aperçu, à ramener à une seule liste
-avant 20.4.
+La reprise de dette du 2026-12-26 a ôté les champs d'éditeur (`status`, `contextGddHash`,
+`lastGenerationInstructions`… liste `EDITOR_ONLY_*_FIELDS` de `unity_export_normalizer.py`) du lot
+et de l'aperçu, qui les laissaient partir dans le jeu ; aucune autre ligne n'y a changé.
 
 Corriger un de ces écarts se fait dans une PR à part, qui régénère les attendus et dit
 pourquoi dans sa description. Un attendu ne s'écrit jamais à la main.

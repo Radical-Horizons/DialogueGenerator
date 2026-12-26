@@ -400,6 +400,7 @@
   summary: Métadonnées hors nœuds et métadonnées éditeur traitées différemment selon le chemin — le lot garde `title`, `status`, `contextGddHash`, `lastGenerationInstructions`, `gddContextSelectionsSnapshot` ; `front-canonique` ne retire que `status` et perd le `title` du document (Voknir) ; `save-and-write` retire toutes les métadonnées éditeur (L'offre sous les braises, export accepté). À aligner sur une seule liste dans une PR à part, avant 20.4 (qui ajoute `scene`), jamais dans 20.4.
   evidence: `graphToDocument` renvoie `{ schemaVersion: '1.1.0', nodes }` (`frontend/src/utils/documentToGraph.ts:425`) ; `graph_to_unity_json` retire cinq champs éditeur (`services/graph_conversion_service.py:353`) ; lot : `preserve_source_fields=True` (`services/batch_export_service.py:119`).
   note: (PR `fix/export-unity-golden-ecarts`) l'aperçu servi par « Exporter » garde, comme le lot, `title` et les métadonnées éditeur ; reste `python-graphe` qui les retire. Toujours à aligner avant 20.4.
+  status: done (dette 2026-12-26) — une seule liste, `EDITOR_ONLY_*_FIELDS` (`services/unity_export_normalizer.py`), pour toute copie livrée ; `title` reste, comme au lot (`test_editor_fields_do_not_leave_in_the_export_copy`).
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-1a-golden-export-unity.md`
   summary: Golden du chemin lot avec la validation activée (défaut de `POST /dialogues/batch-export`), pas seulement `skip_validation=True`.
   evidence: `api/schemas/dialogue.py:606-609` (défaut `False`) et `services/batch_export_service.py:109` ; un validateur durci refuserait des dialogues réels sans que `python-lot` ne change. Gèlerait des `.error.txt` : à faire avec la PR qui règle les écarts entre chemins.
@@ -522,6 +523,7 @@
 - source_spec: PR `fix/enregistrement-sans-perte`
   summary: `test_unity_export_normalizer.py` modifie la fixture partagée `RAW_POST_GENERATION_DOCUMENT`.
   evidence: Copie en surface puis `choiceId` ajouté en place ; `test_raw_validator_flags_missing_choice_id_and_target_node` échoue s'il passe après (ordre de la suite complète : il passe avant, donc vert).
+  status: done (dette 2026-12-26) — copie profonde dans les deux tests qui la normalisaient ; les tests passent dans les deux ordres.
 
 - source_spec: PR `fix/export-lot-sans-perte`
   summary: `POST /dialogues/batch-download` ne vérifie pas le droit d'accès à chaque dialogue.
@@ -784,6 +786,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9a-puces-et-popover-de-la-reponse.md`
   summary: Le PUT d'un document remet `targetNode: 'END'` sur une réponse testée, alors que le store (20.9 lot A) n'en écrit plus.
   evidence: `api/routers/documents.py:730` appelle `normalize_unity_export_document(doc, keep_author_input=True)`, dont `_clean_choice` (`services/unity_export_normalizer.py` l. 141) pose `END` sur toute réponse sans cible, testée comprise ; préexistant, sans effet visible (`documentToGraph` retire `targetNode` d'un choix testé au chargement). Les e2e 20.9 vérifient l'absence de `targetNode` dans le store et gardent `END` dans le GET. À trancher : ne plus poser `END` quand `test` est non vide.
+  status: done (dette 2026-12-26) — l'enregistrement n'ajoute plus de cible à une réponse testée ; la copie d'export garde `END`, requis par le schéma (`test_put_does_not_add_a_target_to_a_tested_choice`).
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9b-lentille-technique.md`
   summary: `useGddStaleIndicator` envoie un POST d'empreinte à chaque montage de carte en lentille Technique (déplacement, passage de palier, bascule de lentille), sans cache.
   evidence: le hook n'a aucune mémoïsation (déjà vrai pour `DialogueNode`) ; avec `onlyRenderVisibleElements`, les cartes se remontent souvent. Piste : cache module par instantané sérialisé, à courte durée de vie.

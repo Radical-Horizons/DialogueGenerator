@@ -293,8 +293,8 @@ test.describe('Vue Script (story 20.6)', () => {
         },
         { timeout: E2E_MS.graphLoad },
       )
-      // Le PUT de document normalise : toute réponse sans cible y reçoit `END` (`_clean_choice`), testée comprise.
-      .toEqual({ choiceId: 'c-2', text: 'Au revoir.', targetNode: 'END', influenceDelta: -2, test: 'Volonté+Commandement:10', testSuccessNode: 'node-fin' })
+      // Le fichier non plus : l'enregistrement n'ajoute pas de cible à une réponse testée.
+      .toEqual({ choiceId: 'c-2', text: 'Au revoir.', influenceDelta: -2, test: 'Volonté+Commandement:10', testSuccessNode: 'node-fin' })
   })
 
   test('locuteur et titre dans l’en-tête du bloc : suggestion cliquée, rechargement, CTRL+CLIC (18.7)', async ({ page, request }, testInfo) => {

@@ -859,6 +859,33 @@ class TestPutDocumentKeepsAuthoredChoices:
         )
         assert persisted["nodes"][0]["choices"][0]["condition"] == condition
 
+    def test_put_does_not_add_a_target_to_a_tested_choice(
+        self, client, mock_config_service, tmp_path
+    ) -> None:
+        """Le graphe n'écrit pas de ``targetNode`` sur une réponse testée : le fichier non plus."""
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+        choice = {
+            "choiceId": "convaincre",
+            "text": "Convaincre",
+            "test": "Raison+Rhétorique:12",
+            "testSuccessNode": "END",
+        }
+
+        response = client.put(
+            "/api/v1/documents/tested-choice",
+            json={
+                "document": {
+                    "schemaVersion": UNITY_SCHEMA_VERSION,
+                    "nodes": [{"id": "START", "line": "Hello", "choices": [choice]}],
+                },
+                "revision": 1,
+            },
+        )
+
+        assert response.status_code == 200
+        persisted = json.loads((tmp_path / "tested-choice.json").read_text(encoding="utf-8"))
+        assert persisted["nodes"][0]["choices"] == [choice]
+
     @pytest.mark.parametrize("condition", ["startState == 1", "startState==1"])
     def test_draft_saves_a_comparison_that_only_the_export_refuses(
         self, client, mock_config_service, tmp_path, condition: str

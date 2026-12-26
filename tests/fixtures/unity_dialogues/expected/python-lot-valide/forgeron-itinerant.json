@@ -122,10 +122,7 @@
           "targetNode": "NODE_node-d281ad35450c4ed59bc5ec353aa203e8_CHOICE_4"
         }
       ],
-      "title": "Échec critique",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "952122626"
+      "title": "Échec critique"
     },
     {
       "id": "node-f738dabb50c547f696efa85c9bf7d1f6",
@@ -156,10 +153,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Échec",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "952122626"
+      "title": "Échec"
     },
     {
       "id": "node-3e39045003db4065a1c8c9b010c881ba",
@@ -207,10 +201,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Réussite",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "952122626"
+      "title": "Réussite"
     },
     {
       "id": "node-03473c45273a4a01a44889b9ed561e39",
@@ -283,10 +274,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Réussite critique",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "952122626"
+      "title": "Réussite critique"
     },
     {
       "id": "NODE_node-d281ad35450c4ed59bc5ec353aa203e8_CHOICE_4",
@@ -361,10 +349,7 @@
           "choiceId": "__idx_4",
           "targetNode": "END"
         }
-      ],
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "952122626"
+      ]
     },
     {
       "id": "manual-e23d929d-a045-49cb-88fb-bac225443304",
@@ -431,10 +416,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Échec critique",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1328497655"
+      "title": "Échec critique"
     },
     {
       "id": "node-0e165c7e4ef843779f5d7ae30123d24f",
@@ -494,10 +476,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Échec",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1328497655"
+      "title": "Échec"
     },
     {
       "id": "node-ba49ccd27f904bfca39144f3a734ac91",
@@ -533,10 +512,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Réussite",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1328497655"
+      "title": "Réussite"
     },
     {
       "id": "node-1dcd27ebf4e34f839966365c7d80f2d2",
@@ -595,10 +571,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Réussite critique",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1328497655"
+      "title": "Réussite critique"
     },
     {
       "id": "node-f33f926d6acb41fdb52aaa17b1b0c119",
@@ -658,10 +631,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Échec critique",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1328497655"
+      "title": "Échec critique"
     },
     {
       "id": "node-2747e083881548319c2fe0b7f841723b",
@@ -695,10 +665,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Échec",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1328497655"
+      "title": "Échec"
     },
     {
       "id": "node-5201a0338f0c445780b38c1e714da56e",
@@ -726,10 +693,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Réussite",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1328497655"
+      "title": "Réussite"
     },
     {
       "id": "node-e0d78d39911a4bc2b0b56fda471c7810",
@@ -761,10 +725,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Réussite critique",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1328497655"
+      "title": "Réussite critique"
     },
     {
       "id": "node-9db09f1fd9614001bc1a6f6e92865f49",
@@ -819,10 +780,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Échec critique",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1300179823"
+      "title": "Échec critique"
     },
     {
       "id": "node-36c540079b3c4f11aa84ec7b6438601b",
@@ -875,10 +833,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Échec",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1300179823"
+      "title": "Échec"
     },
     {
       "id": "node-383617adbd9a4cbaa35c87c610ba15b6",
@@ -913,10 +868,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Réussite",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1300179823"
+      "title": "Réussite"
     },
     {
       "id": "node-f884e57528a9493ca9134875935378de",
@@ -950,10 +902,7 @@
           "targetNode": "END"
         }
       ],
-      "title": "Réussite critique",
-      "status": "accepted",
-      "lastGenerationInstructions": "Continue la conversation de manière naturelle",
-      "contextGddHash": "1300179823"
+      "title": "Réussite critique"
     }
   ]
 }

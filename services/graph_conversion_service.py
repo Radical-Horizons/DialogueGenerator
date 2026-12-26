@@ -347,15 +347,6 @@ class GraphConversionService:
                 unity_node.pop("successNode", None)
                 unity_node.pop("failureNode", None)
                 
-                # Retirer le champ status avant export Unity (métadonnée éditeur uniquement) (Task 6 - Story 1.4)
-                # Métadonnées éditeur / FR19 : retirées pour export Unity strict.
-                unity_node.pop("status", None)
-                unity_node.pop("contextGddHash", None)
-                unity_node.pop("contextGddContentFingerprint", None)
-                unity_node.pop("gddContextSelectionsSnapshot", None)
-                unity_node.pop("lastGenerationInstructions", None)
-                unity_node.pop("regenerationHistory", None)
-                
                 # Cibles recréées depuis les edges. Les issues d'un choix testé sont gardées à
                 # part : une issue sans arête (``END``) reste celle de la réponse.
                 if "choices" in unity_node:
