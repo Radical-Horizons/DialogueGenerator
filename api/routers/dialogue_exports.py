@@ -37,13 +37,13 @@ from core.errors import AuthorFacingError
 from services.batch_export_service import batch_export_documents
 from services.configuration_service import ConfigurationService
 from services.dialogue_access import DialogueAccessDeniedError
+from services.document_id_validation import validate_document_id
 from services.document_persistence_service import DocumentPersistenceService
 from services.export_log_service import ExportLogService
 from services.llm_usage_service import LLMUsageService
 from services.unity_dialogue_download_service import (
     build_batch_download_zip,
     content_disposition_attachment,
-    safe_export_filename,
 )
 from services.unity_export_rendering import (
     UnityExportRefusedError,
@@ -273,7 +273,7 @@ def batch_download_unity_dialogues(
     with _unity_export_errors(request_id, "lot"):
         for filename in request_data.filenames:
             _require_dialogue_access(
-                safe_export_filename(filename),
+                validate_document_id(filename),
                 persistence_service,
                 current_user,
                 config_service,

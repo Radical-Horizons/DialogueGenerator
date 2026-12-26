@@ -260,6 +260,28 @@ def test_batch_export_has_the_same_verdict(client: TestClient, dialogue_dir: Pat
     assert body["failed"] == [{"id": "refuse", "errors": expected}]
 
 
+@pytest.mark.parametrize("document_id", ["Attends... quoi", "a..b"])
+def test_a_name_with_dots_is_delivered_like_any_other(
+    client: TestClient, dialogue_dir: Path, document_id: str
+) -> None:
+    """Le contrôle le disait prêt, le téléchargement refusait son nom, et tout le lot avec lui."""
+    _store(dialogue_dir, AUTHORED)
+    _store(dialogue_dir, AUTHORED, document_id)
+
+    alone = client.get(f"/api/v1/dialogues/{document_id}/download")
+    ready = client.post(
+        "/api/v1/dialogues/batch-export", json={"document_ids": [DOC_ID, document_id]}
+    ).json()["exported"]
+    archive = client.post("/api/v1/dialogues/batch-download", json={"filenames": ready})
+
+    assert alone.status_code == 200, alone.text
+    assert alone.headers["content-disposition"] == f'attachment; filename="{document_id}.json"'
+    assert ready == [f"{DOC_ID}.json", f"{document_id}.json"]
+    assert archive.status_code == 200, archive.text
+    with zipfile.ZipFile(io.BytesIO(archive.content)) as delivered:
+        assert delivered.namelist() == ready
+
+
 def test_a_root_flag_reserved_to_the_game_refuses_the_export(
     client: TestClient, dialogue_dir: Path
 ) -> None:
