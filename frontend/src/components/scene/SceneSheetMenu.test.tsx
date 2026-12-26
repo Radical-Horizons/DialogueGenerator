@@ -2,6 +2,7 @@
  * « fiche de scène ▾ » (story 20.4 lot C) : droits, fenêtres, clavier, suppression,
  * template appliqué et titre, avec l'autosave réel du graphe.
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SceneSheetBar } from './SceneSheetBar'
@@ -88,6 +89,7 @@ vi.mock('../../api/dialoguePermissions', () => ({
     owner: { user_id: '1', username: 'marc' },
     co_editors: [],
     can_manage: false,
+    guest_visible: false,
   }),
 }))
 vi.mock('../../api/context', async (importOriginal) => ({
@@ -128,9 +130,15 @@ const TEMPLATE = {
   },
 }
 
+const queryClient = new QueryClient()
+
 function Harness() {
   useDialogueLoader(toast, null)
-  return <SceneSheetBar />
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SceneSheetBar />
+    </QueryClientProvider>
+  )
 }
 
 function signIn(role: 'writer' | 'guest' | 'admin') {
@@ -313,7 +321,7 @@ describe('clavier', () => {
     ['Flags du dialogue', 'Flags du dialogue'],
     ['Appliquer un template…', 'Appliquer un template'],
     ['Métadonnées', 'Métadonnées dialogue'],
-    ['Partager', 'Partager la co-édition'],
+    ['Partager', 'Partager'],
     ['Permissions', 'Permissions'],
   ])('« %s » ouvre une fenêtre nommée, que ÉCHAP ferme en rendant le focus', async (entry, name) => {
     render(<Harness />)

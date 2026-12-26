@@ -131,6 +131,23 @@ describe('SceneHome', () => {
     expect(onOpenScene).toHaveBeenCalledWith(SCENES[0])
   })
 
+  it("« OUVERTE AUX INVITÉS » se lit chez qui peut la refermer, pas chez un co-éditeur", () => {
+    useSceneHomeStore.setState({ view: 'liste' })
+    const rights = { can_read: true, can_edit: true, is_owner: false }
+    renderHome({
+      scenes: [
+        { ...SCENES[1], guest_visible: true, capabilities: { ...rights, can_delete: true } },
+        { ...SCENES[0], guest_visible: true, capabilities: { ...rights, can_delete: false } },
+        { ...SCENES[2], guest_visible: false, capabilities: { ...rights, can_delete: true } },
+      ],
+    })
+
+    const marks = screen
+      .getAllByTestId('scene-home-row')
+      .map((row) => /OUVERTE AUX INVITÉS/.test(row.textContent ?? ''))
+    expect(marks).toEqual([true, false, false])
+  })
+
   it('un seul bouton plein « Nouvelle scène ALT+N », qui crée', () => {
     const { onCreateScene } = renderHome()
     const button = screen.getByRole('button', { name: /Nouvelle scène/ })

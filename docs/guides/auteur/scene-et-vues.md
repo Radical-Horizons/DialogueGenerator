@@ -78,6 +78,8 @@ Choisissez une version pour lire ce qui a changé depuis : répliques retirées,
 
 CTRL+\ replie le classeur et la fiche pour laisser toute la place au texte. Le même raccourci les rouvre.
 
-## Invité et lecture seule
+## Montrer une scène aux invités
 
-Un invité lit les scènes sans pouvoir écrire : les champs ne s'ouvrent pas, et l'interface le dit au lieu de laisser taper pour rien. Une scène partagée en lecture se lit de la même façon. Le bouton Connexion, en haut à droite, ouvre une session.
+Un visiteur du site, sans compte, ne voit que les scènes qu'on lui a ouvertes. « Partager », dans « fiche de scène ▾ », porte l'interrupteur « Visible par les invités » : il prend effet au clic et se referme de même. Une scène est fermée par défaut, et le redevient si elle est supprimée puis récupérée.
+
+L'invité lit le Script, le Graphe et la vue Jouer, sans pouvoir écrire. Le brief, les fiches choisies pour l'IA, les versions et les consignes de génération ne lui sont pas envoyés. À l'Accueil, « OUVERTE AUX INVITÉS » signale vos scènes ouvertes.

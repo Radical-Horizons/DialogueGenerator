@@ -26,6 +26,8 @@ const ACTION_OPTIONS = [
   'dialogue.deleted',
   'dialogue.share.granted',
   'dialogue.share.revoked',
+  'dialogue.guests.opened',
+  'dialogue.guests.closed',
 ] as const
 
 function apiErrorMessage(error: unknown): string {

@@ -1,5 +1,5 @@
 /**
- * Modal owner/admin pour inviter/révoquer des co-éditeurs writer.
+ * Fenêtre de partage du propriétaire ou de l'administrateur : co-éditeurs et ouverture aux invités.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
@@ -9,6 +9,7 @@ import { theme } from '../../theme'
 import { getErrorMessage } from '../../types/errors'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
+import { GuestVisibilityField } from './GuestVisibilityField'
 
 export interface DialogueSharingModalProps {
   documentId: string
@@ -134,7 +135,7 @@ export function DialogueSharingModal({
         }}
       >
         <h2 id="dialogue-sharing-title" style={{ marginTop: 0, fontSize: '1.1rem' }}>
-          Partager la co-édition
+          Partager
         </h2>
         <p style={{ color: theme.text.secondary, fontSize: '0.9rem' }}>
           Invitez un writer existant par nom d&apos;utilisateur. Il pourra éditer
@@ -215,6 +216,8 @@ export function DialogueSharingModal({
             </ul>
           )}
         </div>
+
+        <GuestVisibilityField documentId={documentId} />
 
         <div style={{ marginTop: '1.25rem', textAlign: 'right' }}>
           <button
