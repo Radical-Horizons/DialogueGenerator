@@ -29,15 +29,22 @@ from api.dependencies import (
 from api.main import app
 from api.routers.auth import get_current_user
 from api.services.scene_lot_job_manager import SceneLotJobManager
+from constants import ModelNames
 from services.generation_intention import intent_notes_enabled
 from services.graph_node_orchestrator import GenerationResult
+from services.llm_call_provenance import BilledCall, report_llm_cost
 from services.llm_usage_action import action_for_new_call
 from services.scene_slots import enumerate_scene_slots
+from services.token_estimation_service import INTENT_NOTE_COMPLETION_TOKENS, expected_completion_tokens
 
 BASE = "/api/v1/unity-dialogues/graph/scene-lots"
 PROMPT_TOKENS = 12_500
-COMPLETION_TOKENS = 800
+WRITTEN_TOKENS = 800
+# Le modèle par défaut raisonne : son raisonnement est facturé avec la réponse.
+COMPLETION_TOKENS = expected_completion_tokens(WRITTEN_TOKENS, ModelNames.STANDARD)
 DIALOGUE_ID = "scene-forge"
+CALL = BilledCall(cost_usd=0.0125, prompt_tokens=12_000, completion_tokens=430)
+"""Ce que chaque appel du modèle simulé facture."""
 
 # START : réponse libre, réponse testée (RÉUSSITE écrite), réponse reliée à A ; A : une réponse.
 NODES: List[Dict[str, Any]] = [
@@ -97,6 +104,7 @@ class FakeOrchestrator:
         self.started.set()
         if self.gate is not None:
             await self.gate.wait()
+        report_llm_cost(CALL)
         parent = kwargs["parent_node_id"]
         index = kwargs["target_choice_index"]
         outcome = kwargs["target_outcome"] or "-"
@@ -124,7 +132,7 @@ async def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[
     factory.default_system_prompt.return_value = "système"
     factory.build.return_value.render.return_value = "prompt"
     tokens = MagicMock()
-    tokens.estimate_tokens.return_value = (PROMPT_TOKENS, COMPLETION_TOKENS)
+    tokens.estimate_tokens.return_value = (PROMPT_TOKENS, WRITTEN_TOKENS)
     pricing = MagicMock()
     pricing.calculate_cost.side_effect = lambda model, prompt, completion: (prompt + completion) / 1_000_000
     cost = MagicMock()
@@ -132,7 +140,6 @@ async def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[
     orchestrator = FakeOrchestrator()
     jobs = SceneLotJobManager(storage_path=tmp_path / "scene_lot_jobs.json")
     llm_client = MagicMock()
-    llm_client.last_call_cost = 0.0125
     monkeypatch.setattr(
         "api.routers.graph_generation.create_llm_client_for_router",
         lambda *args, **kwargs: llm_client,
@@ -219,6 +226,14 @@ async def test_apercu_scene_comptes_et_cout_sans_appel_llm(api: Dict[str, Any]) 
     assert api["tokens"].estimate_tokens.call_count == 2
     assert api["orchestrator"].calls == []
     assert {s["scope"] for s in data["scopes"]} == {"level", "scene"}
+
+
+async def test_apercu_compte_les_notes_d_intention(api: Dict[str, Any]) -> None:
+    """Chaque suite du lot écrit sa note : l'aperçu la compte."""
+    response = await api["http"].post(f"{BASE}/preview", json=_body(intent_notes=True))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["completion_tokens"] == 5 * (COMPLETION_TOKENS + INTENT_NOTE_COMPLETION_TOKENS)
 
 
 async def test_apercu_portee_reponse_testee(api: Dict[str, Any]) -> None:
@@ -376,6 +391,9 @@ async def test_lot_porte_estimation_et_depense_en_euros(api: Dict[str, Any]) -> 
     job = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
     # Un échec facturé compte aussi : 5 appels à 0,0125 $.
     assert job["spent_cost_eur"] == pytest.approx(5 * 0.0125 * USD_TO_EUR_RATE)
+    # Tokens réels de ces appels, pas une part de l'estimation du lancement.
+    assert job["spent_tokens"] == 5 * (12_000 + 430)
+    assert {result["spent_tokens"] for result in job["results"].values()} == {12_430}
     assert job["estimated_cost_eur"] == pytest.approx(estimated_eur)
 
     api["orchestrator"].fail_on = set()
@@ -384,8 +402,10 @@ async def test_lot_porte_estimation_et_depense_en_euros(api: Dict[str, Any]) -> 
     after = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
     assert resumed["estimated_cost_eur"] == pytest.approx(estimated_eur)
     assert after["prompt_tokens"] == 5 * PROMPT_TOKENS
-    # L'échec effacé à la reprise sort de la dépense ; le nouvel appel y entre.
-    assert after["spent_cost_eur"] == pytest.approx(5 * 0.0125 * USD_TO_EUR_RATE)
+    # L'échec relancé a été facturé, son résultat effacé n'y change rien : 6 appels.
+    assert set(after["results"]) == set(ALL_KEYS)
+    assert after["spent_cost_eur"] == pytest.approx(6 * 0.0125 * USD_TO_EUR_RATE)
+    assert after["spent_tokens"] == 6 * (12_000 + 430)
 
 
 async def test_resultat_lisible_des_son_arrivee(api: Dict[str, Any]) -> None:

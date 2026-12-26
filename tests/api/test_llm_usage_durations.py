@@ -131,15 +131,26 @@ def test_etat_de_chaque_replique(usage: Usage) -> None:
 
 
 @pytest.mark.p1
-def test_option_non_gardee(usage: Usage) -> None:
+@pytest.mark.parametrize("attached_to", ["n1", "node-variante-ecartee"], ids=["réplique", "ancien relevé"])
+def test_option_non_gardee(usage: Usage, attached_to: str) -> None:
     """La réplique garde son identifiant : seul l'appel de l'option gardée y mène encore."""
     usage.scene("lac", "Le passeur", node("n1"))
     link = {"dialogue_id": "lac", "node_id": "n1"}
     usage.call(minutes=1, **link)
-    usage.call(minutes=2, action="variant", dialogue_id="lac", node_id="node-variante-ecartee")
+    usage.call(minutes=2, action="variant", dialogue_id="lac", node_id=attached_to)
     usage.call(minutes=3, action="variant", option_rank=3, option_count=3, **link)
     usage.call(minutes=4, endpoint=REWRITE_SPAN_ENDPOINT, action="rewrite", **link)
     assert [r["state"] for r in usage.replies()] == ["missing", "missing", "present", "present"]
+
+
+def test_texte_d_origine_garde(usage: Usage) -> None:
+    """« Garder » sur le texte d'origine n'inscrit rien : ses variantes sans rang disent le refus."""
+    usage.scene("lac", "Le passeur", node("n1"))
+    link = {"dialogue_id": "lac", "node_id": "n1"}
+    usage.call(minutes=1, **link)
+    usage.call(minutes=2, action="variant", **link)
+    usage.call(minutes=3, action="variant", **link)
+    assert [r["state"] for r in usage.replies()] == ["present", "missing", "missing"]
 
 
 @pytest.mark.p1
@@ -171,15 +182,18 @@ def test_option_gardee_hors_des_filtres(usage: Usage) -> None:
 
 
 @pytest.mark.p1
-def test_variante_pas_encore_validee(usage: Usage, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rattachée à un identifiant neuf, elle mène à la réplique dont le journal la dit option."""
+@pytest.mark.parametrize("attached", [True, False], ids=["réplique", "ancien relevé"])
+def test_variante_pas_encore_validee(usage: Usage, monkeypatch: pytest.MonkeyPatch, attached: bool) -> None:
+    """Elle mène à la réplique dont le journal la dit option, et à aucune une fois écartée."""
     usage.scene("lac", "Le passeur", node("n1", title="Le prix"))
     first = usage.call(minutes=1, dialogue_id="lac", node_id="n1")
     pending = [
-        usage.call(minutes=minute, action="variant", dialogue_id="lac", node_id=f"node-neuf-{minute}")
+        usage.call(
+            minutes=minute, action="variant", dialogue_id="lac", node_id="n1" if attached else f"node-neuf-{minute}"
+        )
         for minute in (2, 3)
     ]
-    usage.call(minutes=4, action="variant", dialogue_id="lac", node_id="node-ecartee")
+    usage.call(minutes=4, action="variant", dialogue_id="lac", node_id="n1" if attached else "node-ecartee")
     usage.journal("lac", "n1", *(option(call, f"Texte {i}") for i, call in enumerate([first, *pending])), shown=2)
     read = MagicMock(wraps=usage.persistence.read_option_calls)
     monkeypatch.setattr(usage.persistence, "read_option_calls", read)

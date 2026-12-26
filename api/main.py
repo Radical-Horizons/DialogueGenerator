@@ -531,7 +531,6 @@ app.include_router(
 _CONTEXT_ROUTER_MODULES = (
     context_locations,
     context_entities,
-    context_fields,
     context_build,
     context_suggestions,
     context_rules,

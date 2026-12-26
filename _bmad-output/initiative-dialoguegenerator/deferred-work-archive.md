@@ -957,3 +957,63 @@ nouvelle entrée de `deferred-work.md`.
   evidence: "Texte proposé : **Évolution et export de l'usage** (story 13.2, `components/usage/UsageEvolution.tsx`, `UsagePlot.tsx`, calculs purs `evolutionModel.ts`) : tout l'écran et l'export comptent en jours locaux (`timezone` IANA envoyé par `usageParams`, `usage_zone` côté serveur, 422 si inconnu, UTC par défaut) ; budget et fichiers d'usage restent en UTC. `/statistics` porte `days` (jours avec appel seulement, le front complète) et `previous` (même nombre de jours juste avant, mêmes filtres, `null` si impossible), d'une seule lecture. Toute lecture d'usage part de `get_period_calls` + `filter_calls`, sinon les totaux divergent. `GET /llm-usage/export` : même CSV pour tous les comptes, titres seuls (`UsageReplyResolver.titles`), jamais identifiant, extrait, prompt ni erreur ; cellules par `services/csv_cells.py`. Couleurs : famille `chart` de `tokenValues.ts`. E2E : `e2e/usage-evolution.spec.ts`."
   status: done (dette 2026-12-26) — fait écrit dans `.claude/rules/llm_usage.md`, où vont désormais les faits techniques
 
+- source_spec: `dette 2026-12-26, lot complexité`
+  summary: "L'interface sait encore redécouper une fiche dont tout le texte tient dans `sections._general` (`splitSectionsGeneral.ts`, `ContextDetail.tsx`, `gddSummary.ts`), format qu'aucune fiche ne porte plus. Le serveur ne le lit plus."
+  evidence: "0 fiche sur 3 870 dans `data/GDD_categories` ; la synchro écrit `sections.<slug>` (`markdown_body_to_sync_sections`). À retirer avec les tests de ces trois fichiers. Garder `sections._general.<slug>`, qui reste le nom d'une section dans le sélecteur de champs."
+  status: done (dette 2026-12-26) — le découpage `sections._general` est retiré de `ContextDetail.tsx` et de `gddSummary.ts`, `splitSectionsGeneral.ts` supprimé ; 0 fiche sur 3 870 le portait.
+
+- source_spec: `dette 2026-12-26, lot complexité`
+  summary: "Six consignes de scène (`config/scene_instructions/*.txt`) et trois modèles de `config/scene_instruction_templates.json` (première rencontre, révélation, confrontation) sont des textes de l'auteur que plus aucune génération ne lit, et qui n'existent nulle part ailleurs."
+  evidence: "Comparés mot pour mot à `config/prebuilt_templates.json` le 2026-12-26 : absents. À l'auteur de dire s'ils deviennent des templates ou s'ils partent. L'écran Réglages › Fichiers de Prompts ne les présente plus comme actifs ; les quatre profils de `config/author_profiles/`, copies exactes de `config/author_profile_templates.json`, sont retirés."
+  status: done (dette 2026-12-26) — décision de l'auteur : en faire des templates. Six fiches « … (brief narratif) » dans `config/prebuilt_templates.json`, textes repris mot pour mot ; l'import les livre aussi aux installations en place (`tests/services/test_template_convergence_service.py`).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
+  summary: En lot par job, le contexte noté sur les nœuds créés est recalculé à l'application du rapport, pas celui envoyé au lancement.
+  evidence: `contextForParent` (`useBatchGenerateFromNodes.ts`) relit la fiche à l'application ; une fiche modifiée entre-temps fausse `gddContextSelectionsSnapshot` et l'indicateur « GDD périmé ». Le même recalcul existait avec la colonne globale.
+  status: done (dette 2026-12-26) — le serveur rend avec chaque réplique la sélection sur laquelle il a calculé l'empreinte (`context_gdd_selections`), le contexte envoyé est gardé du lancement à la pose, reprise comprise ; `useBatchGenerateFromNodes.dialogueSwitch.test.ts` (« fiche de scène changée entre le lancement et la pose »).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+  summary: `prompt-preview` n'a pas de cache et reconstruit le contexte GDD en même temps qu'`estimate-cost` à chaque changement de fiche, de modèle ou de réglage.
+  evidence: Revue 20.25 lot A — `estimate-cost` a un `TTLCache`, l'aperçu non ; la barre d'état et le tiroir partent sur la même clé.
+  status: done (dette 2026-12-26) — `_shared_prompt` (`api/routers/graph_cost.py`) : un seul prompt construit pour les deux demandes simultanées, gardé 60 s, 16 au plus, refait si la demande ou le GDD change ; `test_state_bar_and_drawer_share_one_prompt`, `test_preview_cache_follows_the_request_and_the_gdd`.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
+  summary: L'estimation de coût (barre d'état, tiroir, contrôle de budget) ne tient pas compte du niveau de raisonnement choisi.
+  evidence: Revue 20.25 lot A — `completion_tokens` identique quel que soit `reasoning_effort` ; antérieur à la story (`estimate-cost`).
+  status: done (dette 2026-12-26) — `expected_completion_tokens` (`services/token_estimation_service.py`) ajoute le raisonnement selon l'effort envoyé, partout où un coût s'estime ; `test_estimate_cost_follows_reasoning_effort`.
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Les appels LLM des variantes non gardées restent rattachés à des ids de nœud que le front ne crée jamais ; coût par nœud et conversations IA les listent comme des nœuds fantômes.
+  evidence: "`reopen_node_id` n'existe que côté front ; le job annote l'id généré par le serveur (`annotate_generated_nodes`). Seule l'option gardée est rattachée à la réplique (`option-kept`). Faire porter au serveur la cible rouverte, ou rattacher chaque variante à la réplique."
+  status: done (dette 2026-12-26) — la demande porte la réplique rouverte (`variant_of`), l'appel lui est rattaché et ne compte ni comme un nœud ni comme sa génération tant qu'il n'est pas gardé (`wrote_its_node` ; `test_variant_is_attached_to_the_reply_it_rewrites`).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
+  summary: Garder le texte d'origine après « Régénérer » n'est inscrit nulle part au suivi d'usage (option 1 sans `callId`) ; `option_rank` ne décrit que des options générées.
+  evidence: low ; inscrire le refus sur les appels des variantes écartées, ou documenter la limite.
+  status: done (dette 2026-12-26) — le refus se lit sans rien inscrire de plus : les variantes sont rattachées à la réplique et restent sans rang, l'historique d'usage les dit absentes et le texte d'origine présent (`test_texte_d_origine_garde`, limite notée dans `write_slot.md`).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-remplir-et-revoir-en-serie-5-sessions-estimation-plan.md`
+  summary: "(20.12 lot B) Les tokens engagés du tiroir Lot sont une proportion de l'estimation (suites générées / total) : le job ne garde pas les tokens réels de chaque appel. La dépense, elle, est réelle (`spent_cost_eur`, somme des `cost_usd` convertie par le serveur)."
+  evidence: "`spentTokens` (`frontend/src/components/scene/lot/sceneLotModel.ts`) ; `SceneLotItemResult` n'a pas de champ de tokens. Ajouter `prompt_tokens`/`completion_tokens` par résultat si l'auteur veut le chiffre exact."
+  status: done (dette 2026-12-26) — chaque résultat porte les tokens réels de ses appels, échecs compris (`spent_tokens`, `SceneLotSlotResult` et job), le tiroir en affiche la somme et `spentTokens` a disparu ; `test_lot_porte_estimation_et_depense_en_euros`.
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-notes-d-intention-experience-mesuree-1-session-plan.md`
+  summary: "Les estimations (`estimate-cost`, `prompt-preview`, aperçu des lots) ignorent les notes d'intention : avec `intent_notes_default: true`, chaque génération écrit ≈ 100–200 tokens de plus que l'estimation, sur laquelle portent les refus de budget."
+  evidence: "Relevé à la revue de 20.23 : aucune de ces routes ne lit `intent_notes` ni `resolve_intent_notes` ; écart ≈ 0,002 $ par nœud, à ajouter à la complétion estimée quand l'interrupteur est ouvert."
+  status: done (dette 2026-12-26) — la note demandée, ou ouverte par défaut au serveur, compte 80 tokens de réponse dans l'estimation, l'aperçu, le lot de scène et le refus de budget ; `test_estimate_cost_counts_intent_notes`, `test_apercu_compte_les_notes_d_intention`.
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-rlm-context-selector-selection/tickets/story-savoir-quand-refaire-la-recherche-plan.md`
+  summary: "L'alerte « GDD modifié » d'une réplique déjà écrite ne regarde pas les fiches choisies par la recherche ni les fiches gardées : l'une d'elles modifiée après la génération ne déclenche rien."
+  evidence: "`POST /context/gdd-content-fingerprint` ne lit que les listes de `context_selections` ; `gdd_search` en est retiré avant l'enregistrement dans le nœud (`withoutGddSearch`). Exclu de 15.6 ; inventorié dans `tests/api/test_scene_search_inventory.py`."
+  status: done (dette 2026-12-26) — la réplique garde les ids des fiches trouvées ou gardées (`searched_fiches`) et l'empreinte les couvre, flags et règles du jeu compris ; `test_changing_a_searched_fiche_marks_the_reply`, `test_searched_fiche_counts_in_the_check`. Les répliques écrites avant gardent leur empreinte d'origine.
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-rlm-context-selector-selection/tickets/story-savoir-quand-refaire-la-recherche-plan.md`
+  summary: "« Régénérer » ne retire pas l'alerte « GDD modifié » : une option de plus (Variante, Réessayer, Régénérer) laisse au nœud l'empreinte et la sélection de sa première génération."
+  evidence: "Reproduit le 2026-12-26 : première réponse à l'empreinte `v2:call-1`, variante à `v2:call-2`, le nœud montre le texte de la seconde et garde `v2:call-1`. Le titre du badge (`TechnicalIdRow.tsx`) conseille pourtant de régénérer. Le serveur rend bien les deux champs ; `applyVariant` (`store/writeSlot*`) ne lit que le nœud de la réponse. À faire : `JobMeta` et `ReplyOption` portent `context_gdd_content_fingerprint` et `context_gdd_selections`, et chaque option affichée les écrit dans le nœud avec son contenu (`showNodeContent`) ; l'option d'origine garde ceux du nœud."
+  status: done (dette 2026-12-26) — chaque option porte le contexte noté de son appel et l'écrit dans le nœud quand elle s'affiche ; `writeSlotStore.options.test.ts` (« le contexte noté suit l'option affichée »).
+
+- source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-rlm-context-selector-selection/tickets/story-savoir-quand-refaire-la-recherche-plan.md`
+  summary: "La première réplique d'une scène (`START`) ne note aucun contexte du GDD : l'alerte « GDD modifié » ne la couvre jamais."
+  evidence: "`execute_generate_node` (`api/routers/graph_generation.py`) n'appelle `note_gdd_context_safe` que pour une suite, et `writeOpening` (`store/writeSlot/documentWrites.ts`) n'écrit que le texte reçu. À faire : noter le contexte pour l'ouverture aussi, puis recopier les deux champs de la réponse sur `START`."
+  status: done (dette 2026-12-26) — `execute_generate_node` note le contexte d'une ouverture comme d'une suite, la pose le recopie sur `START` ; `test_result_notes_the_context_it_was_sent`, `writeSlotStore.options.test.ts` (« START note le contexte »).
+

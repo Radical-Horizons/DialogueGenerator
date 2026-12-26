@@ -141,6 +141,22 @@ def test_brief_ranks_confrontation_prebuilt(suggest_client: TestClient) -> None:
     assert "Correspond aux mots-clés du brief" in items[0]["reasons"]
 
 
+def test_a_delivered_sheet_already_imported_is_suggested_once(suggest_client: TestClient) -> None:
+    """Given la fiche Confrontation convergée en template, when on suggère, then une seule ligne la porte."""
+    created = suggest_client.post(
+        "/api/v1/templates", json=_sample_create_payload(name="Confrontation")
+    )
+    assert created.status_code == 201
+
+    response = suggest_client.post(
+        "/api/v1/templates/suggestions",
+        json=_suggest_body(instructions="Confrontation tendue, conflit et intimidation"),
+    )
+
+    named = [item["source"] for item in response.json() if item["name"] == "Confrontation"]
+    assert named == ["custom"]
+
+
 def test_gdd_overlap_boosts_custom_snapshot(suggest_client: TestClient) -> None:
     """Perso/lieu du POST = snapshot custom → boost gdd."""
     created = suggest_client.post(

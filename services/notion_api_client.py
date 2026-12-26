@@ -29,6 +29,8 @@ _STRUCTURAL_BLOCKS_TRY_CHILDREN: frozenset[str] = frozenset(
 
 _MAX_PAGE_EMBED_DEPTH = 6
 
+# Nom d'une vue annexe posée dans une base : ses pages ne sont pas celles de la base.
+_REWARD_MARKS = ("récompens", "recompens", "reward")
 
 _BLOCK_PREFIXES = {
     "heading_1": "# ",
@@ -322,14 +324,6 @@ class NotionAPIClient:
                 out.append((ds_id.strip(), name_s))
         return out
 
-    @staticmethod
-    def _notion_ids_equivalent(a: str, b: str) -> bool:
-        """True si deux identifiants Notion désignent le même UUID."""
-        try:
-            return normalize_notion_id(a) == normalize_notion_id(b)
-        except ValueError:
-            return False
-
     @classmethod
     def _resolve_data_source_ids_to_query(
         cls,
@@ -342,87 +336,53 @@ class NotionAPIClient:
         Ordre : ``explicit`` (config) → titre base = nom de source → exclusion heuristique
         (nom contenant récompens/reward) → première entrée.
         """
-        ids_in_meta = [e[0] for e in entries]
         if explicit:
-            chosen: List[str] = []
-            seen: set[str] = set()
-            for raw in explicit:
-                if not isinstance(raw, str) or not str(raw).strip():
-                    continue
-                for eid in ids_in_meta:
-                    if cls._notion_ids_equivalent(eid, raw) and eid not in seen:
-                        chosen.append(eid)
-                        seen.add(eid)
-                        break
-            if chosen:
-                return chosen
-            if not ids_in_meta:
-                # GET ``data_sources`` peut être vide alors que la config porte déjà
-                # des UUID copiés depuis Notion (ex. « Copy data source ID »).
-                fallback: List[str] = []
-                seen_fb: set[str] = set()
-                for raw in explicit:
-                    if not isinstance(raw, str) or not str(raw).strip():
-                        continue
-                    try:
-                        norm = normalize_notion_id(raw.strip())
-                    except ValueError:
-                        continue
-                    if norm not in seen_fb:
-                        fallback.append(norm)
-                        seen_fb.add(norm)
-                if fallback:
-                    logger.warning(
-                        "GET database %s : data_sources vide mais "
-                        "notion_data_source_ids=%s — interrogation directe des UUID",
-                        db_meta.get("id"),
-                        explicit,
-                    )
-                    return fallback
+            configured = cls._configured_data_source_ids(entries, db_meta, explicit)
+            if configured:
+                return configured
+        db_title = cls._database_title_plain(db_meta).lower()
+        same_name = [eid for eid, name in entries if name and name.lower() == db_title]
+        if len(same_name) == 1:
+            return same_name
+        kept = [eid for eid, name in entries if not any(mark in name.lower() for mark in _REWARD_MARKS)]
+        candidates = kept or [eid for eid, _ in entries]
+        if len(candidates) > 1:
+            logger.warning(
+                "Base %s : %d data_source(s) possibles ; seule la première est interrogée : %s",
+                db_meta.get("id"),
+                len(candidates),
+                candidates[0],
+            )
+        return candidates[:1]
+
+    @staticmethod
+    def _configured_data_source_ids(
+        entries: List[Tuple[str, str]], db_meta: Mapping[str, Any], explicit: List[str]
+    ) -> List[str]:
+        """Sources imposées par les réglages, parmi celles que Notion annonce ; vide si aucune n'y est.
+
+        Le GET peut n'annoncer aucune source alors que les réglages en portent une, copiée depuis
+        Notion (« Copy data source ID ») : elle est alors interrogée directement.
+        """
+        wanted = list(dict.fromkeys(normalize_notion_id(raw) for raw in explicit))
+        if not entries:
+            logger.warning(
+                "GET database %s : data_sources vide mais notion_data_source_ids=%s — "
+                "interrogation directe des UUID",
+                db_meta.get("id"),
+                wanted,
+            )
+            return wanted
+        known = {normalize_notion_id(eid): eid for eid, _ in entries}
+        chosen = [known[eid] for eid in wanted if eid in known]
+        if not chosen:
             logger.warning(
                 "notion_data_source_ids %s ne correspond à aucun data_source connu "
                 "(base %s) — repli heuristique",
-                explicit,
+                wanted,
                 db_meta.get("id"),
             )
-        if not entries:
-            return []
-        if len(entries) == 1:
-            return [entries[0][0]]
-        db_title = cls._database_title_plain(db_meta).lower().strip()
-        if db_title:
-            same = [
-                eid
-                for eid, name in entries
-                if name.strip().lower() == db_title
-            ]
-            if len(same) == 1:
-                return same
-        block_substr = ("récompens", "recompens", "reward")
-        filtered = [
-            (eid, name)
-            for eid, name in entries
-            if not any(s in name.lower() for s in block_substr)
-        ]
-        if len(filtered) == 1:
-            return [filtered[0][0]]
-        if len(filtered) > 1:
-            logger.warning(
-                "Base %s : %d data_source(s) après exclusion heuristique ; "
-                "seule la première est interrogée : %s",
-                db_meta.get("id"),
-                len(filtered),
-                filtered[0][0],
-            )
-            return [filtered[0][0]]
-        if entries:
-            logger.warning(
-                "Base %s : toutes les data_sources correspondent à l’exclusion "
-                "« récompens/reward » ; repli sur la première entrée.",
-                db_meta.get("id"),
-            )
-            return [entries[0][0]]
-        return []
+        return chosen
 
     async def _query_database_via_data_sources(
         self,

@@ -6,7 +6,8 @@ Vrai service de génération, client LLM factice : on compte les appels facturab
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+import asyncio
+from typing import Any, Dict, List, Optional, Tuple
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -56,7 +57,6 @@ async def _run(parent: Dict[str, Any], llm_client: MagicMock, **options: Any) ->
     return await service.generate_nodes_for_all_choices(
         parent_node=parent,
         instructions="Continue",
-        context={},
         llm_client=llm_client,
         **options,
     )
@@ -161,3 +161,81 @@ async def test_outcomes_with_answers_are_kept(llm_client: MagicMock, options: Di
 
     assert len(result["nodes"]) == 4
     assert result["failed_choices_count"] == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("options", "ceiling"),
+    [
+        ({"choices_mode": "free", "max_choices": 3}, None),
+        ({"choices_mode": "capped", "max_choices": 3}, 3),
+        ({"choices_mode": "free", "max_choices": 0}, 0),
+    ],
+    ids=["libre", "plafond", "feuille"],
+)
+async def test_every_call_gets_the_same_ceiling(
+    llm_client: MagicMock, options: Dict[str, Any], ceiling: Optional[int]
+) -> None:
+    """Le mode libre lève le plafond demandé, sauf zéro : une feuille reste une feuille."""
+    rendered: List[Tuple[str, Optional[int]]] = []
+
+    def render(body: str, max_choices: Optional[int]) -> str:
+        rendered.append((body, max_choices))
+        return f"<prompt>{body}</prompt>"
+
+    result = await _run(_parent(_tested(), {"text": "Partir"}), llm_client, render_prompt=render, **options)
+
+    assert len(result["nodes"]) == 5
+    assert [max_choices for _, max_choices in rendered] == [ceiling] * 5
+    followups = [body for body, _ in rendered if "Partir" in body]
+    assert len(followups) == 1 and "Alors ?" in followups[0] and "Continue" in followups[0]
+
+
+@pytest.mark.asyncio
+async def test_batch_reports_progress_and_keeps_the_order_of_the_choices(llm_client: MagicMock) -> None:
+    """La première réponse finit la dernière ; un suivi en panne n'annule rien."""
+    written = llm_client.generate_variants.return_value
+    second_done = asyncio.Event()
+
+    async def answer(**options: Any) -> Any:
+        if "Rester" in options["prompt"]:
+            await second_done.wait()
+        else:
+            second_done.set()
+        return written
+
+    llm_client.generate_variants = AsyncMock(side_effect=answer)
+    progress: List[Tuple[int, int]] = []
+
+    def report(completed: int, total: int) -> None:
+        progress.append((completed, total))
+        raise RuntimeError("suivi fermé")
+
+    result = await _run(
+        _parent({"text": "Rester"}, {"text": "Partir"}), llm_client, progress_callback=report
+    )
+
+    assert [c["via_choice_index"] for c in result["connections"]] == [0, 1]
+    assert progress == [(1, 2), (2, 2)]
+
+
+@pytest.mark.asyncio
+async def test_first_failure_stops_a_batch_that_wants_everything(llm_client: MagicMock) -> None:
+    """Sans ``allow_partial``, l'erreur de la réponse remonte telle quelle et annule les autres appels."""
+    cancelled: List[bool] = []
+
+    async def answer(**options: Any) -> Any:
+        if "Rester" in options["prompt"]:
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cancelled.append(True)
+                raise
+        raise LLMProviderError(503)
+
+    llm_client.generate_variants = AsyncMock(side_effect=answer)
+
+    with pytest.raises(LLMProviderError):
+        await _run(_parent({"text": "Rester"}, {"text": "Partir"}), llm_client, allow_partial=False)
+
+    assert cancelled == [True]

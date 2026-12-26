@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Union
 
 from core.llm.llm_client import ILLMClient
+from services.gdd_context_fingerprint import NotedGddContext
 from services.generation_stream import describe_generation_error
 from services.graph_choice_slots import count_open_slots
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
@@ -65,6 +66,7 @@ class BatchParentResult:
     failed_choices_count: Optional[int] = None
     total_choices_count: Optional[int] = None
     context_gdd_content_fingerprint: Optional[str] = None
+    context_gdd_selections: Optional[Dict[str, Any]] = None
 
 
 # Peut être une coroutine : elle est alors attendue avant le parent suivant.
@@ -107,7 +109,7 @@ def _result_from_generation(
     parent_node_id: str,
     result: GenerationResult,
     *,
-    fingerprint: Optional[str] = None,
+    noted: Optional[NotedGddContext] = None,
 ) -> BatchParentResult:
     """Mappe un ``GenerationResult`` vers un item de rapport."""
     connections: List[Dict[str, Any]] = []
@@ -134,7 +136,8 @@ def _result_from_generation(
         failed_choices_count=result.failed_choices_count,
         total_choices_count=result.total_choices_count,
         warning=" ".join(result.warnings) or None,
-        context_gdd_content_fingerprint=fingerprint,
+        context_gdd_content_fingerprint=noted.fingerprint if noted else None,
+        context_gdd_selections=noted.selections if noted else None,
     )
 
 
@@ -168,8 +171,8 @@ class BatchNodeGenerationService:
         max_choices: Optional[int] = None,
         choices_mode: Optional[str] = None,
         enrich_context: Optional[EnrichContextFn] = None,
-        fingerprint_for: Optional[
-            Callable[[Dict[str, Any]], Optional[str]]
+        note_context: Optional[
+            Callable[[Dict[str, Any]], Optional[NotedGddContext]]
         ] = None,
         should_cancel: Optional[CancelCallback] = None,
         on_progress: Optional[ProgressCallback] = None,
@@ -191,7 +194,8 @@ class BatchNodeGenerationService:
             max_choices: Plafond de choix enfants.
             choices_mode: ``free`` ou ``capped``.
             enrich_context: Enrichissement scène (dramatis) par parent.
-            fingerprint_for: Empreinte GDD optionnelle, calculée sur la sélection brute.
+            note_context: Fiches GDD à noter sur les nœuds et leur empreinte, tirées de la
+                sélection brute.
             should_cancel: Callback d'annulation entre parents.
             on_progress: ``(current, total, detail)`` après chaque parent.
             on_item: Point de reprise, appelé avec le résultat de chaque parent
@@ -264,15 +268,11 @@ class BatchNodeGenerationService:
                     max_context_tokens=max_context_tokens,
                     game_rules=game_rules,
                 )
-                fp = (
-                    await asyncio.to_thread(fingerprint_for, raw_ctx)
-                    if fingerprint_for
-                    else None
+                noted = (
+                    await asyncio.to_thread(note_context, raw_ctx) if note_context else None
                 )
                 items.append(
-                    _result_from_generation(
-                        parent.parent_node_id, result, fingerprint=fp
-                    )
+                    _result_from_generation(parent.parent_node_id, result, noted=noted)
                 )
             except ValueError as exc:
                 message = describe_generation_error(exc)[0]

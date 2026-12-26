@@ -5,6 +5,7 @@ un orchestrateur factice.
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, Iterator, List
 from unittest.mock import AsyncMock, MagicMock
 
@@ -19,7 +20,7 @@ from api.dependencies import (
 )
 from api.main import app
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import _estimate_cost_cache
+from api.routers.graph_cost import _prompt_cache
 from core.llm.fallback_client import FallbackLLMClient
 from services.graph_node_orchestrator import GenerationResult
 from services.graph_prompt_preview import PreviewInput, split_prompt_sections
@@ -51,9 +52,9 @@ class _SpyFactory:
 @pytest.fixture(autouse=True)
 def clear_cache() -> Iterator[None]:
     """Le cache d'estimation ne doit pas répondre à la place de la construction."""
-    _estimate_cost_cache.clear()
+    _prompt_cache.clear()
     yield
-    _estimate_cost_cache.clear()
+    _prompt_cache.clear()
     app.dependency_overrides.clear()
 
 
@@ -151,6 +152,40 @@ def test_preview_refused_to_guest(client: TestClient) -> None:
     )
     response = client.post(f"{BASE}/prompt-preview", json=_body())
     assert response.status_code == 403
+
+
+def test_state_bar_and_drawer_share_one_prompt(client: TestClient, spy_factory: _SpyFactory) -> None:
+    """Demandés ensemble pour la même suite, l'estimation et l'aperçu ne construisent qu'un prompt."""
+    paths = ("estimate-cost", "prompt-preview") * 2
+    with ThreadPoolExecutor(max_workers=len(paths)) as pool:
+        responses = list(pool.map(lambda path: client.post(f"{BASE}/{path}", json=_body()), paths))
+
+    assert [response.status_code for response in responses] == [200] * len(paths)
+    assert len(spy_factory.calls) == 1
+    assert responses[1].json() == responses[3].json()
+    assert {response.json()["prompt_tokens"] for response in responses} == {responses[0].json()["prompt_tokens"]}
+
+
+def test_preview_cache_follows_the_request_and_the_gdd(client: TestClient, spy_factory: _SpyFactory) -> None:
+    """Une autre consigne ou un GDD relu refont le prompt ; l'effort de raisonnement, lui, n'y entre pas."""
+
+    def preview(**changes: Any) -> Dict[str, Any]:
+        response = client.post(f"{BASE}/prompt-preview", json=_body(**changes))
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    preview()
+    assert "Il pleut." in preview(user_instructions="Il pleut.")["raw_prompt"]
+    assert len(spy_factory.calls) == 2
+
+    low, high = preview(reasoning_effort="low"), preview(reasoning_effort="high")
+    assert low["completion_tokens"] < high["completion_tokens"]
+    assert (low["reasoning_effort"], high["reasoning_effort"]) == ("low", "high")
+    assert len(spy_factory.calls) == 2
+
+    spy_factory.inner._context_builder.load_gdd_files()
+    preview()
+    assert len(spy_factory.calls) == 3
 
 
 def test_split_roles_and_place() -> None:

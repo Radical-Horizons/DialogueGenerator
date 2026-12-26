@@ -20,6 +20,10 @@ paths:
 
 Détection : `_is_metadata_field()` utilise d’abord `Introduction` si présent, sinon `sections`, sinon l’heuristique historique sans ces clés.
 
+### Nom d'une section
+
+Une section vit sur la fiche sous `sections.<slug>` ; le sélecteur de champs et les réglages enregistrés la nomment `sections._general.<slug>` (`VIRTUAL_SECTION_PREFIX`, `services/gdd_sections_split.py`), résolu par `extract_gdd_field_value`. Le bloc unique `sections._general` d'un ancien export, que le serveur redécoupait à la lecture, n'est plus lu depuis le 2026-12-26 : aucune des 3 870 fiches ne le porte.
+
 ### 2. Champs essentiels (`is_essential`)
 
 - **Contexte narratif** : Définis dans `context_organizer.ESSENTIAL_CONTEXT_FIELDS`

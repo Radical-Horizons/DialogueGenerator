@@ -6,19 +6,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
-import {
-  CONNECTION_LOST_MESSAGE,
-  WRITE_SLOT_RECONNECT_GRACE_MS,
-  useWriteSlotStore,
-  writeSlotKey,
-  generatedKey,
-  type WriteSlotTarget,
-} from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { WRITE_SLOT_RECONNECT_GRACE_MS } from './writeSlot/jobStream'
+import { CONNECTION_LOST_MESSAGE } from './writeSlot/jobs'
+import { writeSlotKey, generatedKey, type WriteSlotTarget } from './writeSlot/model'
 import { useGraphViewStore } from './graphViewStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getBudget } from '../api/costs'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
+import { FakeEventSource } from '../testFixtures/generationJobs'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -46,27 +43,6 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-
-class FakeEventSource {
-  static readonly CONNECTING = 0
-  static readonly OPEN = 1
-  static readonly CLOSED = 2
-  static instances: FakeEventSource[] = []
-  readyState = 1
-  onopen: (() => void) | null = null
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeEventSource.instances.push(this)
-  }
-  addEventListener() {}
-  close() {
-    this.readyState = 2
-  }
-  emit(data: Record<string, unknown>) {
-    this.onmessage?.({ data: JSON.stringify(data) })
-  }
-}
 
 let frames: Array<() => void> = []
 function flushFrames() {
@@ -198,6 +174,13 @@ describe('writeSlotStore (story 20.11 lot B)', () => {
     unsubscribe()
     expect(sets).toBe(1)
     expect(slot()).toMatchObject({ draft: { line: 'Je pars' }, trace: 'Il hésite. ', costEngagedUsd: 0.002, receivedTokens: 9 })
+  })
+
+  it('prompt parti : son coût s’affiche avant tout texte, même d’un modèle qui répond d’un bloc', async () => {
+    await generate()
+    source().emit({ type: 'sent', cost_engaged_usd: 0.004, received_tokens: 0 })
+    flushFrames()
+    expect(slot()).toMatchObject({ status: 'streaming', costEngagedUsd: 0.004, receivedTokens: 0, trace: '' })
   })
 
   it('complete : réplique posée par le front, reliée à la réponse, À VALIDER, teinte et coût gardés', async () => {

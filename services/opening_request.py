@@ -58,6 +58,16 @@ class BasePromptRequest(BaseModel):
         description="Nombre maximum de tokens de completion à utiliser pour l'estimation de coût",
     )
 
+    reasoning_effort: Optional[
+        Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+    ] = Field(
+        None,
+        description=(
+            "Niveau de raisonnement GPT-5.6 (none=rapide, max=exploration maximale). "
+            "« minimal » reste accepté pour compatibilité UI."
+        ),
+    )
+
     @field_validator('max_context_tokens')
     @classmethod
     def validate_max_context_tokens(cls, v: int) -> int:
@@ -73,15 +83,6 @@ class BasePromptRequest(BaseModel):
 
 class GenerateUnityDialogueRequest(BasePromptRequest):
     """Demande de la première réplique d'une scène (sans parent)."""
-    reasoning_effort: Optional[
-        Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
-    ] = Field(
-        None,
-        description=(
-            "Niveau de raisonnement GPT-5.6 (none=rapide, max=exploration maximale). "
-            "« minimal » reste accepté pour compatibilité UI."
-        ),
-    )
     dialogue_id: Optional[str] = Field(
         None,
         description=(

@@ -22,11 +22,15 @@ from api.dependencies import (
 )
 from api.main import app
 from api.routers.auth import get_current_user
-from api.routers.graph_cost import _estimate_cost_cache
+from api.routers.graph_cost import _prompt_cache
+from constants import ModelNames
+from services.token_estimation_service import expected_completion_tokens
 
 BASE = "/api/v1/unity-dialogues/graph"
 PROMPT_TOKENS = 12_500
-COMPLETION_TOKENS = 800
+WRITTEN_TOKENS = 800
+# Le modèle par défaut raisonne : son raisonnement est facturé avec la réponse.
+COMPLETION_TOKENS = expected_completion_tokens(WRITTEN_TOKENS, ModelNames.STANDARD)
 ONE_CALL_USD = (PROMPT_TOKENS + COMPLETION_TOKENS) / 1_000_000
 
 TESTED_CHOICE: Dict[str, Any] = {"text": "Convaincre.", "test": "Sociabilité+Rhétorique:8"}
@@ -89,7 +93,7 @@ def services() -> Iterator[Dict[str, MagicMock]]:
     factory.default_system_prompt.return_value = "système"
     factory.build.return_value.render.return_value = "prompt"
     tokens = MagicMock()
-    tokens.estimate_tokens.return_value = (PROMPT_TOKENS, COMPLETION_TOKENS)
+    tokens.estimate_tokens.return_value = (PROMPT_TOKENS, WRITTEN_TOKENS)
     pricing = MagicMock()
     pricing.calculate_cost.side_effect = lambda *args, **kwargs: (
         sum(args[1:3]) if args[1:] else kwargs["prompt_tokens"] + kwargs["completion_tokens"]
@@ -122,12 +126,12 @@ def services() -> Iterator[Dict[str, MagicMock]]:
         "role": "writer",
         "is_active": True,
     }
-    _estimate_cost_cache.clear()
+    _prompt_cache.clear()
     try:
         yield {"cost": cost, "orchestrator": orchestrator}
     finally:
         app.dependency_overrides.clear()
-        _estimate_cost_cache.clear()
+        _prompt_cache.clear()
 
 
 def _body(target: Dict[str, Any]) -> Dict[str, Any]:

@@ -15,7 +15,7 @@ from services.document_persistence_service import (
     DocumentPersistenceService,
 )
 from services.llm_usage_stats import aware
-from services.repositories.llm_usage_repository import LLMUsageCostLine
+from services.repositories.llm_usage_repository import LLMUsageCostLine, is_unkept_option
 from services.unity_dialogue_search_fields import extract_document_title, extract_explicit_title
 
 logger = logging.getLogger(__name__)
@@ -132,7 +132,7 @@ class UsageReplyResolver:
 
     def _written_reply(self, record: LLMUsageCostLine, dialogue_id: str, scene: _Scene) -> Optional[str]:
         """Réplique de la scène qui porte encore le texte de cet appel, ``None`` sinon."""
-        if record.node_id in scene.nodes:
+        if record.node_id in scene.nodes and not is_unkept_option(record):
             return None if self._replaced(record) else record.node_id
         node_id = self._pending_reply(dialogue_id, record.call_id)
         return node_id if node_id in scene.nodes else None
@@ -145,8 +145,8 @@ class UsageReplyResolver:
     def _pending_reply(self, dialogue_id: str, call_id: Optional[str]) -> Optional[str]:
         """Réplique dont une option pas encore gardée sort de cet appel.
 
-        Une variante est rattachée à l'identifiant neuf de sa génération, que la scène ne reçoit
-        jamais : seules les options du journal d'édition disent à quelle réplique elle appartient.
+        Une variante reste rattachée à sa réplique une fois écartée : seules les options du
+        journal d'édition disent qu'elle y est encore proposée.
         """
         if not call_id:
             return None

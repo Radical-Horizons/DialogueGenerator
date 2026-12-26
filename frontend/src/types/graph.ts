@@ -114,8 +114,8 @@ export interface GenerateNodeRequest extends GraphGenerationSettings {
    * toutes les issues vides. Issue déjà écrite ou choix sans test : 422.
    */
   target_outcome?: TestOutcomeName | null
-  /** Autre version d'une réplique déjà écrite ; absent : suite. Type inscrit au suivi d'usage. */
-  variant?: boolean
+  /** Réplique dont on demande une autre option ; absent : suite. L'appel lui est rattaché au suivi d'usage. */
+  variant_of?: string
   generate_all_choices?: boolean
   choices_mode?: 'free' | 'capped'
   dialogue_id?: string
@@ -238,6 +238,8 @@ export interface GenerateNodeResponse {
   total_choices_count?: number | null
   /** Empreinte SHA-256 du contexte GDD au moment de la génération (Story 3.9). */
   context_gdd_content_fingerprint?: string | null
+  /** Fiches GDD à garder sur la réplique, celles de la recherche comprises : base de l'empreinte. */
+  context_gdd_selections?: Record<string, unknown> | null
   /** Avertissements non bloquants (ex. test hors catalogue caractéristiques/compétences). */
   warnings?: string[] | null
   /**

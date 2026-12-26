@@ -9,7 +9,8 @@ import { useDrawerStore } from './drawerStore'
 import { useSceneLotStore } from './sceneLotStore'
 import { useEditJournalStore } from './editJournalStore'
 import { RECEIVED_TEXTS_STORAGE_KEY, useReceivedTextsStore } from './receivedTexts'
-import { generatedKey, useWriteSlotStore, variantKey, writeSlotKey, type WriteSlotTarget } from './writeSlotStore'
+import { useWriteSlotStore } from './writeSlotStore'
+import { generatedKey, variantKey, writeSlotKey, type WriteSlotTarget } from './writeSlot/model'
 import { createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getEditJournal } from '../api/editJournal'
 import { rejectNode as rejectNodeApi } from '../api/graph'
@@ -25,6 +26,7 @@ import {
 import { commitNodeText } from './utils/nodeTextField'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import { noteGraphEditorMounted, noteGraphEditorUnmounted } from './utils/dialogueOrigin'
+import { FakeEventSource } from '../testFixtures/generationJobs'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -75,27 +77,6 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-
-class FakeEventSource {
-  static readonly CONNECTING = 0
-  static readonly OPEN = 1
-  static readonly CLOSED = 2
-  static instances: FakeEventSource[] = []
-  readyState = 1
-  onopen: (() => void) | null = null
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeEventSource.instances.push(this)
-  }
-  addEventListener() {}
-  close() {
-    this.readyState = 2
-  }
-  emit(data: Record<string, unknown>) {
-    this.onmessage?.({ data: JSON.stringify(data) })
-  }
-}
 
 const SCENE = 'forge'
 const OTHER = 'autre'
@@ -193,6 +174,7 @@ function lot(overrides: Partial<SceneLotJob> = {}): SceneLotJob {
     prompt_tokens: 1,
     completion_tokens: 1,
     estimated_cost_eur: 0,
+    spent_tokens: 0,
     spent_cost_eur: 0,
     ...overrides,
   } as SceneLotJob
@@ -372,11 +354,11 @@ describe('options (F5, F6)', () => {
     expect(slots().replies[GK].options[slots().replies[GK].shown].line).toBe(lineOf('gen-1'))
   })
 
-  it('le serveur sait si l’appel écrit une suite ou une variante (story 13.1)', async () => {
+  it('le serveur sait si l’appel écrit une suite, ou une variante de quelle réplique (story 13.1)', async () => {
     await firstReply()
     await variant('Texte deux.', 'call-2')
-    const requests = vi.mocked(createGenerateNodeJob).mock.calls.map(([request]) => request.variant)
-    expect(requests).toEqual([undefined, true])
+    const requests = vi.mocked(createGenerateNodeJob).mock.calls.map(([request]) => request.variant_of)
+    expect(requests).toEqual([undefined, 'gen-1'])
   })
 
   it('variante, CTRL+Z, ‹ puis › : l’option affichée est celle du nœud et chacune garde son texte', async () => {

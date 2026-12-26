@@ -1765,6 +1765,7 @@ describe('SceneShell — revue en série (story 20.12 lot C)', () => {
     prompt_tokens: 0,
     completion_tokens: 0,
     estimated_cost_eur: 0,
+    spent_tokens: 0,
     spent_cost_eur: 0,
   }
 

@@ -65,7 +65,7 @@ from services.llm_call_provenance import capture_llm_calls
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
-from services.token_estimation_service import TokenEstimationService
+from services.token_estimation_service import TokenEstimationService, expected_completion_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -93,13 +93,12 @@ class _RewritePrompt:
 def _build_rewrite_prompt(
     body: RewriteSpanRequest,
     *,
-    config_service: ConfigurationService,
     token_service: TokenEstimationService,
     prompt_context_factory: GraphPromptContextFactory,
     context_builder: ContextBuilder,
 ) -> _RewritePrompt:
     """Construit le prompt envoyé et l'estime (bloquant : contexte GDD, comptage)."""
-    model_id, _provider = resolve_model_and_provider(body.llm_model_identifier, config_service)
+    model_id, _provider = resolve_model_and_provider(body.llm_model_identifier)
     dramatis, enriched = resolve_and_enrich_graph_context(
         body.context_selections or {},
         player_character_id=body.player_character_id,
@@ -139,10 +138,12 @@ def _build_rewrite_prompt(
         f"{system_prompt}\n\n{prompt}", model_id
     )
     span_tokens, _ = token_service.estimate_tokens(data.span, model_id)
-    completion_tokens = span_tokens * REWRITE_VARIANT_COUNT + REWRITE_COMPLETION_OVERHEAD_TOKENS
-    # La longueur maximale des Réglages plafonne la réponse : elle borne aussi l'estimation.
-    if body.max_completion_tokens:
-        completion_tokens = min(completion_tokens, body.max_completion_tokens)
+    completion_tokens = expected_completion_tokens(
+        span_tokens * REWRITE_VARIANT_COUNT + REWRITE_COMPLETION_OVERHEAD_TOKENS,
+        model_id,
+        reasoning_effort=body.reasoning_effort,
+        max_completion_tokens=body.max_completion_tokens,
+    )
     return _RewritePrompt(
         system_prompt=system_prompt,
         prompt=prompt,
@@ -172,7 +173,6 @@ def _cost_usd(pricing_service: LLMPricingService, built: _RewritePrompt) -> floa
 async def estimate_rewrite_span(
     current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
     body: RewriteSpanRequest,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -191,7 +191,6 @@ async def estimate_rewrite_span(
     built = await asyncio.to_thread(
         _build_rewrite_prompt,
         body,
-        config_service=config_service,
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
@@ -235,7 +234,6 @@ async def rewrite_span(
     built = await asyncio.to_thread(
         _build_rewrite_prompt,
         body,
-        config_service=config_service,
         token_service=token_service,
         prompt_context_factory=prompt_context_factory,
         context_builder=context_builder,
