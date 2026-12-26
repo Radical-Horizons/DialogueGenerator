@@ -76,8 +76,7 @@ def aucun_client_llm(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     [
         (f"{GRAPH}/expand-tree", EXPANSION),
         (f"{GRAPH}/evaluate-dialogue-quality", EVALUATION),
-        ("/api/v1/dialogues/generate/jobs", OPENING),
-        ("/api/v1/dialogues/generate/unity-dialogue", OPENING),
+        (f"{GRAPH}/opening/jobs", OPENING),
     ],
 )
 def test_budget_epuise_refuse_avant_tout_appel(
@@ -103,7 +102,7 @@ def test_ouverture_refusee_ne_cree_aucun_job(
     create_job = MagicMock()
     monkeypatch.setattr(GenerationJobManager, "create_job", create_job)
 
-    assert client.post("/api/v1/dialogues/generate/jobs", json=OPENING).status_code == 429
+    assert client.post(f"{GRAPH}/opening/jobs", json=OPENING).status_code == 429
     create_job.assert_not_called()
 
 
@@ -116,7 +115,7 @@ def test_ouverture_estimee_sur_son_prompt_et_non_au_forfait(
 
     def estimated_cost(**changes: Any) -> float:
         budget_epuise.check_budget.reset_mock()
-        response = client.post("/api/v1/dialogues/generate/jobs", json={**OPENING, **changes})
+        response = client.post(f"{GRAPH}/opening/jobs", json={**OPENING, **changes})
         assert response.status_code == 429, response.text
         budget_epuise.check_budget.assert_called_once()
         return budget_epuise.check_budget.call_args.kwargs["estimated_cost"]

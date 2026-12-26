@@ -71,8 +71,6 @@ KNOWN_API_IMPORTS: frozenset[tuple[str, str]] = frozenset(
         ("services/template_service.py", "api.schemas.template"),
         ("services/template_suggestion_service.py", "api.schemas.template"),
         ("services/template_suggestion_service.py", "api.utils.job_ownership"),
-        ("services/unity_dialogue_orchestrator.py", "api.exceptions"),
-        ("services/unity_dialogue_orchestrator.py", "api.schemas.dialogue"),
         ("services/unity_export_validation_service.py", "api.utils.unity_schema_validator"),
         ("services/unity_persisted_document_io.py", "api.exceptions"),
         ("services/visibility_condition_validation.py", "api.schemas.visibility_conditions"),

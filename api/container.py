@@ -792,7 +792,7 @@ class ServiceContainer:
 
     @_created_once
     def get_graph_prompt_context_factory(self) -> "GraphPromptContextFactory":
-        """Contexte GDD + catalogues des prompts du graphe (mêmes services que « Générer »)."""
+        """Contexte GDD + catalogues des prompts de génération de réplique."""
         if self._graph_prompt_context_factory is None:
             from services.graph_prompt_context import GraphPromptContextFactory
 
@@ -812,6 +812,7 @@ class ServiceContainer:
 
             self._dialogue_tree_expansion_service = DialogueTreeExpansionService(
                 graph_orchestrator=self.get_graph_node_orchestrator(),
+                context_builder=self.get_context_builder(),
             )
             logger.info("DialogueTreeExpansionService initialisé dans le container.")
         return self._dialogue_tree_expansion_service
@@ -905,32 +906,6 @@ class ServiceContainer:
 
         root = Path(__file__).resolve().parent.parent
         return resolve_gdd_categories_path(root)
-
-    def get_unity_dialogue_orchestrator(self, request_id: str):
-        """Crée un orchestrateur Unity Dialogue avec toutes les dépendances.
-        
-        Utilise le pattern Factory pour créer une nouvelle instance d'orchestrateur
-        à chaque appel, injectant toutes les dépendances nécessaires depuis le container.
-        Chaque requête obtient sa propre instance avec un request_id unique pour le logging.
-        
-        Args:
-            request_id: ID unique de la requête pour le logging et le suivi.
-            
-        Returns:
-            Instance de UnityDialogueOrchestrator configurée avec toutes les dépendances.
-        """
-        from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
-        
-        return UnityDialogueOrchestrator(
-            dialogue_service=self.get_dialogue_generation_service(),
-            prompt_engine=self.get_prompt_engine(),
-            skill_service=self.get_skill_catalog_service(),
-            trait_service=self.get_trait_catalog_service(),
-            config_service=self.get_config_service(),
-            usage_service=self.get_llm_usage_service(),
-            unity_generation_service=self.get_unity_dialogue_generation_service(),
-            request_id=request_id
-        )
 
     def close(self) -> None:
         """Ferme les ressources SQLite détenues par le container."""

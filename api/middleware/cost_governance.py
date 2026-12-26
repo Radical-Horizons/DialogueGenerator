@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 # Endpoints à intercepter pour vérification budget
 GENERATION_ENDPOINTS = [
-    "/api/v1/dialogues/generate/unity-dialogue",
     "/api/v1/unity-dialogues/graph/generate-node",
     "/api/v1/unity-dialogues/graph/batch-generate-from-nodes/jobs",
     "/api/v1/unity-dialogues/graph/rewrite-span",  # Réécrire une sélection (story 20.13)
@@ -232,7 +231,7 @@ class CostGovernanceMiddleware(BaseHTTPMiddleware):
             prompt_tokens = DEFAULT_PROMPT_TOKENS * batch_count
             completion_tokens = DEFAULT_COMPLETION_TOKENS * batch_count
         else:
-            # Génération standard (unity-dialogue, generate-node)
+            # Génération d'une réplique
             prompt_tokens = DEFAULT_PROMPT_TOKENS
             completion_tokens = DEFAULT_COMPLETION_TOKENS
 

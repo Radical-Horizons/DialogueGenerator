@@ -12,8 +12,8 @@
  * « 4 ISSUES » (`group`, lot D) : consigne commune et estimation des issues vides ensemble ; pas
  * de frappe directe, CTRL+↵ lance un job par issue.
  *
- * Scène vide (`opening`, lot C) : même corps, « Générer la première réplique » passe par le job de
- * l'ouverture (`/dialogues/generate/jobs`), nourri par la fiche ; le résultat crée `START` avec ses options.
+ * Scène vide (`opening`, lot C) : même corps, « Générer la première réplique » est nourrie par la
+ * fiche ; le résultat crée `START` avec ses options.
  *
  * Au téléphone (story 20.18 lot A, board `Mobile`), Script seulement : au repos, ni en-tête de
  * locuteur ni « ou taper directement » ; consigne de 44 px, « Générer la suite » pleine largeur de

@@ -39,7 +39,7 @@ ROUTES = {
         {"document_id": "D", "parents": [{**SPEC, "parent_node_id": f"N{i}"} for i in range(10)]},
     ),
     "ouverture": (
-        "/api/v1/dialogues/generate/jobs",
+        "/api/v1/unity-dialogues/graph/opening/jobs",
         {"dialogue_id": "D", "user_instructions": "Ouverture", "context_selections": {"characters_full": ["Voknir"]}},
     ),
 }
@@ -50,6 +50,7 @@ def orchestrator(api: Dict[str, Any]) -> MagicMock:  # noqa: F811
     """Orchestrateur factice : aucun appel LLM."""
     fake = MagicMock()
     fake.generate = AsyncMock(side_effect=ValueError("arrêt du test"))
+    fake.generate_opening = AsyncMock(side_effect=ValueError("arrêt du test"))
     app.dependency_overrides[get_graph_node_orchestrator] = lambda: fake
     return fake
 
@@ -65,6 +66,7 @@ def test_dialogue_d_un_autre_auteur_refuse(
     assert response.status_code == 403, response.text
     assert "dialogue_access_denied" in response.text
     orchestrator.generate.assert_not_called()
+    orchestrator.generate_opening.assert_not_called()
 
 
 @pytest.mark.parametrize(

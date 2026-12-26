@@ -239,10 +239,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         # Démarrer la tâche de cleanup des jobs de génération (Story 0.2)
         try:
-            from api.services.generation_job_manager import get_graph_job_manager, get_job_manager
-            job_manager = get_job_manager()
-            await job_manager.start_cleanup_task()
-            await get_graph_job_manager().start_cleanup_task()
+            from api.services.generation_job_manager import get_job_manager
+            await get_job_manager().start_cleanup_task()
             logger.info("Cleanup task des jobs de génération démarrée")
         except Exception as e:
             logger.warning(f"Erreur lors du démarrage de la cleanup task: {e}")
@@ -337,10 +335,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         
         # Arrêter la tâche de cleanup des jobs (Story 0.2)
         try:
-            from api.services.generation_job_manager import get_graph_job_manager, get_job_manager
-            job_manager = get_job_manager()
-            await job_manager.stop_cleanup_task()
-            await get_graph_job_manager().stop_cleanup_task()
+            from api.services.generation_job_manager import get_job_manager
+            await get_job_manager().stop_cleanup_task()
             logger.info("Cleanup task des jobs de génération arrêtée")
         except Exception as e:
             logger.warning(f"Erreur lors de l'arrêt de la cleanup task: {e}")
@@ -761,7 +757,6 @@ from api.routers import (
     scene_lots,
     templates,
     author_profiles,
-    streaming,
     unity_dialogues,
     user_settings,
     users,
@@ -781,7 +776,6 @@ app.include_router(
     tags=["AI Conversations"],
 )
 app.include_router(dialogue_shares.router, prefix="/api/v1/dialogues", tags=["Dialogue Shares"])
-app.include_router(streaming.router, prefix="/api/v1/dialogues", tags=["Dialogues"])  # SSE streaming (Story 0.2)
 app.include_router(unity_dialogues.router, prefix="/api/v1/unity-dialogues", tags=["Unity Dialogues"])
 app.include_router(documents.router, prefix="/api/v1/documents", tags=["Documents"])
 app.include_router(config.router, prefix="/api/v1/config", tags=["Configuration"])

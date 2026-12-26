@@ -40,7 +40,7 @@ def native_streaming_method(llm_client: Any) -> Optional[Callable[..., Any]]:
     """``generate_variants_streaming`` du client s'il diffuse vraiment, sinon ``None``.
 
     ``hasattr`` ne suffit pas : un ``MagicMock`` a tous les attributs. Seule une méthode
-    asynchrone (générateur ou coroutine) compte, comme dans ``UnityDialogueOrchestrator``.
+    asynchrone (générateur ou coroutine) compte.
     """
     streaming = getattr(llm_client, "generate_variants_streaming", None)
     if streaming is None or not callable(streaming):
@@ -218,7 +218,7 @@ class UnityDialogueGenerationService:
     ) -> UnityDialogueGenerationResponse:
         """Valide et normalise une réponse de génération déjà produite.
 
-        Partagée par l'appel d'un bloc et l'appel diffusé (graphe et page Générer) :
+        Partagée par l'appel d'un bloc et l'appel diffusé :
         mêmes invariants de type et de cardinalité des choix.
 
         Args:

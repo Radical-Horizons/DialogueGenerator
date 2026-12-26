@@ -67,7 +67,6 @@ if TYPE_CHECKING:
     from services.graph_node_orchestrator import GraphNodeOrchestrator
     from services.graph_prompt_context import GraphPromptContextFactory
     from services.llm_quality_judge_service import LLMQualityJudgeService
-    from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -435,26 +434,6 @@ def get_service_container(request: Request) -> ServiceContainer:
             "ServiceContainer not initialized in app.state. Ensure app.state.container is set in lifespan."
         )
     return container
-
-
-def get_unity_dialogue_orchestrator(
-    request: Request,
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> "UnityDialogueOrchestrator":
-    """Retourne l'orchestrateur Unity Dialogue via le container.
-
-    Le ``request_id`` de la requête est injecté pour homogénéiser les
-    métadonnées de logs et faciliter les tests.
-
-    Args:
-        request: La requête HTTP.
-        request_id: Identifiant de la requête.
-
-    Returns:
-        Instance de UnityDialogueOrchestrator.
-    """
-    container = get_service_container(request)
-    return container.get_unity_dialogue_orchestrator(request_id=request_id)
 
 
 def get_graph_prompt_context_factory(request: Request) -> "GraphPromptContextFactory":

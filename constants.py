@@ -191,8 +191,6 @@ class Defaults:
     MIN_CONTEXT_TOKENS = 10000  # Plancher sérieux contexte LLM + budget FR20 (Pydantic ge=, UI slider min)
     # Plafond API max_completion_tokens (aligné capacités modèles GPT-5.x ~128k ; UI slider peut être plus bas)
     MAX_COMPLETION_TOKENS = 128000
-    # Valeur par défaut pour max_completion_tokens (quand None)
-    DEFAULT_MAX_COMPLETION_TOKENS = 5000  # Valeur par défaut pour la génération de dialogues
     # Plafond mensuel par défaut (USD) pour un utilisateur sans entrée dans cost_budgets.json (0 = illimité si défini explicitement)
     DEFAULT_MONTHLY_LLM_QUOTA_USD = 10.0
     # Plafond batch export / download / preview Unity (FR50–FR53)

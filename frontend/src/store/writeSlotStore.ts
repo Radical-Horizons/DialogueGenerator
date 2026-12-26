@@ -15,8 +15,8 @@
  * affichée est le contenu du nœud ; les autres sont des instantanés hors du document. Changer
  * d'option recopie d'abord le nœud dans l'option quittée (retouches et liens gardés), puis écrit
  * l'autre sans étape d'undo. Variante, Réessayer et Régénérer passent par le même job diffusé, à la
- * clé `dialogue|nœud|variant` : un seul job par réplique. La première réplique d'une scène vide
- * passe par le job de génération d'un dialogue (`/dialogues/generate/jobs`).
+ * clé `dialogue|nœud|variant` : un seul job par réplique. La première réplique d'une scène vide est
+ * la même génération, sans parent.
  *
  * « 4 ISSUES » (lot D) : emplacement de groupe d'une réponse testée, à la clé de la réponse sans
  * issue. Sa consigne est commune ; CTRL+↵ lance un job par issue vide, chacun à la clé de son
@@ -51,14 +51,14 @@ import { savePendingEdits } from './utils/versionOrigin'
 import {
   cancelGenerateNodeJob,
   createGenerateNodeJob,
+  createOpeningJob,
   EMPTY_GENERATION_DRAFT,
   readGenerationDraft,
-  type CancelGenerateNodeJobResponse,
+  type GenerateNodeJob,
   type GenerationDraft,
   type GraphGenerationEvent,
 } from '../api/graphGenerationJobs'
 import { getBudget } from '../api/costs'
-import { cancelGenerationJob, createGenerationJob } from '../api/dialogues'
 import { postOptionKept } from '../api/llmUsage'
 import type { BudgetResponse } from '../types/costs'
 import type { GenerateNodeResponse } from '../types/graph'
@@ -90,7 +90,6 @@ import {
   keyOfGeneration,
   lostStream,
   OPENING_DEFAULT_INSTRUCTION,
-  openingNodeOf,
   openingSlotKey,
   provenanceForOption,
   receivedContent,
@@ -104,7 +103,6 @@ import {
   writtenInstruction,
   type GeneratedProvenance,
   type JobMeta,
-  type JobResult,
   type LotArrival,
   type LotArrivalOutcome,
   type RedoOptions,
@@ -570,7 +568,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     if (reply.options.length >= MAX_REPLY_OPTIONS) return 'full'
     const content = receivedContent(
       nodeId,
-      resultNodeOf(generation, result.response),
+      resultNodeOf(result.response),
       takenChoiceKeys(nodeId, reply, current),
     )
     const option: ReplyOption = {
@@ -579,7 +577,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       costUsd: result.costUsd,
       durationMs: result.durationMs,
       callId: result.callId,
-      ...resultIntention(generation, result.response),
+      ...resultIntention(result.response),
       model: generation.model ?? useLLMStore.getState().model,
       received: receivedOf(content),
     }
@@ -679,7 +677,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
   const applyJobResult = async (
     key: string,
     generation: WriteSlotGeneration,
-    response: JobResult,
+    response: GenerateNodeResponse,
     origin: DialogueOrigin | null,
     meta: JobMeta,
   ): Promise<{ outcome: 'applied' | 'closed' | UnappliedOutcome; nodeId: string | null }> => {
@@ -705,12 +703,12 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     if (generation.kind === 'variant') {
       const nodeId = generation.nodeId as string
       if (!isDialogueOpen({ documentId: generation.dialogueId, label: '' }, graph)) return { outcome: 'closed', nodeId: null }
-      return { outcome: applyVariant(key, generation, resultNodeOf(generation, response), meta), nodeId }
+      return { outcome: applyVariant(key, generation, resultNodeOf(response), meta), nodeId }
     }
     if (!open) return { outcome: 'closed', nodeId: null }
     if (generation.kind === 'opening') {
       if (graph.nodes.some((node) => node.id === OPENING_NODE_ID)) return { outcome: 'target', nodeId: null }
-      const raw = openingNodeOf(response)
+      const raw = resultNodeOf(response)
       const content = receivedContent(OPENING_NODE_ID, raw)
       const speaker = typeof raw?.speaker === 'string' && raw.speaker.trim() ? raw.speaker : generation.target.speaker
       writeOpening(speaker, { ...content, status: 'pending' })
@@ -727,7 +725,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     }
     const applied = await useGraphStore.getState().applyGenerateNodeResponse(
       target.parentNodeId,
-      response as GenerateNodeResponse,
+      response,
       {
         // La consigne n'entre jamais dans le document (pas de `lastGenerationInstructions`).
         instructions: '',
@@ -794,8 +792,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       cost?: number
       received?: number
     } = { trace: '' }
-    /** Coût réel annoncé avant `complete` par le job d'ouverture (`metadata`). */
-    let reportedCostUsd: number | null = null
     let cancelFrame: (() => void) | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
     const clearReconnect = () => {
@@ -845,18 +841,14 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     source.onmessage = (event: MessageEvent) => {
       clearReconnect()
       stall.kick()
-      let data: GraphGenerationEvent | { type: 'metadata'; cost_usd?: number }
+      let data: GraphGenerationEvent
       try {
-        data = JSON.parse(event.data) as GraphGenerationEvent | { type: 'metadata'; cost_usd?: number }
+        data = JSON.parse(event.data) as GraphGenerationEvent
       } catch {
         return
       }
-      if ('cost_engaged_usd' in data && typeof data.cost_engaged_usd === 'number') pending.cost = data.cost_engaged_usd
-      if ('received_tokens' in data && typeof data.received_tokens === 'number') pending.received = data.received_tokens
-      if (data.type === 'metadata') {
-        if (typeof data.cost_usd === 'number') reportedCostUsd = data.cost_usd
-        return
-      }
+      if (typeof data.cost_engaged_usd === 'number') pending.cost = data.cost_engaged_usd
+      if (typeof data.received_tokens === 'number') pending.received = data.received_tokens
       if (data.type === 'draft') {
         pending.draft = readGenerationDraft(data.draft) ?? pending.draft
         schedule()
@@ -872,16 +864,16 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         closeRunner(key)
         const generation = generationOf(key, runId)
         if (!generation) return
-        const result = data.result as JobResult
+        const { result } = data
         const meta: JobMeta = {
           durationMs: Date.now() - generation.startedAt,
-          costUsd: typeof data.cost_usd === 'number' ? data.cost_usd : reportedCostUsd ?? generation.costEngagedUsd,
+          costUsd: typeof data.cost_usd === 'number' ? data.cost_usd : generation.costEngagedUsd,
           callId: typeof data.call_id === 'string' ? data.call_id : null,
-          ...resultIntention(generation, result),
+          ...resultIntention(result),
         }
-        const resultDraft = readGenerationDraft(resultNodeOf(generation, result))
+        const resultDraft = readGenerationDraft(resultNodeOf(result))
         const received = resultDraft ?? generation.draft
-        const finalDraft = { ...received, choices: draftChoicesOf(resultNodeOf(generation, result)) ?? received.choices }
+        const finalDraft = { ...received, choices: draftChoicesOf(resultNodeOf(result)) ?? received.choices }
         void (async () => {
           let outcome: 'applied' | 'closed' | UnplacedReason
           try {
@@ -921,11 +913,6 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
           return
         }
         if (forgetResumed(key, runId, readGenerationDraft(data.draft))) return
-        // Job d'ouverture : l'interruption arrive en erreur de code `cancelled`.
-        if (data.code === 'cancelled') {
-          onStopped(key, runId, readGenerationDraft(data.draft), data.cost_engaged_usd)
-          return
-        }
         fail(key, runId, data.message || 'La génération a échoué.', data.code || 'internal', readGenerationDraft(data.draft))
       }
     }
@@ -978,14 +965,15 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     return generation.runId
   }
 
-  /** Crée le job de la génération : job d'ouverture pour une ouverture, graphe sinon. */
-  const createJob = async (
-    generation: WriteSlotGeneration,
-    getGraph: () => GraphState,
-  ): Promise<{ job_id: string; stream_url: string } | null> => {
+  /** Interrompu ou retiré pendant la préparation : aucun job, donc aucun appel. */
+  const isStillWanted = (generation: WriteSlotGeneration): boolean =>
+    get().generations[keyOfGeneration(generation)]?.status === 'starting'
+
+  const createJob = async (generation: WriteSlotGeneration, getGraph: () => GraphState): Promise<GenerateNodeJob | null> => {
     if (generation.opening) {
       const request = await buildOpeningRequest(generation.instructions)
-      return createGenerationJob(generation.kind === 'variant' ? { ...request, variant: true } : request)
+      if (!isStillWanted(generation)) return null
+      return createOpeningJob(generation.kind === 'variant' ? { ...request, variant: true } : request)
     }
     const { target } = generation
     const choiceIndex =
@@ -999,13 +987,9 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       ...(target.outcome ? { target_outcome: target.outcome } : {}),
       ...(generation.kind === 'variant' ? { reopen_node_id: generation.nodeId } : {}),
     })
-    // Interrompu ou retiré pendant la préparation : aucun job, donc aucun appel.
-    if (get().generations[keyOfGeneration(generation)]?.status !== 'starting') return null
+    if (!isStillWanted(generation)) return null
     return createGenerateNodeJob(built.request)
   }
-
-  const cancelJob = (generation: Pick<WriteSlotGeneration, 'opening'>, jobId: string) =>
-    generation.opening ? cancelGenerationJob(jobId) : cancelGenerateNodeJob(jobId)
 
   const start = async (key: string, generation: WriteSlotGeneration, from: LaunchScene): Promise<void> => {
     const { origin, getGraph } = from
@@ -1019,7 +1003,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       const current = generationOf(key, runId)
       if (!current || current.status !== 'starting') {
         // Interrompu ou retiré pendant la création : le job ne doit rien dépenser pour personne.
-        void cancelJob(generation, job.job_id).catch(() => {})
+        void cancelGenerateNodeJob(job.job_id).catch(() => {})
         return
       }
       patchGeneration(key, runId, { status: 'streaming', jobId: job.job_id, streamUrl: job.stream_url })
@@ -1465,7 +1449,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       if (generation.status !== 'streaming' || !generation.jobId) return
       patchGeneration(key, runId, { status: 'interrupting' })
       try {
-        const response = (await cancelJob(generation, generation.jobId)) as Partial<CancelGenerateNodeJobResponse>
+        const response = await cancelGenerateNodeJob(generation.jobId)
         if (response.success) {
           onStopped(key, runId, readGenerationDraft(response.draft), response.cost_engaged_usd)
           return
@@ -1501,7 +1485,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
             durationMs,
             costUsd,
             callId,
-            ...resultIntention(generation, response),
+            ...resultIntention(response),
           })
         } catch (error) {
           console.error('Résultat de la génération non posé :', error)
@@ -1572,7 +1556,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       if (!generation) return
       closeRunner(key)
       if (ACTIVE_STATUSES.has(generation.status) && generation.jobId) {
-        void cancelJob(generation, generation.jobId).catch(() => {})
+        void cancelGenerateNodeJob(generation.jobId).catch(() => {})
       }
       dropGeneration(key)
     },

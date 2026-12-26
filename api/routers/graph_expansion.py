@@ -21,7 +21,6 @@ from api.dependencies import (
     get_llm_usage_service,
     get_request_id,
     get_token_estimation_service,
-    get_unity_dialogue_orchestrator,
     require_non_guest,
 )
 from api.exceptions import APIException, InternalServerException, ValidationException
@@ -62,7 +61,6 @@ from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 from services.unity_export_validation_service import validate_unity_export_document
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 
@@ -209,7 +207,6 @@ async def expand_tree(
     request_data: ExpandTreeRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     expansion_service: Annotated[DialogueTreeExpansionService, Depends(get_dialogue_tree_expansion_service)],
-    unity_orchestrator: Annotated[UnityDialogueOrchestrator, Depends(get_unity_dialogue_orchestrator)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
     token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
@@ -306,7 +303,6 @@ async def expand_tree(
         try:
             with usage_action("lot"), collect_node_provenance() as provenance:
                 result = await expansion_service.expand(
-                    unity_orchestrator=unity_orchestrator,
                     llm_client=llm_client,
                     user_instructions=request_data.user_instructions,
                     context_selections=request_data.context_selections,
@@ -315,7 +311,6 @@ async def expand_tree(
                     npc_speaker_id=request_data.npc_speaker_id,
                     player_character_id=request_data.player_character_id,
                     llm_model_identifier=llm_model,
-                    title=request_data.title,
                     scene_type=request_data.scene_type,
                     include_narrative_guides=request_data.include_narrative_guides,
                     organization_mode=request_data.organization_mode,
@@ -324,8 +319,6 @@ async def expand_tree(
                     allow_partial=request_data.allow_partial,
                     system_prompt_override=request_data.system_prompt_override,
                     game_rules=request_data.game_rules,
-                    max_completion_tokens=request_data.max_completion_tokens,
-                    reasoning_effort=request_data.reasoning_effort,
                     max_llm_calls=MAX_TREE_LLM_CALLS,
                 )
         except TreeExpansionError as exc:

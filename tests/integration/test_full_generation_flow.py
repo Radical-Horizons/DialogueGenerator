@@ -84,7 +84,7 @@ class TestFullGenerationFlow:
         is_valid, errors = renderer.validate_nodes(enriched_nodes)
         
         # WHEN: Rendu JSON
-        json_output = renderer.render_unity_nodes(enriched_nodes)
+        json_output = json.dumps(renderer.normalized_nodes(enriched_nodes))
         
         # THEN: Validation doit réussir
         assert is_valid is True, f"Erreurs de validation: {errors}"

@@ -1,5 +1,5 @@
 # Single worker: generation jobs + SSE live in process memory.
-# workers > 1 without sticky sessions causes POST /generate/jobs on worker A
+# workers > 1 without sticky sessions causes POST /generate-node/jobs on worker A
 # and EventSource on worker B to return 404 (job not found in other worker memory).
 workers = 1
 
