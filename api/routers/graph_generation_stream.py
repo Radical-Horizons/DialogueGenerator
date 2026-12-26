@@ -61,7 +61,7 @@ from api.schemas.graph import (
     GenerationDraft,
 )
 from api.services.auth_service import AuthService
-from api.services.generation_job_manager import get_job_manager, has_terminal_event
+from api.services.generation_job_manager import get_job_manager
 from api.utils.graph_estimation import raise_if_opening_over_budget, raise_if_requests_over_budget
 from api.utils.job_ownership import job_owner_key
 from api.utils.sse_job_token import create_sse_job_token
@@ -484,12 +484,6 @@ async def stream_graph_generation(
             continue
         index, payload = item
         yield format_sse(payload, index)
-
-    job_now = manager.get_job(job_id)
-    if job_now is not None and not has_terminal_event(job_now):
-        status_now = job_now.get("status")
-        message = job_now.get("error") or f"Job en état terminal: {status_now}"
-        yield format_sse({"type": "error", "message": message, "code": status_now})
 
 
 @router.get("/generate-node/jobs/{job_id}/stream", response_class=StreamingResponse)

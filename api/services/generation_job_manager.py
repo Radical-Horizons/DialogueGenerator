@@ -17,12 +17,6 @@ TERMINAL_EVENT_TYPES = ("complete", "error", "cancelled")
 CLEANUP_INTERVAL_SECONDS = 300
 
 
-def has_terminal_event(job: Dict[str, Any]) -> bool:
-    """Indique si le journal du job contient déjà son événement final (complete/error/cancelled)."""
-    events = job["events"]
-    return bool(events) and events[-1].get("type") in TERMINAL_EVENT_TYPES
-
-
 class GenerationJobManager:
     """Jobs de génération en mémoire : journal rejouable, annulation, durée de vie bornée."""
 
@@ -68,7 +62,7 @@ class GenerationJobManager:
         return job
 
     def update_status(self, job_id: str, status: Literal["completed", "error"]) -> None:
-        """Clôt un job qui s'est terminé de lui-même."""
+        """Clôt un job qui s'est terminé de lui-même, son événement final déjà au journal."""
         job = self._jobs.get(job_id)
         if not job:
             logger.warning("Statut d'un job inconnu ignoré : %s", job_id)
@@ -91,12 +85,13 @@ class GenerationJobManager:
         if not job:
             logger.warning("Événement d'un job inconnu ignoré : %s", job_id)
             return
-        if has_terminal_event(job):
+        events = job["events"]
+        if events and events[-1]["type"] in TERMINAL_EVENT_TYPES:
             logger.debug(
                 "Événement ignoré, journal clos", extra={"job_id": job_id, "type": payload.get("type")}
             )
             return
-        job["events"].append(payload)
+        events.append(payload)
         self._wake_followers(job)
 
     @staticmethod
