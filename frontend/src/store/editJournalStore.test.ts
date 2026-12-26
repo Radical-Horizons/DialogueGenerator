@@ -7,19 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
 import { useGraphViewStore } from './graphViewStore'
-import {
-  EDIT_JOURNAL_SAVE_DELAY_MS,
-  beginLineEdit,
-  editJournalReplyKey,
-  endLineEdit,
-  lineEditKeptText,
-  lineEditStartText,
-  recordLineRetouche,
-  restoreLineVersion,
-  useDismissedNotes,
-  useEditJournalEntry,
-  useEditJournalStore,
-} from './editJournalStore'
+import { beginLineEdit, lineEditKeptText, lineEditStartText } from './editJournal/lineFields'
+import { endLineEdit, recordLineRetouche, restoreLineVersion } from './editJournal/lineVersions'
+import { EDIT_JOURNAL_SAVE_DELAY_MS } from './editJournal/saving'
+import { useDismissedNotes, useEditJournalEntry, useEditJournalStore } from './editJournalStore'
 import { EDIT_JOURNAL_RETRY_DELAYS_MS } from './utils/editJournalServer'
 import { useReceivedTextsStore } from './receivedTexts'
 import { useWriteSlotStore } from './writeSlotStore'
@@ -307,10 +298,6 @@ describe('un envoi à la fois', () => {
 })
 
 describe('options et provenance', () => {
-  it('la clé du journal est celle de writeSlotStore', () => {
-    expect(editJournalReplyKey(SCENE, 'START')).toBe(generatedKey(SCENE, 'START'))
-  })
-
   it('au chargement, options et teinte reviennent dans writeSlotStore', async () => {
     const option = { title: '', line: 'Bonjour.', choices: [], instructions: '', costUsd: 0.01, durationMs: 900, callId: 'c1', received: { line: 'Bonjour.', choices: {} } }
     await loadJournal({

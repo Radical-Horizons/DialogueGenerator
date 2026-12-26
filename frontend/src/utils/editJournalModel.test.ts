@@ -5,6 +5,7 @@ import {
   MAX_JOURNAL_VERSIONS,
   appendDismissed,
   appendVersion,
+  appendVersionAfter,
   followShownOption,
   legacyVersions,
   mergeEditJournals,
@@ -53,6 +54,46 @@ describe('appendVersion', () => {
       { at: at(2), text: 'texte 2' },
     ])
     expect(entry.versions?.[0].id).toBe('v3')
+  })
+})
+
+describe('appendVersionAfter', () => {
+  const added = { by: 'auteur', kind: 'retouchee', text: 'Après.' } as const
+  const restored = { by: 'auteur', kind: 'restauree', text: 'Après.' } as const
+  const kept = (entry: ReturnType<typeof appendVersionAfter>) => entry.versions?.map(({ kind, text }) => [kind, text])
+
+  it('première version : le texte d’avant est gardé comme texte d’origine', () => {
+    expect(kept(appendVersionAfter(undefined, added, { before: 'Avant.' }))).toEqual([
+      ['originale', 'Avant.'],
+      ['retouchee', 'Après.'],
+    ])
+  })
+
+  it.each([undefined, '', '  ', 'Après.'])('rien à garder d’avant (%j) : la version seule', (before) => {
+    expect(kept(appendVersionAfter(undefined, added, { before }))).toEqual([['retouchee', 'Après.']])
+  })
+
+  it('versions déjà là : une retouche n’ajoute qu’elle, une restauration garde le texte jamais consigné', () => {
+    const entry = appendVersion(undefined, version('v1', 1, 'Un.'))
+    expect(kept(appendVersionAfter(entry, added, { before: 'Tapé.' }))).toEqual([
+      ['retouchee', 'Un.'],
+      ['retouchee', 'Après.'],
+    ])
+    expect(kept(appendVersionAfter(entry, restored, { before: 'Tapé.', restore: true }))).toEqual([
+      ['retouchee', 'Un.'],
+      ['retouchee', 'Tapé.'],
+      ['restauree', 'Après.'],
+    ])
+    expect(kept(appendVersionAfter(entry, restored, { before: 'Un.', restore: true }))).toEqual([
+      ['retouchee', 'Un.'],
+      ['restauree', 'Après.'],
+    ])
+  })
+
+  it('restaurer le texte de la dernière version en ajoute une ; le retaper, non', () => {
+    const entry = appendVersion(undefined, version('v1', 1, 'Après.'))
+    expect(kept(appendVersionAfter(entry, restored, { restore: true }))).toHaveLength(2)
+    expect(appendVersionAfter(entry, added)).toBe(entry)
   })
 })
 

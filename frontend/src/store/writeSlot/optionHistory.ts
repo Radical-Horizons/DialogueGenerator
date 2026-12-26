@@ -11,7 +11,8 @@
  */
 import type { Node } from 'reactflow'
 import { isRetouchOf, MAX_REPLY_OPTIONS } from '../../utils/editJournalModel'
-import { lineEditKeptText, useEditJournalStore } from '../editJournalStore'
+import { lineEditKeptText } from '../editJournal/lineFields'
+import { useEditJournalStore } from '../editJournalStore'
 import { useGraphStore } from '../graphStore'
 import { keepDisplacedOptions } from '../receivedTexts'
 import type { HiddenChoicesChange, StepReplyOptions } from '../types/graphState'
