@@ -397,9 +397,9 @@ class TestTemplateServicePrebuilt:
         self,
         template_service: TemplateService,
     ) -> None:
-        """Given le JSON versionné, when list/get, then 7 fiches et slug OK."""
+        """Given le JSON versionné, when list/get, then les fiches livrées et slug OK."""
         listed = template_service.list_prebuilt_templates()
-        assert len(listed) == 10
+        assert len(listed) == 16
         loaded = template_service.get_prebuilt_template("confrontation")
         assert loaded.name == "Confrontation"
         assert loaded.configuration.characters == []
