@@ -3,7 +3,7 @@
  * Gère le chargement (loadDialogueByDocumentId) et la sauvegarde (saveDialogue).
  */
 import type { StateCreator } from 'zustand'
-import type { GraphState } from '../types/graphState'
+import type { GraphState, SentSave, StoredScene, VersionMark } from '../types/graphState'
 import type { SaveGraphResponse } from '../../types/graph'
 import * as documentsAPI from '../../api/documents'
 import { documentToGraph } from '../../utils/documentToGraph'
@@ -16,10 +16,7 @@ import {
 import { textCardsDirection } from '../../utils/textCardLayout'
 import { documentRequiresChoiceIdMigration } from '../../utils/graphNormalizers'
 import { readIntentionalCycleIdsFromLayout } from '../../utils/layoutIntentionalCycles'
-import {
-  applyBindingsToDocument,
-  parseBindingsFromDocument,
-} from '../../utils/dialogueFlagBindings'
+import { parseBindingsFromDocument } from '../../utils/dialogueFlagBindings'
 import { getErrorMessage } from '../../types/errors'
 import { useGraphViewStore } from '../graphViewStore'
 import {
@@ -34,11 +31,22 @@ import {
   readJournalEntry,
   writeJournalEntry,
   type JournalEntry,
+  type JournalKey,
 } from '../../utils/graphJournal'
 import { useAuthStore } from '../authStore'
 import { parseSceneSheet } from '../../utils/sceneSheet'
 import { cloneJson } from '../../utils/cloneJson'
 import { sameJson } from '../../utils/sameJson'
+import { mergeScene, remoteChanges, type RemoteChanges } from '../../utils/sceneMerge'
+import {
+  changesFromLayout,
+  changesFromServer,
+  markAfterMerge,
+  mergeablePayload,
+  mergeableStored,
+  payloadOf,
+  rebaseOpenScene,
+} from '../../utils/sceneRebase'
 import { openDialogueId } from '../utils/dialogueOrigin'
 import { isNetworkSaveError } from '../../utils/graphSaveStatus'
 import {
@@ -55,10 +63,12 @@ import {
   storedLayoutAsPersisted,
 } from '../../utils/storedDialogueProjection'
 import {
-  conflictDocumentOf,
   DELETED_DIALOGUE_MESSAGE,
+  documentConflictOf,
   isDeletedDocumentError,
-  revisionConflictOf,
+  isRefusedSave,
+  layoutConflictOf,
+  type DocumentConflict,
 } from '../../utils/documentSaveErrors'
 
 /**
@@ -73,9 +83,7 @@ function persistFirstTextCardsLayout(
   loadSeq: number,
 ): void {
   const state = get()
-  if (state.canEditDocument === false || useAuthStore.getState().user?.role === 'guest' || !state.layout) {
-    return
-  }
+  if (cannotWrite(state) || !state.layout) return
   const layout = toPersistedLayout(layoutToSave(state))
   void trackAcknowledgedLayout(get, set, documentId, loadSeq, layout, () =>
     documentsAPI.putLayout(documentId, { layout, revision: state.layoutRevision ?? 1 }),
@@ -89,17 +97,17 @@ function persistFirstTextCardsLayout(
 }
 
 function journalEntryOf(
-  documentId: string,
-  seq: number,
+  key: JournalKey,
   baseRevision: number,
   payload: SavePayload,
   state: GraphState,
 ): JournalEntry {
   return {
-    dirty: { scene: state.sceneDirty, title: state.titleDirty, flags: state.flagsDirty },
-    documentId,
-    seq,
+    ...key,
+    seq: state.clientSeq,
     baseRevision,
+    base: state.acknowledgedScene,
+    sentSaveIds: state.unansweredSaves.map(({ saveId }) => saveId),
     savedAt: Date.now(),
     document: payload.document,
     scene: payload.scene,
@@ -117,8 +125,24 @@ function journalContentMatches(entry: JournalEntry, payload: SavePayload): boole
 }
 
 /** Invité ou dialogue en lecture seule : rien n'est journalisé ni proposé. */
-function journalDisabled(state: GraphState): boolean {
+function cannotWrite(state: GraphState): boolean {
   return state.canEditDocument === false || useAuthStore.getState().user?.role === 'guest'
+}
+
+/** Entrée de journal du compte ouvert pour cette scène. */
+function journalKeyOf(state: GraphState, documentId: string): JournalKey | null {
+  const userId = useAuthStore.getState().user?.id
+  return userId && !cannotWrite(state) ? { userId, documentId } : null
+}
+
+/**
+ * Où copier la saisie ; `null` tant qu'une reprise proposée à ce compte y attend sa réponse : son
+ * entrée ne doit être ni réécrite ni effacée par l'enregistrement d'autre chose.
+ */
+function freeJournalKeyOf(state: GraphState, documentId: string): JournalKey | null {
+  const key = journalKeyOf(state, documentId)
+  const proposed = state.journalRecovery?.entry
+  return proposed?.documentId === documentId && proposed.userId === key?.userId ? null : key
 }
 
 /**
@@ -127,11 +151,12 @@ function journalDisabled(state: GraphState): boolean {
  */
 export function pendingJournalEntry(state: GraphState): JournalEntry | null {
   const documentId = state.documentId
-  if (!documentId || !state.hasUnsavedChanges || journalDisabled(state)) return null
-  if (state.journalRecovery?.documentId === documentId) return null
+  if (!documentId || !state.hasUnsavedChanges) return null
+  const key = freeJournalKeyOf(state, documentId)
+  if (!key) return null
   const baseRevision = state.documentRevision ?? 1
-  if (isJournaled(documentId, state.clientSeq, baseRevision)) return null
-  return journalEntryOf(documentId, state.clientSeq, baseRevision, buildSavePayload(state), state)
+  if (isJournaled(key, state.clientSeq, baseRevision)) return null
+  return journalEntryOf(key, baseRevision, buildSavePayload(state), state)
 }
 
 /**
@@ -140,28 +165,34 @@ export function pendingJournalEntry(state: GraphState): JournalEntry | null {
  */
 async function checkJournalRecovery(
   documentId: string,
+  serverSaveId: string | null | undefined,
   loaded: GraphState,
   get: () => GraphState,
   set: (partial: Partial<GraphState>) => void,
 ): Promise<void> {
-  if (journalDisabled(loaded)) return
-  const entry = await readJournalEntry(documentId)
+  const key = journalKeyOf(loaded, documentId)
+  if (!key) return
+  const entry = await readJournalEntry(key)
   if (!entry) return
   const current = get()
   if (current.activeLoadSeq !== loaded.activeLoadSeq || current.documentId !== documentId) return
   const payload = buildSavePayload(loaded)
   const contentMatches = journalContentMatches(entry, payload)
   if (contentMatches && sameJson(entry.layout, toPersistedLayout(payload.layout))) {
-    await discardJournal(documentId)
+    await discardJournal(key)
     return
   }
+  // Le serveur a pu avancer par un envoi de cette même saisie, ou d'une saisie d'avant : ce n'est
+  // pas une modification faite ailleurs, et la reprise part de lui.
+  const sentFromHere = Boolean(serverSaveId && entry.sentSaveIds?.includes(serverSaveId))
+  const conflict =
+    (loaded.documentRevision ?? 1) > entry.baseRevision && !contentMatches && !sentFromHere
   set({
     journalRecovery: {
       documentId,
       entry,
-      // Le serveur a pu avancer par le PUT du document de cet enregistrement même (layout
-      // jamais acquitté) : seul un contenu différent dit qu'il a été modifié ailleurs.
-      conflict: (loaded.documentRevision ?? 1) > entry.baseRevision && !contentMatches,
+      conflict,
+      base: conflict ? (entry.base ?? null) : loaded.acknowledgedScene,
     },
   })
 }
@@ -189,18 +220,72 @@ function applySaveFieldValidationErrors(
   return { fieldErrors, unmappedMessages }
 }
 
-/** Auteur unique : le graphe ouvert l'emporte sur une révision serveur plus récente. */
-async function putOverwritingRevisionConflict<T>(
-  put: (revision: number, serverDocument?: Record<string, unknown>) => Promise<T>,
-  revision: number,
-): Promise<{ result: T; conflicted: boolean }> {
+/** Relances d'un même enregistrement : chacune répond à une écriture de l'autre version. */
+const MAX_CONFLICTS_PER_SAVE = 5
+
+/** Envois sans réponse gardés pour reconnaître les nôtres ; au-delà, la fusion les traite en autre version. */
+const MAX_UNANSWERED_SAVES = 50
+
+/** Disposition du serveur ; une scène qui n'en a pas encore n'est pas une erreur. */
+async function readStoredLayout(
+  documentId: string,
+): Promise<{ layout: Record<string, unknown>; revision: number }> {
   try {
-    return { result: await put(revision), conflicted: false }
+    const { layout, revision } = await documentsAPI.getLayout(documentId)
+    return { layout: layout ?? {}, revision: revision ?? 1 }
   } catch (error) {
-    const serverRevision = revisionConflictOf(error)
-    if (serverRevision === null) throw error
-    return { result: await put(serverRevision, conflictDocumentOf(error)), conflicted: true }
+    if ((error as { response?: { status?: number } })?.response?.status !== 404) throw error
+    return { layout: {}, revision: 1 }
   }
+}
+
+/** Graphe remplacé d'un bloc (reprise, restauration, fusion) et ce qui en dépend. */
+function replacedGraph(
+  state: GraphState,
+  graph: Pick<GraphState, 'nodes' | 'edges'> & {
+    document: Record<string, unknown>
+    layout: Record<string, unknown>
+  },
+): Partial<GraphState> {
+  const present = new Set(graph.nodes.map((node) => node.id))
+  return {
+    nodes: graph.nodes,
+    edges: graph.edges,
+    document: graph.document,
+    layout: graph.layout,
+    intentionalCycles: readIntentionalCycleIdsFromLayout(graph.layout),
+    dialogueMetadata: {
+      ...state.dialogueMetadata,
+      node_count: graph.nodes.filter((n) => n.type !== 'testNode').length,
+      edge_count: graph.edges.length,
+    },
+    selectedNodeId: state.selectedNodeId && present.has(state.selectedNodeId) ? state.selectedNodeId : null,
+    selectedNodeIds: state.selectedNodeIds.filter((id) => present.has(id)),
+  }
+}
+
+/**
+ * La scène ouverte reçoit ce que l'autre version a changé, sous la saisie en cours. Pas d'étape
+ * d'annulation : ce n'est pas un geste de l'auteur, et les étapes d'avant le rejouent
+ * (`rebaseSnapshot`).
+ */
+function mergeIntoOpenScene(
+  get: () => GraphState,
+  set: (partial: Partial<GraphState>) => void,
+  documentId: string,
+  remote: RemoteChanges,
+): void {
+  const state = get()
+  const { graph, merged, report } = rebaseOpenScene(state, remote)
+  const mark = markAfterMerge(state.pendingVersionOrigins[documentId], remote, report)
+  set({
+    ...replacedGraph(state, graph),
+    scene: merged.scene,
+    dialogueFlagBindings: merged.flags,
+    remoteChanges: [...state.remoteChanges, remote],
+    ...(mark ? { pendingVersionOrigins: { ...state.pendingVersionOrigins, [documentId]: mark } } : {}),
+  })
+  get().normalizeEdgeColors({ skipMarkDirty: true })
 }
 
 export type PersistenceSlice = Pick<
@@ -227,6 +312,8 @@ const revisionsInFlight: { document: number | null; layout: number | null } = {
   document: null,
   layout: null,
 }
+/** `saveId` du dernier PUT de document parti : la révision devinée ne vaut que s'il l'a écrite. */
+let lastSentSaveId = ''
 
 async function trackRevisionInFlight<T>(
   stage: 'document' | 'layout',
@@ -269,7 +356,13 @@ async function trackAcknowledgedLayout<T>(
   if (isStillOpen()) set({ acknowledgedLayout: null })
   try {
     const result = await put()
-    if (undisturbed() && isStillOpen()) set({ acknowledgedLayout: layout })
+    if (isStillOpen()) {
+      const { acknowledgedScene } = get()
+      set({
+        ...(undisturbed() ? { acknowledgedLayout: layout } : {}),
+        ...(acknowledgedScene ? { acknowledgedScene: { ...acknowledgedScene, layout } } : {}),
+      })
+    }
     return result
   } finally {
     layoutPuts.inFlight -= 1
@@ -336,6 +429,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         documentId,
         documentRevision: 1,
         layoutRevision: 1,
+        acknowledgedScene: { document: doc, scene, layout: storedLayoutAsPersisted(serverLayout) },
         loadSeq,
         scene,
       })
@@ -354,17 +448,13 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
     try {
       const [docResponse, layoutResponse] = await Promise.all([
         documentsAPI.getDocument(documentId),
-        documentsAPI.getLayout(documentId).catch((err: { response?: { status?: number } }) => {
-          if (err?.response?.status === 404) {
-            return { layout: {}, revision: 1 }
-          }
-          throw err
-        }),
+        readStoredLayout(documentId),
       ])
       const { document: doc, scene } = splitScene(
         docResponse.document as Record<string, unknown>,
       )
-      const serverLayout = (layoutResponse?.layout ?? {}) as Record<string, unknown>
+      const serverLayout = layoutResponse.layout
+      const storedLayout = storedLayoutAsPersisted(serverLayout)
       const {
         layout: hydratedLayout,
         layoutPositions,
@@ -372,7 +462,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       } = projectStoredDialogue(doc, serverLayout, get().layoutSpacingMode)
       const nodeCount = normalized.nodes.filter((n) => n.type !== 'testNode').length
 
-      const layoutRevision = (layoutResponse as { revision: number }).revision ?? 1
       const applied = get().applyLoadResult({
         nodes: normalized.nodes,
         edges: normalized.edges,
@@ -386,11 +475,10 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         },
         documentId,
         documentRevision: docResponse.revision,
-        layoutRevision,
+        layoutRevision: layoutResponse.revision,
         acknowledgedLayout:
-          noLayoutPutSince() && hasLayoutPositions(layoutPositions)
-            ? storedLayoutAsPersisted(serverLayout)
-            : null,
+          noLayoutPutSince() && hasLayoutPositions(layoutPositions) ? storedLayout : null,
+        acknowledgedScene: { document: doc, scene, layout: storedLayout },
         loadSeq,
         documentPersisted: true,
         scene,
@@ -400,7 +488,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       })
       get().normalizeEdgeColors({ skipMarkDirty: true })
       if (applied) {
-        void checkJournalRecovery(documentId, get(), get, set).catch((error: unknown) =>
+        void checkJournalRecovery(documentId, docResponse.saveId, get(), get, set).catch((error: unknown) =>
           console.warn('Journal local illisible :', error),
         )
       }
@@ -420,36 +508,42 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
   resumeJournal: () => {
     const state = get()
     const recovery = state.journalRecovery
-    if (!recovery || recovery.documentId !== state.documentId || journalDisabled(state)) return
-    const { entry } = recovery
-    // Titre, fiche et flags que l'enregistrement perdu ne touchait pas : ceux du serveur restent.
-    const document = { ...entry.document }
-    if (!entry.dirty.title) {
-      const serverTitle = (state.document as Record<string, unknown> | null)?.title
-      if (serverTitle === undefined) delete document.title
-      else document.title = serverTitle
+    if (!recovery || recovery.documentId !== state.documentId) return
+    const { documentId } = recovery
+    if (journalKeyOf(state, documentId)?.userId !== recovery.entry.userId) return
+    const { entry, base, conflict } = recovery
+    const lost: SavePayload = {
+      document: entry.document,
+      scene: entry.scene,
+      layout: toTextCardsWorkingLayout(entry.layout),
+      flagBindings: entry.flagBindings,
     }
-    const flagBindings = entry.dirty.flags ? entry.flagBindings : state.dialogueFlagBindings
-    applyBindingsToDocument(document, flagBindings)
-    const projected = projectStoredDialogue(document, entry.layout, state.layoutSpacingMode)
-    const intentionalCycles = readIntentionalCycleIdsFromLayout(projected.layout)
-    // Modification ordinaire : une étape d'annulation, puis l'autosave l'enregistre sur la
-    // révision lue, ce qui remplace aussi une version plus récente (conflit annoncé au bandeau).
+    const before = mergeableStored(base)
+    if (!base && entry.dirty) {
+      // Sans base, tout écart passerait pour écrit ici : ce que l'entrée ne modifiait pas y reste neutre.
+      if (!entry.dirty.title) before.title = entry.document.title as string | undefined
+      if (!entry.dirty.scene) before.scene = entry.scene
+      if (!entry.dirty.flags) before.flags = entry.flagBindings
+    }
+    const remote = remoteChanges(before, mergeablePayload(buildSavePayload(state)))
+    const { scene: merged, report } = mergeScene(mergeablePayload(lost), remote)
+    const payload = payloadOf(merged)
+    const projected = projectStoredDialogue(payload.document, merged.layout, state.layoutSpacingMode)
+    const mark = conflict
+      ? markAfterMerge(state.pendingVersionOrigins[documentId], remote, report)
+      : undefined
+    // Modification ordinaire : une étape d'annulation, puis l'autosave l'enregistre.
     get()._pushUndoSnapshot()
     set({
-      nodes: projected.nodes,
-      edges: projected.edges,
-      document,
-      layout: projected.layout,
-      intentionalCycles,
-      ...(entry.dirty.scene ? { scene: entry.scene, sceneDirty: true } : {}),
-      ...(entry.dirty.title ? { titleDirty: true } : {}),
-      ...(entry.dirty.flags ? { dialogueFlagBindings: entry.flagBindings, flagsDirty: true } : {}),
-      dialogueMetadata: {
-        ...state.dialogueMetadata,
-        node_count: projected.nodes.filter((n) => n.type !== 'testNode').length,
-        edge_count: projected.edges.length,
-      },
+      ...replacedGraph(state, { ...projected, document: payload.document }),
+      scene: merged.scene,
+      dialogueFlagBindings: merged.flags,
+      sceneDirty: state.sceneDirty || !sameJson(merged.scene, state.scene),
+      titleDirty: state.titleDirty || merged.title !== state.document?.title,
+      flagsDirty: state.flagsDirty || !sameJson(merged.flags, state.dialogueFlagBindings),
+      ...(mark
+        ? { pendingVersionOrigins: { ...state.pendingVersionOrigins, [documentId]: mark } }
+        : {}),
       journalRecovery: null,
     })
     get().markDirty()
@@ -464,32 +558,20 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
 
   restoreSceneVersion: (version) => {
     const state = get()
-    if (!openDialogueId(state) || !state.document || journalDisabled(state)) return null
+    if (!openDialogueId(state) || !state.document || cannotWrite(state)) return null
     const document = cloneJson(version.document)
     const projected = projectStoredDialogue(document, cloneJson(version.layout ?? {}), state.layoutSpacingMode)
-    const present = new Set(projected.nodes.map((node) => node.id))
     get().endFieldEditBurst()
     get()._pushUndoSnapshot({ withHeader: true })
     const step = get().undoStack.at(-1) ?? null
     useGraphViewStore.getState().setDragPositions(null)
     set({
-      nodes: projected.nodes,
-      edges: projected.edges,
-      document,
-      layout: projected.layout,
-      intentionalCycles: readIntentionalCycleIdsFromLayout(projected.layout),
+      ...replacedGraph(state, { ...projected, document }),
       scene: parseSceneSheet(cloneJson(version.scene)),
       sceneDirty: true,
       titleDirty: true,
       dialogueFlagBindings: parseBindingsFromDocument(document),
       flagsDirty: true,
-      dialogueMetadata: {
-        ...state.dialogueMetadata,
-        node_count: projected.nodes.filter((n) => n.type !== 'testNode').length,
-        edge_count: projected.edges.length,
-      },
-      selectedNodeId: state.selectedNodeId && present.has(state.selectedNodeId) ? state.selectedNodeId : null,
-      selectedNodeIds: state.selectedNodeIds.filter((id) => present.has(id)),
       documentFieldErrors: [],
       highlightedNodeIds: [],
       highlightedCycleNodes: [],
@@ -504,7 +586,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
     const recovery = get().journalRecovery
     if (!recovery) return
     set({ journalRecovery: null })
-    void discardJournal(recovery.documentId)
+    void discardJournal(recovery.entry)
   },
 
   incrementLoadSeq: () => {
@@ -549,6 +631,9 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       documentRevision: rest.documentRevision,
       layoutRevision: rest.layoutRevision,
       acknowledgedLayout: rest.acknowledgedLayout ?? null,
+      acknowledgedScene: rest.acknowledgedScene ?? null,
+      unansweredSaves: [],
+      remoteChanges: [],
       documentPersisted: rest.documentPersisted ?? false,
       scene: rest.scene ?? null,
       sceneDirty: false,
@@ -585,9 +670,11 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
   },
 
   saveDialogue: (options) => {
-    const performSave = async (
-      expectedRevisions?: { document: number; layout: number },
-    ): Promise<SaveGraphResponse> => {
+    const performSave = async (expected?: {
+      document: number
+      layout: number
+      afterSaveId?: string
+    }): Promise<SaveGraphResponse> => {
       let saveOperationSeq = 0
       set((current) => {
         saveOperationSeq = current.activeSaveSeq + 1
@@ -601,49 +688,39 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         }
       })
       get().clearDocumentFieldErrors()
-      const state = get()
-      const saveLoadSeq = state.activeLoadSeq
-      const documentId = state.documentId ?? state.dialogueMetadata.filename ?? null
-      if (!documentId || state.document == null) {
-        const error = new Error('Aucun document canonique chargé')
-        set({
-          isSaving: false,
-          lastSaveError: error.message,
-          syncStatus: 'error',
-        })
-        throw error
+      const refuse = (message: string) => {
+        set({ isSaving: false, lastSaveError: message, syncStatus: 'error' })
+        return new Error(message)
+      }
+      const saveLoadSeq = get().activeLoadSeq
+      const documentId = openDialogueId(get())
+      if (!documentId || get().document == null) throw refuse('Aucun document canonique chargé')
+
+      // Instantané de l'envoi : repris de la scène ouverte après chaque fusion, saisie comprise.
+      let snap = get()
+      let payload = buildSavePayload(snap)
+      if (documentRequiresChoiceIdMigration(payload.document)) {
+        throw refuse("Ce dialogue doit être migré avec l'outil de migration choiceId.")
+      }
+      let versionMark: VersionMark | undefined = snap.pendingVersionOrigins[documentId]
+      let documentRevision = expected?.document ?? snap.documentRevision ?? 1
+      let layoutRevision = expected?.layout ?? snap.layoutRevision ?? 1
+      let afterSaveId = expected?.afterSaveId
+
+      const isSceneOpen = (): boolean =>
+        openDialogueId(get()) === documentId && get().activeLoadSeq === saveLoadSeq
+      const isActiveSave = (): boolean => isSceneOpen() && get().activeSaveSeq === saveOperationSeq
+      const updateIfOpen = (partial: Partial<GraphState>) => {
+        if (isSceneOpen()) set(partial)
       }
 
-      const snap = get()
-      const payload = buildSavePayload(snap)
-      // Copie : un conflit y réécrit titre et flags du serveur, le journal garde l'intention locale.
-      const doc = { ...payload.document }
-      if (documentRequiresChoiceIdMigration(doc)) {
-        const error = new Error("Ce dialogue doit être migré avec l'outil de migration choiceId.")
-        set({
-          isSaving: false,
-          lastSaveError: error.message,
-          syncStatus: 'error',
-        })
-        throw error
-      }
-      const layoutPayload = payload.layout
-      const versionMark = snap.pendingVersionOrigins[documentId]
       /** L'état d'avant est gardé par le serveur : la marque a servi, même si l'auteur est parti. */
       const settleVersionMark = () => {
-        if (!versionMark || get().pendingVersionOrigins[documentId] !== versionMark) return
+        const mark = snap.pendingVersionOrigins[documentId]
+        if (!mark || get().pendingVersionOrigins[documentId] !== mark) return
         const pendingVersionOrigins = { ...get().pendingVersionOrigins }
         delete pendingVersionOrigins[documentId]
         set({ pendingVersionOrigins })
-      }
-      const isActiveSave = (): boolean => {
-        const current = get()
-        const currentId = current.documentId ?? current.dialogueMetadata.filename ?? null
-        return (
-          currentId === documentId &&
-          current.activeLoadSeq === saveLoadSeq &&
-          current.activeSaveSeq === saveOperationSeq
-        )
       }
 
       const titleOf = (source: unknown) => (source as Record<string, unknown> | null)?.title
@@ -654,17 +731,18 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
        */
       const savedDocument = (): Record<string, unknown> => {
         const latestNodes = nodesOf(get().document)
-        const editedSince = latestNodes !== nodesOf(state.document) && latestNodes !== doc.nodes
-        const saved = editedSince ? { ...doc, nodes: latestNodes } : doc
+        const editedSince =
+          latestNodes !== nodesOf(snap.document) && latestNodes !== payload.document.nodes
+        const saved = editedSince ? { ...payload.document, nodes: latestNodes } : payload.document
         const latest = titleOf(get().document)
-        if (latest === titleOf(state.document)) return saved
+        if (latest === titleOf(snap.document)) return saved
         const next: Record<string, unknown> = { ...saved, title: latest }
         if (latest === undefined) delete next.title
         return next
       }
       /** Titre, fiche et flags envoyés ici et inchangés depuis : ils ne sont plus en attente. */
       const settledHeader = (): Partial<GraphState> => ({
-        ...(snap.titleDirty && titleOf(get().document) === titleOf(state.document)
+        ...(snap.titleDirty && titleOf(get().document) === titleOf(snap.document)
           ? { titleDirty: false }
           : {}),
         ...(snap.flagsDirty && get().dialogueFlagBindings === snap.dialogueFlagBindings
@@ -672,117 +750,200 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           : {}),
         ...(snap.sceneDirty && get().scene === snap.scene ? { sceneDirty: false } : {}),
       })
-      const putDocumentAt = async (revision: number, serverDocument?: Record<string, unknown>) => {
-        // Titre non touché ici : sur conflit, celui du serveur (renommé dans Édition) prime.
-        const serverTitle = serverDocument?.title
-        if (
-          !snap.titleDirty &&
-          !get().titleDirty &&
-          typeof serverTitle === 'string' &&
-          serverTitle.trim()
-        ) {
-          doc.title = serverTitle
-        }
-        // Fiche non touchée ici : celle du serveur est gardée (absente du PUT) et adoptée.
-        if (serverDocument && !snap.sceneDirty && !get().sceneDirty && isActiveSave()) {
-          set({ scene: parseSceneSheet(serverDocument.scene) })
-        }
-        // Flags non touchés ici : le renvoi remplace tout le document, il doit donc porter
-        // ceux du serveur (ou aucun s'il n'en a plus).
-        if (serverDocument && !snap.flagsDirty && !get().flagsDirty) {
-          const serverBindings = parseBindingsFromDocument(serverDocument)
-          applyBindingsToDocument(doc, serverBindings)
-          if (isActiveSave()) set({ dialogueFlagBindings: serverBindings })
+
+      const putDocument = async () => {
+        const saveId = crypto.randomUUID()
+        const sent: SentSave = {
+          saveId,
+          document: payload.document,
+          scene: snap.sceneDirty ? payload.scene : (snap.acknowledgedScene?.scene ?? null),
         }
         // Brouillon : une saisie en cours (condition à moitié remplie) ne doit pas faire refuser
         // toute la persistance ; l'export Unity garde sa propre validation stricte.
         const body = {
-          document: snap.sceneDirty ? { ...doc, scene: snap.scene } : doc,
-          revision,
+          document: snap.sceneDirty ? { ...payload.document, scene: payload.scene } : payload.document,
+          revision: documentRevision,
           validationMode: 'draft' as const,
-          ...(state.documentPersisted ? { mustExist: true } : {}),
+          ...(snap.documentPersisted ? { mustExist: true } : {}),
           ...(versionMark ? { versionOrigin: versionMark.origin } : {}),
+          saveId,
+          ...(afterSaveId ? { afterSaveId } : {}),
         }
-        return trackRevisionInFlight('document', revision, async () =>
-          (options?.keepalive ? await documentsAPI.putDocumentKeepalive(documentId, body) : null) ??
-          (await documentsAPI.putDocument(documentId, body)),
-        )
+        lastSentSaveId = saveId
+        updateIfOpen({ unansweredSaves: [...get().unansweredSaves, sent].slice(-MAX_UNANSWERED_SAVES) })
+        try {
+          const response = await trackRevisionInFlight('document', documentRevision, async () =>
+            (options?.keepalive ? await documentsAPI.putDocumentKeepalive(documentId, body) : null) ??
+            (await documentsAPI.putDocument(documentId, body)),
+          )
+          const { acknowledgedScene, unansweredSaves } = get()
+          updateIfOpen({
+            acknowledgedScene: {
+              document: sent.document,
+              scene: sent.scene,
+              layout: acknowledgedScene?.layout ?? {},
+            },
+            unansweredSaves: unansweredSaves.slice(unansweredSaves.indexOf(sent) + 1),
+          })
+          return response
+        } catch (error) {
+          if (isRefusedSave(error)) {
+            updateIfOpen({ unansweredSaves: get().unansweredSaves.filter((save) => save !== sent) })
+          }
+          throw error
+        }
       }
-      const persistedLayout = toPersistedLayout(layoutPayload)
-      const isLayoutAcknowledged = () => sameJson(get().acknowledgedLayout, persistedLayout)
-      const putLayoutAt = async (revision: number) => {
-        const body = { layout: persistedLayout, revision }
-        return trackRevisionInFlight('layout', revision, async () =>
-          (options?.keepalive ? await documentsAPI.putLayoutKeepalive(documentId, body) : null) ??
-          (await documentsAPI.putLayout(documentId, body)),
-        )
-      }
-      const documentRevision = expectedRevisions?.document ?? state.documentRevision ?? 1
-      const layoutRevision = expectedRevisions?.layout ?? state.layoutRevision ?? 1
+
+      const isLayoutAcknowledged = () =>
+        sameJson(get().acknowledgedLayout, toPersistedLayout(payload.layout))
       const saveLayout = async () => {
-        const { result } = await trackAcknowledgedLayout(
-          get,
-          set,
-          documentId,
-          saveLoadSeq,
-          persistedLayout,
-          () => putOverwritingRevisionConflict(putLayoutAt, layoutRevision),
-        )
-        return result
+        for (let conflicts = 0; ; conflicts += 1) {
+          const body = { layout: toPersistedLayout(payload.layout), revision: layoutRevision }
+          try {
+            return await trackAcknowledgedLayout(get, set, documentId, saveLoadSeq, body.layout, () =>
+              trackRevisionInFlight('layout', layoutRevision, async () =>
+                (options?.keepalive ? await documentsAPI.putLayoutKeepalive(documentId, body) : null) ??
+                (await documentsAPI.putLayout(documentId, body)),
+              ),
+            )
+          } catch (error) {
+            const conflict = layoutConflictOf(error)
+            if (!conflict || conflicts >= MAX_CONFLICTS_PER_SAVE) throw error
+            const stored = storedLayoutAsPersisted(conflict.layout)
+            const { acknowledgedScene } = get()
+            const remote = changesFromLayout(
+              (isSceneOpen() ? acknowledgedScene : snap.acknowledgedScene)?.layout ?? {},
+              stored,
+            )
+            payload = {
+              ...payload,
+              layout: payloadOf(mergeScene(mergeablePayload(payload), remote).scene).layout,
+            }
+            layoutRevision = conflict.revision
+            if (isSceneOpen()) {
+              mergeIntoOpenScene(get, set, documentId, remote)
+              set({
+                layoutRevision,
+                ...(acknowledgedScene
+                  ? { acknowledgedScene: { ...acknowledgedScene, layout: stored } }
+                  : {}),
+              })
+            }
+          }
+        }
       }
-      let failedStage: 'document' | 'layout' = 'document'
-      // Avant le PUT et une seule fois : copiée ici, la saisie survit à un plantage de l'onglet.
-      // Une reprise proposée garde son entrée tant que l'auteur n'a pas choisi : le même
-      // emplacement ne doit être ni réécrit ni effacé par l'enregistrement d'autre chose.
-      const journaled =
-        !journalDisabled(snap) && get().journalRecovery?.documentId !== documentId
-      if (journaled) {
-        void writeJournalEntry(
-          journalEntryOf(documentId, snap.clientSeq, documentRevision, payload, snap),
-        )
+
+      // Avant le PUT : copiée ici, la saisie survit à un plantage de l'onglet.
+      const journalKey = freeJournalKeyOf(snap, documentId)
+      const writeJournal = () => {
+        if (journalKey) {
+          void writeJournalEntry(journalEntryOf(journalKey, documentRevision, payload, snap))
+        }
       }
+
+      /**
+       * 409 : la saisie est réunie à la version du serveur et repart d'elle. Faux si un
+       * enregistrement plus récent de la même scène (page quittée) s'en charge déjà.
+       */
+      const mergeServerVersion = async (conflict: DocumentConflict): Promise<boolean> => {
+        const noLayoutPutSince = watchLayoutPuts()
+        const storedLayout = await readStoredLayout(documentId)
+        if (isSceneOpen() && !isActiveSave()) return false
+        const { document, scene } = splitScene(conflict.document)
+        const server: StoredScene = {
+          document,
+          scene,
+          layout: storedLayoutAsPersisted(storedLayout.layout),
+        }
+        const base = isSceneOpen() ? get() : snap
+        const remote = changesFromServer(
+          server,
+          conflict.saveId,
+          base.acknowledgedScene,
+          base.unansweredSaves,
+        )
+        documentRevision = conflict.revision
+        layoutRevision = storedLayout.revision
+        afterSaveId = undefined
+        if (isSceneOpen()) {
+          mergeIntoOpenScene(get, set, documentId, remote)
+          set({
+            documentRevision,
+            layoutRevision,
+            acknowledgedScene: server,
+            acknowledgedLayout: noLayoutPutSince() ? server.layout : null,
+            unansweredSaves: [],
+          })
+          snap = get()
+          payload = buildSavePayload(snap)
+          versionMark = snap.pendingVersionOrigins[documentId]
+        } else {
+          // Scène quittée pendant l'envoi : le graphe en montre une autre, la fusion s'en passe.
+          const { scene: merged, report } = mergeScene(mergeablePayload(payload), remote)
+          payload = payloadOf(merged)
+          versionMark = markAfterMerge(versionMark, remote, report)
+          snap = { ...snap, acknowledgedScene: server, unansweredSaves: [] }
+        }
+        return true
+      }
+
+      writeJournal()
       // Le document réserve le quota keepalive avant le layout : c'est lui qu'on ne doit jamais perdre.
-      const documentPut = putOverwritingRevisionConflict(putDocumentAt, documentRevision)
+      let documentPut = putDocument()
       void documentPut.catch(() => undefined)
       // En quittant la page, plus rien ne s'exécute après la réponse du document : le layout part en même temps.
-      const earlyLayout = options?.keepalive && !isLayoutAcknowledged() ? saveLayout() : null
+      let earlyLayout = options?.keepalive && !isLayoutAcknowledged() ? saveLayout() : null
       void earlyLayout?.catch(() => undefined)
 
       try {
-        const { result: docRes, conflicted: replacedNewerVersion } = await documentPut
-        settleVersionMark()
-        if (!isActiveSave()) {
-          return { success: true, filename: documentId } as SaveGraphResponse
+        let docRes: Awaited<typeof documentPut> | null = null
+        for (let conflicts = 0; docRes === null; conflicts += 1) {
+          try {
+            docRes = await documentPut
+          } catch (error) {
+            const conflict = documentConflictOf(error)
+            if (!conflict || conflicts >= MAX_CONFLICTS_PER_SAVE) throw error
+            await earlyLayout?.catch(() => undefined)
+            earlyLayout = null
+            if (!(await mergeServerVersion(conflict))) {
+              return { success: true, filename: documentId } as SaveGraphResponse
+            }
+            writeJournal()
+            documentPut = putDocument()
+          }
         }
+        settleVersionMark()
+        const outcome = {
+          success: true,
+          filename: documentId,
+          ...(versionMark?.merge
+            ? { merge: versionMark.merge, title: titleOf(payload.document) }
+            : {}),
+        } as SaveGraphResponse
+        if (!isActiveSave()) return outcome
         set({
           ...settledHeader(),
           document: savedDocument(),
           documentRevision: docRes.revision,
           documentPersisted: true,
         })
-        failedStage = 'layout'
-        // Document modifié ailleurs : sa disposition l'est peut-être aussi, celle du graphe ouvert
-        // l'emporte avec lui.
         const layoutRes =
-          earlyLayout || replacedNewerVersion || !isLayoutAcknowledged()
-            ? await (earlyLayout ?? saveLayout())
-            : null
+          earlyLayout || !isLayoutAcknowledged() ? await (earlyLayout ?? saveLayout()) : null
         // Document et layout acquittés : l'entrée de cet enregistrement n'a plus lieu d'être.
-        if (journaled) void acknowledgeJournal(documentId, snap.clientSeq)
-        if (!isActiveSave()) {
-          return { success: true, filename: documentId } as SaveGraphResponse
-        }
+        if (journalKey) void acknowledgeJournal(journalKey, snap.clientSeq)
+        if (!isActiveSave()) return outcome
         const hasNewerChanges = get().clientSeq !== snap.clientSeq
         const { fieldErrors: draftFieldErrors } = extractValidationIssuesFromApiError(
           { response: { data: blockingDraftReport(docRes) } },
           unityNodesFromGraph(snap),
           snap.nodes,
         )
+        const { revision } = docRes
         set({
           document: savedDocument(),
           // Positions remplacées pendant le PUT (annulation, restauration) : celles envoyées ont vieilli.
-          ...(get().layout === state.layout ? { layout: layoutPayload } : {}),
-          documentRevision: docRes.revision,
+          ...(get().layout === snap.layout ? { layout: payload.layout } : {}),
+          documentRevision: revision,
           ...(layoutRes ? { layoutRevision: layoutRes.revision } : {}),
           isSaving: false,
           hasUnsavedChanges: hasNewerChanges,
@@ -791,31 +952,18 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           lastSavedAt: Date.now(),
           syncStatus: 'synced',
         })
-        useGraphViewStore.getState().notifyDocumentSaved({ documentId, revision: docRes.revision })
+        useGraphViewStore.getState().notifyDocumentSaved({ documentId, revision })
         quietValidation.schedule(async () => {
           // La saisie a repris (le prochain enregistrement replanifie), ou le graphe a été
           // vidé ou remplacé : ne rien lancer.
-          const current = get()
-          const currentId = current.documentId ?? current.dialogueMetadata.filename ?? null
-          if (
-            current.activeLoadSeq !== saveLoadSeq ||
-            currentId !== documentId ||
-            current.hasUnsavedChanges
-          ) {
-            return
-          }
+          if (!isSceneOpen() || get().hasUnsavedChanges) return
           try {
-            await current.validateGraph()
+            await get().validateGraph()
           } catch (validationError) {
             console.error('Validation après sauvegarde:', validationError)
           }
         })
-        return {
-          success: true,
-          filename: documentId,
-          replacedNewerVersion,
-          titleChanged: snap.titleDirty,
-        } as SaveGraphResponse
+        return { ...outcome, titleChanged: snap.titleDirty }
       } catch (error) {
         if (!isActiveSave()) {
           throw error
@@ -823,14 +971,6 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
         if (isDeletedDocumentError(error)) {
           set({ isSaving: false, lastSaveError: DELETED_DIALOGUE_MESSAGE, syncStatus: 'error' })
           throw error
-        }
-        const serverRevision = revisionConflictOf(error)
-        if (serverRevision !== null) {
-          set(
-            failedStage === 'document'
-              ? { documentRevision: serverRevision }
-              : { layoutRevision: serverRevision },
-          )
         }
         const { fieldErrors, unmappedMessages } = applySaveFieldValidationErrors(get, error)
         set({
@@ -857,6 +997,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
           revisionsInFlight.layout !== null
             ? revisionsInFlight.layout + 1
             : (current.layoutRevision ?? 1),
+        ...(revisionsInFlight.document !== null ? { afterSaveId: lastSentSaveId } : {}),
       })
     } else {
       saveOperation = previousQueue ? previousQueue.then(() => performSave()) : performSave()

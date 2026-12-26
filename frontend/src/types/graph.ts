@@ -1,6 +1,7 @@
 /**
  * Types TypeScript pour l'API Graph Editor.
  */
+import type { MergeReport } from '../utils/sceneMerge'
 
 export interface GraphMetadata {
   title: string
@@ -49,8 +50,10 @@ export interface SaveGraphResponse {
   json_content: string
   ack_seq?: number
   last_seq?: number
-  /** Un 409 a été écrasé : une version serveur plus récente a été remplacée par le graphe. */
-  replacedNewerVersion?: boolean
+  /** La scène avait été modifiée ailleurs : les deux versions sont réunies, voici où elles se touchaient. */
+  merge?: MergeReport
+  /** Titre de la scène réunie : elle peut ne plus être à l'écran quand on l'annonce. */
+  title?: string
   /** Cet enregistrement portait un nouveau titre : la bibliothèque est à rafraîchir. */
   titleChanged?: boolean
 }

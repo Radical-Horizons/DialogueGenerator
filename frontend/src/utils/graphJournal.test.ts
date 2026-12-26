@@ -13,9 +13,11 @@ import {
   type JournalEntry,
 } from './graphJournal'
 
+const DOC = { userId: 'ana', documentId: 'doc' }
+
 function entry(seq: number, line = 'Bonjour'): JournalEntry {
   return {
-    documentId: 'doc',
+    ...DOC,
     seq,
     baseRevision: 3,
     savedAt: 1_700_000_000_000,
@@ -23,7 +25,6 @@ function entry(seq: number, line = 'Bonjour'): JournalEntry {
     scene: null,
     layout: { nodes: { START: { x: 0, y: 0 } } },
     flagBindings: [],
-    dirty: { scene: false, title: false, flags: false },
   }
 }
 
@@ -40,37 +41,37 @@ afterEach(async () => {
 describe('graphJournal', () => {
   it('relit exactement l’entrée écrite', async () => {
     await writeJournalEntry(entry(4))
-    expect(await readJournalEntry('doc')).toEqual(entry(4))
-    expect(await readJournalEntry('autre')).toBeNull()
+    expect(await readJournalEntry(DOC)).toEqual(entry(4))
+    expect(await readJournalEntry({ ...DOC, documentId: 'autre' })).toBeNull()
   })
 
   it('l’acquittement efface l’entrée de cet enregistrement', async () => {
     await writeJournalEntry(entry(4))
-    await acknowledgeJournal('doc', 4)
-    expect(await readJournalEntry('doc')).toBeNull()
+    await acknowledgeJournal(DOC, 4)
+    expect(await readJournalEntry(DOC)).toBeNull()
   })
 
   it('un acquittement plus ancien laisse l’écriture plus récente en place', async () => {
     void writeJournalEntry(entry(4))
     void writeJournalEntry(entry(7, 'Plus tard'))
-    await acknowledgeJournal('doc', 4)
-    expect(await readJournalEntry('doc')).toEqual(entry(7, 'Plus tard'))
-    await acknowledgeJournal('doc', 7)
-    expect(await readJournalEntry('doc')).toBeNull()
+    await acknowledgeJournal(DOC, 4)
+    expect(await readJournalEntry(DOC)).toEqual(entry(7, 'Plus tard'))
+    await acknowledgeJournal(DOC, 7)
+    expect(await readJournalEntry(DOC)).toBeNull()
   })
 
   it('écarter efface l’entrée', async () => {
     await writeJournalEntry(entry(4))
-    await discardJournal('doc')
-    expect(await readJournalEntry('doc')).toBeNull()
+    await discardJournal(DOC)
+    expect(await readJournalEntry(DOC)).toBeNull()
   })
 
   it('une seule connexion pour toute la session', async () => {
     const open = vi.spyOn(indexedDB, 'open')
     await writeJournalEntry(entry(1))
-    await acknowledgeJournal('doc', 1)
+    await acknowledgeJournal(DOC, 1)
     await writeJournalEntry(entry(2))
-    await readJournalEntry('doc')
+    await readJournalEntry(DOC)
     expect(open).toHaveBeenCalledTimes(1)
   })
 
@@ -78,7 +79,7 @@ describe('graphJournal', () => {
     vi.stubGlobal('indexedDB', undefined)
     await expect(writeJournalEntry(entry(1))).resolves.toBeUndefined()
     expect(useJournalAvailability.getState().available).toBe(false)
-    expect(await readJournalEntry('doc')).toBeNull()
+    expect(await readJournalEntry(DOC)).toBeNull()
   })
 
   it('écriture refusée (contenu non clonable) : le journal se coupe pour la session', async () => {
@@ -86,6 +87,51 @@ describe('graphJournal', () => {
     await writeJournalEntry(broken)
     expect(useJournalAvailability.getState().available).toBe(false)
     await writeJournalEntry(entry(2))
-    expect(await readJournalEntry('doc')).toBeNull()
+    expect(await readJournalEntry(DOC)).toBeNull()
+  })
+
+  it('un poste partagé : un compte ne voit, n’efface ni n’acquitte la saisie d’un autre', async () => {
+    const other = { ...DOC, userId: 'marc' }
+    await writeJournalEntry(entry(4))
+    expect(await readJournalEntry(other)).toBeNull()
+
+    await writeJournalEntry({ ...entry(2, 'De Marc'), ...other })
+    await acknowledgeJournal(other, 9)
+    expect(await readJournalEntry(other)).toBeNull()
+    await discardJournal(other)
+    expect(await readJournalEntry(DOC)).toEqual(entry(4))
+  })
+})
+
+describe('graphJournal — entrées d’avant les comptes (v2)', () => {
+  const former: Partial<JournalEntry> = { ...entry(4), dirty: { scene: false, title: true, flags: false } }
+  delete former.userId
+
+  beforeEach(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('DialogueGenerator_GraphJournal', 2)
+      request.onerror = () => reject(request.error)
+      request.onupgradeneeded = () => {
+        const store = request.result.createObjectStore('entries', { keyPath: 'documentId' })
+        store.put(former)
+        store.put({ ...former, documentId: 'autre' })
+      }
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+    })
+  })
+
+  it('reviennent au premier compte qui rouvre la scène, et à lui seul ensuite', async () => {
+    expect(await readJournalEntry(DOC)).toEqual({ ...former, userId: 'ana' })
+    expect(await readJournalEntry({ ...DOC, userId: 'marc' })).toBeNull()
+    expect(await readJournalEntry(DOC)).toEqual({ ...former, userId: 'ana' })
+    expect(await readJournalEntry({ userId: 'marc', documentId: 'autre' })).toMatchObject({ userId: 'marc' })
+  })
+
+  it('ne remplacent pas une saisie plus récente du compte', async () => {
+    await writeJournalEntry(entry(7, 'Plus tard'))
+    expect(await readJournalEntry(DOC)).toEqual(entry(7, 'Plus tard'))
   })
 })
