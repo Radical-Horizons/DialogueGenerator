@@ -92,3 +92,8 @@ def test_routers_do_not_borrow_private_names() -> None:
 def test_every_import_form_is_seen(source: str, expected: set[str]) -> None:
     """Le relevé voit toutes les formes d'import, et rien d'autre."""
     assert _api_modules_imported(source) == expected
+
+
+def test_repo_root_is_not_a_package() -> None:
+    """Un ``__init__.py`` à la racine ferait chercher ``services`` dans le dossier parent : pytest y remonte."""
+    assert not (PROJECT_ROOT / "__init__.py").exists()
