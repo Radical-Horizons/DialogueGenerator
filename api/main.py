@@ -420,6 +420,7 @@ from api.routers import (
     config,
     context_build,
     context_entities,
+    context_fields,
     context_locations,
     context_rules,
     context_select,
@@ -472,6 +473,7 @@ app.include_router(dialogue_shares.router, prefix="/api/v1/dialogues", tags=["Di
 app.include_router(unity_dialogues.router, prefix="/api/v1/unity-dialogues", tags=["Unity Dialogues"])
 app.include_router(documents.router, prefix="/api/v1/documents", tags=["Documents"])
 app.include_router(config.router, prefix="/api/v1/config", tags=["Configuration"])
+app.include_router(context_fields.router, prefix="/api/v1/config", tags=["Configuration"])
 app.include_router(llm_usage.router, prefix="/api/v1/llm-usage", tags=["LLM Usage"])
 app.include_router(exports.router, prefix="/api/v1/exports", tags=["Exports"])
 app.include_router(costs.router, prefix="/api/v1/costs", tags=["Cost Governance"])
@@ -529,6 +531,7 @@ app.include_router(
 _CONTEXT_ROUTER_MODULES = (
     context_locations,
     context_entities,
+    context_fields,
     context_build,
     context_suggestions,
     context_rules,
