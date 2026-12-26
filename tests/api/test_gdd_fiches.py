@@ -16,7 +16,7 @@ from api.routers.auth import get_current_user
 from api.routers.gdd_fiches import get_gdd_fiches_root
 from services import gdd_fiches_service
 from services.configuration_service import ConfigurationService
-from services.gdd_notion_sync_dates import record_synced
+from services.gdd_notion_sync_dates import SYNC_DATES_FILE, record_synced
 
 SPECIES_ID = "1a16e4d2-1b45-8062-aaa7-f39bb07d72f8"
 COMMUNITY_ID = "1dd6e4d2-1b45-8074-9a3b-c0eca157003c"
@@ -207,6 +207,33 @@ def test_a_second_visit_reads_only_what_changed(
     fiche = _by_name(_category(client.get("/api/v1/gdd-fiches").json(), "personnages"), "Solitaire")
     assert sorted(read) == [f"Solitaire_{LONELY_ID}.json", "acte_2.scene.json"]
     assert (fiche["type"], [use["scene_id"] for use in fiche["uses"]]) == ("PNJ majeur", ["acte_1"])
+
+
+@pytest.mark.parametrize(
+    "held", [f"Solitaire_{LONELY_ID}.json", "acte_1.scene.json", "acte_1.json", SYNC_DATES_FILE]
+)
+def test_a_file_held_for_an_instant_is_back_on_the_next_visit(
+    client: TestClient, dialogue_dir: Path, gdd_root: Path, monkeypatch: pytest.MonkeyPatch, held: str
+) -> None:
+    """Ouverture refusée (antivirus, autre processus sous Windows) : l'échec n'est pas gardé en cache."""
+    _scene(dialogue_dir, "acte_1", {"npcs": [{"name": "Solitaire", "entryId": LONELY_ID}]}, 2)
+    record_synced(gdd_root, "Personnages.json")
+    refusals = [held]
+    read_text = Path.read_text
+
+    def read(path: Path, *args: Any, **kwargs: Any) -> str:
+        if path.name in refusals:
+            refusals.remove(path.name)
+            raise PermissionError(13, "Fichier tenu par un autre processus")
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read)
+    assert client.get("/api/v1/gdd-fiches").status_code == 200
+    assert refusals == []
+
+    fiche = _by_name(_category(client.get("/api/v1/gdd-fiches").json(), "personnages"), "Solitaire")
+    assert [(use["scene_id"], use["reply_count"]) for use in fiche["uses"]] == [("acte_1", 2)]
+    assert fiche["synced_at"]
 
 
 def test_detail_resolves_relations_and_drops_unknown_ids(client: TestClient) -> None:

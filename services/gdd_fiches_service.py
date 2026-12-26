@@ -178,7 +178,7 @@ class _Fiche:
 
     def read_full(self) -> Mapping[str, Any]:
         """Fiche entière ; vide si le fichier a disparu ou n'est plus lisible."""
-        record = _read_json(self.path)
+        record = _read_json_or_none(self.path)
         return record if isinstance(record, dict) else {}
 
     @property
@@ -232,11 +232,24 @@ def _relation_tokens(value: Any) -> list[str]:
 
 
 def _read_json(path: Path) -> Any:
-    """Lit un JSON ; ``None`` si illisible (journalisé)."""
+    """Lit un JSON ; ``None`` si son contenu est abîmé (journalisé).
+
+    Raises:
+        OSError: Fichier impossible à ouvrir ; l'échec peut n'être que passager.
+    """
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except ValueError:
         logger.warning("JSON illisible ignoré : %s", path, exc_info=True)
+        return None
+
+
+def _read_json_or_none(path: Path) -> Any:
+    """Comme ``_read_json``, ``None`` aussi pour un fichier impossible à ouvrir."""
+    try:
+        return _read_json(path)
+    except OSError:
+        logger.warning("Fichier impossible à ouvrir, ignoré : %s", path, exc_info=True)
         return None
 
 
@@ -251,16 +264,23 @@ class _ParsedFiles:
         self._entries: dict[Path, tuple[tuple[int, int], Any]] = {}
 
     def get(self, path: Path, parse: Callable[[Path], Any]) -> Any:
-        """Valeur de ``parse(path)`` ; ``None`` si le fichier a disparu depuis le listage."""
+        """Valeur de ``parse(path)`` ; ``None`` si le fichier est absent ou impossible à ouvrir.
+
+        Une ouverture refusée n'est pas gardée : un fichier tenu un instant par un autre processus
+        resterait introuvable jusqu'à sa prochaine modification.
+        """
         try:
             stat = path.stat()
-        except OSError:
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            cached = self._entries.get(path)
+            if cached and cached[0] == stamp:
+                return cached[1]
+            value = parse(path)
+        except FileNotFoundError:
             return None
-        stamp = (stat.st_mtime_ns, stat.st_size)
-        cached = self._entries.get(path)
-        if cached and cached[0] == stamp:
-            return cached[1]
-        value = parse(path)
+        except OSError:
+            logger.warning("Fichier impossible à ouvrir, ignoré : %s", path, exc_info=True)
+            return None
         self._entries[path] = (stamp, value)
         return value
 
@@ -397,7 +417,7 @@ class _NameIndexCache:
                 return cached[1]
         index: dict[str, str] = {}
         for path in files:
-            payload = _read_json(path)
+            payload = _read_json_or_none(path)
             records: Iterable[Any]
             if isinstance(payload, list):
                 records = payload

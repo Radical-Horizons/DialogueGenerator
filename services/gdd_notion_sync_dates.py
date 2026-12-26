@@ -6,12 +6,16 @@ de ce dossier est lu comme une base.
 """
 from __future__ import annotations
 
+import json
+import logging
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 
-from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
+from services.gdd_notion_atomic_io import write_json_atomic
 from services.gdd_notion_sync_utils import category_stem_to_list_category_key
+
+logger = logging.getLogger(__name__)
 
 SYNC_DATES_FILE = ".dates_synchro"
 
@@ -23,8 +27,19 @@ SyncDates = Mapping[str, Mapping[str, str]]
 
 
 def read_sync_dates(path: Path) -> dict[str, dict[str, str]]:
-    """Dates enregistrées ; vide si le fichier est absent ou illisible."""
-    raw = read_json_file(path, default={})
+    """Dates enregistrées ; vide si le fichier est absent ou son contenu abîmé.
+
+    Raises:
+        OSError: Fichier impossible à ouvrir. Le dire vide ferait effacer les dates des autres
+            bases à la prochaine écriture.
+    """
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except ValueError as exc:
+        logger.warning("Dates de synchro illisibles, ignorées (%s) : %s", path, exc)
+        return {}
     return raw if isinstance(raw, dict) else {}
 
 
@@ -44,6 +59,9 @@ def record_synced(gdd_root: Path, category_file: str, page_ids: Iterable[str] | 
         gdd_root: Dossier ``GDD_categories`` servi à l'application.
         category_file: Base écrite (``Personnages.json``).
         page_ids: Fiches écrites ; ``None`` = la base entière.
+
+    Raises:
+        OSError: Fichier des dates impossible à lire ou à écrire ; il est resté intact.
     """
     category_key = category_stem_to_list_category_key(Path(category_file).stem)
     if category_key is None:
