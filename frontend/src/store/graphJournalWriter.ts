@@ -12,7 +12,7 @@
  */
 import type { StoreApi, UseBoundStore } from 'zustand'
 import { writeJournalEntry } from '../utils/graphJournal'
-import { pendingJournalEntry } from './slices/persistenceSlice'
+import { pendingJournalEntry } from './persistence/journalEntry'
 import type { GraphState } from './types/graphState'
 
 /**

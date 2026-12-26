@@ -10,7 +10,7 @@ import * as documentsAPI from '../api/documents'
 import * as graphAPI from '../api/graph'
 import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
-import { pendingJournalEntry } from '../store/slices/persistenceSlice'
+import { pendingJournalEntry } from '../store/persistence/journalEntry'
 import { announceServerVersion } from '../store/utils/announceServerVersion'
 import { buildSavePayload } from '../utils/graphSavePayload'
 import { toPersistedLayout } from '../utils/syncDocLayout'
@@ -248,7 +248,8 @@ describe('réouverture après plantage', () => {
   })
 
   it('entrée d’avant la fusion, en conflit : tout est réuni, ce qu’elle ne modifiait pas reste au serveur', async () => {
-    serve(DOCUMENT, 3)
+    const [lostScene, serverScene] = [await serverSceneSheet('Brief d’avant.'), await serverSceneSheet('Brief du serveur.')]
+    serve({ ...DOCUMENT, scene: lostScene, dialogueFlags: FLAGS }, 3)
     await open()
     editLine('START', LOST_LINE)
     const payload = buildSavePayload(state())
@@ -265,7 +266,13 @@ describe('réouverture après plantage', () => {
     })
     state().resetGraph()
     serve(
-      { ...DOCUMENT, title: 'Titre serveur', nodes: [...DOCUMENT.nodes, { id: 'node-b', speaker: 'Korga', line: 'Neuve.' }] },
+      {
+        ...DOCUMENT,
+        title: 'Titre serveur',
+        scene: serverScene,
+        dialogueFlags: SERVER_FLAGS,
+        nodes: [...DOCUMENT.nodes, { id: 'node-b', speaker: 'Korga', line: 'Neuve.' }],
+      },
       5,
     )
     await open()
@@ -275,6 +282,8 @@ describe('réouverture après plantage', () => {
     expect(lineOf('START')).toBe(LOST_LINE)
     expect(lineOf('node-b')).toBe('Neuve.')
     expect(state().document?.title).toBe('Titre serveur')
+    expect(state().scene).toEqual(serverScene)
+    expect(state().dialogueFlagBindings).toEqual(SERVER_FLAGS)
   })
 
   it('poste partagé : un autre compte n’est jamais invité à reprendre cette saisie', async () => {
@@ -518,7 +527,47 @@ describe('reprise : ce qui est gardé', () => {
   })
 })
 
+describe('reprise : ce que l’enregistrement suivant sait', () => {
+  it('titre, fiche et flags perdus puis repris : ils restent à enregistrer', async () => {
+    await crashWithHeaderChanges()
+    await open()
+    await vi.waitFor(() => expect(state().journalRecovery).not.toBeNull())
+
+    state().resumeJournal()
+    expect(state()).toMatchObject({ titleDirty: true, sceneDirty: true, flagsDirty: true, hasUnsavedChanges: true })
+    expect(state().document?.title).toBe('Titre perdu')
+    expect(state().scene?.brief).toBe('Brief perdu.')
+    expect(state().dialogueFlagBindings).toEqual(FLAGS)
+  })
+
+  it('autre scène ouverte pendant la lecture du journal : rien ne s’y propose', async () => {
+    await crashWhileSaving()
+    await open()
+    await open('scene-b')
+    await waitForJournalQueue()
+    await waitForJournalQueue()
+    expect(state()).toMatchObject({ documentId: 'scene-b', journalRecovery: null })
+  })
+})
+
 describe('contenu journalisé', () => {
+  it('rien à copier : scène à jour, ou saisie que l’enregistrement en vol a déjà copiée', async () => {
+    serve(DOCUMENT, 3)
+    await open()
+    expect(pendingJournalEntry(state())).toBeNull()
+    editLine('START', LOST_LINE)
+    expect(pendingJournalEntry(state())).toMatchObject({ ...JOURNAL_KEY, baseRevision: 3 })
+    let answer!: (value: { revision: number }) => void
+    vi.mocked(documentsAPI.putDocument).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const saved = state().saveDialogue()
+    expect(state().hasUnsavedChanges).toBe(true)
+    expect(pendingJournalEntry(state())).toBeNull()
+    editLine('START', '« Entre. Vite. »')
+    expect(pendingJournalEntry(state())).toMatchObject({ document: { nodes: [{ line: '« Entre. Vite. »' }, {}] } })
+    answer({ revision: 4 })
+    await saved
+  })
+
   it('inventaire : le corps du PUT et l’entrée du même enregistrement sont égaux, champ par champ', async () => {
     serve(DOCUMENT, 3)
     await open()

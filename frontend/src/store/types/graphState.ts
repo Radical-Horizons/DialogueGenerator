@@ -2,6 +2,7 @@
  * Types et état initial du store graphe de dialogues.
  * Centralisé ici pour éviter les imports circulaires entre slices.
  */
+import type { StoreApi } from 'zustand'
 import type { DiagnosticLinkField } from '../../utils/sceneDiagnostics'
 import type { Node, Edge } from 'reactflow'
 import type { SaveOutcome, ValidationErrorDetail } from '../../types/graph'
@@ -560,6 +561,9 @@ export interface GraphState {
   clearDocumentFieldError: (nodeId: string, field: string) => void
   clearDocumentFieldErrors: () => void
 }
+
+/** Le store vu par les modules qui l'assemblent : ils le lisent et l'écrivent sans l'importer. */
+export type GraphStore = Pick<StoreApi<GraphState>, 'getState' | 'setState'>
 
 /** Ce qu'une scène ouverte ne garde pas de la précédente : gestes, sélection, messages, enregistrements en vol. */
 export const freshSceneSession = {

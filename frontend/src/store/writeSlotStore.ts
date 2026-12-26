@@ -13,7 +13,8 @@
  */
 import { create } from 'zustand'
 import type { SceneLotSlotRef } from '../api/sceneLots'
-import { installEditJournalReplies } from './editJournalStore'
+import { installEditJournalReplies } from './editJournal/replies'
+import { useEditJournalStore } from './editJournalStore'
 import { useGraphStore } from './graphStore'
 import { registerReplyOptionsHistory } from './slices/undoSlice'
 import { openDialogueId } from './utils/dialogueOrigin'
@@ -122,4 +123,4 @@ export function useReplyOptions(nodeId: string): ReplyOptions | null {
 }
 
 // Options et provenance du dialogue ouvert recopiées dans son journal d'édition (20.17).
-installEditJournalReplies(useWriteSlotStore, optionHistory)
+installEditJournalReplies(useEditJournalStore, useWriteSlotStore, optionHistory)

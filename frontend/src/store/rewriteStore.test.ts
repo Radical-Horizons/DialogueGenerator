@@ -7,7 +7,10 @@ import type { Node } from 'reactflow'
 import { useGraphStore } from './graphStore'
 import { openScene } from '../testFixtures/openScene'
 import { useRewriteStore } from './rewriteStore'
-import { beginLineEdit, endLineEdit, useEditJournalStore } from './editJournalStore'
+import { beginLineEdit } from './editJournal/lineFields'
+import { endLineEdit } from './editJournal/lineVersions'
+import { useEditJournalStore } from './editJournalStore'
+import { useSceneProfileStore } from './sceneProfileStore'
 import { commitNodeText } from './utils/nodeTextField'
 
 const rewriteSpan = vi.fn()
@@ -281,6 +284,7 @@ describe('rewriteStore (story 20.13)', () => {
     useGraphStore.getState().updateNode('n1', { data: { ...n.data, title: 'Autre' } })
     useRewriteStore.getState().close()
     expect(lineOf()).toBe(partial)
+    expect(useGraphStore.getState().nodes[0].data.title).toBe('Autre')
   })
 
   it('échec : sa cause dans la carte, texte intact', async () => {
@@ -293,6 +297,180 @@ describe('rewriteStore (story 20.13)', () => {
     expect(active.status).toBe('compose')
     expect(active.error).toBe('Le service du modèle est saturé.')
     expect(lineOf()).toBe(LINE)
+  })
+
+  /** Autre geste de l'auteur sur la même réplique, qui ne touche pas au texte réécrit. */
+  const retitle = (title: string) => {
+    const n = useGraphStore.getState().nodes[0]
+    useGraphStore.getState().updateNode('n1', { data: { ...n.data, title } })
+  }
+  const titleOf = () => useGraphStore.getState().nodes[0].data.title as string
+
+  it('CTRL+→ après un autre geste : le changement suivant a sa propre étape, CTRL+Z ne défait que lui', async () => {
+    await openWithProposals()
+    useRewriteStore.getState().acceptNext()
+    const partial = lineOf()
+    retitle('Autre')
+    useRewriteStore.getState().acceptNext()
+    expect(lineOf()).not.toBe(partial)
+
+    useGraphStore.getState().undo()
+    expect([lineOf(), titleOf()]).toEqual([partial, 'Autre'])
+  })
+
+  it.each([
+    ['changer de proposition', () => useRewriteStore.getState().select(1)],
+    ['refuser', () => useRewriteStore.getState().refuse()],
+    ['relancer', () => void useRewriteStore.getState().launch()],
+  ])('%s après une acceptation partielle suivie d’un autre geste : le texte revient, le geste reste', async (_name, leave) => {
+    await openWithProposals()
+    useRewriteStore.getState().acceptNext()
+    retitle('Autre')
+    leave()
+    expect([lineOf(), titleOf()]).toEqual([LINE, 'Autre'])
+    expect(useRewriteStore.getState().active).not.toBeNull()
+  })
+
+  it.each([
+    ['acceptée', () => useRewriteStore.getState().acceptAll()],
+    ['refusée', () => useRewriteStore.getState().refuse()],
+  ])('proposition %s puis autre geste : CTRL+Z revient au graphe, la réécriture se ferme', async (_name, answer) => {
+    await openWithProposals()
+    answer()
+    const line = lineOf()
+    retitle('Autre')
+    expect(useRewriteStore.getState().undoAfterDone()).toBe(false)
+    expect(useRewriteStore.getState().active).toBeNull()
+    expect([lineOf(), titleOf()]).toEqual([line, 'Autre'])
+  })
+
+  it('↶ de la barre après une acceptation : la proposition se réaffiche, prête à être reprise', async () => {
+    await openWithProposals()
+    useRewriteStore.getState().acceptAll()
+    const accepted = lineOf()
+    useGraphStore.getState().undo()
+    expect(useRewriteStore.getState().active).toMatchObject({ status: 'proposal', accepted: 0 })
+    useRewriteStore.getState().acceptAll()
+    expect(lineOf()).toBe(accepted)
+  })
+
+  it('un autre dialogue s’ouvre, même réplique, même texte : la réécriture se ferme', async () => {
+    await openWithProposals()
+    openScene({
+      nodes: [node()],
+      dialogueMetadata: { ...useGraphStore.getState().dialogueMetadata, filename: 'scene-b' },
+    })
+    expect(useRewriteStore.getState().active).toBeNull()
+  })
+
+  it('l’envoi porte la fiche de la scène, enregistrée au passage, et le profil d’auteur', async () => {
+    const voice = { id: 'sobre', name: 'Sobre', description: '', content: 'Sois sobre.', prebuilt: false }
+    useSceneProfileStore.setState({ load: async () => {}, voices: [voice], status: 'ready' })
+    openScene({
+      nodes: [{ ...node(), data: { ...node().data, speaker: 'Grish' } }],
+      scene: { npcs: [], pc: null, place: null, brief: '', linkedEntries: [], authorProfileId: 'sobre', castDeduced: true },
+    })
+    rewriteSpan.mockResolvedValueOnce({ variants: ['rien'], call_id: null, cost_usd: 0, cost_eur: 0, model_id: 'm' })
+    open()
+    await useRewriteStore.getState().launch()
+
+    expect(useGraphStore.getState().scene).toMatchObject({ npcs: [{ name: 'Grish' }] })
+    expect(rewriteSpan.mock.calls[0][0]).toMatchObject({ author_profile: 'Sois sobre.' })
+  })
+
+  describe('réponses dépassées', () => {
+    const deferred = () => {
+      let resolve!: (value: unknown) => void
+      let reject!: (error: unknown) => void
+      const promise = new Promise((done, fail) => ([resolve, reject] = [done, fail]))
+      return { promise, resolve, reject }
+    }
+    const estimateOf = (tokens: number) => ({ prompt_tokens: tokens, completion_tokens: 0, estimated_cost_eur: 0 })
+    const answer = (variant: string) => ({ variants: [variant], call_id: null, cost_usd: 0, cost_eur: 0, model_id: 'm' })
+    const relaunch = () => {
+      const [first, second] = [deferred(), deferred()]
+      rewriteSpan.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+      open()
+      const firstLaunch = useRewriteStore.getState().launch()
+      useRewriteStore.getState().close()
+      open()
+      const secondLaunch = useRewriteStore.getState().launch()
+      return { first, second, firstLaunch, secondLaunch }
+    }
+
+    it('l’estimation d’avant n’écrase pas la dernière, et son échec non plus', async () => {
+      const [first, second] = [deferred(), deferred()]
+      estimateRewriteSpan
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise)
+        .mockResolvedValueOnce(estimateOf(300))
+      open()
+      const waiting = [useRewriteStore.getState().refreshEstimate(), useRewriteStore.getState().refreshEstimate()]
+      await vi.waitFor(() => expect(estimateRewriteSpan).toHaveBeenCalledTimes(3))
+      first.resolve(estimateOf(100))
+      second.reject(new Error('panne'))
+      await Promise.all(waiting)
+      expect(useRewriteStore.getState().active).toMatchObject({ estimate: { tokens: 300 }, estimateState: 'ready' })
+    })
+
+    it('estimation en échec : la carte le sait, la réécriture reste ouverte', async () => {
+      estimateRewriteSpan.mockReset().mockRejectedValue(new Error('panne'))
+      open()
+      await vi.waitFor(() => expect(useRewriteStore.getState().active?.estimateState).toBe('error'))
+      expect(useRewriteStore.getState().active?.status).toBe('compose')
+    })
+
+    it('lancer pendant un envoi ne paie pas deux fois', async () => {
+      const sent = deferred()
+      rewriteSpan.mockReturnValueOnce(sent.promise)
+      open()
+      const launched = useRewriteStore.getState().launch()
+      await useRewriteStore.getState().launch()
+      sent.resolve(answer('rien'))
+      await launched
+      expect(rewriteSpan).toHaveBeenCalledTimes(1)
+    })
+
+    it('réécriture fermée puis rouverte : la réponse de la première n’y arrive pas', async () => {
+      const { first, second, firstLaunch, secondLaunch } = relaunch()
+      first.resolve(answer('avant'))
+      await firstLaunch
+      expect(useRewriteStore.getState().active?.status).toBe('loading')
+      second.resolve(answer('après'))
+      await secondLaunch
+      expect(useRewriteStore.getState().active?.proposals).toEqual(['après'])
+    })
+
+    it('réécriture fermée puis rouverte sans relancer : elle attend toujours sa consigne', async () => {
+      const sent = deferred()
+      rewriteSpan.mockReturnValueOnce(sent.promise)
+      open()
+      const launched = useRewriteStore.getState().launch()
+      useRewriteStore.getState().close()
+      open()
+      sent.resolve(answer('avant'))
+      await launched
+      expect(useRewriteStore.getState().active).toMatchObject({ status: 'compose', proposals: [] })
+    })
+
+    it('réécriture fermée puis rouverte : l’échec de la première ne s’y affiche pas', async () => {
+      const { first, second, firstLaunch, secondLaunch } = relaunch()
+      first.reject(new Error('panne'))
+      await firstLaunch
+      expect(useRewriteStore.getState().active).toMatchObject({ status: 'loading', error: null })
+      second.resolve(answer('après'))
+      await secondLaunch
+    })
+
+    it('relance en échec : les propositions d’avant restent à choisir, avec la cause', async () => {
+      await openWithProposals()
+      rewriteSpan.mockRejectedValueOnce({ response: { status: 502, data: { error: { message: 'Saturé.' } } } })
+      await useRewriteStore.getState().launch()
+      const active = useRewriteStore.getState().active!
+      expect(active.status).toBe('proposal')
+      expect(active.proposals).toHaveLength(3)
+      expect(active.error).toBeTruthy()
+    })
   })
 
   it('réécrit une réponse par updateChoiceText', async () => {

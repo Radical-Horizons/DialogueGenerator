@@ -2,8 +2,9 @@
  * Pied d'une réécriture acceptée ou refusée (story 20.13, board `Reecrire`) : rappelle que
  * CTRL+Z défait le geste, et « Revoir la proposition » la réaffiche.
  */
-import { useRewriteStore, type ActiveRewrite } from '../../../store/rewriteStore'
+import { useRewriteStore } from '../../../store/rewriteStore'
 import { redesignControl, redesignFont, redesignText } from '../../../theme/redesignTokens'
+import type { ActiveRewrite } from '../../../utils/rewriteModel'
 import { rewriteFrameStyle } from './rewriteFrame'
 import { REWRITE_LABELS } from './rewriteLabels'
 

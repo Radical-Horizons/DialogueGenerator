@@ -2,7 +2,6 @@
  * La scène d'ici face à celle du serveur : lire ses positions, remplacer la scène ouverte d'un bloc,
  * répondre à un enregistrement refusé (409).
  */
-import type { StoreApi } from 'zustand'
 import * as documentsAPI from '../../api/documents'
 import type { DocumentGetResponse } from '../../types/documents'
 import type { DocumentConflict, LayoutConflict } from '../../utils/documentSaveErrors'
@@ -19,9 +18,7 @@ import {
 } from '../../utils/sceneRebase'
 import { splitScene, storedLayoutAsPersisted } from '../../utils/storedDialogueProjection'
 import { followReplacedTexts } from '../slices/undoSlice'
-import type { GraphState, RecoveredOver, StoredScene, VersionMark } from '../types/graphState'
-
-type GraphStore = Pick<StoreApi<GraphState>, 'getState' | 'setState'>
+import type { GraphState, GraphStore, RecoveredOver, StoredScene, VersionMark } from '../types/graphState'
 
 /** Disposition du serveur ; une scène qui n'en a pas encore n'est pas une erreur. */
 export async function readStoredLayout(

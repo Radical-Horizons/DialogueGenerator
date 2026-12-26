@@ -4,7 +4,7 @@
  * Le diff lui-même est dessiné dans le texte rendu (`DialogueLineText`), jamais ici.
  */
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react'
-import { useRewriteStore, type ActiveRewrite } from '../../../store/rewriteStore'
+import { useRewriteStore } from '../../../store/rewriteStore'
 import {
   redesignAccent,
   redesignControl,
@@ -13,6 +13,7 @@ import {
   redesignState,
   redesignText,
 } from '../../../theme/redesignTokens'
+import type { ActiveRewrite } from '../../../utils/rewriteModel'
 import { formatCost, formatNumber } from '../../../utils/formatCurrency'
 import { REWRITE_LABELS } from './rewriteLabels'
 import { rewriteFrameStyle } from './rewriteFrame'

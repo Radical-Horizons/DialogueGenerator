@@ -61,6 +61,27 @@ export function hasVersions(entry: EditJournalEntry | undefined): boolean {
   return Boolean(entry && ((entry.versions?.length ?? 0) > 0 || (entry.summarized?.length ?? 0) > 0))
 }
 
+/**
+ * Ajoute une version à une réplique dont le texte était `before` : ce texte devient « originale » s'il
+ * n'y en a aucune. `restore` : toujours une version, même vers le texte de la dernière.
+ */
+export function appendVersionAfter(
+  entry: EditJournalEntry | undefined,
+  version: NewJournalVersion,
+  { before, restore }: { before?: string; restore?: boolean } = {},
+): EditJournalEntry {
+  let base = entry
+  if (before?.trim() && before !== version.text) {
+    if (!hasVersions(base)) {
+      base = appendVersion(base, { by: 'auteur', kind: 'originale', text: before })
+    } else if (restore && base?.versions?.length) {
+      // Texte courant jamais consigné (undo, frappe hors journal) : gardé avant d'être remplacé.
+      base = appendVersion(base, { by: 'auteur', kind: 'retouchee', text: before })
+    }
+  }
+  return appendVersion(base, version, undefined, { allowRepeat: restore })
+}
+
 /** Option affichée d'une réplique générée : rang (à partir de 1), nombre, texte et génération. */
 export interface ShownOption {
   rank: number

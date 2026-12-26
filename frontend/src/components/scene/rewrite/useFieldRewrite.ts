@@ -4,9 +4,10 @@
  * la plage puis le diff. L'inscription à `rewriteRegistry` sert aussi « Corriger » d'une note.
  */
 import { useEffect, useId, useRef, type RefObject } from 'react'
-import { acceptedRange, useRewriteStore, type ActiveRewrite } from '../../../store/rewriteStore'
+import { useRewriteStore } from '../../../store/rewriteStore'
 import type { RewriteSpanField } from '../../../types/graph'
 import { projectedSelection } from '../../../utils/projectedSelection'
+import { acceptedRange, type ActiveRewrite } from '../../../utils/rewriteModel'
 import type { DialogueLineRewrite } from '../../shared/DialogueLineText'
 import type { FieldSelection } from '../useInSituField'
 import { registerRewriteField } from './rewriteRegistry'

@@ -6,7 +6,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as documentsAPI from '../api/documents'
 import { useGraphStore } from '../store/graphStore'
+import { useGraphViewStore } from '../store/graphViewStore'
 import { comparableScene, comparableVersion } from '../utils/comparableScene'
+import { commitNodeText } from '../store/utils/nodeTextField'
 import { restoreSceneVersionInScene } from '../store/utils/restoreSceneVersion'
 import { savePendingEdits } from '../store/utils/versionOrigin'
 import type { SceneVersionContent } from '../types/sceneVersions'
@@ -120,6 +122,40 @@ describe('restauration d’une version de la scène', () => {
     expect(content()).toEqual(restored)
     await state().saveDialogue()
     expect(puts().at(-1)?.versionOrigin).toBe('restore')
+  })
+
+  it('scène en lecture seule : ni version remise, ni origine à porter', () => {
+    useGraphStore.setState({ canEditDocument: false })
+    const before = content()
+    expect(state().restoreSceneVersion(VERSION)).toBeNull()
+    state().markVersionOrigin('lot')
+    expect(content()).toEqual(before)
+    expect(state().pendingVersionOrigins).toEqual({})
+  })
+
+  it('une origine pas encore partie vaut toujours : la suivante ne la remplace pas', () => {
+    state().markVersionOrigin('lot')
+    state().markVersionOrigin('rename')
+    expect(state().pendingVersionOrigins).toEqual({ [DOC]: { origin: 'lot' } })
+  })
+
+  it('après une frappe, la restauration est une étape à part ; marques et version d’origine n’en gardent rien', () => {
+    const version = structuredClone(VERSION)
+    commitNodeText('START', 'line', 'Tapé.')
+    useGraphStore.setState({
+      highlightedNodeIds: ['START'],
+      highlightedCycleNodes: ['START'],
+      documentFieldErrors: [{ nodeId: 'START', field: 'line', message: 'x' }] as never,
+    })
+    useGraphViewStore.getState().setDragPositions({ START: { x: 9, y: 9 } } as never)
+    state().restoreSceneVersion(version)
+    expect(state()).toMatchObject({ highlightedNodeIds: [], highlightedCycleNodes: [], documentFieldErrors: [] })
+    expect(useGraphViewStore.getState().dragPositions).toBeNull()
+    commitNodeText('START', 'line', 'Tapé ensuite.')
+    expect(version).toEqual(VERSION)
+    state().undo()
+    state().undo()
+    expect(state().nodes[0].data.line).toBe('Tapé.')
   })
 
   it('annulée avant d’être partie : l’enregistrement ne porte pas « restore »', async () => {
