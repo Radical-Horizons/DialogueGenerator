@@ -1,7 +1,7 @@
 """Tests pour le service des guides narratifs."""
 import pytest
 from services.narrative_guides_service import NarrativeGuidesService
-from api.utils.notion_cache import NotionCache
+from services.notion_cache import NotionCache
 
 
 @pytest.fixture

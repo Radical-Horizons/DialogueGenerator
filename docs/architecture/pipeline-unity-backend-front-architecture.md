@@ -23,7 +23,7 @@ dans `v10-architectural-decisions-adrs.md`. Livré par l'epic 16.
 
 - `GET /api/v1/documents/{id}` rend `document`, `schemaVersion`, `revision` ; `PUT` reçoit `document` et `revision`, rend la nouvelle révision et un rapport de validation. Révision périmée : `409` avec l'état actuel. Même contrat pour `/documents/{id}/layout`.
 - Le serveur valide et normalise le document reçu ; il ne le reconstruit jamais depuis un graphe d'interface.
-- **Brouillon** : l'enregistrement n'est pas bloqué par une scène incomplète. **Export** : la validation bloque, avec des erreurs structurées (`code`, `message`, `path`) de `api/utils/unity_schema_validator.py`.
+- **Brouillon** : l'enregistrement n'est pas bloqué par une scène incomplète. **Export** : la validation bloque, avec des erreurs structurées (`code`, `message`, `path`) de `services/unity_schema_validator.py`.
 
 ## Interface
 

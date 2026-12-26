@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_config_service
 from api.main import app
-from api.utils.unity_schema_validator import validate_unity_json_structured
+from services.unity_schema_validator import validate_unity_json_structured
 from services.graph_conversion_service import GraphConversionService
 from services.unity_export_validation_service import validate_unity_export_document
 from tests.fixtures.unity_post_generation import (

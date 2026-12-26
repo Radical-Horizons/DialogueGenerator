@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from api.utils.unity_schema_validator import validate_unity_json_structured
+from services.unity_schema_validator import validate_unity_json_structured
 from services.unity_export_normalizer import (
     normalize_unity_export_document,
     prepare_unity_export_document,

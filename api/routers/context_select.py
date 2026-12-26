@@ -29,7 +29,7 @@ from api.dependencies import (
     get_gdd_passage_selector,
 )
 from api.exceptions import InternalServerException, ValidationException
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import raise_if_over_budget, require_generation_rights
 from api.schemas.context import (

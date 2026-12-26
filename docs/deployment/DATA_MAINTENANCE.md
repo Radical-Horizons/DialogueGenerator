@@ -87,7 +87,7 @@ renommage de mécanique ou restauration.
 ### Schéma JSON Unity
 
 Si Unity change son format de dialogue, `docs/resources/dialogue-format.schema.json` se met à jour à la
-main. Il est lu par `api/utils/unity_schema_validator.py`.
+main. Il est lu par `services/unity_schema_validator.py`.
 
 ## Une liste de fiches est vide
 

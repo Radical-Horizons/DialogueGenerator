@@ -45,7 +45,7 @@ def compute_gdd_fingerprint(loader: GDDLoader) -> str:
     Notion qui ne met à jour que les shards ne changeait pas l'empreinte et le pickle
     ``gdd_data.pkl`` restait obsolète alors que le preview (Notion live) était à jour.
     """
-    from api.utils.gdd_cache import gdd_shard_directory_fingerprint
+    from services.gdd_cache import gdd_shard_directory_fingerprint
 
     lines: List[str] = [
         f"categories_path|{loader._categories_path.resolve()}",

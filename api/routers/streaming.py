@@ -62,8 +62,8 @@ from api.utils.sse_stream import (
     job_ownership_disabled,
     parse_last_event_id,
 )
-from api.middleware.billable_user_context import push_billable_user_id, reset_billable_user_id
-from api.utils.job_ownership import job_owner_key
+from services.billable_user import push_billable_user_id, reset_billable_user_id
+from services.job_ownership import job_owner_key
 from services.generation_stream import (
     SERVER_STOPPED_MESSAGE,
     GenerationStreamSink,

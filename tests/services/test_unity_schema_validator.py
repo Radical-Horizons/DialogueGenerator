@@ -6,7 +6,7 @@ import builtins
 import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
-from api.utils.unity_schema_validator import (
+from services.unity_schema_validator import (
     load_unity_schema,
     validate_unity_json,
     validate_unity_json_structured,
@@ -26,9 +26,9 @@ class TestUnitySchemaValidator:
     
     def test_load_unity_schema_not_found(self, tmp_path):
         """Test de chargement avec schéma absent."""
-        import api.utils.unity_schema_validator as mod
+        import services.unity_schema_validator as mod
         mod._schema_cache = None
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", tmp_path / "nonexistent.json"):
+        with patch("services.unity_schema_validator._SCHEMA_PATH", tmp_path / "nonexistent.json"):
             result = load_unity_schema()
             assert result is None
     
@@ -47,10 +47,10 @@ class TestUnitySchemaValidator:
         }
         schema_file.write_text(str(schema_data).replace("'", '"'), encoding="utf-8")
         
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", schema_file):
+        with patch("services.unity_schema_validator._SCHEMA_PATH", schema_file):
             # Réinitialiser le cache
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             
             result = load_unity_schema()
             
@@ -59,7 +59,7 @@ class TestUnitySchemaValidator:
     
     def test_validate_unity_json_no_schema(self, tmp_path):
         """Test de validation sans schéma (graceful degradation)."""
-        with patch("api.utils.unity_schema_validator.load_unity_schema", return_value=None):
+        with patch("services.unity_schema_validator.load_unity_schema", return_value=None):
             json_data = [{"id": "node-start", "line": "Test"}]
             
             is_valid, errors = validate_unity_json(json_data)
@@ -76,7 +76,7 @@ class TestUnitySchemaValidator:
             }
         }
         
-        with patch("api.utils.unity_schema_validator.load_unity_schema", return_value=mock_schema):
+        with patch("services.unity_schema_validator.load_unity_schema", return_value=mock_schema):
             # Mocker l'import de jsonschema
             with patch("builtins.__import__") as mock_import:
                 mock_jsonschema_module = MagicMock()
@@ -109,7 +109,7 @@ class TestUnitySchemaValidator:
             }
         }
         
-        with patch("api.utils.unity_schema_validator.load_unity_schema", return_value=mock_schema):
+        with patch("services.unity_schema_validator.load_unity_schema", return_value=mock_schema):
             # Mocker l'import de jsonschema
             with patch("builtins.__import__") as mock_import:
                 mock_jsonschema_module = MagicMock()
@@ -140,7 +140,7 @@ class TestUnitySchemaValidator:
         """Test de validation avec jsonschema non installé (repli UnityJsonRenderer)."""
         mock_schema = {"type": "array"}
 
-        with patch("api.utils.unity_schema_validator.load_unity_schema", return_value=mock_schema):
+        with patch("services.unity_schema_validator.load_unity_schema", return_value=mock_schema):
             real_import = builtins.__import__
 
             with patch("builtins.__import__") as mock_import:
@@ -171,9 +171,9 @@ class TestUnitySchemaV1_1_0:
         """Schéma chargé doit être v1.1.0 : racine objet, schemaVersion requis, choiceId dans choices."""
         if not real_schema_path.exists():
             pytest.skip("Schéma dialogue-format.schema.json absent")
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", real_schema_path):
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+        with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             schema = load_unity_schema()
         assert schema is not None
         assert schema.get("type") == "object", "Racine doit être un objet (v1.1.0)"
@@ -206,9 +206,9 @@ class TestUnitySchemaV1_1_0:
                 {"id": "END", "line": ""}
             ]
         }
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", real_schema_path):
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+        with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             is_valid, errors = validate_unity_json(document)
         assert is_valid, f"Document valide attendu ; erreurs : {errors}"
         assert errors == []
@@ -223,9 +223,9 @@ class TestUnitySchemaV1_1_0:
                 {"id": "END", "line": ""}
             ]
         }
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", real_schema_path):
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+        with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             is_valid, errors = validate_unity_json(document)
         assert not is_valid, "Document sans schemaVersion doit être invalide"
         assert any("schemaVersion" in e or "required" in e.lower() for e in errors)
@@ -247,9 +247,9 @@ class TestUnitySchemaV1_1_0:
                 {"id": "END", "line": ""}
             ]
         }
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", real_schema_path):
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+        with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             is_valid, errors = validate_unity_json(document)
         assert not is_valid, "Choice sans choiceId doit être refusé (schemaVersion >= 1.1.0)"
         assert any("choiceId" in e or "required" in e.lower() for e in errors)
@@ -271,9 +271,9 @@ class TestUnitySchemaV1_1_0:
                 {"id": "END", "line": ""}
             ]
         }
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", real_schema_path):
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+        with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             is_valid, errors_structured = validate_unity_json_structured(document)
         assert not is_valid
         assert len(errors_structured) >= 1
@@ -302,9 +302,9 @@ class TestUnitySchemaV1_1_0:
                 }
             ],
         }
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", real_schema_path):
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+        with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             is_valid, errors_structured = validate_unity_json_structured(document)
         assert is_valid is False
         err = errors_structured[0]
@@ -332,9 +332,9 @@ class TestUnitySchemaV1_1_0:
                 {"id": "END", "line": ""}
             ]
         }
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", real_schema_path):
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+        with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             is_valid, errors_structured = validate_unity_json_structured(document)
         assert is_valid, f"Document valide attendu ; erreurs : {errors_structured}"
         assert errors_structured == []
@@ -358,9 +358,9 @@ class TestUnitySchemaV1_1_0:
                 {"id": "END", "line": ""}
             ]
         }
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", real_schema_path):
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+        with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             is_valid, errors = validate_unity_json(document)
         assert is_valid, f"Document v1.2.0 avec id stable et title attendu valide ; erreurs : {errors}"
         assert errors == []
@@ -398,9 +398,9 @@ class TestUnitySchemaV1_1_0:
                 {"id": node_id, "line": "Réponse"},
             ],
         }
-        with patch("api.utils.unity_schema_validator._SCHEMA_PATH", real_schema_path):
-            import api.utils.unity_schema_validator
-            api.utils.unity_schema_validator._schema_cache = None
+        with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
+            import services.unity_schema_validator
+            services.unity_schema_validator._schema_cache = None
             is_valid, errors = validate_unity_json(document)
         assert is_valid is accepted, errors
         if not accepted:

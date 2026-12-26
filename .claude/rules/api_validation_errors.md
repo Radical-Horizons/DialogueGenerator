@@ -2,7 +2,7 @@
 description: Erreurs de validation API explicites — jamais de 422 opaque pour un réglage UI valide ; enregistrement refusé par le schéma Unity → réplique en faute.
 paths:
   - "api/schemas/**/*.py"
-  - "api/utils/unity_schema_validator.py"
+  - "services/unity_schema_validator.py"
   - "services/unity_export_validation_service.py"
   - "frontend/src/utils/documentValidationFieldErrors.ts"
 ---

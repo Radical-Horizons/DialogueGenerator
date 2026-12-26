@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from api.utils.gdd_cache import get_gdd_cache
+from services.gdd_cache import get_gdd_cache
 from constants import FilePaths
 from services.gdd_disk_cache import compute_gdd_fingerprint
 from services.gdd_loader import GDDData, GDDLoader

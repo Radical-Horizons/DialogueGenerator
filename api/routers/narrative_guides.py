@@ -13,7 +13,7 @@ from api.dependencies import (
 from api.exceptions import public_error_message
 from api.schemas.vocabulary import NarrativeGuidesSyncResponse
 from services.notion_import_service import NotionImportService
-from api.utils.notion_cache import get_notion_cache
+from services.notion_cache import get_notion_cache
 
 logger = logging.getLogger(__name__)
 

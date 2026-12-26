@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 import api.routers.streaming as streaming_module
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 
 
 @pytest.mark.asyncio

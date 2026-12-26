@@ -11,7 +11,7 @@ from services.llm_pricing_service import LLMPricingService
 from api.dependencies import get_cost_budget_repository
 from constants import Defaults, is_production_environment
 
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 
 logger = logging.getLogger(__name__)
 
