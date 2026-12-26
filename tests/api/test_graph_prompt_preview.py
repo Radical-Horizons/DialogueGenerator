@@ -108,8 +108,6 @@ def _body(**extra: Any) -> Dict[str, Any]:
 def test_preview_sections_sum_to_prompt_tokens(client: TestClient, spy_factory: _SpyFactory) -> None:
     """Σ sections = total, dans l'ordre du board ; même total que estimate-cost."""
     body = _body()
-    # Premier appel : le GDD se charge paresseusement et le catalogue des figurants avec.
-    client.post(f"{BASE}/prompt-preview", json=body)
     preview = client.post(f"{BASE}/prompt-preview", json=body)
     assert preview.status_code == 200, preview.text
     data = preview.json()
@@ -155,8 +153,8 @@ def test_preview_refused_to_guest(client: TestClient) -> None:
     assert response.status_code == 403
 
 
-def test_split_roles_figurant_and_place() -> None:
-    """PNJ, PJ, lieu, liée et figurant (fiche ajoutée par le serveur) sont nommés."""
+def test_split_roles_and_place() -> None:
+    """PNJ, PJ, lieu et fiche liée sont nommés."""
     raw = (
         "<?xml version='1.0' encoding='utf-8'?>"
         "<prompt><contract><author_directives>Sobre.</author_directives>"
@@ -165,7 +163,6 @@ def test_split_roles_figurant_and_place() -> None:
         "<context><characters>"
         "<character name='Grish'>Forgeron itinérant, voix grave.</character>"
         "<character name='Uresaïr'>Éthérée.</character>"
-        "<character name='Korga'>Une passante.</character>"
         "<character name='Ama'>Amie.</character>"
         "</characters><locations><location name='Caravane'>Atelier roulant.</location>"
         "</locations></context>"
@@ -180,7 +177,7 @@ def test_split_roles_figurant_and_place() -> None:
             request_selections={"characters_full": ["Grish", "Ama"], "characters_excerpt": ["Uresaïr"]},
             enriched_selections={
                 "characters_full": ["Grish", "Ama"],
-                "characters_excerpt": ["Uresaïr", "Korga"],
+                "characters_excerpt": ["Uresaïr"],
                 "locations_full": ["Caravane"],
                 "scene_location": {"lieu": "Caravane"},
             },
@@ -195,7 +192,6 @@ def test_split_roles_figurant_and_place() -> None:
         "Uresaïr": ("PJ", "excerpt"),
         "Caravane": ("LIEU", "full"),
         "Ama": ("LIÉE", "full"),
-        "Korga": ("FIGURANT", "excerpt"),
     }
     assert all(item.tokens > 0 for item in linked.items)
     assert next(s for s in sections if s.key == "author_profile").tokens > 0

@@ -1,4 +1,5 @@
 """Router FastAPI pour les endpoints /api/v1/templates (CRUD)."""
+import asyncio
 import logging
 from typing import Annotated, Any, Dict, List
 
@@ -6,8 +7,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from api.dependencies import (
     get_config_service,
+    get_context_builder,
     get_cost_governance_service,
     get_dialogue_tree_expansion_service,
+    get_graph_prompt_context_factory,
     get_llm_pricing_service,
     get_llm_quality_judge_service,
     get_llm_usage_service,
@@ -17,6 +20,7 @@ from api.dependencies import (
     get_template_service,
     get_item_access_service,
     get_template_suggestion_service,
+    get_token_estimation_service,
     get_unity_dialogue_orchestrator,
     require_non_guest,
 )
@@ -38,11 +42,14 @@ from api.schemas.template import (
     TemplateVersionSummary,
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
+from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
 from api.utils.job_ownership import template_owner_key
 from constants import ModelNames
+from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
-from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
+from services.dialogue_tree_expansion_service import DialogueTreeExpansionService, estimate_tree_llm_calls
+from services.graph_prompt_context import GraphPromptContextFactory
 from services.llm_pricing_service import LLMPricingService
 from services.llm_quality_judge_service import LLMQualityJudgeService
 from services.llm_usage_service import LLMUsageService
@@ -60,14 +67,17 @@ from services.owned_item_access import (
     OwnedItemAccessService,
 )
 from services.template_suggestion_service import TemplateSuggestionService
-from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
+from services.token_estimation_service import (
+    DEFAULT_COMPLETION_TOKENS_PER_NODE,
+    TokenEstimationService,
+)
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 logger = logging.getLogger(__name__)
 
-#: Prompt d'un nœud au budget de contexte par défaut (mesuré : 12 à 13 000 tokens).
-AB_TEST_PROMPT_TOKENS_PER_CALL = 13_000
+#: Dialogue lu par le juge d'un essai A/B, consigne comprise.
+AB_TEST_JUDGE_PROMPT_TOKENS = 13_000
 
 
 
@@ -346,24 +356,40 @@ def _check_ab_budget(
     config_service: ConfigurationService,
     pricing_service: LLMPricingService,
     cost_service: CostGovernanceService,
+    token_service: TokenEstimationService,
+    prompt_context_factory: GraphPromptContextFactory,
+    context_builder: ContextBuilder,
     request_id: str,
 ) -> None:
-    """Refuse un test qui dépasserait le budget mensuel, avant d'en créer le document."""
-    generation_calls, judge_calls = ab_service.estimate_launch_calls(
-        template_a_id, template_b_id, generations_per_template, max_depth
+    """Refuse un test qui dépasserait le budget mensuel, avant d'en créer le document (bloquant).
+
+    Chaque réplique d'un arbre porte les fiches de son template : le prompt compté est le leur.
+    """
+    judge_calls = 2 * generations_per_template
+    estimated_cost = pricing_service.calculate_cost(
+        LLMQualityJudgeService.resolve_default_model_id(config_service),
+        AB_TEST_JUDGE_PROMPT_TOKENS * judge_calls,
+        DEFAULT_COMPLETION_TOKENS_PER_NODE * judge_calls,
     )
-    judge_model = LLMQualityJudgeService.resolve_default_model_id(config_service)
-    estimated_cost = sum(
-        pricing_service.calculate_cost(
-            model_id,
-            AB_TEST_PROMPT_TOKENS_PER_CALL * calls,
-            DEFAULT_COMPLETION_TOKENS_PER_NODE * calls,
+    generation_calls = 0
+    for template_id in (template_a_id, template_b_id):
+        _tid, _name, config = ab_service.resolve_template(template_id)
+        max_choices = ab_service.tree_choices(config)
+        calls = estimate_tree_llm_calls(max_depth, max_choices) * generations_per_template
+        prompt = representative_prompt_for_estimate(
+            REPRESENTATIVE_PARENT,
+            (config.instructions or "").strip(),
+            ab_service.context_from_configuration(config).model_dump(),
+            prompt_context_factory=prompt_context_factory,
+            context_builder=context_builder,
+            model_id=ModelNames.ECONOMY,
+            max_choices=max_choices,
         )
-        for model_id, calls in (
-            (ModelNames.ECONOMY, generation_calls),
-            (judge_model, judge_calls),
+        prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt, ModelNames.ECONOMY)
+        estimated_cost += pricing_service.calculate_cost(
+            ModelNames.ECONOMY, prompt_tokens * calls, completion_tokens * calls
         )
-    )
+        generation_calls += calls
     raise_if_over_budget(
         cost_service,
         estimated_cost,
@@ -406,6 +432,9 @@ async def start_ab_test(
     usage_service: LLMUsageService = Depends(get_llm_usage_service),
     pricing_service: LLMPricingService = Depends(get_llm_pricing_service),
     cost_service: CostGovernanceService = Depends(get_cost_governance_service),
+    token_service: TokenEstimationService = Depends(get_token_estimation_service),
+    prompt_context_factory: GraphPromptContextFactory = Depends(get_graph_prompt_context_factory),
+    context_builder: ContextBuilder = Depends(get_context_builder),
     request_id: str = Depends(get_request_id),
     template_service: TemplateService = Depends(get_template_service),
     access_service: OwnedItemAccessService = Depends(get_item_access_service),
@@ -429,7 +458,8 @@ async def start_ab_test(
         _require_ab_side_readable(
             body.templateBId, current_user, template_service, access_service
         )
-        _check_ab_budget(
+        await asyncio.to_thread(
+            _check_ab_budget,
             template_a_id=body.templateAId,
             template_b_id=body.templateBId,
             generations_per_template=body.generationsPerTemplate,
@@ -438,6 +468,9 @@ async def start_ab_test(
             config_service=config_service,
             pricing_service=pricing_service,
             cost_service=cost_service,
+            token_service=token_service,
+            prompt_context_factory=prompt_context_factory,
+            context_builder=context_builder,
             request_id=request_id,
         )
         payload = ab_service.create_queued_test(
@@ -553,6 +586,9 @@ async def rerun_ab_test(
     usage_service: LLMUsageService = Depends(get_llm_usage_service),
     pricing_service: LLMPricingService = Depends(get_llm_pricing_service),
     cost_service: CostGovernanceService = Depends(get_cost_governance_service),
+    token_service: TokenEstimationService = Depends(get_token_estimation_service),
+    prompt_context_factory: GraphPromptContextFactory = Depends(get_graph_prompt_context_factory),
+    context_builder: ContextBuilder = Depends(get_context_builder),
     request_id: str = Depends(get_request_id),
 ) -> ABTestCreateResponse:
     """Relance un test lié au parent (snapshots templates actuels).
@@ -567,7 +603,8 @@ async def rerun_ab_test(
             owner_key=template_owner_key(current_user),
             is_admin=_ab_is_admin(current_user),
         )
-        _check_ab_budget(
+        await asyncio.to_thread(
+            _check_ab_budget,
             template_a_id=str(parent["templateAId"]),
             template_b_id=str(parent["templateBId"]),
             generations_per_template=int(parent["generationsPerTemplate"]),
@@ -576,6 +613,9 @@ async def rerun_ab_test(
             config_service=config_service,
             pricing_service=pricing_service,
             cost_service=cost_service,
+            token_service=token_service,
+            prompt_context_factory=prompt_context_factory,
+            context_builder=context_builder,
             request_id=request_id,
         )
         queued = ab_service.prepare_rerun(test_id)

@@ -38,14 +38,13 @@ from api.utils.graph_estimation import (
     build_request_prompt,
     count_request_calls,
     estimate_tokens_per_node,
-    estimated_completion_tokens,
     resolve_model_and_provider,
 )
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
-from services.token_estimation_service import TokenEstimationService
+from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -203,12 +202,12 @@ def _preview_from_request(
         context_builder=context_builder,
     )
     prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt.full_prompt, model_id)
-    completion_tokens = estimated_completion_tokens(request_data, completion_tokens)
+    completion_tokens = capped_completion_tokens(completion_tokens, request_data.max_completion_tokens)
     built = prompt.built
-    if built is None or prompt.dramatis is None:
+    if built is None or prompt.dramatis is None or prompt.prompt_context is None:
         raise ValueError("Aperçu indisponible : contexte de génération non résolu")
     enriched = prompt.enriched_selections or {}
-    cuts = prompt.budget_cuts
+    cuts = prompt.prompt_context.budget_cuts()
     sections = split_prompt_sections(
         PreviewInput(
             raw_prompt=built.raw_prompt,
@@ -219,7 +218,7 @@ def _preview_from_request(
             enriched_selections=enriched,
             dramatis=prompt.dramatis,
             path_steps=prompt.path_steps,
-            structured_context=cuts.context if cuts else prompt.structured_context,
+            structured_context=cuts.context,
             scene_search=(
                 merge_scene_search(ContextSelection.model_validate(enriched), context_builder)
                 if enriched.get("gdd_search")
@@ -250,8 +249,8 @@ def _preview_from_request(
         structured_prompt=(
             structured.model_dump() if hasattr(structured, "model_dump") else None
         ),
-        abridged_fiches=cuts.abridged if cuts else None,
-        removed_fiches=cuts.removed if cuts else None,
+        abridged_fiches=cuts.abridged,
+        removed_fiches=cuts.removed,
     )
 
 

@@ -493,7 +493,6 @@ def _structure_of_scene_with_search(
     selection = enrich_context_selections_for_scene(
         context_selections,
         resolve_scene_dramatis(context_selections=context_selections, character_catalog=catalog),
-        character_catalog=catalog,
         context_builder=context_builder,
     )
     return build_scene_context(

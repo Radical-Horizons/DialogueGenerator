@@ -88,6 +88,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-filtrer-les-dialogues-par-metadonnees-date-auteur-plan.md`
   summary: Modéliser et exposer un statut éditorial de dialogue (Validé / En cours / Brouillon) pour le filtre FR82.
   evidence: Story 8.3 MVP — aucune source persistée (ni dialogues_index, ni JSON Unity, ni API) ; tags nœud et validationMode ne conviennent pas. Nécessite schéma + UI d'édition avant le filtre statut.
+  status: sans objet (décision de l'auteur, 2026-12-26) — « À VALIDER » et « SUITES À ÉCRIRE » suffisent : pas de statut manuel par scène.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-creer-des-collections-dossiers-de-dialogues-fr84-plan.md`
   summary: Bornes / lots pour document_ids (limite paramètres SQLite) et transaction unique validation+insert membership.
@@ -117,6 +118,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-afficher-les-metadonnees-d-un-dialogue-nodes-cout-plan.md`
   summary: Afficher un statut éditorial (Validé / En cours / Brouillon) dans le panneau métadonnées FR86.
   evidence: Décision A1 ? aucun champ persisté ; déjà différé en 8.3 pour le filtre. Nécessite schéma + UI d?édition avant affichage.
+  status: sans objet (décision de l'auteur, 2026-12-26) — même choix : pas de statut manuel par scène.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-gestion-des-dialogues-et-recherche/tickets/story-afficher-les-metadonnees-d-un-dialogue-nodes-cout-plan.md`
   summary: Historique détaillé des modifications d?un dialogue dans le panneau métadonnées.
   evidence: AC epic renvoie à Story 10.5 ; MVP 8.7 se limite à last_modified_by + username.
@@ -241,8 +243,7 @@
     brique 1 — ne pas concevoir en double, partir de ce qui y est déjà décidé.
   related: Epic 4 Story 4.7 (juge LLM, livré) · Epic 1 Story 1.10 (régénérer une
     variante, livré et recâblé sur le bouton « Variante » de 2b).
-  status: proposal — à évaluer, non planifié. Ne pas traiter comme un écart
-    d'implémentation de la refonte UI : la maquette ne définit pas cet écran.
+  status: sans objet (décision de l'auteur, 2026-12-26) — ni variante par modèle, ni jugement automatique payant. La disposition côte à côte existe (story 12.2).
 
 - source_spec: `docs/design/refonte-ui-2026/etats-2a-2e.dc.html` (bloc 2b, colonne Diagnostic)
   summary: Lignes de diagnostic qualitatives (« ton demandé : tenu », « mensonge possible », « répétition détectée ») — voir la proposition ci-dessus, dont elles sont la brique 2.
@@ -462,6 +463,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: Le serveur ajoute un figurant en extrait à chaque génération du graphe : la fiche de scène n'est pas la seule source de fiches.
   evidence: `services/scene_dramatis.py` (`random_excerpt_count=1`) ; il choisit aussi un jouable quand aucun PNJ n'est donné. Hors périmètre : la story interdisait de changer le prompt côté serveur.
+  status: done (décision de l'auteur, 2026-12-26) — `enrich_context_selections_for_scene` ne tire plus personne ; `test_only_the_characters_of_the_scene`, `test_kept_fiches_leave_the_rest_of_the_context_unchanged`.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-4a-fiche-de-scene-document-et-generation.md`
   summary: L'analyse manuelle de context dropping et la validation lore lisent toujours la colonne Contexte GDD.
@@ -590,6 +592,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
   summary: Le tiroir Contexte dit « AUTO : tout passe tel quel » alors qu'AUTO plafonne le contexte à 40 000 tokens et que 80 000 et 150 000 en laissent passer davantage.
   evidence: Revue 20.25 lot A — phrase du board et de la spec gelée ; à trancher par l'auteur (renommer AUTO en « 40 000 (défaut) » ou changer la phrase).
+  status: done (décision de l'auteur, 2026-12-26) — l'aperçu nomme toujours les fiches coupées, et la phrase ne s'affiche que si rien ne l'est ; `test_preview_names_the_cuts_without_search`, `SceneContextDrawer.test.tsx`.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-25a-tiroir-contexte.md`
   summary: `prompt-preview` n'a pas de cache et reconstruit le contexte GDD en même temps qu'`estimate-cost` à chaque changement de fiche, de modèle ou de réglage.
@@ -812,7 +815,7 @@
   evidence: revue 20.24c, constat 4 ; même arbitrage que la barre d'état de 20.5d (hauteur du chrome du board `Main`).
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24b-jouer-moteur.md`
   summary: Jouer ne simule pas le forçage par l'influence (`allowInfluenceForcing`, `influenceThreshold`) : une réponse verrouillée qui se forcerait avec assez d'influence reste verrouillée dans la partie.
-  evidence: hors du lot B par décision de spec (« Never ») ; l'influence par locuteur existe désormais dans le rejeu (`replayPlaythrough`, `relations`), il reste à dire quand le seuil ouvre la réponse et comment le rail le montre.
+  evidence: hors du lot B par décision de spec (« Never ») ; l'influence par locuteur existe désormais dans le rejeu (`replayPlaythrough`, `relations`), il reste à dire quand le seuil ouvre la réponse et comment le rail le montre. Décision de l'auteur (2026-12-26) : pas maintenant, la règle du jeu est à fixer d'abord.
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-24a-jouer-vue.md`
   summary: Réponse à test structuré FR94 (`skillCheck`, sans chaîne `test`) — Jouer suit la branche calculée par les scores du rail, le Script suit `targetNode` : les deux vues divergent (non vérifié en usage réel, gravité medium si avéré).
   evidence: `playthroughReplay.ts` (branche `result.nextNodeId`) contre `resolveScriptPath` ; trancher en ouvrant une scène qui porte un `skillCheck` structuré et en comparant ALT+3 puis ALT+1.
@@ -834,6 +837,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reglages-plan.md`
   summary: "La longueur maximale des Réglages sert de réponse estimée par nœud : un grand plafond (32 000) sur un lot de 20 estime 640 000 tokens de réponse et peut faire refuser le lot par le contrôle de budget."
   evidence: même règle que la page Générer (`dialogues.py`, `max_completion_tokens or DEFAULT_COMPLETION_TOKENS_PER_NODE`) ; trancher entre plafond (borne) et estimation (min du plafond et de l'estimation par défaut) est un choix produit.
+  status: done (décision de l'auteur, 2026-12-26) — simple plafond partout, `capped_completion_tokens` ; `test_the_longest_reply_only_caps_the_estimate`.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reglages-plan.md`
   summary: Le dry-run d'expand-tree n'a pas de test qui vérifie le coût avec `max_completion_tokens` (`_estimate_tree_cost_usd`).
@@ -863,6 +867,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Une variante d'une réplique qui a déjà des suites renvoie ses réponses sur `END` ; montrée ou gardée, elle laisse ses suites « jamais atteintes ».
   evidence: "`receivedContent` pose `targetNode: 'END'` ; rien n'est perdu (revenir à l'option d'origine ou CTRL+Z relie à nouveau). Choix produit : garder les liens par rang, prévenir, ou refuser Régénérer sur une réplique qui a des suites."
+  status: done (décision de l'auteur, 2026-12-26) — prévenir avant l'appel payé : `DetachWarning` pour Régénérer, Variante et Réessayer ; `writeSlotStore.options.test.ts`.
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Toutes les options d'une réplique portent les mêmes `choiceId` ; si l'auteur change d'option pendant qu'un emplacement écrit la suite d'une de ses réponses, la suite se pose sous la réponse de même rang de l'option affichée.
@@ -948,6 +953,7 @@
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-rlm-context-selector-selection/tickets/story-chercher-les-fiches-utiles-a-la-scene-plan.md`
   summary: "(préexistant, laissé tel quel par décision de 15.4) Sans recherche de fiches, les répliques enfants d'une expansion (`expand-tree`) sont écrites sans aucune fiche du GDD, et sans le BUDGET de la scène."
   evidence: "Prompts relevés sans modèle sur 4 vraies scènes (forgeron, Voknir, Korga, Zaehria) : aucun bloc `<context>` dans les enfants, 2 727 à 2 731 tokens contre 13 482 à 53 641 pour l'ouverture. Cause : `services/dialogue_tree_expansion_service.py` passe `to_service_dict()`, que la fabrique revalide en `ContextSelection`, d'où des listes vides ; `max_context_tokens` n'est pas transmis. Corrigé seulement quand la scène porte une recherche."
+  status: done (décision de l'auteur, 2026-12-26) — chaque réplique d'un arbre reçoit les fiches et le budget de l'ouverture, essais A/B compris, et le contrôle de budget de l'essai compte ce prompt ; `test_every_node_of_a_tree_gets_the_fiches_without_search`.
 
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-rlm-context-selector-selection/tickets/story-savoir-quand-refaire-la-recherche-plan.md`
   summary: "L'alerte « GDD modifié » d'une réplique déjà écrite ne regarde pas les fiches choisies par la recherche ni les fiches gardées : l'une d'elles modifiée après la génération ne déclenche rien."

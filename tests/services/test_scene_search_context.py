@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import random
 from pathlib import Path
 from typing import Any, Dict, List
 from unittest.mock import MagicMock
@@ -52,7 +51,7 @@ def enriched(builder: ContextBuilder, selections: Dict[str, Any]) -> ContextSele
     """Sélection telle que les générations la reçoivent."""
     return enrich_context_selections_for_scene(
         place_scene_selections(selections, builder), DRAMATIS,
-        character_catalog=builder.get_characters_names(), rng=random.Random(1), context_builder=builder,
+        context_builder=builder,
     )
 
 
@@ -114,10 +113,10 @@ def test_without_search_the_builder_gets_the_same_call_as_before() -> None:
     assert "gdd_search" not in service_dict
 
 
-def test_extra_character_is_drawn_only_without_search(builder: ContextBuilder) -> None:
-    """Le figurant au hasard disparaît avec une recherche."""
-    assert len(enriched(builder, scene_selections()).characters_excerpt) == 2
-    assert enriched(builder, scene_selections(scene_search())).characters_excerpt == ["Uresaïr"]
+def test_no_character_is_added_to_the_scene(builder: ContextBuilder) -> None:
+    """Avec ou sans recherche, seuls les personnages de la scène partent."""
+    for search in (None, scene_search()):
+        assert enriched(builder, scene_selections(search)).characters_excerpt == ["Uresaïr"]
 
 
 def test_opening_gets_the_region_only_with_a_search(builder: ContextBuilder) -> None:
@@ -321,22 +320,6 @@ def test_whole_ids_of_the_scene_wait_for_a_search(builder: ContextBuilder) -> No
 
     assert merged.element_modes["locations"]["Côte des Brisants"] == "excerpt"
     assert merged.element_modes["communities"][GUILDE] == "full"
-
-
-def test_kept_character_is_never_the_random_extra(builder: ContextBuilder) -> None:
-    """Le figurant tiré au hasard ne remplace pas une fiche gardée, et reste le même s'il est un autre."""
-    def drawn(selections: Dict[str, Any], seed: int) -> str:
-        data = enrich_context_selections_for_scene(
-            selections, DRAMATIS, character_catalog=builder.get_characters_names(), rng=random.Random(seed),
-            context_builder=builder,
-        )
-        return next(name for name in data.characters_excerpt if name != "Uresaïr")
-
-    kept = {"selected_elements": {"characters": {"Brume": chosen(BRUME, include=USUAL)}}, "searched": False}
-    pairs = [(drawn(scene_selections(), seed), drawn(scene_selections(kept), seed)) for seed in range(20)]
-
-    assert any(before == "Brume" for before, _ in pairs)
-    assert all(after != "Brume" and (before == "Brume" or after == before) for before, after in pairs)
 
 
 def test_kept_fiches_alone_add_no_region(builder: ContextBuilder) -> None:

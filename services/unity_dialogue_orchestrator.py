@@ -151,7 +151,7 @@ class UnityDialogueOrchestrator:
         Raises:
             ValidationException: Aucun personnage n'est sélectionné.
         """
-        # 1. Résoudre PJ/PNJ et enrichir le contexte GDD (fiches + aléatoire excerpt)
+        # 1. Résoudre PJ/PNJ et enrichir le contexte GDD (fiches PJ, PNJ et lieu)
         context_builder = self.dialogue_service.context_builder
         character_catalog = context_builder.get_characters_names()
         dramatis = resolve_scene_dramatis(
@@ -163,8 +163,6 @@ class UnityDialogueOrchestrator:
         enriched_context = enrich_context_selections_for_scene(
             request_data.context_selections,
             dramatis,
-            character_catalog=character_catalog,
-            random_excerpt_count=1,
             context_builder=context_builder,
         )
         context_selections_dict = enriched_context.to_service_dict()

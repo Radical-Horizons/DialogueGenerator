@@ -2,7 +2,7 @@
  * Sections du tiroir Contexte (board `Contexte`) : une par partie du prompt, dans l'ordre du
  * board, avec ses tokens comptés par le serveur. Les fiches liées se retirent, passent en
  * extrait ou en complet, et s'ajoutent (« + Ajouter une fiche @ ») ; PNJ, PJ et lieu restent
- * en verrou, un figurant n'a pas d'action. Les fiches choisies par la recherche ou gardées suivent
+ * en verrou. Les fiches choisies par la recherche ou gardées suivent
  * celles de l'auteur, avec leur raison et ses gestes (`contextFicheRows`), puis celles que le GDD n'a
  * plus et les fiches écartées.
  */
@@ -142,7 +142,7 @@ function ItemRow({
   readOnly: boolean
 }) {
   const updateScene = useGraphStore((s) => s.updateScene)
-  const tag = item.role === 'FIGURANT' ? 'FIGURANT' : (item.tag ?? category)
+  const tag = item.tag ?? category
   const muted = item.tag === 'RÉFÉRENCE'
   const mode = row?.mode
   return (

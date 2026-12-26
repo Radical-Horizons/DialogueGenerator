@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
+import { useDetachWarningStore } from './detachWarningStore'
 import { useGraphStore } from './graphStore'
 import {
   generatedKey,
@@ -556,11 +557,111 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
       useGraphStore.getState().connectNodes('gen-1', 'kid', 0, 'choice')
     })
     expect((node('gen-1')?.data?.choices as Array<{ targetNode?: string }>)[0].targetNode).toBe('kid')
-    await variant('Deux.', 'call-2')
+    await act(async () => {
+      void useWriteSlotStore.getState().variant('gen-1')
+    })
+    await act(async () => useDetachWarningStore.getState().answer(true))
+    await complete('Deux.', 'call-2')
     act(() => useGraphStore.getState().deleteNode('kid'))
     act(() => useWriteSlotStore.getState().showOption('gen-1', 0))
     expect((node('gen-1')?.data?.choices as Array<{ targetNode?: string }>)[0].targetNode).toBe('END')
     expect(useGraphStore.getState().edges.some((e) => e.target === 'kid')).toBe(false)
+  })
+
+  describe('réplique qui a déjà des suites', () => {
+    const linkedDoc = (gen: Record<string, unknown>) => ({
+      schemaVersion: '1.1.0',
+      nodes: [
+        { id: 'START', speaker: 'Grish', line: 'Bonjour.', choices: [{ choiceId: 'c-a', text: 'Réparez.', targetNode: 'gen-1' }] },
+        { id: 'gen-1', speaker: 'Grish', line: 'Je répare.', ...gen },
+        { id: 'S1', speaker: 'Grish', line: 'Un.', choices: [] },
+        { id: 'S2', speaker: 'Grish', line: 'Deux.', choices: [] },
+      ],
+    })
+    const twoLinks = linkedDoc({
+      choices: [
+        { choiceId: 'g0', text: 'Adieu.', targetNode: 'S1' },
+        { choiceId: 'g1', text: 'Encore ?', test: 'Raison+Rhétorique:8', testSuccessNode: 'S2', testFailureNode: 'END' },
+        { choiceId: 'g2', text: 'Rien.', targetNode: 'END' },
+      ],
+    })
+    const question = () => useDetachWarningStore.getState().question
+    const answer = (accepted: boolean) => useDetachWarningStore.getState().answer(accepted)
+    const ask = async (run: () => Promise<boolean>) => {
+      vi.mocked(createGenerateNodeJob).mockClear()
+      let pending!: Promise<boolean>
+      await act(async () => {
+        pending = run()
+      })
+      return pending
+    }
+    const store = () => useWriteSlotStore.getState()
+
+    afterEach(() => answer(false))
+
+    it('« Régénérer » prévient avant l’appel : annuler ne lance ni ne change rien', async () => {
+      await load(twoLinks)
+      const pending = { value: null as boolean | null }
+      await act(async () => {
+        void store().regenerate('gen-1').then((started) => (pending.value = started))
+      })
+      expect(question()).toEqual({ count: 2, reversible: true })
+      expect(createGenerateNodeJob).not.toHaveBeenCalled()
+      await act(async () => answer(false))
+      expect(pending.value).toBe(false)
+      expect(createGenerateNodeJob).not.toHaveBeenCalled()
+      expect(reply()).toBeUndefined()
+      expect((node('gen-1')?.data?.choices as Array<{ targetNode?: string }>)[0].targetNode).toBe('S1')
+    })
+
+    it('accepter lance un seul appel ; revenir à la première version rétablit les liens', async () => {
+      await load(twoLinks)
+      vi.mocked(createGenerateNodeJob).mockResolvedValue({ job_id: 'job-r', stream_url: '/jobs/job-r/stream', status: 'running' })
+      const calls = vi.mocked(createGenerateNodeJob).mock.calls.length
+      await act(async () => {
+        void store().regenerate('gen-1')
+      })
+      await act(async () => answer(true))
+      expect(vi.mocked(createGenerateNodeJob).mock.calls.length).toBe(calls + 1)
+      await complete('Autre version.', 'call-9')
+      await vi.waitFor(() => expect(lineOf('gen-1')).toBe('Autre version.'))
+      act(() => store().showOption('gen-1', 0))
+      const choices = node('gen-1')?.data?.choices as Array<Record<string, unknown>>
+      expect(choices[0].targetNode).toBe('S1')
+      expect(choices[1].testSuccessNode).toBe('S2')
+    })
+
+    it('« Réessayer » remplace la version, et une suite directe ne revient pas : rien n’est promis', async () => {
+      await load()
+      await firstReply()
+      await act(async () => {
+        useGraphStore.getState().addNode({ id: 'S1', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { id: 'S1', line: 'Un.', choices: [] } })
+        useGraphStore.getState().connectNodes('gen-1', 'S1', 0, 'choice')
+      })
+      await act(async () => {
+        void store().retryOption('gen-1')
+      })
+      expect(question()).toEqual({ count: 1, reversible: false })
+      await act(async () => answer(false))
+
+      await load(linkedDoc({ nextNode: 'S1' }))
+      await act(async () => {
+        void store().regenerate('gen-1')
+      })
+      expect(question()).toEqual({ count: 1, reversible: false })
+    })
+
+    it('sans suite reliée, ou génération refusée d’avance : aucune question', async () => {
+      vi.mocked(createGenerateNodeJob).mockResolvedValue({ job_id: 'job-r', stream_url: '/jobs/job-r/stream', status: 'running' })
+      await load(linkedDoc({ choices: [{ choiceId: 'g0', text: 'Adieu.', targetNode: 'END' }] }))
+      expect(await ask(() => store().regenerate('gen-1'))).toBe(true)
+      expect(question()).toBeNull()
+
+      await load(twoLinks)
+      useWriteSlotStore.setState({ reachedBudget: { quota: 20, amount: 20, percentage: 100, remaining: 0 } })
+      expect(await ask(() => store().regenerate('gen-1'))).toBe(false)
+      expect(question()).toBeNull()
+    })
   })
 
   describe('Régénérer', () => {

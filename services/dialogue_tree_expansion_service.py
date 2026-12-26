@@ -261,17 +261,11 @@ class DialogueTreeExpansionService:
         enriched_context = enrich_context_selections_for_scene(
             type(context_selections).model_validate(placed_selections),
             dramatis,
-            character_catalog=character_catalog,
-            random_excerpt_count=1,
             context_builder=context_builder,
         )
-        # Défaut connu : la fabrique relit ce dictionnaire de service comme une sélection et n'y
-        # trouve aucune fiche. Laissé tel quel sans recherche (« rien ne change », story 15.4).
-        context_dict = (
-            enriched_context.to_service_dict()
-            if enriched_context.gdd_search is None
-            else enriched_context.model_dump()
-        )
+        # La fabrique du graphe relit une ``ContextSelection`` : le dictionnaire de service
+        # (``to_service_dict``) y perdrait toutes les fiches.
+        context_dict = enriched_context.model_dump()
 
         effective_max_context = (
             max_context_tokens if max_context_tokens is not None else Defaults.CONTEXT_TOKENS
@@ -358,6 +352,7 @@ class DialogueTreeExpansionService:
                             choices_mode=effective_choices_mode,
                             system_prompt_override=system_prompt_override,
                             game_rules=game_rules,
+                            max_context_tokens=effective_max_context,
                         )
                     except Exception as exc:
                         failure = TreeExpansionParentFailure(

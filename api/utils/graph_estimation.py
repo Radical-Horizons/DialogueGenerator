@@ -17,13 +17,16 @@ from constants import Defaults, PlayableCharacters
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import BuiltPrompt
 from services.configuration_service import ConfigurationService
-from services.context_budget_allocator import BudgetAllocation
 from services.cost_governance_service import CostGovernanceService
 from services.graph_choice_slots import count_generation_calls, split_test_node_id
-from services.graph_prompt_context import GraphPromptContextFactory, MemoizedPromptContextFactory
+from services.graph_prompt_context import (
+    GraphPromptContext,
+    GraphPromptContextFactory,
+    MemoizedPromptContextFactory,
+)
 from services.llm_pricing_service import LLMPricingService
 from services.scene_dramatis import SceneDramatis, resolve_scene_dramatis
-from services.token_estimation_service import TokenEstimationService
+from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
 
 
 @dataclass(frozen=True)
@@ -35,10 +38,8 @@ class GraphEstimatePrompt:
     built: Optional[BuiltPrompt] = None
     dramatis: Optional[SceneDramatis] = None
     enriched_selections: Optional[dict] = None
-    structured_context: Any = None
     path_steps: tuple = ()
-    budget_cuts: Optional[BudgetAllocation] = None
-    """Fiches coupées par le budget ; calculé seulement si la scène porte une recherche."""
+    prompt_context: Optional[GraphPromptContext] = None
 
 
 def build_graph_prompt_for_estimate(
@@ -127,9 +128,8 @@ def build_graph_prompt_for_estimate(
             built=built,
             dramatis=dramatis,
             enriched_selections=enriched,
-            structured_context=prompt_context.structured_context,
             path_steps=path_steps,
-            budget_cuts=prompt_context.budget_cuts() if enriched.get("gdd_search") else None,
+            prompt_context=prompt_context,
         )
 
     context_blob = json.dumps(context_selections, ensure_ascii=False) if context_selections else ""
@@ -138,6 +138,10 @@ def build_graph_prompt_for_estimate(
         body=prompt_body,
         path_steps=path_steps,
     )
+
+
+#: Réplique parente d'un arbre pas encore écrit.
+REPRESENTATIVE_PARENT = {"speaker": "PNJ", "line": "Ligne représentative pour estimation."}
 
 
 def representative_prompt_for_estimate(
@@ -224,14 +228,6 @@ def build_request_prompt(
     )
 
 
-def estimated_completion_tokens(request_data: EstimateCostRequest, estimated: int) -> int:
-    """Réponse estimée d'un nœud : la longueur maximale des Réglages si elle est posée.
-
-    Même règle que l'estimation de la page Générer (``dialogues.py``).
-    """
-    return request_data.max_completion_tokens or estimated
-
-
 def estimate_tokens_per_node(
     request_data: EstimateCostRequest,
     model_id: str,
@@ -251,7 +247,7 @@ def estimate_tokens_per_node(
         context_builder=context_builder,
     )
     prompt_tokens, completion_tokens = token_service.estimate_tokens(prompt.full_prompt, model_id)
-    return prompt_tokens, estimated_completion_tokens(request_data, completion_tokens)
+    return prompt_tokens, capped_completion_tokens(completion_tokens, request_data.max_completion_tokens)
 
 
 def estimate_requests_tokens(

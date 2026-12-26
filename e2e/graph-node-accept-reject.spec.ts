@@ -266,6 +266,59 @@ test.describe('Graph Node Accept/Reject (Story 1.4)', () => {
       await expect(card.getByTestId('reply-options-counter')).toContainText('2', { timeout: E2E_MS.graphField })
       await expect(card).toContainText('Variante E2E')
     })
+
+    test('réplique déjà suivie : prévenir avant l’appel ; revenir à la première version rétablit le lien', async ({
+      page,
+      request,
+    }) => {
+      const seeded = `${fixtureId}-suivie`
+      await seedDocumentWithRetry(request, API_BASE, seeded, {
+        schemaVersion: '1.1.0',
+        nodes: [
+          { id: 'START', speaker: 'E2E', line: 'Racine.', choices: [{ choiceId: 'a', text: 'Avancer.', targetNode: GENERATED_ID }] },
+          { id: GENERATED_ID, speaker: 'E2E', line: 'Milieu.', choices: [{ choiceId: 'b', text: 'Encore.', targetNode: 'SUITE' }] },
+          { id: 'SUITE', speaker: 'E2E', line: 'Fin.', choices: [] },
+        ],
+      })
+      try {
+        const jobs = await mockWriteSlotJobs(page, {
+          events: (_index, req) => [
+            completeEvent(
+              singleNodeResult(String(req.parent_node_id), { id: 'neuf', line: 'Variante E2E' }, { choiceIndex: 0 }),
+            ),
+          ],
+        })
+        const linkedTo = () =>
+          page.evaluate((id) => {
+            const api = (window as unknown as {
+              __graphStoreE2E: { getState: () => { nodes: Array<{ id: string; data: { choices?: Array<{ targetNode?: string }> } }> } }
+            }).__graphStoreE2E
+            return api.getState().nodes.find((node) => node.id === id)?.data.choices?.[0]?.targetNode ?? null
+          }, GENERATED_ID)
+
+        await gotoSceneGraphAndWaitForDocument(page, seeded)
+        await showCardAtFullZoom(page, GENERATED_ID)
+        const card = await regenerateFromMenu(page)
+        const warning = page.getByRole('alertdialog', { name: 'Détacher la suite ?' })
+        await expect(warning).toContainText('Revenir à la version actuelle rétablit le lien.')
+        if (process.env.REDO_CAPTURES_DIR) await page.screenshot({ path: `${process.env.REDO_CAPTURES_DIR}/detacher-suite.png` })
+        await page.keyboard.press('Escape')
+        await expect(warning).toHaveCount(0)
+        expect(jobs.requests).toHaveLength(0)
+        expect(await linkedTo()).toBe('SUITE')
+
+        await regenerateFromMenu(page)
+        await warning.getByRole('button', { name: 'Générer' }).click()
+        await expect(card.getByTestId('reply-options-counter')).toHaveText('2/2', { timeout: E2E_MS.graphField })
+        expect(jobs.requests).toHaveLength(1)
+        await expect.poll(linkedTo).not.toBe('SUITE')
+        await card.getByRole('button', { name: /précédente/i }).click()
+        await expect(card.getByTestId('reply-options-counter')).toHaveText('1/2')
+        await expect.poll(linkedTo).toBe('SUITE')
+      } finally {
+        await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(seeded)}`)
+      }
+    })
   })
 })
 
