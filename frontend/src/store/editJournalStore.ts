@@ -4,33 +4,30 @@
  *
  * Chargé avec la scène (`load`, appelé par `useSceneWriteSlots`), il s'enregistre seul 800 ms après
  * la dernière modification, à `pagehide` (keepalive) et quand un autre dialogue s'ouvre. Sa
- * révision est la sienne : un 409 réunit les deux états (`mergeWithServer`) et relance une fois. Invité ou lecture seule : jamais de `PUT`. Journal illisible : la scène reste
- * ouverte sans lui, le tiroir Versions le dit et il se relit seul, de plus en plus lentement. Quitter
- * la scène avant garde ce qui s'y est ajouté : fusionné au retour, ou dès que le serveur répond (20.29).
+ * révision est la sienne : un 409 réunit les deux états (`mergeWithServer`) et relance une fois.
+ * Invité ou lecture seule : jamais de `PUT`. Journal illisible : la scène reste ouverte sans lui, le
+ * tiroir Versions le dit et il se relit seul, de plus en plus lentement. Quitter la scène avant garde
+ * ce qui s'y est ajouté : fusionné au retour, ou dès que le serveur répond (20.29).
  *
  * Options et provenance restent tenues par `writeSlotStore` ; ce store en garde une copie (abonnement
  * posé par `installEditJournalReplies`, appelé par `writeSlotStore.ts`) et les y remet au chargement.
  * Le nom `editJournal` le distingue du journal local de reprise (`utils/graphJournal.ts`, 20.28).
  */
 import { useMemo } from 'react'
-import { create } from 'zustand'
+import { create, type StoreApi } from 'zustand'
 import { getEditJournal, putEditJournal, putEditJournalKeepalive } from '../api/editJournal'
-import type {
-  EditJournalEntry,
-  JournalDismissed,
-  JournalVariants,
-} from '../types/editJournal'
+import type { EditJournalEntry, JournalDismissed, JournalVariants } from '../types/editJournal'
 import {
   appendDismissed,
   appendVersion,
   followShownOption as followShown,
   hasVersions,
-  readEditJournal,
   uniteVariants,
   type NewJournalVersion,
   type ShownOption,
 } from '../utils/editJournalModel'
 import { useGraphStore, type GraphState } from './graphStore'
+import { useGraphViewStore } from './graphViewStore'
 import { keepDisplacedOptions } from './receivedTexts'
 import { openDialogueId } from './utils/dialogueOrigin'
 import {
@@ -38,27 +35,28 @@ import {
   errorStatus,
   forgetLeftJournals,
   isWorthRetrying,
+  journalOf,
   leaveJournal,
   mergeWithServer,
   retryDelay,
   saveDetached,
   takeLeftJournal,
   type LeftJournal,
+  type LocalJournal,
 } from './utils/editJournalServer'
 import { commitNodeText } from './utils/nodeTextField'
 import type { GeneratedProvenance, ReplyOptions } from './writeSlot/model'
+import type { WriteSlotState } from './writeSlot/state'
 
 /** Délai d'enregistrement après la dernière modification. */
 export const EDIT_JOURNAL_SAVE_DELAY_MS = 800
 
 export type EditJournalStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-interface EditJournalState {
+interface EditJournalState extends LocalJournal {
   /** Document dont le journal est tenu (`documentId` du graphe). */
   dialogueId: string | null
   status: EditJournalStatus
-  entries: Record<string, EditJournalEntry>
-  revision: number
   /** Faux pour un invité ou en lecture seule : rien n'est écrit au serveur. */
   canWrite: boolean
   load: (dialogueId: string, options: { canWrite: boolean }) => Promise<void>
@@ -89,6 +87,7 @@ const initial = {
   status: 'idle' as EditJournalStatus,
   entries: {} as Record<string, EditJournalEntry>,
   revision: 1,
+  acknowledged: {} as Record<string, EditJournalEntry>,
   canWrite: false,
 }
 
@@ -102,20 +101,15 @@ let loadSeq = 0
 let inFlight: Promise<void> | null = null
 let saveAgain = false
 
-/** Store des options (`writeSlotStore`), posé par {@link installEditJournalReplies}. */
-interface ReplyStoreLike {
-  getState: () => { replies: Record<string, ReplyOptions>; generated: Record<string, GeneratedProvenance> }
-  setState: (partial: { replies: Record<string, ReplyOptions>; generated: Record<string, GeneratedProvenance> }) => void
-  subscribe: (
-    listener: (
-      state: { replies: Record<string, ReplyOptions>; generated: Record<string, GeneratedProvenance> },
-      previous: { replies: Record<string, ReplyOptions>; generated: Record<string, GeneratedProvenance> },
-    ) => void,
-  ) => () => void
+/** Options relues face au texte de leur réplique (`writeSlot/optionHistory.ts`). */
+interface ReplyHistory {
+  followReopened: () => void
+  followReceived: (nodeIds: readonly string[]) => void
 }
 
-let replyStore: ReplyStoreLike | null = null
-let followReopened: (nodeIds: readonly string[]) => void = () => {}
+/** Store des options (`writeSlotStore`), posé par {@link installEditJournalReplies}. */
+let replyStore: StoreApi<WriteSlotState> | null = null
+let replyHistory: ReplyHistory | null = null
 let hydrating = false
 
 /** Même clé que `generatedKey` de `writeSlotStore` (`dialogue|nœud`), vérifiée par test. */
@@ -160,15 +154,14 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
         if (myLoad !== loadSeq) return
         savedSeq = seq
         if (seq === editSeq) touchedState.clear()
-        set({ revision: response.revision })
+        set({ revision: response.revision, acknowledged: entries })
       } catch (error) {
         if (myLoad !== loadSeq) return
         const conflict = conflictOf(error)
         if (conflict) {
-          const merged = mergeWithServer(dialogueId, get(), conflict, touchedState)
-          set({ entries: merged.entries, revision: conflict.revision })
+          set(mergeWithServer(dialogueId, get(), conflict, touchedState))
           // Sinon la prochaine option d'ici effacerait du journal celles de l'autre appareil.
-          readReplies(dialogueId)
+          replyHistory?.followReceived(readReplies(dialogueId))
           if (!retried) await run(true)
           return
         }
@@ -207,7 +200,7 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
     else schedule()
   }
 
-  /** Options et provenance du journal réunies à celles de la séance ; rend les répliques lues. */
+  /** Options et provenance du journal réunies à celles de la séance ; rend les répliques dont l'option affichée en vient. */
   const readReplies = (dialogueId: string): string[] => {
     const graph = useGraphStore.getState()
     if (!replyStore || openDialogueId(graph) !== dialogueId) return []
@@ -215,16 +208,18 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
     const current = replyStore.getState()
     const replies = { ...current.replies }
     const generated = { ...current.generated }
-    const read: string[] = []
+    const received: string[] = []
     for (const [nodeId, { variants, provenance }] of Object.entries(get().entries)) {
       if (!present.has(nodeId)) continue
       const key = editJournalReplyKey(dialogueId, nodeId)
       const session = variantsOf(replies[key] ?? null)
       if (variants) {
-        const { variants: united, displaced } = session ? uniteVariants(session, variants) : { variants, displaced: [] }
+        const { variants: united, displaced, isShownTheirs } = session
+          ? uniteVariants(session, variants)
+          : { variants, displaced: [], isShownTheirs: true }
         replies[key] = { dialogueId, nodeId, folded: replies[key]?.folded ?? false, ...united }
         keepDisplacedOptions(dialogueId, displaced.map((option) => ({ nodeId, speaker: united.source.speaker, option })))
-        read.push(nodeId)
+        if (isShownTheirs) received.push(nodeId)
       }
       if (provenance) {
         const held = generated[key]
@@ -237,15 +232,15 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
     } finally {
       hydrating = false
     }
-    return read
+    return received
   }
 
   /** Journal lu : ses options rejoignent la séance, qui rend au journal ce qu'il n'a pas. */
   const hydrateReplies = (dialogueId: string) => {
-    const read = readReplies(dialogueId)
+    readReplies(dialogueId)
     if (!replyStore) return
     // En lecture seule, la scène se montre comme elle est : rien n'y sera écrasé.
-    if (get().canWrite) followReopened(read)
+    if (get().canWrite) replyHistory?.followReopened()
     // Ce que la session tient pour ce dialogue (variante arrivée dialogue fermé) entre au journal.
     const { replies, generated } = replyStore.getState()
     const prefix = `${dialogueId}|`
@@ -285,23 +280,16 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
         for (const nodeId of left?.touched ?? []) touchedState.add(nodeId)
       }
       const seq = ++loadSeq
-      set({
-        dialogueId,
-        status: 'loading',
-        canWrite,
-        entries: previous.dialogueId === dialogueId ? previous.entries : (left?.entries ?? {}),
-        revision: previous.dialogueId === dialogueId ? previous.revision : (left?.revision ?? 1),
-      })
+      const { entries, revision, acknowledged } = previous.dialogueId === dialogueId ? previous : (left ?? initial)
+      set({ dialogueId, status: 'loading', canWrite, entries, revision, acknowledged })
       try {
         const response = await getEditJournal(dialogueId)
         if (seq !== loadSeq) return
         // Écrit pendant le chargement (génération arrivée, retouche) : fusionné, jamais écrasé.
-        const entries =
-          editSeq !== savedSeq
-            ? mergeWithServer(dialogueId, get(), response, touchedState).entries
-            : readEditJournal(response.journal).entries
+        const journal =
+          editSeq !== savedSeq ? mergeWithServer(dialogueId, get(), response, touchedState) : journalOf(response)
         retryAttempt = 0
-        set({ status: 'ready', entries, revision: response.revision })
+        set({ status: 'ready', ...journal })
         hydrateReplies(dialogueId)
         schedule()
       } catch (error) {
@@ -392,14 +380,11 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
 /**
  * Copie options et provenance de `writeSlotStore` dans le journal du dialogue ouvert, à chaque
  * changement. Appelé une fois par `writeSlotStore.ts` (le store lui est passé : pas d'import
- * circulaire). `follow` : les options relues suivent le texte de leur réplique.
+ * circulaire). `history` : les options relues suivent le texte de leur réplique.
  */
-export function installEditJournalReplies(
-  store: ReplyStoreLike,
-  follow: (nodeIds: readonly string[]) => void,
-): () => void {
+export function installEditJournalReplies(store: StoreApi<WriteSlotState>, history: ReplyHistory): () => void {
   replyStore = store
-  followReopened = follow
+  replyHistory = history
   return store.subscribe((state, previous) => {
     if (hydrating) return
     if (state.replies === previous.replies && state.generated === previous.generated) return
@@ -488,8 +473,8 @@ function currentLine(nodeId: string): string | null {
   return node ? (typeof line === 'string' ? line : '') : null
 }
 
-/** Champs de réplique ouverts : texte et dialogue à l'ouverture, par nœud. */
-const lineEdits = new Map<string, { dialogueId: string; text: string }>()
+/** Champs de réplique ouverts, par nœud : texte et dialogue à l'ouverture, puis texte rendu depuis à l'option. */
+const lineEdits = new Map<string, { dialogueId: string; text: string; kept?: string }>()
 
 /**
  * Ouverture du champ de la réplique : son texte de départ fait foi pour la retouche consignée à la
@@ -517,6 +502,12 @@ export function lineEditStartText(nodeId: string): string | null {
   return start.text
 }
 
+/** Champ ouvert : le dernier texte de l'auteur que l'option affichée porte, `null` sinon. */
+export function lineEditKeptText(nodeId: string): string | null {
+  const start = lineEditStartText(nodeId)
+  return start === null ? null : (lineEdits.get(nodeId)?.kept ?? start)
+}
+
 /** Texte écrit par l'auteur dans l'option affichée : elle le porte, une réouverture la reconnaît. */
 function retouchShownOption(dialogueId: string, nodeId: string, line: string): void {
   const state = replyStore?.getState()
@@ -526,8 +517,23 @@ function retouchShownOption(dialogueId: string, nodeId: string, line: string): v
   const options = reply.options.map((option, rank) =>
     rank === reply.shown ? { ...option, line, elsewhere: undefined } : option,
   )
-  replyStore.setState({ replies: { ...state.replies, [key]: { ...reply, options } }, generated: state.generated })
+  replyStore.setState({ replies: { ...state.replies, [key]: { ...reply, options } } })
+  const edit = lineEdits.get(nodeId)
+  if (edit) edit.kept = line
 }
+
+// Document enregistré champ encore ouvert, ou texte rendu par CTRL+Z : le journal suit, sinon la page
+// rechargée prendrait ce texte pour celui d'un autre appareil. Pas avant la lecture du journal, qui
+// remet d'abord chaque option en face de son texte.
+useGraphViewStore.subscribe(({ documentSaved }, previous) => {
+  const { dialogueId, status } = useEditJournalStore.getState()
+  if (documentSaved === previous.documentSaved || !dialogueId || status !== 'ready') return
+  if (!replyStore || openDialogueId(useGraphStore.getState()) !== dialogueId) return
+  for (const { dialogueId: owner, nodeId, options, shown } of Object.values(replyStore.getState().replies)) {
+    const line = owner === dialogueId ? currentLine(nodeId) : null
+    if (line !== null && line !== options[shown].line) retouchShownOption(dialogueId, nodeId, line)
+  }
+})
 
 /**
  * Retouche de la réplique (sortie du champ, réécriture acceptée) : une version « Retouchée » si le

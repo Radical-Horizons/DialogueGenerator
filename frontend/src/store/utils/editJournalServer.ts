@@ -3,7 +3,7 @@
  * avant d'avoir pu être lus ou enregistrés, qui s'enregistrent seuls.
  */
 import { getEditJournal, putEditJournal } from '../../api/editJournal'
-import type { EditJournal, EditJournalEntry, EditJournalGetResponse } from '../../types/editJournal'
+import type { EditJournalEntry, EditJournalGetResponse } from '../../types/editJournal'
 import { mergeEditJournals, readEditJournal } from '../../utils/editJournalModel'
 import { keepDisplacedOptions } from '../receivedTexts'
 
@@ -17,6 +17,8 @@ export const retryDelay = (attempt: number) =>
 export interface LocalJournal {
   entries: Record<string, EditJournalEntry>
   revision: number
+  /** Ce que le serveur tient à cette révision : une option qui n'est plus que là a été retirée ici. */
+  acknowledged: Record<string, EditJournalEntry>
 }
 
 /** Journal quitté sans avoir pu être lu ou enregistré : ce que l'auteur y a ajouté. */
@@ -42,6 +44,12 @@ export function conflictOf(error: unknown): EditJournalGetResponse | null {
   return response?.status === 409 && typeof response.data?.revision === 'number' ? response.data : null
 }
 
+/** Journal tel que le serveur le tient. */
+export function journalOf({ journal, revision }: EditJournalGetResponse): LocalJournal {
+  const { entries } = readEditJournal(journal)
+  return { entries, revision, acknowledged: entries }
+}
+
 /**
  * Journal d'ici et du serveur réunis ; une option en trop va aux textes sans place. Scène revenue
  * d'une sauvegarde après la révision d'ici : le journal du serveur a reculé, toutes nos options lui
@@ -49,18 +57,19 @@ export function conflictOf(error: unknown): EditJournalGetResponse | null {
  */
 export function mergeWithServer(
   dialogueId: string,
-  { entries, revision }: LocalJournal,
+  { entries, revision, acknowledged }: LocalJournal,
   server: EditJournalGetResponse,
   touched: Set<string>,
-): EditJournal {
+): LocalJournal {
   if ((server.recoveredRevision ?? 0) > revision) {
     for (const [nodeId, { variants, provenance }] of Object.entries(entries)) {
       if (variants || provenance) touched.add(nodeId)
     }
   }
-  const { journal, displaced } = mergeEditJournals({ entries }, readEditJournal(server.journal), touched)
+  const theirs = journalOf(server)
+  const { journal, displaced } = mergeEditJournals({ entries }, theirs, touched, acknowledged)
   keepDisplacedOptions(dialogueId, displaced)
-  return journal
+  return { ...theirs, entries: journal.entries }
 }
 
 /** Rend le journal quitté de cette scène, qui se rouvre : il ne s'enregistre plus de son côté. */
@@ -77,10 +86,10 @@ export function forgetLeftJournals(): void {
 
 export function leaveJournal(
   dialogueId: string,
-  { entries, revision }: LocalJournal,
+  { entries, revision, acknowledged }: LocalJournal,
   touched: ReadonlySet<string>,
 ): void {
-  const left: LeftJournal = { entries, revision, touched: new Set(touched), timer: null }
+  const left: LeftJournal = { entries, revision, acknowledged, touched: new Set(touched), timer: null }
   takeLeftJournal(dialogueId)
   leftJournals.set(dialogueId, left)
   void saveLeftJournal(dialogueId, left, 0)
@@ -91,8 +100,8 @@ async function saveLeftJournal(dialogueId: string, left: LeftJournal, attempt: n
   try {
     const response = await getEditJournal(dialogueId)
     if (leftJournals.get(dialogueId) !== left) return
-    const merged = mergeWithServer(dialogueId, left, response, left.touched)
-    await putEditJournal(dialogueId, { journal: merged, revision: response.revision })
+    const { entries, revision } = mergeWithServer(dialogueId, left, response, left.touched)
+    await putEditJournal(dialogueId, { journal: { entries }, revision })
     if (leftJournals.get(dialogueId) === left) leftJournals.delete(dialogueId)
   } catch (error) {
     if (leftJournals.get(dialogueId) !== left) return
@@ -117,7 +126,7 @@ export async function saveDetached(dialogueId: string, journal: LocalJournal, to
     }
     const merged = mergeWithServer(dialogueId, journal, conflict, touched)
     try {
-      await putEditJournal(dialogueId, { journal: merged, revision: conflict.revision })
+      await putEditJournal(dialogueId, { journal: { entries: merged.entries }, revision: merged.revision })
     } catch (retryError) {
       console.warn('Journal d’édition non enregistré :', retryError)
       if (isWorthRetrying(retryError) || conflictOf(retryError)) leaveJournal(dialogueId, journal, touched)

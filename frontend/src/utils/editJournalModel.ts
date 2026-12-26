@@ -102,9 +102,15 @@ export function followShownOption(entry: EditJournalEntry | undefined, shown: Sh
   return appendVersion(base, { by: 'llm', ...fields }, now)
 }
 
-/** Ce texte est-il au journal comme écrit ou restauré par l'auteur, et non reçu d'un appel ? */
-export function isAuthorText(entry: EditJournalEntry | undefined, text: string): boolean {
-  return Boolean(entry?.versions?.some((version) => version.by === 'auteur' && version.text === text))
+/** Le journal garde-t-il ce texte comme une version que l'auteur a écrite après celui de cette option ? */
+export function isRetouchOf(
+  entry: EditJournalEntry | undefined,
+  { line, received }: Pick<ReplyOption, 'line' | 'received'>,
+  text: string,
+): boolean {
+  const versions = entry?.versions ?? []
+  const origin = versions.map((version) => version.text === line || version.text === received?.line).lastIndexOf(true)
+  return origin >= 0 && versions.slice(origin + 1).some((version) => version.by === 'auteur' && version.text === text)
 }
 
 const dismissedKey = (d: JournalDismissed) => JSON.stringify([d.rule, d.nodeId, d.field, d.choiceId, d.span])
@@ -180,8 +186,32 @@ function isSameOption(a: ReplyOption, b: ReplyOption): boolean {
   return a.line === b.line || Boolean(a.elsewhere && b.elsewhere)
 }
 
+const isSameCall = (a: ReplyOption, b: ReplyOption) => a.callId !== null && a.callId === b.callId
+
+/** Notre option et celle du journal quand c'est la même, l'une des deux sinon. */
+interface OptionPair {
+  mine?: ReplyOption
+  theirs?: ReplyOption
+}
+
+/** Chaque option, dans notre ordre puis celui du journal ; une jumelle ne sert qu'une fois, l'appel d'abord. */
+function pairOptions(mine: readonly ReplyOption[], theirs: readonly ReplyOption[]): OptionPair[] {
+  const pairs: OptionPair[] = mine.map((option) => ({ mine: option }))
+  let free = [...theirs]
+  for (const isSame of [isSameCall, isSameOption]) {
+    for (const pair of pairs) {
+      const own = pair.mine
+      if (!own || pair.theirs) continue
+      pair.theirs = free.find((option) => isSame(own, option))
+      free = free.filter((option) => option !== pair.theirs)
+    }
+  }
+  return [...pairs, ...free.map((option) => ({ theirs: option }))]
+}
+
 /** La même option des deux côtés : celle qui cite son appel, puis celle que l'auteur a retouchée, sinon la nôtre. */
-function richerOption(mine: ReplyOption, theirs: ReplyOption): ReplyOption {
+function richerOption({ mine, theirs }: OptionPair): ReplyOption {
+  if (!mine || !theirs) return (mine ?? theirs) as ReplyOption
   const isRetouched = ({ line, received }: ReplyOption) => received !== null && line !== received.line
   const isTheirs =
     (mine.callId === null) !== (theirs.callId === null)
@@ -192,47 +222,60 @@ function richerOption(mine: ReplyOption, theirs: ReplyOption): ReplyOption {
   return { ...kept, costUsd: kept.costUsd ?? other.costUsd }
 }
 
+/** Texte pris à la scène de l'autre appareil avant que son journal n'arrive avec l'option qui le porte. */
+const isBorrowed = ({ callId, received, seed }: ReplyOption) => callId === null && received === null && !seed
+
 /**
  * Options d'une même réplique tenues ici et au journal, réunies : notre ordre et notre option
  * affichée. Une réplique rouverte avant la lecture de son journal ne montre que son texte (`seed`) :
- * il ne compte pas, l'ordre et l'option affichée sont ceux du journal.
+ * il ne compte pas, l'ordre et l'option affichée sont ceux du journal. `known` : options de notre
+ * dernier état commun avec le journal, où celle qui nous manque a été retirée ici, pas ajoutée là-bas.
  */
 export function uniteVariants(
   mine: JournalVariants,
   theirs: JournalVariants,
-): { variants: JournalVariants; displaced: ReplyOption[] } {
+  known: readonly ReplyOption[] = [],
+): { variants: JournalVariants; displaced: ReplyOption[]; isShownTheirs: boolean } {
   const current = mine.options[mine.shown]
   const isProvisional = Boolean(current.seed) && !theirs.options.some(({ seed, line }) => seed && line === current.line)
-  const own = isProvisional ? mine.options.filter((option) => option !== current) : mine.options
-  const [first, second] = isProvisional ? [theirs.options, own] : [own, theirs.options]
-  const all = [
-    ...first.map((option) => {
-      const twin = second.find((other) => isSameOption(other, option))
-      if (!twin) return option
-      return isProvisional ? richerOption(twin, option) : richerOption(option, twin)
-    }),
-    ...second.filter((option) => !first.some((other) => isSameOption(other, option))),
-  ]
-  const shown = all[first.indexOf(isProvisional ? theirs.options[theirs.shown] : current)]
-  const fitting = all.slice(0, MAX_REPLY_OPTIONS)
+  let pairs: OptionPair[]
+  if (isProvisional) {
+    const own = mine.options.filter((option) => option !== current)
+    pairs = pairOptions(theirs.options, own).map(({ mine: read, theirs: held }) => ({ mine: held, theirs: read }))
+  } else {
+    // Retouchée là-bas depuis : le texte est neuf, le retrait d'ici ne le concernait pas.
+    const isRemovedHere = (option: ReplyOption) =>
+      known.some((before) => isSameOption(before, option) && before.line === option.line)
+    pairs = pairOptions(mine.options, theirs.options).filter((pair) => pair.mine || !isRemovedHere(pair.theirs as ReplyOption))
+  }
+  const all = pairs.map(richerOption)
+  const original = (option: ReplyOption) =>
+    (isBorrowed(option) && all.find((other) => !isBorrowed(other) && other.line === option.line)) || option
+  const wanted = isProvisional ? theirs.options[theirs.shown] : current
+  const shown = original(all[pairs.findIndex((pair) => (isProvisional ? pair.theirs : pair.mine) === wanted)])
+  const distinct = all.filter((option) => original(option) === option)
+  const fitting = distinct.slice(0, MAX_REPLY_OPTIONS)
   // Celle qui est dans la réplique reste toujours une option.
   const options = fitting.includes(shown) ? fitting : [...fitting.slice(0, -1), shown]
   return {
     variants: { source: theirs.source, options, shown: options.indexOf(shown) },
-    displaced: all.filter((option) => !options.includes(option)),
+    displaced: distinct.filter((option) => !options.includes(option)),
+    isShownTheirs: isProvisional,
   }
 }
 
 /**
  * Fusion au 409, ou d'un journal quitté : versions et notes écartées par union (versions par `id`,
  * triées par heure, plafonnées). Options et provenance : celles du serveur pour une réplique que rien
- * n'a touchée ici (`localState`) ; pour les autres, les options des deux côtés se réunissent, et une
- * réplique gardée ou retirée ici n'en a plus.
+ * n'a touchée ici (`localState`) ; pour les autres, les options des deux côtés se réunissent, sauf
+ * celles retirées ici depuis `known`, dernier état lu ou écrit au serveur ; une réplique gardée ou
+ * retirée ici n'en a plus.
  */
 export function mergeEditJournals(
   local: EditJournal,
   server: EditJournal,
   localState: ReadonlySet<string> = new Set(),
+  known: EditJournal['entries'] = {},
 ): { journal: EditJournal; displaced: DisplacedOption[] } {
   const entries: Record<string, EditJournalEntry> = {}
   const displaced: DisplacedOption[] = []
@@ -242,7 +285,7 @@ export function mergeEditJournals(
     const theirs = server.entries?.[nodeId] ?? {}
     let { variants, provenance } = localState.has(nodeId) ? mine : theirs
     if (localState.has(nodeId) && mine.variants && theirs.variants) {
-      const united = uniteVariants(mine.variants, theirs.variants)
+      const united = uniteVariants(mine.variants, theirs.variants, known[nodeId]?.variants?.options)
       variants = united.variants
       if (mine.variants.options[mine.variants.shown]?.seed) provenance ??= theirs.provenance
       for (const option of united.displaced) {

@@ -111,7 +111,7 @@ export default tseslint.config(
     'src/store/slices/persistenceSlice.ts': 787,
     'src/store/slices/generationSlice.ts': 770,
     'src/store/sceneLotStore.ts': 546,
-    'src/store/editJournalStore.ts': 465,
+    'src/store/editJournalStore.ts': 463,
     'src/store/contextConfigStore.ts': 484,
     'src/store/slices/edgeSlice.ts': 407,
     'src/store/rewriteStore.ts': 403,

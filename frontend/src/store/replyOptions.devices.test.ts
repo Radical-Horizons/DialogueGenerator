@@ -78,13 +78,16 @@ let server: {
   document: Record<string, unknown>
   revision: number
   recoveredRevision: number | null
+  recoveredFromRevision?: number | null
   journal: EditJournal
   journalRevision: number
 }
 
 const refuse = (data: unknown) => Object.assign(new Error('409'), { response: { status: 409, data } })
-const servedDocument = () =>
-  cloneJson({ document: server.document, schemaVersion: '1.1.0', revision: server.revision, recoveredRevision: server.recoveredRevision })
+const servedDocument = () => {
+  const { document, revision, recoveredRevision, recoveredFromRevision } = server
+  return cloneJson({ document, schemaVersion: '1.1.0', revision, recoveredRevision, recoveredFromRevision: recoveredFromRevision ?? null })
+}
 const servedJournal = () =>
   cloneJson({ journal: server.journal, revision: server.journalRevision, recoveredRevision: server.recoveredRevision })
 
@@ -98,6 +101,7 @@ function serve() {
     if (body.revision !== server.revision) throw refuse(servedDocument())
     server.document = cloneJson(body.document)
     server.revision += 1
+    server.recoveredFromRevision = Math.max(server.recoveredFromRevision ?? 0, body.recoveredFromRevision ?? 0) || null
     return { revision: server.revision }
   })
   vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 1 })
@@ -115,6 +119,7 @@ const slots = () => useWriteSlotStore.getState()
 const reply = () => slots().replies[GK]
 const lineOf = (id: string) => graph().nodes.find((node) => node.id === id)?.data?.line
 const optionLines = () => reply().options.map(({ line }) => line)
+const optionCalls = () => reply().options.map(({ callId }) => callId)
 const show = (index: number) => act(() => slots().showOption('gen-1', index))
 const write = (line: string, id = 'START') => act(() => commitNodeText(id, 'line', line))
 const save = () => act(async () => void (await graph().saveDialogue()))
@@ -189,9 +194,18 @@ async function reloadPage() {
     storage.clear()
     for (const [key, value] of kept[i]) storage.setItem(key, value as string)
   })
+  // Le champ ouvert part avec la page.
+  act(() => endLineEdit('gen-1'))
   FakeEventSource.instances = []
   await openScene()
 }
+
+/** Dans le champ de la réplique générée, sans en sortir. */
+const typeInField = (line: string) =>
+  act(() => {
+    beginLineEdit('gen-1')
+    commitNodeText('gen-1', 'line', line)
+  })
 const mountEditor = () =>
   renderHook(() => useSceneWriteSlots({ filename: SCENE, loading: false, toast: vi.fn(), onArrival: () => {} }))
 
@@ -339,6 +353,63 @@ describe('reprise du journal local et réouverture', () => {
     await openJournal()
     expect(optionLines()).toEqual(['Un.', 'Deux, retouché.'])
   })
+
+  it('page rechargée sans sortir du champ : l’option retouchée garde son appel et sa provenance', async () => {
+    await withOptions('Un.')
+    typeInField('Un, corrigé.')
+    await save()
+    await saveJournal()
+    await reloadPage()
+    await openJournal()
+
+    expect(optionLines()).toEqual(['Un, corrigé.'])
+    expect(optionCalls()).toEqual(['call-1'])
+    expect(slots().generated[GK]).toMatchObject({ costUsd: 0.02 })
+  })
+
+  it('la même retouche à quatre options : aucune ne laisse sa place', async () => {
+    await withOptions('Un.', 'Deux.', 'Trois.', 'Quatre.')
+    typeInField('Quatre, corrigé.')
+    await save()
+    await saveJournal()
+    await reloadPage()
+    await openJournal()
+
+    expect(optionLines()).toEqual(['Un.', 'Deux.', 'Trois.', 'Quatre, corrigé.'])
+    expect(displacedTexts()).toEqual([])
+  })
+
+  it('CTRL+Z d’une retouche puis page rechargée : pas d’option de plus', async () => {
+    await withOptions('Un.')
+    typeInField('Un, corrigé.')
+    act(() => endLineEdit('gen-1'))
+    await save()
+    act(() => graph().undo())
+    await save()
+    await saveJournal()
+    await reloadPage()
+    await openJournal()
+
+    expect(optionLines()).toEqual(['Un.'])
+  })
+
+  it('retouche plus ancienne que l’option affichée, restaurée ailleurs : c’est un autre texte', async () => {
+    await withOptions('Un.')
+    for (const line of ['Un, corrigé.', 'Un, mieux corrigé.']) {
+      typeInField(line)
+      act(() => endLineEdit('gen-1'))
+    }
+    await askVariant()
+    await receive('Deux.', 'call-2')
+    await save()
+    await saveJournal()
+    elsewhereWrites('Un, corrigé.')
+    await reloadPage()
+    await openJournal()
+
+    show(0)
+    expect(optionLines()).toEqual(['Un, mieux corrigé.', 'Deux.', 'Un, corrigé.'])
+  })
 })
 
 describe('version de la scène restaurée', () => {
@@ -386,6 +457,99 @@ describe('chaque appareil demande sa variante', () => {
     expect(optionLines()).toEqual(['Un.', 'Deux.', 'Trois.', 'Quatre.'])
     expect(serverVariants().options.map(({ callId }) => callId)).toEqual(['call-1', 'call-2', 'call-3', 'call-4'])
     editor.unmount()
+  })
+})
+
+describe('journal d’édition réuni sans que la scène le soit', () => {
+  const PAID = { callId: 'call-tel', received: { line: 'Payée au téléphone.', choices: {} } }
+
+  /** « Régénérer » au téléphone sur une réplique écrite à la main ; ce poste a la scène d'avant. */
+  async function regeneratedElsewhere(kept: string) {
+    server.document = cloneJson(DOCUMENT)
+    const nodes = server.document.nodes as Reply[]
+    nodes[0].choices = [{ choiceId: 'c-a', text: 'Réparez.', targetNode: 'gen-1' } as never]
+    nodes.push({ id: 'gen-1', speaker: 'Grish', line: 'Texte gardé.', choices: [{ choiceId: 'g0', text: 'Oui.' }] })
+    await openScene()
+    await openJournal()
+    const option = { title: '', choices: [], instructions: '', costUsd: 0.02, durationMs: 1, callId: null, received: null }
+    const variants = {
+      source: { kind: 'continuation', parentNodeId: 'START', choiceKey: 'c-a', outcome: null, speaker: 'Grish' },
+      options: [{ ...option, line: kept, seed: true }, { ...option, line: 'Payée au téléphone.', ...PAID }],
+      shown: 1,
+    }
+    server.journal = { entries: { 'gen-1': { variants: variants as unknown as JournalVariants } } }
+    server.journalRevision += 1
+    elsewhereWrites('Payée au téléphone.')
+  }
+
+  it('note ignorée ici : la variante payée ailleurs n’est pas prise pour le texte affiché', async () => {
+    await regeneratedElsewhere('Texte gardé.')
+    act(() => useEditJournalStore.getState().dismiss(SCENE, { nodeId: 'START', rule: 'r' } as never))
+    await saveJournal()
+    expect([lineOf('gen-1'), reply().shown]).toEqual(['Texte gardé.', 0])
+
+    await act(async () => void (await slots().regenerate('gen-1')))
+    await receive('Payée sur le PC.', 'call-pc')
+    await saveJournal()
+    const texts = ['Texte gardé.', 'Payée au téléphone.', 'Payée sur le PC.']
+    expect(optionLines()).toEqual(texts)
+    expect(serverVariants().options.map(({ line }) => line)).toEqual(texts)
+  })
+
+  it('« Régénérer » sur les deux appareils, texte retouché là-bas avant : quatre textes, quatre options', async () => {
+    await regeneratedElsewhere('Texte gardé, mieux.')
+    await act(async () => void (await slots().regenerate('gen-1')))
+    await saveJournal()
+    await receive('Payée sur le PC.', 'call-pc')
+    await saveJournal()
+
+    const texts = ['Texte gardé, mieux.', 'Payée au téléphone.', 'Texte gardé.', 'Payée sur le PC.']
+    expect(optionLines()).toEqual(texts)
+    expect(serverVariants().options.map(({ line }) => line)).toEqual(texts)
+  })
+
+  it('option affichée retouchée ailleurs, scène réunie avant le journal : elle ne se dédouble pas', async () => {
+    await withOptions('Un.', 'Deux.', 'Trois.')
+    server.journal.entries['gen-1'].variants!.options[2].line = 'Trois, mieux.'
+    server.journalRevision += 1
+    elsewhereWrites('Trois, mieux.')
+    write('Bonjour, ici.')
+    await save()
+    await saveJournal()
+
+    expect(optionLines()).toEqual(['Un.', 'Deux.', 'Trois, mieux.'])
+    expect(reply().shown).toBe(2)
+    expect(serverVariants().options.map(({ callId }) => callId)).toEqual(['call-1', 'call-2', 'call-3'])
+  })
+
+  it('« Retirer » une option, le journal ayant changé ailleurs : elle ne revient pas', async () => {
+    await withOptions('Un.', 'Deux.', 'Trois.')
+    server.journalRevision += 1
+    await act(async () => slots().rejectOption('gen-1'))
+    await saveJournal()
+
+    expect(optionLines()).toEqual(['Un.', 'Deux.'])
+    expect(serverVariants().options.map(({ line }) => line)).toEqual(['Un.', 'Deux.'])
+  })
+
+  it('« Réessayer » dans le même cas : l’option remplacée ne revient pas non plus', async () => {
+    await withOptions('Un.', 'Deux.')
+    server.journalRevision += 1
+    await act(async () => void (await slots().retryOption('gen-1')))
+    await receive('Deux, refaite.', 'call-3')
+    await saveJournal()
+
+    expect(serverVariants().options.map(({ line }) => line)).toEqual(['Un.', 'Deux, refaite.'])
+  })
+
+  it('option retirée ici mais retouchée ailleurs depuis : son nouveau texte reste', async () => {
+    await withOptions('Un.', 'Deux.', 'Trois.')
+    server.journal.entries['gen-1'].variants!.options[2].line = 'Trois, mieux.'
+    server.journalRevision += 1
+    await act(async () => slots().rejectOption('gen-1'))
+    await saveJournal()
+
+    expect(optionLines()).toEqual(['Un.', 'Deux.', 'Trois, mieux.'])
   })
 })
 
@@ -438,6 +602,25 @@ describe('invité', () => {
     await openScene()
     await settle()
     expect(optionLines()).toEqual(['Un.', 'Variante payée.'])
+    editor.unmount()
+  })
+
+  it('variante encore en route : l’invité ne rouvre pas son flux, le compte la reçoit une fois', async () => {
+    await withOptions('Un.')
+    await askVariant()
+    useAuthStore.setState({ user: GUEST })
+    await reloadPage()
+    const editor = mountEditor()
+    await settle()
+    expect(FakeEventSource.instances).toHaveLength(0)
+    expect(slots().generations).toEqual({})
+
+    act(() => useAuthStore.setState({ user: MARC }))
+    await openScene()
+    await settle()
+    expect(FakeEventSource.instances).toHaveLength(1)
+    await receive('Deux.', 'call-2')
+    expect(optionLines()).toEqual(['Un.', 'Deux.'])
     editor.unmount()
   })
 

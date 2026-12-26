@@ -122,4 +122,4 @@ export function useReplyOptions(nodeId: string): ReplyOptions | null {
 }
 
 // Options et provenance du dialogue ouvert recopiées dans son journal d'édition (20.17).
-installEditJournalReplies(useWriteSlotStore, optionHistory.followReopened)
+installEditJournalReplies(useWriteSlotStore, optionHistory)

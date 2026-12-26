@@ -10,8 +10,8 @@
  * (`StepReplyOptions`) ; ce module dit ce qu'elle garde et le remet.
  */
 import type { Node } from 'reactflow'
-import { isAuthorText, MAX_REPLY_OPTIONS } from '../../utils/editJournalModel'
-import { lineEditStartText, useEditJournalStore } from '../editJournalStore'
+import { isRetouchOf, MAX_REPLY_OPTIONS } from '../../utils/editJournalModel'
+import { lineEditKeptText, useEditJournalStore } from '../editJournalStore'
 import { useGraphStore } from '../graphStore'
 import { keepDisplacedOptions } from '../receivedTexts'
 import type { HiddenChoicesChange, StepReplyOptions } from '../types/graphState'
@@ -90,6 +90,9 @@ export function createOptionHistory(store: SlotStore) {
     store.setState((state) => withShownOption(state, gk, reply, next, index))
   }
 
+  /** Champ ouvert : l'auteur continue le texte que l'option porte déjà, ce n'en est pas un autre. */
+  const lineOf = (reply: ReplyOptions, content: ReplyContent): string => lineEditKeptText(reply.nodeId) ?? content.line
+
   /** Répliques du dialogue ouvert qui ont des options. */
   const openReplies = (): { reply: ReplyOptions; content: ReplyContent }[] => {
     const graph = useGraphStore.getState()
@@ -135,16 +138,22 @@ export function createOptionHistory(store: SlotStore) {
       }
     },
 
-    /** Options relues au journal d'édition : la scène a pu changer sans elles. */
-    followReopened: (nodeIds: readonly string[]): void => {
+    /** Journal d'édition lu : la scène a pu changer sans les options qu'il rend, ou que la séance gardait. */
+    followReopened: (): void => {
       const { entries } = useEditJournalStore.getState()
       for (const { reply, content } of openReplies()) {
-        if (!nodeIds.includes(reply.nodeId)) continue
-        // Champ ouvert : l'auteur continue le texte de départ, ce n'en est pas un autre.
-        const line = lineEditStartText(reply.nodeId) ?? content.line
-        // Retouche de l'option affichée, gardée comme version : l'option n'en a que le texte reçu.
-        if (optionWithText(reply, line) < 0 && isAuthorText(entries[reply.nodeId], line)) continue
-        showText(reply, reply.options, content, line)
+        const line = lineOf(reply, content)
+        const { options, shown } = reply
+        // Journal d'avant le 2026-12-26 : l'option retouchée n'y a que son texte reçu, la retouche est une version.
+        if (optionWithText(reply, line) < 0 && isRetouchOf(entries[reply.nodeId], options[shown], line)) continue
+        showText(reply, options, content, line)
+      }
+    },
+
+    /** Options venues d'un autre appareil par le journal seul : la scène d'ici montre encore son texte. */
+    followReceived: (nodeIds: readonly string[]): void => {
+      for (const { reply, content } of openReplies()) {
+        if (nodeIds.includes(reply.nodeId)) showText(reply, reply.options, content, lineOf(reply, content))
       }
     },
 
