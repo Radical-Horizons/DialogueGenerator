@@ -709,11 +709,32 @@ async def test_dialogue_id_annotates_the_usage_record(
     assert [record.node_id for record in annotated] == [node_id]
 
 
+async def test_variant_is_attached_to_the_reply_it_rewrites(
+    api: Dict[str, Any], usage: LLMUsageService
+) -> None:
+    """Autre option de R : son coût va à R, sans passer pour la génération de R tant qu'elle n'est pas gardée."""
+    api["state"]["make"] = lambda request_id: StreamingNodeClient(usage, request_id)
+    body = _continuation_body(dialogue_id="D", variant_of="R")
+    complete = (await _drain(await _start(api["http"], body)))[-1]
+
+    [record] = usage.repository.get_by_dialogue_id("D")
+    assert (record.node_id, record.call_id) == ("R", complete["call_id"])
+    assert complete["result"]["node"]["id"] != "R"
+    costs = usage.get_dialogue_costs("D")
+    assert (costs["node_count"], [line["node_generation"] for line in costs["breakdown"]]) == (0, [False])
+    assert usage.get_record_for_dialogue_node("D", "R") is None
+
+    usage.record_option_kept(complete["call_id"], "D", "R", 2, 2)
+    kept = usage.get_record_for_dialogue_node("D", "R")
+    assert kept is not None and kept.call_id == complete["call_id"]
+    assert usage.get_dialogue_costs("D")["node_count"] == 1
+
+
 @pytest.mark.parametrize(
     ("body", "action", "endpoint"),
     [
         (_continuation_body(), "continuation", None),
-        (_continuation_body(variant=True), "variant", None),
+        (_continuation_body(variant_of="R"), "variant", None),
         (_opening_body(), "opening", "generate/unity-dialogue"),
         (_opening_body(variant=True), "variant", "generate/unity-dialogue"),
     ],

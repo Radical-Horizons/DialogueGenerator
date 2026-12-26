@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : bf6f22e2af994eb7
+// Schéma : 7631784ca82f5b9c
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -1543,8 +1543,7 @@ export interface components {
             /** @default false */
             generate_all_choices?: boolean;
             target_outcome?: ("critical-failure" | "failure" | "success" | "critical-success") | null;
-            /** @default false */
-            variant?: boolean;
+            variant_of?: string | null;
             dialogue_id?: string | null;
             template_id?: string | null;
             template_name?: string | null;

@@ -301,7 +301,7 @@ export async function buildGenerateNodeRequest(
     llm_model_identifier: llmModelIdentifier,
     target_choice_index: targetChoiceIndex,
     ...(targetOutcome ? { target_outcome: targetOutcome } : {}),
-    ...(reopenedNodeId ? { variant: true } : {}),
+    ...(reopenedNodeId ? { variant_of: reopenedNodeId } : {}),
     generate_all_choices: generateAllChoices,
     dialogue_id: dialogueIdForCosts,
     dialogue_nodes: dialogueNodesForApi,

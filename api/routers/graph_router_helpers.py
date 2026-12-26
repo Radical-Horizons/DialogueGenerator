@@ -250,6 +250,7 @@ def annotate_generated_nodes(
     *,
     template_id: Optional[str] = None,
     template_name: Optional[str] = None,
+    variant_of: Optional[str] = None,
     compute_relevance: bool = False,
 ) -> list[str]:
     """Annote le record LLM de chaque nœud renvoyé avec le dialogue et le nœud final.
@@ -274,6 +275,8 @@ def annotate_generated_nodes(
         dialogue_id: Dialogue auquel rattacher les records, tel que reçu par la route.
         template_id: Template appliqué, optionnel.
         template_name: Nom snapshoté du template, optionnel.
+        variant_of: Réplique dont ces nœuds sont une autre option : l'appel lui est rattaché, la
+            scène ne recevant jamais l'identifiant généré.
         compute_relevance: Calcule aussi la pertinence de contexte des appels annotés.
 
     Returns:
@@ -300,7 +303,7 @@ def annotate_generated_nodes(
             call_id = provenance.get(generated_id)
             if not call_id:
                 continue
-            annotations.append((call_id, generated_id))
+            annotations.append((call_id, variant_of or generated_id))
 
         annotated = usage_service.annotate_calls(
             annotations,

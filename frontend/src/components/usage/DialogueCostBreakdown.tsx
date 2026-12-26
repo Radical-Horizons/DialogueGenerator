@@ -182,7 +182,7 @@ export function DialogueCostBreakdown({ dialogueId }: DialogueCostBreakdownProps
               const cost = formatCostDetail(entry.cost_eur, 'EUR')
               return (
                 <div
-                  key={entry.node_id ?? i}
+                  key={i}
                   className="dcb__bar-container"
                   data-testid={`dcb-bar-${i}`}
                 >

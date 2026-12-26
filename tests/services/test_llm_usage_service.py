@@ -578,6 +578,19 @@ def test_find_node_generation_record_single_scan_both_id_forms(usage_service, mo
     assert usage_service.find_node_generation_record(("D",), "ABSENT").record is None
 
 
+def test_find_node_generation_record_ignores_unkept_variants(usage_service, mock_repository):
+    """Une conversation repart du texte de la réplique, pas d'une option plus récente non gardée."""
+    records = [
+        _node_record(call_id=call_id, request_id=call_id, dialogue_id="D", node_id="N", seconds=seconds)
+        for seconds, call_id in enumerate(("origine", "variante"))
+    ]
+    records[1].action = "variant"
+    mock_repository.get_all.return_value = records
+    assert usage_service.find_node_generation_record(("D",), "N").record.call_id == "origine"
+    records[1].option_rank = 2
+    assert usage_service.find_node_generation_record(("D",), "N").record.call_id == "variante"
+
+
 def test_find_node_generation_record_flags_legacy_multi_call_request(usage_service, mock_repository):
     """Record sans call_id dont la requête a d'autres appels : lien signalé comme peu fiable."""
     mock_repository.get_all.return_value = [
@@ -642,7 +655,8 @@ def test_node_count_ignores_variants_rewrites_and_reviews(usage_service, mock_re
 
     mock_repository.get_cost_lines.return_value = [
         _cost_record("generation"),
-        _cost_record("variante"),
+        _cost_record("variante", action="variant"),
+        _cost_record("ancienne_variante", action="variant", node_id="node_jamais_cree"),
         _cost_record("autre", node_id="node_2"),
         _cost_record("reecriture", endpoint=REWRITE_SPAN_ENDPOINT),
         _cost_record("relecture", endpoint=SCENE_REVIEW_ENDPOINT, node_id=None),
@@ -653,7 +667,7 @@ def test_node_count_ignores_variants_rewrites_and_reviews(usage_service, mock_re
     costs = usage_service.get_dialogue_costs("dialogue_test")
     # node_1, node_2 et l'ancien appel réussi, jamais rattaché à sa réplique.
     assert costs["node_count"] == 3
-    assert costs["total_cost_eur"] == pytest.approx(7 * 0.01 * 0.92)
-    assert costs["avg_cost_per_node_eur"] == pytest.approx(7 * 0.01 * 0.92 / 3)
-    assert len(costs["breakdown"]) == 7
+    assert costs["total_cost_eur"] == pytest.approx(8 * 0.01 * 0.92)
+    assert costs["avg_cost_per_node_eur"] == pytest.approx(8 * 0.01 * 0.92 / 3)
+    assert len(costs["breakdown"]) == 8
     assert usage_service.get_all_dialogues_costs()[0]["node_count"] == 3

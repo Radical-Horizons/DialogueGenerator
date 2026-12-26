@@ -195,9 +195,9 @@ GenerationRequest = Union[GenerateNodeRequest, GenerateUnityDialogueRequest]
 
 def generation_action(request_data: GenerationRequest) -> UsageAction:
     """Type d'action d'une génération de réplique au suivi d'usage."""
-    if request_data.variant:
-        return "variant"
-    return "opening" if isinstance(request_data, GenerateUnityDialogueRequest) else "continuation"
+    if isinstance(request_data, GenerateUnityDialogueRequest):
+        return "variant" if request_data.variant else "opening"
+    return "variant" if request_data.variant_of else "continuation"
 
 
 async def execute_generate_node(
@@ -249,7 +249,7 @@ async def execute_generate_node(
 
     intentions: Mapping[str, str] = {}
     noted: Optional[NotedGddContext] = None
-    template: Dict[str, Optional[str]] = {}
+    attachment: Dict[str, Optional[str]] = {}
     with collect_node_provenance() as provenance:
         if isinstance(request_data, GenerateUnityDialogueRequest):
             result = await orchestrator.generate_opening(request_data, llm_client)
@@ -263,9 +263,10 @@ async def execute_generate_node(
             noted = await asyncio.to_thread(
                 note_gdd_context_safe, context_builder, request_data.context_selections
             )
-            template = {
+            attachment = {
                 "template_id": request_data.template_id,
                 "template_name": request_data.template_name,
+                "variant_of": request_data.variant_of,
             }
     if provenance_out is not None:
         provenance_out.update(provenance)
@@ -287,7 +288,7 @@ async def execute_generate_node(
             result.nodes,
             request_data.dialogue_id,
             compute_relevance=True,
-            **template,
+            **attachment,
         )
 
     return GenerateNodeResponse(

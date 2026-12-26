@@ -203,10 +203,12 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Les appels LLM des variantes non gardées restent rattachés à des ids de nœud que le front ne crée jamais ; coût par nœud et conversations IA les listent comme des nœuds fantômes.
   evidence: "`reopen_node_id` n'existe que côté front ; le job annote l'id généré par le serveur (`annotate_generated_nodes`). Seule l'option gardée est rattachée à la réplique (`option-kept`). Faire porter au serveur la cible rouverte, ou rattacher chaque variante à la réplique."
+  status: done (dette 2026-12-26) — la demande porte la réplique rouverte (`variant_of`), l'appel lui est rattaché et ne compte ni comme un nœud ni comme sa génération tant qu'il n'est pas gardé (`wrote_its_node` ; `test_variant_is_attached_to_the_reply_it_rewrites`).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-11c-options-et-ouverture.md`
   summary: Garder le texte d'origine après « Régénérer » n'est inscrit nulle part au suivi d'usage (option 1 sans `callId`) ; `option_rank` ne décrit que des options générées.
   evidence: low ; inscrire le refus sur les appels des variantes écartées, ou documenter la limite.
+  status: done (dette 2026-12-26) — le refus se lit sans rien inscrire de plus : les variantes sont rattachées à la réplique et restent sans rang, l'historique d'usage les dit absentes et le texte d'origine présent (`test_texte_d_origine_garde`, limite notée dans `write_slot.md`).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-emplacement-a-ecrire-et-options-sur-place-plan.md`
   summary: "Endpoints serveur gardés sans appelant front depuis le retrait de la page Générer : `POST /api/v1/context/estimate-tokens`, `POST /api/v1/context/precomputed-entity-tokens`, `POST /api/v1/mechanics/flags/import-snapshot` (modale des flags de la page), `POST /api/v1/templates/suggestions/used`. Leurs fonctions client (`estimateContextTokens`, `fetchPrecomputedEntityTokens`, `importSnapshot`, `recordSuggestionUsedApi`) restent dans `frontend/src/api/`."
