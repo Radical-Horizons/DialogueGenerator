@@ -190,7 +190,7 @@ def _count_fiches_in_snapshot(snapshot_dir: Path) -> int:
 
     - Chaque ``*.json`` sous un sous-dossier (ex. ``personnages/uuid.json``) compte pour une fiche.
     - Chaque ``*.json`` à la racine du snapshot : listes d'entités dans les clés connues du
-      chargeur GDD, ou un seul enregistrement pour les catégories de type dict.
+      chargeur GDD, sinon un seul enregistrement.
 
     Returns:
         Nombre estimé (0 si répertoire absent ou illisible).
@@ -200,16 +200,6 @@ def _count_fiches_in_snapshot(snapshot_dir: Path) -> int:
     snapshot_dir = snapshot_dir.resolve()
     if not snapshot_dir.is_dir():
         return 0
-    list_keys = {
-        cfg["key"]
-        for cfg in GDDLoader.CATEGORIES_CONFIG.values()
-        if cfg["type"] == list
-    }
-    dict_keys = {
-        cfg["key"]
-        for cfg in GDDLoader.CATEGORIES_CONFIG.values()
-        if cfg["type"] == dict
-    }
     total = 0
     for path in sorted(snapshot_dir.rglob("*.json")):
         rel = path.relative_to(snapshot_dir)
@@ -229,20 +219,11 @@ def _count_fiches_in_snapshot(snapshot_dir: Path) -> int:
         if not isinstance(raw, dict):
             continue
         list_added = 0
-        for k in list_keys:
+        for k in GDDLoader.CATEGORIES_CONFIG:
             block = raw.get(k)
             if isinstance(block, list):
                 list_added += sum(1 for x in block if isinstance(x, dict))
-        if list_added:
-            total += list_added
-            continue
-        for k in dict_keys:
-            if k in raw:
-                total += 1
-                break
-        else:
-            if raw:
-                total += 1
+        total += list_added or (1 if raw else 0)
     return total
 
 

@@ -12,6 +12,7 @@ paths:
 
 - **Catégories GDD** : `data/GDD_categories/` (relatif à la racine du dépôt ; alimenter via sync Notion / copie ; voir `docs/deployment/DATA_MAINTENANCE.md`). Les dossiers `.archive/` et `.staging/` sont gitignored (backups sync), pas nécessairement tout le répertoire.
 - **Shards (listes)** : forme cible — répertoires `personnages/*.json`, `systemes_de_jeu/*.json`, etc. (une fiche = un fichier Notion = un JSON ; prioritaire s’il y a au moins un JSON). **Monolithes `*.json` à la racine** : tolérés temporairement (transition) ; découpe → shards : `python scripts/split_gdd_category_to_shards.py --category <clé>`
+- **Table des catégories** : `GDDLoader.CATEGORIES_CONFIG` associe un dossier (`personnages`) à un attribut de `GDDData` (`characters`). Toutes sont des listes de fiches ; un monolithe est une liste, nue ou sous le nom de sa catégorie. Toute lecture passe par `GDDLoader._load_through_cache`. Les catégories « objet unique » (`structure_macro`, `structure_micro`) et la variante `<catégorie>_full.json` ont été retirées le 2026-12-26 : aucun fichier, aucun lecteur.
 - **Sync Notion (complète)** : réserve `.archive/` (snapshots, listables via API) et `.staging/` (temporaire) ; ne pas versionner ; restauration et détails dans `.claude/rules/gdd_notion_sync_builder.md`.
 - **Vision.json** : `data/Vision.json` (dans le même dossier que GDD_categories)
 - **Variable d'environnement** : `GDD_IMPORT_PATH` peut pointer vers le dossier contenant Vision.json ou directement vers le fichier
