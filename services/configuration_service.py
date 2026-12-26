@@ -218,30 +218,6 @@ class ConfigurationService:
             full_path = CONFIG_DIR / file_path
             return self._load_text_file(full_path)
         return ""
-    
-
-    def get_scene_instruction_templates(self) -> List[Dict[str, Any]]:
-        """Gets the list of scene instruction templates.
-        
-        Returns:
-            List of template dictionaries, each containing id, name, description, and instructions.
-        """
-        templates = []
-        scene_instructions_meta = self.prompts_metadata.get("scene_instructions", {})
-        
-        for instruction_id, meta in scene_instructions_meta.items():
-            file_path = meta.get("file")
-            if file_path:
-                full_path = CONFIG_DIR / file_path
-                instructions_content = self._load_text_file(full_path)
-                templates.append({
-                    "id": instruction_id,
-                    "name": meta.get("name", instruction_id),
-                    "description": meta.get("description", ""),
-                    "instructions": instructions_content
-                })
-        
-        return templates
 
     # --- Unity Dialogues Path specific methods ---
     def _initialize_unity_dialogues_path(self) -> Optional[Path]:

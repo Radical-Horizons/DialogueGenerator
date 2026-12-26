@@ -501,15 +501,14 @@ def precompile_entity(
 def _iter_category_records(
     gdd_data: "GDDData",
     stem: str,
-    cfg: Dict[str, Any],
+    attr: str,
     loader: Optional["GDDLoader"] = None,
 ) -> List[Dict[str, Any]]:
     """Liste les records d'une catégorie (mémoire ou repli shards disque)."""
-    attr = cfg["attr"]
     records: Any = getattr(gdd_data, attr, None) or []
     if isinstance(records, list) and records:
         return [r for r in records if isinstance(r, dict)]
-    if loader is not None and cfg.get("type") is list:
+    if loader is not None:
         shard_dir = loader._resolve_category_shard_directory(stem)
         if shard_dir is not None and shard_dir.is_dir():
             return loader.load_shard_json_records(shard_dir)
@@ -546,12 +545,10 @@ def precompile_all_entities(
 
     loader = getattr(context_builder, "_gdd_loader", None)
     entity_count = 0
-    for stem, cfg in GDDLoader.CATEGORIES_CONFIG.items():
+    for stem, attr in GDDLoader.CATEGORIES_CONFIG.items():
         if category_filter and stem != category_filter:
             continue
-        if cfg.get("type") is not list:
-            continue
-        records = _iter_category_records(gdd_data, stem, cfg, loader)
+        records = _iter_category_records(gdd_data, stem, attr, loader)
         for record in records:
             nom = str(record.get("Nom") or "").strip()
             if not nom:

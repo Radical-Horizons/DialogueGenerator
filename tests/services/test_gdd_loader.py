@@ -1,7 +1,9 @@
 """Tests pour le service GDDLoader."""
 import pytest
 import json
+import os
 from pathlib import Path
+from services.gdd_cache import GDDCache
 from services.gdd_loader import GDDLoader, GDDData
 
 
@@ -83,11 +85,11 @@ class TestGDDLoader:
         assert result[0]["Nom"] == "Test Character 1"
     
     def test_load_category_not_found(self, tmp_gdd_categories_dir):
-        """Test de chargement d'une catégorie inexistante."""
+        """Une catégorie sans dossier ni fichier est vide, sans être dite illisible."""
         loader = GDDLoader(categories_path=tmp_gdd_categories_dir)
-        result = loader.load_category("nonexistent")
-        
-        assert result == []
+
+        assert loader.load_category("personnages") == []
+        assert loader.load_all().unreadable_files == []
     
     def test_load_vision(self, tmp_import_dir, sample_vision_data):
         """Test de chargement de Vision.json."""
@@ -218,3 +220,33 @@ class TestGDDLoader:
             json.dump({"personnages": sample_character_data}, f, ensure_ascii=False)
         loader = GDDLoader(categories_path=tmp_gdd_categories_dir)
         assert loader.load_category("personnages") == sample_character_data
+
+    def test_monolith_written_by_the_notion_sync_is_read(self, tmp_gdd_categories_dir: Path) -> None:
+        """Forme des bases restées en un fichier : une liste, sous le nom que lui donne Notion."""
+        chapters = [{"Nom": "Chapitre 1"}, {"Nom": "Chapitre 2"}]
+        (tmp_gdd_categories_dir / "Chapitres.json").write_text(json.dumps(chapters), encoding="utf-8")
+
+        assert GDDLoader(categories_path=tmp_gdd_categories_dir).load_category("chapitres") == chapters
+
+    @pytest.mark.parametrize("sharded", [True, False], ids=["fiches", "monolithe"])
+    def test_category_is_read_again_only_when_its_files_change(
+        self, tmp_gdd_categories_dir: Path, monkeypatch: pytest.MonkeyPatch, sharded: bool
+    ) -> None:
+        """Même liste tant que les fichiers ne bougent pas ; une synchro se voit au chargement suivant."""
+        monkeypatch.setattr("services.gdd_cache._gdd_cache", GDDCache(check_interval=0))
+        (tmp_gdd_categories_dir / "quetes").mkdir()
+        source = tmp_gdd_categories_dir / ("quetes/q1.json" if sharded else "quetes.json")
+
+        def write(name: str) -> None:
+            """Écrit l'unique fiche de la catégorie."""
+            source.write_text(json.dumps({"Nom": name} if sharded else [{"Nom": name}]), encoding="utf-8")
+
+        write("Avant")
+        loader = GDDLoader(categories_path=tmp_gdd_categories_dir)
+        first = loader.load_category("quetes")
+        assert loader.load_category("quetes") is first
+
+        write("Après")
+        os.utime(source, (1, 1))
+
+        assert loader.load_category("quetes") == [{"Nom": "Après"}]

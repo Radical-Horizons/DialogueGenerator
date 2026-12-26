@@ -1,9 +1,15 @@
-# Seules les fautes qui cassent ou qui trompent : noms inconnus, imports et variables morts, syntaxe.
+# Les fautes qui cassent ou qui trompent (noms inconnus, imports et variables morts, syntaxe), et la
+# complexité des fonctions (C901).
 target-version = "py311"
 extend-exclude = ["_bmad", ".claude", "data"]
 
 [lint]
-select = ["F", "E9"]
+select = ["F", "E9", "C901"]
+
+[lint.mccabe]
+# Complexité de la pire fonction du dépôt : aucune autre ne la dépasse, et le seuil ne peut que baisser.
+# `tests/test_complexity_ratchet.py` refuse un seuil plus haut que la pire fonction.
+max-complexity = 32
 
 [lint.per-file-ignores]
 # Une fixture importée est redéfinie par le paramètre du test qui l'utilise.

@@ -18,15 +18,14 @@ def _nom_matches(record: Dict[str, Any], entity_name: str) -> bool:
 
 
 def _find_monolith_path(gdd_root: Path, stem: str) -> Optional[Path]:
-    """Retourne ``{stem}.json`` ou ``{stem}_full.json`` (insensible à la casse)."""
+    """Retourne ``{stem}.json`` (insensible à la casse)."""
     if not gdd_root.is_dir():
         return None
     stem_lower = stem.lower()
     for p in gdd_root.iterdir():
         if not p.is_file() or p.suffix.lower() != ".json":
             continue
-        base = p.stem.lower()
-        if base == stem_lower or base == f"{stem_lower}_full":
+        if p.stem.lower() == stem_lower:
             return p
     return None
 
@@ -89,12 +88,7 @@ def live_gdd_entity_exists(repo_root: Path, category_stem: str, entity_name: str
 
     loader = GDDLoader(categories_path=gdd_root, project_root_dir=repo_root)
     if stem in loader.CATEGORIES_CONFIG:
-        data = loader.load_category(stem)
-        if isinstance(data, list):
-            return any(isinstance(x, dict) and _nom_matches(x, name) for x in data)
-        if isinstance(data, dict) and _nom_matches(data, name):
-            return True
-        return False
+        return any(isinstance(x, dict) and _nom_matches(x, name) for x in loader.load_category(stem))
 
     shard = _find_shard_dir(gdd_root, stem)
     if shard is not None:

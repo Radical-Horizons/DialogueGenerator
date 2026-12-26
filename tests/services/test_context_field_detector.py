@@ -23,73 +23,43 @@ class TestContextFieldDetector:
         assert fields["Nom"].type == "string"
         assert fields["Nom"].frequency == 1.0
     
-    def test_shard_sections_not_all_metadata(self):
+    def test_shard_sections_not_all_metadata(self) -> None:
         """Fiches Notion (Nom + sections) : le contexte vit sous sections, pas tout en métadonnées."""
-        detector = ContextFieldDetector()
-        sample = [
-            {
-                "Nom": "Lieu Test",
-                "sections": {"_general": "long text"},
-                "notion_page_id": "abc",
-            }
-        ]
-        fields = detector.detect_available_fields("location", sample)
-        assert "sections._general" in fields
-        assert fields["sections._general"].is_metadata is False
+        sample = [{"Nom": "Lieu Test", "sections": {"preamble": "long text"}, "notion_page_id": "abc"}]
+
+        fields = ContextFieldDetector().detect_available_fields("location", sample)
+
+        assert fields["sections.preamble"].is_metadata is False
+        assert fields["sections._general.preamble"].is_metadata is False
         assert fields["Nom"].is_metadata is True
 
-    def test_shard_sections_general_splits_on_markdown_headings(self):
-        """Plusieurs titres markdown : sous-chemins virtuels, plus de monolithe seul."""
-        detector = ContextFieldDetector()
-        preamble = "Preamble " * 8
-        body_a = "Alpha body " * 4
-        body_b = "Beta body " * 4
-        md = f"{preamble}\n## Section Alpha\n{body_a}\n## Section Beta\n{body_b}"
+    def test_sections_are_offered_under_their_notion_title(self) -> None:
+        """Chaque section écrite d'une fiche devient un champ, au titre lu dans Notion."""
         sample = [
             {
-                "Nom": "Lieu Shard",
-                "sections": {"_general": md},
-                "notion_page_id": "page-1",
-            }
-        ]
-        fields = detector.detect_available_fields("location", sample)
-        assert "sections._general" not in fields
-        assert "sections._general.preamble" in fields
-        assert "sections._general.section_alpha" in fields
-        assert "sections._general.section_beta" in fields
-        assert fields["sections._general.section_alpha"].label == "Sections > Section Alpha"
-        assert fields["sections._general.section_alpha"].is_metadata is False
-
-    def test_shard_mixed_corpus_keeps_monolithic_sections_general(self):
-        """Si une fiche reste monolithique, conserver ``sections._general`` dans la détection."""
-        detector = ContextFieldDetector()
-        preamble = "Preamble " * 8
-        md_long = f"{preamble}\n## Part A\n" + "alpha " * 8
-        sample = [
-            {"Nom": "Tiny", "sections": {"_general": "short"}, "notion_page_id": "1"},
-            {"Nom": "Rich", "sections": {"_general": md_long}, "notion_page_id": "2"},
-        ]
-        fields = detector.detect_available_fields("location", sample)
-        assert "sections._general" in fields
-        assert "sections._general.part_a" in fields
-
-    def test_shard_flat_sections_sync_notion_virtual_paths(self):
-        """Corps déjà découpé (sync) : chemins virtuels ``sections._general.<slug>`` + titres."""
-        detector = ContextFieldDetector()
-        sample = [
-            {
-                "Nom": "Ligne table",
-                "sections": {"objectifs": "Tuer le dragon", "re_compense": "Or"},
-                "section_titles": {"objectifs": "Objectifs", "re_compense": "Récompense"},
+                "Nom": "Fiche A",
+                "sections": {"objectifs": "Tuer le dragon", "re_compense": "Or", "notes": "  "},
+                "section_titles": {"objectifs": "Objectifs", "re_compense": "Récompense", "notes": "Notes"},
                 "values": {"Difficulté": "Hard"},
                 "notion_page_id": "row-1",
-            }
+            },
+            {"Nom": "Fiche B", "sections": {"objectifs": "Fuir", "point_de_bascule": "Le pont"}},
+            {"Nom": "Fiche C", "sections": {}},
+            {"Nom": "Fiche D"},
         ]
-        fields = detector.detect_available_fields("quest", sample)
-        assert "sections._general.objectifs" in fields
-        assert "sections._general.re_compense" in fields
-        assert fields["sections._general.objectifs"].label == "Sections > Objectifs"
-        assert "values.Difficulté" in fields
+
+        fields = ContextFieldDetector().detect_available_fields("quest", sample)
+
+        offered = {
+            path: (info.label, info.type, info.depth, info.frequency, info.is_unique)
+            for path, info in fields.items()
+            if path.startswith("sections._general")
+        }
+        assert offered == {
+            "sections._general.objectifs": ("Sections > Objectifs", "string", 3, 0.5, False),
+            "sections._general.re_compense": ("Sections > Récompense", "string", 3, 0.25, True),
+            "sections._general.point_de_bascule": ("Sections > Point De Bascule", "string", 3, 0.25, True),
+        }
         assert fields["values.Difficulté"].path == "values.Difficulté"
 
     def test_detect_available_fields_nested(self):
