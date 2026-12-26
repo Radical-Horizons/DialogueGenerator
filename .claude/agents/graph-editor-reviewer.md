@@ -12,7 +12,7 @@ You are a React/Zustand state management specialist reviewing the dialogue graph
 - **Graph mutations**: Must use `runGraphTransaction()` for consistent undo/sync/dirty marking
 - **Cross-component communication**: Via `graphViewStore.ts` (typed Zustand), NOT CustomEvents/window
 - **Critical invariant**: a scene field writes only itself (`updateNode` on data read from the store at that moment, `updateChoiceText`, `updateChoiceMechanics`, `updateNodeMechanics`), never a copy of the node or of its choices, which would overwrite `choices[N].targetNode`
-- **Node generation flow**: API → `connectNodes(parentId, newId, targetChoiceIndex, 'choice')` in `generationSlice` → `choices[N].targetNode` in `edgeSlice`
+- **Node generation flow**: API → `applyGenerateNodeResponse` (`generationSlice`) → `placeReplies` (`utils/receivedReplies.ts`) → `linkNodes` (`utils/graphLinks.ts`) writes `choices[N].targetNode`
 
 ## Scope
 - `frontend/src/store/slices/*.ts`, `frontend/src/store/utils/*.ts` and `frontend/src/store/graphStore.ts`
