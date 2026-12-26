@@ -198,7 +198,9 @@ export function gutterEnds(
   if (far.length === 0) return []
   const byId = new Map(cards.map((card) => [card.id, card]))
   const bySource = new Map<string, Edge[]>()
-  for (const edge of sortByPortOrder(cards, far)) {
+  // Refait à chaque touche : seules les cartes d'où part un lien lointain ont des ports à ranger.
+  const sources = new Set(far.map((edge) => edge.source))
+  for (const edge of sortByPortOrder(cards.filter((card) => sources.has(card.id)), far)) {
     bySource.set(edge.source, [...(bySource.get(edge.source) ?? []), edge])
   }
   return [...bySource.values()].flatMap((siblings) => {
