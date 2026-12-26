@@ -1,6 +1,6 @@
 ---
 paths:
-  - ".github/workflows/**"
+  - ".github/**"
 ---
 # Automatisation GitHub (PR)
 
@@ -12,6 +12,11 @@ de fichier.
 | PR vers `main`, push sur `main`, `workflow_dispatch` | `ci.yml` | Backend pytest, Vitest, ESLint, `tsc --noEmit`. T2 sur PR, T3 sur push `main`. |
 | Push sur une PR vers `main` | `pr-merge-main-prefer-head-data.yml` | Ne pousse que si fusionner `main` crée un conflit `data/`, arbitré en faveur de la PR. |
 | Ouverture / push d'une PR qui touche `data/GDD_categories/**` ou `data/Vision.json` | `pr-diff-gdd-split.yml` | Commente le diff séparé GDD vs code (les autres PR n'ont pas de commentaire). **Informatif** : ni correctif ni réponse attendus — lire la colonne « hors GDD », ignorer l'autre (`.claude/rules/git_commit.md`). |
+
+Installation commune des jobs : `.github/actions/python-deps` (seul endroit où la version de
+Python est écrite) et `.github/actions/e2e-env` (Python, Node, Chromium). Dependabot ouvre au
+plus une PR groupée par mois et par dossier, sans version majeure (`.github/dependabot.yml`) ;
+Python n'y est pas, ses verrous viennent de `npm run deps:lock`.
 
 Il n'y a plus de branche `dev` (2026-10-29) : toutes les PR ciblent `main`, qui est la
 seule branche où `push:` déclenche la CI.

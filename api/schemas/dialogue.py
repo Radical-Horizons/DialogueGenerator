@@ -1,14 +1,6 @@
 """Schémas Pydantic pour la génération de dialogues."""
 from typing import Optional, List, Dict, Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
-import sys
-from pathlib import Path
-
-# Ajouter le répertoire racine au path pour importer constants
-_root_dir = Path(__file__).parent.parent.parent
-if str(_root_dir) not in sys.path:
-    sys.path.insert(0, str(_root_dir))
-
 from constants import Defaults, ModelNames
 from api.schemas.context_selection import GddSearch
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse

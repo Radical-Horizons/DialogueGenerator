@@ -11,14 +11,6 @@ from api.schemas.context_selection import (
     SelectionReason as SelectionReason,
 )
 from api.schemas.dialogue import ContextSelection
-import sys
-from pathlib import Path
-
-# Ajouter le répertoire racine au path pour importer constants
-_root_dir = Path(__file__).parent.parent.parent
-if str(_root_dir) not in sys.path:
-    sys.path.insert(0, str(_root_dir))
-
 from constants import Defaults
 from services.text_folding import comparable_name
 

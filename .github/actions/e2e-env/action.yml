@@ -1,0 +1,43 @@
+name: Environnement des e2e
+description: Serveur Python, front et Chromium de Playwright.
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/python-deps
+
+    - uses: actions/setup-node@v6
+      with:
+        node-version: "24"
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          frontend/package-lock.json
+
+    - name: Install root dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Install frontend dependencies
+      shell: bash
+      run: npm ci
+      working-directory: frontend
+
+    - name: Cache Playwright browsers
+      id: playwright-cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json', 'frontend/package-lock.json') }}
+        restore-keys: |
+          playwright-chromium-${{ runner.os }}-
+
+    - name: Install Playwright browser
+      if: steps.playwright-cache.outputs.cache-hit != 'true'
+      shell: bash
+      # Le miroir apt d'Ubuntu tombe parfois plusieurs heures (vécu le 2026-11-11, code 100
+      # sur toutes les exécutions) ; ubuntu-latest embarque déjà les dépendances de Chromium.
+      # `timeout` remplace `timeout-minutes`, absent des étapes d'une action composite.
+      run: |
+        if timeout 20m npx playwright install --with-deps chromium; then exit 0; fi
+        echo "::warning::Dépendances apt indisponibles : installation du navigateur seul"
+        timeout 5m npx playwright install chromium

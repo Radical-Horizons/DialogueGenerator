@@ -77,7 +77,7 @@ premier fichier. Voir `.claude/rules/claude_harness_authoring.md`.
 | N'importe quel `**/*.py` — imports, types, architecture | `.claude/rules/python.md` |
 | `.claude/agents/**` — déléguer, revue multi-agents | `.claude/rules/subagents.md` |
 | `.claude/**/*.md` — écrire une règle / skill / commande | `.claude/rules/claude_harness_authoring.md` |
-| `.github/workflows/**` — CI, merge `data/`, relais `workflow_dispatch` | `.claude/rules/github_automation.md` |
+| `.github/**` — CI, Dependabot, merge `data/`, relais `workflow_dispatch` | `.claude/rules/github_automation.md` |
 
 ## Services
 
