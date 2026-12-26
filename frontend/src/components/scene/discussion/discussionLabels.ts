@@ -45,9 +45,8 @@ export const DISCUSSION_LABELS = {
   ] as const,
   exchanges: 'Échanges',
   you: 'VOUS',
-  errorTitle: 'ÉCHEC · LE MODÈLE N’A PAS RÉPONDU',
-  errorText:
-    'Le modèle n’a pas pu répondre. Votre question est remise dans le champ : vous pouvez réessayer ou la reformuler.',
+  errorTitle: 'ÉCHEC · PAS DE RÉPONSE',
+  errorText: 'Votre question est remise dans le champ.',
   fullTitle: (max: number) => `LIMITE ATTEINTE · ${max} / ${max} MESSAGES`,
   fullText:
     'Cette discussion reste lisible. Pour continuer, en ouvrir une nouvelle : elle repart de la génération, sans cet échange.',

@@ -11,7 +11,7 @@ paths:
 # Invocation API (agents)
 
 - **Runbook** : skill `.claude/skills/api-runbook/SKILL.md` — **lire le cookbook en premier**, pas le code.
-- **Cookbook hit** (sync personnages, status sync, estimate-tokens, etc.) : exécuter **immédiatement** la commande du cookbook. **Interdit** : SemanticSearch, grep routers, lire `Invoke-DialogueApi.ps1`, curl parallèle, Notion MCP, exploration filesystem.
+- **Cookbook hit** (sync personnages, status sync, estimation de coût, etc.) : exécuter **immédiatement** la commande du cookbook. **Interdit** : SemanticSearch, grep routers, lire `Invoke-DialogueApi.ps1`, curl parallèle, Notion MCP, exploration filesystem.
 - **Budget commandes** (tâche cookbook) : health (1) → action (1) → status si pertinent (1). Pas de 2e ou 3e méthode d'invocation si la première échoue sans diagnostic.
 - **Ordre si pas dans cookbook** : serveur up → `/api/openapi.json` → grep `@router` dans `api/routers/`.
 - **Base URL dev** : `http://localhost:4243` (`npm run dev` ou `npm run start:api`).

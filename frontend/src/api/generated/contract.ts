@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 4c4368f64e2274ee
+// Schéma : 59946b1e089773e1
 
 import type { components } from './schema'
 import type * as M0 from '@/types/template'
@@ -80,7 +80,6 @@ export type Contract = [
   Received<M3.ContextSectionUsageItem, Api['ContextSectionUsageItem'], Unknown<M3.ContextSectionUsageItem, Api['ContextSectionUsageItem']>>,
   Sent<M4.ContextSelection, Api['ContextSelection-Input'], Unknown<M4.ContextSelection, Api['ContextSelection-Input']>>,
   Received<M4.ContextSelection, Api['ContextSelection-Output'], Unknown<M4.ContextSelection, Api['ContextSelection-Output']>>,
-  Received<M4.ContextTokenBreakdownRow, Api['ContextTokenBreakdownRow'], Unknown<M4.ContextTokenBreakdownRow, Api['ContextTokenBreakdownRow']>>,
   Sent<M4.CreateRuleRequest, Api['CreateRuleRequest'], Unknown<M4.CreateRuleRequest, Api['CreateRuleRequest']>>,
   Sent<M2.DetectAiSlopRequest, Api['DetectAiSlopRequest'], Unknown<M2.DetectAiSlopRequest, Api['DetectAiSlopRequest']>>,
   Received<M2.DetectAiSlopResponse, Api['DetectAiSlopResponse'], Unknown<M2.DetectAiSlopResponse, Api['DetectAiSlopResponse']>>,
@@ -100,8 +99,6 @@ export type Contract = [
   Received<M2.EstimateCostPerNodeBreakdown, Api['EstimateCostPerNodeBreakdown'], Unknown<M2.EstimateCostPerNodeBreakdown, Api['EstimateCostPerNodeBreakdown']>>,
   Sent<M2.EstimateCostRequest, Api['EstimateCostRequest'], Unknown<M2.EstimateCostRequest, Api['EstimateCostRequest']>>,
   Received<M2.EstimateCostResponse, Api['EstimateCostResponse'], Unknown<M2.EstimateCostResponse, Api['EstimateCostResponse']>>,
-  Sent<M4.EstimateTokensRequest, Api['EstimateTokensRequest'], Unknown<M4.EstimateTokensRequest, Api['EstimateTokensRequest']>>,
-  Received<M4.EstimateTokensResponse, Api['EstimateTokensResponse'], Unknown<M4.EstimateTokensResponse, Api['EstimateTokensResponse']>>,
   Sent<M2.EvaluateDialogueQualityRequest, Api['EvaluateDialogueQualityRequest'], Unknown<M2.EvaluateDialogueQualityRequest, Api['EvaluateDialogueQualityRequest']>>,
   Received<M2.EvaluateDialogueQualityResponse, Api['EvaluateDialogueQualityResponse'], Unknown<M2.EvaluateDialogueQualityResponse, Api['EvaluateDialogueQualityResponse']>>,
   Received<M15.ExportLogsResponse, Api['ExportLogsResponse'], Unknown<M15.ExportLogsResponse, Api['ExportLogsResponse']>>,
@@ -167,8 +164,6 @@ export type Contract = [
   Received<M3.OptionKeptResponse, Api['OptionKeptResponse'], Unknown<M3.OptionKeptResponse, Api['OptionKeptResponse']>>,
   Received<M5.PrebuiltAuthorProfile, Api['PrebuiltAuthorProfile'], Unknown<M5.PrebuiltAuthorProfile, Api['PrebuiltAuthorProfile']>>,
   Received<M0.PrebuiltTemplate, Api['PrebuiltTemplate'], Unknown<M0.PrebuiltTemplate, Api['PrebuiltTemplate']>>,
-  Sent<M4.PreviewPromptRequest, Api['PreviewPromptRequest'], Unknown<M4.PreviewPromptRequest, Api['PreviewPromptRequest']>>,
-  Received<M4.PreviewPromptResponse, Api['PreviewPromptResponse'], Unknown<M4.PreviewPromptResponse, Api['PreviewPromptResponse']>>,
   Received<M2.PromptPreviewItem, Api['PromptPreviewItem'], Unknown<M2.PromptPreviewItem, Api['PromptPreviewItem']>>,
   Received<M2.PromptPreviewResponse, Api['PromptPreviewResponse'], Unknown<M2.PromptPreviewResponse, Api['PromptPreviewResponse']>>,
   Received<M2.PromptPreviewSection, Api['PromptPreviewSection'], Unknown<M2.PromptPreviewSection, Api['PromptPreviewSection']>>,

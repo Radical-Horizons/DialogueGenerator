@@ -195,6 +195,8 @@ export interface EstimateCostPerNodeBreakdown {
 }
 
 export interface EstimateCostResponse {
+  /** Dans la monnaie du budget. */
+  estimated_cost_usd: number
   estimated_cost_eur: number
   prompt_tokens: number
   completion_tokens: number

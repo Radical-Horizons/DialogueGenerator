@@ -1,5 +1,5 @@
 import type { ABTestHistoryItem } from '../../types/template'
-import { scoreBarPercent, scoreHistorySeries } from '../../utils/abTestCharts'
+import { AB_TEST_STATUS_LABELS, scoreBarPercent, scoreHistorySeries } from '../../utils/abTestCharts'
 import { ABTestBar } from './ABTestBar'
 import { useAbTestChrome } from './abTestChrome'
 import { TemplateOptions, type TemplateOption } from './TemplateOptions'
@@ -36,7 +36,7 @@ export function ABTestHistory({
                 onClick={() => onOpen(item.testId)}
                 style={{ ...buttonStyle, width: '100%', textAlign: 'left' }}
               >
-                {item.templateAName} vs {item.templateBName} — {item.status}
+                {item.templateAName} vs {item.templateBName} — {AB_TEST_STATUS_LABELS[item.status]}
               </button>
             </li>
           ))}

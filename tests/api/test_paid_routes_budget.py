@@ -20,6 +20,7 @@ from api.routers import graph_expansion, graph_generation_stream, graph_quality,
 from api.schemas.generation_jobs import GenerationJobResponse
 from api.services.generation_job_manager import GenerationJobManager
 from factories.llm_factory import LLMClientFactory
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import (
     DEFAULT_COMPLETION_TOKENS_PER_NODE,
@@ -142,6 +143,45 @@ def test_ouverture_estimee_sur_son_prompt_et_non_au_forfait(
             "gpt-6.1-terra", 0, REASONING_TOKENS_BY_EFFORT["max"] - REASONING_TOKENS_BY_EFFORT["medium"]
         )
     )
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"system_prompt_override": " encore" * 4_000},
+        {"max_context_tokens": 10_000, "reasoning_effort": "max"},
+        {"max_completion_tokens": 100, "scene_type": "first_meeting"},
+    ],
+    ids=["reglages-par-defaut", "prompt-systeme-long", "budget-court-raisonnement-max", "reponse-courte"],
+)
+def test_ouverture_annoncee_au_cout_oppose_au_budget(
+    client: TestClient, budget_epuise: MagicMock, aucun_client_llm: MagicMock, changes: dict[str, Any]
+) -> None:
+    """L'auteur lit, avant de générer, le montant même que le budget refuse.
+
+    L'annonce venait d'un second constructeur : sans prompt système et à longueur de réponse fixe.
+    """
+    body = {**OPENING, **changes}
+
+    announced = client.post(f"{GRAPH}/opening/estimate-cost", json=body)
+    budget_epuise.check_budget.assert_not_called()
+    refused = client.post(f"{GRAPH}/opening/jobs", json=body)
+
+    assert announced.status_code == 200, announced.text
+    assert refused.status_code == 429, refused.text
+    opposed = budget_epuise.check_budget.call_args.kwargs["estimated_cost"]
+    assert announced.json()["estimated_cost_usd"] == opposed
+    assert announced.json()["estimated_cost_eur"] == usd_to_eur(opposed) > 0
+    aucun_client_llm.assert_not_called()
+
+
+@pytest.mark.parametrize("route", ["estimate-cost", "jobs"])
+def test_ouverture_sans_personnage_n_est_ni_chiffree_ni_lancee(client: TestClient, route: str) -> None:
+    """Une demande que la génération refuse n'annonce pas de coût."""
+    response = client.post(f"{GRAPH}/opening/{route}", json={**OPENING, "context_selections": {}})
+
+    assert response.status_code == 422, response.text
 
 
 @pytest.mark.parametrize("longueur_maximale", [None, 64_000])

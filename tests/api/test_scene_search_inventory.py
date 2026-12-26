@@ -30,7 +30,6 @@ from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION
 from tests.fixtures.scene_search import ARCHIVES, COTE, build_scene_gdd, chosen, scene_search, scene_selections
 
 GRAPH = "/api/v1/unity-dialogues/graph"
-DIALOGUES = "/api/v1/dialogues"
 
 NPC, PC = "Ambre du Quai", "Uresaïr"
 NODES: List[Dict[str, Any]] = [
@@ -75,8 +74,7 @@ PROMPT_ROUTES: Dict[str, Dict[str, Any]] = {
     f"{GRAPH}/scene-lots/preview": LOT,
     f"{GRAPH}/expand-tree": TREE,
     f"{GRAPH}/opening/jobs": OPENING,
-    f"{DIALOGUES}/preview-prompt": OPENING,
-    f"{DIALOGUES}/estimate-tokens": OPENING,
+    f"{GRAPH}/opening/estimate-cost": OPENING,
 }
 """Routes qui construisent un prompt sur-le-champ (l'ouverture : pour son budget, puis pour l'envoi)."""
 
@@ -271,7 +269,7 @@ def test_every_construction_renders_the_same_context(
     client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
 ) -> None:
     """Graphe, ouverture, son estimation et expansion : le même bloc contexte, au caractère près."""
-    for path in (f"{GRAPH}/generate-node", f"{GRAPH}/expand-tree", f"{DIALOGUES}/estimate-tokens"):
+    for path in (f"{GRAPH}/generate-node", f"{GRAPH}/expand-tree", f"{GRAPH}/opening/estimate-cost"):
         assert client.post(path, json=PROMPT_ROUTES[path]).status_code == 200
 
     assert len({_context(built.raw_prompt) for _, built in prompts}) == 1

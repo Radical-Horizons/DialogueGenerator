@@ -145,9 +145,12 @@ export interface ABTestSideTotals {
   thumbsDown: number
 }
 
+/** `interrupted` : coupé par un arrêt du serveur, plus rien ne le poursuit. */
+export type ABTestStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted'
+
 export interface ABTestResult {
   testId: string
-  status: 'queued' | 'running' | 'completed' | 'failed' | string
+  status: ABTestStatus
   current: number
   total: number
   createdAt: string
@@ -170,7 +173,7 @@ export interface ABTestResult {
 
 export interface ABTestHistoryItem {
   testId: string
-  status: string
+  status: ABTestStatus
   createdAt: string
   templateAId: string
   templateBId: string

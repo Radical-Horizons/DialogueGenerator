@@ -36,6 +36,21 @@ describe('BatchGenerateFromNodesModal', () => {
     )
   })
 
+  it('suivi coupé, sans rapport : pas de fenêtre vide', () => {
+    render(
+      <BatchGenerateFromNodesModal
+        open
+        isGenerating={false}
+        progress={{ current: 3, total: 10, detail: 'Nœud 3/10' }}
+        report={null}
+        onClose={vi.fn()}
+        onCancel={vi.fn()}
+        onRetryFailed={vi.fn()}
+      />,
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('ne dit rien quand tout est écrit', () => {
     expect(renderReport({ failed_choices_count: 0 })).not.toHaveTextContent('à compléter')
   })

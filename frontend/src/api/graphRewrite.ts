@@ -3,6 +3,7 @@
  * remplacements de la plage. Le serveur ne touche pas au document : le front pose.
  */
 import apiClient from './client'
+import { API_TIMEOUTS } from '../constants'
 import type { RewriteSpanEstimate, RewriteSpanRequest, RewriteSpanResponse } from '../types/graph'
 
 const BASE = '/api/v1/unity-dialogues/graph/rewrite-span'
@@ -13,7 +14,6 @@ export async function estimateRewriteSpan(request: RewriteSpanRequest): Promise<
 }
 
 export async function rewriteSpan(request: RewriteSpanRequest): Promise<RewriteSpanResponse> {
-  // Un seul appel LLM : le délai de `generate-node` d'un nœud suffit.
-  const response = await apiClient.post<RewriteSpanResponse>(BASE, request, { timeout: 120000 })
+  const response = await apiClient.post<RewriteSpanResponse>(BASE, request, { timeout: API_TIMEOUTS.MODEL_ANSWER })
   return response.data
 }

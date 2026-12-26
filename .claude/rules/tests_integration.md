@@ -18,8 +18,8 @@ Quand un test d'intégration utilise les vraies données GDD (marqué `@pytest.m
 ## Pattern correct pour tests d'intégration
 
 ```python
-def test_extraction_without_field_configs(real_client):
-    """Test l'extraction complète sans field_configs (générique)."""
+def test_character_reaches_the_prompt(opening_prompt):
+    """Une vraie fiche arrive dans le prompt (générique)."""
     from core.context.context_builder import ContextBuilder
     cb = ContextBuilder()
     cb.load_gdd_files()

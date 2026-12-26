@@ -281,7 +281,7 @@ def setup_logging() -> None:
     # Réduire la verbosité des logs du cache GDD en développement
     if log_format == "text":  # En développement (format texte)
         logging.getLogger("services.gdd_cache").setLevel(logging.INFO)
-        # Hot path contexte (estimate-tokens) : les logs DEBUG par champ/élément des
+        # Hot path contexte (estimation de coût) : les logs DEBUG par champ/élément des
         # modules de construction/sérialisation sont très volumineux et dominent le
         # temps de réponse (I/O fichier JSON). On les plafonne à INFO en développement,
         # même si LOG_LEVEL=DEBUG, pour garder les estimations rapides.

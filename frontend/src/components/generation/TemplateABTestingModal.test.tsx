@@ -2,7 +2,7 @@
  * Tests du modal A/B templates (lancer, historique, pouce, relance).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { TemplateABTestingModal } from './TemplateABTestingModal'
 import type { ABTestResult, Template } from '../../types/template'
 import { useAuthStore } from '../../store/authStore'
@@ -266,6 +266,37 @@ describe('TemplateABTestingModal', () => {
       expect(mockRerun).toHaveBeenCalledWith('test-1')
     })
     expect(await screen.findByTestId('ab-test-overlay')).toBeInTheDocument()
+  })
+
+  it('serveur redémarré pendant l’essai : le suivi tient, dit « interrompu », s’arrête et permet de relancer', async () => {
+    vi.useFakeTimers()
+    const running = completedResult({ status: 'running', current: 1, total: 2, winnerTemplateId: null })
+    mockGet
+      .mockResolvedValueOnce(running)
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce({ response: { status: 502 } })
+      .mockResolvedValue({ ...running, status: 'interrupted', error: 'Essai coupé par un arrêt du serveur.' })
+    render(
+      <TemplateABTestingModal
+        isOpen
+        onClose={vi.fn()}
+        templates={[template('tpl-a', 'Alpha'), template('tpl-b', 'Beta')]}
+        prebuiltTemplates={[]}
+      />,
+    )
+    fireEvent.change(screen.getByTestId('ab-test-template-a'), { target: { value: 'tpl-a' } })
+    fireEvent.change(screen.getByTestId('ab-test-template-b'), { target: { value: 'tpl-b' } })
+    await act(async () => fireEvent.click(screen.getByTestId('ab-test-launch-btn')))
+    expect(screen.getByTestId('ab-test-status')).toHaveTextContent('Statut : en cours (1/2)')
+    expect(screen.getByTestId('ab-test-rerun-btn')).toBeDisabled()
+
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    expect(screen.getByTestId('ab-test-status')).toHaveTextContent('Statut : interrompu (1/2)')
+    expect(screen.getByTestId('ab-test-result-error')).toHaveTextContent('Essai coupé par un arrêt du serveur.')
+    expect(screen.getByTestId('ab-test-rerun-btn')).toBeEnabled()
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    expect(mockGet).toHaveBeenCalledTimes(4)
+    vi.useRealTimers()
   })
 
   it('affiche l’évolution des scores d’un template', async () => {

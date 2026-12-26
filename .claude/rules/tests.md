@@ -178,5 +178,5 @@ verrouillé (corrigé, voir `.claude/rules/logging.md`) ; elle était lisible en
 - **Patterns de mock** : Voir `.claude/rules/tests_patterns.md`
 - **Tests d'intégration** : Voir `.claude/rules/tests_integration.md`
 - **Fixtures communes** : `tests/conftest.py`
-- **Exemples API** : `tests/api/test_config_field_validation.py`, `tests/api/test_dialogues.py`
+- **Exemples API** : `tests/api/test_config_field_validation.py`, `tests/api/test_paid_routes_budget.py`
 - **Exemples services** : `tests/services/test_unity_dialogue_generation_service.py`, `tests/services/test_context_field_validator.py`

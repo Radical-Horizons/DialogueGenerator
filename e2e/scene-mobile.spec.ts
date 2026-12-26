@@ -74,6 +74,7 @@ test.describe('Scène au téléphone (story 20.18 lot A)', () => {
         body: JSON.stringify({
           prompt_tokens: 12_000,
           completion_tokens: 500,
+          estimated_cost_usd: 0.05,
           estimated_cost_eur: 0.05,
           provider: 'openai',
           model_id: 'gpt-6.2-sol',

@@ -15,6 +15,8 @@ from core.errors import AuthorFacingError
 # Codes d'un échec annoncé dans un flux déjà ouvert, où il n'y a plus de statut HTTP à lire.
 _STATUS_OF_FAILURE_CODE = {"rate_limit_exceeded": 429, "server_error": 500, None: 500}
 
+TIMED_OUT_MESSAGE = "Le modèle n'a pas répondu à temps. La demande a pu être facturée."
+
 # Au-delà, attendre ce que demande le fournisseur bloquerait l'auteur (même borne que le SDK OpenAI).
 _MAX_RETRY_AFTER_SECONDS = 60.0
 
@@ -62,7 +64,7 @@ class LLMProviderError(AuthorFacingError):
     def _message(self) -> str:
         """Phrase pour l'auteur, sans rien du message du fournisseur."""
         if self.timed_out:
-            return "Le modèle n'a pas répondu à temps. Réessayez."
+            return TIMED_OUT_MESSAGE
         if self.status == 429:
             return "Le service du modèle est saturé ou son quota est atteint. Réessayez dans un instant."
         if self.retryable:

@@ -98,8 +98,8 @@ Espèce: Van'Doei
 ```
 
 Trois niveaux de marqueurs, chacun sur sa ligne : catégorie, nom de la fiche, section. Le
-compteur de tokens, l'aperçu et la troncature s'appuient sur ces lignes : en changer la forme
-oblige à changer `context_token_reconciler.py`, `context_truncator.py` et `promptSections.ts`.
+compteur de tokens et la troncature s'appuient sur ces lignes : en changer la forme oblige à
+changer `context_token_reconciler.py` et `context_truncator.py`.
 
 ## Les rôles et le lieu
 

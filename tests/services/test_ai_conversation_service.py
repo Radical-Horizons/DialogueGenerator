@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -14,9 +15,9 @@ from unittest.mock import AsyncMock, MagicMock
 from mistralai.models import ChatCompletionResponse
 import pytest
 
-from core.llm.errors import AllLLMProvidersUnavailableError
+from core.errors import INTERNAL_ERROR_MESSAGE
 from core.llm.answers import UnusableAnswer, UnusableReason
-from core.llm.errors import LLMProviderError
+from core.llm.errors import AllLLMProvidersUnavailableError, LLMProviderError, TIMED_OUT_MESSAGE
 from core.llm.llm_client import DummyLLMClient, ILLMClient
 from core.llm.mistral_client import MistralClient
 from core.llm.openai.client import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
@@ -38,6 +39,7 @@ from services.document_persistence_service import (
     DialogueAccessDeniedError,
     DialogueNotFoundError,
 )
+from services.generation_stream import TRUNCATED_FIXED_LENGTH_MESSAGE
 from services.generation_trace import GenerationTraceUnavailableError
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
@@ -452,24 +454,41 @@ async def test_untracked_client_answer_is_kept_without_call(harness: Harness) ->
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "template",
+    ("template", "message"),
     [
-        {"answers": [UnusableAnswer(UnusableReason.OUTPUT_LIMIT, "Réponse coupée")]},
-        {"raise_error": LLMProviderError(500, provider_detail="req_123")},
-        {"raise_error": RuntimeError("réseau coupé")},
+        (
+            {"answers": [UnusableAnswer(UnusableReason.OUTPUT_LIMIT, "Réponse coupée")]},
+            TRUNCATED_FIXED_LENGTH_MESSAGE,
+        ),
+        ({"raise_error": LLMProviderError(500, provider_detail="req_123")}, "indisponible pour le moment"),
+        ({"raise_error": RuntimeError("req_123")}, INTERNAL_ERROR_MESSAGE),
     ],
     ids=["reponse_inutilisable", "fournisseur", "exception"],
 )
-async def test_llm_error_persists_nothing(harness: Harness, template: Dict[str, Any]) -> None:
-    """Réponse en erreur ou exception ⇒ ConversationLLMError, aucun message."""
+async def test_llm_error_persists_nothing(harness: Harness, template: Dict[str, Any], message: str) -> None:
+    """Réponse en erreur ou exception ⇒ ConversationLLMError qui en nomme la cause, aucun message."""
     harness.client_template.update(template)
     conversation = harness.service.create(WRITER_A, _subject())
 
-    with pytest.raises(ConversationLLMError):
+    with pytest.raises(ConversationLLMError, match=re.escape(message)):
         await harness.service.post_message(
             conversation.id, WRITER_A, "Pourquoi ?", billable_user_id="writer-a", request_id="req-1"
         )
     assert harness.service.get(conversation.id, WRITER_A).messages == []
+
+
+@pytest.mark.asyncio
+async def test_answer_later_than_the_browser_waits_is_cut_and_said(
+    harness: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Passé l'échéance de la requête, l'appel est coupé et l'auteur sait qu'il a pu être facturé."""
+    monkeypatch.setattr("services.ai_conversation_service.REQUEST_DEADLINE_SECONDS", 0.01)
+    harness.client_template["delay"] = 30
+    conversation = harness.service.create(WRITER_A, _subject())
+    with pytest.raises(ConversationLLMError, match=TIMED_OUT_MESSAGE):
+        await harness.service.post_message(
+            conversation.id, WRITER_A, "Pourquoi ?", billable_user_id="writer-a", request_id="req-1"
+        )
 
 
 @pytest.mark.asyncio

@@ -24,6 +24,13 @@ const PROMPT = {
 const toggle = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
 describe('StructuredPromptView', () => {
+  it('sans structure, le prompt s’affiche entier et tel qu’envoyé, sans être découpé', () => {
+    const { container } = render(<StructuredPromptView prompt={'<prompt>\n--- CHARACTERS ---\nGrish\n</prompt>'} />)
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    toggle(/^Prompt/)
+    expect(container).toHaveTextContent('<prompt>--- CHARACTERS ---Grish</prompt>')
+  })
+
   it('sections repliées au départ, titre sans son numéro ; un clic ouvre la sienne', () => {
     render(<StructuredPromptView prompt="" structuredPrompt={PROMPT} />)
     expect(screen.queryByText('Réponds en JSON.')).not.toBeInTheDocument()

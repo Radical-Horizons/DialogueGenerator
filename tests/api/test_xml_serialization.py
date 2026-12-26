@@ -4,8 +4,6 @@ Ce module teste la conversion du contexte JSON en XML pour le LLM.
 """
 import pytest
 import xml.etree.ElementTree as ET
-from fastapi.testclient import TestClient
-from api.main import app
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import PromptStructure, PromptSection, ContextCategory, ContextItem, ItemSection, PromptMetadata
 from datetime import datetime
@@ -144,87 +142,30 @@ def test_serialize_context_to_xml_escapes_special_characters(context_builder):
     assert "&amp;" in xml_str or "&lt;" in xml_str or "&gt;" in xml_str
 
 
+def _first_character() -> str:
+    """Premier personnage du GDD."""
+    builder = ContextBuilder()
+    builder.load_gdd_files()
+    return builder.get_characters_names()[0]
+
+
 @pytest.mark.integration
 @pytest.mark.api
-def test_prompt_xml_format(real_client):
-    """Test que le prompt retourné par l'API est en format XML."""
-    from core.context.context_builder import ContextBuilder
-    cb = ContextBuilder()
-    cb.load_gdd_files()
-    all_characters = cb.get_characters_names()
-    test_character = all_characters[0] if all_characters else "Test Character"
-    
-    response = real_client.post(
-        "/api/v1/dialogues/estimate-tokens",
-        json={
-            "context_selections": {
-                "characters_full": [test_character],
-                "locations_full": [],
-                "items_full": [],
-                "species_full": [],
-                "communities_full": []
-            },
-            "user_instructions": "Test XML format",
-            "max_context_tokens": 10000
-        }
+def test_prompt_xml_format(opening_prompt):
+    """Le prompt envoyé est un document XML bien formé, doublé de sa structure pour l'affichage."""
+    built = opening_prompt(
+        context_selections={"characters_full": [_first_character()]},
+        user_instructions="Test XML format",
+        max_context_tokens=10000,
     )
-    
-    assert response.status_code == 200
-    data = response.json()
-    raw_prompt = data.get("raw_prompt", "")
-    
-    # Vérifier que c'est du XML
-    assert raw_prompt.startswith('<?xml version="1.0" encoding="UTF-8"?>')
-    
-    # Parser le XML pour vérifier qu'il est bien formé
-    xml_content = raw_prompt.split('?>', 1)[-1].strip()
-    root = ET.fromstring(xml_content)
-    
-    # Vérifier la structure de base
+
+    declaration = '<?xml version="1.0" encoding="UTF-8"?>'
+    assert built.raw_prompt.startswith(declaration)
+    root = ET.fromstring(built.raw_prompt.removeprefix(declaration).strip())
     assert root.tag == "prompt"
-    
-    # Vérifier la présence des sections principales
-    assert root.find("contract") is not None or root.find("technical") is not None or root.find("context") is not None
-
-
-@pytest.mark.integration
-@pytest.mark.api
-def test_structured_prompt_remains_json(real_client):
-    """Test que structured_prompt reste en JSON pour l'UI."""
-    from core.context.context_builder import ContextBuilder
-    cb = ContextBuilder()
-    cb.load_gdd_files()
-    all_characters = cb.get_characters_names()
-    test_character = all_characters[0] if all_characters else "Test Character"
-    
-    response = real_client.post(
-        "/api/v1/dialogues/estimate-tokens",
-        json={
-            "context_selections": {
-                "characters_full": [test_character],
-                "locations_full": [],
-                "items_full": [],
-                "species_full": [],
-                "communities_full": []
-            },
-            "user_instructions": "Test structured prompt",
-            "max_context_tokens": 10000
-        }
-    )
-    
-    assert response.status_code == 200
-    data = response.json()
-    
-    # Vérifier que raw_prompt est en XML
-    raw_prompt = data.get("raw_prompt", "")
-    assert raw_prompt.startswith('<?xml')
-    
-    # Vérifier que structured_prompt est en JSON (dict)
-    structured_prompt = data.get("structured_prompt")
-    if structured_prompt:
-        assert isinstance(structured_prompt, dict)
-        assert "sections" in structured_prompt
-        assert "metadata" in structured_prompt
+    for section in ("contract", "technical", "context", "scene_instructions"):
+        assert root.find(section) is not None, section
+    assert built.structured_prompt.sections
 
 
 @pytest.mark.unit
@@ -544,48 +485,16 @@ def test_no_duplicate_fields_between_structured_and_metadata_sections(context_bu
 
 @pytest.mark.integration
 @pytest.mark.api
-def test_end_to_end_no_duplicate_fields_real_data(real_client):
-    """Test end-to-end avec données réelles : vérifie qu'il n'y a pas de duplications.
-    
-    Charge des données GDD réelles, construit un prompt, et vérifie qu'aucun champ
-    n'apparaît à la fois dans <metadata> ET dans une section structurée.
-    """
-    from core.context.context_builder import ContextBuilder
-    cb = ContextBuilder()
-    cb.load_gdd_files()
-    all_characters = cb.get_characters_names()
-    
-    if not all_characters:
-        pytest.skip("Aucun personnage disponible dans les données GDD")
-    
-    test_character = all_characters[0]
-    
-    # Construire un contexte avec un personnage (full pour avoir toutes les sections)
-    response = real_client.post(
-        "/api/v1/dialogues/estimate-tokens",
-        json={
-            "context_selections": {
-                "characters_full": [test_character],
-                "locations_full": [],
-                "items_full": [],
-                "species_full": [],
-                "communities_full": []
-            },
-            "user_instructions": "Test end-to-end déduplication",
-            "max_context_tokens": 10000,
-            "include_narrative_guides": True
-        }
-    )
-    
-    assert response.status_code == 200, f"Erreur API: {response.status_code} - {response.text}"
-    data = response.json()
-    raw_prompt = data.get("raw_prompt", "")
-    
-    # Parser le XML
-    assert raw_prompt.startswith('<?xml'), "Le prompt doit être en XML"
-    xml_content = raw_prompt.split('?>', 1)[-1].strip()
-    root = ET.fromstring(xml_content)
-    
+def test_end_to_end_no_duplicate_fields_real_data(opening_prompt):
+    """Sur une vraie fiche, aucun champ n'est à la fois dans <metadata> et dans une section structurée."""
+    test_character = _first_character()
+    raw_prompt = opening_prompt(
+        context_selections={"characters_full": [test_character]},
+        user_instructions="Test end-to-end déduplication",
+        max_context_tokens=10000,
+    ).raw_prompt
+    root = ET.fromstring(raw_prompt.split("?>", 1)[-1].strip())
+
     characters = root.findall("context/characters/character")
     assert characters, f"{test_character} doit être dans le prompt"
     for character in characters:
@@ -600,9 +509,3 @@ def test_end_to_end_no_duplicate_fields_real_data(real_client):
         assert not structured & metadata, (
             f"Champs à la fois dans metadata et dans une section pour {character.get('name')}"
         )
-
-
-@pytest.fixture
-def real_client():
-    """Client de test sans mocks - utilise les vrais services."""
-    yield TestClient(app)

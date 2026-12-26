@@ -98,10 +98,11 @@ describe('sceneReviewStore (story 20.14 lot B)', () => {
   })
 
   it.each([
-    [429, 'Budget atteint'],
-    [502, 'pas produit de relecture'],
-  ])('erreur %s : message lisible, aucune note', async (status, message) => {
-    vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValue({ response: { status } })
+    [{ status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'Quota' } } }, 'Budget atteint'],
+    [{ status: 502, data: { error: { code: 'api_error', message: 'Le modèle a refusé la demande.' } } }, 'refusé'],
+    [{ status: 502 }, 'La relecture a échoué.'],
+  ])('erreur %o : message lisible, aucune note', async (response, message) => {
+    vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValue({ response })
     await act(() => useSceneReviewStore.getState().review())
     const state = useSceneReviewStore.getState()
     expect(state.status).toBe('error')
@@ -109,17 +110,12 @@ describe('sceneReviewStore (story 20.14 lot B)', () => {
     expect(state.notes).toEqual([])
   })
 
-  it('422 : « Scène vide » seulement pour le code `scene_empty`', async () => {
+  it('422 : message du serveur', async () => {
     vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValueOnce({
       response: { status: 422, data: { error: { code: 'scene_empty', message: 'Scène vide : rien à relire.' } } },
     })
     await act(() => useSceneReviewStore.getState().review())
     expect(useSceneReviewStore.getState().error).toBe('Scène vide : rien à relire.')
-    vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValueOnce({
-      response: { status: 422, data: { error: { code: 'VALIDATION_ERROR' } } },
-    })
-    await act(() => useSceneReviewStore.getState().review())
-    expect(useSceneReviewStore.getState().error).toBe('La scène n’a pas pu être relue.')
   })
 
   it('l’estimation n’écrit rien dans le document (pas d’enregistrement à l’ouverture du popover)', async () => {
@@ -160,10 +156,10 @@ describe('sceneReviewStore (story 20.14 lot B)', () => {
     expect(highlightsHook.result.current).toBe(highlightsBefore)
   })
 
-  it('réseau coupé : message réseau', async () => {
+  it('réseau coupé : l’écran ne dit pas « pas partie », la demande a pu être facturée', async () => {
     vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValue(new Error('Network Error'))
     await act(() => useSceneReviewStore.getState().review())
-    expect(useSceneReviewStore.getState().error).toContain('Réseau indisponible')
+    expect(useSceneReviewStore.getState().error).toMatch(/^Connexion perdue.*a pu être facturée/)
   })
 
   it('estimation : euros du serveur, relancée une fois 300 ms après la dernière demande', async () => {

@@ -78,6 +78,8 @@ def test_unusable_judge_answer_is_told_plainly_and_counted_once(
     """Réponse du juge coupée : phrase pour l'auteur, et aucune ligne d'usage en plus de celle du client."""
     from api.dependencies import get_llm_usage_service
 
+    monkeypatch.setenv("ENVIRONMENT", "production")
+
     usage_service = MagicMock()
     llm_client = MagicMock(spec=ILLMClient)
     llm_client.generate_variants = AsyncMock(
@@ -90,8 +92,8 @@ def test_unusable_judge_answer_is_told_plainly_and_counted_once(
     finally:
         app.dependency_overrides.pop(get_llm_usage_service, None)
 
-    assert r.status_code == 500
-    assert "inutilisable" in r.json()["error"]["message"]
+    assert r.status_code == 502
+    assert "coupée" in r.json()["error"]["message"]
     assert "détail technique" not in r.text
     usage_service.track_usage.assert_not_called()
 

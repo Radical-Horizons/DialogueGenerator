@@ -43,15 +43,15 @@ pwsh -File scripts/Invoke-DialogueApi.ps1 -Method GET -Path /api/v1/gdd-notion-s
 
 ## Contexte GDD
 
-### Estimer les tokens d'une sélection
+### Estimer la première réplique d'une scène
 
-`context_tokens` compte les fiches, `token_count` le prompt entier.
+Prompt entier, système compris : `prompt_tokens`, `completion_tokens` et `estimated_cost_eur`. Au moins un personnage.
 
 ```powershell
-pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/dialogues/estimate-tokens -BodyJson '{"context_selections":{"characters_full":["Uresaïr"]},"user_instructions":"Une rencontre."}'
+pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/unity-dialogues/graph/opening/estimate-cost -BodyJson '{"context_selections":{"characters_full":["Uresaïr"]},"user_instructions":"Une rencontre."}'
 ```
 
-Adapter le corps selon [`api/schemas/dialogue.py`](../../../api/schemas/dialogue.py) / contrats API.
+Adapter le corps selon [`services/opening_request.py`](../../../services/opening_request.py) / contrats API.
 
 ### Lister / détail personnage
 
@@ -71,6 +71,7 @@ pwsh -File scripts/Invoke-DialogueApi.ps1 -Method GET -Path '/api/v1/context/cha
 | Batch export bibliothèque | `POST /api/v1/dialogues/batch-export` |
 | Logs export | `GET /api/v1/exports/logs` |
 | Coût génération nœud | `POST /api/v1/unity-dialogues/graph/estimate-cost` |
+| Coût première réplique | `POST /api/v1/unity-dialogues/graph/opening/estimate-cost` |
 | **Expansion dialogue complet (BFS)** | `POST /api/v1/unity-dialogues/graph/expand-tree` |
 
 Préfixe graphe : `/api/v1/unity-dialogues/graph/*` — voir [`references/router-map.md`](router-map.md).
@@ -89,7 +90,6 @@ Pour générer : `"dry_run":false` ; `"persist":true` enregistre la scène, le d
 
 | Tâche | Chemin |
 |-------|--------|
-| Estimer tokens prompt dialogue | `POST /api/v1/dialogues/estimate-tokens` |
 | Usage LLM | `GET /api/v1/llm-usage/...` |
 | Budget coûts | `GET /api/v1/costs/budget` |
 

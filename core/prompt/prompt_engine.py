@@ -77,16 +77,6 @@ class BuiltPrompt:
     prompt_hash: str
     structured_prompt: Optional[Any] = None
 
-class InvalidPromptXmlError(ValueError):
-    """Le prompt assemblé n'est pas un XML valide."""
-
-    def __init__(self, xml_error_details: Dict[str, Any], raw_xml: str) -> None:
-        """Garde la position de l'erreur et le XML fautif, rendus à l'appelant de l'API."""
-        super().__init__("XML invalide dans le prompt final")
-        self.xml_error_details = xml_error_details
-        self.raw_xml = raw_xml
-
-
 class PromptEngine:
     """
     Gère la construction de prompts pour les modèles de langage.
@@ -313,8 +303,7 @@ class PromptEngine:
                 "XML invalide dans le prompt final, ligne %s, colonne %s : %r",
                 xml_error_details["line"], xml_error_details["column"], xml_error_details["problematic_char"],
             )
-            # Lus par l'aperçu et l'estimation (api/routers/dialogues.py), qui les rendent à l'appelant
-            raise InvalidPromptXmlError(xml_error_details, full_prompt)
+            raise ValueError("XML invalide dans le prompt final")
         
         # sections_content est déprécié mais conservé pour compatibilité (dict vide)
         # Le structured_prompt (JSON) est maintenant la source de vérité

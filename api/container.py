@@ -28,7 +28,6 @@ from services.preset_service import PresetService
 from services.template_service import TemplateService
 from services.template_ab_testing_service import TemplateABTestingService
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
-from services.dialogue_generation_service import DialogueGenerationService
 from services.llm_usage_service import LLMUsageService
 from services.export_log_service import ExportLogService
 from services.unity_dialogue_generation_service import UnityDialogueGenerationService
@@ -136,7 +135,6 @@ class ServiceContainer:
         self._template_service: Optional[TemplateService] = None
         self._template_ab_testing_service: Optional[TemplateABTestingService] = None
         self._template_ab_test_job_manager: Optional[TemplateABTestJobManager] = None
-        self._dialogue_generation_service: Optional[DialogueGenerationService] = None
         self._llm_usage_service: Optional[LLMUsageService] = None
         self._export_log_service: Optional[ExportLogService] = None
         self._unity_generation_service: Optional[UnityDialogueGenerationService] = None
@@ -725,23 +723,6 @@ class ServiceContainer:
         return self._template_service
     
     @_created_once
-    def get_dialogue_generation_service(self) -> DialogueGenerationService:
-        """Retourne le service de génération de dialogues.
-        
-        Returns:
-            Instance de DialogueGenerationService.
-        """
-        if self._dialogue_generation_service is None:
-            context_builder = self.get_context_builder()
-            prompt_engine = self.get_prompt_engine()
-            self._dialogue_generation_service = DialogueGenerationService(
-                context_builder=context_builder,
-                prompt_engine=prompt_engine
-            )
-            logger.info("DialogueGenerationService initialisé dans le container.")
-        return self._dialogue_generation_service
-    
-    @_created_once
     def get_llm_usage_service(self) -> LLMUsageService:
         """Retourne le service de tracking d'utilisation LLM.
         
@@ -959,7 +940,6 @@ class ServiceContainer:
         self._trait_catalog_service = None
         self._preset_service = None
         self._template_service = None
-        self._dialogue_generation_service = None
         self._llm_usage_service = None
         self._dialogue_metadata_service = None
         self._unity_generation_service = None
