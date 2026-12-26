@@ -962,3 +962,8 @@ nouvelle entrée de `deferred-work.md`.
   evidence: "0 fiche sur 3 870 dans `data/GDD_categories` ; la synchro écrit `sections.<slug>` (`markdown_body_to_sync_sections`). À retirer avec les tests de ces trois fichiers. Garder `sections._general.<slug>`, qui reste le nom d'une section dans le sélecteur de champs."
   status: done (dette 2026-12-26) — le découpage `sections._general` est retiré de `ContextDetail.tsx` et de `gddSummary.ts`, `splitSectionsGeneral.ts` supprimé ; 0 fiche sur 3 870 le portait.
 
+- source_spec: `dette 2026-12-26, lot complexité`
+  summary: "Six consignes de scène (`config/scene_instructions/*.txt`) et trois modèles de `config/scene_instruction_templates.json` (première rencontre, révélation, confrontation) sont des textes de l'auteur que plus aucune génération ne lit, et qui n'existent nulle part ailleurs."
+  evidence: "Comparés mot pour mot à `config/prebuilt_templates.json` le 2026-12-26 : absents. À l'auteur de dire s'ils deviennent des templates ou s'ils partent. L'écran Réglages › Fichiers de Prompts ne les présente plus comme actifs ; les quatre profils de `config/author_profiles/`, copies exactes de `config/author_profile_templates.json`, sont retirés."
+  status: done (dette 2026-12-26) — décision de l'auteur : en faire des templates. Six fiches « … (brief narratif) » dans `config/prebuilt_templates.json`, textes repris mot pour mot ; l'import les livre aussi aux installations en place (`tests/services/test_template_convergence_service.py`).
+

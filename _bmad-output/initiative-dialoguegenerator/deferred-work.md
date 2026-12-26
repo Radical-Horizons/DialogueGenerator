@@ -141,7 +141,3 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
   summary: "L'alerte « GDD modifié » d'une réplique déjà écrite ne regarde pas les fiches choisies par la recherche ni les fiches gardées : l'une d'elles modifiée après la génération ne déclenche rien."
   evidence: "`POST /context/gdd-content-fingerprint` ne lit que les listes de `context_selections` ; `gdd_search` en est retiré avant l'enregistrement dans le nœud (`withoutGddSearch`). Exclu de 15.6 ; inventorié dans `tests/api/test_scene_search_inventory.py`."
 
-- source_spec: `dette 2026-12-26, lot complexité`
-  summary: "Six consignes de scène (`config/scene_instructions/*.txt`) et trois modèles de `config/scene_instruction_templates.json` (première rencontre, révélation, confrontation) sont des textes de l'auteur que plus aucune génération ne lit, et qui n'existent nulle part ailleurs."
-  evidence: "Comparés mot pour mot à `config/prebuilt_templates.json` le 2026-12-26 : absents. À l'auteur de dire s'ils deviennent des templates ou s'ils partent. L'écran Réglages › Fichiers de Prompts ne les présente plus comme actifs ; les quatre profils de `config/author_profiles/`, copies exactes de `config/author_profile_templates.json`, sont retirés."
-

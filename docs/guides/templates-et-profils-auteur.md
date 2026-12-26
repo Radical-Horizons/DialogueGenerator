@@ -30,15 +30,21 @@ utilisateur, pas du code.
 Trois objets couvraient autrefois la même idée — « une configuration que je réutilise » :
 les **presets** (`data/presets/`, avec leur propre menu « Charger preset »), les **fiches
 livrées** (`config/prebuilt_templates.json`, en lecture seule) et les templates.
-`TemplateConvergenceService` les importe au démarrage comme templates ordinaires, une
+`TemplateConvergenceService` les importe au démarrage comme templates ordinaires, chacun une
 seule fois.
+
+Pour livrer une fiche de plus : l'ajouter à `config/prebuilt_templates.json` avec un identifiant
+et un nom neufs. Elle arrive au démarrage suivant sur toute installation. Modifier une fiche déjà
+livrée n'a d'effet que sur une installation neuve : les autres ont leur copie, peut-être retouchée.
 
 Une fiche livrée n'était pas figée par choix de conception : elle l'était parce qu'elle
 vivait dans un fichier de config. Convergée, elle s'édite comme le reste.
 
 La convergence **copie** : `data/presets/` et le catalogue restent intacts. Le marqueur
 `.convergence-terminee` n'est posé qu'après un passage complet, et la reprise se fait
-par nom — un passage interrompu ne duplique rien. Il est ignoré par git : toute installation
+par nom — un passage interrompu ne duplique rien. Il liste les identifiants livrés : une fiche
+supprimée ou renommée par l'auteur ne revient donc pas (vide, il vaut les dix fiches d'avant le
+2026-12-26). Il est ignoré par git : toute installation
 sans marqueur importe donc ce qui lui manque, même si elle a déjà des templates (l'ancien
 marqueur, versionné, avait empêché l'import partout, production comprise).
 
