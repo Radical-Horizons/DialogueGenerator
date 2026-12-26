@@ -66,6 +66,12 @@ describe('unlinkEdge', () => {
     expect(kept).toBe(nodes)
     expect(edges).toEqual([])
   })
+
+  it('fil d’une réponse qui n’est plus là : la réplique n’en reçoit aucune', () => {
+    const nodes = [dialogue('a'), dialogue('b')]
+    const edge: Edge = { id: 'x', source: 'a', target: 'b', data: { edgeType: 'choice', choiceIndex: 3 } }
+    expect(unlinkEdge({ nodes, edges: [edge] }, edge)).toEqual({ nodes, edges: [] })
+  })
 })
 
 describe('withDerivedEdgeColors', () => {
