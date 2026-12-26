@@ -563,7 +563,6 @@ class PromptBuilder:
             guides_parts,
             input.include_narrative_guides,
             format_style="unity",
-            include_rules=False,
         )
         
         if not guides_parts:
