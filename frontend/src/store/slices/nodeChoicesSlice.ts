@@ -6,7 +6,7 @@ import { editChoiceList, keepSelectionOnSurvivors } from '../../utils/graphChoic
 import { choiceHasNonemptyTest, isOpenTarget, type SlotChoice } from '../../utils/graphChoiceLabels'
 import { computeNodeUpdate } from '../../utils/graphNodeUpdate'
 import { patchChoiceTextOnly, withChoiceText } from '../../utils/graphTextPatches'
-import { choiceKeyOf, maxChoicesOf, nextFreeChoiceId } from '../../utils/stableChoiceId'
+import { choiceKeyOf, maxChoicesOf, newChoiceId } from '../../utils/stableChoiceId'
 import { commitFieldEdit, endFieldEditBurst } from '../utils/fieldEditBurst'
 import { runGraphTransaction } from '../utils/runGraphTransaction'
 
@@ -44,18 +44,16 @@ export const createNodeChoicesSlice: StateCreator<GraphState, [], [], NodeChoice
     if (!node || node.type !== 'dialogueNode') return null
     const choices = (node.data?.choices ?? []) as unknown[]
     if (choices.length >= maxChoicesOf(node.data)) return null
-    let choiceId = ''
+    const choiceId = newChoiceId(nodeId)
     const patch = editChoiceList(node, state, (holder) => {
       const list = Array.isArray(holder.choices) ? holder.choices : []
-      // Ids du document et des données du nœud : aucun doublon, même avec une réponse sans id.
-      choiceId = nextFreeChoiceId(nodeId, [...list, ...choices])
       const next = holder.nextNode
       // 2a : la première réponse d'une réplique prend sa suite écrite, rien ne se détache.
       const inheritsNext = list.length === 0 && typeof next === 'string' && next.trim() !== ''
       holder.choices = [...list, { choiceId, text: '', targetNode: inheritsNext ? next : 'END' }]
       if (list.length === 0) delete holder.nextNode
     })
-    if (!patch || !choiceId) return null
+    if (!patch) return null
     // Une étape à elle : la frappe qui suit, même dans le champ d'avant, en ouvre une autre.
     endFieldEditBurst()
     runGraphTransaction(get, set, () => patch, { skipSyncDoc: true })

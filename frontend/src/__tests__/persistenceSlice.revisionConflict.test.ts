@@ -1,6 +1,6 @@
 /**
- * Autosave fiable : un 409 de révision ne doit pas bloquer les sauvegardes suivantes.
- * Le graphe ouvert l'emporte (auteur unique) : on reprend la révision serveur et on relance une fois.
+ * Autosave fiable : un 409 de révision ne doit pas bloquer les sauvegardes suivantes. La saisie est
+ * réunie à la version du serveur et repart de sa révision (fusion : `persistenceSlice.merge.test.ts`).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
@@ -32,7 +32,11 @@ const sampleDocument = {
 }
 
 function revisionConflict(revision: number) {
-  return { response: { status: 409, data: { revision } }, message: 'HTTP 409' }
+  return { response: { status: 409, data: { revision, document: sampleDocument } }, message: 'HTTP 409' }
+}
+
+function layoutConflict(revision: number) {
+  return { response: { status: 409, data: { revision, layout: CARDS_LAYOUT } }, message: 'HTTP 409' }
 }
 
 /** Cartes déjà rangées : l'ouverture n'enregistre aucune première disposition. */
@@ -83,7 +87,9 @@ describe('saveDialogue — conflit de révision', () => {
     expect(state.layoutRevision).toBe(3)
     expect(state.hasUnsavedChanges).toBe(false)
     expect(state.syncStatus).toBe('synced')
-    expect(response.replacedNewerVersion).toBe(true)
+    // Même texte au serveur : rien n'a été réuni, rien à annoncer.
+    expect(response.merge).toBeUndefined()
+    expect(docCalls[1][1].versionOrigin).toBeUndefined()
   })
 
   it("409 document : le renvoi garde le titre du serveur (renommé dans Édition), pas le titre périmé du graphe", async () => {
@@ -170,14 +176,14 @@ describe('saveDialogue — conflit de révision', () => {
     expect(useGraphStore.getState().dialogueFlagBindings).toEqual([])
   })
 
-  it('409 avec des flags modifiés ici : les liaisons locales priment', async () => {
+  it('409 avec un flag modifié ici, retiré là-bas : il reste, avec celui ajouté là-bas', async () => {
     const edited = { ...localFlag, initialValue: true }
     const resent = await saveThroughConflict([serverFlag], () =>
       useGraphStore.getState().upsertDialogueFlagBinding(edited),
     )
 
-    expect(resent.dialogueFlags).toEqual([edited])
-    expect(useGraphStore.getState().dialogueFlagBindings).toEqual([edited])
+    expect(resent.dialogueFlags).toEqual([edited, serverFlag])
+    expect(useGraphStore.getState().dialogueFlagBindings).toEqual([edited, serverFlag])
     expect(useGraphStore.getState().flagsDirty).toBe(false)
   })
 
@@ -185,7 +191,7 @@ describe('saveDialogue — conflit de révision', () => {
     await loadDirtyDialogue()
     vi.mocked(documentsAPI.putDocument).mockResolvedValue({ revision: 4 })
     vi.mocked(documentsAPI.putLayout)
-      .mockRejectedValueOnce(revisionConflict(7))
+      .mockRejectedValueOnce(layoutConflict(7))
       .mockResolvedValueOnce({ revision: 8 })
 
     await useGraphStore.getState().saveDialogue()
@@ -199,7 +205,7 @@ describe('saveDialogue — conflit de révision', () => {
     expect(state.hasUnsavedChanges).toBe(false)
   })
 
-  it('409 document répété : range la révision dans documentRevision, pas dans layoutRevision', async () => {
+  it('409 document sans fin : après six essais l’erreur remonte, l’autosave repartira de cette révision', async () => {
     await loadDirtyDialogue()
     vi.mocked(documentsAPI.putDocument).mockRejectedValue(revisionConflict(12))
 
@@ -208,10 +214,11 @@ describe('saveDialogue — conflit de révision', () => {
     const state = useGraphStore.getState()
     expect(state.documentRevision).toBe(12)
     expect(state.layoutRevision).toBe(2)
-    expect(documentsAPI.putDocument).toHaveBeenCalledTimes(2)
+    expect(state.hasUnsavedChanges).toBe(true)
+    expect(documentsAPI.putDocument).toHaveBeenCalledTimes(6)
   })
 
-  it('409 pendant une rafale : relance à la révision serveur, la saisie suivante part au PUT d’après (20.10)', async () => {
+  it('409 pendant une rafale : le renvoi à la révision serveur emporte la frappe faite entre-temps (20.10)', async () => {
     await loadDirtyDialogue()
     const type = (line: string) =>
       useGraphStore.getState().updateNode('START', { data: { line, speaker: 'NPC' } })
@@ -225,7 +232,6 @@ describe('saveDialogue — conflit de révision', () => {
           }),
       )
       .mockResolvedValueOnce({ revision: 10 })
-      .mockResolvedValueOnce({ revision: 11 })
     vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 3 })
 
     const saving = useGraphStore.getState().saveDialogue()
@@ -233,7 +239,7 @@ describe('saveDialogue — conflit de révision', () => {
     type('abc')
     type('abcdef')
     conflict(revisionConflict(9))
-    const response = await saving
+    await saving
 
     const lineOf = (call: number) =>
       (vi.mocked(documentsAPI.putDocument).mock.calls[call][1].document.nodes as Array<{ id: string; line?: string }>)
@@ -241,20 +247,12 @@ describe('saveDialogue — conflit de révision', () => {
     const calls = vi.mocked(documentsAPI.putDocument).mock.calls
     expect(calls).toHaveLength(2)
     expect(calls[1][1].revision).toBe(9)
-    expect(response.replacedNewerVersion).toBe(true)
-    // La frappe faite pendant le PUT n'est pas perdue : elle reste à envoyer.
-    expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
-    expect(useGraphStore.getState().nodes.find((n) => n.id === 'START')?.data.line).toBe('abcdef')
-
-    await useGraphStore.getState().saveDialogue()
-
-    expect(calls).toHaveLength(3)
-    expect(calls[2][1].revision).toBe(10)
-    expect(lineOf(2)).toBe('abcdef')
+    expect(lineOf(1)).toBe('abcdef')
     const state = useGraphStore.getState()
+    expect(state.nodes.find((n) => n.id === 'START')?.data.line).toBe('abcdef')
     expect(state.hasUnsavedChanges).toBe(false)
     expect(state.syncStatus).toBe('synced')
-    expect(state.documentRevision).toBe(11)
+    expect(state.documentRevision).toBe(10)
   })
 
   it("l'autosave enregistre en mode brouillon : une saisie incomplète ne bloque pas toute la persistance", async () => {

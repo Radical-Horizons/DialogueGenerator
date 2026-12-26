@@ -406,7 +406,7 @@ test.describe('Vue Script (story 20.6)', () => {
       .poll(startChoices, { timeout: E2E_MS.graphLoad })
       .toEqual([
         { choiceId: 'c-1', text: 'Montrez-moi la lame.', targetNode: 'node-lame' },
-        { choiceId: 'choice_START_0', text: 'Je reviendrai.', targetNode: 'END' },
+        { choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: 'Je reviendrai.', targetNode: 'END' },
       ])
 
     await page.reload()

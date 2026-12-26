@@ -3,6 +3,7 @@
  * Story 16.4 Task 1.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import * as documentsAPI from '../api/documents'
 import * as graphJournal from '../utils/graphJournal'
@@ -49,6 +50,7 @@ describe('graphStore - document SoT load/save', () => {
     vi.mocked(documentsAPI.putLayout).mockReset().mockResolvedValue({ revision: 1 })
     vi.mocked(graphJournal.writeJournalEntry).mockReset().mockResolvedValue(undefined)
     vi.mocked(graphJournal.acknowledgeJournal).mockReset().mockResolvedValue(undefined)
+    useAuthStore.setState({ user: { id: 'ana', username: 'ana', role: 'writer', is_active: true } })
     useGraphStore.getState().resetGraph()
   })
 
@@ -344,7 +346,10 @@ describe('graphStore - document SoT load/save', () => {
       expect(graphJournal.writeJournalEntry).toHaveBeenCalledTimes(1)
       const written = vi.mocked(graphJournal.writeJournalEntry).mock.calls[0][0]
       expect(written).toMatchObject({ documentId: 'test-doc', baseRevision: 7 })
-      expect(graphJournal.acknowledgeJournal).toHaveBeenCalledWith('test-doc', written.seq)
+      expect(graphJournal.acknowledgeJournal).toHaveBeenCalledWith(
+        { userId: 'ana', documentId: 'test-doc' },
+        written.seq,
+      )
     })
 
     it('conserve la nouvelle révision document si le layout échoue puis retry sans conflit stale', async () => {

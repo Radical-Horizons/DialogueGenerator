@@ -10,7 +10,7 @@ pas. Les affirmations sur le code citent leur source ; ce qui reste à vérifier
 ## 1. Ce qui ne change pas
 
 - **Le document canonique Unity JSON reste la source de vérité** (ADR-008, Epic 16) : `GET/PUT /api/v1/documents/{id}`,
-  `revision`, 409 adopté puis une relance, `choiceId` stables, layout en artefact distinct.
+  `revision`, 409 réuni par fusion à trois puis relancé (A11), `choiceId` stables, layout en artefact distinct.
 - **L'export Unity reste octet pour octet identique** pour un document qui ne change pas.
 - **La génération** garde sa construction : `GraphPromptContextFactory` (`services/graph_prompt_context.py`) résout le
   contexte GDD une fois par requête, `PromptEngine` enveloppe chaque appel ; structured output inchangé.
@@ -252,8 +252,12 @@ aucun aller-retour de plus, révision du document inchangée, échec journalisé
 
 - Une version au plus par 10 minutes d'écriture ; toujours une avant une suppression, si la dernière version ne contient
   pas la réplique retirée avec ce texte. Un état identique au dernier gardé n'en crée pas. 50 sans nom, les nommées toutes.
+- Après un 409 (A11), l'état remplacé se garde aussi : `conflict` à chaque fois, sans délai, si le même champ a été écrit
+  des deux côtés ; `merge` au rythme des 10 minutes sinon. À deux dans la même réplique il y a un conflit par frappe : un
+  conflit de moins de 10 minutes dont le suivant, du même auteur, porte tout le texte est remplacé par lui. Les conflits
+  ont leur propre plafond de 50 : une rafale ne chasse ni l'historique, ni le texte d'une autre réplique.
 - Le serveur ne distingue pas une pose de lot d'une frappe : le front enregistre ce qui attend (`savePendingEdits`), revoit
-  sa cible, marque à la première pose réelle (`markVersionOrigin`), et l'enregistrement suivant porte `versionOrigin` (`lot`, `rename`, `restore`). Un lot déjà entamé ne le porte plus.
+  sa cible, marque à la première pose réelle (`markVersionOrigin`), et l'enregistrement suivant porte `versionOrigin` (`lot`, `rename`, `restore`, ou `conflict` et `merge` après un 409). Un lot déjà entamé ne le porte plus.
 - Restaurer passe par la scène ouverte (`restoreSceneVersionInScene`) : une étape d'annulation, puis l'enregistrement
   ordinaire ; aucune écriture serveur. Cette étape porte aussi titre, fiche et boucles voulues (`GraphSnapshot.header`),
   qu'une étape ordinaire ne fait jamais revenir.
@@ -356,6 +360,16 @@ Détail : `docs/architecture/conversations-ia.md` § Notes d'intention.
 Gains : sauvegarde, annulation par auteur, hors ligne et co-édition sans 409. Coût : refonte de la persistance. **Ne
 se justifie que si plusieurs auteurs écrivent la même scène en même temps** ; à rouvrir après la tranche 2 si la
 co-édition actuelle (partage, permissions) montre ce besoin.
+
+**État au 2026-12-26 : non retenu, le besoin de sûreté est couvert sans Yjs.** Au 409, le front réunit les deux
+versions (fusion à trois sur la base du dernier état acquitté : répliques par id puis par champ, réponses par
+`choiceId`, positions par carte ; `frontend/src/utils/sceneMerge.ts`) et l'annulation ne reprend que les gestes de
+l'auteur. Si les deux côtés ont écrit le même champ, la saisie locale reste et le serveur garde l'autre état comme
+version de la scène (« Avant un conflit »). Détail : `.claude/rules/scene_saving.md`.
+
+Ce qui manquerait encore, et rouvrirait ce pari : voir l'autre écrire en direct (sa version n'arrive qu'à
+l'enregistrement suivant d'ici), savoir qui est présent, fusionner deux retouches **dans** une même réplique (le champ
+est l'unité), réunir deux saisies hors ligne de plusieurs jours sans relire les versions.
 
 ## 3. Ordre et dépendances
 

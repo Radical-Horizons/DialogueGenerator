@@ -212,7 +212,7 @@ def test_deleting_an_empty_card_keeps_nothing(library: Library) -> None:
     assert len(library.list()) == count
 
 
-@pytest.mark.parametrize("origin", ["lot", "rename", "restore"])
+@pytest.mark.parametrize("origin", ["lot", "rename", "restore", "merge", "conflict"])
 def test_requested_origin_is_kept_whatever_the_rhythm(library: Library, origin: str) -> None:
     """Le client dit ce qui remplace l'état ; la poursuite, sans origine, n'en garde pas d'autre."""
     library.write(_document(_node("START", "Départ !")))
@@ -222,6 +222,99 @@ def test_requested_origin_is_kept_whatever_the_rhythm(library: Library, origin: 
     versions = library.list()
     assert [version.origin for version in versions] == [origin, "writing"]
     assert library.lines(versions[0]) == ["Départ !"]
+
+
+def test_every_conflict_keeps_the_text_it_replaces(library: Library) -> None:
+    """Deux collisions en deux secondes : chaque texte remplacé reste lisible, sans les 10 minutes."""
+    library.write(_document(_node("START", "Départ, réécrit par Ana.")))
+    library.clock.advance(seconds=1)
+    library.write(_document(_node("START", "Départ, réécrit par Marc.")), "conflict")
+    library.clock.advance(seconds=1)
+    library.write(_document(_node("START", "Départ, repris par Ana.")), "conflict")
+
+    versions = library.list()
+    assert [version.origin for version in versions] == ["conflict", "conflict", "writing"]
+    assert library.lines(versions[1]) == ["Départ, réécrit par Ana."]
+    assert library.lines(versions[0]) == ["Départ, réécrit par Marc."]
+
+
+def test_typing_over_each_other_keeps_every_text_once(library: Library) -> None:
+    """Un conflit par frappe pendant une minute : la frappe se garde en entier, une fois par texte.
+
+    Le texte d'une autre réplique, remplacé juste avant, n'est plus que dans sa version.
+    """
+    library.write(_document(_node("START", "Départ."), _node("N1", "Texte unique.")))
+    library.write(_document(_node("START", "Départ."), _node("N1", "Second.")), "conflict")
+    first, second = "Première main : on part à l'aube.", "Seconde main, qui préfère la nuit."
+    for length in range(1, 300):
+        library.clock.advance(milliseconds=200)
+        text = first if length % 2 else second
+        # Le premier écrit au milieu de sa réplique, le second à la fin.
+        typed = text[: length // 10] + ("" if text is second else "…")
+        library.write(_document(_node("START", typed), _node("N1", "Second.")), "conflict")
+
+    kept = [library.lines(version) for version in library.list() if version.origin == "conflict"]
+    assert kept == [
+        [second[:29], "Second."],
+        [first[:29] + "…", "Second."],
+        ["Départ.", "Second."],
+        ["Départ.", "Texte unique."],
+    ]
+
+
+@pytest.mark.parametrize("difference", ["erased", "other_author", "named", "ten_minutes_later"])
+def test_only_the_same_typing_replaces_a_conflict(library: Library, difference: str) -> None:
+    """Une lettre effacée, un autre auteur, un nom donné ou dix minutes : le premier état reste."""
+    library.write(_document(_node("START", "Départ, ici")))
+    library.write(_document(_node("START", "Autre texte.")), "conflict")
+    if difference == "named":
+        library.versions.name_version(library.base_dir, "scene", library.list()[0].id, "Gardée")
+    if difference == "ten_minutes_later":
+        library.clock.advance(minutes=11)
+    typed_on = "Départ, ic, enfin." if difference == "erased" else "Départ, ici, enfin."
+    library.write(_document(_node("START", typed_on)), "conflict")
+    if difference == "other_author":
+        library.modified_at("2026-11-20 09:00:01", by=None)
+    library.write(_document(_node("START", "Autre texte encore.")), "conflict")
+
+    lines = [library.lines(version) for version in library.list()]
+    assert ["Départ, ici"] in lines
+    assert [typed_on] in lines
+
+
+def test_writing_together_keeps_one_merge_per_rhythm(library: Library) -> None:
+    """À deux, chaque pause de frappe est une fusion : la première se garde, puis une par 10 minutes."""
+    library.write(_document(_node("START", "Départ !")))
+    for number in range(30):
+        library.clock.advance(seconds=30)
+        library.write(_document(_node("START", f"Frappe {number}")), "merge")
+
+    versions = library.list()
+    assert [version.origin for version in versions] == ["merge", "merge", "writing"]
+    assert library.lines(versions[1]) == ["Départ !"]
+
+
+def test_a_merge_that_drops_a_reply_still_keeps_it(library: Library) -> None:
+    """La règle de suppression vaut aussi pour une fusion que le rythme n'aurait pas gardée."""
+    library.write(_document(_node("START", "Départ !"), _node("A", "Un.")), "merge")
+    library.write(_document(_node("START", "Départ !")), "merge")
+
+    versions = library.list()
+    assert versions[0].origin == "deletion"
+    assert library.lines(versions[0]) == ["Départ !", "Un."]
+
+
+def test_conflicts_never_push_the_history_out(library: Library) -> None:
+    """Une rafale de conflits a son plafond à elle et ne suspend pas le rythme de l'écriture."""
+    library.write(_document(_node("START", "Avant la rafale.")))
+    for number in range(MAX_UNNAMED_VERSIONS + 40):
+        library.clock.advance(seconds=1)
+        library.write(_document(_node("START", f"Rafale {number:03}")), "conflict")
+    library.clock.advance(minutes=11)
+    library.write(_document(_node("START", "Après la rafale.")))
+
+    origins = [version.origin for version in library.list()]
+    assert origins == ["writing", *["conflict"] * MAX_UNNAMED_VERSIONS, "writing"]
 
 
 def test_identical_state_is_not_kept_twice(library: Library) -> None:

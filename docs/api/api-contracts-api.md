@@ -786,7 +786,8 @@ réponse en cause (`nodes.0.choices.1`).
 ### GET `/documents/{document_id}`
 Charge le document JSON persisté et sa révision.
 
-**Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `capabilities`
+**Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `saveId` (nom donné par le
+client à l'enregistrement qui a écrit cette révision, `null` sinon), `capabilities`
 (`can_read`, `can_edit`, `can_delete`, `is_owner`).
 
 `422` (`missing_choice_id`, `details.path`) : document en version 1.1.0 ou plus dont une réponse n'a pas de
@@ -796,9 +797,13 @@ Charge le document JSON persisté et sa révision.
 Met à jour le document avec contrôle de révision optimiste (409 si conflit).
 
 **Request Body:** `PutDocumentRequest` — `revision`, `document`, `validationMode?`, `createOnly?`,
-`mustExist?` (refuse de créer un document absent), `versionOrigin?` (voir les versions, plus bas).
+`mustExist?` (refuse de créer un document absent), `versionOrigin?` (voir les versions, plus bas),
+`saveId?`, `afterSaveId?`.
 `validationMode` vaut `draft` (défaut, la validation n'empêche pas d'écrire) ou `export` (elle bloque) ;
 l'en-tête `X-Validation-Mode` l'emporte sur lui.
+`saveId` nomme l'enregistrement : au `409`, le client reconnaît un de ses envois dont la réponse s'est
+perdue. `afterSaveId` accompagne une révision devinée (page quittée pendant un envoi) : `409` si la
+révision en place n'a pas été écrite par l'enregistrement de ce nom.
 
 **Response:** `PutDocumentResponse` — `revision`, `validationReport` (schéma Unity, flags, effets, **diagnostics sociaux FR94**), `flagThresholdWarnings?`.
 
@@ -861,11 +866,14 @@ serveur si la révision est périmée (le front fusionne par id de version et re
 ### GET `/documents/{document_id}/versions`
 Versions de la scène entière (story 10.5), de la plus récente à la plus ancienne. Le serveur les garde
 lui-même pendant `PUT /documents/{document_id}` : aucune route n'en crée, n'en supprime ni n'en restaure.
-Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, facultatif) : l'état qu'il remplace est alors
-gardé sous cette origine. Jamais lu par l'export Unity.
+Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, `merge`, `conflict`, facultatif) : l'état qu'il
+remplace est alors gardé sous cette origine. `conflict` (même champ écrit des deux côtés) se garde à chaque
+fois, à la place d'un conflit récent du même auteur dont il porte tout le texte, 50 sans nom au plus ;
+`merge` (versions réunies sans collision) garde la première puis une par 10 minutes. Jamais lu par
+l'export Unity.
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
-name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|backup`
+name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|merge|conflict|backup`
 (`backup` : ajoutée depuis une archive). Lecture ouverte à qui peut lire
 le document. `404` si le document n'existe pas.
 
