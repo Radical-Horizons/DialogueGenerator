@@ -286,6 +286,7 @@ describe('SceneContextSearch (story 15.4)', () => {
   it('budget serré : fiches abrégées et retirées nommées', async () => {
     vi.mocked(previewPrompt).mockResolvedValue({
       ...PREVIEW,
+      max_context_tokens: 10000,
       abridged_fiches: ['Moribandons', 'Artisans'],
       removed_fiches: ['Flag_grish'],
     })

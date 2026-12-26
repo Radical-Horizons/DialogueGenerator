@@ -20,7 +20,6 @@ from services.dialogue_tree_expansion_service import (
     DialogueTreeExpansionService,
     TreeExpansionError,
     TreeExpansionResult,
-    estimate_tree_llm_calls,
 )
 from api.schemas.template import (
     MAX_GENERATIONS,
@@ -158,38 +157,8 @@ class TemplateABTestingService:
             self._require_brief_and_location(name, config)
         return resolved_a, resolved_b
 
-    def estimate_launch_calls(
-        self,
-        template_a_id: str,
-        template_b_id: str,
-        generations_per_template: int,
-        max_depth: int,
-    ) -> Tuple[int, int]:
-        """Appels au modèle d'un test entier, comptés avant de le lancer.
-
-        Args:
-            template_a_id: Identifiant A.
-            template_b_id: Identifiant B.
-            generations_per_template: N par côté.
-            max_depth: Profondeur de chaque arbre.
-
-        Returns:
-            Tuple (appels de génération, appels du juge).
-
-        Raises:
-            FileNotFoundError: Template inconnu.
-        """
-        tree_calls = sum(
-            estimate_tree_llm_calls(max_depth, self._tree_choices(config))
-            for _tid, _name, config in (
-                self.resolve_template(template_a_id),
-                self.resolve_template(template_b_id),
-            )
-        )
-        return tree_calls * generations_per_template, 2 * generations_per_template
-
     @staticmethod
-    def _tree_choices(config: TemplateConfiguration) -> int:
+    def tree_choices(config: TemplateConfiguration) -> int:
         """Réponses par nœud d'un arbre : celles du template, sinon la valeur par défaut."""
         return config.maxChoices if config.maxChoices and config.maxChoices > 0 else DEFAULT_MAX_CHOICES
 
@@ -499,8 +468,8 @@ class TemplateABTestingService:
     ) -> Dict[str, Any]:
         """Génère un arbre, le juge, et enregistre l'échec sans interrompre le run."""
         generation_id = str(uuid4())
-        max_choices = self._tree_choices(config)
-        context = self._context_from_configuration(config)
+        max_choices = self.tree_choices(config)
+        context = self.context_from_configuration(config)
         instructions = (config.instructions or "").strip()
         cost_started = datetime.now(timezone.utc)
         started = time.perf_counter()
@@ -579,13 +548,13 @@ class TemplateABTestingService:
             raise TemplateABTestValidationError(
                 f"Instructions vides pour « {name} »"
             )
-        context = self._context_from_configuration(config)
+        context = self.context_from_configuration(config)
         if not context_has_location(context):
             raise TemplateABTestValidationError(
                 f"Un lieu est requis pour « {name} »"
             )
 
-    def _context_from_configuration(
+    def context_from_configuration(
         self,
         config: TemplateConfiguration,
     ) -> ContextSelection:

@@ -38,7 +38,7 @@ class ContextSelection(BaseModel):
         chapters: Chapitres à inclure.
         scenes: Scènes à inclure.
         gdd_search: Fiches de la recherche et fiches gardées par la scène. Absente, elle ne sort d'aucun
-            ``model_dump`` : tirage du figurant, caches et empreintes restent ceux d'avant.
+            ``model_dump`` : caches et empreintes restent ceux d'avant.
     """
     characters_full: List[str] = Field(default_factory=list, description="Liste des personnages (mode complet)")
     characters_excerpt: List[str] = Field(default_factory=list, description="Liste des personnages (mode extrait)")

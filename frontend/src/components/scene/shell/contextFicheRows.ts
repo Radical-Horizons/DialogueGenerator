@@ -133,7 +133,6 @@ export function ficheRow(
     choiceId: item.chosen ? id : null,
     kept: Boolean(item.chosen && findSearchElement(sceneKeptFiches(sheet), item.category, item.name, item.fiche_id)),
   }
-  if (item.role === 'FIGURANT') return row
 
   const full = id !== null && (searched || element !== null) && isFullFiche(sheet, id)
   const added = (element?.sections ?? []).filter((section) => section.added).map((section) => section.title)

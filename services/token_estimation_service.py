@@ -40,6 +40,14 @@ def count_prompt_tokens_for_model(
     return max(1, t.count_tokens(stripped))
 
 
+def capped_completion_tokens(estimated: int, max_completion_tokens: Optional[int]) -> int:
+    """Réponse estimée d'un appel : la longueur maximale des Réglages n'est qu'un plafond.
+
+    Comptée comme la longueur réelle, elle ferait refuser pour budget un lot qui y tient.
+    """
+    return min(estimated, max_completion_tokens) if max_completion_tokens else estimated
+
+
 class TokenEstimationService:
     """Estime les tokens (prompt + completion) sans appeler le LLM.
 

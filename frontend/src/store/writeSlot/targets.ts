@@ -131,6 +131,24 @@ export function choicesOf(nodeId: string): Record<string, unknown>[] | null {
   return Array.isArray(choices) ? (choices as Record<string, unknown>[]) : []
 }
 
+/**
+ * Répliques reliées par les réponses, les issues ou la suite directe de ce nœud : une nouvelle
+ * version les détache. `reversible` : l'option quittée garde ses réponses, pas la suite directe.
+ */
+export function linkedContinuations(nodeId: string): { count: number; reversible: boolean } {
+  const { nodes } = useGraphStore.getState()
+  const linked = new Set<unknown>()
+  for (const choice of choicesOf(nodeId) ?? []) {
+    if (choiceHasNonemptyTest(choice)) for (const { field } of TEST_RESULT_EDGE_CONFIG) linked.add(choice[field])
+    else linked.add(choice.targetNode)
+  }
+  const next = nodes.find((node) => node.id === nodeId)?.data?.nextNode
+  const isNode = (id: unknown) => nodes.some((node) => node.id === id)
+  const direct = isNode(next)
+  if (direct) linked.add(next)
+  return { count: [...linked].filter(isNode).length, reversible: !direct }
+}
+
 /** « 4 ISSUES » : la réponse visée est testée et aucune issue n'est nommée. */
 export function isGroupTarget(target: Pick<WriteSlotTarget, 'parentNodeId' | 'choiceIndex' | 'outcome'>): boolean {
   if (target.choiceIndex === null || target.outcome !== null) return false

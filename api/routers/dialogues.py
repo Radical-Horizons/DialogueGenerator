@@ -108,7 +108,10 @@ from api.utils.validate_schema_api import validate_schema_response_from_result
 from api.schemas.graph import ExportPreviewResponse, ValidateSchemaResponse
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
-from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
+from services.token_estimation_service import (
+    DEFAULT_COMPLETION_TOKENS_PER_NODE,
+    capped_completion_tokens,
+)
 from constants import Defaults
 from services.context_token_budget import compute_context_selection_token_metrics
 from services.context_truncator import cap_context_text_to_budget, count_tokens_in_prompt_context_element
@@ -243,8 +246,6 @@ def _build_prompt_from_request(
     enriched_context = enrich_context_selections_for_scene(
         request_data.context_selections,
         dramatis,
-        character_catalog=context_builder.get_characters_names(),
-        random_excerpt_count=1,
         context_builder=context_builder,
     )
     npc_speaker_id = dramatis.npc_speaker_id
@@ -491,7 +492,9 @@ async def estimate_tokens(
             except Exception as e:
                 logger.warning(f"Erreur lors de la conversion du structured_prompt en dict: {e}")
 
-        completion_tokens = request_data.max_completion_tokens or DEFAULT_COMPLETION_TOKENS_PER_NODE
+        completion_tokens = capped_completion_tokens(
+            DEFAULT_COMPLETION_TOKENS_PER_NODE, request_data.max_completion_tokens
+        )
         cost_usd = pricing_service.calculate_cost(
             request_data.llm_model_identifier,
             built.token_count,

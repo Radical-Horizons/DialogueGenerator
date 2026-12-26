@@ -11,7 +11,7 @@ ni fiche gardée, il appelle le ``ContextBuilder`` exactement comme avant. Avec 
 - une fiche que l'auteur veut en entier (``full_ids``) part sans filtre, la région du lieu comprise ;
 - une fiche dont tous les passages choisis ont quitté le GDD part en extrait habituel (story 15.6) ;
   une fiche qui a quitté le GDD est omise ;
-- les flags et règles du jeu suivent les fiches ; pas de figurant tiré au sort.
+- les flags et règles du jeu suivent les fiches.
 
 Des fiches gardées sans recherche (``searched`` faux) s'ajoutent à un contexte pour le reste inchangé.
 

@@ -197,13 +197,13 @@ def test_generate_node_blank_system_prompt_keeps_server_default(
 def test_estimate_counts_scene_settings(
     settings: Dict[str, Any], endpoint: str, client: TestClient
 ) -> None:
-    """Estimation et aperçu : le prompt compté porte les réglages, la réponse vaut la longueur max."""
+    """Estimation et aperçu : le prompt compté porte les réglages, la longueur max plafonne la réponse."""
     counted: List[str] = []
     tokens = MagicMock()
 
     def estimate(prompt: str, _model: str) -> tuple[int, int]:
         counted.append(prompt)
-        return (100, 50)
+        return (100, 5000)
 
     tokens.estimate_tokens.side_effect = estimate
     pricing = MagicMock()
@@ -231,7 +231,7 @@ def test_estimate_counts_scene_settings(
     if settings:
         assert SYSTEM in counted[0]
     completion = pricing.calculate_cost.call_args.args[2]
-    assert completion == (2000 if settings else 50)
+    assert completion == (2000 if settings else 5000)
     if endpoint == "prompt-preview":
         assert response.json()["completion_tokens"] == completion
 

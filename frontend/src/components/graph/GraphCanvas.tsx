@@ -33,6 +33,7 @@ import { textCardsDirection } from '../../utils/textCardLayout'
 import { isUnreachedFrameId, UNREACHED_FRAME_NODE_TYPE } from '../../utils/unreachedGroups'
 import { ZOOM_TIER_LABELS } from '../../utils/zoomTiers'
 import { useScenePhone } from '../../hooks/useSceneBinderLayout'
+import { DetachWarning } from '../scene/slot/DetachWarning'
 import { CanvasViewFraming } from './CanvasViewFraming'
 import { DropChoiceModal } from './DropChoiceModal'
 import { CardLinkEdge } from './edges/CardLinkEdge'
@@ -349,6 +350,7 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       )}
       <DropChoiceModal {...dropDialog} isGenerating={isGenerating} />
       <OutcomePickerModal {...outcomeDialog} />
+      <DetachWarning />
     </div>
   )
 })

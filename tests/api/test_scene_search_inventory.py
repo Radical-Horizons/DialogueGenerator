@@ -219,15 +219,14 @@ KEPT_ALONE = {
 def test_route_sends_the_fiches_kept_after_the_search_is_erased(
     client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]], path: str
 ) -> None:
-    """Fiche et règle gardées sans recherche : ajoutées au contexte ordinaire, figurant compris."""
+    """Fiche et règle gardées sans recherche : ajoutées au contexte ordinaire."""
     assert client.post(path, json=_with_search(PROMPT_ROUTES[path], KEPT_ALONE)).status_code == 200
 
     assert prompts, "la route n'a construit aucun prompt"
     for prompt_input, built in prompts:
         sent = _fiches(prompt_input)
         assert sent["communities"] == ["Guilde des Prêteurs"] and sent["game_systems"] == ["Réputation"]
-        # L'ouverture d'un arbre tire un figurant de plus, comme sans recherche.
-        assert len(sent["characters"]) >= 3, "PNJ, PJ et figurant"
+        assert sent["characters"] == [NPC, PC]
         context = _context(built.raw_prompt)
         assert "Tenir les dettes" in context and "La réputation change" in context
         assert "Type" not in context.split("Tenir les dettes")[0].split("Guilde des Prêteurs")[-1], "sections gardées"
@@ -254,7 +253,7 @@ def test_route_sends_whole_fiches_and_leaves_out_the_dropped_one(
 def test_kept_fiches_leave_the_rest_of_the_context_unchanged(
     client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
 ) -> None:
-    """Même figurant, mêmes autres fiches qu'une scène sans recherche."""
+    """Mêmes autres fiches qu'une scène sans recherche."""
     sent = []
     for search in (None, KEPT_ALONE):
         prompts.clear()
@@ -262,7 +261,7 @@ def test_kept_fiches_leave_the_rest_of_the_context_unchanged(
         sent.append(_fiches(prompts[-1][0]))
     before, after = sent
 
-    assert len(before["characters"]) == 3
+    assert before["characters"] == [NPC, PC]
     assert {key: names for key, names in after.items() if key not in ("communities", "game_systems")} == before
 
 
@@ -274,6 +273,19 @@ def test_every_construction_renders_the_same_context(
         assert client.post(path, json=PROMPT_ROUTES[path]).status_code == 200
 
     assert len({_context(built.raw_prompt) for _, built in prompts}) == 1
+
+
+def test_every_node_of_a_tree_gets_the_fiches_without_search(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
+) -> None:
+    """Sans recherche, les suites d'un arbre reçoivent les fiches et le budget de l'ouverture."""
+    body = {**_with_search(PROMPT_ROUTES[f"{GRAPH}/expand-tree"], None), "max_context_tokens": 20000}
+    assert client.post(f"{GRAPH}/expand-tree", json=body).status_code == 200
+
+    assert len(prompts) > 1, "l'arbre n'a construit que son ouverture"
+    for prompt_input, _ in prompts:
+        assert _fiches(prompt_input) == {"characters": [NPC, PC], "locations": ["Port-Gris", "Côte des Brisants"]}
+        assert prompt_input.max_context_tokens == 20000
 
 
 def test_full_prompt_preview_is_the_next_generation(
@@ -315,6 +327,33 @@ def test_preview_names_the_chosen_fiches_and_the_cuts(
     assert {NPC, PC, "Port-Gris"} <= {row["name"] for row in linked["items"] if row["tokens"] > 0}
 
 
+def test_preview_names_the_cuts_without_search(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
+) -> None:
+    """Sans recherche aussi, l'aperçu dit ce que le budget coupe ; rien de coupé, listes vides."""
+    selections = {**scene_selections(None), "communities_full": list(ARCHIVES)}
+    body = {**NODE, "context_selections": selections}
+    wide = client.post(f"{GRAPH}/prompt-preview", json=body).json()
+    tight = client.post(f"{GRAPH}/prompt-preview", json={**body, "max_context_tokens": 10000}).json()
+
+    assert wide["abridged_fiches"] == [] and wide["removed_fiches"] == []
+    assert set(tight["abridged_fiches"]) == set(ARCHIVES)
+
+
+@pytest.mark.parametrize(("asked", "counted"), [(None, 350), (128_000, 350), (200, 200)])
+def test_the_longest_reply_only_caps_the_estimate(
+    client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]], asked: Any, counted: int
+) -> None:
+    """La longueur maximale des Réglages borne la réponse estimée, elle ne la remplace pas."""
+    asked_field = {} if asked is None else {"max_completion_tokens": asked}
+    one = client.post(f"{GRAPH}/estimate-cost", json={**NODE, **asked_field})
+    lot = client.post(f"{GRAPH}/scene-lots/preview", json={**LOT, **asked_field})
+    assert one.status_code == lot.status_code == 200, one.text + lot.text
+
+    assert one.json()["completion_tokens"] == counted
+    assert lot.json()["completion_tokens"] == counted * len(lot.json()["slots"])
+
+
 def test_preview_shows_the_mode_the_author_set(
     client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
 ) -> None:
@@ -328,13 +367,12 @@ def test_preview_shows_the_mode_the_author_set(
     }
 
 
-def test_preview_without_search_has_no_new_field(
+def test_preview_without_search_marks_no_fiche(
     client: TestClient, prompts: List[Tuple[PromptInput, BuiltPrompt]]
 ) -> None:
-    """Une scène sans recherche garde la réponse d'avant."""
+    """Une scène sans recherche n'a ni fiche choisie, ni identifiant de fiche."""
     body = client.post(f"{GRAPH}/prompt-preview", json={**NODE, "context_selections": scene_selections()}).json()
 
-    assert not {"abridged_fiches", "removed_fiches"} & set(body)
     assert all(not {"chosen", "fiche_id"} & set(row) for section in body["sections"] for row in section["items"])
 
 

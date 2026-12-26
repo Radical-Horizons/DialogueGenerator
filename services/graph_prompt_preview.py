@@ -165,11 +165,6 @@ def _linked_items(
 ) -> List[PreviewItem]:
     """Une ligne par fiche envoyée, avec son rôle dans la scène et son mode."""
     enriched = source.enriched_selections
-    requested_characters = {
-        _key(name)
-        for key in ("characters_full", "characters_excerpt")
-        for name in _names(source.request_selections, key)
-    }
     npc = _key(source.dramatis.npc_speaker_id)
     pc = _key(source.dramatis.player_character_id)
     places = _scene_place_keys(enriched)
@@ -183,8 +178,6 @@ def _linked_items(
                 return "PNJ"
             if name_key == pc:
                 return "PJ"
-            if name_key not in requested_characters:
-                return "FIGURANT"
         if category == "locations" and name_key in places:
             return "LIEU"
         return "LIÉE"
@@ -215,7 +208,7 @@ def _linked_items(
                     category=category,
                 )
             )
-    order = {"PNJ": 0, "PJ": 1, "LIEU": 2, "LIÉE": 3, "FIGURANT": 4}
+    order = {"PNJ": 0, "PJ": 1, "LIEU": 2, "LIÉE": 3}
     items.sort(key=lambda item: order.get(item.role or "", 9))
     if source.scene_search is None:
         return items

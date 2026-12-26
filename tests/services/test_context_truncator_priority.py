@@ -54,8 +54,6 @@ def test_character_order_npc_first_in_enrich() -> None:
     enriched = enrich_context_selections_for_scene(
         ctx,
         dramatis,
-        character_catalog=[PlayableCharacters.URESAIR, "Voknir Esh'Maradel"],
-        random_excerpt_count=0,
     )
     service = enriched.to_service_dict()
     chars = service.get("characters") or []

@@ -32,6 +32,7 @@
  * `busySlotRefs` les sort des lots, et `registerLotSlotGuard` refuse celles qu'un lot doit écrire.
  */
 import { create } from 'zustand'
+import { useDetachWarningStore } from './detachWarningStore'
 import { useGraphStore } from './graphStore'
 import { useGraphViewStore } from './graphViewStore'
 import { useLLMStore } from './llmStore'
@@ -121,6 +122,7 @@ import {
   freeOutcomesOf,
   isGroupTarget,
   lastInstructionsOf,
+  linkedContinuations,
   nodeContentOf,
   resolveTargetIndex,
   restorableContent,
@@ -1135,6 +1137,25 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     )
   }
 
+  /**
+   * Question à poser avant de détacher les suites de la réplique ; `null` si aucune n'est reliée,
+   * ou si la génération serait refusée de toute façon.
+   */
+  const detachQuestion = (nodeId: string, replaces: boolean): Promise<boolean> | null => {
+    const dialogueId = currentDialogueId()
+    if (!dialogueId || get().reachedBudget) return null
+    const running = get().generations[variantKey(dialogueId, nodeId)]
+    if (running && ACTIVE_STATUSES.has(running.status)) return null
+    const reply = get().replies[generatedKey(dialogueId, nodeId)]
+    if (reply ? !replaces && reply.options.length >= MAX_REPLY_OPTIONS : !sourceOfNode(nodeId)) return null
+    const { count, reversible } = linkedContinuations(nodeId)
+    if (count === 0) return null
+    return useDetachWarningStore
+      .getState()
+      .ask({ count, reversible: reversible && !replaces })
+      .then((accepted) => accepted && currentDialogueId() === dialogueId)
+  }
+
   /** Option affichée remplacée par `index` dans le nœud ; l'option quittée garde le nœud tel qu'il est. */
   const showIndex = (gk: string, reply: ReplyOptions, options: ReplyOption[], index: number) => {
     const option = options[index]
@@ -1582,12 +1603,18 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
       showIndex(gk, reply, options, index)
     },
 
-    variant: (nodeId, options = {}) => startVariant(nodeId, null, options),
+    variant: async (nodeId, options = {}) => {
+      const question = detachQuestion(nodeId, false)
+      if (question && !(await question)) return false
+      return startVariant(nodeId, null, options)
+    },
 
-    retryOption: (nodeId, options = {}) => {
+    retryOption: async (nodeId, options = {}) => {
+      const question = detachQuestion(nodeId, true)
+      if (question && !(await question)) return false
       const dialogueId = currentDialogueId()
       const reply = dialogueId ? get().replies[generatedKey(dialogueId, nodeId)] : undefined
-      return reply ? startVariant(nodeId, reply.shown, options) : Promise.resolve(false)
+      return reply ? startVariant(nodeId, reply.shown, options) : false
     },
 
     keepOption: async (nodeId) => {
@@ -1691,6 +1718,8 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
     },
 
     regenerate: async (nodeId, options = {}) => {
+      const question = detachQuestion(nodeId, false)
+      if (question && !(await question)) return false
       const dialogueId = currentDialogueId()
       if (!dialogueId) return false
       const gk = generatedKey(dialogueId, nodeId)
