@@ -190,13 +190,10 @@ export const DropChoiceModal = memo(function DropChoiceModal({
               <button
                 type="button"
                 onClick={() => onGenerate()}
+                className="dg-btn-primary"
                 style={{
                   padding: '0.5rem 1rem',
-                  border: `1px solid ${theme.button.primary.background}`,
                   borderRadius: 6,
-                  backgroundColor: theme.button.primary.background,
-                  color: theme.button.primary.color,
-                  cursor: 'pointer',
                   fontSize: `${typo.bodyFontRem}rem`,
                   textAlign: 'left',
                 }}

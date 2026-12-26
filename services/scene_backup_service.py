@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import sys
 import tempfile
 import threading
 from typing import IO, Any, Callable, Iterator, Literal, Mapping
@@ -226,7 +227,7 @@ class SceneBackupService:
             if base_dir is None:
                 raise SceneBackupError("dossier des scènes introuvable")
             self._directory.mkdir(parents=True, exist_ok=True)
-            if os.name == "posix":
+            if sys.platform != "win32":
                 self._directory.chmod(0o700)
             created_at = now
             while (path := self._directory / f"scenes-{created_at:{_NAME_FORMAT}}.zip").exists():

@@ -390,7 +390,7 @@ git archive "refs/remotes/origin/$BRANCHE" scripts services | tar -x -C "$OUTIL"
 }
 
 # --- Code ---------------------------------------------------------------------------------------
-$rollbackHint = "Retour arriere : git reset --hard <commit.txt de la derniere sauvegarde> dans $ServerPath, puis pip et redemarrage."
+$rollbackHint = "Retour arriere : docs/deployment/PRODUCTION.md, section Sauvegardes et retour arriere (git reset, reglages gardes dans fichiers/, pip, redemarrage)."
 if ($SkipGitPull) {
     Write-Warning "Synchronisation git du serveur ignoree (-SkipGitPull)"
 } elseif ($GitUseAutostash) {

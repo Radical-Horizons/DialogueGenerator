@@ -101,14 +101,13 @@ export function CreateUserForm({
         <button
           type="submit"
           disabled={waiting}
+          className="dg-btn-primary"
           style={{
-            ...accountField,
             width: '100%',
-            cursor: waiting ? 'wait' : 'pointer',
-            background: theme.button.primary.background,
-            color: theme.button.primary.color,
-            border: 'none',
-            fontWeight: 600,
+            minHeight: 44,
+            padding: '0.55rem 0.7rem',
+            borderRadius: 4,
+            cursor: waiting ? 'wait' : undefined,
           }}
         >
           {isCreating ? 'Création…' : 'Créer le compte'}

@@ -51,12 +51,12 @@ import { ScriptLinkLine, ScriptSpeakerHeader } from '../script/ScriptBlock'
 import { LockIcon } from '../script/LockIcon'
 import { TabBanner, type ScriptSlotHighlight } from '../script/ScriptSlot'
 import { monoText, writeLabel } from '../script/scriptModel'
+import { closedPrimaryStyle } from '../sceneStyles'
 import { keyHint, secondaryButtonFor } from './slotStyles'
 import { useScenePhone } from '../../../hooks/useSceneBinderLayout'
 import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
 import { useOpeningEstimate, useSessionModelLabel, useWriteSlotEstimate } from './useWriteSlotEstimate'
 import { CARD_SLOT_WIDTH_PX, errorReason } from './slotModel'
-import { theme } from '../../../theme'
 
 export type WriteSlotVariant = 'script' | 'card'
 
@@ -536,6 +536,7 @@ function RestBody({
           aria-disabled={generateDisabled}
           aria-keyshortcuts="Control+Enter"
           onClick={onGenerate}
+          className={card ? undefined : 'dg-btn-primary'}
           style={
             phone
               ? {
@@ -547,14 +548,9 @@ function RestBody({
                   flexWrap: 'wrap',
                   gap: '0 9px',
                   padding: '0 14px',
-                  border: 'none',
                   borderRadius: 6,
-                  background: generateDisabled ? redesignSurface.nodeHeader : redesignAccent.fill,
-                  color: generateDisabled ? redesignText.muted : theme.button.primary.color,
-                  fontFamily: 'inherit',
                   fontSize: '14px',
-                  fontWeight: 600,
-                  cursor: generateDisabled ? 'not-allowed' : 'pointer',
+                  ...(generateDisabled ? closedPrimaryStyle : null),
                 }
               : card
               ? {
@@ -578,14 +574,9 @@ function RestBody({
                   alignItems: 'center',
                   gap: 9,
                   padding: '0 14px',
-                  border: 'none',
                   borderRadius: 6,
-                  background: generateDisabled ? redesignSurface.nodeHeader : redesignAccent.fill,
-                  color: generateDisabled ? redesignText.muted : theme.button.primary.color,
-                  fontFamily: 'inherit',
                   fontSize: opening ? '13.5px' : '13px',
-                  fontWeight: 600,
-                  cursor: generateDisabled ? 'not-allowed' : 'pointer',
+                  ...(generateDisabled ? closedPrimaryStyle : null),
                 }
           }
         >

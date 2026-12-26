@@ -1,7 +1,6 @@
 /** Styles partagés par le réglage et le suivi du tiroir Lot. */
 import type { CSSProperties } from 'react'
-import { theme } from '../../../theme'
-import { redesignAccent, redesignControl, redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
+import { redesignControl, redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { monoCaps } from '../shell/contextDrawerStyles'
 
 export const dtStyle: CSSProperties = { ...monoCaps(10, '0.1em'), margin: 0 }
@@ -14,6 +13,7 @@ export const ddStyle = (color: string = redesignText.body): CSSProperties => ({
   color,
 })
 
+/** Dimensions du bouton plein du tiroir, à côté de `dg-btn-primary`. */
 export const fillButton: CSSProperties = {
   height: 38,
   marginTop: 5,
@@ -21,14 +21,9 @@ export const fillButton: CSSProperties = {
   alignItems: 'center',
   justifyContent: 'space-between',
   padding: '0 14px',
-  border: 'none',
   borderRadius: 6,
-  background: redesignAccent.fill,
-  color: theme.button.primary.color,
   fontFamily: redesignFont.sans,
   fontSize: '13.5px',
-  fontWeight: 600,
-  cursor: 'pointer',
 }
 
 export const outlineButton: CSSProperties = {

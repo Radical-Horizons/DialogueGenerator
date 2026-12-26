@@ -161,15 +161,8 @@ export function DialogueSharingModal({
             type="submit"
             data-testid="dialogue-share-invite"
             disabled={isSubmitting || !username.trim()}
-            style={{
-              padding: '0.5rem 0.9rem',
-              borderRadius: 4,
-              border: 'none',
-              backgroundColor: theme.button.primary.background,
-              color: theme.button.primary.color,
-              cursor: 'pointer',
-              opacity: isSubmitting || !username.trim() ? 0.6 : 1,
-            }}
+            className="dg-btn-primary"
+            style={{ padding: '0.5rem 0.9rem', borderRadius: 4 }}
           >
             Inviter
           </button>

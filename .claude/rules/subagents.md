@@ -9,7 +9,7 @@ paths:
 |-----|--------|-----------------|------------------|
 | `api-operator` | sonnet | Appels REST live (sync GDD, contexte, health) | Exécuter un endpoint ; skill `api-runbook` |
 | `api-contracts-reviewer` | sonnet | `api/routers/`, `api/schemas/`, `frontend/src/api/` | Drift schema/router/client, status codes |
-| `graph-editor-reviewer` | inherit | `frontend/src/store/*Slice*`, `components/graph/` | Zustand, React Flow, écriture champ par champ |
+| `graph-editor-reviewer` | inherit | `frontend/src/store/slices/`, `components/graph/` | Zustand, React Flow, écriture champ par champ |
 | `llm-pipeline-reviewer` | sonnet | `core/llm/`, `services/llm_*`, `api/routers/graph_generation_stream.py` | Streaming SSE, coûts, token counting |
 | `context-gdd-reviewer` | sonnet | `core/context/`, `services/context_*`, `services/gdd_*` | Cache GDD, budget token, pipeline contexte |
 | `security-reviewer` | sonnet | `api/middleware/`, auth, secrets | JWT, CORS, secrets, injection |

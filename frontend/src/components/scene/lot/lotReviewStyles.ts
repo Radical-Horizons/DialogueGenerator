@@ -9,19 +9,23 @@ import {
 import type { LotReviewRow } from '../../../utils/sceneLotModel'
 import { monoText } from '../script/scriptModel'
 
-export const outlineButton: CSSProperties = {
+/** Dimensions d'un bouton de la revue ; le bouton plein (« Garder ») y ajoute `dg-btn-primary`. */
+export const buttonBox: CSSProperties = {
   height: 34,
   display: 'flex',
   alignItems: 'center',
   gap: 9,
   padding: '0 12px',
   borderRadius: 6,
+  fontFamily: redesignFont.sans,
+  fontSize: '12.5px',
+}
+
+export const outlineButton: CSSProperties = {
+  ...buttonBox,
   border: `1px solid ${redesignControl.border}`,
   background: 'transparent',
   color: redesignText.body,
-  fontFamily: redesignFont.sans,
-  fontSize: '12.5px',
-  cursor: 'pointer',
 }
 
 export const linkButton: CSSProperties = {

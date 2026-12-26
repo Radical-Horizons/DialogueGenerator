@@ -92,9 +92,8 @@ pas perdre : `proxy_buffering off` sur `/api`, sans quoi les brouillons arrivent
 curl https://<domaine>/health
 ```
 
-Depuis un poste Windows : `.\scripts\verify_deployment.ps1 -BaseUrl "https://<domaine>"`.
-`/health/detailed` dit ce qui manque (GDD, stockage, modèle) ; il demande un compte
-administrateur. La documentation interactive de l'API est coupée en production.
+`status` vaut `healthy` ; sinon `reasons` dit pourquoi en une phrase, et `/health/detailed` donne les
+fichiers en cause (compte administrateur : `docs/deployment/PRODUCTION.md`, « Health Check Détaillé »). La documentation interactive de l'API est coupée en production.
 
 ## Pannes courantes
 

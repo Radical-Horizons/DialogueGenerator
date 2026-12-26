@@ -1928,6 +1928,20 @@ describe('ScriptView en mode Focus (story 20.16)', () => {
     expect(block('Réplique Ouverture de Grish').style.opacity).toBe(redesignDim.focusBlock)
   })
 
+  it('fil laissé ouvert en entrant : TAB mène quand même à la suite vide suivante', async () => {
+    await loadDoc()
+    const { rerender } = renderScript('narrow')
+    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' }))
+    rerender(
+      <MemoryRouter>
+        <Harness tier="narrow" focusActive />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('dialog', { name: 'Fil de la lecture' })).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    expect(screen.getByTestId('script-slot')).toHaveAttribute('data-tab-target', 'true')
+  })
+
   it('hors Focus : aucun bloc atténué, le fil revient', async () => {
     await loadDoc()
     renderScript('wide')

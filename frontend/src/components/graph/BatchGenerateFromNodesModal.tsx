@@ -173,14 +173,8 @@ export function BatchGenerateFromNodesModal({
                   type="button"
                   data-testid="batch-generate-resume"
                   onClick={() => void onRetryFailed()}
-                  style={{
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: 6,
-                    border: `1px solid ${theme.border.primary}`,
-                    background: theme.button.primary?.background || theme.button.default.background,
-                    color: theme.button.primary?.color || theme.button.default.color,
-                    cursor: 'pointer',
-                  }}
+                  className="dg-btn-primary"
+                  style={{ padding: '0.4rem 0.8rem', borderRadius: 6 }}
                 >
                   Reprendre
                 </button>
@@ -190,14 +184,8 @@ export function BatchGenerateFromNodesModal({
                   type="button"
                   data-testid="batch-generate-retry"
                   onClick={() => void onRetryFailed()}
-                  style={{
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: 6,
-                    border: `1px solid ${theme.border.primary}`,
-                    background: theme.button.primary?.background || theme.button.default.background,
-                    color: theme.button.primary?.color || theme.button.default.color,
-                    cursor: 'pointer',
-                  }}
+                  className="dg-btn-primary"
+                  style={{ padding: '0.4rem 0.8rem', borderRadius: 6 }}
                 >
                   Réessayer les échecs
                 </button>

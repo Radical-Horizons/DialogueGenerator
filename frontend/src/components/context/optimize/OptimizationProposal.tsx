@@ -89,7 +89,8 @@ export function OptimizationProposal({
           type="button"
           onClick={onAccept}
           disabled={blocked}
-          style={blocked ? { ...primaryButton, cursor: 'not-allowed' } : primaryButton}
+          className="dg-btn-primary"
+          style={primaryButton}
         >
           Accepter
         </button>

@@ -235,16 +235,8 @@ export function LlmModelsPanel() {
         <button
           type="submit"
           disabled={busy}
-          style={{
-            minHeight: 44,
-            padding: '0.5rem 1rem',
-            cursor: busy ? 'wait' : 'pointer',
-            backgroundColor: theme.button.primary.background,
-            color: theme.button.primary.color,
-            border: 'none',
-            borderRadius: 6,
-            fontWeight: 600,
-          }}
+          className="dg-btn-primary"
+          style={{ minHeight: 44, padding: '0.5rem 1rem', borderRadius: 6, cursor: busy ? 'wait' : undefined }}
         >
           Ajouter
         </button>

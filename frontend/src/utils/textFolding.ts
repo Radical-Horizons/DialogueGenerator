@@ -1,4 +1,4 @@
-/** Comparaison de textes et de noms : miroir de `services/text_folding.py`. */
+/** Comparaison de textes et de noms : miroir de `utils/text_folding.py`. */
 
 export function stripAccents(text: string): string {
   return text.normalize('NFKD').replace(/\p{M}/gu, '')
