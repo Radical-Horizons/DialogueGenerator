@@ -24,7 +24,7 @@ You are a test quality specialist reviewing a React + FastAPI application's test
 
 ### Missing critical coverage
 - Does each action that writes one field have a test proving `choices[N].targetNode` and test outcomes are preserved?
-- Is there a test verifying that `connectNodes()` sets `choices[N].targetNode` when a generated node arrives?
+- Is there a test verifying that `placeReplies()` (`frontend/src/utils/receivedReplies.ts`) sets `choices[N].targetNode` when a generated node arrives?
 - Are SSE streaming edge cases tested (disconnect mid-stream, partial JSON, retry)?
 - Are Notion sync partial failures and idempotency tested?
 - Is Unity export round-trip tested (export + validate schema)?
