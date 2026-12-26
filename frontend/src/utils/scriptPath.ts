@@ -78,7 +78,7 @@ const hasText = (value: unknown): boolean => typeof value === 'string' && value.
 /**
  * La réponse se suit par ses issues : un test et pas de `targetNode` (un choix testé n'en a
  * jamais ; s'il en garde un, c'est lui la suite, comme pour le comptage des emplacements, sauf
- * s'il désigne une réplique absente : `readPathNodes`).
+ * s'il désigne une réplique absente : `withoutAbsentTargets`).
  */
 export function choiceIsTested(choice: ScriptChoice): boolean {
   return choiceHasNonemptyTest(choice) && isOpenTarget(choice.targetNode)
@@ -162,24 +162,26 @@ export function openingNode<T extends { id: string; type?: unknown }>(nodes: rea
 }
 
 /**
- * Nœuds dont se lisent chemins et emplacements. Une réponse testée n'y garde pas une cible absente :
- * elle se suit par ses issues, celles qu'écrit une génération (miroir : `_script_nodes` du serveur).
+ * Réponses telles qu'elles se suivent. Une réponse testée n'y garde pas une cible absente : elle se
+ * suit par ses issues, celles qu'écrit une génération (miroir : `_script_nodes` du serveur).
+ * Rend le même tableau quand rien ne change.
  */
+export function withoutAbsentTargets(choices: ScriptChoice[], ids: ReadonlySet<string>): ScriptChoice[] {
+  const keepsAbsentTarget = (choice: ScriptChoice | null): boolean =>
+    choice !== null && !!choice.targetNode && choiceHasNonemptyTest(choice) && !ids.has(choice.targetNode)
+  if (!choices.some(keepsAbsentTarget)) return choices
+  return choices.map((choice) => (keepsAbsentTarget(choice) ? { ...choice, targetNode: undefined } : choice))
+}
+
+/** Nœuds dont se lisent chemins et emplacements (`withoutAbsentTargets`). */
 function readPathNodes(raw: unknown): ScriptNode[] {
   const nodes = readNodes(raw)
   const ids = new Set(nodes.map((node) => node.id))
-  const keepsAbsentTarget = (choice: ScriptChoice | null): boolean =>
-    choice !== null && !!choice.targetNode && choiceHasNonemptyTest(choice) && !ids.has(choice.targetNode)
-  return nodes.map((node) =>
-    Array.isArray(node.choices) && node.choices.some(keepsAbsentTarget)
-      ? {
-          ...node,
-          choices: node.choices.map((choice) =>
-            keepsAbsentTarget(choice) ? { ...choice, targetNode: undefined } : choice,
-          ),
-        }
-      : node,
-  )
+  return nodes.map((node) => {
+    if (!Array.isArray(node.choices)) return node
+    const choices = withoutAbsentTargets(node.choices, ids)
+    return choices === node.choices ? node : { ...node, choices }
+  })
 }
 
 function choicesOf(node: ScriptNode): ScriptChoice[] {

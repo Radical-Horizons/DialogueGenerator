@@ -45,6 +45,7 @@ import {
   type ScriptNode,
   type ScriptOutcome,
   type ScriptStep,
+  withoutAbsentTargets,
 } from './scriptPath'
 
 /** Scores figés au moment du choix (board : `sel.a`, `sel.b`). */
@@ -217,6 +218,16 @@ function choicesOf(node: Node): ScriptChoice[] {
   return Array.isArray(raw) ? (raw as ScriptChoice[]) : []
 }
 
+/** Le graphe lu comme le Script : une réponse testée dont la cible n'existe pas suit ses issues. */
+function playableNodes(nodes: Node[]): Node[] {
+  const ids = new Set(nodes.filter((node) => node.type !== 'testNode').map((node) => node.id))
+  return nodes.map((node) => {
+    const written = choicesOf(node)
+    const choices = withoutAbsentTargets(written, ids)
+    return choices === written ? node : { ...node, data: { ...node.data, choices } }
+  })
+}
+
 function applyOverrides(
   state: VisibilityEvalState,
   overrides: Record<string, PlayFlagValue> | undefined,
@@ -274,12 +285,13 @@ function resolveTarget(byId: Map<string, Node>, target: unknown): Node | null {
  * « Continuer » sans suite) arrête le rejeu : il n'entre pas dans `validSteps`.
  */
 export function replayPlaythrough(
-  graph: PlaythroughGraphContext,
+  { nodes: writtenNodes, ...context }: PlaythroughGraphContext,
   steps: readonly PlayStep[],
   initial: PlayInitialState,
   overrides: PlayFlagOverrides = {},
   options: PlayReplayOptions = {},
 ): PlaythroughReplay {
+  const graph = { ...context, nodes: playableNodes(writtenNodes) }
   const byId = new Map(graph.nodes.map((node) => [node.id, node]))
   const reputationOverrides = options.reputation ?? {}
   const startId = openingNode(graph.nodes)?.id ?? null
@@ -524,8 +536,9 @@ export function playPathTo(graph: PlaythroughGraphContext, targetId: string): Pl
     .map((node) => ({ ...(node.data as ScriptNode), id: node.id }))
   const path = shortestScriptPaths(scriptNodes).get(targetId)
   if (!path) return null
-  const byId = new Map(graph.nodes.map((node) => [node.id, node]))
-  let node = openingNode(graph.nodes)
+  const nodes = playableNodes(graph.nodes)
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  let node = openingNode(nodes)
   const steps: PlayStep[] = []
   let next = 0
   for (let guard = 0; node && node.id !== targetId && guard <= graph.nodes.length; guard += 1) {

@@ -470,4 +470,18 @@ describe('rejeu — lot C : chemin vers une réplique, début imposé, réputati
     expect(replay.effects.every((entry) => entry.lines.length > 0)).toBe(true)
     expect(replay.reachedNodeIds).toEqual(['START', 'n-b', 'n-c'])
   })
+
+  it('une réponse testée dont la cible n’existe plus suit ses issues, comme dans le Script', () => {
+    const graph = forge()
+    const start = graph.nodes[0]
+    const [tested, ...others] = (start.data as { choices: Record<string, unknown>[] }).choices
+    graph.nodes[0] = { ...start, data: { ...start.data, choices: [{ ...tested, targetNode: 'n-retiree' }, ...others] } }
+
+    const steps = playPathTo(graph, 'n-suite') as PlayStep[]
+    expect(steps[0]).toMatchObject({ outcome: 2, forced: true })
+    expect(replayPlaythrough(graph, steps, initial()).currentNodeId).toBe('n-suite')
+
+    const played = replayPlaythrough(graph, [{ kind: 'choice', choiceIndex: 0 }], initial({ Raison: 10 }, { Artisanat: 10 }))
+    expect(played.currentNodeId).toBe('n-rcrit')
+  })
 })
