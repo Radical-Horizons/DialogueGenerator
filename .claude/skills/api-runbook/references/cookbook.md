@@ -76,37 +76,13 @@ Préfixe graphe : `/api/v1/unity-dialogues/graph/*` — voir [`references/router
 
 ### Expansion dialogue autonome (arbre complet)
 
-Dry-run (estimation ~121 appels LLM, modèle économique **gpt-6-luna** imposé) :
+Un personnage et un lieu sont requis, le modèle économique (**gpt-6-luna**) est imposé. Commencer par `"dry_run":true`, qui rend le nombre d'appels et le coût estimé sans rien facturer (~121 appels à profondeur 4 et 3 choix) :
 
 ```powershell
-npm run generate:dialogue-tree -- --dry-run --depth 4 --choices 3 --characters Uresaïr
+npm run api:invoke -- -Method POST -Path /api/v1/unity-dialogues/graph/expand-tree -BodyJson '{"title":"Rencontre test","user_instructions":"Scène courte","player_character_id":"Uresaïr","npc_speaker_id":"Voknir Esh\u0027Maradel","context_selections":{"characters_full":["Uresaïr","Voknir Esh\u0027Maradel"],"scene_location":{"lieu":"Plis d\u0027ossements"}},"max_depth":2,"max_choices":3,"persist":false,"dry_run":true}'
 ```
 
-Génération réelle (petit arbre depth=2) :
-
-```powershell
-npm run generate:dialogue-tree -- --depth 2 --choices 3 --characters Uresaïr --title "Rencontre test"
-```
-
-Run complet avec PJ/PNJ/lieu scène (ex. Uresaïr chez Voknir) :
-
-```powershell
-npm run generate:dialogue-tree -- `
-  --depth 4 --choices 3 `
-  --player Uresaïr --npc "Voknir Esh'Maradel" `
-  --characters Uresaïr "Voknir Esh'Maradel" `
-  --scene-region "Plis d'ossements" --sub-location "Atelier de Voknir" `
-  --title "Uresaïr chez Voknir" --document-id test_uresair_voknir `
-  --print-path --save-json data/test_dialogues/test_uresair_voknir.json
-```
-
-Flags utiles : `--player`, `--npc`, `--scene-region`, `--sub-location`, `--print-path`, `--path-choice`, `--save-json`.
-
-Via API directe :
-
-```powershell
-npm run api:invoke -- -Method POST -Path /api/v1/unity-dialogues/graph/expand-tree -BodyJson '{"user_instructions":"Scène courte","context_selections":{"characters_full":["Uresaïr"]},"max_depth":2,"max_choices":3,"persist":false,"dry_run":true}'
-```
+Pour générer : `"dry_run":false` ; `"persist":true` enregistre la scène, le document est aussi dans la réponse.
 
 ## Dialogues & LLM
 

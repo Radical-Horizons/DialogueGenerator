@@ -209,8 +209,8 @@ marketplace, erreurs non typées dans les deux routeurs.
 ## Pièges vérifiés — ne pas les refaire
 
 - **Un endpoint sans client n'implique pas un fichier sans lecteur.**
-  `config/scene_instruction_templates.json` a failli être supprimé avec son endpoint : il
-  alimente aussi `scene_instruction_loader`, donc la génération.
+  `config/author_profile_templates.json` n'a plus d'endpoint de catalogue, mais
+  `author_profile_service.list_prebuilt()` le lit toujours.
 - **`model_copy(update=…)` ne revalide pas.** Une valeur hors `Literal` traverse un GET en
   silence, puis fait tomber le premier constructeur Pydantic qui la reçoit. C'est ainsi qu'un
   `relation` désaligné donnait 500 sur les suggestions et rien sur la liste.
