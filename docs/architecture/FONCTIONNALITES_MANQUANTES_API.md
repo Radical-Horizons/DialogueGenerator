@@ -25,5 +25,19 @@ Ce que l'ancienne interface desktop savait faire, ou que les premières spécifi
 |---|---|
 | Reprendre un autre dialogue comme contexte d'une génération | Retiré le 2026-12-24. `previous_dialogue_preview` reste accepté des vieux onglets et ignoré. La continuité d'une scène vient du chemin du graphe (`services/dialogue_path_context.py`) |
 | Commit et push Git des dialogues générés | Prévu par [`Spécification technique.md`](../specifications/Spécification%20technique.md), jamais codé. Les scènes ont leurs versions et leurs sauvegardes (`/api/v1/documents/{document_id}/versions`, `/api/v1/scene-backups`) |
-| Événements notables : une variante par combinaison d'états narratifs | Jamais codé |
+| Événements notables : une variante par combinaison d'états narratifs | Jamais codé ; l'idée est décrite plus bas |
 | Statistiques lues dans le jeu Unity en cours (FR94) | `runtime_source.status` vaut toujours `disconnected` ; voir [`game-systems-integration.md`](../guides/game-systems-integration.md) |
+
+## L'idée des « événements notables »
+
+Pour qu'une scène réagisse à ce que le joueur a fait avant, chaque point de bascule du récit
+(`decision_guilde_voleurs`, `issue_bataille_fort_dragon`) aurait plusieurs états. Chaque état porterait
+une valeur courte pour le jeu et une description écrite pour le modèle : « Lors de l'assaut de la garde
+sur le repaire, le joueur, pourtant membre de la guilde, a livré ses compagnons contre une promesse de
+clémence. »
+
+L'auteur choisirait les événements qui comptent pour la scène, et l'outil générerait une variante par
+combinaison d'états, un appel au modèle chacune : trois états et deux états, six variantes.
+
+À résoudre avant de s'y mettre : l'explosion du nombre de combinaisons, donc du coût ; la cohérence de
+descriptions assemblées ; les événements qui dépendent les uns des autres.

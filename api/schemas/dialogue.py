@@ -171,7 +171,7 @@ class BasePromptRequest(BaseModel):
         default=ModelNames.GPT_5_MINI,
         description="Identifiant du modèle LLM (estimation tokens / coût / comptage prompt)",
     )
-    # Plafond API — doit couvrir le slider UI (COMPLETION_TOKENS_LIMITS.MAX) ; voir .cursor/rules/api_validation_errors.mdc
+    # Plafond API — doit couvrir le slider UI (COMPLETION_TOKENS_LIMITS.MAX) ; voir .claude/rules/api_validation_errors.md
     max_completion_tokens: Optional[int] = Field(
         default=None,
         ge=100,

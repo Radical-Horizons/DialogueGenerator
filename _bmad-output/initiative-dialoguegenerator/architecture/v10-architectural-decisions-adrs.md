@@ -585,7 +585,7 @@ React Flow est utilisé en **mode controlled** : les `nodes` et `edges` passés 
 - [ ] Le viewport (zoom/pan) n'est pas persisté dans le store document.
 - [ ] Aucune régression : edges visibles après clic sur un nœud ; pas de scintillement des étiquettes lors du drag (avec optimisations si besoin).
 
-**Référence :** React Flow "controlled" pattern (état dans le parent, handlers mettent à jour cet état) ; doc projet `docs/architecture/state-management-frontend.md`, `docs/architecture/graph-conversion-architecture.md`.
+**Référence :** React Flow "controlled" pattern (état dans le parent, handlers mettent à jour cet état) ; doc projet `docs/architecture/architecture.md`, `docs/architecture/graph-conversion-architecture.md`.
 
 ---
 
@@ -642,7 +642,7 @@ Un seul **format de document canonique** partagé par tout le pipeline : **Unity
 - E2E : édition line/speaker/choice sans perte ; connecter/déconnecter ; dupliquer nœud (nouveaux node.id et choiceId, refs effacées) ; reload avec layout.
 - Perf : cible confort + borne stress (milliers de nœuds, 4/8 choices selon métier), p95 frappe/drag/load sans nœuds invisibles.
 
-**Référence :** Document de synthèse architecte consultant + 6 décisions associées (à déposer dans `docs/architecture/`, ex. `pipeline-unity-backend-front-architecture.md`). Processus de validation et mise en place : `docs/architecture/validation-et-mise-en-place-decisions.md`.
+**Référence :** Document de synthèse architecte consultant, six décisions associées et leur mise en place : `docs/architecture/pipeline-unity-backend-front-architecture.md`.
 
 ---
 

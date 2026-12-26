@@ -17,7 +17,7 @@ DialogueGenerator est un **projet brownfield production-ready** avec une archite
 - **Zustand** (State management)
   - Rationale : Léger, performant, moins verbeux que Redux
   - Usage : Auth, état global, pas de prop drilling
-- **React Flow 12** (Graph editor)
+- **React Flow** (Graph editor), paquet `reactflow` 11
   - Rationale : SSR/SSG support, dark mode natif, reactive flows
   - Usage : Visualisation/édition graphes de dialogues (centaines nœuds)
 - **Vitest** + **React Testing Library** (Tests)
@@ -228,4 +228,4 @@ class ServiceContainer:
 - Panneau Détails étroit (340px, contraint pour feedback)
 
 ---
-
+

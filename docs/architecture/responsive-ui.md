@@ -104,7 +104,7 @@ Config Playwright dédiée : `playwright.pwa.config.ts` (non incluse dans `npm r
 2. Redimensionner à **≥320px** de large (DevTools device mode).
 3. Vérifier : pas de scroll horizontal document, drawers &lt;1024px, barre du graphe sur une rangée.
 
-Référence agents : `.cursor/skills/dialogue-frontend/SKILL.md` et `.cursor/rules/responsive_frontend.mdc`.
+Référence agents : `.claude/skills/dialogue-frontend/SKILL.md` et `.claude/rules/responsive_frontend.md`.
 
 ---
 
