@@ -32,6 +32,7 @@ from api.services.scene_lot_job_manager import SceneLotJobManager
 from constants import ModelNames
 from services.generation_intention import intent_notes_enabled
 from services.graph_node_orchestrator import GenerationResult
+from services.llm_call_provenance import BilledCall, report_llm_cost
 from services.llm_usage_action import action_for_new_call
 from services.scene_slots import enumerate_scene_slots
 from services.token_estimation_service import INTENT_NOTE_COMPLETION_TOKENS, expected_completion_tokens
@@ -42,6 +43,8 @@ WRITTEN_TOKENS = 800
 # Le modèle par défaut raisonne : son raisonnement est facturé avec la réponse.
 COMPLETION_TOKENS = expected_completion_tokens(WRITTEN_TOKENS, ModelNames.STANDARD)
 DIALOGUE_ID = "scene-forge"
+CALL = BilledCall(cost_usd=0.0125, prompt_tokens=12_000, completion_tokens=430)
+"""Ce que chaque appel du modèle simulé facture."""
 
 # START : réponse libre, réponse testée (RÉUSSITE écrite), réponse reliée à A ; A : une réponse.
 NODES: List[Dict[str, Any]] = [
@@ -101,6 +104,7 @@ class FakeOrchestrator:
         self.started.set()
         if self.gate is not None:
             await self.gate.wait()
+        report_llm_cost(CALL)
         parent = kwargs["parent_node_id"]
         index = kwargs["target_choice_index"]
         outcome = kwargs["target_outcome"] or "-"
@@ -136,7 +140,6 @@ async def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[
     orchestrator = FakeOrchestrator()
     jobs = SceneLotJobManager(storage_path=tmp_path / "scene_lot_jobs.json")
     llm_client = MagicMock()
-    llm_client.last_call_cost = 0.0125
     monkeypatch.setattr(
         "api.routers.graph_generation.create_llm_client_for_router",
         lambda *args, **kwargs: llm_client,
@@ -388,6 +391,9 @@ async def test_lot_porte_estimation_et_depense_en_euros(api: Dict[str, Any]) -> 
     job = (await api["http"].get(f"{BASE}/{created['job_id']}")).json()
     # Un échec facturé compte aussi : 5 appels à 0,0125 $.
     assert job["spent_cost_eur"] == pytest.approx(5 * 0.0125 * USD_TO_EUR_RATE)
+    # Tokens réels de ces appels, pas une part de l'estimation du lancement.
+    assert job["spent_tokens"] == 5 * (12_000 + 430)
+    assert {result["spent_tokens"] for result in job["results"].values()} == {12_430}
     assert job["estimated_cost_eur"] == pytest.approx(estimated_eur)
 
     api["orchestrator"].fail_on = set()

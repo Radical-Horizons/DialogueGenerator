@@ -162,7 +162,8 @@ class SceneLotSlotResult(BaseModel):
         None, description="Réponse de generate-node (applyGenerateNodeResponse côté front)"
     )
     call_id: Optional[str] = None
-    cost_usd: float = 0.0
+    cost_usd: float = Field(0.0, description="Coût réel des appels de cet emplacement, échecs compris")
+    spent_tokens: int = Field(0, description="Tokens réels de ces appels, prompt et réponse")
     error: Optional[str] = None
     finished_at: str = ""
     applied: bool = Field(
@@ -196,6 +197,7 @@ class SceneLotJobResponse(BaseModel):
     prompt_tokens: int = Field(0, description="Tokens de prompt estimés pour tout le lot, au lancement")
     completion_tokens: int = Field(0, description="Tokens de réponse estimés pour tout le lot")
     estimated_cost_eur: float = Field(0.0, description="Coût estimé du lot, en euros (taux d'estimate-cost)")
+    spent_tokens: int = Field(0, description="Tokens engagés : somme des spent_tokens des résultats")
     spent_cost_eur: float = Field(
         0.0, description="Dépense engagée : somme des cost_usd des résultats, en euros"
     )

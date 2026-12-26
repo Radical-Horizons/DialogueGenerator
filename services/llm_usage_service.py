@@ -6,7 +6,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from uuid import uuid4
 
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS, LLMUsageRecord
-from services.llm_call_provenance import report_llm_call, report_llm_cost
+from services.llm_call_provenance import BilledCall, report_llm_call, report_llm_cost
 from services.llm_cost_estimation import USD_TO_EUR_RATE
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import action_for_new_call
@@ -177,7 +177,7 @@ class LLMUsageService:
             self.repository.save(record)
             if success:
                 report_llm_call(call_id)
-            report_llm_cost(estimated_cost)
+            report_llm_cost(BilledCall(estimated_cost, prompt_tokens, completion_tokens))
             
             # Mettre à jour le budget dès que l'appel a été facturé : une réponse reçue mais
             # inexploitable (refus, tronquée, mal formée) coûte autant qu'une réussie.

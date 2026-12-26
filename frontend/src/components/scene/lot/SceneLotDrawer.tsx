@@ -39,7 +39,6 @@ import {
   scopeAvailable,
   scopeCounts,
   slotPath,
-  spentTokens,
   type LotAnchor,
   type LotParentRow,
 } from '../../../utils/sceneLotModel'
@@ -545,7 +544,7 @@ function LotBody({ titleOf }: { titleOf: (id: string) => string }) {
           <dd style={ddStyle(redesignState.pending)} data-testid="lot-pending">{pending}</dd>
           <dt style={dtStyle}>{LOT_LABELS.tokens}</dt>
           <dd style={ddStyle()} data-testid="lot-tokens">
-            {`≈ ${groupThousands(spentTokens(job))}`}
+            {groupThousands(job.spent_tokens)}
             <span style={{ color: redesignText.muted }}>{`${LOT_LABELS.of}≈ ${groupThousands(Math.round(job.prompt_tokens + job.completion_tokens))}`}</span>
           </dd>
           <dt style={dtStyle}>{LOT_LABELS.cost}</dt>

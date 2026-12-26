@@ -133,9 +133,9 @@ async def select_context(
     search_id = body.search_id
     should_stop = None if search_id is None else lambda: _stops.is_stopped(owner, search_id)
     try:
-        with capture_llm_cost() as costs:
+        with capture_llm_cost() as billed:
             response = await select_and_render_context(body, selector, context_builder, system_pages, should_stop)
-        response.cost_eur = usd_to_eur(sum(costs))
+        response.cost_eur = usd_to_eur(sum(call.cost_usd for call in billed))
     except ImposedAndExcludedError as exc:
         raise ValidationException(message=str(exc), details={"hints": str(exc)}, request_id=request_id) from exc
     except Exception as exc:

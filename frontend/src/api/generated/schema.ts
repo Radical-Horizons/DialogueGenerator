@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 44d0535b3dcbe64d
+// Schéma : e9ac8388d3663e47
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -2340,6 +2340,8 @@ export interface components {
             /** @default 0 */
             estimated_cost_eur: number;
             /** @default 0 */
+            spent_tokens: number;
+            /** @default 0 */
             spent_cost_eur: number;
         };
         SceneLotListResponse: {
@@ -2419,6 +2421,8 @@ export interface components {
             call_id: string | null;
             /** @default 0 */
             cost_usd: number;
+            /** @default 0 */
+            spent_tokens: number;
             error: string | null;
             /** @default  */
             finished_at: string;
