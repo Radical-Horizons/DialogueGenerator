@@ -335,3 +335,4 @@ def test_an_unreadable_scene_is_not_a_missing_one(
     else:
         assert (response.status_code, error["code"]) == (422, "VALIDATION_ERROR")
         assert error["message"] == "Le fichier de cette scène est illisible."
+        assert error["details"] == {}, "l'interface recopie les détails sous le message"

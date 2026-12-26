@@ -322,14 +322,14 @@ async def unreadable_budget_handler(request: Request, exc: CostBudgetUnreadableE
 async def unreadable_scene_handler(
     request: Request, exc: DialogueMetadataUnreadableError
 ) -> JSONResponse:
-    """Scène présente au fichier abîmé : l'auteur ne doit pas la croire effacée."""
+    """Scène présente au fichier abîmé : l'auteur ne doit pas la croire effacée.
+
+    Sans ``details`` : l'interface recopie sous le message ce qu'elle y trouve.
+    """
     logger.warning("Scène illisible : %s (%s)", exc, exc.__cause__)
     return await api_exception_handler(
         request,
-        ValidationException(
-            message="Le fichier de cette scène est illisible.",
-            details={"document_id": str(exc)},
-        ),
+        ValidationException(message="Le fichier de cette scène est illisible."),
     )
 
 
