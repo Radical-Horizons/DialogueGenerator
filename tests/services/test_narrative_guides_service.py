@@ -74,15 +74,6 @@ class TestNarrativeGuidesService:
         assert guides["dialogue_guide"] == ""
         assert guides["narrative_guide"] == ""
     
-    def test_format_for_prompt(self, guides_service):
-        """Test du formatage pour injection dans le prompt."""
-        guides = guides_service.load_guides()
-        formatted = guides_service.format_for_prompt(guides)
-        
-        assert "[GUIDES NARRATIFS]" in formatted
-        assert "GUIDE DES DIALOGUES" in formatted
-        assert "GUIDE DE NARRATION" in formatted
-    
     def test_simplify_markdown(self, guides_service):
         """Test de la simplification du markdown."""
         content = """<callout>Test</callout>

@@ -90,7 +90,6 @@ class PromptEngine:
         context_builder: Optional[Any] = None,
         vocab_service: Optional[Any] = None,
         guides_service: Optional[Any] = None,
-        enricher: Optional[Any] = None,
         prompt_builder: Optional[Any] = None
     ) -> None:
         """
@@ -102,11 +101,10 @@ class PromptEngine:
             context_builder (Optional[ContextBuilder]): Instance de ContextBuilder à utiliser.
                                                        Si None, une instance sera créée quand nécessaire.
             vocab_service (Optional[VocabularyService]): Instance de VocabularyService à utiliser.
-                                                        Si None, une instance sera créée quand nécessaire.
+                                                        Si None, le prompt n'a pas de vocabulaire.
             guides_service (Optional[NarrativeGuidesService]): Instance de NarrativeGuidesService à utiliser.
-                                                              Si None, une instance sera créée quand nécessaire.
-            enricher (Optional[PromptEnricher]): Instance de PromptEnricher à utiliser.
-                                                Si None, une instance sera créée avec les services fournis.
+                                                              Si None, le prompt n'a pas de guides.
+            prompt_builder (Optional[PromptBuilder]): Constructeur du XML ; None = créé avec les services ci-dessus.
         """
         self.system_prompt_template: str = (
             self._load_default_system_prompt() if system_prompt_template is None else system_prompt_template
@@ -115,25 +113,13 @@ class PromptEngine:
         # Stocker le ContextBuilder pour réutilisation (évite les instanciations redondantes)
         self._context_builder: Optional[Any] = context_builder
         
-        # Stocker les services pour réutilisation (évite les instanciations redondantes)
-        self._vocab_service: Optional[Any] = vocab_service
-        self._guides_service: Optional[Any] = guides_service
-        
-        # Créer PromptEnricher si non fourni
-        if enricher is None:
-            from services.prompt_enricher import PromptEnricher
-            enricher = PromptEnricher(
-                vocab_service=self._vocab_service,
-                guides_service=self._guides_service
-            )
-        self._enricher: Optional[Any] = enricher
-        
         # Créer PromptBuilder si non fourni
         if prompt_builder is None:
             from services.prompt_builder import PromptBuilder
             prompt_builder = PromptBuilder(
                 context_builder=self._context_builder,
-                enricher=self._enricher
+                vocab_service=vocab_service,
+                guides_service=guides_service,
             )
         self._prompt_builder: Any = prompt_builder
 

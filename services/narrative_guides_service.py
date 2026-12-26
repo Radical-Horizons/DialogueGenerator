@@ -1,7 +1,7 @@
 """Service pour gérer les guides narratifs (Guide des dialogues + Guide de narration)."""
 import logging
 import re
-from typing import Dict, Any
+from typing import Dict
 
 from services.notion_cache import get_notion_cache
 
@@ -25,7 +25,7 @@ class NarrativeGuidesService:
         self.cache = cache
         logger.info("NarrativeGuidesService initialisé")
     
-    def load_guides(self) -> Dict[str, Any]:
+    def load_guides(self) -> Dict[str, str]:
         """Charge les guides depuis le cache.
         
         Returns:
@@ -50,36 +50,14 @@ class NarrativeGuidesService:
         
         return guides
     
-    def format_for_prompt(self, guides: Dict[str, Any]) -> str:
-        """Formate les guides pour injection dans le prompt système.
-        
-        Args:
-            guides: Dictionnaire avec les guides.
-        
+    def load_for_prompt(self) -> Dict[str, str]:
+        """Guides tels que le modèle les lit : sans callouts, mentions ni balises.
+
         Returns:
-            Texte formaté pour injection dans le prompt.
+            Textes ``dialogue_guide`` et ``narrative_guide``, vides s'ils n'ont pas été synchronisés.
         """
-        lines = ["[GUIDES NARRATIFS]"]
-        
-        # Guide des dialogues
-        dialogue_content = guides.get("dialogue_guide", "")
-        if dialogue_content:
-            lines.append("\n--- GUIDE DES DIALOGUES ---")
-            # Simplifier le markdown pour le prompt (enlever les callouts complexes)
-            simplified = self._simplify_markdown(dialogue_content)
-            lines.append(simplified)
-        
-        # Guide de narration
-        narrative_content = guides.get("narrative_guide", "")
-        if narrative_content:
-            lines.append("\n--- GUIDE DE NARRATION ---")
-            simplified = self._simplify_markdown(narrative_content)
-            lines.append(simplified)
-        
-        formatted_text = "\n".join(lines)
-        logger.debug(f"Formatage guides: {len(formatted_text)} caractères")
-        return formatted_text
-    
+        return {name: self._simplify_markdown(content) for name, content in self.load_guides().items()}
+
     def _simplify_markdown(self, content: str) -> str:
         """Simplifie le markdown pour le prompt (enlève les balises complexes).
         

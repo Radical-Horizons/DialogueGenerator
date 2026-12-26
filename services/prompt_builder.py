@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 from utils.xml_utils import clean_xml_text
 from services.dialogue_dramatic_progression import DIALOGUE_ORALITY_PROMPT_LINES
-from services.prompt_xml_parsers import build_narrative_guides_xml, build_vocabulary_xml
+from services.prompt_reference_xml import build_narrative_guides_xml, build_vocabulary_xml
 from services.context_budget_allocator import BudgetAllocation, allocate_context_budget_with_cuts
 from services.context_truncator import cap_context_text_to_budget, get_shared_truncator
 from services.context_serializer.text_serializer import TextSerializer
@@ -52,7 +52,8 @@ if TYPE_CHECKING:
     from core.prompt.prompt_engine import PromptInput
     from core.context.context_builder import ContextBuilder
     from models.prompt_structure import ContextItem, PromptStructure
-    from services.prompt_enricher import PromptEnricher
+    from services.narrative_guides_service import NarrativeGuidesService
+    from services.vocabulary_service import VocabularyService
 
 logger = logging.getLogger(__name__)
 
@@ -61,23 +62,25 @@ class PromptBuilder:
     """Constructeur de la structure XML des prompts.
     
     Responsabilité unique : construction de la structure XML des sections du prompt.
-    Ne gère pas les enrichissements (vocabulaire, guides) qui sont délégués à PromptEnricher.
     Ne gère pas le comptage de tokens ni le hash, qui sont gérés par PromptEngine.
     """
     
     def __init__(
         self,
         context_builder: Optional['ContextBuilder'] = None,
-        enricher: Optional['PromptEnricher'] = None
+        vocab_service: Optional['VocabularyService'] = None,
+        guides_service: Optional['NarrativeGuidesService'] = None,
     ):
         """Initialise le PromptBuilder.
         
         Args:
             context_builder: ContextBuilder pour la sérialisation du contexte structuré.
-            enricher: PromptEnricher pour les enrichissements (vocabulaire, guides).
+            vocab_service: Vocabulaire du monde ; sans lui, pas de section <vocabulary>.
+            guides_service: Guides narratifs ; sans lui, pas de section <narrative_guides>.
         """
         self._context_builder = context_builder
-        self._enricher = enricher
+        self._vocab_service = vocab_service
+        self._guides_service = guides_service
     
     def build_structure(self, input: 'PromptInput') -> ET.Element:
         """Construit la structure XML complète du prompt.
@@ -475,23 +478,9 @@ class PromptBuilder:
         Returns:
             Élément XML <narrative_guides> ou None si la section est vide.
         """
-        if not input.include_narrative_guides:
+        if not input.include_narrative_guides or self._guides_service is None:
             return None
-        
-        if not self._enricher:
-            return None
-        
-        guides_parts: List[str] = []
-        guides_parts = self._enricher.enrich_with_narrative_guides(
-            guides_parts,
-            input.include_narrative_guides,
-            format_style="unity",
-        )
-        
-        if not guides_parts:
-            return None
-        
-        return build_narrative_guides_xml("\n".join(guides_parts))
+        return build_narrative_guides_xml(self._guides_service.load_for_prompt())
     
     def _build_vocabulary_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Construit la section <vocabulary> directement en XML.
@@ -502,19 +491,12 @@ class PromptBuilder:
         Returns:
             Élément XML <vocabulary> ou None si la section est vide.
         """
-        if not input.vocabulary_config:
+        if not input.vocabulary_config or self._vocab_service is None:
             return None
-        
-        if not self._enricher:
-            return None
-        
-        vocab_parts: List[str] = []
-        vocab_parts = self._enricher.enrich_with_vocabulary(vocab_parts, input.vocabulary_config, input.context_summary, format_style="unity")
-        
-        if not vocab_parts:
-            return None
-        
-        return build_vocabulary_xml("\n".join(vocab_parts))
+        terms = self._vocab_service.filter_by_config(
+            self._vocab_service.load_vocabulary(), input.vocabulary_config, input.context_summary
+        )
+        return build_vocabulary_xml(terms)
     
     def _build_scene_instructions_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Construit la section <scene_instructions> directement en XML.

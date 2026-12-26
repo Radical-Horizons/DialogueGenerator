@@ -80,24 +80,6 @@ class TestVocabularyService:
         
         assert len(terms) == 0
     
-    def test_format_for_prompt(self, vocabulary_service):
-        """Test du formatage pour injection dans le prompt."""
-        all_terms = vocabulary_service.load_vocabulary()
-        formatted = vocabulary_service.format_for_prompt(all_terms)
-        
-        assert "[VOCABULAIRE ALTEIR]" in formatted
-        assert "Alteir: Le monde principal du jeu" in formatted
-        assert "Mana: Énergie magique" in formatted
-    
-    def test_format_for_prompt_max_terms(self, vocabulary_service):
-        """Test du formatage avec limitation du nombre de termes."""
-        all_terms = vocabulary_service.load_vocabulary()
-        formatted = vocabulary_service.format_for_prompt(all_terms, max_terms=2)
-        
-        assert "[VOCABULAIRE ALTEIR]" in formatted
-        # Vérifier qu'il y a une note sur les termes non affichés
-        assert "autres termes non affichés" in formatted
-    
     def test_get_statistics(self, vocabulary_service):
         """Test du calcul des statistiques."""
         all_terms = vocabulary_service.load_vocabulary()
