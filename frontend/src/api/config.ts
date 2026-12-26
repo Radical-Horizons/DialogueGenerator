@@ -7,7 +7,7 @@ import type {
   ContextFieldsResponse,
   ContextFieldSuggestionsResponse,
   ContextPreviewResponse,
-} from '../store/contextConfigStore'
+} from '../types/contextFields'
 
 export interface DefaultSystemPromptResponse {
   prompt: string

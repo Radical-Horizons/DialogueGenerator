@@ -118,7 +118,6 @@ export default tseslint.config(
     'src/store/slices/generationSlice.ts': 770,
     'src/store/sceneLotStore.ts': 546,
     'src/store/editJournalStore.ts': 534,
-    'src/store/contextConfigStore.ts': 484,
     'src/store/rewriteStore.ts': 403,
   }).map(([file, max]) => ({ files: [file], rules: storeSize(max) })),
 )

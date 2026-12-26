@@ -1,5 +1,6 @@
 /** Arbre des champs de contexte d'une catégorie du GDD, tel que l'écran de sélection l'affiche. */
-import type { FieldInfo } from '../../store/contextConfigStore'
+import type { FieldInfo } from '../../types/contextFields'
+import { isEnabledFlag } from '../../utils/contextFields'
 import { fieldPathTreeHierarchy } from './fieldPathTreeHierarchy'
 
 export interface FieldNode {
@@ -7,10 +8,6 @@ export interface FieldNode {
   label: string
   fieldInfo: FieldInfo
   children: FieldNode[]
-}
-
-export function isEnabledFlag(value: boolean | string | undefined): boolean {
-  return value === true || value === 'true'
 }
 
 /** Champs d'un onglet : métadonnées ou contexte narratif ; les champs uniques ont leur propre liste. */
