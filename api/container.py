@@ -267,10 +267,7 @@ class ServiceContainer:
         """Retourne le service métier des collections de dialogues."""
         with self._creation_lock:
             if self._collection_service is None:
-                self._collection_service = CollectionService(
-                    collections_repository=self.get_collections_repository(),
-                    dialogues_index_repository=self.get_dialogues_index_repository(),
-                )
+                self._collection_service = CollectionService(self.get_collections_repository())
                 logger.info("CollectionService initialisé dans le container.")
             return self._collection_service
 

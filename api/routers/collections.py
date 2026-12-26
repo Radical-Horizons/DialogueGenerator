@@ -15,20 +15,19 @@ from api.schemas.collections import (
     CollectionResponse,
     CollectionUpdateRequest,
 )
-from services.collection_service import (
-    CollectionDeleteResult,
-    CollectionDocumentNotFoundError,
-    CollectionNotFoundError,
-    CollectionService,
-    CollectionView,
-)
+from services.collection_service import CollectionDeleteResult, CollectionService
 from services.document_id_validation import validate_document_id
+from services.repositories.sqlite.collections_repository import (
+    CollectionDocumentNotFoundError,
+    CollectionEntry,
+    CollectionNotFoundError,
+)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-def _to_response(view: CollectionView) -> CollectionResponse:
-    """Mappe une vue service vers le schéma API."""
+def _to_response(view: CollectionEntry) -> CollectionResponse:
+    """Mappe une collection vers le schéma API."""
     return CollectionResponse(
         id=view.id,
         name=view.name,
@@ -160,12 +159,7 @@ def add_dialogues_to_collection(
         view = collection_service.add_dialogues(
             collection_id, current_user, document_ids
         )
-    except CollectionNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-    except CollectionDocumentNotFoundError as exc:
+    except (CollectionNotFoundError, CollectionDocumentNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),

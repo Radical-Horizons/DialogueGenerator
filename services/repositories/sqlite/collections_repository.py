@@ -4,13 +4,36 @@ from __future__ import annotations
 
 from typing import Any
 from dataclasses import dataclass
+import json
 
 from services.repositories.sqlite.connection import DatabaseConnection
+from services.repositories.sqlite.id_list import IN_ID_LIST, id_list
+
+_SELECT_COLLECTIONS = """
+    SELECT id, name, description, icon, owner_id, created_at, updated_at,
+           (
+               SELECT json_group_array(document_id)
+               FROM (
+                   SELECT document_id FROM collection_dialogues
+                   WHERE collection_id = collections.id
+                   ORDER BY document_id
+               )
+           )
+    FROM collections
+"""
+
+
+class CollectionNotFoundError(LookupError):
+    """Collection absente ou hors périmètre du demandeur."""
+
+
+class CollectionDocumentNotFoundError(LookupError):
+    """Un ``document_id`` n'existe pas dans ``dialogues_index``."""
 
 
 @dataclass(frozen=True)
 class CollectionEntry:
-    """Collection persistée appartenant à un utilisateur."""
+    """Collection persistée d'un utilisateur, avec ses dialogues."""
 
     id: str
     name: str
@@ -19,6 +42,7 @@ class CollectionEntry:
     owner_id: str
     created_at: str
     updated_at: str
+    dialogue_ids: list[str]
 
 
 class CollectionsRepository:
@@ -43,6 +67,7 @@ class CollectionsRepository:
             owner_id=str(row[4]),
             created_at=str(row[5]),
             updated_at=str(row[6]),
+            dialogue_ids=json.loads(row[7]),
         )
 
     def create(
@@ -82,11 +107,7 @@ class CollectionsRepository:
     def get_by_id(self, collection_id: str) -> CollectionEntry | None:
         """Retourne une collection par identifiant, ou ``None``."""
         rows = self._database.execute_fetchall(
-            """
-            SELECT id, name, description, icon, owner_id, created_at, updated_at
-            FROM collections
-            WHERE id = ?
-            """,
+            f"{_SELECT_COLLECTIONS} WHERE id = ?",
             (collection_id,),
         )
         return self._from_row(rows[0] if rows else None)
@@ -94,12 +115,7 @@ class CollectionsRepository:
     def list_for_owner(self, owner_id: str) -> list[CollectionEntry]:
         """Liste les collections d'un propriétaire, triées par nom."""
         rows = self._database.execute_fetchall(
-            """
-            SELECT id, name, description, icon, owner_id, created_at, updated_at
-            FROM collections
-            WHERE owner_id = ?
-            ORDER BY name COLLATE NOCASE ASC, id ASC
-            """,
+            f"{_SELECT_COLLECTIONS} WHERE owner_id = ? ORDER BY name COLLATE NOCASE ASC, id ASC",
             (owner_id,),
         )
         return [entry for row in rows if (entry := self._from_row(row)) is not None]
@@ -151,24 +167,33 @@ class CollectionsRepository:
                 return -1
         return count
 
-    def list_document_ids(self, collection_id: str) -> list[str]:
-        """Retourne les ``document_id`` membres d'une collection."""
-        rows = self._database.execute_fetchall(
-            """
-            SELECT document_id
-            FROM collection_dialogues
-            WHERE collection_id = ?
-            ORDER BY document_id ASC
-            """,
-            (collection_id,),
-        )
-        return [str(row[0]) for row in rows]
+    def add_documents(self, collection_id: str, owner_id: str, document_ids: list[str]) -> None:
+        """Ajoute des dialogues à une collection ; ceux qui y sont déjà ne changent rien.
 
-    def add_documents(self, collection_id: str, document_ids: list[str]) -> None:
-        """Ajoute des dialogues (INSERT OR IGNORE — idempotent)."""
-        if not document_ids:
-            return
+        Vérification et ajout tiennent dans une transaction : ni la collection ni un dialogue ne
+        peut disparaître entre les deux.
+
+        Raises:
+            CollectionNotFoundError: Collection absente, ou d'un autre propriétaire.
+            CollectionDocumentNotFoundError: Un des dialogues n'existe pas ; aucun n'est ajouté.
+        """
         with self._database.transaction(immediate=True) as connection:
+            owned = connection.execute(
+                "SELECT 1 FROM collections WHERE id = ? AND owner_id = ?",
+                (collection_id, owner_id),
+            ).fetchone()
+            if owned is None:
+                raise CollectionNotFoundError("Collection introuvable")
+            known = {
+                str(row[0])
+                for row in connection.execute(
+                    f"SELECT document_id FROM dialogues_index WHERE document_id {IN_ID_LIST}",
+                    (id_list(document_ids),),
+                )
+            }
+            missing = next((item for item in document_ids if item not in known), None)
+            if missing is not None:
+                raise CollectionDocumentNotFoundError(f"Dialogue introuvable: {missing}")
             connection.executemany(
                 """
                 INSERT OR IGNORE INTO collection_dialogues(collection_id, document_id)
