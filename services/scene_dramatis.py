@@ -2,14 +2,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from api.schemas.dialogue import ContextSelection
 from constants import PlayableCharacters
+from services.gdd_relation_resolver import resolve_scene_location_labels
 from services.text_folding import comparable_name
 
 PLAYABLE_CHARACTERS: Tuple[str, ...] = PlayableCharacters.NAMES
 NPC_FORBIDDEN_NAMES: Tuple[str, ...] = (PlayableCharacters.ETHEEREE,)
 DEFAULT_PLAYER_CHARACTER: str = PlayableCharacters.DEFAULT_PLAYER
+UNNAMED_NPC: str = "PNJ"
+"""Interlocuteur quand personne ne peut l'être : aucune fiche ne lui correspond."""
 
 
 def normalize_character_name(name: str) -> str:
@@ -104,12 +108,7 @@ def infer_parent_location_for_scene(
     Returns:
         Nom canonique du lieu parent, ou None.
     """
-    if not context_builder:
-        return None
     location_names = context_builder.get_locations_names()
-    if not location_names:
-        return None
-
     sub_key = normalize_character_name(sous_lieu)
     for loc_name in location_names:
         if normalize_character_name(loc_name) == sub_key:
@@ -129,7 +128,7 @@ def infer_parent_location_for_scene(
 
 
 def order_scene_character_names(
-    names: Sequence[str],
+    names: Iterable[str],
     dramatis: SceneDramatis,
 ) -> List[str]:
     """Ordonne les personnages : PNJ speaker d'abord, PJ ensuite, puis le reste (alpha).
@@ -215,7 +214,7 @@ def resolve_scene_dramatis(
                 resolve_canonical_name_from_catalog(name, character_catalog)
                 for name in candidates
             ]
-        npc = candidates[0] if candidates else "PNJ"
+        npc = candidates[0] if candidates else UNNAMED_NPC
     elif character_catalog:
         npc = resolve_canonical_name_from_catalog(npc, character_catalog)
 
@@ -243,103 +242,84 @@ def context_has_location(context: Any) -> bool:
 
 
 def enrich_context_selections_for_scene(
-    context: Any,
+    context: ContextSelection | Dict[str, Any],
     dramatis: SceneDramatis,
     *,
     context_builder: Any = None,
-) -> Any:
-    """Injecte PJ/PNJ/lieu dans le contexte ; aucun personnage que la scène ne nomme pas.
+) -> ContextSelection:
+    """Injecte PJ/PNJ/lieu dans une copie du contexte ; aucun personnage que la scène ne nomme pas.
 
     Une scène qui porte une recherche (``gdd_search``) reçoit la région de son lieu dans toutes les
     générations, ouverture comprise.
     """
-    from api.schemas.dialogue import ContextSelection
-
-    if isinstance(context, ContextSelection):
-        data = context.model_copy(deep=True)
-    elif isinstance(context, dict):
-        data = ContextSelection.model_validate(context)
-    else:
-        raise TypeError("context doit être ContextSelection ou dict")
+    data = ContextSelection.model_validate(context).model_copy(deep=True)
     if data.gdd_search is not None and data.gdd_search.searched:
         data = ContextSelection.model_validate(place_scene_selections(data.model_dump(), context_builder))
-
-    protagonists = {
+    data.scene_protagonists = {
         "personnage_a": dramatis.player_character_id,
         "personnage_b": dramatis.npc_speaker_id,
     }
-    data.scene_protagonists = protagonists
-
-    full_set = set(data.characters_full or [])
-    excerpt_set = set(data.characters_excerpt or [])
-
-    # PNJ speaker : fiche complète (voix/registre indispensables à l'incarnation).
-    if dramatis.npc_speaker_id and dramatis.npc_speaker_id != "PNJ":
-        excerpt_set.discard(dramatis.npc_speaker_id)
-        full_set.add(dramatis.npc_speaker_id)
-
-    # PJ : extrait ciblé (résumé + champs voix essentiels via mode excerpt) pour libérer le budget.
-    if dramatis.player_character_id:
-        full_set.discard(dramatis.player_character_id)
-        excerpt_set.add(dramatis.player_character_id)
-
+    _add_cast(data, dramatis)
     if data.scene_location:
-        scene_loc = dict(data.scene_location)
-        location_records: Sequence[Dict[str, Any]] = ()
-        if context_builder and hasattr(context_builder, "locations"):
-            location_records = context_builder.locations or ()
-        if location_records:
-            from services.gdd_relation_resolver import resolve_scene_location_labels
-
-            scene_loc.update(resolve_scene_location_labels(scene_loc, location_records))
-
-        lieu = scene_loc.get("lieu")
-        sous_lieu = scene_loc.get("sous_lieu")
-        location_names: Sequence[str] = ()
-        if context_builder:
-            location_names = context_builder.get_locations_names()
-
-        if isinstance(lieu, str) and lieu.strip() and location_names:
-            canon_lieu = resolve_canonical_name_from_catalog(lieu, location_names)
-            scene_loc["lieu"] = canon_lieu
-            locs = list(data.locations_full or [])
-            if canon_lieu not in locs and canon_lieu not in (data.locations_excerpt or []):
-                locs.append(canon_lieu)
-                data.locations_full = locs
-        elif (
-            (not lieu or not str(lieu).strip())
-            and isinstance(sous_lieu, str)
-            and sous_lieu.strip()
-            and context_builder
-        ):
-            inferred = infer_parent_location_for_scene(
-                sous_lieu.strip(),
-                dramatis.npc_speaker_id,
-                context_builder,
-            )
-            if inferred:
-                scene_loc["lieu"] = inferred
-                locs = list(data.locations_full or [])
-                if inferred not in locs and inferred not in (data.locations_excerpt or []):
-                    locs.append(inferred)
-                    data.locations_full = locs
-
-        loc_name = scene_loc.get("sous_lieu") or scene_loc.get("lieu")
-        if isinstance(loc_name, str) and loc_name.strip():
-            locs = list(data.locations_full or [])
-            if loc_name not in locs and loc_name not in (data.locations_excerpt or []):
-                if location_names:
-                    canon = resolve_canonical_name_from_catalog(loc_name, location_names)
-                    if canon in location_names and canon not in locs:
-                        locs.append(canon)
-                elif loc_name not in locs:
-                    locs.append(loc_name)
-                data.locations_full = locs
-        data.scene_location = scene_loc
-
-    data.characters_full = order_scene_character_names(sorted(full_set), dramatis)
-    data.characters_excerpt = order_scene_character_names(sorted(excerpt_set), dramatis)
+        _add_scene_place(data, data.scene_location, dramatis.npc_speaker_id, context_builder)
     return data
+
+
+def _add_cast(data: ContextSelection, dramatis: SceneDramatis) -> None:
+    """Met le PNJ en fiche complète et le PJ en extrait, quel que soit le mode choisi par l'auteur.
+
+    La voix et le registre du PNJ sont indispensables à l'incarnation ; du PJ, le résumé et les champs
+    de voix suffisent et libèrent le budget.
+    """
+    full = set(data.characters_full)
+    excerpt = set(data.characters_excerpt)
+    if dramatis.npc_speaker_id != UNNAMED_NPC:
+        excerpt.discard(dramatis.npc_speaker_id)
+        full.add(dramatis.npc_speaker_id)
+    full.discard(dramatis.player_character_id)
+    excerpt.add(dramatis.player_character_id)
+    data.characters_full = order_scene_character_names(full, dramatis)
+    data.characters_excerpt = order_scene_character_names(excerpt, dramatis)
+
+
+def _add_scene_place(
+    data: ContextSelection, scene_location: Dict[str, Any], npc_speaker_id: str, context_builder: Any
+) -> None:
+    """Nomme le lieu comme le GDD et met ses fiches en entier, sauf celles que l'auteur a déjà choisies.
+
+    Sans GDD, seul le plus précis de ``sous_lieu`` et ``lieu`` est ajouté.
+    """
+    place = dict(scene_location)
+    catalog: Sequence[str] = context_builder.get_locations_names() if context_builder else ()
+    if catalog:
+        place.update(resolve_scene_location_labels(place, context_builder.locations))
+        region = _scene_region(place, npc_speaker_id, context_builder, catalog)
+        if region:
+            place["lieu"] = region
+            if region not in data.locations_full and region not in data.locations_excerpt:
+                data.locations_full = [*data.locations_full, region]
+    data.scene_location = place
+
+    name = place.get("sous_lieu") or place.get("lieu")
+    if not isinstance(name, str) or not name.strip():
+        return
+    if name in data.locations_full or name in data.locations_excerpt:
+        return
+    fiche = resolve_canonical_name_from_catalog(name, catalog) if catalog else name
+    if fiche not in data.locations_full and (not catalog or fiche in catalog):
+        data.locations_full = [*data.locations_full, fiche]
+
+
+def _scene_region(
+    place: Dict[str, Any], npc_speaker_id: str, context_builder: Any, catalog: Sequence[str]
+) -> Optional[str]:
+    """Lieu de la scène sous son nom du GDD, ou déduit du sous-lieu et du PNJ quand il manque."""
+    lieu, sous_lieu = (str(place.get(key) or "").strip() for key in ("lieu", "sous_lieu"))
+    if lieu:
+        return resolve_canonical_name_from_catalog(lieu, catalog)
+    if sous_lieu:
+        return infer_parent_location_for_scene(sous_lieu, npc_speaker_id, context_builder)
+    return None
 
 
 def _with_region_excerpt(context_selections: Dict[str, Any], region: str) -> Dict[str, Any]:

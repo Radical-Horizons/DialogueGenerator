@@ -1,7 +1,11 @@
 """Tests résolution noms canoniques et lieu parent."""
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Dict, List, Optional
 from unittest.mock import MagicMock
+
+import pytest
 
 from api.schemas.dialogue import ContextSelection
 from constants import PlayableCharacters
@@ -12,6 +16,8 @@ from services.scene_dramatis import (
     resolve_scene_dramatis,
     SceneDramatis,
 )
+from tests.fixtures.mini_gdd import PORT
+from tests.fixtures.scene_search import build_scene_gdd
 
 
 def test_resolve_canonical_name_accent_insensitive() -> None:
@@ -67,3 +73,72 @@ def test_infer_parent_location_matches_substring_in_npc_haystack() -> None:
     }
     loc = infer_parent_location_for_scene("Atelier", "Voknir Esh'Maradel", cb)
     assert loc == "Plis d'ossements"
+
+
+@pytest.mark.parametrize(
+    ("scene_location", "placed", "full"),
+    [
+        ({"lieu": "PÔRT-GRIS"}, {"lieu": "Port-Gris"}, ["Port-Gris"]),
+        ({"lieu": PORT}, {"lieu": "Port-Gris"}, ["Port-Gris"]),
+        (
+            {"lieu": "Côte des Brisants", "sous_lieu": "Port-Gris"},
+            {"lieu": "Côte des Brisants", "sous_lieu": "Port-Gris"},
+            ["Port-Gris"],
+        ),
+        (
+            {"lieu": "Port-Gris", "sous_lieu": "Le grenier"},
+            {"lieu": "Port-Gris", "sous_lieu": "Le grenier"},
+            ["Port-Gris"],
+        ),
+        ({"sous_lieu": "port-gris"}, {"lieu": "Port-Gris", "sous_lieu": "Port-Gris"}, ["Port-Gris"]),
+        ({"lieu": "Hors du GDD"}, {"lieu": "Hors du GDD"}, ["Hors du GDD"]),
+        ({"sous_lieu": "Hors du GDD"}, {"sous_lieu": "Hors du GDD"}, []),
+    ],
+    ids=["accents-et-casse", "id-notion", "region-en-extrait", "sous-lieu-libre", "sous-lieu-seul", "lieu-libre", "sous-lieu-seul-libre"],
+)
+def test_scene_place_brings_its_fiches(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    scene_location: Dict[str, str],
+    placed: Dict[str, str],
+    full: List[str],
+) -> None:
+    """Le lieu prend son nom du GDD et sa fiche complète, sauf si l'auteur l'a déjà en extrait."""
+    monkeypatch.setenv("GDD_DISK_CACHE", "false")
+
+    enriched = enrich_context_selections_for_scene(
+        {"scene_location": scene_location, "locations_excerpt": ["Côte des Brisants"]},
+        SceneDramatis(player_character_id="Uresaïr", npc_speaker_id="Ambre du Quai"),
+        context_builder=build_scene_gdd(tmp_path / "gdd"),
+    )
+
+    assert enriched.scene_location == placed
+    assert enriched.locations_full == full
+    assert enriched.locations_excerpt == ["Côte des Brisants"]
+
+
+@pytest.mark.parametrize(
+    ("sous_lieu", "full"), [("Le grenier", ["Le grenier"]), (None, ["Port-Gris"])], ids=["sous-lieu", "lieu"]
+)
+def test_without_gdd_only_the_closest_place_is_added(sous_lieu: Optional[str], full: List[str]) -> None:
+    """Graphe : le lieu arrive déjà rangé, seul le plus précis des deux part en entier."""
+    enriched = enrich_context_selections_for_scene(
+        {"scene_location": {"lieu": "Port-Gris", "sous_lieu": sous_lieu}},
+        SceneDramatis(player_character_id="Uresaïr", npc_speaker_id="PNJ"),
+    )
+
+    assert enriched.locations_full == full
+    assert enriched.scene_location == {"lieu": "Port-Gris", "sous_lieu": sous_lieu}
+    assert (enriched.characters_full, enriched.characters_excerpt) == ([], ["Uresaïr"])
+
+
+def test_enrichment_leaves_the_request_untouched() -> None:
+    """La sélection reçue sert encore à l'empreinte et à la provenance : elle ne change pas."""
+    selection = ContextSelection(locations_full=["Port-Gris"], scene_location={"lieu": "Le grenier"})
+    before = selection.model_dump()
+
+    enrich_context_selections_for_scene(
+        selection, SceneDramatis(player_character_id="Uresaïr", npc_speaker_id="Ambre du Quai")
+    )
+
+    assert selection.model_dump() == before
