@@ -27,7 +27,7 @@ def test_with_files(tmp_path):
 @pytest.fixture
 def mock_context_builder():
     """Mock du ContextBuilder avec des données de test."""
-    from context_builder import ContextBuilder
+    from core.context.context_builder import ContextBuilder
     builder = ContextBuilder()
     builder.characters = [{"Nom": "Test", ...}]
     builder.locations = [...]
