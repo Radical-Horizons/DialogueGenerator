@@ -39,6 +39,7 @@ import { useLLMStore } from './llmStore'
 import { installEditJournalReplies, useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore, type UnplacedReason } from './receivedTexts'
 import { buildGenerateNodeRequest } from './slices/generationSlice'
+import { registerReplyOptionsHistory } from './slices/undoSlice'
 import {
   captureDialogueOrigin,
   isDialogueOpen,
@@ -60,12 +61,10 @@ import {
 } from '../api/graphGenerationJobs'
 import { getBudget } from '../api/costs'
 import { postOptionKept } from '../api/llmUsage'
-import type { BudgetResponse } from '../types/costs'
 import type { GenerateNodeResponse } from '../types/graph'
 import type { GraphState } from './types/graphState'
 import type { SceneLotSlotRef } from '../api/sceneLots'
 import { getErrorMessage } from '../types/errors'
-import { renameMechanicInDocument, type MechanicKind } from '../utils/mechanicsOccurrences'
 import { formatCost, formatPercent } from '../utils/formatCurrency'
 import { toastManager } from './toastStore'
 import { isBudgetReached, isQuotaExceededError } from '../utils/budgetReached'
@@ -103,8 +102,6 @@ import {
   writtenInstruction,
   type GeneratedProvenance,
   type JobMeta,
-  type LotArrival,
-  type LotArrivalOutcome,
   type RedoOptions,
   type ReplyContent,
   type ReplyOption,
@@ -141,6 +138,8 @@ import {
   writePersistedResults,
 } from './writeSlot/persistence'
 import { buildOpeningRequest } from './writeSlot/openingRequest'
+import { createOptionHistory } from './writeSlot/optionHistory'
+import { omitKey, withShownOption, type WriteSlotState } from './writeSlot/state'
 
 export {
   ACTIVE_STATUSES,
@@ -179,73 +178,6 @@ export {
 export { buildOpeningRequest } from './writeSlot/openingRequest'
 
 export { MAX_REPLY_OPTIONS }
-
-interface WriteSlotState {
-  /** Consigne au repos, par emplacement. */
-  instructions: Record<string, string>
-  generations: Record<string, WriteSlotGeneration>
-  /** Refus du serveur au POST (429 sous le plafond) : la raison, par emplacement. */
-  blocked: Record<string, string>
-  /** Plafond atteint : dit en place dans chaque emplacement. */
-  reachedBudget: BudgetResponse | null
-  /** Emplacement ouvert dans le Graphe par « À ÉCRIRE ». */
-  graphSlot: { dialogueId: string; target: WriteSlotTarget } | null
-  /** Provenance « généré » de l'option affichée, par `dialogue|nœud`. */
-  generated: Record<string, GeneratedProvenance>
-  /** Options d'une réplique générée, par `dialogue|nœud`. */
-  replies: Record<string, ReplyOptions>
-  /** Résultats posés depuis le chargement : les coûts affichés se relisent à chaque arrivée. */
-  arrivals: number
-
-  setInstructions: (key: string, text: string) => void
-  /** Ouvre le champ « Consigne » de la prochaine variante, prérempli par celle de l'option affichée. */
-  openRedoInstructions: (nodeId: string) => void
-  closeRedoInstructions: (nodeId: string) => void
-  openGraphSlot: (target: WriteSlotTarget) => void
-  closeGraphSlot: () => void
-  refreshBudget: () => Promise<void>
-  /** CTRL+↵ : vrai si un job est demandé. */
-  generate: (target: WriteSlotTarget, options?: { expectedTokens?: number | null }) => Promise<boolean>
-  interrupt: (key: string) => Promise<void>
-  /** Réplique créée depuis le brouillon (ou le résultat en attente), reliée comme « taper ». */
-  keepWritten: (key: string) => Promise<string | null>
-  discard: (key: string) => void
-  retry: (key: string) => Promise<boolean>
-  /** Scène vide, CTRL+↵ : première réplique écrite par le job d'ouverture, nourrie par la fiche. */
-  generateOpening: (speaker: string, options?: { expectedTokens?: number | null }) => Promise<boolean>
-  /** Affiche l'option `index` de la réplique (dialogue ouvert). */
-  showOption: (nodeId: string, index: number) => void
-  /** Ajoute une option (même emplacement) ; faux si refusé. */
-  variant: (nodeId: string, options?: RedoOptions) => Promise<boolean>
-  /** Remplace l'option affichée par une nouvelle génération. */
-  retryOption: (nodeId: string, options?: RedoOptions) => Promise<boolean>
-  /** Garde l'option affichée : réplique validée, autres options écartées, rang inscrit. */
-  keepOption: (nodeId: string) => Promise<void>
-  /** Retire l'option affichée ; la dernière retire la réplique. */
-  rejectOption: (nodeId: string) => Promise<void>
-  /**
-   * Revue en série (20.12 lot C) : la réplique entière part, options comprises ; l'emplacement
-   * redevient une suite à écrire. Vrai si le nœud n'est plus dans le graphe.
-   */
-  rejectReply: (nodeId: string) => Promise<boolean>
-  fold: (nodeId: string) => void
-  unfold: (nodeId: string) => void
-  /** Régénérer une réplique existante : son texte devient l'option 1, une variante s'ajoute. */
-  regenerate: (nodeId: string, options?: RedoOptions) => Promise<boolean>
-  /** Oublie options et provenance d'une réplique écrite à la main (ouverture tapée). */
-  forgetReply: (nodeId: string) => void
-  /** Rouvre le flux des jobs gardés pour ce dialogue (rechargement, retour dans la scène). */
-  resumeJobs: (dialogueId: string) => void
-  /** Textes en attente du dialogue ouvert, replacés ou mis sans place après un changement de la scène. */
-  settleWaiting: () => void
-  /**
-   * Résultat d'un lot (story 20.12) posé comme une arrivée d'emplacement : À VALIDER, une étape
-   * d'undo, option et provenance « généré ». Rien n'est posé (ni effacé) si le dialogue n'est pas
-   * ouvert, si le nœud existe déjà ou si la cible n'attend plus de suite.
-   */
-  applyLotArrival: (arrival: LotArrival) => Promise<LotArrivalOutcome>
-  reset: () => void
-}
 
 /** Raison de refuser une génération isolée, si le lot en cours doit encore écrire cette suite. */
 type LotSlotGuard = (slot: SlotIdentity) => string | null
@@ -339,12 +271,6 @@ function warnIfBudgetNear(): void {
 /** Tests : l'avertissement de budget repart de zéro. */
 export function resetBudgetWarningForTests(): void {
   lastBudgetWarningAt = Number.NEGATIVE_INFINITY
-}
-
-function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
-  const next = { ...record }
-  delete next[key]
-  return next
 }
 
 function closeRunner(key: string): void {
@@ -1153,17 +1079,7 @@ export const useWriteSlotStore = create<WriteSlotState>((set, get) => {
         ...intentionField(option.intention),
       })
     }
-    set((state) => {
-      const generated = { ...state.generated }
-      const provenance = provenanceForOption(option)
-      if (provenance) generated[gk] = provenance
-      else delete generated[gk]
-      return {
-        generated,
-        replies: { ...state.replies, [gk]: { ...reply, options, shown: index } },
-        instructions: followShownInstructions(state.instructions, reply, option),
-      }
-    })
+    set((state) => withShownOption(state, gk, reply, options, index))
   }
 
   /** Réplique ouverte et ses options, recopiées avec le nœud dans l'option affichée. */
@@ -1877,138 +1793,12 @@ useWriteSlotStore.subscribe((state, previous) => {
   if (results) writePersistedResults(results)
 })
 
-/**
- * Option affichée au moment de chaque étape d'undo, reconnue par son texte reçu. Changer d'option
- * n'est pas une étape : CTRL+Z peut rendre le texte d'une autre option que celle affichée.
- */
-const shownAtSnapshot = new WeakMap<object, Map<string, ReplyOption['received']>>()
-
-function rememberShownOptions(snapshot: object | undefined): void {
-  const { replies } = useWriteSlotStore.getState()
-  const entries = Object.entries(replies)
-  if (!snapshot || entries.length === 0) return
-  shownAtSnapshot.set(snapshot, new Map(entries.map(([gk, reply]) => [gk, reply.options[reply.shown]?.received ?? null])))
-}
-
-/** Après CTRL+Z ou CTRL+Y : l'option affichée redevient celle dont le nœud porte le texte. */
-function followRestoredOptions(snapshot: object | undefined): void {
-  const dialogueId = openDialogueId(useGraphStore.getState())
-  const recorded = snapshot ? shownAtSnapshot.get(snapshot) : undefined
-  const { replies, generated, instructions } = useWriteSlotStore.getState()
-  const nextReplies = { ...replies }
-  const nextGenerated = { ...generated }
-  let nextInstructions = instructions
-  let changed = false
-  for (const [gk, reply] of Object.entries(replies)) {
-    if (reply.dialogueId !== dialogueId) continue
-    const content = nodeContentOf(useGraphStore.getState().nodes, reply.nodeId)
-    if (!content) continue
-    let index = recorded?.has(gk) ? reply.options.findIndex((option) => (option.received ?? null) === recorded.get(gk)) : -1
-    if (index < 0 && reply.options[reply.shown]?.line !== content.line) {
-      index = reply.options.findIndex((option) => option.line === content.line)
-    }
-    if (index < 0 || index === reply.shown) continue
-    nextReplies[gk] = { ...reply, shown: index }
-    nextInstructions = followShownInstructions(nextInstructions, reply, reply.options[index])
-    const provenance = provenanceForOption(reply.options[index])
-    if (provenance) nextGenerated[gk] = provenance
-    else delete nextGenerated[gk]
-    changed = true
-  }
-  if (changed) useWriteSlotStore.setState({ replies: nextReplies, generated: nextGenerated, instructions: nextInstructions })
-}
-
-/** Version restaurée (10.5) : aucune étape enregistrée ne correspond, seul le texte du nœud compte. */
-export function followShownTexts(): void {
-  followRestoredOptions(undefined)
-}
-
-type OptionChoices = ReplyContent['choices']
-/** Réponses d'une option masquée changées avec une étape d'undo : ce que CTRL+Z remet. */
-interface OptionChoicesChange {
-  gk: string
-  index: number
-  before: OptionChoices
-  after: OptionChoices
-}
-const optionChoicesAtSnapshot = new WeakMap<object, OptionChoicesChange[]>()
-
-const sameChoices = (a: OptionChoices, b: OptionChoices) => JSON.stringify(a) === JSON.stringify(b)
-
-/**
- * Renomme une mécanique dans les options du dialogue ouvert. Sans cela, revenir à une option
- * remettrait l'ancien nom dans la réplique. `snapshot` : étape d'undo du renommage, s'il y en a une.
- */
-export function renameMechanicInOptions(
-  kind: MechanicKind,
-  source: string,
-  target: string,
-  snapshot: object | null,
-): void {
-  const dialogueId = openDialogueId(useGraphStore.getState())
-  const { replies } = useWriteSlotStore.getState()
-  const next = { ...replies }
-  const changes: OptionChoicesChange[] = []
-  for (const [gk, reply] of Object.entries(replies)) {
-    if (reply.dialogueId !== dialogueId) continue
-    const { document, count } = renameMechanicInDocument(
-      { nodes: reply.options.map((option) => ({ choices: option.choices })) },
-      kind,
-      source,
-      target,
-    )
-    if (count === 0) continue
-    const renamed = document.nodes as { choices: OptionChoices }[]
-    next[gk] = {
-      ...reply,
-      options: reply.options.map((option, index) => {
-        const choices = renamed[index].choices
-        if (sameChoices(option.choices, choices)) return option
-        changes.push({ gk, index, before: option.choices, after: choices })
-        return { ...option, choices }
-      }),
-    }
-  }
-  if (changes.length === 0) return
-  useWriteSlotStore.setState({ replies: next })
-  if (snapshot) optionChoicesAtSnapshot.set(snapshot, changes)
-}
-
-/** CTRL+Z ou CTRL+Y sur un renommage : les options masquées suivent la scène, sauf retouche depuis. */
-function restoreOptionChoices(consumed: object | undefined, opposite: object | undefined): void {
-  const changes = consumed ? optionChoicesAtSnapshot.get(consumed) : undefined
-  if (!changes) return
-  const next = { ...useWriteSlotStore.getState().replies }
-  for (const { gk, index, before, after } of changes) {
-    const reply = next[gk]
-    if (!reply || !reply.options[index] || !sameChoices(reply.options[index].choices, after)) continue
-    next[gk] = {
-      ...reply,
-      options: reply.options.map((option, rank) => (rank === index ? { ...option, choices: before } : option)),
-    }
-  }
-  useWriteSlotStore.setState({ replies: next })
-  if (opposite) {
-    optionChoicesAtSnapshot.set(
-      opposite,
-      changes.map((change) => ({ ...change, before: change.after, after: change.before })),
-    )
-  }
-}
+/** Options et annulation : l'étape du graphe porte l'option affichée (`writeSlot/optionHistory.ts`). */
+const optionHistory = createOptionHistory(useWriteSlotStore)
+registerReplyOptionsHistory(optionHistory)
+export const { followShownTexts, renameMechanicInOptions } = optionHistory
 
 useGraphStore.subscribe((state, previous) => {
-  const undoTop = state.undoStack[state.undoStack.length - 1]
-  const redoTop = state.redoStack[state.redoStack.length - 1]
-  if (state.historyAnnouncement && state.historyAnnouncement !== previous.historyAnnouncement) {
-    // L'étape opposée porte l'état quitté, l'étape consommée celui qui revient.
-    const undone = state.undoStack.length < previous.undoStack.length
-    rememberShownOptions(undone ? redoTop : undoTop)
-    const consumed = undone ? previous.undoStack : previous.redoStack
-    followRestoredOptions(consumed[consumed.length - 1])
-    restoreOptionChoices(consumed[consumed.length - 1], undone ? redoTop : undoTop)
-  } else if (undoTop && undoTop !== previous.undoStack[previous.undoStack.length - 1] && state.undoStack.length >= previous.undoStack.length) {
-    rememberShownOptions(undoTop)
-  }
   if (
     state.nodes !== previous.nodes &&
     state.nodes.length > 0 &&
