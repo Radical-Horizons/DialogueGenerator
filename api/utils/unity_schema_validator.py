@@ -121,7 +121,6 @@ def validate_unity_json(json_data: Union[List[Dict[str, Any]], Dict[str, Any]]) 
             return True, []
         return False, [str(e.get("message", "")) for e in structured]
 
-    # Normalisation : document v1.1.0 uniquement (pas de rétrocompat v1.0)
     payload = _normalize_to_document(json_data)
 
     try:
@@ -187,9 +186,8 @@ def validate_unity_json_structured(
 ) -> Tuple[bool, List[Dict[str, Any]]]:
     """Valide un JSON Unity et retourne des erreurs structurées (code, message, path).
     
-    Pour schemaVersion >= 1.1.0, un document sans choiceId dans un choice produit
-    une erreur avec code "missing_choice_id". Connecté à l'endpoint PUT document
-    (Story 16.2) en mode export (validation bloquante).
+    Une réponse sans ``choiceId`` produit une erreur de code ``missing_choice_id`` ; un document
+    lu par l'app en a toujours un (``to_canonical_document``).
     
     Args:
         json_data: Document (dict avec schemaVersion, nodes) ou liste de nœuds (legacy).
