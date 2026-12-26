@@ -2,13 +2,10 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
 from core.context.context_builder import ContextBuilder
-
-_GENKA_PATH = Path("data/GDD_categories/personnages/1a16e4d2-1b45-8093-89ad-eae2e28f9b31.json")
 
 
 @pytest.fixture
@@ -84,11 +81,11 @@ def test_build_context_includes_section_body_not_titles(shard_record: dict) -> N
     assert (item.tokenCount or 0) > 500
 
 
-@pytest.mark.skipif(not _GENKA_PATH.is_file(), reason="Fiche Genka Lien absente du disque")
 def test_genka_lien_full_mode_includes_narrative_body() -> None:
     """Fiche réelle : le contexte doit dépasser largement le seul métadonnées Notion."""
     builder = ContextBuilder()
     builder.load_gdd_files()
+    assert builder.get_character_details_by_name("Genka Lien"), "fiche retirée du GDD : en prendre une autre, longue"
     selection = {
         "characters": ["Genka Lien"],
         "_element_modes": {"characters": {"Genka Lien": "full"}},

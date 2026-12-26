@@ -36,7 +36,7 @@ Focus exclusively on:
 
 ### Streaming/SSE
 - Does `api/routers/graph_generation_stream.py` handle client disconnects gracefully?
-- Are partial JSON frames handled safely on the frontend (`frontend/src/hooks/useSSEStreaming*`)?
+- Are partial JSON frames handled safely on the frontend (`frontend/src/api/graphGenerationJobs.ts`, `frontend/src/store/writeSlot/jobStream.ts`)?
 
 ## Output format
 Return findings grouped by severity:

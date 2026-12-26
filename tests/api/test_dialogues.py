@@ -25,7 +25,6 @@ from fastapi.testclient import TestClient
 from unittest.mock import MagicMock
 from api.main import app
 from services.dialogue_generation_service import DialogueGenerationService
-# InteractionService et Interaction supprimés - système obsolète
 
 
 @pytest.fixture
@@ -65,9 +64,6 @@ def mock_dialogue_service():
     mock_service.prompt_engine.build_prompt = MagicMock(return_value=mock_built)
     mock_service.prompt_engine.system_prompt_template = "Test system prompt"
     return mock_service
-
-
-# mock_interaction_service supprimé - système obsolète
 
 
 @pytest.fixture
@@ -221,7 +217,3 @@ def test_preview_prompt_invalid_request(client):
     assert response.status_code == 422  # Validation error
 
 
-# test_generate_dialogue_variants et test_generate_dialogue_variants_invalid_request supprimés - système texte libre obsolète, utiliser Unity JSON à la place
-
-
-# Classes TestGenerateVariants et TestGenerateChoices retirées (endpoints non exposés dans dialogues.py).

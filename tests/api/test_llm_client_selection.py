@@ -16,7 +16,6 @@ def client_with_real_config():
         get_dialogue_generation_service
     )
     from services.dialogue_generation_service import DialogueGenerationService
-    # InteractionService supprimé - système obsolète
     from services.configuration_service import ConfigurationService
     
     # Utiliser le vrai ConfigurationService

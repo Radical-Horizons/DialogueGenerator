@@ -1,7 +1,8 @@
 """Aucun renvoi mort dans la documentation et les règles du dépôt.
 
 Une page déplacée ou supprimée, un titre reformulé laissent derrière eux des renvois que personne
-n'ouvre : ce test les refuse, liens, ancres et pages citées entre accents graves. Les maquettes de
+n'ouvre : ce test les refuse, liens, ancres et pages citées entre accents graves, ainsi que les
+fichiers de code nommés par le harnais (règles, agents, skills du dépôt). Les maquettes de
 ``docs/design/`` (exports de l'outil de dessin) sont hors périmètre.
 """
 import re
@@ -25,6 +26,15 @@ _ADRESSE = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.I)
 _TITRE = re.compile(r"^#{1,6}\s+(.+?)\s*#*$", re.M)
 #: Page de documentation citée sans lien ; un motif ou un gabarit (`*`, `<…>`) n'en est pas une.
 _CITATION = re.compile(r"`((?:docs|_bmad-output)/[^`\n<>*{}…]+)`")
+#: Fichier ou dossier de code cité par le harnais ; un motif à étoile compte, un gabarit non.
+_CODE_CITE = re.compile(
+    r"`((?:api|services|core|models|factories|utils|frontend|scripts|tests|e2e|config|\.claude|\.github)"
+    r"/[^`\s<>{}…:#]+)`"
+)
+#: Dossiers que l'application ou l'outillage crée : absents d'un dépôt fraîchement cloné.
+_CREES_A_L_USAGE = frozenset({"frontend/dist", "frontend/dist.next", ".claude/worktrees"})
+#: Skills écrits pour ce dépôt ; les autres viennent d'une installation (BMAD, WDS).
+_SKILLS = ("api-runbook", "cloud-agent-runbook", "dialogue-frontend", "llm-model-update", "loop-stories", "prod-release", "test-runbook")
 
 
 def _pages() -> list[Path]:
@@ -38,6 +48,17 @@ def _pages() -> list[Path]:
     pages += ROOT.glob("README*.md")
     pages += (ROOT / ".claude" / "rules").glob("*.md")
     pages += (page for page in (ROOT / "docs").rglob("*.md") if MAQUETTES not in page.parents)
+    return sorted(pages)
+
+
+def _harnais() -> list[Path]:
+    """Pages qui envoient un agent dans le code : CLAUDE.md, règles, agents, commandes, skills du dépôt."""
+    claude = ROOT / ".claude"
+    pages = [ROOT / "CLAUDE.md"]
+    for dossier in ("rules", "agents", "commands"):
+        pages += (claude / dossier).glob("*.md")
+    for skill in _SKILLS:
+        pages += (claude / "skills" / skill).rglob("*.md")
     return sorted(pages)
 
 
@@ -106,6 +127,30 @@ def citations_mortes(texte: str, racine: Path) -> list[str]:
     return [cite for cite in cites if not (racine / cite.partition("#")[0]).exists()]
 
 
+def code_absent(texte: str, racine: Path) -> list[str]:
+    """Rend les chemins de code cités dans ``texte`` qui ne mènent à aucun fichier.
+
+    Le harnais abrège : ``utils/x.ts`` part aussi de ``frontend/src``, ``services/x.fonction`` nomme
+    un objet de ``services/x.py`` et ``utils/x`` un fichier sans son extension.
+
+    Args:
+        texte: Contenu markdown d'une page.
+        racine: Racine du dépôt.
+
+    Returns:
+        Chemins morts, tels qu'écrits dans la page.
+    """
+
+    def existe(cite: str) -> bool:
+        module, _, attribut = cite.rpartition(".")
+        motifs = [cite, f"{cite}.*"] + ([f"{module}.py"] if attribut and module else [])
+        bases = (racine, racine / "frontend" / "src")
+        return any(next(base.glob(motif), None) for base in bases for motif in motifs)
+
+    cites = [cite.rstrip("/") for cite in _CODE_CITE.findall(_BLOC.sub("", texte))]
+    return [cite for cite in cites if cite not in _CREES_A_L_USAGE and not existe(cite)]
+
+
 @pytest.mark.parametrize("page", _pages(), ids=_nom)
 def test_aucun_lien_mort(page: Path) -> None:
     """Chaque lien relatif de la page mène à un fichier présent, et à un titre qui existe."""
@@ -118,6 +163,13 @@ def test_aucune_page_citee_absente(page: Path) -> None:
     """Une page de documentation citée entre accents graves existe : un agent ira la lire."""
     morts = citations_mortes(page.read_text(encoding="utf-8"), ROOT)
     assert not morts, f"{_nom(page)} : pages citées absentes {morts}"
+
+
+@pytest.mark.parametrize("page", _harnais(), ids=_nom)
+def test_aucun_code_cite_absent(page: Path) -> None:
+    """Un fichier de code nommé par une règle, un agent ou un skill existe encore."""
+    morts = code_absent(page.read_text(encoding="utf-8"), ROOT)
+    assert not morts, f"{_nom(page)} : fichiers cités absents {morts}"
 
 
 def test_le_controle_voit_un_lien_mort(tmp_path: Path) -> None:
@@ -154,3 +206,16 @@ def test_le_controle_voit_une_page_citee_absente(tmp_path: Path) -> None:
         "```\n`docs/exemple.md`\n```\n"
     )
     assert citations_mortes(texte, tmp_path) == ["docs/absente.md"]
+
+
+def test_le_controle_voit_un_fichier_de_code_absent(tmp_path: Path) -> None:
+    """Un chemin abrégé se retrouve ; un fichier supprimé et un motif sans fichier sont refusés."""
+    (tmp_path / "services").mkdir()
+    (tmp_path / "services" / "noms.py").write_text("", encoding="utf-8")
+    (tmp_path / "frontend" / "src" / "utils").mkdir(parents=True)
+    (tmp_path / "frontend" / "src" / "utils" / "chemin.ts").write_text("", encoding="utf-8")
+    texte = (
+        "`services/noms.py` `services/noms.comparer` `services/` `utils/chemin.ts` `utils/chemin` `utils/ch*.ts`\n"
+        "`services/parti.py` `frontend/src/hooks/useFlux*.ts` `services/<nom>.py` `frontend/dist`\n"
+    )
+    assert code_absent(texte, tmp_path) == ["services/parti.py", "frontend/src/hooks/useFlux*.ts"]

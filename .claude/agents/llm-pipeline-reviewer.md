@@ -20,7 +20,7 @@ You are an LLM integration specialist reviewing an AI dialogue generation pipeli
 - `core/prompt/`
 - `services/llm_*.py`, `services/graph_*.py`, `services/generation_stream.py`, `services/token_estimation_service.py`, `services/cost_governance_service.py`
 - `api/routers/graph_generation*.py`, `api/services/generation_job_manager.py`
-- `frontend/src/hooks/useSSEStreaming*.ts`, `useGenerationRequest*.ts`
+- `frontend/src/api/graphGenerationJobs.ts`, `frontend/src/store/writeSlot/` (diffusion côté interface : `jobStream.ts`, `launches.ts`, `placement.ts`)
 - `config/llm_config.json`, `config/llm_pricing.json`
 
 ## Review checklist
@@ -29,7 +29,7 @@ You are an LLM integration specialist reviewing an AI dialogue generation pipeli
 - Does `graph_generation_stream.py` handle client disconnect (generator abort) without leaving open connections?
 - Are partial/incomplete JSON chunks handled safely on both backend and frontend?
 - Does the SSE event stream properly signal end-of-stream (`data: [DONE]` or equivalent)?
-- Does `useSSEStreaming` reconnect safely without duplicating content?
+- Does `store/writeSlot/jobStream.ts` reconnect safely, without duplicating content or losing a paid text?
 
 ### Token & cost accuracy
 - Does `token_estimation_service.py` use the correct encoding per model (tiktoken model map)?

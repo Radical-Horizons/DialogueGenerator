@@ -4,6 +4,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { openScene } from '../../../testFixtures/openScene'
 import type { SceneView } from '../../../utils/sceneRoute'
 import { OpenScene } from './OpenScene'
 
@@ -76,5 +77,29 @@ describe('OpenScene : messages communs aux trois vues', () => {
     expect(screen.getByRole('region', { name: 'Modifications retrouvées' })).toBeVisible()
     expect(screen.getByText('Annulé : réplique modifiée').closest('[role="status"]')).toBeVisible()
     expect(screen.getByTestId('graph-save-status-alert')).toBeVisible()
+  })
+
+  it('une annulation s’annonce par ce qu’elle remet', () => {
+    openScene({
+      nodes: [
+        {
+          id: 'START',
+          type: 'dialogueNode',
+          position: { x: 0, y: 0 },
+          data: { id: 'START', speaker: 'Grish', line: 'Bonjour', choices: [] },
+        },
+      ],
+      edges: [],
+    })
+    openIn('script')
+    const region = screen.getByTestId('graph-history-announcer')
+    expect(region).toHaveTextContent('')
+
+    act(() => {
+      useGraphStore.getState().updateNode('START', { data: { line: 'Bonjour toi' } })
+      useGraphStore.getState().undo()
+    })
+
+    expect(region).toHaveTextContent('Annulé : réplique de Grish — « Bonjour »')
   })
 })

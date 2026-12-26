@@ -25,7 +25,7 @@ if (Test-Path $viteCachePath) {
         Write-Host "⚠️  Erreur lors de la suppression du cache Vite: $_" -ForegroundColor Red
     }
 } else {
-    Write-Host "ℹ️  Cache Vite introuvable (déjà propre)" -ForegroundColor Gray
+    Write-Host "Cache Vite introuvable (déjà propre)" -ForegroundColor Gray
 }
 
 # Supprimer le dossier dist si présent
@@ -38,7 +38,7 @@ if (Test-Path $distPath) {
         Write-Host "⚠️  Erreur lors de la suppression du dossier dist: $_" -ForegroundColor Red
     }
 } else {
-    Write-Host "ℹ️  Dossier dist introuvable (déjà propre)" -ForegroundColor Gray
+    Write-Host "Dossier dist introuvable (déjà propre)" -ForegroundColor Gray
 }
 
 # Optionnel: Nettoyer le cache npm (décommenter si nécessaire)

@@ -17,10 +17,8 @@ from api.services.auth_service import AuthService
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import PromptEngine
 from services.configuration_service import ConfigurationService
-# InteractionService supprimé - système obsolète
 from services.dialogue_generation_service import DialogueGenerationService
 from services.batch_validation_service import BatchValidationService
-# FileInteractionRepository supprimé - système obsolète
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
 from services.llm_usage_service import LLMUsageService
 from services.export_log_service import ExportLogService
@@ -74,7 +72,6 @@ logger = logging.getLogger(__name__)
 
 # Chemins par défaut
 DIALOGUE_GENERATOR_DIR = Path(__file__).resolve().parent.parent
-# DEFAULT_INTERACTIONS_STORAGE_DIR supprimé - système obsolète
 
 # Les singletons globaux ont été supprimés.
 # Tous les services sont maintenant gérés par ServiceContainer dans app.state.
@@ -285,9 +282,6 @@ def require_non_guest(
     return current_user
 
 
-# _get_context_builder_singleton() supprimé - utilisez ServiceContainer via get_context_builder()
-
-
 def get_context_builder(request: Request) -> ContextBuilder:
     """Retourne le ContextBuilder.
     
@@ -327,12 +321,6 @@ def get_prompt_engine(request: Request) -> PromptEngine:
     """
     container = get_service_container(request)
     return container.get_prompt_engine()
-
-
-# get_interaction_repository supprimé - système obsolète
-# get_interaction_service supprimé - système obsolète
-
-# reset_singletons() supprimé - le ServiceContainer gère déjà le reset via container.reset()
 
 
 def get_dialogue_generation_service(

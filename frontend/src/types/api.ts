@@ -381,8 +381,6 @@ export interface LLMModelsListResponse {
   total: number
 }
 
-// InteractionContextPathResponse supprimé - système obsolète
-
 // Unity Dialogue
 /**
  * Effort de raisonnement (GPT-5.6 / GPT-6.x) — miroir du Literal backend défini dans
