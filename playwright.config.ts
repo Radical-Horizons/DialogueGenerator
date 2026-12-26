@@ -30,6 +30,9 @@ const LLM_USAGE_DIR = path.join(os.tmpdir(), `dialogue-generator-e2e-usage-${API
 // Tours du modèle de recherche joué, relus par le serveur à chaque tour : une spec écrit le fichier avant de chercher.
 const DUMMY_TOOL_SCRIPT = path.resolve(__dirname, 'tmp', 'e2e-search-script.json')
 
+// Chromium déjà présent sur la machine (`PW_CHROMIUM_PATH`), quand celui de Playwright ne peut pas s'y installer (session cloud).
+const CHROMIUM_PATH = process.env.PW_CHROMIUM_PATH
+
 /** Le GDD se charge au démarrage : jusqu'à 55 s sur un poste occupé, au ras du défaut de Playwright (60 s). */
 const SERVER_START_TIMEOUT_MS = 180_000
 
@@ -44,6 +47,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'on-first-retry',
+    ...(CHROMIUM_PATH ? { launchOptions: { executablePath: CHROMIUM_PATH } } : {}),
   },
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
