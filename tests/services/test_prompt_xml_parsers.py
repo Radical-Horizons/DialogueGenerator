@@ -59,6 +59,22 @@ def test_a_label_in_capitals_is_the_text_of_its_part(word: str) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("title", "tag"),
+    [
+        ("L'art du silence", "l_art_du_silence"),
+        ("Rythme : où, çà et là", "rythme_ou_ca_et_la"),
+        ("3 règles", "field_3_regles"),
+        ("…", "field"),
+    ],
+)
+def test_any_title_gives_a_readable_tag(title: str, tag: str) -> None:
+    """Apostrophe, ponctuation ou chiffre dans un titre du guide : le prompt reste du XML lisible."""
+    xml = _xml(f"--- GUIDE DES DIALOGUES ---\n## {title}\nTexte")
+
+    assert ET.fromstring(xml).findtext(f"dialogue_guide/{tag}") == "Texte"
+
+
 def test_a_dialogue_guide_without_title_is_sent_whole() -> None:
     """Un guide des dialogues écrit sans titre arrive au modèle d'un bloc, comme celui de narration."""
     guides = {"dialogue_guide": "Phrases courtes.\nSTRUCTURE:\nUne idée par réplique.", "narrative_guide": "Par scènes."}

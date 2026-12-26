@@ -6,6 +6,7 @@ et peuvent être réutilisées par PromptEngine et PromptBuilder.
 from typing import List, Optional
 import xml.etree.ElementTree as ET
 
+from services.context_serializer.field_normalizer import FieldNormalizer
 from utils.xml_utils import clean_xml_text
 
 _GUIDE_HEADERS = {
@@ -67,7 +68,7 @@ def _dialogue_guide_part_tag(title_line: str) -> str:
         return "technique"
     if "interactivité" in title or "interactivite" in title:
         return "interactivity"
-    return title.replace(" ", "_").replace("é", "e")
+    return FieldNormalizer().normalize_for_xml_tag(title)
 
 
 def build_vocabulary_xml(vocab_text: str) -> ET.Element:

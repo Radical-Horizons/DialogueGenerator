@@ -29,7 +29,7 @@ from services.scene_backup_remote import (
 )
 from services.scene_backup_scheduler import run_due_backup
 from services.scene_backup_service import SceneBackupService
-from tests.fixtures.scene_backup_library import MARC, SceneLibrary, document
+from tests.fixtures.scene_backup_library import MARC, SceneLibrary, assert_recovered, document
 
 
 def _git(folder: Path, *arguments: str) -> bytes:
@@ -153,7 +153,7 @@ def test_archive_drawn_from_the_private_history_is_readable(
     dropped = after.find("scenes-du-24")
     assert dropped.manifest is not None and dropped.day.isoformat() == "2026-12-24"
     assert after.recover(dropped.id, "forgeron", MARC).scene.outcome == "recreated"
-    assert library.files() == files
+    assert_recovered(files, library.files())
 
 
 def test_history_of_the_repository_is_kept_when_the_clone_is_lost_or_damaged(
