@@ -502,7 +502,7 @@ class GraphNodeOrchestrator:
                 ),
             )
         [node] = self._generation_service.enrich_with_ids(content=response, start_id=OPENING_NODE_ID)
-        # Contrairement à une suite (story 18.7), une première réplique sans libellé prend le titre du dialogue.
+        # Seul repli de titre admis (story 18.7) : une suite sans libellé reste sans titre.
         node.setdefault("title", response.title)
         link_nodes_to_calls([OPENING_NODE_ID], llm_calls)
         return GenerationResult(
