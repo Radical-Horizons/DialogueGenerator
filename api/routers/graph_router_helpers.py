@@ -11,10 +11,10 @@ from typing import Any, Iterable, Mapping, Optional
 
 from fastapi import status
 
-from api.exceptions import APIException
+from api.exceptions import APIException, ValidationException
 from api.middleware.billable_user_context import get_billable_user_id
 from core.context.context_builder import ContextBuilder
-from factories.llm_factory import create_llm_client_with_configured_fallback
+from factories.llm_factory import UnknownLLMModelError, create_llm_client_with_configured_fallback
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_id_validation import validate_document_id
@@ -212,14 +212,24 @@ def create_llm_client_for_router(
 
     Returns:
         Client LLM prêt à l'emploi (avec ou sans fallback).
+
+    Raises:
+        ValidationException: Modèle retiré du catalogue (422 ``LLM_MODEL_UNKNOWN``).
     """
-    return create_llm_client_with_configured_fallback(
-        model_identifier,
-        config_service,
-        usage_service,
-        request_id,
-        endpoint=endpoint,
-    )
+    try:
+        return create_llm_client_with_configured_fallback(
+            model_identifier,
+            config_service,
+            usage_service,
+            request_id,
+            endpoint=endpoint,
+        )
+    except UnknownLLMModelError as exc:
+        raise ValidationException(
+            message=str(exc),
+            request_id=request_id,
+            code="LLM_MODEL_UNKNOWN",
+        ) from exc
 
 
 def apply_max_completion_tokens(llm_client: Any, max_completion_tokens: Optional[int]) -> None:

@@ -617,3 +617,43 @@ def test_annotate_calls_reports_only_records_actually_written(usage_service, moc
     )
 
     assert usage_service.annotate_calls([("c1", "N1"), ("c2", "N2")], "D") == ["c2"]
+
+
+def _cost_record(request_id: str, **overrides) -> LLMUsageRecord:
+    fields = {
+        "timestamp": datetime.now(UTC),
+        "model_name": "gpt-6-luna",
+        "prompt_tokens": 400,
+        "completion_tokens": 100,
+        "total_tokens": 500,
+        "estimated_cost": 0.01,
+        "duration_ms": 500,
+        "success": True,
+        "endpoint": "generate-node",
+        "dialogue_id": "dialogue_test",
+        "node_id": "node_1",
+    }
+    return LLMUsageRecord(request_id=request_id, **{**fields, **overrides})
+
+
+def test_node_count_ignores_variants_rewrites_and_reviews(usage_service, mock_repository):
+    """« Nœuds générés » compte des répliques, pas des appels."""
+    from models.llm_usage import REWRITE_SPAN_ENDPOINT, SCENE_REVIEW_ENDPOINT
+
+    mock_repository.get_cost_lines.return_value = [
+        _cost_record("generation"),
+        _cost_record("variante"),
+        _cost_record("autre", node_id="node_2"),
+        _cost_record("reecriture", endpoint=REWRITE_SPAN_ENDPOINT),
+        _cost_record("relecture", endpoint=SCENE_REVIEW_ENDPOINT, node_id=None),
+        _cost_record("echec", node_id=None, success=False),
+        _cost_record("ancien", node_id=None),
+    ]
+
+    costs = usage_service.get_dialogue_costs("dialogue_test")
+    # node_1, node_2 et l'ancien appel réussi, jamais rattaché à sa réplique.
+    assert costs["node_count"] == 3
+    assert costs["total_cost_eur"] == pytest.approx(7 * 0.01 * 0.92)
+    assert costs["avg_cost_per_node_eur"] == pytest.approx(7 * 0.01 * 0.92 / 3)
+    assert len(costs["breakdown"]) == 7
+    assert usage_service.get_all_dialogues_costs()[0]["node_count"] == 3

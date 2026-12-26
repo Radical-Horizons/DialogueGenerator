@@ -9,16 +9,12 @@
  * Depuis 20.11 lot D, plus de fenêtre de validation : « Appliquer un template… » reprend le
  * template tel quel et dit en un toast ce qui a disparu du GDD.
  */
-import fs from 'node:fs'
-import path from 'node:path'
-
 import { test, expect, type APIRequestContext } from '@playwright/test'
 
 import { uniqueE2EDocumentId } from './helpers'
 import {
   API_BASE,
   SCENE_BRIEF,
-  TEMPLATES_DIR,
   answerReplaceConfirm,
   chooseSceneSheetEntry,
   deleteScene,
@@ -30,11 +26,7 @@ import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const GHOST = 'Personnage Fantôme E2E'
 
-/**
- * La création écarte déjà les références inconnues du GDD : une référence ne devient
- * obsolète qu'après coup, quand le GDD change. On simule ce changement en réinjectant
- * dans le fichier du template un personnage absent du GDD.
- */
+/** Un personnage absent du GDD : la création le signale et le garde dans le template. */
 async function seedTemplateWithGhost(
   request: APIRequestContext,
   name: string,
@@ -44,16 +36,11 @@ async function seedTemplateWithGhost(
     data: {
       name,
       category: 'E2E',
-      configuration: { characters: [], locations: [], region: '', sceneType: 'Première rencontre', instructions },
+      configuration: { characters: [GHOST], locations: [], region: '', sceneType: 'Première rencontre', instructions },
     },
   })
   expect(res.status(), await res.text()).toBe(201)
   const id = ((await res.json()) as { id: string }).id
-
-  const file = path.join(TEMPLATES_DIR, `${id}.json`)
-  const stored = JSON.parse(fs.readFileSync(file, 'utf8')) as { configuration: { characters: string[] } }
-  stored.configuration.characters = [GHOST]
-  fs.writeFileSync(file, JSON.stringify(stored, null, 2), 'utf8')
 
   const validation = await request.get(`${API_BASE}/api/v1/templates/${id}/validate`)
   expect(((await validation.json()) as { obsoleteRefs: string[] }).obsoleteRefs).toEqual([GHOST])

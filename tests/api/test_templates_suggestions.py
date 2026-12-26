@@ -8,12 +8,14 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from api.dependencies import get_template_service
+from api.dependencies import get_template_service, get_template_suggestion_service
 from api.main import app
 from api.routers.auth import get_current_user
+from services.owned_item_access import OwnedItemAccessService
 from services.preset_service import PresetService
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.template_service import TemplateService
+from services.template_suggestion_service import TemplateSuggestionService
 
 
 def _sample_create_payload(**overrides: Any) -> Dict[str, Any]:
@@ -53,7 +55,6 @@ def _suggest_body(**overrides: Any) -> Dict[str, Any]:
         "sceneType": "",
         "characters": [],
         "locations": [],
-        "rencontreInitialeByCharacter": {},
     }
     body.update(overrides)
     return body
@@ -109,12 +110,19 @@ def suggest_client(
             """,
             (user_id, user_id, role),
         )
+    fiches = {"npc-alpha": {"sections": {"rencontre_initiale": "Bonjour voyageur."}}}
+    suggestions = TemplateSuggestionService(
+        access_service=OwnedItemAccessService(),
+        character_loader=fiches.get,
+    )
     app.dependency_overrides[get_template_service] = lambda: template_service
+    app.dependency_overrides[get_template_suggestion_service] = lambda: suggestions
     app.dependency_overrides[get_current_user] = lambda: _user("writer-a")
     try:
         yield TestClient(app)
     finally:
         app.dependency_overrides.pop(get_template_service, None)
+        app.dependency_overrides.pop(get_template_suggestion_service, None)
         app.dependency_overrides.pop(get_current_user, None)
 
 
@@ -152,11 +160,11 @@ def test_gdd_overlap_boosts_custom_snapshot(suggest_client: TestClient) -> None:
 
 
 def test_rencontre_initiale_boosts_salutation(suggest_client: TestClient) -> None:
-    """Section non vide → Salutation / rencontre_initiale."""
+    """La fiche du PNJ a une « rencontre initiale », lue par le serveur → Salutation."""
     response = suggest_client.post(
         "/api/v1/templates/suggestions",
         json=_suggest_body(
-            rencontreInitialeByCharacter={"npc-alpha": "Bonjour voyageur."}
+            characters=["npc-alpha"]
         ),
     )
     assert response.status_code == 200

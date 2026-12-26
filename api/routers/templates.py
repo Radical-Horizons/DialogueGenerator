@@ -192,7 +192,6 @@ def suggest_templates(
             scene_type=payload.sceneType,
             characters=payload.characters,
             locations=payload.locations,
-            rencontre_initiale_by_character=payload.rencontreInitialeByCharacter,
         )
     except Exception as exc:
         logger.exception("Erreur suggestions templates")

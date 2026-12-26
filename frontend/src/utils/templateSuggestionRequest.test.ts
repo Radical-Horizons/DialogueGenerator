@@ -14,31 +14,20 @@ const sheet: SceneSheet = {
 
 describe('sceneSuggestionRequest', () => {
   it('prend brief, distribution et lieu de la fiche de scène', () => {
-    expect(sceneSuggestionRequest(sheet, [])).toEqual({
+    expect(sceneSuggestionRequest(sheet)).toEqual({
       instructions: 'Une confrontation tendue.',
       sceneType: '',
       characters: ['Voknir', 'Uresaïr'],
       locations: ['Antichambre des Impossibles'],
-      rencontreInitialeByCharacter: {},
     })
   })
 
-  it('joint la « rencontre initiale » des seuls personnages de la scène qui en ont une', () => {
-    const request = sceneSuggestionRequest(sheet, [
-      { name: 'Uresaïr', data: { sections: { rencontre_initiale: ' Bonjour. ' } } },
-      { name: 'Voknir', data: { sections: { rencontre_initiale: '  ' } } },
-      { name: 'Valkazer', data: { sections: { rencontre_initiale: 'Hors scène.' } } },
-    ])
-    expect(request.rencontreInitialeByCharacter).toEqual({ Uresaïr: 'Bonjour.' })
-  })
-
   it('sans fiche remplie, aucun signal ne part', () => {
-    expect(sceneSuggestionRequest(emptySheet, [])).toEqual({
+    expect(sceneSuggestionRequest(emptySheet)).toEqual({
       instructions: '',
       sceneType: '',
       characters: [],
       locations: [],
-      rencontreInitialeByCharacter: {},
     })
   })
 })

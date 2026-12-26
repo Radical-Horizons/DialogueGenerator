@@ -24,6 +24,7 @@ EXPECTED_MIGRATION_VERSIONS = [
     ("012",),
     ("013",),
     ("014",),
+    ("015",),
 ]
 
 
@@ -131,7 +132,7 @@ def test_token_version_is_zero_for_existing_accounts(tmp_path: Path) -> None:
         )
         applied = migrations_runner.MigrationRunner(database).run_pending()
 
-        assert applied == ["014"]
+        assert applied[0] == "014"
         assert database.execute_scalar("SELECT token_version FROM users WHERE id = 'u1'") == 0
     finally:
         database.close()

@@ -298,6 +298,27 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             run_scene_backups(scene_backup_service)
         )
 
+        async def build_search_index() -> None:
+            """Construit l'index de recherche des scènes jamais construit ou inachevé."""
+            from pathlib import Path
+
+            try:
+                container = getattr(app.state, "container", None)
+                unity_path = (
+                    container.get_config_service().get_unity_dialogues_path()
+                    if container is not None
+                    else None
+                )
+                if unity_path:
+                    await asyncio.to_thread(
+                        container.get_dialogue_index_service().rebuild_if_needed,
+                        Path(unity_path),
+                    )
+            except Exception as exc:
+                logger.warning("Index de recherche non construit au démarrage : %s", exc)
+
+        app.state._search_index_task = asyncio.create_task(build_search_index())
+
         _startup_timer.mark("lifespan_startup_complete")
         _startup_timer.log_report()
 
@@ -335,7 +356,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except Exception as e:
             logger.warning(f"Erreur lors de l'arrêt des cleanup tasks batch: {e}")
 
-        for task_name in ("_gdd_notion_scheduler_task", "_scene_backup_task"):
+        for task_name in (
+            "_gdd_notion_scheduler_task",
+            "_scene_backup_task",
+            "_search_index_task",
+        ):
             sched_task = getattr(app.state, task_name, None)
             if sched_task is not None:
                 sched_task.cancel()

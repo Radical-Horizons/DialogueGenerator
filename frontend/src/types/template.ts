@@ -206,7 +206,6 @@ export interface TemplateSuggestionRequest {
   sceneType: string
   characters: string[]
   locations: string[]
-  rencontreInitialeByCharacter: Record<string, string>
 }
 
 export interface TemplateSuggestion {

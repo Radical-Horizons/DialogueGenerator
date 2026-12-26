@@ -422,3 +422,24 @@ class TestTemplateServicePrebuilt:
         )
         assert service.list_prebuilt_templates() == []
 
+
+class TestTemplateKeepsFreeNames:
+    """Un nom absent du GDD est signalé, jamais retiré du template."""
+
+    def test_create_and_update_keep_names_missing_from_gdd(
+        self,
+        template_service: TemplateService,
+        sample_template_data: Dict[str, Any],
+    ) -> None:
+        """Given un PNJ et un lieu en nom libre, when create puis update, then ils restent écrits."""
+        sample_template_data["configuration"]["characters"] = ["char-alpha", "Le passeur"]
+        sample_template_data["configuration"]["locations"] = ["Sous un pont"]
+
+        created, warnings = template_service.create_template(sample_template_data)
+        assert any("Le passeur" in warning for warning in warnings)
+
+        updated, _ = template_service.update_template(created.id, {"name": "Renommé"})
+        stored = template_service.get_template(created.id)
+        for template in (created, updated, stored):
+            assert template.configuration.characters == ["char-alpha", "Le passeur"]
+            assert template.configuration.locations == ["Sous un pont"]

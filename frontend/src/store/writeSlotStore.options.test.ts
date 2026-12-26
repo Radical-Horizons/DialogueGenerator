@@ -8,6 +8,7 @@ import { act } from '@testing-library/react'
 import { useGraphStore } from './graphStore'
 import {
   generatedKey,
+  TARGET_CHANGED_MESSAGE,
   MAX_REPLY_OPTIONS,
   openingSlotKey,
   useWriteSlotStore,
@@ -260,6 +261,55 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     act(() => useWriteSlotStore.getState().showOption('gen-1', 0))
     act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
     expect(useGraphStore.getState().undoStack.length).toBe(before)
+  })
+
+  it('suite demandée sur l’option 2, option 3 affichée à l’arrivée : texte sans place, jamais sous une autre réponse', async () => {
+    await firstReply()
+    await variant('Je reste.', 'call-2')
+    await variant('Je reviendrai.', 'call-3')
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
+    await act(async () => {
+      await useWriteSlotStore
+        .getState()
+        .generate({ parentNodeId: 'gen-1', choiceIndex: 0, outcome: null, speaker: 'Grish' }, { expectedTokens: 4000 })
+    })
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 2))
+    await complete('Suite de l’option 2.', 'call-4')
+
+    await vi.waitFor(() => expect(useReceivedTextsStore.getState().texts).toHaveLength(1))
+    expect(useReceivedTextsStore.getState().texts[0]).toMatchObject({ line: 'Suite de l’option 2.', reason: 'target' })
+    expect((node('gen-1')?.data?.choices as Array<{ targetNode?: string }>)[0].targetNode).toBe('END')
+    expect(useGraphStore.getState().nodes).toHaveLength(2)
+  })
+
+  it('même parcours, retour à l’option 2 avant l’arrivée : la suite se pose sous sa réponse', async () => {
+    await firstReply()
+    await variant('Je reste.', 'call-2')
+    await variant('Je reviendrai.', 'call-3')
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
+    await act(async () => {
+      await useWriteSlotStore
+        .getState()
+        .generate({ parentNodeId: 'gen-1', choiceIndex: 0, outcome: null, speaker: 'Grish' }, { expectedTokens: 4000 })
+    })
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 2))
+    act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
+    await complete('Suite de l’option 2.', 'call-4')
+
+    await vi.waitFor(() => expect(useGraphStore.getState().nodes).toHaveLength(3))
+    expect(useReceivedTextsStore.getState().texts).toHaveLength(0)
+  })
+
+  it('réponse déjà reliée : aucun appel ne part, la raison est dite', async () => {
+    await firstReply()
+    const calls = vi.mocked(createGenerateNodeJob).mock.calls.length
+    let started = true
+    await act(async () => {
+      started = await useWriteSlotStore.getState().generate(TARGET, { expectedTokens: 4000 })
+    })
+    expect(started).toBe(false)
+    expect(createGenerateNodeJob).toHaveBeenCalledTimes(calls)
+    expect(Object.values(useWriteSlotStore.getState().blocked)).toContain(TARGET_CHANGED_MESSAGE)
   })
 
   it('Tout retirer : 3 options puis CTRL+Z, la réplique et ses options disparaissent', async () => {
