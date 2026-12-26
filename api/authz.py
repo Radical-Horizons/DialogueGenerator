@@ -107,7 +107,7 @@ def is_open_to_guests(method: str, route_path: str) -> bool:
 
 async def deny_guest_by_default(
     request: Request,
-    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(_bearer)] = None,
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(_bearer)],
 ) -> None:
     """Dépendance d'application : refuse à un invité toute route qui ne lui est pas ouverte.
 

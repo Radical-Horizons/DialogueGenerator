@@ -1,7 +1,7 @@
 """Router pour l'authentification."""
 import logging
 from collections.abc import Mapping
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from api.schemas.auth import (
@@ -28,7 +28,7 @@ security = HTTPBearer(auto_error=False)
 _is_production = security_config.is_production
 _cookie_domain = None  # Peut être étendu via config si nécessaire
 _cookie_secure = _is_production  # Secure=True en production uniquement
-_cookie_same_site = "none" if _is_production and _cookie_domain else "lax"  # none nécessite Secure=True
+_cookie_same_site: Literal["none", "lax"] = "none" if _is_production and _cookie_domain else "lax"  # none nécessite Secure=True
 
 
 def apply_rate_limit(func):
@@ -214,7 +214,7 @@ async def get_current_user_or_none(
         AuthService,
         Depends(get_auth_service),
     ],
-    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(security)] = None,
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(security)],
 ) -> Optional[dict[str, object]]:
     """Résout l'utilisateur courant sans interrompre la vérification d'admin.
 

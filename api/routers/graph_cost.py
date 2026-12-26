@@ -82,7 +82,7 @@ async def estimate_cost(
     prompt_context_factory: Annotated[
         GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
     ],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> EstimateCostResponse:
     """Estime le coût LLM avant génération (pas d'appel LLM).
 
@@ -246,9 +246,7 @@ def _preview_from_request(
         context_budget_auto=request_data.max_context_tokens is None,
         reasoning_effort=request_data.reasoning_effort,
         raw_prompt=prompt.full_prompt,
-        structured_prompt=(
-            structured.model_dump() if hasattr(structured, "model_dump") else None
-        ),
+        structured_prompt=structured.model_dump() if structured is not None else None,
         abridged_fiches=cuts.abridged,
         removed_fiches=cuts.removed,
     )
@@ -269,7 +267,7 @@ async def prompt_preview(
     prompt_context_factory: Annotated[
         GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)
     ],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> PromptPreviewResponse:
     """Aperçu du prompt de la prochaine suite, par section (tiroir Contexte, story 20.25).
 

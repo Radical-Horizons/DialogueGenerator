@@ -287,7 +287,7 @@ class ContextFieldDetector:
         self,
         element_type: str,
         sample_data: Optional[List[Dict]] = None
-    ) -> Dict[str, Dict[str, List[str]]]:
+    ) -> Dict[str, Dict[str, str]]:
         """Détecte les champs uniques et les regroupe par fiche.
         
         Args:

@@ -176,7 +176,7 @@ async def estimate_scene_review(
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     prompt_context_factory: Annotated[GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)],
     persistence_service: Annotated[DocumentPersistenceService, Depends(get_document_persistence_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneReviewEstimate:
     """Estime une passe (prompt réellement envoyé, réponse bornée), sans appel LLM."""
     await require_dialogue_edit(
@@ -217,7 +217,7 @@ async def review_scene(
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
     prompt_context_factory: Annotated[GraphPromptContextFactory, Depends(get_graph_prompt_context_factory)],
     persistence_service: Annotated[DocumentPersistenceService, Depends(get_document_persistence_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> SceneReviewResponse:
     """Une passe de relecture : budget, appel unique, ancrage, slop joint, provenance de l'appel."""
     await require_dialogue_edit(

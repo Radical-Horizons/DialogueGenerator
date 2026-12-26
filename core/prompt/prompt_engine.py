@@ -77,6 +77,16 @@ class BuiltPrompt:
     prompt_hash: str
     structured_prompt: Optional[Any] = None
 
+class InvalidPromptXmlError(ValueError):
+    """Le prompt assemblé n'est pas un XML valide."""
+
+    def __init__(self, xml_error_details: Dict[str, Any], raw_xml: str) -> None:
+        """Garde la position de l'erreur et le XML fautif, rendus à l'appelant de l'API."""
+        super().__init__("XML invalide dans le prompt final")
+        self.xml_error_details = xml_error_details
+        self.raw_xml = raw_xml
+
+
 class PromptEngine:
     """
     Gère la construction de prompts pour les modèles de langage.
@@ -108,10 +118,9 @@ class PromptEngine:
             enricher (Optional[PromptEnricher]): Instance de PromptEnricher à utiliser.
                                                 Si None, une instance sera créée avec les services fournis.
         """
-        if system_prompt_template is None:
-            self.system_prompt_template: str = self._load_default_system_prompt()
-        else:
-            self.system_prompt_template: str = system_prompt_template
+        self.system_prompt_template: str = (
+            self._load_default_system_prompt() if system_prompt_template is None else system_prompt_template
+        )
         
         # Stocker le ContextBuilder pour réutilisation (évite les instanciations redondantes)
         self._context_builder: Optional[Any] = context_builder
@@ -136,7 +145,7 @@ class PromptEngine:
                 context_builder=self._context_builder,
                 enricher=self._enricher
             )
-        self._prompt_builder: Optional[Any] = prompt_builder
+        self._prompt_builder: Any = prompt_builder
 
     def _load_default_system_prompt(self) -> str:
         """
@@ -305,14 +314,11 @@ class PromptEngine:
                 xml_error_details["line"], xml_error_details["column"], xml_error_details["problematic_char"],
             )
             # Lus par l'aperçu et l'estimation (api/routers/dialogues.py), qui les rendent à l'appelant
-            error = ValueError("XML invalide dans le prompt final")
-            error.xml_error_details = xml_error_details
-            error.raw_xml = full_prompt
-            raise error
+            raise InvalidPromptXmlError(xml_error_details, full_prompt)
         
         # sections_content est déprécié mais conservé pour compatibilité (dict vide)
         # Le structured_prompt (JSON) est maintenant la source de vérité
-        sections_content = {}
+        sections_content: Dict[str, str] = {}
         
         return BuiltPrompt(
             raw_prompt=full_prompt,

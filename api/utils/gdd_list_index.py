@@ -21,7 +21,7 @@ def gdd_list_data(record: dict[str, Any], fields: Optional[GddListFields]) -> di
     """
     if fields is None:
         return record
-    index = {key: record[key] for key in ("Nom", "notion_page_id") if key in record}
+    index: dict[str, Any] = {key: record[key] for key in ("Nom", "notion_page_id") if key in record}
     values = record.get("values")
     if isinstance(values, dict) and values.get("Alias"):
         index["values"] = {"Alias": values["Alias"]}

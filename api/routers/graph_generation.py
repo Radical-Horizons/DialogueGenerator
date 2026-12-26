@@ -9,6 +9,7 @@ from typing import Annotated, Any, Callable, Dict, List, Mapping, Optional
 
 from fastapi import APIRouter, Depends, status
 
+from constants import ModelNames
 from api.authz import require_non_guest_user
 from api.dependencies import (
     get_batch_node_generation_job_manager,
@@ -224,7 +225,7 @@ async def execute_generate_node(
         La réponse HTTP de ``generate-node``.
     """
     llm_client = create_llm_client_for_router(
-        request_data.llm_model_identifier,
+        request_data.llm_model_identifier or ModelNames.STANDARD,
         config_service,
         usage_service,
         request_id,
@@ -345,7 +346,7 @@ async def generate_node(
     ],
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> GenerateNodeResponse:
     """Génère un nœud en contexte (extension de /generate/unity-dialogue).
 
@@ -524,7 +525,7 @@ async def start_batch_generate_from_nodes_job(
     else:
         job_id = job_manager.create_job(parent_ids, _owner_key(current_user))
 
-    model_id = request_data.llm_model_identifier
+    model_id = request_data.llm_model_identifier or ModelNames.STANDARD
     dialogue_nodes = request_data.dialogue_nodes
     system_prompt_override = request_data.system_prompt_override
     narrative_tags = request_data.narrative_tags
@@ -619,8 +620,9 @@ async def start_batch_generate_from_nodes_job(
                 finished_at=run.finished_at,
             )
             payload = _report_to_response(report).model_dump(by_alias=True)
-            final_status = "cancelled" if report.cancelled else "completed"
-            job_manager.complete(job_id, status=final_status, report=payload)
+            job_manager.complete(
+                job_id, status="cancelled" if report.cancelled else "completed", report=payload
+            )
         except Exception as exc:  # noqa: BLE001
             logger.exception(
                 "Job batch-generate-from-nodes %s échoué (request_id: %s)",

@@ -223,7 +223,7 @@ async def expand_tree(
     ],
     cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> ExpandTreeResponse:
     """Génère un dialogue complet par expansion BFS (START + choix PJ récursifs)."""
     require_non_guest(current_user)

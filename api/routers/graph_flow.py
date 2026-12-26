@@ -28,7 +28,7 @@ router = APIRouter()
 )
 def simulate_flow(
     request_data: SimulateFlowRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> SimulateFlowResponse:
     """Simule le flux de dialogue et retourne dead ends + cul-de-sacs (FR46)."""
     try:

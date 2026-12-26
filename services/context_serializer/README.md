@@ -39,7 +39,7 @@ normalizer.normalize_for_xml_tag("2ème Nom")  # → "field_2eme_nom"
 
 **Méthodes principales** :
 - `get_section_tag(section_title: str) -> tuple[str, bool]` : Retourne (tag_xml, is_generic)
-- `categorize_field(field_label: str) -> tuple[str, str]` : Retourne (category, tag)
+- `categorize_field(field_label: str)` : Retourne (category, tag), ou (None, None) pour une section structurée
 
 **Mappings** :
 - `SECTION_TAG_MAP` : {"identité": "identity", "caractérisation": "characterization", ...}

@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from core.llm.llm_client import ILLMClient
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueChoiceContent
@@ -86,7 +86,7 @@ class GenerationResult:
     warnings: List[str] = field(default_factory=list)
 
 
-def _outcomes_to_write(choice: Dict[str, Any], target_outcome: Optional[str]) -> List[str]:
+def _outcomes_to_write(choice: Mapping[str, Any], target_outcome: Optional[str]) -> List[str]:
     """Issues à écrire pour ce choix testé ; refus (sans appel LLM) s'il n'y a rien à écrire."""
     outcomes = requested_test_outcomes(choice, target_outcome)
     if not outcomes:

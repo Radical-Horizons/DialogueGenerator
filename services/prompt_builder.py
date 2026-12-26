@@ -558,7 +558,7 @@ class PromptBuilder:
         if not self._enricher:
             return None
         
-        guides_parts = []
+        guides_parts: List[str] = []
         guides_parts = self._enricher.enrich_with_narrative_guides(
             guides_parts,
             input.include_narrative_guides,
@@ -601,7 +601,7 @@ class PromptBuilder:
         if not self._enricher:
             return None
         
-        vocab_parts = []
+        vocab_parts: List[str] = []
         vocab_parts = self._enricher.enrich_with_vocabulary(vocab_parts, input.vocabulary_config, input.context_summary, format_style="unity")
         
         if not vocab_parts:

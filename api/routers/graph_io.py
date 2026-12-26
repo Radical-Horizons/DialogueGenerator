@@ -64,7 +64,7 @@ router = APIRouter()
 )
 def load_graph(
     request_data: LoadGraphRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> LoadGraphResponse:
     """Charge un dialogue Unity JSON et le convertit en format graphe (nodes/edges).
 
@@ -131,7 +131,7 @@ def save_graph_and_write(
         Depends(get_document_persistence_service),
     ],
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> SaveGraphResponse:
     """Convertit le graphe en Unity JSON, valide et écrit le fichier sur disque (un seul appel).
 
@@ -288,7 +288,7 @@ def save_graph_and_write(
 )
 def preview_graph_export_route(
     request_data: SaveGraphRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> ExportPreviewResponse:
     """Preview export graphe sans écriture disque (Story 5.5 / FR53)."""
     try:

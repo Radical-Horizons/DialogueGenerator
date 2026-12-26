@@ -192,9 +192,7 @@ class NotionAPIClient:
         url = f"{self.base_url}/data_sources/{data_source_id}/query"
         headers = self._headers_with_version(NOTION_VERSION_DATA_SOURCES)
         payload: Dict[str, Any] = {}
-        params: Optional[List[Tuple[str, str]]] = None
-        if filter_properties:
-            params = [("filter_properties", fp) for fp in filter_properties]
+        params = {"filter_properties": filter_properties} if filter_properties else None
 
         all_pages: List[Dict[str, Any]] = []
         has_more = True
@@ -642,7 +640,7 @@ class NotionAPIClient:
 
         async with httpx.AsyncClient(timeout=30.0) as client:
             while has_more:
-                params = {}
+                params: Dict[str, str] = {}
                 if start_cursor:
                     params["start_cursor"] = start_cursor
 

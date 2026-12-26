@@ -136,7 +136,7 @@ class PresetService:
         Returns:
             Liste de tous les presets (vide si aucun)
         """
-        presets = []
+        presets: List[Preset] = []
         
         if not self.presets_dir.exists():
             return presets

@@ -74,6 +74,8 @@ async def rate_limit_exception_handler(request: Request, exc: RateLimitExceeded)
     """
     from fastapi.responses import JSONResponse
     
+    # slowapi ne lève cette exception qu'avec la limite dépassée.
+    assert exc.limit is not None
     limit = exc.limit.limit
     window_seconds = limit.get_expiry()
 

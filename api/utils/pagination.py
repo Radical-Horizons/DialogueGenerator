@@ -49,7 +49,7 @@ class PaginationParams:
         Returns:
             Offset (0-indexed).
         """
-        if not self.is_enabled:
+        if self.page is None:
             return 0
         return (self.page - 1) * self.page_size
     

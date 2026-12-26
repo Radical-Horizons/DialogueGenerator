@@ -16,9 +16,9 @@ from services.gdd_notion_full_sync_checkpoint import (
 from services.gdd_notion_manifest import GddNotionManifest, save_manifest
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
 from services.gdd_notion_sync_errors import (
+    SYNC_FATAL_ERRORS,
     SYNC_RECOVERABLE_ERRORS,
     GddNotionSyncUserCancelled,
-    NotionTokenRefusedError,
 )
 from services.gdd_notion_sync_log import log_sync_event
 from services.gdd_notion_sync_mirror import (
@@ -433,7 +433,7 @@ class GddNotionSyncService:
                 success=False,
                 message="Synchronisation annulée.",
             )
-        except (NotionTokenRefusedError, *SYNC_RECOVERABLE_ERRORS) as exc:
+        except SYNC_FATAL_ERRORS as exc:
             msg = redact_notion_token_from_text(str(exc))
             result = GddNotionSyncResult(
                 success=False,

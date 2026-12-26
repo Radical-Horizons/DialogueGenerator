@@ -345,6 +345,12 @@ def _compile_single_variant(
         raise ValueError(f"Fiche vide pour {canonical_name}")
 
     category_title = category_key.replace("_", " ").capitalize()
+    category = ContextCategory(
+        type=category_key,
+        title=category_title.upper(),
+        items=[context_item],
+        tokenCount=0,
+    )
     structure = PromptStructure(
         sections=[
             PromptSection(
@@ -352,14 +358,7 @@ def _compile_single_variant(
                 title="CONTEXTE GÉNÉRAL DE LA SCÈNE",
                 content="",
                 tokenCount=0,
-                categories=[
-                    ContextCategory(
-                        type=category_key,
-                        title=category_title.upper(),
-                        items=[context_item],
-                        tokenCount=0,
-                    )
-                ],
+                categories=[category],
             )
         ],
         metadata=PromptMetadata(
@@ -369,7 +368,7 @@ def _compile_single_variant(
         ),
     )
     reconcile_prompt_structure_token_counts(structure)
-    reconciled_item = structure.sections[0].categories[0].items[0]
+    reconciled_item = category.items[0]
     serialized_text = context_builder.serialize_context_to_text(structure)
     compiled_at = datetime.now(timezone.utc).isoformat()
     return PrecompiledFicheVariant(

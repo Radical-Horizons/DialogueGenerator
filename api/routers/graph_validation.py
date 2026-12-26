@@ -54,7 +54,7 @@ def validate_graph(
         DialogueFlagReferenceValidationService,
         Depends(get_dialogue_flag_reference_validation_service),
     ],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> ValidateGraphResponse:
     """Valide un graphe (nœuds orphelins, références cassées, cycles)."""
     try:
@@ -112,7 +112,7 @@ def validate_graph(
 )
 def validate_schema(
     request_data: ValidateSchemaRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> ValidateSchemaResponse:
     """Valide la conformité du graphe courant contre le schéma JSON Unity (FR48)."""
     try:
@@ -160,7 +160,7 @@ def validate_schema(
 async def validate_lore_explicit(
     request_data: ValidateLoreExplicitRequest,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> ValidateLoreExplicitResponse:
     """Détecte les contradictions lore explicites (texte graphe vs faits GDD)."""
     def _run() -> ValidateLoreExplicitResponse:

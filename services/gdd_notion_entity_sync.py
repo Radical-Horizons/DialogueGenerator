@@ -6,7 +6,7 @@ import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 from services.element_repository import ElementCategory
 from services.gdd_category_entity_lookup import _find_shard_dir
@@ -330,12 +330,12 @@ async def sync_entity(
     retry_policy = SyncBackoffPolicy()
     notion_id = str(source.get("notion_id", "")).strip()
     ds_ids = data_source_ids_from_settings_source(source)
-    pages: List[Mapping[str, Any]] = []
+    pages: Sequence[Mapping[str, Any]] = []
 
     if not resolution.notion_page_id:
         try:
 
-            async def _load_pages() -> List[Mapping[str, Any]]:
+            async def _load_pages() -> Sequence[Mapping[str, Any]]:
                 return await fetch_pages(client, "database", notion_id, ds_ids)
 
             pages = await read_notion_with_retries(

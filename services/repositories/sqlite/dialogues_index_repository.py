@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from dataclasses import dataclass
 from pathlib import Path
 import sqlite3
@@ -29,7 +30,7 @@ class DialoguesIndexRepository:
         self._database = database
 
     @staticmethod
-    def _from_row(row: tuple[object, ...] | None) -> DialogueIndexEntry | None:
+    def _from_row(row: tuple[Any, ...] | None) -> DialogueIndexEntry | None:
         """Convertit une ligne SQLite en entrée typée."""
         if row is None:
             return None

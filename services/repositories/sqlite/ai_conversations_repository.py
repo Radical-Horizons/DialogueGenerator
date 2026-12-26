@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from dataclasses import dataclass
 
 from services.repositories.sqlite.connection import DatabaseConnection
@@ -78,7 +79,7 @@ class AIConversationsRepository:
         self._database = database
 
     @staticmethod
-    def _conversation_from_row(row: tuple[object, ...]) -> AIConversationEntry:
+    def _conversation_from_row(row: tuple[Any, ...]) -> AIConversationEntry:
         """Convertit une ligne SQLite en conversation typée."""
         return AIConversationEntry(
             id=str(row[0]),
@@ -94,12 +95,12 @@ class AIConversationsRepository:
         )
 
     @staticmethod
-    def _message_from_row(row: tuple[object, ...]) -> AIConversationMessageEntry:
+    def _message_from_row(row: tuple[Any, ...]) -> AIConversationMessageEntry:
         """Convertit une ligne SQLite en message typé."""
         return AIConversationMessageEntry(
             id=str(row[0]),
             conversation_id=str(row[1]),
-            position=int(row[2]),  # type: ignore[arg-type]
+            position=int(row[2]),
             role=str(row[3]),
             content=str(row[4]),
             reasoning_summary=str(row[5]) if row[5] is not None else None,
@@ -193,7 +194,7 @@ class AIConversationsRepository:
             "SELECT COUNT(*) FROM ai_conversation_messages WHERE conversation_id = ?",
             (conversation_id,),
         )
-        return int(value or 0)  # type: ignore[arg-type]
+        return int(value or 0)
 
     def message_counts(self, conversation_ids: list[str]) -> dict[str, int]:
         """Nombre de messages par conversation (0 pour une conversation sans message)."""
@@ -206,7 +207,7 @@ class AIConversationsRepository:
             tuple(conversation_ids),
         )
         counts = {conversation_id: 0 for conversation_id in conversation_ids}
-        counts.update({str(row[0]): int(row[1]) for row in rows})  # type: ignore[arg-type]
+        counts.update({str(row[0]): int(row[1]) for row in rows})
         return counts
 
     def append_exchange(

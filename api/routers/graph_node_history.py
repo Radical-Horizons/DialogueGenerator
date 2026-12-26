@@ -141,7 +141,7 @@ def get_node_prompt(
     node_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
     call_id: Optional[str] = None,
 ) -> NodePromptResponse:
     """Retourne le prompt exact ou reconstruit pour un nœud (Story 1.14).
@@ -227,7 +227,7 @@ def accept_node(
     node_id: str,
     request_data: AcceptNodeRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ):
     """Accepte un nœud généré (validation dialogue existant ; persistance côté client)."""
     try:
@@ -260,7 +260,7 @@ def reject_node(
     node_id: str,
     request_data: RejectNodeRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ):
     """Rejette un nœud généré (validation dialogue existant ; persistance côté client)."""
     try:

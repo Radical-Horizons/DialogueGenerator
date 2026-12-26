@@ -184,7 +184,7 @@ class InformationsSectionParser:
         Returns:
             Set de noms de champs normalisés extraits récursivement.
         """
-        fields = set()
+        fields: set[str] = set()
         for key, value in data.items():
             # Ajouter la clé elle-même
             normalized_key = self._field_normalizer.normalize_for_comparison(key)
@@ -208,7 +208,7 @@ class InformationsSectionParser:
         Returns:
             Set de noms de champs normalisés extraits de la section.
         """
-        fields = set()
+        fields: set[str] = set()
         section_title = item_section.title or ""
         section_title_lower = section_title.lower()
         

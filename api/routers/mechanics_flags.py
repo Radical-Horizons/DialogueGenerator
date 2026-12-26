@@ -27,6 +27,8 @@ router = APIRouter(
     status_code=status.HTTP_200_OK
 )
 def list_flags(
+    flag_service: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
     q: Optional[str] = Query(None, description="Terme de recherche (id, label, description, tags)"),
     category: Optional[str] = Query(None, description="Filtrer par catégorie"),
     favorites_only: bool = Query(False, description="Ne retourner que les favoris"),
@@ -38,8 +40,6 @@ def list_flags(
         None,
         description="Filtre portée : conversationnel | mécanique",
     ),
-    flag_service: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)] = None,
-    request_id: Annotated[str, Depends(get_request_id)] = None
 ) -> FlagsCatalogResponse:
     """Liste les définitions de flags disponibles avec filtres optionnels.
     

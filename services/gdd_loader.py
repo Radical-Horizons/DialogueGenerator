@@ -34,7 +34,7 @@ class GDDLoader:
     """
     
     # Mapping des catégories de fichiers vers leurs attributs et clés JSON
-    CATEGORIES_CONFIG = {
+    CATEGORIES_CONFIG: Dict[str, Dict[str, Any]] = {
         "personnages": {"attr": "characters", "key": "personnages", "type": list},
         "lieux": {"attr": "locations", "key": "lieux", "type": list},
         "objets": {"attr": "items", "key": "objets", "type": list},

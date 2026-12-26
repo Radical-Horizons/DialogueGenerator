@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from services.gdd_image_service import first_notion_image_url
 from services.gdd_notion_sync_errors import SYNC_RECOVERABLE_ERRORS, stop_if_token_refused
@@ -46,7 +46,7 @@ def is_compact_table_database(notion_id: str) -> bool:
 
 
 def find_notion_query_row(
-    pages: List[Mapping[str, Any]], page_id: str
+    pages: Sequence[Mapping[str, Any]], page_id: str
 ) -> Optional[Mapping[str, Any]]:
     """Retrouve une ligne ``query_database`` par identifiant Notion."""
     pid_raw = str(page_id or "").strip()
@@ -74,7 +74,7 @@ async def fetch_pages(
     kind: str,
     notion_id: str,
     data_source_ids: Optional[List[str]] = None,
-) -> List[Mapping[str, Any]]:
+) -> Sequence[Mapping[str, Any]]:
     """Lignes d'une base, ou la page seule d'une source ``page``."""
     if kind == "page":
         page = await client.get_page(notion_id)

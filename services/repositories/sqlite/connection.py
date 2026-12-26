@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Iterator, Sequence
+from typing import Any, Iterator, Sequence
 from contextlib import contextmanager
 
 
@@ -53,7 +53,7 @@ class DatabaseConnection:
         self,
         sql: str,
         parameters: Sequence[object] = (),
-    ) -> object:
+    ) -> Any:
         """Exécute une requête et retourne sa première colonne.
 
         Args:
@@ -71,7 +71,7 @@ class DatabaseConnection:
         self,
         sql: str,
         parameters: Sequence[object] = (),
-    ) -> list[tuple[object, ...]]:
+    ) -> list[tuple[Any, ...]]:
         """Exécute une requête et consomme toutes ses lignes sous verrou.
 
         Args:

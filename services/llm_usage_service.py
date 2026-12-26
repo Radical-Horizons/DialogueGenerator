@@ -398,7 +398,7 @@ class LLMUsageService:
         for line in self.repository.get_cost_lines():
             if line.dialogue_id:
                 grouped.setdefault(line.dialogue_id, []).append(line)
-        summaries = []
+        summaries: List[Dict[str, Any]] = []
         for dialogue_id, lines in grouped.items():
             total_cost_eur = round(
                 sum(line.estimated_cost for line in lines) * USD_TO_EUR_RATE, 8

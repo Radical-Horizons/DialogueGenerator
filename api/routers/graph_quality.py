@@ -204,7 +204,7 @@ router = APIRouter()
 )
 def detect_ai_slop(
     request_data: DetectAiSlopRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> DetectAiSlopResponse:
     """Détecte les motifs « AI slop » (GPT-isms, répétitions, phrases génériques) — FR43."""
     try:
@@ -234,7 +234,7 @@ def detect_ai_slop(
 def detect_context_dropping(
     request_data: DetectContextDroppingRequest,
     cd_rules_service: Annotated[ContextDroppingRulesService, Depends(get_cd_rules_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> DetectContextDroppingResponse:
     """Détecte l'absence ou l'usage trop indirect du contexte GDD dans le dialogue (FR44)."""
     try:
@@ -273,7 +273,7 @@ async def evaluate_dialogue_quality(
     pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
     cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> EvaluateDialogueQualityResponse:
     """Évalue la qualité narrative du graphe via un juge LLM (FR42)."""
     require_non_guest(current_user)

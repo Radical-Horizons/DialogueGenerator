@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from dataclasses import dataclass
 
 from services.repositories.sqlite.connection import DatabaseConnection
@@ -28,7 +29,7 @@ class CollectionsRepository:
         self._database = database
 
     @staticmethod
-    def _from_row(row: tuple[object, ...] | None) -> CollectionEntry | None:
+    def _from_row(row: tuple[Any, ...] | None) -> CollectionEntry | None:
         """Convertit une ligne SQLite en entrée typée."""
         if row is None:
             return None

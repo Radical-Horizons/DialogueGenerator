@@ -90,7 +90,8 @@ class StructuredFormatter(logging.Formatter):
         if hasattr(record, "user_id"):
             context_parts.append(f"user_id={record.user_id}")
         if hasattr(record, "endpoint"):
-            context_parts.append(f"endpoint={record.method} {record.endpoint}")
+            method = getattr(record, "method", "")
+            context_parts.append(f"endpoint={method} {record.endpoint}")
         if hasattr(record, "status_code"):
             context_parts.append(f"status={record.status_code}")
         if hasattr(record, "duration_ms"):
@@ -204,6 +205,7 @@ def setup_logging() -> None:
     environment = current_environment()
     
     # Créer le formateur approprié
+    formatter: logging.Formatter
     if log_format == "json":
         formatter = JSONFormatter()
     else:

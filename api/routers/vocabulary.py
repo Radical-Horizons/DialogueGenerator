@@ -35,8 +35,8 @@ router = APIRouter(
     status_code=status.HTTP_200_OK
 )
 async def sync_vocabulary(
-    notion_service: Annotated[NotionImportService, Depends(get_notion_import_service)] = None,
-    request_id: Annotated[str, Depends(get_request_id)] = None
+    notion_service: Annotated[NotionImportService, Depends(get_notion_import_service)],
+    request_id: Annotated[str, Depends(get_request_id)]
 ) -> VocabularySyncResponse:
     """Synchronise le vocabulaire depuis Notion.
     
@@ -96,8 +96,8 @@ async def sync_vocabulary(
     status_code=status.HTTP_200_OK
 )
 def get_vocabulary_stats(
-    vocabulary_service: Annotated[VocabularyService, Depends(get_vocabulary_service)] = None,
-    request_id: Annotated[str, Depends(get_request_id)] = None
+    vocabulary_service: Annotated[VocabularyService, Depends(get_vocabulary_service)],
+    request_id: Annotated[str, Depends(get_request_id)]
 ) -> VocabularyStatsResponse:
     """Compte les termes du vocabulaire, au total et par niveau de popularité.
     

@@ -32,8 +32,7 @@ def gen_skills() -> int:
         if not name or name in seen:
             continue
         seen.add(name)
-        values = rec.get("values") if isinstance(rec.get("values"), dict) else {}
-        famille = str(values.get("Famille") or "").strip()
+        famille = str((rec.get("values") or {}).get("Famille") or "").strip()
         rows.append({"Compétence": name, "Famille": famille, "ID export": ""})
     rows.sort(key=lambda r: r["Compétence"].casefold())
     with out.open("w", encoding="utf-8", newline="") as handle:

@@ -1,7 +1,7 @@
 """Configuration Sentry pour le tracking d'erreurs."""
 import os
 import logging
-from typing import Optional
+from typing import Any
 
 from constants import current_environment
 
@@ -82,7 +82,7 @@ def init_sentry() -> bool:
         return False
 
 
-def filter_sensitive_data(event: dict) -> Optional[dict]:
+def filter_sensitive_data(event: Any) -> Any:
     """Filtre les données sensibles de l'événement Sentry.
     
     Args:
