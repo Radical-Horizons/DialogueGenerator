@@ -8,19 +8,21 @@ description: "Gate obligatoire — suite CI complète avant un déploiement et a
 
 ## Suite obligatoire (T3 — miroir CI push main)
 
-Exécuter **dans l'ordre**, corriger jusqu'à vert, **puis** commit/push :
+**`npm run test:ci:local`** : la seule définition de la suite. Elle s'arrête au premier échec, et
+`tests/test_ci_workflows.py` refuse qu'un contrôle de `ci.yml` y manque. Dans l'ordre, chaque étape se
+relançant seule :
 
-1. **Backend** : `npm run test:backend:full` (équivalent `python -m pytest tests/ -v --tb=short`)
-2. **Frontend** : `cd frontend && set VITEST_FULL=1&& npx vitest run --max-workers=2` (Linux/macOS : `VITEST_FULL=1 npx vitest run --max-workers=2`)
-3. **Auth E2E** : `npm run test:e2e:auth` (`e2e/auth.spec.ts` — cold `/login`, login admin ; gate guest-first)
-4. **PWA** : `npm run test:e2e:pwa` (build frontend inclus localement via la config Playwright ; en CI le build est une étape workflow dédiée)
-
-Alternative racine si disponible et documentée : `npm run test:ci:local` (doit couvrir les jobs ci-dessus).
+1. **Style et types** : `npm run lint:python`, `npm --prefix frontend run lint`, `npm --prefix frontend run typecheck`
+2. **Backend** : `npm run test:backend:full`
+3. **Frontend** : `npm run test:frontend:vitest:full`
+4. **Auth E2E** : `npm run test:e2e:auth` (`e2e/auth.spec.ts` — cold `/login`, login admin ; gate guest-first)
+5. **PWA** : `npm run test:e2e:pwa`, qui construit l'interface, puis `npm run check:bundle`, qui pèse ce build
+6. **Scène E2E** : `npm run test:e2e:scene` (modèle factice ; la CI le joue en quatre parts, en local il passe d'un bloc)
 
 ## En cas d'échec
 
 - Corriger, relancer la/les suite(s) en échec.
-- **Ne pas push** tant que les **quatre** jobs ne sont pas verts.
+- **Ne pas push** tant que toutes les étapes ne sont pas vertes.
 - Citer la sortie terminal (pass/fail) dans le résumé agent.
 
 ## PR, push direct, déploiement

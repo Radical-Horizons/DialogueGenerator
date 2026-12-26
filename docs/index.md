@@ -1,197 +1,100 @@
-# Project Documentation Index
-
-## Project Overview
-
-- **Type:** Multi-part application with 2 parts
-- **Primary Language:** TypeScript (Frontend), Python (Backend)
-- **Architecture:** Component-based SPA (Frontend) + REST API (Backend)
-- **Repository Structure:** Multi-part (frontend + api)
-
-## Quick Reference
-
-- **Tech Stack:** React 18 + FastAPI
-- **Entry Points:** 
-  - Frontend: `frontend/src/main.tsx`
-  - Backend: `api/main.py`
-- **Architecture Pattern:** Component-based (Frontend), Layered (Backend)
-
-## Source de vérité
-
-**Le code et les tests font foi** pour le comportement réel de l'application. En cas d'écart entre un document et l'implémentation, vérifier les routers (pi/routers/), services (services/), composants frontend et suites 	ests/api/, 	ests/services/, Vitest ciblés.
-
-**Rôle de docs/** : référence technique durable (architecture, contrats API, guides, troubleshooting), maintenue pour refléter le code. Les sections « Reste à faire » signalent des écarts connus ou du travail non implémenté.
-
-**Contexte produit optionnel** : _bmad-output/ conserve l'historique de planification (épics, stories, ADRs) — utile pour le *pourquoi* d'une feature, pas comme autorité sur le *comment* livré.
-
-## Documentation Structure
-
-### Core Documentation
-
-- [Project Overview](./project-overview.md) - Executive summary and project information
-- [Technology Stack](./technology-stack.md) - Complete technology breakdown
-- [Source Tree Analysis](./source-tree-analysis.md) - Directory structure with annotations
-- [Complete Documentation](./DOCUMENTATION_COMPLETE.md) - Comprehensive documentation reference
-
-### Architecture Documentation
-
-Located in `[architecture/](./architecture/)`
-
-- [Frontend Architecture](./architecture/architecture-frontend.md) - React application architecture
-- [Responsive UI & PWA (Epic 17)](./architecture/responsive-ui.md) - Viewport vs container breakpoints, drawers, graph toolbar, PWA installability
-- [API Contracts — Documents](./api/api-contracts-api.md#document-endpoints-apiv1documents) - Canonical documents, preview simulation (Epic 9), optimistic locking
-- [Backend Architecture](./architecture/architecture-api.md) - FastAPI API architecture
-- [Integration Architecture](./architecture/integration-architecture.md) - Frontend-Backend integration
-- [State Management](./architecture/state-management-frontend.md) - Zustand stores and patterns
-- [UI Component Inventory](./architecture/ui-component-inventory-frontend.md) - React component catalog
-- [Prompt Composition Architecture](./architecture/ARCHITECTURE_PROMPT_COMPOSITION.md) - Prompt composition architecture
-- [Prompt Estimation Architecture](./architecture/ARCHITECTURE_PROMPT_ESTIMATION.md) - Prompt estimation architecture
-- [Graph Editor](./architecture/GRAPH_EDITOR.md) - Graph editor documentation
-- [ADR — Cibles de connexion UI & coque éditeur](./architecture/adr-graph-connection-targets-ui-shell.md) - Miroir technique ; registre BMad **ADR-009** dans `v10-architectural-decisions-adrs.md`
-- [Field Validation](./architecture/FIELD_VALIDATION.md) - Field validation documentation
-- [Missing API Features](./architecture/FONCTIONNALITES_MANQUANTES_API.md) - Missing API features
-- [Migration & Refactoring 2026](./architecture/MIGRATION_REFACTORING_2026.md) - Migration and refactoring documentation
-- [OpenAI API GPT-5](./architecture/OPENAI_API_GPT5.md) - OpenAI API documentation
-
-### API Documentation
-
-Located in `[api/](./api/)`
-
-- [Backend API Contracts](./api/api-contracts-api.md) - Complete REST API endpoint documentation
-- [Frontend API Client](./api/api-contracts-frontend.md) - Frontend API client modules
-- [Backend Data Models](./api/data-models-api.md) - Pydantic schemas and models
-- [Frontend Data Models](./api/data-models-frontend.md) - TypeScript types and interfaces
-
-### Guides
-
-Located in `[guides/](./guides/)`
-
-- [Development Guide](./guides/development-guide.md) - Setup, commands, and workflow
-- [GDD Notion Sync](./guides/GDD_NOTION_SYNC.md) - Sync Notion → disque, archives, export NotebookLM, chemins `data/gdd_notion_sync/`
-- [Development Troubleshooting](./guides/DEVELOPMENT.md) - Development troubleshooting
-- [Deployment Guide](./guides/deployment-guide.md) - Production deployment instructions
-- [Deployment Documentation](./guides/DEPLOYMENT.md) - Deployment documentation
-- [Security](./guides/SECURITY.md) - Security documentation
-- [Testing](./guides/TESTING.md) - Testing guide
-- [Game Systems Integration (FR94)](./guides/game-systems-integration.md) - Skill checks, Effort, Réputation FR94, preview playthrough VN, catalogue skill-check, diagnostics
-- [Templates et profils d'auteur](./guides/templates-et-profils-auteur.md) - Objets serveur, statut privé/partagé, ACL généralisée, invité en lecture seule, écarts connus
-
-### Troubleshooting
-
-Located in `[troubleshooting/](./troubleshooting/)`
-
-- [Port 4242 Troubleshooting](./troubleshooting/TROUBLESHOOTING_PORT_4242.md) - Port troubleshooting
-- [Diagnostic Extraction Fiches](./troubleshooting/DIAGNOSTIC_EXTRACTION_FICHES.md) - Diagnostic extraction
-- [Prompt Parsing Issue](./troubleshooting/PROMPT_PARSING_ISSUE.md) - Prompt parsing troubleshooting
-- [E2E avec LLM](./troubleshooting/e2e-llm.md) - Prérequis, preflight, dépannage des tests E2E qui appellent le LLM
-- [Post-mortem E2E LLM](./troubleshooting/post-mortem-e2e-llm.md) - Causes, correctifs et leçons des tests graph-node-accept-reject
-
-### Prompts Documentation
-
-Located in `[prompts/](./prompts/)`
-
-- [Prompt Structure](./prompts/PROMPT_STRUCTURE.md) - Prompt structure documentation
-- [Prompt XML Format](./prompts/PROMPT_XML_FORMAT.md) - XML prompt format
-- [Structured Output Explanation](./prompts/STRUCTURED_OUTPUT_EXPLANATION.md) - Structured output explanation
-
-### Specifications
-
-Located in `[specifications/](./specifications/)`
-
-- [Technical Specification](./specifications/Spécification%20technique.md) - Technical specification
-- [Modular Dialogue Generation Spec](./specifications/Specification_Generation_Modulaire_Dialogues.md) - Modular dialogue generation spec
-
-### Analysis Documentation
-
-Located in `[analysis/](./analysis/)`
-
-- [Prompt Level Analysis](./analysis/ANALYSE_PROMPTS_NIVEAUX.md) - Prompt level analysis
-- [XML Prompt Evaluation](./analysis/EVALUATION_PROMPT_XML.md) - XML prompt evaluation
-- [Refactoring Analysis 2026](./analysis/REFACTORING_ANALYSIS_2026.md) - Refactoring analysis
-
-### Mechanics Documentation
-
-Located in `[mechanics/](./mechanics/)`
-
-- [Relations Approach Analysis](./mechanics/ANALYSE_APPROCHE_RELATIONS.md) - Relations approach analysis
-- [Stable Mechanics Integration](./mechanics/INTEGRATION_MECANIQUES_STABLE.md) - Stable mechanics integration
-
-### Features Documentation
-
-Located in `[features/](./features/)`
-
-- [Graph — livraison cibles de connexion (suivi)](./features/graph-connection-targets-delivery.md) - Synthèse livraison 2026-03 (dropdowns, merge, E2E) ; lien ADR
-- [V1.0 UX Specs](./features/v1.0-ux-specs.md) - UX specifications for V1.0 features (Progress Feedback, Presets)
-- [V1.5 Unified Context Search](./features/v1.5-unified-context-search.md) - Spécification future (FTS serveur, filtres métadonnées)
-
-### Deployment Configuration
-
-Located in `[deployment/](./deployment/)`
-
-- [CI (GitHub Actions)](./deployment/CI.md) - Jobs, tiers T2/T3, ESLint, concurrence, relais workflow_dispatch
-
-- **[Production (OVH VPS) — référence](./deployment/PRODUCTION.md)** : hébergement réel du DialogueGenerator (IP, SSH, Nginx, `demo.auto-diffusion.net`). À lire avant les guides génériques.
-- [Gunicorn — exemple](./deployment/gunicorn.conf.example) — modèle à copier vers `gunicorn.conf.py`
-- **Fichier versionné à la racine** : `gunicorn.conf.py` (ex. `workers = 1` pour jobs + SSE en mémoire processus ; voir commentaires dans le fichier)
-- [Nginx Configuration](./deployment/nginx.conf.example) - Nginx configuration example
-- [Web Config](./deployment/web.config.example) - Web configuration example
-
-### Resources
-
-Located in `[resources/](./resources/)`
-
-- Sample XML and text resources for testing and reference
-
-### Diagrams
-
-Located in `[diagrams/](./diagrams/)`
-
-- [Workflow Method Diagram](./diagrams/workflow-method-greenfield.svg) - Workflow diagram
-
-### Project Metadata
-
-Located in `[metadata/](./metadata/)`
-
-- [Project Parts](./metadata/project-parts.json) - Multi-part project structure metadata
-- [Project Scan Report](./metadata/project-scan-report.json) - Project scan report
-
-## Getting Started
-
-### For New Developers
-
-1. **Read**: [Project Overview](./project-overview.md)
-2. **Setup**: Follow [Development Guide](./guides/development-guide.md)
-3. **Understand Architecture**: Read [Frontend Architecture](./architecture/architecture-frontend.md) and [Backend Architecture](./architecture/architecture-api.md)
-4. **Explore API**: Review [Backend API Contracts](./api/api-contracts-api.md)
-
-### For Creating PRD
-
-When creating a brownfield PRD:
-
-- Reference this index as primary input
-- Use architecture documents for technical context
-- Review API contracts for feature understanding
-- Check existing documentation for domain knowledge
-
-### For Feature Development
-
-1. **Understand Integration**: Read [Integration Architecture](./architecture/integration-architecture.md)
-2. **Review Components**: Check [UI Component Inventory](./architecture/ui-component-inventory-frontend.md)
-3. **Check State Management**: Review [Frontend State Management](./architecture/state-management-frontend.md)
-4. **API Development**: Follow patterns in [Backend API Contracts](./api/api-contracts-api.md)
-
-## Documentation Status
-
-**Last Updated**: 2026-06-12
-**Structure**: Reorganized into logical categories
-**Parts Documented**: 2 (frontend, api)
-
-## Next Steps
-
-- **For Planning**: Use this documentation when creating PRD
-- **For Development**: Reference architecture and API documentation
-- **For Deployment**: [OVH production reference](./deployment/PRODUCTION.md), then [deployment guide](./guides/deployment-guide.md)
-- **For Troubleshooting**: Check troubleshooting documentation
-
----
-
-**Note** : Point d'entrée indexé pour la doc technique sous docs/. Comportement livré = code + tests ; _bmad-output/ = contexte planification optionnel.
+# Documentation
+
+Ce dossier décrit l'application telle qu'elle est. En cas d'écart, le code et les tests ont raison, et
+la page est à corriger. Les décisions et les plans sont dans `_bmad-output/` ; les règles de travail
+par sujet sont dans `.claude/rules/`, avec leur index dans [CLAUDE.md](../CLAUDE.md).
+
+Pour commencer : [installer et lancer](guides/DEVELOPMENT.md), puis
+[l'architecture](architecture/architecture.md).
+
+## Se servir de l'application
+
+Ces pages s'affichent aussi dans l'aide de l'application (`/aide`).
+
+- [Les écrans](guides/auteur/ecrans.md)
+- [Scène et vues](guides/auteur/scene-et-vues.md)
+- [Écrire et générer](guides/auteur/ecrire-et-generer.md)
+- [Fiches et contexte](guides/auteur/fiches-et-contexte.md)
+- [Lot et revue](guides/auteur/lot-et-revue.md)
+- [Jouer](guides/auteur/jouer.md)
+- [Discussion et questions](guides/auteur/discussion-et-questions.md)
+- [Réglages et profils](guides/auteur/reglages-et-profils.md)
+
+## Développer
+
+- [Guide de développement](guides/DEVELOPMENT.md) : installer, lancer, dépanner
+- [Tests](guides/TESTING.md)
+- [Sécurité](guides/SECURITY.md) : comptes, jetons, secrets, limites
+- [Intégration continue](deployment/CI.md)
+- [Vérifications d'une PR sur le graphe](pr-checklist-graph.md)
+- [Versions et tags](releases/semver-and-tags.md)
+
+## Comprendre
+
+- [Architecture](architecture/architecture.md) : la vue d'ensemble
+- [Contrats de l'API](api/api-contracts-api.md) : toutes les routes
+- [Du document Unity au graphe](architecture/graph-conversion-architecture.md)
+- [Le document d'une scène, d'Unity à l'interface](architecture/pipeline-unity-backend-front-architecture.md)
+- [Le graphe d'une scène](architecture/GRAPH_EDITOR.md), [les barres de test](architecture/test-node-sync.md)
+- [Interface responsive et PWA](architecture/responsive-ui.md)
+- [Le prompt](prompts/PROMPT_STRUCTURE.md), [la sortie structurée](prompts/STRUCTURED_OUTPUT_EXPLANATION.md),
+  [les appels à OpenAI](architecture/OPENAI_API_GPT5.md)
+- [Champs du GDD choisis pour le contexte](architecture/FIELD_VALIDATION.md)
+- [Discussion avec l'IA](architecture/conversations-ia.md)
+- [Systèmes de jeu](guides/game-systems-integration.md) : tests de compétence, effort, réputation
+- [Templates et profils d'auteur](guides/templates-et-profils-auteur.md)
+- [Tests d'attribut à quatre issues, au format Unity](specifications/Unity_Dialogue_Format_4_Test_Results.md)
+- [Ce que l'API ne fait pas](architecture/FONCTIONNALITES_MANQUANTES_API.md)
+
+## Exploiter
+
+- [Production](deployment/PRODUCTION.md) : le serveur, le déploiement, le retour arrière
+- [Installer un autre serveur](guides/DEPLOYMENT.md), avec les modèles
+  [Gunicorn](deployment/gunicorn.conf.example), [Nginx](deployment/nginx.conf.example) et
+  [en-têtes](deployment/nginx-headers.conf.example)
+- [Sauvegardes des scènes](deployment/SAUVEGARDES.md)
+- [Données : GDD, catalogues, scènes](deployment/DATA_MAINTENANCE.md)
+- [Synchroniser le GDD depuis Notion](guides/GDD_NOTION_SYNC.md),
+  [ce que l'API de Notion ne rend pas](notion_public_api_block_gap.md)
+- [Tests avec un vrai modèle](troubleshooting/e2e-llm.md) : clé, budget, pannes
+
+## Décisions, études et historique
+
+Datés, gardés pour le pourquoi. Ils ne décrivent pas forcément l'application d'aujourd'hui.
+
+**Décisions**
+
+- [Refonte « Scène », architecture](architecture/refonte-scene-architecture.md) et
+  [maquettes](design/refonte-scene/README.md)
+- [Refonte 2026, maquettes](design/refonte-ui-2026/README.md), remplacées écran par écran par la précédente
+- [Cibles de connexion du graphe](architecture/adr-graph-connection-targets-ui-shell.md) et
+  [suivi de livraison](features/graph-connection-targets-delivery.md)
+- [Cibles de performance du graphe](architecture/adr-008-perf-targets.md)
+- Epic 0.9 : [audit](analysis/epic-00-9-audit.md), [exploration](analysis/epic-00-9-exploration-results.md),
+  [décisions](analysis/epic-00-9-party-mode-decisions.md)
+
+**Études**
+
+- [Notes d'intention](Studies/notes-d-intention-2026-12-19.md)
+- [Modèles de langage récursifs](Studies/RecursiveLangueModels.pdf) (article)
+- Prompts : [niveaux](analysis/ANALYSE_PROMPTS_NIVEAUX.md), [évaluation du XML](analysis/EVALUATION_PROMPT_XML.md)
+- Mécaniques : [suggérer des traits depuis les relations](mechanics/ANALYSE_APPROCHE_RELATIONS.md),
+  [ce qui peut entrer dans le prompt](mechanics/INTEGRATION_MECANIQUES_STABLE.md)
+- [Un appel complet à GPT-5 Mini](api_call_response_gpt5_mini.md)
+
+**Historique**
+
+- [Spécification technique d'origine](specifications/Spécification%20technique.md) et
+  [génération modulaire](specifications/Specification_Generation_Modulaire_Dialogues.md)
+- [Spécifications d'interface V1.0](features/v1.0-ux-specs.md),
+  [recherche unifiée V1.5](features/v1.5-unified-context-search.md) (non réalisée)
+- [Refactoring de janvier 2026](analysis/REFACTORING_ANALYSIS_2026.md),
+  [barre supérieure, janvier 2025](ui-refactoring-header-2025-01.md)
+- [Post-mortem des tests avec un vrai modèle](troubleshooting/post-mortem-e2e-llm.md),
+  [positions perdues, mars 2026](troubleshooting/DEBUG-REPORT-POSITION-AND-LOAD-FAILURES.md)
+
+## Ressources
+
+- [Schéma JSON d'un dialogue Unity](resources/dialogue-format.schema.json), celui qui valide
+- Exemples de dialogues : [Marc](resources/MarcHumanDialogue.xml),
+  [Planescape](resources/Planescape_AStoryOfTorment.txt)

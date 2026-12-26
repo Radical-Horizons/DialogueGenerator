@@ -6,7 +6,7 @@
 
 - [ ] **Pas de double edge dialogue→test** : un seul edge par (dialogue, choice) vers le TestNode ; ID canonique `e:{nodeId}:choice:{choiceId}:test` (voir `graphEdgeBuilders.ts`, `testNodeSync.ts`, `documentToGraph.ts`).
 - [ ] **IDs legacy + stable** : les deux formats d’ID TestNode sont gérés (`test:choiceId` et `test-node-{nodeId}-choice-{index}`) ; le layout peut stocker la position sous l’un ou l’autre.
-- [ ] **Drag + autosave** : déplacer un nœud dialogue ou test ne déclenche pas de boucle d’erreurs 4xx ; le circuit breaker (backoff 10 s sur 4xx) reste en place dans `GraphEditor.tsx`.
+- [ ] **Drag + autosave** : déplacer un nœud dialogue ou test ne déclenche pas de boucle d’erreurs : après un refus 4xx, l’enregistrement attend la prochaine modification (`isTransientSaveError`, `useDialogueLoader.ts`).
 
 ## Tests
 

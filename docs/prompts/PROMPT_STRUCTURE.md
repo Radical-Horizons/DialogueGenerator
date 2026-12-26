@@ -1,110 +1,114 @@
-# Format du Prompt - Spécification
+# Structure du prompt
 
-## Vue d'ensemble
+Le prompt existe sous trois formes, construites depuis la même structure (`PromptStructure`,
+`models/prompt_structure.py`) :
 
-Le prompt généré par le système suit une structure hiérarchique stricte avec des marqueurs explicites. Cette structure garantit une source de vérité unique entre le prompt brut et le mode structuré, et facilite le parsing côté frontend.
+| Forme | Usage |
+|---|---|
+| **XML** | ce que le modèle reçoit, et ce que l'interface montre comme prompt brut |
+| **JSON** (`structured_prompt`) | affichage repliable de l'interface (`StructuredPromptView`) |
+| **Texte à marqueurs** (`--- TITRE ---`) | mesure du budget de tokens, aperçu des champs, et repli `<gdd_context>` ci-dessous |
 
-## Structure hiérarchique
+Construction : `PromptEngine.build_prompt(PromptInput)` (`core/prompt/prompt_engine.py`), qui
+délègue à `services/prompt_builder.py`.
 
-Le prompt suit une hiérarchie à 4 niveaux :
+## Le XML envoyé
 
-1. **Niveau 1** : Sections principales (`### SECTION 2A. CONTEXTE GDD`)
-2. **Niveau 2** : Catégories (`--- CHARACTERS ---`, `--- LOCATIONS ---`)
-3. **Niveau 3** : Marqueurs d'éléments (`--- PNJ 1 ---`, `--- LIEU 2 ---`)
-4. **Niveau 4** : Sections d'éléments (`--- IDENTITÉ ---`, `--- CARACTÉRISATION ---`) [mode narrative uniquement]
+Les sections sortent dans cet ordre ; une section vide est absente.
 
-## Marqueurs d'éléments
+```xml
+<prompt>
+  <contract>
+    <author_directives>…</author_directives>       <!-- profil d'auteur -->
+    <game_rules>…</game_rules>
+    <narrative_tone>…</narrative_tone>
+    <priority_rules>…</priority_rules>             <!-- toujours -->
+    <output_format>…</output_format>               <!-- toujours -->
+  </contract>
+  <technical>
+    <speaker_voice>…</speaker_voice>
+    <generation_instructions>…</generation_instructions>  <!-- toujours -->
+    <available_attributes>…</available_attributes>
+    <available_skills>…</available_skills>
+    <available_traits>…</available_traits>
+  </technical>
+  <context>…</context>
+  <narrative_guides>…</narrative_guides>
+  <vocabulary>…</vocabulary>
+  <scene_instructions>…</scene_instructions>
+</prompt>
+```
 
-Chaque élément dans une catégorie est précédé d'un marqueur explicite :
+- **`<priority_rules>`** : en cas de conflit, la consigne de la scène l'emporte, puis les
+  directives d'auteur, puis les règles de génération et le system prompt.
+- **`<speaker_voice>`** : voix et style de l'interlocuteur, tirés de sa fiche et placés hors du
+  contexte, pour survivre à une troncature par le budget (1 600 caractères au plus).
+- **`<narrative_guides>`** et **`<vocabulary>`** viennent de Notion et ne dépendent pas des
+  fiches choisies : un prompt sans aucune fiche les contient quand même. Les guides se retirent
+  par `include_narrative_guides=false`, le vocabulaire en ne donnant pas de `vocabulary_config`.
+- **`<scene_instructions>` ferme le prompt** : tout ce qui précède est commun aux répliques
+  d'une scène et relu depuis le cache du fournisseur
+  ([OPENAI_API_GPT5.md](../architecture/OPENAI_API_GPT5.md)).
 
-- `--- PNJ 1 ---` : Premier personnage
-- `--- PNJ 2 ---` : Deuxième personnage
-- `--- LIEU 1 ---` : Premier lieu
-- `--- LIEU 2 ---` : Deuxième lieu
-- `--- OBJET 1 ---` : Premier objet
-- `--- ESPÈCE 1 ---` : Première espèce
-- `--- COMMUNAUTÉ 1 ---` : Première communauté
-- `--- QUÊTE 1 ---` : Première quête
+### `<context>` : les fiches du GDD
 
-### Format
+```xml
+<context>
+  <characters>
+    <character name="Akthar-Neth Amatru, l'Exégète">
+      <identity>…</identity>
+      <characterization>…</characterization>
+      <voice>…</voice>
+    </character>
+  </characters>
+  <locations>…</locations>
+</context>
+```
 
-**Format** : `--- {LABEL} {NUMÉRO} ---`
+- Une balise par catégorie, puis une par fiche. Les catégories et leurs balises sont listées dans
+  `ContextSerializer.serialize_to_xml`.
+- Le titre d'une section de fiche donne sa balise (`SectionMapper.SECTION_TAG_MAP`) : `identity`,
+  `characterization`, `voice`, `background`, `mechanics`, `summary`, `narrative_arcs`,
+  `metadata` ; sinon `<section title="…">`.
+- Des flags choisis s'ajoutent en tête, dans `<in_game_flags>`.
+- Le contexte est d'abord réduit au budget, fiche par fiche (`fit_context_to_budget`). S'il
+  dépasse encore, il part à plat, en texte à marqueurs, dans `<context><gdd_context>`.
+- Sans fiche, seul le lieu de la scène reste : `<context><location>`.
 
-**Règles** :
-- Les numéros commencent à 1 et sont séquentiels par catégorie
-- Le marqueur est sur une ligne complète
-- Le contenu de l'élément suit immédiatement après le marqueur
-- Les labels sont en majuscules (PNJ, LIEU, OBJET, etc.)
+### Échappement
 
-### Mapping des catégories vers les labels
+ElementTree échappe les textes et les attributs à l'écriture, une seule fois. Ne jamais échapper à
+la main : jusqu'au 2026-12-24, le modèle lisait `&amp;gt;` pour un `>`. `clean_xml_text`
+(`utils/xml_utils.py`) ne retire que les caractères de contrôle interdits en XML. Relu par
+`ET.fromstring`, le prompt rend le texte source exact
+(`tests/services/test_prompt_text_round_trip.py`).
 
-| Catégorie backend | Label marqueur |
-|-------------------|----------------|
-| `characters`      | `PNJ`          |
-| `locations`       | `LIEU`         |
-| `items`           | `OBJET`        |
-| `species`         | `ESPÈCE`       |
-| `communities`     | `COMMUNAUTÉ`   |
-| `quests`          | `QUÊTE`        |
+## Le texte à marqueurs
 
-## Exemple complet
-
-### Mode "default" (sans sections de niveau 4)
+`TextSerializer` (`services/context_serializer/text_serializer.py`) :
 
 ```
+--- CONTEXTE GDD ---
+
 --- CHARACTERS ---
---- PNJ 1 ---
+--- Akthar-Neth Amatru, l'Exégète ---
+--- IDENTITÉ ---
 Nom: Akthar-Neth Amatru, l'Exégète
-Alias: Grand-Père, Le Nœud Éternel
-Occupation/Rôle: Interprète des textes, Parfait
 Espèce: Van'Doei
---- PNJ 2 ---
-Nom: Autre personnage
-Alias: Autre alias
 ```
 
-### Mode "narrative" (avec sections de niveau 4)
+Trois niveaux de marqueurs, chacun sur sa ligne : catégorie, nom de la fiche, section. Le
+compteur de tokens, l'aperçu et la troncature s'appuient sur ces lignes : en changer la forme
+oblige à changer `context_token_reconciler.py`, `context_truncator.py` et `promptSections.ts`.
 
-```
---- CHARACTERS ---
---- PNJ 1 ---
---- IDENTITÉ ---
-Nom: Akthar-Neth Amatru, l'Exégète
-Alias: Grand-Père, Le Nœud Éternel
---- CARACTÉRISATION ---
-Désir Principal: Accomplir le Dernier Rituel
-Faiblesse: Obsession terrifiante du Dernier Rituel
---- PNJ 2 ---
---- IDENTITÉ ---
-Nom: Autre personnage
-```
+## Les rôles et le lieu
 
-## Rétrocompatibilité
+Avant de construire le prompt, le serveur fixe qui parle à qui et où
+(`services/scene_dramatis.py`) :
 
-Les prompts sans marqueurs explicites sont toujours supportés via un fallback :
-- Si aucun marqueur `--- PNJ X ---` n'est détecté, le parser utilise la détection par pattern `Nom:`
-- Cela permet une transition en douceur sans casser les prompts existants
-
-## Implémentation
-
-### Backend
-
-`ContextBuilder.build_context_json()` rend les fiches en structure (`PromptStructure`) ; les marqueurs sont écrits à la sérialisation, par `TextSerializer` (`services/context_serializer/text_serializer.py`), avec le nom de la fiche : `--- Akthar-Neth Amatru ---`.
-
-### Frontend
-
-Le parsing des marqueurs est effectué dans `frontend/src/utils/promptSections.ts`, fonction `parseSubSections()`. Le parser détecte d'abord les marqueurs explicites, puis utilise le fallback si aucun marqueur n'est trouvé.
-
-## Bénéfices
-
-- **Source de vérité unique** : Brut et structuré partagent la même structure
-- **Robustesse** : Plus de patterns fragiles, marqueurs explicites
-- **Maintenabilité** : Format documenté et testé
-- **Utilité LLM** : Les marqueurs aident le modèle à comprendre la structure
-- **SOLID** : Séparation des responsabilités, contrat explicite
-
-## Références
-
-- Code backend : `core/context/context_builder.py`, `services/context_serializer/text_serializer.py`
-- Code frontend : `frontend/src/utils/promptSections.ts`
-- Service d'organisation : `services/context_organizer.py`
+- `resolve_scene_dramatis()` retient les noms du GDD pour le PJ et son interlocuteur. Un PJ
+  inconnu devient L'Éthérée ; elle n'est jamais interlocutrice, un autre personnage prend la place.
+- `enrich_context_selections_for_scene()` déduit le lieu parent du sous-lieu et de la fiche du PNJ,
+  et met l'interlocuteur en tête des fiches.
+- Pour une première rencontre (`scene_type: "first_meeting"`), la consigne reçoit la section
+  `rencontre_initiale` de la fiche du PNJ (`services/scene_instruction_loader.py`).

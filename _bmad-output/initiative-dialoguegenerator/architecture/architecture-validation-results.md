@@ -4,7 +4,7 @@
 
 **Decision Compatibility:**
 - ✅ **Stack cohérent** : React 18 + FastAPI + Pydantic + Zustand + OpenAI GPT-5.2 + Mistral Small Creative
-- ✅ **Versions compatibles** : Toutes vérifiées (React Flow 12, Responses API GPT-5.2, Mistral Chat Completions)
+- ✅ **Versions compatibles** : Toutes vérifiées (React Flow 11, Responses API GPT-5.2, Mistral Chat Completions)
 - ✅ **Patterns alignés** : ServiceContainer (DI), Structured Outputs, Immutable state, Multi-provider abstraction
 - ✅ **Aucune contradiction majeure** : Toutes décisions architecturales cohérentes entre elles
 
@@ -88,4 +88,4 @@ Tous les éléments critiques pour V1.0 MVP sont couverts :
 - ✅ Multi-provider LLM supporté (OpenAI + Mistral) 🆕
 
 ---
-
+

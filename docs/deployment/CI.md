@@ -1,15 +1,17 @@
 # CI (GitHub Actions)
 
-La CI est déclenchée sur **pull request** vers `main` ou `dev`, sur **push** vers `main`, et via **`workflow_dispatch`** (relais explicite — voir ci-dessous).
+La CI est déclenchée sur **pull request** vers `main`, sur **push** vers `main`, et via **`workflow_dispatch`** (relais explicite — voir ci-dessous).
 
 ## Workflow
 
 - **Fichier** : `.github/workflows/ci.yml`
-- **Jobs** :
-  - **Frontend lint (ESLint)** : Node 24, `npm ci` puis `npm run lint` — baseline **zéro erreur**
-  - **Backend** : Python 3.12 (version écrite une seule fois, dans `.github/actions/python-deps`), `pip install -r requirements-dev.lock`, `ruff check` (bloquant), `pip-audit` (informatif), pytest
-  - **Frontend** : Node 24, `npm ci` puis Vitest
-  - **PWA** : build Vite + smoke Playwright (`npm run test:e2e:pwa`)
+- **Jobs** (dépendances verrouillées ; versions de Python et de Node dans le workflow) :
+  - **Frontend lint** : ESLint à zéro erreur, `tsc`, vulnérabilités des paquets livrés
+  - **Backend** : `ruff check` (bloquant), vulnérabilités (informatif), pytest
+  - **Frontend** : Vitest, en deux parts
+  - **PWA** : build, poids du premier écran, `npm run test:e2e:pwa`
+  - **Auth E2E** : `npm run test:e2e:auth`
+  - **Scene E2E** : `npm run test:e2e:scene` au modèle factice, en quatre parts
 
 ## Tiers de tests (T2 / T3)
 
@@ -18,7 +20,7 @@ La CI est déclenchée sur **pull request** vers `main` ou `dev`, sur **push** v
 | **PR** (tier T2) | `pytest tests/ -m "not slow"` | `npx vitest run` (sans `VITEST_FULL`) |
 | **Push main** (tier T3) | `pytest tests/` (suite complète) | `VITEST_FULL=1 npx vitest run` |
 
-Référence locale : `.claude/commands/test-tiers.md`, `npm run test:premerge` (T2).
+Référence locale : `.claude/commands/test-tiers.md`, `npm run test:premerge` (T2), `npm run test:ci:local` (T3, tous les jobs).
 
 Les steps de test sont conditionnés par `github.event_name != 'push'` pour le tier T2 (pas uniquement `pull_request`), afin que les runs relancés via `workflow_dispatch` exécutent bien les tests.
 
@@ -47,16 +49,18 @@ Ne pas retirer le déclencheur `workflow_dispatch` de `ci.yml` ni ces relais —
 La CI est **ignorée** quand une PR ne modifie **que** :
 
 - `data/GDD_categories/**`, `data/Vision.json`
-- `docs/**`
+- les pages de `docs/` et les maquettes de `docs/design/` (pas le schéma de `docs/resources/` ni les
+  exemples de configuration, lus par le code ou par des tests)
 - `_bmad-output/**` (arbre de tickets BMAD 7, plans, archives v6)
 - `*.md` à la racine (pas `**/*.md` — évite d’ignorer `.claude/**/*.md`)
 
-Une PR mixte code + doc lance bien la CI. **Attention** : si `Backend (pytest)`, `Frontend (Vitest)` et `Frontend lint (ESLint)` sont des checks requis en protection de branche, une PR **uniquement** documentation reste bloquée en « Waiting for status ».
+Hors GDD, `docs.yml` contrôle alors les liens, les pages citées et les règles du harnais. Une PR mixte code + doc lance bien la CI. `main` n'est pas protégée : aucun contrôle n'est requis pour fusionner, c'est à celui qui fusionne de lire `gh pr checks`.
 
 ## Autres workflows PR
 
 | Workflow | Déclencheur | Rôle |
 |----------|-------------|------|
+| `docs.yml` | PR vers `main` qui touche la documentation | `tests/test_docs_links.py` et `tests/test_claude_rules_frontmatter.py`, sans charger l'application |
 | `pr-merge-main-prefer-head-data.yml` | Push sur PR vers `main` | Ne pousse qu'en cas de conflit `data/` avec `main` (arbitré pour la PR), puis relance la CI |
 | `pr-diff-gdd-split.yml` | Ouverture / push d'une PR qui touche le GDD | Commente le diff séparé GDD vs code |
 
@@ -86,4 +90,4 @@ Le endpoint `/health` est couvert par les tests API (`tests/api/test_health.py` 
 
 ## Checklist PR graphe
 
-Pour les PR touchant l’éditeur de graphe, voir [PR checklist graph](../../pr-checklist-graph.md). En local : `npm run check:migration` (nécessite l’API démarrée) pour lister les documents v1.1.0 sans choiceId.
+Pour les PR touchant l’éditeur de graphe, voir [PR checklist graph](../pr-checklist-graph.md).

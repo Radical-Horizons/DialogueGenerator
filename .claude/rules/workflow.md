@@ -23,7 +23,7 @@ description: Workflow — commandes essentielles, tests, déploiement, venv
   - Après toute modification de code, correctif ou fin de tâche d’implémentation, l’agent **exécute** les tests pertinents dans le terminal intégré (pytest ciblé, Vitest ciblé, lint si TS/TSX), et **ne conclut pas** « terminé », « vert », « OK » ou « prêt à merger » **sans** sortie de commande montrant le passage (résumé pass/fail ou extrait d’échec à corriger).
   - **Correction de tests (demande utilisateur — CI incluse)** : dès que l’utilisateur demande de corriger, réparer, stabiliser ou faire passer un test (pytest, Vitest, Playwright, spec E2E, job GitHub Actions), l’agent **doit relancer le(s) test(s) concerné(s) après la correction** et **prouver** le passage (sortie terminal pass/fail). Interdit de conclure « corrigé » sans cette exécution — y compris pour un échec CI reproduit localement (`pytest` ciblé, `vitest run <fichier>`, `npm run test:e2e:pwa`, etc.).
   - **Interdit** : se limiter à « vous pouvez lancer `pytest`… » à la place de l’exécution, sauf blocage technique avéré (sandbox, pas d’accès shell) — dans ce cas le signaler explicitement.
-  - Backend : T0/T2/T3 → `npm run test:backend:smoke` / `test:backend:fast` / `test:backend:full` ([`scripts/pytest-tier.cjs`](scripts/pytest-tier.cjs)) ; T1 ou complet → `node scripts/getPythonPath.js -m pytest <fichiers ou -k>` ou `npm test`.
+  - Backend : T0/T2/T3 → `npm run test:backend:smoke` / `test:backend:fast` / `test:backend:full` ([`scripts/pytest-tier.cjs`](../../scripts/pytest-tier.cjs)) ; T1 ou complet → `node scripts/getPythonPath.js -m pytest <fichiers ou -k>` ou `npm test`.
   - Frontend : **`cd frontend`** puis `npx vitest run src/chemin/Fichier.test.ts --reporter=dot` (alias `@/`). La suite Vitest complète sans filtre reste interdite pour l’agent sauf demande explicite (voir section Vitest ci-dessous).
 
 - **Commandes essentielles (donner en une ligne)** :
@@ -42,7 +42,7 @@ description: Workflow — commandes essentielles, tests, déploiement, venv
   - **Backend Python** : itération → `npm run test:backend:fast` ou ciblé ; fumée → `npm run test:backend:smoke` ; complet → `npm test` / `npm run test:backend:full`
     - Tests API : `npm run test:api` ou `pytest tests/api/` (utilise TestClient FastAPI, pas besoin de serveur)
     - Tests unitaires : `pytest tests/ -k "not api"`
-  - **Frontend React** : pré-merge léger (T2) → `npm run test:premerge` ou `npm --prefix frontend run lint` + `npm --prefix frontend test` ; exigeant (build) → `npm run test:frontend` (build + lint + Vitest via [`scripts/test-frontend.ps1`](scripts/test-frontend.ps1))
+  - **Frontend React** : pré-merge léger (T2) → `npm run test:premerge` ou `npm --prefix frontend run lint` + `npm --prefix frontend test` ; exigeant (build) → `npm run test:frontend` (build + lint + Vitest via [`scripts/test-frontend.ps1`](../../scripts/test-frontend.ps1))
     - Build check détecte erreurs TypeScript
     - Lint check détecte erreurs de code
     - Tests Vitest vérifient les composants
@@ -75,7 +75,7 @@ description: Workflow — commandes essentielles, tests, déploiement, venv
 - **Version produit (semver)** : règle **`.claude/rules/app_versioning.md`** — PR epic = mineure, main direct = patch ; tags `vX.Y.Z` · `docs/releases/semver-and-tags.md` · rétro BMAD = section **Version livrée**. Procédure prod + canvas : `/prod-release`.
 
 - **Avant commit / PR** — une seule branche longue, `main` ; détail dans `.claude/rules/branching.md` :
-  - **PR vers `main`** : **T2 obligatoire avant d'ouvrir** (`npm run test:premerge`, ~7 min sur le poste Windows, mesuré le 2026-09-30), plus typecheck si le frontend bouge et preuve UI si c'est visible. La CI de PR rejoue T2 et ajoute les deux suites e2e : second filet, pas premier. Fusion quand elle est verte. Commande : **`/pr`**.
+  - **PR vers `main`** : **T2 obligatoire avant d'ouvrir** (`npm run test:premerge`, ~7 min sur le poste Windows, mesuré le 2026-09-30), plus typecheck si le frontend bouge et preuve UI si c'est visible. La CI de PR rejoue T2 et ajoute les suites e2e : second filet, pas premier. Fusion quand elle est verte. Commande : **`/pr`**.
   - **Déploiement** : **T3** complet — `.claude/rules/ci_before_push.md`.
 
 - **Push direct vers `main`** : à éviter, tout passe par PR par convention (la branche n'est pas protégée sur GitHub). S'il le faut : suite CI T3 complète avant — voir **`.claude/rules/ci_before_push.md`**.

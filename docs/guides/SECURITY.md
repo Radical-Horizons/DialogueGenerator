@@ -39,7 +39,8 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 | `AUTH_RATE_LIMIT_ENABLED` | Activer le rate limiting | Non | `true` |
 | `AUTH_RATE_LIMIT_REQUESTS` | Nombre de requêtes par fenêtre | Non | `20` |
 | `AUTH_RATE_LIMIT_WINDOW` | Fenêtre en secondes | Non | `60` |
-| `CORS_ORIGINS` | Origines CORS autorisées (CSV) | Oui (si prod) | `*` (dev) |
+| `CORS_ORIGINS` | Origines CORS autorisées (CSV) ; prioritaire sur `PUBLIC_ORIGIN` | L'une des deux | `*` (dev) |
+| `PUBLIC_ORIGIN` | Adresse publique de l'interface | L'une des deux | — |
 | `DISABLE_AUTH` | Bypass JWT (mock admin) — **interdit** si `ENVIRONMENT=production` | Non | `false` |
 | `ADMIN_PASSWORD` | Mot de passe du compte seed `admin` au premier démarrage (bcrypt en SQLite) ; `admin123` refusé en production | Oui, au premier démarrage (prod) | — |
 | `APP_DATABASE` | Chemin SQLite applicatif (override tests) | Non | `data/app.db` |
@@ -79,7 +80,7 @@ Si la limite est dépassée, l'API retourne :
     "code": "RATE_LIMIT_EXCEEDED",
     "message": "Trop de requêtes. Limite: 20 requêtes par 60 secondes.",
     "details": {
-      "limit": 5,
+      "limit": 20,
       "window_seconds": 60,
       "retry_after": 60
     },
@@ -101,7 +102,7 @@ L'API utilise JWT (JSON Web Tokens) pour l'authentification :
 
 - **HttpOnly cookies** : Les refresh tokens sont stockés dans des cookies httpOnly (non accessibles via JavaScript)
 - **Secure cookies** : En production, les cookies sont marqués comme Secure (HTTPS uniquement)
-- **SameSite** : Protection CSRF via SameSite=Lax (dev) ou SameSite=None; Secure (prod)
+- **SameSite** : `Lax`, contre les requêtes venues d'un autre site
 
 ### Rotation des tokens
 
@@ -133,7 +134,7 @@ Un jeton sans version (émis avant la migration `014`) vaut 0. Changer un rôle 
 
 ### Comptes et base SQLite
 
-Les utilisateurs persistés vivent dans `data/app.db` (override `APP_DATABASE`). Migrations versionnées au démarrage (`services/repositories/sqlite/migrations/`, tables `users`, `user_settings`, `app_settings`, `dialogues_index`, `dialogue_shares`, `audit_logs`).
+Les utilisateurs persistés vivent dans `data/app.db` (override `APP_DATABASE`). Les migrations se jouent au démarrage ; ce que contient la base est décrit dans `.claude/rules/storage.md`.
 
 - **Seed admin** : au premier boot, si `ADMIN_PASSWORD` est défini et qu'aucun `admin` n'existe, le compte `admin` est créé (mot de passe hashé bcrypt). Sans `ADMIN_PASSWORD` : warning au démarrage, pas de seed automatique. **En production**, ce premier démarrage est refusé si `ADMIN_PASSWORD` est absent ou vaut `admin123` ; si le compte `admin` existe déjà avec `admin123`, le serveur démarre et journalise une alerte `CRITICAL`.
 - **Provisioning** : `POST /api/v1/users` (admin only) crée des comptes `writer`.
@@ -159,7 +160,7 @@ Avant de déployer en production, vérifier :
 - [ ] `ADMIN_PASSWORD` est défini et propre à ce serveur (premier démarrage)
 - [ ] `ENVIRONMENT=production` est défini
 - [ ] `OPENAI_API_KEY` est configurée
-- [ ] `CORS_ORIGINS` est configuré avec les domaines autorisés (format CSV)
+- [ ] `PUBLIC_ORIGIN` ou `CORS_ORIGINS` est configuré
 - [ ] HTTPS est activé (requis pour les cookies Secure)
 - [ ] Rate limiting est activé (recommandé)
 - [ ] Les logs ne contiennent pas de secrets
@@ -169,7 +170,7 @@ Avant de déployer en production, vérifier :
 L'application valide automatiquement la configuration au démarrage :
 
 - **En développement** : Warnings si valeurs par défaut utilisées
-- **En production** : Erreur et arrêt si `JWT_SECRET_KEY` est la valeur par défaut ; alerte `CRITICAL` sans arrêt si elle fait moins de 32 caractères
+- **En production** : arrêt si `JWT_SECRET_KEY` est la valeur par défaut, si `DISABLE_AUTH` est actif ou si aucune origine publique n'est définie ; alerte `CRITICAL` sans arrêt si le secret fait moins de 32 caractères
 
 ### Message d'erreur en cas de configuration invalide
 
@@ -246,11 +247,8 @@ En développement, les détails restent visibles pour le diagnostic. Voir aussi 
 ## Évolutions futures
 
 - Rotation des refresh tokens à chaque usage
+- Claims `aud` et `iss` dans les jetons, si un deuxième service doit un jour les lire
+- Access token hors du `localStorage` du navigateur, où un script injecté le lirait
+- CSP sur les scripts : aujourd'hui `docs/deployment/nginx-headers.conf.example` ne les restreint pas, à cause du script en ligne d'`index.html` qui pose le thème
 - Authentification multi-facteurs (2FA)
 - Gestion des sessions avec suivi des connexions actives
-
-
-
-
-
-
