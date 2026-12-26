@@ -367,6 +367,11 @@ class ContextBuilder:
             self._gdd_revision += 1
 
     @property
+    def unreadable_gdd_files(self) -> List[str]:
+        """Fichiers GDD trouvés illisibles au dernier ``load_gdd_files()``."""
+        return list(self._gdd_data.unreadable_files) if self._gdd_data is not None else []
+
+    @property
     def gdd_revision(self) -> int:
         """Jeton d'invalidation incrémenté à chaque ``load_gdd_files()``.
 

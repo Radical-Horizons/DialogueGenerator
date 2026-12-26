@@ -7,7 +7,7 @@ import functools
 import logging
 import threading
 from pathlib import Path
-from typing import Callable, Dict, Optional, TYPE_CHECKING, TypeVar
+from typing import Callable, Dict, List, Optional, TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     from services.dialogue_preview_service import DialoguePreviewService
@@ -546,17 +546,23 @@ class ServiceContainer:
             from services.context_builder_factory import ContextBuilderFactory
             from core.context.context_builder import CONTEXT_BUILDER_DIR, PROJECT_ROOT_DIR
             
-            self._context_builder = ContextBuilderFactory.create(
+            context_builder = ContextBuilderFactory.create(
                 context_builder_dir=CONTEXT_BUILDER_DIR,
                 project_root_dir=PROJECT_ROOT_DIR
             )
             logger.info("Chargement des fichiers GDD...")
-            self._context_builder.load_gdd_files()
-            self._context_builder.system_pages = self.get_gdd_system_pages()
+            context_builder.load_gdd_files()
+            context_builder.system_pages = self.get_gdd_system_pages()
+            # Gardé une fois chargé seulement : un échec se retente au prochain accès.
+            self._context_builder = context_builder
             logger.info("ContextBuilder initialisé dans le container avec données GDD chargées.")
             self._inject_relation_index_into_context_builder()
         return self._context_builder
     
+    def unreadable_gdd_files(self) -> List[str]:
+        """Fichiers GDD illisibles au dernier chargement ; vide tant que rien n'est chargé."""
+        return self._context_builder.unreadable_gdd_files if self._context_builder is not None else []
+
     @_created_once
     def get_global_relation_index(self) -> Dict[str, str]:
         """Construit et met en cache l'index cross-catégorie UUID → Nom.

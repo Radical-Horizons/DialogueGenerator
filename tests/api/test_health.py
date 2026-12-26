@@ -31,7 +31,7 @@ def test_public_health_hides_the_checks(client: TestClient, path: str) -> None:
     """La réponse publique ne montre ni chemins du serveur, ni environnement, ni texte d'erreur."""
     data = client.get(path).json()
 
-    assert set(data) == {"status", "timestamp", "service", "app_version"}
+    assert set(data) == {"status", "reasons", "timestamp", "service", "app_version"}
     assert datetime.fromisoformat(data["timestamp"]).utcoffset() == timedelta(0)
 
 
@@ -44,6 +44,7 @@ def test_public_health_still_answers_503_when_unhealthy(client: TestClient) -> N
 
     assert response.status_code == 503
     assert response.json()["status"] == "unhealthy"
+    assert response.json()["reasons"] == ["Dossier des scènes inaccessible en écriture"]
     assert "/srv/app" not in response.text
     assert detailed.status_code == 503
     assert "/srv/app" in detailed.text

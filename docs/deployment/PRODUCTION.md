@@ -67,10 +67,10 @@ Le frontend d'avant se remet en redéployant la version précédente.
 - **`demo.auto-diffusion.net`** pointe vers la même machine (**`137.74.115.203`**). C’est l’URL à utiliser pour **`PUBLIC_ORIGIN`** / CORS en HTTPS en prod.
 - Les URLs ci‑dessous en **`http://IP`** restent valides pour des tests directs ou l’accès par IP.
 
-### Validation `context_config` / GDD (dev vs prod)
+### Champs de `context_config` absents du GDD
 
 - Les chemins de `context_config.json` absents du schéma GDD détecté sont des **avertissements** : à l’exécution, l’organizer les **filtre** (comme en dev — panneau contexte / UI inchangés).
-- En **`ENVIRONMENT=production`**, le démarrage **ne bloque plus** sur ces écarts (aligné sur le comportement runtime). Les logs restent en **WARNING** ; rapport détaillé : **`STARTUP_REPORT=full`** ou **`npm run diagnose:prod-context`**.
+- Ils n’arrêtent jamais le démarrage, en production comme en dev. Rapport détaillé : **`STARTUP_REPORT=full`** ou **`npm run diagnose:context-fields`**.
 
 ### Frontend (Interface Web)
 - **URL principale** : http://137.74.115.203
@@ -114,64 +114,29 @@ curl http://localhost:4242/api/v1/healthcheck
 ```json
 {
   "status": "healthy",
+  "reasons": [],
   "service": "DialogueGenerator API",
   "timestamp": "2026-01-24T18:30:00Z",
   "app_version": "1.14.7"
 }
 ```
 
-Cette réponse publique ne donne que l'état global : les vérifications (chemins, environnement, erreurs) sont dans `/health/detailed`.
+`status` autre que `healthy` : `reasons` dit pourquoi en une phrase par problème (« GDD incomplet : fichiers illisibles ou absents », « Démarrage incomplet : voir le journal du serveur »…). Les chemins, noms de fichiers et textes d'erreur sont dans `/health/detailed`.
 
 ### Health Check Détaillé
 
-Vérifie tous les composants (GDD, Vision.json, etc.) ; réservé à l'administrateur (jeton requis) :
+Même état, vérification par vérification ; réservé à l'administrateur (jeton requis) :
 
 ```bash
-curl http://137.74.115.203/health/detailed | jq
+npm run api:invoke -- -Method GET -Path /health/detailed
 ```
 
-**Réponse attendue** :
-```json
-{
-  "status": "healthy",
-  "service": "DialogueGenerator API",
-  "timestamp": "2026-01-24T18:30:00Z",
-  "checks": [
-    {
-      "name": "config",
-      "status": "healthy"
-    },
-    {
-      "name": "storage",
-      "status": "healthy"
-    },
-    {
-      "name": "gdd_files",
-      "status": "healthy",
-      "details": {
-        "count": 144,
-        "path": "/opt/DialogueGeneratorV2/data/GDD_categories"
-      }
-    },
-    {
-      "name": "vision_file",
-      "status": "healthy",
-      "details": {
-        "path": "/opt/DialogueGeneratorV2/data/Vision.json"
-      }
-    },
-    {
-      "name": "llm_connectivity",
-      "status": "healthy"
-    }
-  ]
-}
-```
+`checks` porte `config`, `storage`, `database`, `gdd_files` (fichiers illisibles dans `details.issues`), `startup` (étapes en échec dans `details.failed_steps`) et `llm_connectivity`.
 
 **Statuts possibles** :
 - `healthy` : Tout fonctionne correctement
-- `degraded` : L'application fonctionne mais avec des limitations (ex: certains fichiers GDD manquants)
-- `unhealthy` : Problème critique, l'application ne peut pas fonctionner correctement
+- `degraded` (HTTP 200) : l'application sert, mais il lui manque quelque chose (fiches illisibles, étape du démarrage en échec)
+- `unhealthy` (HTTP 503) : base, dossier des scènes ou configuration de sécurité hors service
 
 ### Test des Endpoints API
 
@@ -523,13 +488,8 @@ ls -la /opt/DialogueGeneratorV2/frontend/dist/index.html
 
 ### Health Checks Réguliers
 
-Mettre en place un monitoring qui vérifie régulièrement :
-
-```bash
-# Health check basique (toutes les 5 minutes)
-# Note: Nécessite que mailx ou un service de notification soit configuré
-*/5 * * * * curl -f http://localhost:4242/health > /dev/null 2>&1 || echo "API down" | mail -s "Alert" admin@example.com
-```
+- **Le serveur est-il vivant ?** Un surveillant extérieur : `SCENE_BACKUP_HEARTBEAT_URL`, appelé après chaque sauvegarde, prévient par son silence (`docs/deployment/SAUVEGARDES.md`, « Être prévenu d'une panne »).
+- **Plus vite qu'une fois par jour** : une sonde HTTP externe toutes les 5 minutes sur `https://demo.auto-diffusion.net/health`, qui alerte si le code n'est pas 200 ou si la réponse contient `"degraded"`.
 
 ### Métriques à Surveiller
 

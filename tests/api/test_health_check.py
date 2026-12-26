@@ -2,6 +2,9 @@
 import os
 from unittest.mock import patch, MagicMock
 from pathlib import Path
+
+import pytest
+
 from api.app_version import APP_VERSION
 from api.utils import health_check
 from services.configuration_service import ConfigurationService
@@ -129,73 +132,59 @@ def test_check_llm_connectivity_with_api_key():
         assert result.status == "healthy"
 
 
-def test_perform_health_checks_basic():
-    """Test que perform_health_checks retourne les checks de base."""
-    with patch("api.utils.health_check.check_config") as mock_check_config, \
-         patch("api.utils.health_check.check_storage") as mock_check_storage, \
-         patch("api.utils.health_check.check_database") as mock_check_database:
-        
-        mock_check_config.return_value = HealthCheckResult("config", "healthy")
-        mock_check_storage.return_value = HealthCheckResult("storage", "healthy")
-        mock_check_database.return_value = HealthCheckResult("database", "healthy")
-        
-        result = perform_health_checks(detailed=False)
-        
-        assert result["status"] == "healthy"
-        assert len(result["checks"]) == 3
-        assert result["timestamp"] is None  # Sera ajouté par l'endpoint
-        assert result["app_version"] == APP_VERSION
+CHECK_NAMES = ("config", "storage", "database", "gdd_files", "startup", "llm_connectivity")
+CHECK_FUNCTIONS = dict(
+    zip(
+        CHECK_NAMES,
+        ("check_config", "check_storage", "check_database", "check_gdd_files", "check_startup",
+         "check_llm_connectivity"),
+    )
+)
 
 
-def test_perform_health_checks_detailed():
-    """Test que perform_health_checks retourne tous les checks en mode détaillé."""
-    with patch("api.utils.health_check.check_config") as mock_check_config, \
-         patch("api.utils.health_check.check_storage") as mock_check_storage, \
-         patch("api.utils.health_check.check_database") as mock_check_database, \
-         patch("api.utils.health_check.check_gdd_files") as mock_check_gdd, \
-         patch("api.utils.health_check.check_llm_connectivity") as mock_check_llm:
-        
-        mock_check_config.return_value = HealthCheckResult("config", "healthy")
-        mock_check_storage.return_value = HealthCheckResult("storage", "healthy")
-        mock_check_database.return_value = HealthCheckResult("database", "healthy")
-        mock_check_gdd.return_value = HealthCheckResult("gdd_files", "healthy")
-        mock_check_llm.return_value = HealthCheckResult("llm_connectivity", "healthy")
-        
-        result = perform_health_checks(detailed=True)
-        
-        assert result["status"] == "healthy"
-        assert len(result["checks"]) == 5
-        assert result["app_version"] == APP_VERSION
+@pytest.fixture
+def check_statuses(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """État rendu par chaque vérification, « healthy » sauf indication du test."""
+    statuses = dict.fromkeys(CHECK_NAMES, "healthy")
+    for name, function in CHECK_FUNCTIONS.items():
+        monkeypatch.setattr(
+            health_check, function, lambda *args, name=name: HealthCheckResult(name, statuses[name])
+        )
+    return statuses
 
 
-def test_perform_health_checks_unhealthy():
-    """Test que perform_health_checks retourne unhealthy si un check est unhealthy."""
-    with patch("api.utils.health_check.check_config") as mock_check_config, \
-         patch("api.utils.health_check.check_storage") as mock_check_storage, \
-         patch("api.utils.health_check.check_database") as mock_check_database:
-        
-        mock_check_config.return_value = HealthCheckResult("config", "unhealthy", "Config error")
-        mock_check_storage.return_value = HealthCheckResult("storage", "healthy")
-        mock_check_database.return_value = HealthCheckResult("database", "healthy")
-        
-        result = perform_health_checks(detailed=False)
-        
-        assert result["status"] == "unhealthy"
+@pytest.mark.parametrize(("detailed", "expected"), [(False, CHECK_NAMES[:5]), (True, CHECK_NAMES)])
+def test_perform_health_checks_when_healthy(
+    check_statuses: dict[str, str], detailed: bool, expected: tuple[str, ...]
+) -> None:
+    """Le modèle n'est vérifié qu'en mode détaillé, et rien n'est reproché à une API saine."""
+    result = perform_health_checks(detailed=detailed)
+
+    assert (result["status"], result["reasons"]) == ("healthy", [])
+    assert tuple(check["name"] for check in result["checks"]) == expected
+    assert result["app_version"] == APP_VERSION
 
 
-def test_perform_health_checks_degraded():
-    """Test que perform_health_checks retourne degraded si un check est degraded."""
-    with patch("api.utils.health_check.check_config") as mock_check_config, \
-         patch("api.utils.health_check.check_storage") as mock_check_storage, \
-         patch("api.utils.health_check.check_database") as mock_check_database:
-        
-        mock_check_config.return_value = HealthCheckResult("config", "healthy")
-        mock_check_storage.return_value = HealthCheckResult("storage", "degraded", "Warning")
-        mock_check_database.return_value = HealthCheckResult("database", "healthy")
-        
-        result = perform_health_checks(detailed=False)
-        
-        assert result["status"] == "degraded"
+@pytest.mark.parametrize("name", CHECK_NAMES)
+@pytest.mark.parametrize("status", ["degraded", "unhealthy"])
+def test_each_check_gives_its_public_reason(
+    check_statuses: dict[str, str], name: str, status: str
+) -> None:
+    """Toute vérification en défaut a sa raison publique."""
+    check_statuses[name] = status
+
+    result = perform_health_checks(detailed=True)
+
+    assert (result["status"], result["reasons"]) == (status, [health_check.PUBLIC_REASONS[name]])
 
 
+def test_the_worst_check_gives_the_status(check_statuses: dict[str, str]) -> None:
+    """Une vérification dégradée ne cache pas une panne."""
+    check_statuses.update(gdd_files="degraded", database="unhealthy")
 
+    result = perform_health_checks()
+
+    assert result["status"] == "unhealthy"
+    assert result["reasons"] == [
+        health_check.PUBLIC_REASONS["database"], health_check.PUBLIC_REASONS["gdd_files"]
+    ]

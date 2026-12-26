@@ -30,20 +30,7 @@ Les champs disponibles sont détectés automatiquement depuis les données GDD r
 
 ## Validation au démarrage
 
-L'application valide automatiquement la configuration au démarrage dans `api/main.py::lifespan()` :
-
-- **Mode développement** : Affiche des warnings pour les champs invalides
-- **Mode production** : Fail-fast si des erreurs critiques sont détectées
-
-```python
-# Dans api/main.py::lifespan()
-validator = ContextFieldValidator(context_builder)
-validation_results = validator.validate_all_configs(context_config)
-
-if validation_results.has_critical_errors():
-    # En production, bloquer le démarrage
-    raise ValueError("Configuration invalide")
-```
+`api/startup.py` compare `context_config.json` au GDD chargé et journalise en `WARNING` le nombre de champs absents. Le démarrage n'est jamais arrêté : ces champs sont ignorés à la lecture. `STARTUP_REPORT=full` ajoute le rapport complet.
 
 ## Filtrage automatique à l'exécution
 
@@ -108,28 +95,15 @@ python scripts/validate_fields.py --element-type character
 
 ### Exemples de sortie
 
-**Validation réussie** :
 ```
 === RÉSUMÉ DE VALIDATION ===
-✅ character: 15/15 valides
-✅ location: 8/8 valides
-✅ item: 6/6 valides
+[ERREUR] character: 12/15 valides
+   3 champ(s) absent(s) du GDD
+[OK] location: 8/8 valides
 
-Total: 0 erreur(s), 0 avertissement(s)
+Total: 3 champ(s) absent(s) du GDD
 
-✅ Tous les champs sont valides!
-```
-
-**Problèmes détectés** :
-```
-=== RÉSUMÉ DE VALIDATION ===
-❌ character: 12/15 valides
-   3 erreur(s), 0 avertissement(s)
-✅ location: 8/8 valides
-
-Total: 3 erreur(s), 0 avertissement(s)
-
-⚠️  Des problèmes ont été détectés. Utilisez --report pour plus de détails.
+[WARNING] Des problemes ont ete detectes. Utilisez --report pour plus de details.
 ```
 
 ## Workflow de maintenance
@@ -198,7 +172,6 @@ Ou, si le champ n'existe pas du tout :
 
 4. **En développement, surveiller les warnings au démarrage** pour détecter les problèmes tôt
 
-5. **En production, la validation fail-fast garantit** qu'aucun champ invalide n'est utilisé
 
 ## Dépannage
 
