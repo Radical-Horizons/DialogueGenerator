@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 8a4eb02c78f5334a
+// Schéma : eec1e5aff0c0a35e
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -1588,12 +1588,6 @@ export interface components {
             total_count: number;
             total_cost_eur: number;
         };
-        GraphMetadata: {
-            title: string;
-            node_count: number;
-            edge_count: number;
-            filename: string | null;
-        };
         HTTPValidationError: {
             detail?: components["schemas"]["ValidationError"][];
         };
@@ -1715,14 +1709,6 @@ export interface components {
         LayoutGetResponse: {
             layout: any;
             revision: number;
-        };
-        LoadGraphRequest: {
-            json_content: string;
-        };
-        LoadGraphResponse: {
-            nodes: any[];
-            edges: any[];
-            metadata: components["schemas"]["GraphMetadata"];
         };
         LocationListResponse: {
             locations: components["schemas"]["LocationResponse"][];

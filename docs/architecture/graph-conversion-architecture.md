@@ -80,7 +80,7 @@ Le fichier destiné à Unity vient donc toujours du document enregistré, par un
 ## Références
 
 - Schéma : `docs/resources/dialogue-format.schema.json`
-- Routes : `api/routers/documents.py`, `api/routers/graph_io.py`
+- Route : `api/routers/documents.py`
 - Règles d'édition : `.claude/rules/graph_editor.md`, `.claude/rules/testnode_sync.md`
 - Décisions ADR-006 (enregistrement) et ADR-007 (React Flow contrôlé) :
   `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`

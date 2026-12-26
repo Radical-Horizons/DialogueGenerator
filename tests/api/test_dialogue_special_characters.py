@@ -100,7 +100,7 @@ def test_dialogue_round_trip_preserves_identifier_and_text(
     special_client: tuple[TestClient, Path],
     document_id: str,
 ) -> None:
-    """Sauver, relire, lister, ranger, rouvrir en graphe, exporter : rien ne bouge."""
+    """Sauver, relire, lister, ranger, exporter : rien ne bouge."""
     client, dialogue_dir = special_client
 
     saved = client.put(
@@ -138,15 +138,6 @@ def test_dialogue_round_trip_preserves_identifier_and_text(
     ]
     assert collection["name"] == "Typographie — « test »"
     assert collection["icon"] == "⚔️"
-
-    loaded = client.post(
-        "/api/v1/unity-dialogues/graph/load",
-        json={"json_content": json.dumps(persisted, ensure_ascii=False)},
-    )
-    assert loaded.status_code == 200, loaded.text
-    start = next(n for n in loaded.json()["nodes"] if n["id"] == "START")
-    assert start["data"]["line"] == LINE
-    assert start["data"]["choices"][0]["text"] == CHOICE
 
     downloaded = client.get(f"/api/v1/dialogues/{_url_id(document_id)}/download")
     assert downloaded.status_code == 200, downloaded.text

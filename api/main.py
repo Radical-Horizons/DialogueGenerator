@@ -439,7 +439,6 @@ from api.routers import (
     graph_flow,
     graph_generation,
     graph_generation_stream,
-    graph_io,
     graph_node_history,
     graph_quality,
     graph_rewrite,
@@ -499,7 +498,6 @@ app.include_router(scene_backups.router)
 
 # Routers éditeur de graphe (Story 4.14 — split api/routers/graph.py)
 _GRAPH_ROUTER_MODULES = (
-    graph_io,
     graph_generation,
     graph_expansion,
     graph_cost,

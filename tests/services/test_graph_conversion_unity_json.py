@@ -1,4 +1,4 @@
-"""Conversion du graphe affiché en JSON Unity (``graph_to_unity_json``)."""
+"""Conversion entre JSON Unity et graphe (``GraphConversionService``)."""
 from __future__ import annotations
 
 import json
@@ -250,3 +250,25 @@ class TestGraphToUnityJsonKeepsGddFields:
         assert [choice["targetNode"] for choice in b["choices"]] == ["END", "C"]
         assert (c["successNode"], c["failureNode"]) == ("A", "B")
         assert "nextNode" not in c
+
+
+@pytest.mark.unit
+class TestUnityJsonToGraph:
+    """Le graphe que lisent la validation par lot et les essais A/B."""
+
+    def test_choice_and_next_node_become_links(self):
+        dialogue = [
+            {"id": "START", "line": "Bonjour !", "choices": [{"text": "Oui", "targetNode": "NODE_1"}]},
+            {"id": "NODE_1", "line": "Suite", "nextNode": "END"},
+        ]
+        nodes, edges = GraphConversionService.unity_json_to_graph(json.dumps(dialogue))
+        assert [node["id"] for node in nodes] == ["START", "NODE_1"]
+        assert [(edge["source"], edge["target"]) for edge in edges] == [("START", "NODE_1"), ("NODE_1", "END")]
+
+    def test_scene_without_reply_is_an_empty_graph(self):
+        assert GraphConversionService.unity_json_to_graph("[]") == ([], [])
+
+    @pytest.mark.parametrize("content", ["{ invalid json }", '{"title": "x"}', '{"nodes": {}}'])
+    def test_unreadable_content_is_refused(self, content: str):
+        with pytest.raises(ValueError):
+            GraphConversionService.unity_json_to_graph(content)

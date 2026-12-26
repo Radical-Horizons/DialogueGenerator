@@ -388,14 +388,8 @@ Storage: `data/logs/exports/YYYY-MM-DD.json` via `ExportLogService`.
 ## Graph Editor Endpoints (`/api/v1/unity-dialogues/graph`)
 
 JWT exigé partout. Schémas : `api/schemas/graph.py`, `models/dialogue_quality.py`. Les routes sont
-réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.py`, `graph_validation.py`,
+réparties entre `api/routers/graph_generation.py`, `graph_cost.py`, `graph_validation.py`,
 `graph_quality.py`, `graph_flow.py`, `graph_node_history.py`. Client : `frontend/src/api/graph.ts`.
-
-### Persistance et I/O
-
-| Méthode | Chemin | Rôle |
-|--------|--------|------|
-| `POST` | `/unity-dialogues/graph/load` | Convertir un JSON Unity en graphe |
 
 ### Validation et flux
 

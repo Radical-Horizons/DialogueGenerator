@@ -56,7 +56,7 @@ paths:
 
 - **Flux de données graphe** :
   - `persistenceSlice` réunit les modules de `store/persistence/`, un par sujet : ouvrir (`loading.ts`), enregistrer (`saveQueue.ts` pour le tour de chacun, `performSave.ts` pour l'ordre journal → document → disposition, `documentPut.ts`, `layoutPut.ts`, `revisionsInFlight.ts`, `saveErrors.ts`), reprendre (`journalEntry.ts`, `journalRecovery.ts`), restaurer (`sceneVersions.ts`). Un enregistrement en cours est un `OngoingSave` (`ongoingSave.ts`) : après une fusion, document et disposition lisent le même instantané. Ce qu'un enregistrement envoie se construit dans `utils/graphSavePayload.ts` (`buildSavePayload`, la même fonction pour le PUT, le journal local et la comparaison des versions, `utils/comparableScene.ts`) ; ce qu'on lit du serveur passe par `utils/storedDialogueProjection.ts` (positions des cartes comprises).
-  - Chargement / sauvegarde s'effectuent uniquement via `graphStore` → `api/documents.ts` (`PUT /documents/{id}`, révision optimiste). `/api/v1/unity-dialogues/graph/*` sert le reste (`load` d'un JSON brut, `validate`, `generate-node`) ; seul `expand-tree` y crée un document.
+  - Chargement / sauvegarde s'effectuent uniquement via `graphStore` → `api/documents.ts` (`PUT /documents/{id}`, révision optimiste). `/api/v1/unity-dialogues/graph/*` sert le reste (`validate`, `generate-node`) ; seul `expand-tree` y crée un document.
   - **Ne jamais créer** d'endpoints dédiés `/connections`, `/position`, `/batch-*` : toute persistance passe par le document entier (ADR-008).
   - La conversion Unity JSON ↔ React Flow reste confinée aux services backend (`GraphConversionService`) et aux schémas `api/schemas/graph.py`.
 

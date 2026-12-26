@@ -15,26 +15,6 @@ from services.scene_dramatis import context_has_location
 TestOutcome = Literal["critical-failure", "failure", "success", "critical-success"]
 
 
-class LoadGraphRequest(BaseModel):
-    """Requête pour charger un dialogue Unity JSON et le convertir en graphe."""
-    json_content: str = Field(..., description="Contenu JSON Unity (tableau de nœuds)")
-
-
-class GraphMetadata(BaseModel):
-    """Métadonnées d'un graphe."""
-    title: str = Field(..., description="Titre du dialogue")
-    node_count: int = Field(..., description="Nombre de nœuds")
-    edge_count: int = Field(..., description="Nombre de connexions")
-    filename: Optional[str] = Field(None, description="Nom du fichier (si sauvegardé)")
-
-
-class LoadGraphResponse(BaseModel):
-    """Réponse après chargement d'un graphe."""
-    nodes: List[Dict[str, Any]] = Field(..., description="Nœuds ReactFlow")
-    edges: List[Dict[str, Any]] = Field(..., description="Edges ReactFlow")
-    metadata: GraphMetadata = Field(..., description="Métadonnées du graphe")
-
-
 class EstimateCostRequest(GraphGenerationSettings):
     """Requête pour estimer le coût LLM avant génération (même structure que GenerateNodeRequest)."""
     parent_node_id: str = Field(..., description="ID du nœud parent")
