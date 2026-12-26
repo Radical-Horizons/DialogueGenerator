@@ -133,33 +133,6 @@ describe('GraphEditor', () => {
     expect(useLoader.mock.lastCall?.[2]).toEqual({ onDialogueListChanged, onActiveDialogueDeleted })
   })
 
-  it('journal retrouvé pour le dialogue ouvert : le bandeau de reprise est monté sur le graphe (20.28)', () => {
-    useAuthStore.setState({ user: { id: 'ana', username: 'ana', role: 'writer', is_active: true } })
-    useGraphStore.setState({
-      documentId: 'forgeron',
-      journalRecovery: {
-        documentId: 'forgeron',
-        conflict: false,
-        base: null,
-        entry: {
-          userId: 'ana',
-          documentId: 'forgeron',
-          seq: 4,
-          baseRevision: 3,
-          savedAt: Date.now(),
-          document: { schemaVersion: '1.2.0', nodes: [] },
-          scene: null,
-          layout: {},
-          flagBindings: [],
-        },
-      },
-    })
-    mountGraphEditor()
-    expect(screen.getByTestId('graph-canvas')).toContainElement(
-      screen.getByTestId('journal-recovery-banner'),
-    )
-  })
-
   it('graphe quitté : son historique d’annulation est vidé, un « Annuler » tardif n’y écrit rien', () => {
     mountGraphEditor()
     act(() => useGraphStore.getState()._pushUndoSnapshot())

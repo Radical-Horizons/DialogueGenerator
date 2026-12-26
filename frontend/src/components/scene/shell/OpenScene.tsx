@@ -3,6 +3,9 @@ import { useState } from 'react'
 import type { SceneBinderLayout } from '../../../hooks/useSceneBinderLayout'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { sceneIdFromFilename, type SceneView } from '../../../utils/sceneRoute'
+import { GraphHistoryAnnouncer } from '../../graph/GraphHistoryAnnouncer'
+import { GraphSaveStatusAnnouncer } from '../../graph/GraphSaveStatusAnnouncer'
+import { JournalRecoveryBanner } from '../../graph/JournalRecoveryBanner'
 import { ViewErrorBoundary } from '../../shared/AppErrorBoundary'
 import { UnplacedTexts } from '../slot/UnplacedTexts'
 import { GraphEditor, PlayView, SceneLotReview, SceneSheetBar, ScriptView } from './sceneParts'
@@ -46,6 +49,7 @@ export function OpenScene({
   onActiveDialogueDeleted,
 }: OpenSceneProps) {
   const [viewBarSlot, setViewBarSlot] = useState<HTMLDivElement | null>(null)
+  const [noticeSlot, setNoticeSlot] = useState<HTMLDivElement | null>(null)
   const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null)
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null)
   const reading = view === 'script' || view === 'jouer'
@@ -71,8 +75,12 @@ export function OpenScene({
       />
       <SceneReadOnlyNote />
       {loaded && <UnplacedTexts />}
+      <div ref={setNoticeSlot} style={{ flex: 'none' }} />
+      <GraphHistoryAnnouncer />
+      <GraphSaveStatusAnnouncer />
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', position: 'relative' }}>
-        {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène.
+        {/* Masqué hors Graphe, jamais démonté : c'est lui qui charge et enregistre la scène. Un message
+            ou une annonce y serait invisible en Script : sa place est ici, au-dessus des vues.
             Aucune attente (`Suspense`) ne doit remonter plus haut que lui : voir `sceneParts`. */}
         <div
           data-testid="scene-graph-pane"
@@ -86,6 +94,7 @@ export function OpenScene({
           <GraphEditor
             routeDialogueId={entry ? sceneIdFromFilename(entry.filename) : sceneId}
             sceneViewBarSlot={viewBarSlot}
+            sceneNoticeSlot={noticeSlot}
             sceneView={reviewShown ? 'script' : view}
             sceneReplyCount={replyCount}
             onShowGraphView={views.showGraphView}
@@ -127,6 +136,7 @@ export function OpenScene({
             />
           </ViewErrorBoundary>
         )}
+        <JournalRecoveryBanner />
         <SceneToastRegion />
       </div>
     </>

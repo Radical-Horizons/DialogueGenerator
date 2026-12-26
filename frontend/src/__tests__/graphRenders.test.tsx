@@ -23,11 +23,11 @@ const { editorRenders, headerRenders } = vi.hoisted(() => ({ editorRenders: vi.f
 
 vi.mock('../api/graph', () => ({ validateGraph: vi.fn() }))
 vi.mock('../api/editJournal', () => ({ getEditJournal: vi.fn(() => new Promise(() => {})) }))
-// Le canvas a ses propres abonnements. L'annonceur se rend une fois par rendu de l'éditeur, le menu
+// Le canvas a ses propres abonnements. Le fil du graphe se rend une fois par rendu de l'éditeur, le menu
 // de sélection une fois par rendu de l'en-tête : ni l'un ni l'autre n'est mémorisé.
 vi.mock('../components/graph/GraphCanvas', () => ({ GraphCanvas: () => null }))
-vi.mock('../components/graph/GraphHistoryAnnouncer', () => ({
-  GraphHistoryAnnouncer: () => {
+vi.mock('../components/graph/GraphContextBreadcrumb', () => ({
+  GraphContextBreadcrumb: () => {
     editorRenders()
     return null
   },
