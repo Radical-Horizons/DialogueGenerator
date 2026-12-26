@@ -19,7 +19,7 @@
  */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
-import { seedDocumentWithRetry, uniqueE2EDocumentId } from './helpers'
+import { seedDocumentWithRetry, showCardAtFullZoom, uniqueE2EDocumentId } from './helpers'
 import { completeEvent, mockWriteSlotJobs, singleNodeResult } from './helpers/writeSlotJob'
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
@@ -259,9 +259,9 @@ test.describe('Scène au doigt sur tablette (story 20.18 lot B)', () => {
     // Graphe : la réponse s'écrit au doigt dans la carte, même sortie.
     await page.getByRole('navigation', { name: 'Vue de la scène' }).getByRole('button', { name: 'GRAPHE' }).tap()
     await expect(page).toHaveURL(/vue=graphe/)
-    // Par son id : le texte tapé n'est plus dans le contenu de la carte (valeur du champ).
-    const card = page.locator('.react-flow__node[data-id="START"]')
-    await expect(card).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(page.locator('.react-flow__node[data-id="START"]')).toBeVisible({ timeout: E2E_MS.graphLoad })
+    // L'ouverture du graphe zoome sur la carte : mesurée en route, elle n'est plus sous le doigt.
+    const card = await showCardAtFullZoom(page, 'START')
     // Appui long (500 ms) sur le texte rendu : aucun menu du nœud.
     const choiceRead = card.getByTestId('dialogue-choice-read').first()
     const box = await choiceRead.boundingBox()
@@ -270,7 +270,9 @@ test.describe('Scène au doigt sur tablette (story 20.18 lot B)', () => {
     const point = { x: box!.x + 12, y: box!.y + box!.height / 2 }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
     await page.waitForTimeout(800)
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    expect(await choiceRead.boundingBox()).toEqual(box)
+    // Le téléphone annule le toucher quand la sélection commence ; relâché ici, il compterait pour un tap.
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
     await expect(page.getByRole('menu')).toHaveCount(0)
 
     await choiceRead.tap()
