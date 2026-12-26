@@ -516,7 +516,7 @@ describe('reprise : ce qui est gardé', () => {
     expect(lineOf('START')).toBe(LOST_LINE)
     expect(state().scene).toEqual(serverScene)
     expect(state().dialogueFlagBindings).toEqual(SERVER_FLAGS)
-    expect(state()).toMatchObject({ sceneDirty: false, titleDirty: false, flagsDirty: false })
+    expect(state()).toMatchObject({ sceneDirty: false, titleDirty: false })
 
     await state().saveDialogue()
     const body = vi.mocked(documentsAPI.putDocument).mock.calls.at(-1)?.[1]
@@ -534,7 +534,7 @@ describe('reprise : ce que l’enregistrement suivant sait', () => {
     await vi.waitFor(() => expect(state().journalRecovery).not.toBeNull())
 
     state().resumeJournal()
-    expect(state()).toMatchObject({ titleDirty: true, sceneDirty: true, flagsDirty: true, hasUnsavedChanges: true })
+    expect(state()).toMatchObject({ titleDirty: true, sceneDirty: true, hasUnsavedChanges: true })
     expect(state().document?.title).toBe('Titre perdu')
     expect(state().scene?.brief).toBe('Brief perdu.')
     expect(state().dialogueFlagBindings).toEqual(FLAGS)

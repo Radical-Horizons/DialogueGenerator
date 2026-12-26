@@ -11,7 +11,6 @@ import {
 import { useGraphStore } from '../store/graphStore'
 import { useJournalAvailability } from '../utils/graphJournal'
 
-vi.mock('../api/unityDialogues', () => ({ getUnityDialogue: vi.fn() }))
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
   getLayout: vi.fn(),

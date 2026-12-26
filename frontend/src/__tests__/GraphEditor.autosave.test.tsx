@@ -26,22 +26,21 @@ vi.mock('../hooks/useKeyboardShortcuts', async (importOriginal) => ({
   useKeyboardShortcuts: () => undefined,
 }))
 
-// Mock API documents : 404 axios-like pour basculer sur getUnityDialogue + loadDialogueFromRawJson.
 vi.mock('../api/documents', () => ({
-  getDocument: vi.fn().mockRejectedValue({ response: { status: 404 } }),
+  getDocument: vi.fn().mockResolvedValue({
+    document: {
+      schemaVersion: '1.2.0',
+      nodes: [
+        { id: 'START', speaker: 'PNJ', line: 'Hello', choices: [] },
+        { id: 'END', line: '' },
+      ],
+    },
+    schemaVersion: '1.2.0',
+    revision: 1,
+  }),
   getLayout: vi.fn().mockRejectedValue({ response: { status: 404 } }),
   putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
   putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
-}))
-
-// Mock API unityDialogues : json_content doit être une chaîne JSON (type API).
-vi.mock('../api/unityDialogues', () => ({
-  getUnityDialogue: vi.fn().mockResolvedValue({
-    json_content: JSON.stringify([
-      { id: 'START', speaker: 'PNJ', line: 'Hello', choices: [] },
-      { id: 'END', line: '' },
-    ]),
-  }),
 }))
 
 // Un journal illisible se relit sans fin, exprès : sous minuteries simulées, `runAllTimersAsync` n'en sort
@@ -126,7 +125,6 @@ describe('GraphEditor autosave (ADR-006)', () => {
       )
     )
 
-    // Laisse la chaîne getDocument 404 → getUnityDialogue → loadDialogueFromRawJson se résoudre.
     await act(async () => {
       await Promise.resolve()
       await Promise.resolve()
@@ -179,7 +177,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
     expect(slot()).not.toBeInTheDocument()
   })
 
-  it('un dialogue sans nœud s’enregistre quand sa fiche de scène change, et seulement alors', async () => {
+  it('un dialogue sans nœud s’enregistre dès qu’il est modifié, et seulement alors', async () => {
     const saveDialogueMock: GraphState['saveDialogue'] = vi
       .fn()
       .mockResolvedValue({ success: true, filename: 'doc' } as SaveOutcome)
@@ -203,7 +201,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
 
     // Écriture puis avance dans deux `act` : l'effet doit avoir armé son minuteur.
     await act(async () => {
-      useGraphStore.setState({ nodes: [], edges: [], hasUnsavedChanges: true })
+      useGraphStore.setState({ nodes: [], edges: [], hasUnsavedChanges: false })
     })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)
@@ -211,7 +209,7 @@ describe('GraphEditor autosave (ADR-006)', () => {
     expect(saveDialogueMock).not.toHaveBeenCalled()
 
     await act(async () => {
-      useGraphStore.setState({ sceneDirty: true })
+      useGraphStore.getState().markDirty()
     })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250)

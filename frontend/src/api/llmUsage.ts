@@ -239,12 +239,10 @@ export async function getAllDialoguesCosts(): Promise<AllDialoguesCostResponse> 
  * Le `dialogueId` borne la marque à ce dialogue : les identifiants de nœud
  * (`NODE_START`…) se répètent d'un dialogue à l'autre.
  */
-export async function markNodeDeleted(nodeId: string, dialogueId?: string): Promise<void> {
-  await apiClient.post(
-    `/api/v1/llm-usage/nodes/${encodeURIComponent(nodeId)}/mark-deleted`,
-    null,
-    dialogueId ? { params: { dialogue_id: dialogueId } } : undefined,
-  )
+export async function markNodeDeleted(nodeId: string, dialogueId: string): Promise<void> {
+  await apiClient.post(`/api/v1/llm-usage/nodes/${encodeURIComponent(nodeId)}/mark-deleted`, null, {
+    params: { dialogue_id: dialogueId },
+  })
 }
 
 /** Chiffres et durées des appels que liste `getUsageHistory` avec les mêmes filtres. */

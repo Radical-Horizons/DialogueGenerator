@@ -91,7 +91,6 @@ export function createJournalRecovery(
         dialogueFlagBindings: merged.flags,
         sceneDirty: state.sceneDirty || !sameJson(merged.scene, state.scene),
         titleDirty: state.titleDirty || merged.title !== state.document?.title,
-        flagsDirty: state.flagsDirty || !sameJson(merged.flags, state.dialogueFlagBindings),
         ...(mark
           ? { pendingVersionOrigins: { ...state.pendingVersionOrigins, [documentId]: mark } }
           : {}),

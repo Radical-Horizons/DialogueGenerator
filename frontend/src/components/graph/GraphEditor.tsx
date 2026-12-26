@@ -3,7 +3,7 @@
  * Orchestrateur léger : délègue la logique aux hooks et les blocs JSX aux composants dédiés. Le
  * classeur, le titre, la fiche et l'état d'enregistrement appartiennent à l'enveloppe (`SceneShell`).
  */
-import { memo, useCallback, useLayoutEffect, useMemo } from 'react'
+import { memo, useCallback, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { ReactFlowProvider } from 'reactflow'
 import { useQueryClient } from '@tanstack/react-query'
@@ -35,11 +35,11 @@ import { GraphEmptyState } from './GraphEmptyState'
 import { GraphSearchBar } from './GraphSearchBar'
 import { GraphToolPanels } from './GraphToolPanels'
 import { NodePromptViewer } from './NodePromptViewer'
-import { resolveGraphRouteTarget } from './graphRouteTarget'
 import { useSceneWriteSlots } from './sceneWriteSlots'
 import { useSceneCheckRequest } from './useSceneCheckRequest'
 
 interface GraphEditorProps {
+  /** Scène de l'adresse, telle que `sceneRoute` l'a lue : décodée, sans extension. */
   routeDialogueId?: string
   onActiveDialogueDeleted?: () => void
   /** Emplacement de la barre de vue où rendre ↶ ↷ et Actions ▾. */
@@ -80,14 +80,9 @@ export const GraphEditor = memo(function GraphEditor({
   const queryClient = useQueryClient()
   useContextDroppingToast(toast)
 
-  const routeTarget = useMemo(
-    () => resolveGraphRouteTarget(routeDialogueId),
-    [routeDialogueId]
-  )
-
   const { isLoadingDialogue, activeDialogueFilename, hasActiveDialogue } = useDialogueLoader(
     toast,
-    routeTarget,
+    routeDialogueId ?? null,
     { onActiveDialogueDeleted, onDialogueListChanged },
   )
   const { isGraphLoading, layoutDirection } = useGraphStore(

@@ -24,7 +24,8 @@ export async function putDocument({ getState, setState }: GraphStore, save: Ongo
     document: snap.sceneDirty ? { ...payload.document, scene: payload.scene } : payload.document,
     revision: documentRevision,
     validationMode: 'draft' as const,
-    ...(snap.documentPersisted ? { mustExist: true } : {}),
+    // La scène ouverte vient du serveur : supprimée entre-temps, elle n'est pas recréée.
+    mustExist: true,
     ...(versionMark ? { versionOrigin: versionMark.origin } : {}),
     ...(versionMark?.recovery ? { recoveredFromRevision: versionMark.recovery.from } : {}),
     saveId,

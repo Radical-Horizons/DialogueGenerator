@@ -28,6 +28,7 @@ import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
 import { useGddImageStore } from '../../../store/gddImageStore'
 import { redesignDim } from '../../../theme/redesignTokens'
+import { loadScene } from '../../../testFixtures/loadScene'
 
 const gddImageApi = vi.hoisted(() => ({
   getGddImageIndex: vi.fn(),
@@ -41,7 +42,7 @@ vi.mock('../../../api/gddImages', async (importOriginal) => ({
 
 vi.mock('../../../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn(),
   putLayout: vi.fn(),
   putDocumentKeepalive: vi.fn(),
@@ -129,11 +130,7 @@ const DOC = {
   ],
 }
 
-async function loadDoc(doc: unknown = DOC) {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(doc), SCENE)
-  })
-}
+const loadDoc = (doc: object = DOC) => loadScene(doc, SCENE)
 
 const openInGraph = vi.fn()
 

@@ -16,6 +16,7 @@ import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenera
 import { getBudget } from '../api/costs'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { FakeEventSource } from '../testFixtures/generationJobs'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -29,7 +30,7 @@ vi.mock('../api/costs', () => ({
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn(),
   putLayout: vi.fn(),
   putDocumentKeepalive: vi.fn(),
@@ -75,11 +76,7 @@ const RESULT = {
   parent_node_id: 'START',
 }
 
-async function load(doc: unknown = DOC, id = SCENE) {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(doc), id)
-  })
-}
+const load = (doc: object = DOC, id = SCENE) => loadScene(doc, id)
 
 const slot = () => useWriteSlotStore.getState().generations[KEY]
 const source = () => FakeEventSource.instances[FakeEventSource.instances.length - 1]

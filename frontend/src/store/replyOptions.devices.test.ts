@@ -130,10 +130,10 @@ const settle = () => act(async () => new Promise<void>((resolve) => setTimeout(r
 const serverVariants = () => server.journal.entries['gen-1'].variants as JournalVariants
 const displacedTexts = () => useReceivedTextsStore.getState().texts.map(({ line }) => line)
 
-const openScene = () =>
+const openScene = (id = SCENE) =>
   act(async () => {
     graph().incrementLoadSeq()
-    await graph().loadDialogueByDocumentId(SCENE)
+    await graph().loadDialogueByDocumentId(id)
   })
 const openJournal = () => act(async () => useEditJournalStore.getState().load(SCENE, { canWrite: true }))
 
@@ -584,10 +584,7 @@ describe('invité', () => {
   async function waitingVariant() {
     await withOptions('Un.')
     await askVariant()
-    await act(async () => {
-      graph().incrementLoadSeq()
-      await graph().loadDialogueFromRawJson(JSON.stringify(DOCUMENT), 'autre')
-    })
+    await openScene('autre')
     await receive('Variante payée.', 'call-2')
   }
 

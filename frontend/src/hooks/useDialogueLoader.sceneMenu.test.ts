@@ -7,10 +7,6 @@ import { useDialogueLoader } from './useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 
-vi.mock('../api/unityDialogues', () => ({
-  getUnityDialogue: vi.fn(),
-}))
-
 const toast = vi.fn()
 
 type SaveDialogue = ReturnType<typeof useGraphStore.getState>['saveDialogue']

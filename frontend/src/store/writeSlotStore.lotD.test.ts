@@ -15,6 +15,7 @@ import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
 import { getBudget } from '../api/costs'
 import { toastManager } from './toastStore'
 import { FakeEventSource } from '../testFixtures/generationJobs'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -28,7 +29,7 @@ vi.mock('../api/costs', () => ({
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn(),
   putLayout: vi.fn(),
   putDocumentKeepalive: vi.fn(),
@@ -65,11 +66,7 @@ const TESTED_DOC = {
 const GROUP: WriteSlotTarget = { parentNodeId: 'START', choiceIndex: 0, outcome: null, speaker: 'Grish' }
 const GROUP_KEY = writeSlotKey(SCENE, GROUP)
 
-async function load(doc: unknown = TESTED_DOC, id = SCENE) {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(doc), id)
-  })
-}
+const load = (doc: object = TESTED_DOC, id = SCENE) => loadScene(doc, id)
 
 async function generate(target: WriteSlotTarget = GROUP, expectedTokens = 4000) {
   let launched = false

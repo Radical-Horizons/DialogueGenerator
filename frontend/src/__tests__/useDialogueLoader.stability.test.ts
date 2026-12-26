@@ -11,10 +11,6 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 import { DELETED_DIALOGUE_MESSAGE } from '../utils/documentSaveErrors'
 
-vi.mock('../api/unityDialogues', () => ({
-  getUnityDialogue: vi.fn(),
-}))
-
 const toastMock = vi.fn()
 
 type SaveDialogue = ReturnType<typeof useGraphStore.getState>['saveDialogue']
@@ -167,8 +163,7 @@ describe('useDialogueLoader — stabilité', () => {
     dirtyDialogueState(saveDialogueMock)
     useGraphStore.setState({ loadDialogueByDocumentId: loadMock })
 
-    const routeTarget = { normalizedDialogueId: 'autre', decodedDialogueId: 'autre' }
-    renderHook(() => useDialogueLoader(toastMock, routeTarget))
+    renderHook(() => useDialogueLoader(toastMock, 'autre'))
 
     await waitFor(() =>
       expect(useGraphViewStore.getState().routeDialogueRevert).toBe('dial.json'),

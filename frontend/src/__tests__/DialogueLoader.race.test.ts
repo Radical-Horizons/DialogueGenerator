@@ -9,12 +9,6 @@ import {
 
 const toastMock = vi.fn()
 
-const getUnityDialogueMock = vi.fn()
-
-vi.mock('../api/unityDialogues', () => ({
-  getUnityDialogue: (...args: unknown[]) => getUnityDialogueMock(...args),
-}))
-
 // Mocking documentsAPI to control timing
 const getDocumentMock = vi.fn()
 const getLayoutMock = vi.fn()
@@ -33,7 +27,6 @@ vi.mock('../api/graph', async (importOriginal) => ({
 describe('useDialogueLoader Race Conditions', () => {
   beforeEach(() => {
     toastMock.mockReset()
-    getUnityDialogueMock.mockReset()
     getDocumentMock.mockReset()
     getLayoutMock.mockReset()
     useGraphStore.getState().resetGraph()
@@ -56,19 +49,15 @@ describe('useDialogueLoader Race Conditions', () => {
       resolveFirst = resolve
     })
     
-    // Initial implementation returns the slow promise for 'first' or 'first.json'
     getDocumentMock.mockImplementation((id) => {
-      if (id === 'first' || id === 'first.json') return firstPromise
+      if (id === 'first') return firstPromise
       return Promise.reject({ response: { status: 404 } })
     })
     getLayoutMock.mockImplementation(() => Promise.resolve({ layout: {}, revision: 1 }))
 
-    const first = { normalizedDialogueId: 'first', decodedDialogueId: 'first' }
-    const second = { normalizedDialogueId: 'second', decodedDialogueId: 'second' }
-
     // Start first load
     const { rerender } = renderHook(({ target }) => useDialogueLoader(toastMock, target), {
-      initialProps: { target: first },
+      initialProps: { target: 'first' },
     })
     await act(async () => {
       // Give some time for the effect to trigger and increment sequence
@@ -77,7 +66,7 @@ describe('useDialogueLoader Race Conditions', () => {
 
     // 2. Start second load immediately
     getDocumentMock.mockImplementation((id) => {
-      if (id === 'second' || id === 'second.json') {
+      if (id === 'second') {
         return Promise.resolve({
           document: { nodes: [{ id: 'node-second', line: 'Second' }] },
           revision: 1
@@ -87,7 +76,7 @@ describe('useDialogueLoader Race Conditions', () => {
     })
 
     await act(async () => {
-      rerender({ target: second })
+      rerender({ target: 'second' })
       // Give some time for the effect to trigger and increment sequence again
       await new Promise(r => setTimeout(r, 20))
     })
@@ -129,9 +118,7 @@ describe('useDialogueLoader Race Conditions', () => {
     getLayoutMock.mockImplementation(() => Promise.resolve({ layout: {}, revision: 1 }))
     setPendingValidationFocus('node-7')
 
-    // Cible stable, comme celle de `GraphEditor` : un nouvel objet à chaque rendu relancerait le chargement.
-    const korga = { normalizedDialogueId: 'korga', decodedDialogueId: 'korga' }
-    renderHook(() => useDialogueLoader(toastMock, korga))
+    renderHook(() => useDialogueLoader(toastMock, 'korga'))
 
     await waitFor(() => expect(useGraphStore.getState().selectedNodeId).toBe('node-7'))
     expect(consumePendingValidationFocus()).toBeUndefined()

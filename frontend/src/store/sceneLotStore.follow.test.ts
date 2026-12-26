@@ -5,7 +5,6 @@
 import { act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getBudget } from '../api/costs'
-import { getLayout } from '../api/documents'
 import { createGenerateNodeJob } from '../api/graphGenerationJobs'
 import {
   abandonSceneLot,
@@ -19,12 +18,12 @@ import {
 } from '../api/sceneLots'
 import { DOC, job, PREVIEW, SCENE, SLOTS } from '../testFixtures/sceneLot'
 import { useDrawerStore } from './drawerStore'
-import { useGraphStore } from './graphStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { LOT_READING_MESSAGE, LOT_WILL_WRITE_MESSAGE } from './sceneLot/slotGuard'
 import { useSceneLotStore } from './sceneLotStore'
 import { writeSlotKey, type LotArrival, type LotArrivalOutcome, type WriteSlotTarget } from './writeSlot/model'
 import { useWriteSlotStore } from './writeSlotStore'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/sceneLots', () => ({
   previewSceneLot: vi.fn(),
@@ -62,8 +61,7 @@ const deferred = <T,>() => {
   return { promise, resolve, reject }
 }
 
-const load = (doc: object = DOC, id = SCENE) =>
-  act(async () => void (await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(doc), id)))
+const load = (doc: object = DOC, id = SCENE) => loadScene(doc, id)
 
 /** La scène s'ouvre et relit ce lot. */
 async function open(lot: SceneLotJob | null, options?: { readOnly?: boolean }) {
@@ -91,7 +89,6 @@ beforeEach(async () => {
   vi.resetAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.mocked(acknowledgeSceneLotResults).mockResolvedValue(undefined as never)
-  vi.mocked(getLayout).mockRejectedValue(new Error('pas de layout'))
   vi.mocked(createGenerateNodeJob).mockRejectedValue(http(500))
   vi.mocked(previewSceneLot).mockResolvedValue(PREVIEW)
   vi.mocked(getBudget).mockResolvedValue({ quota: 20, amount: 1, percentage: 5, remaining: 19 } as never)

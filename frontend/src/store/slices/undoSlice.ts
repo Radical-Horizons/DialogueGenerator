@@ -177,7 +177,6 @@ function restoredFlagBindings(snapshot: GraphSnapshot): Partial<GraphState> {
   if (snapshot.dialogueFlagBindings === undefined) return {}
   return {
     dialogueFlagBindings: snapshot.dialogueFlagBindings.map((b) => ({ ...b })),
-    flagsDirty: true,
   }
 }
 
