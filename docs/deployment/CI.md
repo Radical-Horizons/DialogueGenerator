@@ -1,15 +1,17 @@
 # CI (GitHub Actions)
 
-La CI est déclenchée sur **pull request** vers `main` ou `dev`, sur **push** vers `main`, et via **`workflow_dispatch`** (relais explicite — voir ci-dessous).
+La CI est déclenchée sur **pull request** vers `main`, sur **push** vers `main`, et via **`workflow_dispatch`** (relais explicite — voir ci-dessous).
 
 ## Workflow
 
 - **Fichier** : `.github/workflows/ci.yml`
-- **Jobs** :
-  - **Frontend lint (ESLint)** : Node 24, `npm ci` puis `npm run lint` — baseline **zéro erreur**
-  - **Backend** : Python 3.11, `pip install -r requirements-dev.lock`, `ruff check` (bloquant), `pip-audit` (informatif), pytest
-  - **Frontend** : Node 24, `npm ci` puis Vitest
-  - **PWA** : build Vite + smoke Playwright (`npm run test:e2e:pwa`)
+- **Jobs** (Node 24 et Python 3.11, dépendances verrouillées) :
+  - **Frontend lint** : ESLint à zéro erreur, `tsc`, vulnérabilités des paquets livrés
+  - **Backend** : `ruff check` (bloquant), vulnérabilités (informatif), pytest
+  - **Frontend** : Vitest, en deux parts
+  - **PWA** : build, poids du premier écran, `npm run test:e2e:pwa`
+  - **Auth E2E** : `npm run test:e2e:auth`
+  - **Scene E2E** : `npm run test:e2e:scene` au modèle factice, en quatre parts
 
 ## Tiers de tests (T2 / T3)
 
@@ -51,7 +53,7 @@ La CI est **ignorée** quand une PR ne modifie **que** :
 - `_bmad-output/**` (arbre de tickets BMAD 7, plans, archives v6)
 - `*.md` à la racine (pas `**/*.md` — évite d’ignorer `.claude/**/*.md`)
 
-Une PR mixte code + doc lance bien la CI. **Attention** : si `Backend (pytest)`, `Frontend (Vitest)` et `Frontend lint (ESLint)` sont des checks requis en protection de branche, une PR **uniquement** documentation reste bloquée en « Waiting for status ».
+Une PR mixte code + doc lance bien la CI. `main` n'est pas protégée : aucun contrôle n'est requis pour fusionner, c'est à celui qui fusionne de lire `gh pr checks`.
 
 ## Autres workflows PR
 
@@ -86,4 +88,4 @@ Le endpoint `/health` est couvert par les tests API (`tests/api/test_health.py` 
 
 ## Checklist PR graphe
 
-Pour les PR touchant l’éditeur de graphe, voir [PR checklist graph](../../pr-checklist-graph.md). En local : `npm run check:migration` (nécessite l’API démarrée) pour lister les documents v1.1.0 sans choiceId.
+Pour les PR touchant l’éditeur de graphe, voir [PR checklist graph](../pr-checklist-graph.md). En local : `npm run check:migration` (nécessite l’API démarrée) pour lister les documents v1.1.0 sans choiceId.
