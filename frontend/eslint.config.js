@@ -46,7 +46,6 @@ const componentSize = (max) => ({
 /** Composants encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part. */
 const OVERSIZED_COMPONENTS = {
   'src/components/scene/script/ScriptView.tsx': 400,
-  'src/components/generation/TemplateCatalog.tsx': 396,
   'src/components/fiches/FicheArticle.tsx': 396,
   'src/components/generation/TemplateCreatorModal.tsx': 395,
   'src/components/graph/GraphEditor.tsx': 385,
