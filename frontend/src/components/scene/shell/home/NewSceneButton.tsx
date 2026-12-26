@@ -1,6 +1,9 @@
 import { theme } from '../../../../theme'
 import { redesignAccent, redesignFont } from '../../../../theme/redesignTokens'
 
+/** À la place du bouton, pour l'invité. */
+export const SCENE_HOME_READ_ONLY = 'Lecture seule : la création de scènes demande un compte.'
+
 export function NewSceneButton({ onClick, creating }: { onClick: () => void; creating: boolean }) {
   return (
     <button

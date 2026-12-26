@@ -17,6 +17,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { homeGutter } from './home/homeStyles'
 import { selectedScenesLabel } from './sceneHomeModel'
 
 const CLOSED_SELECT_CHANGE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
@@ -78,7 +79,7 @@ export function SceneHomeSelectionBar({
   onClear,
 }: SceneHomeSelectionBarProps) {
   const [selectFocus, setSelectFocus] = useState(false)
-  const gutter = compact ? 14 : 40
+  const gutter = homeGutter(compact)
   const addDisabled = addingToCollection || !collections || collections.length === 0
   return (
     <div
