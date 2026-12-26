@@ -143,15 +143,16 @@ def _assign_leaf_token_counts(
         return 0
 
     total_tokens = truncator.count_tokens(text)
-    if not truncator.tokenizer:
+    tokenizer = truncator.tokenizer
+    if tokenizer is None:
         _assign_leaf_token_counts_proportional(text, leaf_spans, total_tokens)
         return total_tokens
 
     counts: dict[int, int] = {}
     pos = 0
 
-    for token_id in truncator.tokenizer.encode(text):
-        piece = truncator.tokenizer.decode([token_id])
+    for token_id in tokenizer.encode(text):
+        piece = tokenizer.decode([token_id])
         token_start = pos
         token_end = pos + len(piece)
         pos = token_end
@@ -190,7 +191,7 @@ def _assign_leaf_token_counts_proportional(
     leaf_spans: List[_CharSpan],
     total_tokens: int,
 ) -> None:
-    """Répartition proportionnelle à la longueur si tiktoken est indisponible."""
+    """Répartition proportionnelle à la longueur si l'encodage est illisible."""
     if not leaf_spans:
         return
     text_len = len(text) or 1
