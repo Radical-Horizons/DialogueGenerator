@@ -2,7 +2,7 @@
 
 Seuls les guides de la liste blanche ``docs/guides/auteur/`` sont servis
 (``services/help_guides.py``) ; tout autre identifiant répond 404, quel que soit le chemin
-qu'il décrit. Lecture ouverte à tous, invité compris.
+qu'il décrit. Lecture ouverte à tout compte.
 """
 from __future__ import annotations
 

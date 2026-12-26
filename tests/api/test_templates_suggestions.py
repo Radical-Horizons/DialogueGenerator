@@ -282,14 +282,3 @@ def test_acl_hides_foreign_custom(suggest_client: TestClient) -> None:
     assert response.status_code == 200
     ids = {item["id"] for item in response.json()}
     assert secret_id not in ids
-
-
-def test_guest_reads_suggestions(suggest_client: TestClient) -> None:
-    """`POST /suggestions` est une lecture malgré le verbe : ouverte au mode démo."""
-    app.dependency_overrides[get_current_user] = lambda: _user("guest", "guest")
-
-    listed = suggest_client.post(
-        "/api/v1/templates/suggestions",
-        json=_suggest_body(instructions="confrontation"),
-    )
-    assert listed.status_code == 200

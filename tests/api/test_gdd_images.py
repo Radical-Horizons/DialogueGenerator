@@ -132,13 +132,11 @@ def test_suppression(client: TestClient, images: GddImageService, writer: None) 
 
 
 @pytest.mark.p0
-def test_invite_lit_mais_ne_depose_ni_ne_retire(
+def test_invite_ne_depose_ni_ne_retire(
     client: TestClient, images: GddImageService, guest: None
 ) -> None:
-    """Invité : 403 sur un dépôt au corps valide et sur le retrait ; la lecture reste ouverte."""
+    """Invité : 403 sur un dépôt au corps valide et sur le retrait."""
     images.save(ENTRY, _png())
     assert _upload(client, _png((1, 2, 3))).status_code == 403
     assert client.delete(f"/api/v1/gdd-images/{ENTRY}").status_code == 403
-    assert client.get("/api/v1/gdd-images").status_code == 200
-    assert client.get(f"/api/v1/gdd-images/{ENTRY}/portrait").status_code == 200
     assert images.meta(ENTRY)["source"] == "manual"  # type: ignore[index]

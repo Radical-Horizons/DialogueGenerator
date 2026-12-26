@@ -7,7 +7,7 @@
 ## Authentication
 All endpoints (except `/auth/login` and `/auth/guest`) require JWT authentication via `Authorization: Bearer <token>` header.
 
-**Session invité** : toute requête non `GET` répond `403`, sauf la liste `GUEST_ALLOWED_WRITES` de `api/authz.py` (connexion, journaux du front, validations et aperçus sans écriture ni coût) ; les lectures de `GUEST_DENIED_READS` (journaux, prompts, configuration Notion et LLM) aussi. `PUT /config/llm` est réservé à l'administrateur.
+**Session invité** : une requête répond `403` si elle ne figure pas dans `GUEST_ALLOWED_READS` ou `GUEST_ALLOWED_WRITES` (`api/authz.py`). Restent ouverts : session, santé, `GET /unity-dialogues` et sa recherche, `GET /documents/{id}` et `/layout`, `GET /gdd-images`, `GET /gdd-fiches/trait-axes/{entry_id}`, `POST /logs/frontend`. Ces lectures ne portent que sur les scènes ouvertes aux invités ; une scène fermée répond comme une scène absente. `PUT /config/llm` est réservé à l'administrateur.
 
 **Routes payantes** : `expand-tree` (500 appels au modèle au plus : `422` si l'estimation les dépasse, arrêt en `partial` si les réponses à test, à quatre issues chacune, y mènent en cours de route), `evaluate-dialogue-quality` et l'essai A/B de templates vérifient le budget mensuel avant tout appel (`429` `QUOTA_EXCEEDED`).
 
@@ -38,7 +38,7 @@ Login and obtain access token.
 `expires_in` is in seconds. The refresh token is only set as an httpOnly cookie.
 
 ### POST `/auth/guest`
-Ouvre une session **invité** lecture seule (démo hors projet). Aucun compte SQLite ; JWT `role=guest`, TTL 8 h, **sans** cookie refresh.
+Ouvre une session **invité** : elle lit les scènes ouvertes aux invités, rien d'autre. Aucun compte SQLite ; JWT `role=guest`, TTL 8 h, **sans** cookie refresh.
 
 **Response:** `TokenResponse`
 
@@ -259,7 +259,7 @@ Coût au plus d'une recherche, en euros : `{ "max_cost_eur": 0.0074 }`. Aucun ap
 Arrête la recherche de l'appelant qui porte ce nom : l'appel en vol se termine, son résultat est abandonné et son coût est compté. `204`, même si la recherche est finie, inconnue, ou pas encore commencée (elle s'arrête alors avant son appel). `403` invité. Registre en mémoire (un seul worker).
 
 ### POST `/context/select-context/status`
-Dit quelles fiches choisies ou gardées ont changé dans le GDD chargé. Aucun appel au modèle ; ouvert au lecteur et à l'invité. Même lecture que la génération : une fiche dite absente est une fiche qu'elle omet.
+Dit quelles fiches choisies ou gardées ont changé dans le GDD chargé. Aucun appel au modèle ; ouvert au lecteur, `403` invité. Même lecture que la génération : une fiche dite absente est une fiche qu'elle omet.
 
 **Request Body:** la sélection `gdd_search` telle qu'elle part avec une génération (ci-dessous).
 
@@ -568,7 +568,7 @@ conversation rejoue, instructions comprises). Les modèles GPT-5.6 / GPT-6.x re�
 
 ## Guides d'auteur (`/api/v1/help`)
 
-Story 20.22. Lecture ouverte à tout utilisateur, invité compris (JWT ou session invité). Seuls
+Story 20.22. Lecture ouverte à tout compte ; invité : `403`. Seuls
 les fichiers de `docs/guides/auteur/*.md` sont servis (id `^[a-z0-9][a-z0-9-]{0,63}$`, présent dans
 le dossier) ; tout autre id ⇒ `404`. Router : `api/routers/help.py` ; logique :
 `services/help_guides.py`.
@@ -779,7 +779,8 @@ canonique (version courante, `choiceId` partout) sans être réécrit.
 
 **Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `saveId` (nom donné par le
 client à l'enregistrement qui a écrit cette révision, `null` sinon), `capabilities`
-(`can_read`, `can_edit`, `can_delete`, `is_owner`).
+(`can_read`, `can_edit`, `can_delete`, `is_owner`). Un invité reçoit la scène sans les champs d'éditeur
+de ses nœuds, et sa fiche réduite à la distribution et au lieu (`services/guest_scene.py`).
 
 ### PUT `/documents/{document_id}`
 Met à jour le document avec contrôle de révision optimiste (409 si conflit).
@@ -1015,8 +1016,8 @@ All routes require JWT (`Authorization: Bearer <token>`). Schémas : `api/schema
 ### GET `/unity-dialogues`
 Liste uniquement les dialogues lisibles par l'utilisateur courant. Chaque item
 expose les capacités serveur et `share_count` (entier ≥ 0, nombre de
-co-éditeurs) ; les chemins historiques sont visibles aux admins. Le comptage est
-agrégé en une requête batch.
+co-éditeurs) et `guest_visible` ; les scènes d'avant l'index sont visibles aux admins. Le comptage
+est agrégé en une requête batch. Un invité reçoit les scènes ouvertes, sans comptes, coûts ni chemins.
 
 **Response:** Dialogue file list
 
@@ -1209,8 +1210,8 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 | `GET` | `/gdd-fiches` | Catégories, fiches et scènes qui les utilisent |
 | `GET` | `/gdd-fiches/search` | Recherche plein texte |
 | `GET` | `/gdd-fiches/{category}/{entry_id}` | Une fiche en lecture |
-| `GET` | `/gdd-fiches/trait-axes/{entry_id}` | Axes de caractère d'un personnage |
-| `GET` | `/gdd-images` | Fiches qui ont une image, avec leur version |
+| `GET` | `/gdd-fiches/trait-axes/{entry_id}` | Axes de caractère d'un personnage ; vides pour un invité si aucune scène ouverte ne le montre |
+| `GET` | `/gdd-images` | Fiches qui ont une image, avec leur version ; pour un invité, celles des scènes ouvertes |
 | `GET` | `/gdd-images/{entry_id}/{variant}` | Image WebP |
 | `PUT` | `/gdd-images/{entry_id}` | Dépose une image |
 | `DELETE` | `/gdd-images/{entry_id}` | Retire une image |

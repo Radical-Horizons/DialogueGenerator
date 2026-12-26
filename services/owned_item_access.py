@@ -64,7 +64,7 @@ class OwnedItemAccessService:
 
     @staticmethod
     def _actor_id(current_user: Mapping[str, object]) -> str:
-        """Identifiant propriétaire (UUID writer, ``guest:{sid}`` pour un invité)."""
+        """Identifiant propriétaire (``users.id``)."""
         return template_owner_key(current_user)
 
     @staticmethod

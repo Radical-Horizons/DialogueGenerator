@@ -47,10 +47,10 @@ def gdd_root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def client(gdd_root: Path) -> Iterator[TestClient]:
-    """Client avec le dossier GDD de test, en session invitée (lecture ouverte à l'invité)."""
+    """Client avec le dossier GDD de test, sous un compte."""
     app.dependency_overrides[get_gdd_fiches_root] = lambda: gdd_root
     app.dependency_overrides[get_current_user] = lambda: {
-        "sub": "guest-sonde", "sid": "sonde", "role": "guest", "username": "invité",
+        "id": "autrice", "role": "writer", "username": "autrice",
     }
     with TestClient(app) as test_client:
         yield test_client

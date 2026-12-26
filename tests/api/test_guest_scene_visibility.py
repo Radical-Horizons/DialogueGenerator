@@ -5,11 +5,27 @@ Avant le 2026-12-26, tout visiteur du site public lisait toutes les scènes.
 from __future__ import annotations
 
 import json
+from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 
+from api.main import app
+from api.routers.gdd_fiches import get_gdd_fiches_root
+from api.routers.gdd_images import get_gdd_image_service
+from services.gdd_image_service import GddImageService
+from services.gdd_trait_axes_service import TRAIT_AXES_STEM
 from tests.api.guest_support import DIALOGUES, DOCUMENTS, SCENES, Site
+
+AXES = "/api/v1/gdd-fiches/trait-axes"
+
+
+def _png() -> bytes:
+    buffer = BytesIO()
+    Image.new("RGB", (400, 400), (120, 60, 30)).save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 def _answer(site: Site, path: str) -> tuple[int, dict[str, Any]]:
@@ -77,10 +93,102 @@ def test_the_guest_learns_nothing_of_the_team_from_the_home_screen(site: Site) -
     assert "autrice" not in json.dumps(scene)
     assert str(site.scenes) not in json.dumps(scene)
     assert (scene["owner_id"], scene["last_modified_by"], scene["share_count"]) == (None, None, 0)
+    assert scene["open_slot_count"] is None
     (owned,) = site.listed("autrice")
     assert owned["owner_username"] == "autrice"
     assert owned["share_count"] == 1
     assert owned["guest_visible"] is True
+
+
+@pytest.mark.p0
+def test_opening_a_scene_does_not_publish_the_notes_behind_it(site: Site) -> None:
+    """Brief, fiches choisies pour l'IA, consignes et anciens textes vivent dans les mêmes fichiers."""
+    node = {
+        "id": "START", "speaker": "Grish", "line": "Approchez.", "status": "pending",
+        "lastGenerationInstructions": "SECRET consigne",
+        "regenerationHistory": [{"line": "SECRET ancien texte"}],
+        "gddContextSelectionsSnapshot": {"characters_full": ["SECRET personnage"]},
+        "contextGddHash": "SECRET empreinte",
+        "choices": [{"text": "Partir", "targetNode": "END", "choiceId": "c1"}],
+    }
+    sheet = {
+        "npcs": [{"name": "Grish", "entryId": None}], "pc": None,
+        "place": {"name": "La forge", "entryId": None, "tint": "braise"},
+        "brief": "SECRET brief", "linkedEntries": [{"category": "chapters", "name": "SECRET chapitre"}],
+        "gddSearch": {"selected_elements": "SECRET passage"}, "authorProfileId": "SECRET profil",
+    }
+    site.write("forge", nodes=[node], scene=sheet)
+    site.open_to_guests("forge")
+
+    response = site.ask("invite", "GET", f"{DOCUMENTS}/forge")
+
+    assert "SECRET" not in response.text
+    document = response.json()["document"]
+    assert document["scene"] == {key: sheet[key] for key in ("npcs", "pc", "place")}
+    (read,) = document["nodes"]
+    assert (read["line"], read["choices"][0]["text"]) == ("Approchez.", "Partir")
+    assert "SECRET" not in json.dumps(site.listed())
+    assert _found(site, "SECRET") == []
+    assert site.ask("autrice", "GET", f"{DOCUMENTS}/forge").text.count("SECRET") == 8
+
+
+@pytest.mark.p0
+def test_the_guest_sees_the_images_of_opened_scenes_only(site: Site, tmp_path: Path) -> None:
+    """L'index des images nommerait sinon toutes les fiches illustrées du GDD, portraits à l'appui."""
+    npc, place, hidden = (f"{digit}" * 32 for digit in "123")
+    images = GddImageService(tmp_path / "gdd_images")
+    for entry_id in (npc, place, hidden):
+        images.save(entry_id, _png())
+    app.dependency_overrides[get_gdd_image_service] = lambda: images
+    sheet = {"npcs": [{"name": "Grish", "entryId": npc}], "place": {"name": "La forge", "entryId": place}}
+    site.write("ouverte", scene=sheet)
+    site.write("fermee", scene={"npcs": [{"name": "Traître", "entryId": hidden}]})
+
+    def shown(who: str) -> tuple[set[str], list[int]]:
+        index = site.ask(who, "GET", "/api/v1/gdd-images").json()["images"]
+        portraits = [
+            site.ask(who, "GET", f"/api/v1/gdd-images/{entry_id}/portrait").status_code
+            for entry_id in (npc, place, hidden)
+        ]
+        return set(index), portraits
+
+    try:
+        assert shown("invite") == (set(), [404, 404, 404])
+        site.open_to_guests("ouverte")
+        assert shown("invite") == ({npc, place}, [200, 200, 404])
+        assert shown("autrice") == ({npc, place, hidden}, [200, 200, 200])
+    finally:
+        app.dependency_overrides.pop(get_gdd_image_service, None)
+
+
+def test_the_guest_plays_with_the_traits_of_the_opened_scene_only(site: Site, tmp_path: Path) -> None:
+    """La vue Jouer part du caractère du PJ ; celui des autres personnages reste dans le GDD."""
+    played, other = "a" * 32, "b" * 32
+    rows = [
+        {
+            "Nom": "Brave ↔ Lâche",
+            "values": {"Personnage": pc, "Valeur": "40"},
+            "sections": {},
+            "notion_page_id": f"axe-{pc[0]}",
+        }
+        for pc in (played, other)
+    ]
+    (tmp_path / f"{TRAIT_AXES_STEM}.json").write_text(json.dumps(rows), encoding="utf-8")
+    app.dependency_overrides[get_gdd_fiches_root] = lambda: tmp_path
+    site.write("ouverte", scene={"npcs": [], "pc": {"name": "Seigneuresse", "entryId": played}})
+    site.open_to_guests("ouverte")
+
+    def values(who: str) -> list[list[float]]:
+        return [
+            [axis["value"] for axis in site.ask(who, "GET", f"{AXES}/{pc}").json()["axes"]]
+            for pc in (played, other)
+        ]
+
+    try:
+        assert values("autrice") == [[40], [40]]
+        assert values("invite") == [[40], []]
+    finally:
+        app.dependency_overrides.pop(get_gdd_fiches_root, None)
 
 
 def test_only_the_owner_or_an_administrator_opens_a_scene(site: Site) -> None:

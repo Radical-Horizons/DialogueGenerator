@@ -28,42 +28,45 @@ cette méthode, jamais par `get_user_by_username` seul, et tout jeton de compte 
 incrémente la version ; `changePassword` (`frontend/src/api/auth.ts`) range le nouvel access token
 rendu par la réponse. Détail : `docs/guides/SECURITY.md`.
 
-## Invité = lecture seule (règle produit)
+## Invité : les scènes qu'on lui a ouvertes, rien d'autre (règle produit, 2026-12-26)
 
-Le mode invité existe pour **montrer** l'application à quelqu'un sans lui créer de
-compte. Un invité **ne doit rien écrire sur le serveur** : ni créer, ni modifier, ni
-supprimer, ni déclencher une génération. Toute la lecture lui reste ouverte.
+« L'invité doit surtout pouvoir voir quelques dialogues, c'est tout. » Le site ouvre une session
+invitée à **tout visiteur** : ce qu'un invité lit est public.
 
-**Garde d'application** (`api/authz.py`, v1.14.7) : `deny_guest_by_default` est une dépendance
-de **toute** l'application. Une requête non GET portée par un jeton invité répond 403, sauf si
-`(méthode, chemin déclaré)` figure dans `GUEST_ALLOWED_WRITES` (connexion, journaux du front,
-validations et aperçus qui n'écrivent rien et ne coûtent rien). Une route ajoutée est donc
-fermée d'office. Les lectures sensibles (journaux, prompts et réponses, chemins du serveur,
-configuration Notion) sont dans `GUEST_DENIED_READS`.
+**Une scène est fermée par défaut.** Son propriétaire ou l'administrateur l'ouvre (fenêtre de partage,
+`PUT /dialogues/{id}/guest-visibility`, inscrit à l'audit) : `dialogues_index.guest_visible`. Recréée
+ou revenue d'une sauvegarde, elle repart fermée. Aucune scène ouverte ⇒ accueil vide, sans repli.
 
-- Ouvrir une route à l'invité = l'ajouter à la liste, avec la raison ; jamais retirer la garde.
-- `require_non_guest(current_user)` reste en **première instruction** des handlers sensibles
-  (écriture durable, appel facturé) : c'est ce que voient les tests qui surchargent
-  `get_current_user`, et la seconde barrière si la liste se trompe.
-- Avant cette garde, la protection se posait route par route : synchro Notion, restauration
-  d'archive, configuration LLM et expansion d'arbre acceptaient tout visiteur du site public.
+**Une seule autorité** : `DialogueAccess.capabilities` (`services/dialogue_access.py`). Tout ce qui
+rend à un invité une scène, une ligne, un titre ou un décompte passe par elle. `require_access` lève
+pour lui `DialogueNotFoundError` : une scène fermée répond **mot pour mot** comme une scène absente.
 
-**Routes payantes** : refus invité **et** `raise_if_over_budget` (`graph_router_helpers.py`)
-avant de créer le client LLM, toujours sur un coût estimé pour la demande entière.
+**Deux listes blanches** (`api/authz.py`) : `deny_guest_by_default`, dépendance de toute
+l'application, répond 403 à un jeton invité hors de `GUEST_ALLOWED_READS` et `GUEST_ALLOWED_WRITES`.
+Une route ajoutée est fermée d'office. En ouvrir une = l'ajouter avec la raison, et vérifier qu'elle ne
+rend que ce que montrent les scènes ouvertes ; jamais retirer la garde.
 
-⚠️ **Ne pas conditionner la garde au contenu de la requête.** La première version
-n'appliquait le statut privé que si le client omettait `visibility` — un invité qui
-posait `"visibility": "shared"` explicitement publiait donc à toute l'équipe. Une garde
-qui dépend de ce que déclare un acteur anonyme ne garde rien. Le refus se décide sur le
-**rôle**, jamais sur le corps.
+**Ce que porte une scène ouverte** : les trois vues, pas l'atelier.
 
-⚠️ **La validation Pydantic passe avant le handler.** Un corps malformé répond 422 sans
-jamais atteindre `require_non_guest`. Ce n'est pas une faille (rien n'est écrit), mais un
-test qui vérifie le refus doit envoyer un corps **valide**, sinon il constate un 422 et
-croit avoir testé la garde.
+- `services/guest_scene.py` retire les champs d'éditeur des nœuds (`EDITOR_ONLY_NODE_FIELDS` : consigne
+  de génération, anciens textes, sélection du GDD) et ne garde de la fiche que distribution et lieu.
+  Un champ nouveau de la fiche reste privé tant qu'il n'est pas dans `GUEST_SHEET_FIELDS`.
+- `DialogueListingService` retire les comptes, les coûts, le chemin du serveur et les restes à faire.
+- `GuestShownEntries` borne images et axes de caractère aux personnages et au lieu des scènes ouvertes.
 
-**Preuve** : `tests/api/test_guest_deny_by_default.py` parcourt toutes les routes avec un **vrai**
-jeton invité (`AuthService.create_guest_access_token()` ; une surcharge de `get_current_user` ne
-passe pas par la garde d'application) et vérifie que chaque entrée des listes désigne une route
-réelle. `tests/api/test_guest_read_only.py` couvre les handlers, `tests/api/test_paid_routes_budget.py`
-le budget.
+**Seconde barrière** : `require_non_guest(current_user)` reste en première instruction des handlers
+qui écrivent ou facturent ; c'est ce que voient les tests qui surchargent `get_current_user`.
+**Routes payantes** : ce refus **et** `raise_if_over_budget` (`graph_router_helpers.py`) avant de créer
+le client LLM, toujours sur un coût estimé pour la demande entière.
+
+⚠️ **Le refus se décide sur le rôle, jamais sur le corps de la requête** : un invité qui posait
+`"visibility": "shared"` publiait un template à toute l'équipe.
+
+⚠️ **La validation Pydantic passe avant le handler** : un test qui vérifie `require_non_guest` envoie
+un corps **valide**, sinon il constate un 422 et croit avoir testé la garde.
+
+**Preuve** : `tests/api/test_guest_deny_by_default.py` parcourt toutes les routes, lectures comprises,
+avec un **vrai** jeton invité (une surcharge de `get_current_user` ne passe pas par la garde) ;
+`tests/api/test_guest_scene_visibility.py` compare une scène fermée à une scène absente et cherche ce
+qui fuit d'une scène ouverte ; `tests/api/test_guest_read_only.py` couvre la seconde barrière,
+`tests/api/test_paid_routes_budget.py` le budget.

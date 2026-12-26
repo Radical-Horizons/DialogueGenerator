@@ -405,10 +405,8 @@ def _found(page_id: str, include: List[str]) -> Dict[str, Any]:
     }
 
 
-@pytest.mark.parametrize("role", ["admin", "guest"])
-def test_status_reads_the_loaded_gdd_without_model(client: TestClient, api: SimpleNamespace, role: str) -> None:
-    """Fiche partie et sections parties, par type et id ; un invité lit, aucun tour ni budget."""
-    app.dependency_overrides[get_current_user] = lambda: {"id": "1", "username": role, "role": role}
+def test_status_reads_the_loaded_gdd_without_model(client: TestClient, api: SimpleNamespace) -> None:
+    """Fiche partie et sections parties, par type et id ; aucun tour ni budget."""
     model = api.play([choose()])
     gone = "90000000-0000-4000-8000-000000000009"
     body = {"selected_elements": {"characters": {

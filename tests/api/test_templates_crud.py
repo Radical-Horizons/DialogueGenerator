@@ -416,26 +416,6 @@ class TestTemplatesValidate:
         reloaded = json.loads(path.read_text(encoding="utf-8"))
         assert reloaded["configuration"]["characters"] == ["char-ghost"]
 
-    def test_validate_guest_jwt_ok(self, client: TestClient) -> None:
-        """Given un token guest, when GET validate, then 200.
-
-        La lecture reste ouverte à un invité : c'est tout l'intérêt du mode démo.
-        Le template est créé par un compte, seule la validation passe en invité.
-        """
-        guest = client.post("/api/v1/auth/guest")
-        headers = {"Authorization": f"Bearer {guest.json()['access_token']}"}
-        created = client.post(
-            "/api/v1/templates",
-            json=_sample_create_payload(name="Guest validate"),
-        ).json()
-
-        response = client.get(
-            f"/api/v1/templates/{created['id']}/validate",
-            headers=headers,
-        )
-        assert response.status_code == 200
-        assert response.json()["valid"] is True
-
 
 class TestTemplatesPrebuilt:
     """GET /prebuilt — matrice I/O 6.4."""
@@ -505,15 +485,6 @@ class TestTemplatesPrebuilt:
         )
         assert response.status_code == 201
         assert response.json()["name"] == "Confrontation (copie)"
-
-    def test_list_prebuilt_guest_jwt_ok(self, client: TestClient) -> None:
-        """Given un token guest, when GET /prebuilt, then 200."""
-        guest = client.post("/api/v1/auth/guest")
-        token = guest.json()["access_token"]
-        headers = {"Authorization": f"Bearer {token}"}
-        response = client.get("/api/v1/templates/prebuilt", headers=headers)
-        assert response.status_code == 200
-        assert len(response.json()) == 16
 
 
 class TestTemplatesContextDropping:

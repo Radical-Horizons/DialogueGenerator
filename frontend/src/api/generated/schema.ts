@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 0c86e3c59a6b79aa
+// Schéma : 4f1623c70212332f
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -791,8 +791,8 @@ export interface components {
             created_at: string;
             updated_at: string;
             node_count: number;
-            total_cost_eur: number | null;
-            cost_per_node_eur: number | null;
+            total_cost_eur: number;
+            cost_per_node_eur: number;
         };
         "DialogueNodeSubject-Input": {
             /**

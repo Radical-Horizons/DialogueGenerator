@@ -8,7 +8,7 @@ tout appel (429) ; un échec du modèle rend le contexte des seules fiches impos
 ``GET …/estimate`` donne le coût au plus ; ``POST …/{search_id}/cancel`` arrête une recherche que le
 client a nommée : un appel parti va au bout, sa dépense est comptée et son résultat abandonné.
 
-``POST …/status`` compare les fiches d'une scène au GDD chargé, sans modèle ; invité et lecteur compris.
+``POST …/status`` compare les fiches d'une scène au GDD chargé, sans modèle ; lecteur compris.
 """
 from __future__ import annotations
 

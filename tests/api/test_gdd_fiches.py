@@ -337,12 +337,6 @@ def as_guest() -> Iterator[None]:
     app.dependency_overrides.pop(get_current_user, None)
 
 
-def test_guest_reads_fiches(client: TestClient, as_guest: None) -> None:
-    """L'invité lit la liste et le détail."""
-    assert client.get("/api/v1/gdd-fiches").status_code == 200
-    assert client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}").status_code == 200
-
-
 @pytest.mark.p0
 def test_guest_cannot_sync_an_entity(client: TestClient, as_guest: None) -> None:
     """``sync-entity`` écrit le GDD : refusé à l'invité (corps valide, garde sur le rôle)."""
@@ -542,11 +536,6 @@ def test_an_index_built_without_a_held_file_is_not_kept(
         assert seen not in client.get(f"/api/v1/gdd-fiches/{url}").text
 
     assert seen in client.get(f"/api/v1/gdd-fiches/{url}").text
-
-
-def test_guest_searches_fiches(client: TestClient, search_root: Path, as_guest: None) -> None:
-    """L'invité cherche dans les fiches (lecture seule)."""
-    assert _search(client, "cicat")["total"] == 4
 
 
 @pytest.mark.parametrize(

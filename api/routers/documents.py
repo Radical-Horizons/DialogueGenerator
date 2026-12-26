@@ -58,7 +58,7 @@ from services.dialogue_flags_service import DialogueFlagsService
 from services.choice_effect_validation import ChoiceEffectValidationService
 from services.visibility_condition_validation import VisibilityConditionValidationService
 from services.game_systems_social_diagnostics import validate_document_social_systems
-from services.dialogue_access import DialogueAccessDeniedError, is_guest
+from services.dialogue_access import DialogueAccessDeniedError
 from services.document_persistence_service import DocumentPersistenceService
 from services.scene_files import DialogueNotFoundError, DialogueRevisionConflictError, SCENE_KEY
 from services.unity_document_format import to_canonical_document
@@ -465,17 +465,6 @@ def name_scene_version(
     return _version_item(version)
 
 
-def _journal_without_costs(journal: dict[str, Any]) -> dict[str, Any]:
-    """Copie du journal sans coût de génération : un invité ne voit aucun coût (story 13.1)."""
-    public = deepcopy(journal)
-    for entry in public.get("entries", {}).values():
-        variants = entry.get("variants") or {}
-        for priced in (entry.get("provenance"), *(variants.get("options") or [])):
-            if isinstance(priced, dict):
-                priced.pop("costUsd", None)
-    return public
-
-
 @router.get(
     "/{document_id}/journal",
     response_model=EditJournalGetResponse,
@@ -504,11 +493,8 @@ def get_edit_journal(
             doc_id,
             current_user,
         )
-        journal = persisted.journal
-        if is_guest(current_user):
-            journal = _journal_without_costs(journal)
         return EditJournalGetResponse(
-            journal=journal,
+            journal=persisted.journal,
             revision=persisted.revision,
             recoveredRevision=persisted.recovered_revision,
         )

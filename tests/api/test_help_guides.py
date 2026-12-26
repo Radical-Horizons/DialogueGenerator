@@ -14,7 +14,7 @@ from api.routers.help import get_help_guides_dir
 
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
-    """Un guide dans la liste blanche, un document sensible à côté ; utilisateur invité."""
+    """Un guide dans la liste blanche, un document sensible à côté."""
     folder = tmp_path / "auteur"
     folder.mkdir()
     (folder / "jouer.md").write_text(
@@ -23,9 +23,9 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
     (tmp_path / "SECURITY.md").write_text("# Sécurité\n\nsecret", encoding="utf-8")
     app.dependency_overrides[get_help_guides_dir] = lambda: folder
     app.dependency_overrides[get_current_user] = lambda: {
-        "id": "guest-1",
-        "username": "guest",
-        "role": "guest",
+        "id": "autrice",
+        "username": "autrice",
+        "role": "writer",
         "is_active": True,
     }
     try:
@@ -34,8 +34,8 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
         app.dependency_overrides.clear()
 
 
-def test_guide_is_served_by_sections_to_guests(client: TestClient) -> None:
-    """Un invité lit un guide : titre et sections avec leur ancre."""
+def test_guide_is_served_by_sections(client: TestClient) -> None:
+    """Titre et sections avec leur ancre."""
     response = client.get("/api/v1/help/guides/jouer")
     assert response.status_code == 200, response.text
     assert response.json() == {

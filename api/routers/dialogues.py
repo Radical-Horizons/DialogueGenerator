@@ -17,7 +17,7 @@ from api.routers.auth import get_current_user
 from api.schemas.dialogue import DialogueMetadataResponse
 from api.utils.dialogue_read_access import require_dialogue_read
 from services.configuration_service import ConfigurationService
-from services.dialogue_access import DialogueAccessDeniedError, is_guest
+from services.dialogue_access import DialogueAccessDeniedError
 from services.dialogue_metadata_service import (
     DialogueMetadataNotFoundError,
     DialogueMetadataService,
@@ -62,8 +62,8 @@ def get_dialogue_metadata(
             created_at=metadata.created_at,
             updated_at=metadata.updated_at,
             node_count=metadata.node_count,
-            total_cost_eur=None if is_guest(current_user) else metadata.total_cost_eur,
-            cost_per_node_eur=None if is_guest(current_user) else metadata.cost_per_node_eur,
+            total_cost_eur=metadata.total_cost_eur,
+            cost_per_node_eur=metadata.cost_per_node_eur,
         )
     except (
         DialogueAccessDeniedError,

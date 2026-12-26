@@ -124,10 +124,10 @@ des préférences d'affichage.
 
 ## Sécurité
 
-L'application s'ouvre en session **invité**, en lecture seule. Jeton d'accès court dans
-`localStorage`, jeton de renouvellement dans un cookie `httpOnly`. Toute écriture est refusée à
-l'invité par défaut (`api/authz.py`), les droits sur une scène viennent du propriétaire et des
-partages. Détail : [SECURITY.md](../guides/SECURITY.md).
+L'application s'ouvre en session **invité**, qui lit les scènes qu'on lui a ouvertes et rien
+d'autre : toute route hors des listes blanches d'`api/authz.py` lui est refusée. Jeton d'accès court
+dans `localStorage`, jeton de renouvellement dans un cookie `httpOnly`. Les droits sur une scène
+viennent du propriétaire, des partages et de cette ouverture. Détail : [SECURITY.md](../guides/SECURITY.md).
 
 ## Observabilité
 

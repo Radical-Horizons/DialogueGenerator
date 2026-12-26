@@ -1,6 +1,7 @@
 """Écran « Fiches du GDD » (story 20.25, lot B) : liste et détail en lecture seule.
 
-Ouvert à l'invité (lecture) ; la seule écriture du GDD reste ``sync-entity``.
+Réservé aux comptes, sauf les axes de caractère que lit la vue Jouer d'une scène ouverte. La seule
+écriture du GDD reste ``sync-entity``.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query
 
+from api.authz import GuestShownEntries
 from api.dependencies import (
     get_config_service,
     get_document_persistence_service,
@@ -26,7 +28,7 @@ from api.schemas.gdd_fiches import (
 )
 from services.configuration_service import ConfigurationService
 from services.document_persistence_service import DocumentPersistenceService
-from services.gdd_fiches_service import GddFichesService
+from services.gdd_fiches_service import GddFichesService, normalize_id
 from services.gdd_paths import resolve_gdd_categories_path
 from services.gdd_trait_axes_service import read_trait_axes
 
@@ -86,7 +88,7 @@ async def search_gdd_fiches(
     """Recherche plein texte des cinq catégories (palette CTRL+K, story 20.25 lot C).
 
     Nom, épithète et tout le texte de la fiche, sans accents ni casse ; tri par occurrences.
-    Lecture seule, ouverte à l'invité.
+    Lecture seule.
     """
     service = GddFichesService(gdd_root=gdd_root, dialogues_dir=None, can_list=lambda _id, _path: False)
     payload = await asyncio.to_thread(service.search, q, limit)
@@ -97,13 +99,15 @@ async def search_gdd_fiches(
 async def get_trait_axes(
     entry_id: str,
     gdd_root: Annotated[Path, Depends(get_gdd_fiches_root)],
+    shown: GuestShownEntries,
 ) -> GddTraitAxesResponse:
     """Axes de caractère d'un personnage (vue Jouer, story 20.24 lot B).
 
-    Lecture seule, ouverte à l'invité. Déclarée avant ``/{category}/{entry_id}``, qui la
-    prendrait sinon pour une catégorie. Fichier absent ou personnage sans axe : liste vide.
+    Déclarée avant ``/{category}/{entry_id}``, qui la prendrait sinon pour une catégorie. Fichier
+    absent, personnage sans axe, ou d'aucune scène ouverte à l'invité : liste vide.
     """
-    axes = await asyncio.to_thread(read_trait_axes, gdd_root, entry_id)
+    readable = shown is None or normalize_id(entry_id) in shown
+    axes = await asyncio.to_thread(read_trait_axes, gdd_root, entry_id) if readable else []
     return GddTraitAxesResponse(entry_id=entry_id, axes=axes)
 
 

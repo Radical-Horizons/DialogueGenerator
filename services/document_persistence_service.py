@@ -7,7 +7,7 @@ l'archivage (``recovery``).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import json
 import logging
@@ -23,6 +23,7 @@ from services.dialogue_access import (
     is_guest,
 )
 from services.edit_journal_service import EditJournalService
+from services.guest_scene import document_for_guest, sheet_for_guest
 from services.repositories.sqlite.dialogue_shares_repository import (
     DialogueSharesRepository,
 )
@@ -157,7 +158,7 @@ class DocumentPersistenceService:
         document_id: str,
         current_user: Mapping[str, object],
     ) -> PersistedDocument:
-        """Lit le document source de vérité après contrôle d'accès."""
+        """Lit le document après contrôle d'accès ; un invité le reçoit sans les notes de l'équipe."""
         with self._lock:
             path = base_dir / f"{document_id}.json"
             capabilities = self.access.require_access(
@@ -165,7 +166,14 @@ class DocumentPersistenceService:
                 current_user,
                 path,
             )
-            return self._read_document_unlocked(base_dir, document_id, capabilities)
+            persisted = self._read_document_unlocked(base_dir, document_id, capabilities)
+        if not is_guest(current_user):
+            return persisted
+        return replace(
+            persisted,
+            document=document_for_guest(persisted.document),
+            scene=sheet_for_guest(persisted.scene),
+        )
 
     def read_document_for_titles(
         self,

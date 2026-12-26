@@ -378,8 +378,7 @@ async def start_ab_test(
 ) -> ABTestCreateResponse:
     """Lance un job A/B — réservé aux comptes, consomme du LLM.
 
-    Un run lance N × 2 générations : le mode invité est une démonstration en lecture,
-    il n'a pas à engager le budget LLM du projet.
+    Un run lance N × 2 générations : un invité n'a pas à engager le budget LLM du projet.
     """
     require_non_guest(current_user)
     with _ab_test_errors():

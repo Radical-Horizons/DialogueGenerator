@@ -21,6 +21,7 @@ from services.scene_files import (
     read_recorded_created_at,
     read_scene_sheet,
 )
+from services.gdd_fiches_service import normalize_id
 from services.gdd_paths import resolve_gdd_categories_path
 from services.gdd_speaker_entries import character_index, speaker_entry_ids
 from services.repositories.sqlite import UserRepository
@@ -83,9 +84,16 @@ def _utc_iso(value: str) -> str:
 
 
 def _for_guest(item: DialogueListingItem) -> DialogueListingItem:
-    """Ligne d'une scène ouverte, sans qui l'écrit ni où elle est rangée."""
+    """Ligne d'une scène ouverte, sans qui l'écrit, où elle est rangée ni ce qu'il y reste à faire."""
     return replace(
-        item, file_path=item.filename, owner_id=None, owner_username=None, share_count=0
+        item,
+        file_path=item.filename,
+        owner_id=None,
+        owner_username=None,
+        share_count=0,
+        pending_count=None,
+        open_slot_count=None,
+        empty_choice_count=None,
     )
 
 
@@ -154,6 +162,17 @@ class DialogueListingService:
         return sorted(
             items.values(), key=lambda item: (item.modified_time, item.filename), reverse=True
         )
+
+    def shown_entry_ids(
+        self, unity_dir: Path, current_user: Mapping[str, object]
+    ) -> frozenset[str]:
+        """Fiches du GDD dont ces scènes montrent le visage ou le lieu, par id normalisé."""
+        shown: set[str | None] = set()
+        for item in self.list_visible(unity_dir, current_user):
+            shown |= {item.place_entry_id, item.scene_entry_id}
+            shown |= {member["entry_id"] for member in item.cast or []}
+            shown |= set((item.speaker_entries or {}).values())
+        return frozenset(normalize_id(entry_id) for entry_id in shown if entry_id)
 
     @staticmethod
     def _characters() -> list[tuple[str, str]]:

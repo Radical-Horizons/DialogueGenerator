@@ -43,18 +43,26 @@ class Site:
         headers = {"Authorization": f"Bearer {self._tokens[who]}"}
         return self.client.request(method, path, headers=headers, **kwargs)
 
-    def write(self, scene_id: str, line: str = "Approchez.", *, who: str = "autrice") -> None:
-        """Crée une scène d'une réplique, avec ses positions."""
+    def write(
+        self,
+        scene_id: str,
+        line: str = "Approchez.",
+        *,
+        nodes: list[dict[str, Any]] | None = None,
+        scene: dict[str, Any] | None = None,
+    ) -> None:
+        """Crée une scène de l'autrice (d'une réplique si rien n'est dit), avec ses positions."""
         document = {
             "schemaVersion": "1.2.0",
             "title": f"Titre de {scene_id}",
-            "nodes": [{"id": "START", "speaker": "Grish", "line": line}],
+            "nodes": nodes or [{"id": "START", "speaker": "Grish", "line": line}],
+            "scene": scene,
         }
         for path, body in (
             (f"{DOCUMENTS}/{scene_id}", {"document": document, "revision": 1}),
             (f"{DOCUMENTS}/{scene_id}/layout", {"layout": {"nodes": {}}, "revision": 1}),
         ):
-            assert self.ask(who, "PUT", path, json=body).status_code == 200
+            assert self.ask("autrice", "PUT", path, json=body).status_code == 200
 
     def open_to_guests(self, scene_id: str, visible: bool = True, *, who: str = "autrice") -> Response:
         """Ouvre une scène aux invités, ou la referme."""

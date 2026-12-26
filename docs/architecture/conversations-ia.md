@@ -192,7 +192,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   (`split_cited_sources`, à la lecture : le contenu enregistré garde la ligne brute) et rend
   `sources[]` sur le message ; numéros inconnus ignorés, jamais de source inventée. Une fiche mène
   à `/fiches?cat=…&fiche=…`, une section de guide à `/aide?guide=…#section` (`HelpPage`,
-  `GET /api/v1/help/guides[/{id}]`, invité compris, 404 hors liste blanche).
+  `GET /api/v1/help/guides[/{id}]`, réservé aux comptes, 404 hors liste blanche).
 - **Coût et appels** : rien avant CTRL+↵ / Envoyer ; aperçu (`preview`, extraits et estimation en
   €) relu 400 ms après la frappe tant que la conversation n'existe pas ; elle naît au premier
   envoi avec la question telle que tapée, ses extraits figés. Modèle : `default_model` (pas de
