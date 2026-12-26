@@ -17,7 +17,8 @@ from api.routers.auth import get_current_user
 from core.llm.answers import Answer, UnusableAnswer, UnusableReason
 from core.llm.llm_client import ILLMClient
 from core.llm.openai.client import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
-from services.ai_conversation_service import AIConversationService, DialogueNodeSubjectResolver
+from services.ai_conversation_node_subject import DialogueNodeSubjectResolver
+from services.ai_conversation_service import AIConversationService
 from services.ai_conversation_subjects import (
     GddQuerySubjectResolver,
     UiHelpSubjectResolver,

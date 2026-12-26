@@ -76,7 +76,8 @@ conversation.
 défaut (l'effort reste au défaut de l'API).
 
 **Conversations** — SQLite (`ai_conversations`, `ai_conversation_messages`), service
-`AIConversationService` à **sujets enfichables** (un résolveur par `kind`), API :
+`AIConversationService` à **sujets enfichables** (un résolveur par `kind`, contrat dans
+`services/ai_conversation_contract.py`), API :
 
 | Route | Rôle |
 |---|---|

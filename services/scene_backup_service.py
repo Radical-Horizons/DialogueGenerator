@@ -26,11 +26,6 @@ from zoneinfo import ZoneInfo
 
 from services.author_data_backup import AuthorData
 from services.document_id_validation import validate_document_id
-from services.document_persistence_service import (
-    DocumentPersistenceService,
-    RecoveredScene,
-    SceneFiles,
-)
 from services.scene_backup_archive import (
     TEMPORARY_SUFFIX,
     ArchivedScene,
@@ -48,6 +43,8 @@ from services.scene_backup_remote import (
     SceneBackupRemote,
     SceneBackupRemoteError,
 )
+from services.scene_files import SceneFiles
+from services.scene_recovery_service import RecoveredScene, SceneRecoveryService
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +154,7 @@ class SceneBackupService:
 
     def __init__(
         self,
-        persistence: DocumentPersistenceService,
+        recovery: SceneRecoveryService,
         documents_dir: Callable[[], Path | None],
         author_data: AuthorData,
         directory: Path,
@@ -169,7 +166,7 @@ class SceneBackupService:
         """Prépare le service ; le dossier naît à la première sauvegarde.
 
         Args:
-            persistence: Autorité d'écriture des scènes, qui les lit et les récupère sous verrou.
+            recovery: Lit les scènes et les récupère, sous le verrou d'écriture.
             documents_dir: Dossier des dialogues.
             author_data: Comptes, conversations, templates, profils, images et réglages locaux.
             directory: Dossier des archives, hors de celui de l'application en production.
@@ -177,7 +174,7 @@ class SceneBackupService:
             heartbeat: Surveillant extérieur ; ``None`` si aucun n'est réglé.
             clock: Heure courante, avec fuseau.
         """
-        self._persistence = persistence
+        self._recovery = recovery
         self._documents_dir = documents_dir
         self._author_data = author_data
         self._directory = directory
@@ -269,7 +266,7 @@ class SceneBackupService:
                 logger.warning("Fichier ignoré par la sauvegarde, nom invalide : %s", path.name)
                 continue
             try:
-                scene = self._persistence.read_scene_files(base_dir, path.stem)
+                scene = self._recovery.read_files(base_dir, path.stem)
             except OSError as exc:
                 # Une archive sans elle passerait pour complète, puis chasserait les bonnes.
                 logger.error("Scène illisible sur le disque : %s", path.name, exc_info=True)
@@ -379,7 +376,7 @@ class SceneBackupService:
         if scene is None:
             raise SceneArchiveNotFoundError(document_id)
         name = backup_version_name(manifest.created_at)
-        return SceneRecovery(self._persistence.recover_scene(base_dir, scene, name, user), name)
+        return SceneRecovery(self._recovery.recover(base_dir, scene, name, user), name)
 
     # --- Sortir du serveur ---------------------------------------------------------------------
 

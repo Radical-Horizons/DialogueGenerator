@@ -1,7 +1,7 @@
 """Versions de la scène entière (story 10.5, R6).
 
 Une version est l'état **d'avant** un enregistrement : document, fiche de scène et positions. Elle
-s'écrit dans l'enregistrement qui la remplace (``DocumentPersistenceService``, même verrou), sans
+s'écrit dans l'enregistrement qui la remplace (``SceneHistory``, même verrou), sans
 révision ni aller-retour de plus. Seule définition des règles : quand garder, quoi élaguer.
 
 Rangement : ``Versions/<id>.versions/index.json`` et ``<versionId>.json``, à côté de ``Dialogue``.
@@ -255,7 +255,7 @@ class _CachedIndex:
 class SceneVersionService:
     """Garde, élague, liste, lit et nomme les versions d'une scène.
 
-    Sans contrôle d'accès ni verrou : l'appelant (``DocumentPersistenceService``) tient les deux.
+    Sans contrôle d'accès ni verrou : l'appelant (``SceneHistory``, ``SceneRecoveryService``) tient les deux.
     """
 
     def __init__(

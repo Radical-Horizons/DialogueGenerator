@@ -50,9 +50,9 @@ from services.scene_backup_remote import SceneBackupRemote
 from services.scene_backup_service import SceneBackupService
 from services.scene_version_service import SceneVersionService
 from services.collection_service import CollectionService
+from services.ai_conversation_node_subject import DialogueNodeSubjectResolver
 from services.ai_conversation_service import (
     AIConversationService,
-    DialogueNodeSubjectResolver,
     build_default_llm_client_factory,
 )
 from services.ai_conversation_subjects import (
@@ -443,7 +443,7 @@ class ServiceContainer:
                 url = config.get_scene_backup_git_url()
                 heartbeat_url = config.get_scene_backup_heartbeat_url()
                 self._scene_backup_service = SceneBackupService(
-                    self.get_document_persistence_service(),
+                    self.get_document_persistence_service().recovery,
                     config.get_unity_dialogues_path,
                     AuthorData(
                         default_author_data_root(), self.get_database_connection().database_path
@@ -465,7 +465,7 @@ class ServiceContainer:
                     shares_repository=self.get_dialogue_shares_repository(),
                     dialogues_index_repository=self.get_dialogues_index_repository(),
                     user_repository=self.get_user_repository(),
-                    persistence_service=self.get_document_persistence_service(),
+                    access=self.get_document_persistence_service().access,
                     audit_log_service=self.get_audit_log_service(),
                 )
                 logger.info("DialogueSharingService initialisé dans le container.")

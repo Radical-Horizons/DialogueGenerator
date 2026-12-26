@@ -28,7 +28,7 @@ from services.dialogue_sharing_service import (
     DialogueShareView,
 )
 from services.document_id_validation import validate_document_id
-from services.document_persistence_service import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 

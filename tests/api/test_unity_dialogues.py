@@ -513,10 +513,8 @@ class TestListUnityDialoguesOwnerFields:
             get_document_persistence_service,
             get_user_repository,
         )
-        from services.document_persistence_service import (
-            DialogueCapabilities,
-            DialogueListingIndexFields,
-        )
+        from services.dialogue_access import DialogueCapabilities
+        from services.document_persistence_service import DialogueListingIndexFields
 
         target = tmp_path / "owned_listing"
         target.mkdir(parents=True, exist_ok=True)
@@ -530,7 +528,7 @@ class TestListUnityDialoguesOwnerFields:
             created_at="2026-06-01 10:00:00",
             owner_id="owner-1",
         )
-        persistence.capabilities.return_value = DialogueCapabilities(
+        persistence.access.capabilities.return_value = DialogueCapabilities(
             can_read=True,
             can_edit=True,
             can_delete=True,

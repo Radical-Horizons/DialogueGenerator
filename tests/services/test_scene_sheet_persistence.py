@@ -7,11 +7,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from services.document_persistence_service import (
-    DialogueRevisionConflictError,
-    DocumentPersistenceService,
-    scene_sheet_path,
-)
+from services import document_persistence_service
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import DialogueRevisionConflictError, scene_sheet_path
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
@@ -127,7 +125,7 @@ def test_a_lost_creation_race_leaves_the_winner_whole(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Un autre processus crée le même dialogue entre le contrôle et l'écriture : il garde tout."""
-    create_file = service._create_file
+    create_file = document_persistence_service.create_file
     companion = scene_sheet_path(dialogue_dir, "race")
 
     def beaten(path: Path, content: bytes) -> None:
@@ -140,7 +138,7 @@ def test_a_lost_creation_race_leaves_the_winner_whole(
         )
         create_file(path, content)
 
-    monkeypatch.setattr(service, "_create_file", beaten)
+    monkeypatch.setattr(document_persistence_service, "create_file", beaten)
     with pytest.raises(DialogueRevisionConflictError) as refused:
         service.write_document(
             dialogue_dir, "race", _document(title="Le second"), 1, ADMIN, create_only=True
@@ -178,7 +176,7 @@ def test_failure_after_the_companion_restores_document_meta_and_sheet(
         scene_sheet_path(dialogue_dir, "fail"),
     ]
     before = [path.read_bytes() for path in paths]
-    original_replace = service._replace_file
+    original_replace = document_persistence_service.replace_file
     failures: list[Path] = []
 
     def failing_replace(path: Path, content: bytes) -> None:
@@ -187,7 +185,7 @@ def test_failure_after_the_companion_restores_document_meta_and_sheet(
             raise OSError("disque plein")
         original_replace(path, content)
 
-    monkeypatch.setattr(service, "_replace_file", failing_replace)
+    monkeypatch.setattr(document_persistence_service, "replace_file", failing_replace)
 
     with pytest.raises(OSError):
         service.write_document(

@@ -54,10 +54,8 @@ from api.schemas.llm_usage import (
 from services.context_relevance_scoring import extract_generated_plain_text
 from services.configuration_service import ConfigurationService
 from services.document_id_validation import validate_document_id
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DocumentPersistenceService,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.document_persistence_service import DocumentPersistenceService
 from services.llm_usage_action import action_label
 from services.llm_usage_export import usage_csv
 from services.llm_usage_reply import UsageReply, UsageReplyResolver
@@ -692,7 +690,7 @@ async def record_option_kept(
         raise NotFoundException(resource_type="Appel LLM", resource_id=call_id, request_id=request_id)
     try:
         document_id = validate_document_id(body.dialogue_id)
-        await asyncio.to_thread(persistence_service.require_edit, document_id, current_user)
+        await asyncio.to_thread(persistence_service.access.require_edit, document_id, current_user)
     except (ValueError, DialogueAccessDeniedError) as exc:
         raise AuthorizationException(
             message="Dialogue non modifiable par cet utilisateur", request_id=request_id

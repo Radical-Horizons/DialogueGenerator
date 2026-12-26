@@ -53,11 +53,9 @@ from services.dialogue_tree_expansion_service import (
     TreeExpansionResult,
     estimate_tree_llm_calls,
 )
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueRevisionConflictError,
-    DocumentPersistenceService,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import DialogueRevisionConflictError
 from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_action import usage_action
@@ -255,7 +253,7 @@ async def expand_tree(
             )
             if (existing_base / f"{existing_id}.json").exists():
                 try:
-                    persistence_service.require_edit(
+                    persistence_service.access.require_edit(
                         existing_id,
                         current_user,
                         existing_base / f"{existing_id}.json",

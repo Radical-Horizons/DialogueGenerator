@@ -27,7 +27,7 @@ from api.schemas.scene_backups import (
     SceneBackupsResponse,
     SceneRecoveryResponse,
 )
-from services.document_persistence_service import SceneContentUnreadableError
+from services.scene_recovery_service import SceneContentUnreadableError
 from services.scene_backup_archive import SceneArchiveUnreadableError
 from services.scene_backup_service import (
     SceneArchive,

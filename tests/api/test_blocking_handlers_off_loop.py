@@ -27,7 +27,7 @@ from api.utils.route_table import api_routes
 #: ici que pour cette raison ; lire un fichier, SQLite ou un gros document n'en est pas une.
 LOOP_OWNED_ROUTES: dict[str, str] = {
     "context_select.cancel_select_context": "annule une tâche asyncio",
-    "dialogues.get_batch_validate_job": "lit l'état en mémoire d'une tâche de la boucle",
+    "dialogue_batch_validation.get_batch_validate_job": "lit l'état en mémoire d'une tâche de la boucle",
     "gdd_notion_sync.cancel_gdd_full_sync": "débloque un asyncio.Event",
     "gdd_notion_sync.get_gdd_notion_sync_progress": "lit l'état en mémoire de la synchro",
     "gdd_notion_sync.pause_gdd_full_sync": "pose un asyncio.Event",

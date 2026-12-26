@@ -13,25 +13,9 @@ from services.configuration_service import ConfigurationService
 from services.unity_dialogue_download_service import (
     build_batch_download_zip,
     content_disposition_attachment,
-    safe_export_filename,
 )
 
 _DOCUMENT = {"schemaVersion": "1.2.0", "nodes": [{"id": "START", "line": "Bonjour"}]}
-
-
-@pytest.mark.unit
-class TestSafeExportFilename:
-    """Validation basename export."""
-
-    def test_accepts_json_basename(self):
-        assert safe_export_filename("quest_arc.json") == "quest_arc.json"
-
-    def test_adds_json_extension(self):
-        assert safe_export_filename("quest_arc") == "quest_arc.json"
-
-    def test_rejects_path_traversal(self):
-        with pytest.raises(ValueError, match="path traversal"):
-            safe_export_filename("../secret.json")
 
 
 @pytest.mark.unit
@@ -63,6 +47,25 @@ class TestBuildBatchDownloadZip:
             info = archive.getinfo("doc_a.json")
             assert info.compress_type == zipfile.ZIP_STORED
 
+    def test_a_name_without_extension_gives_the_same_entry(self, tmp_path: Path):
+        (tmp_path / "quest_arc.json").write_text(json.dumps(_DOCUMENT), encoding="utf-8")
+        config = MagicMock(spec=ConfigurationService)
+        config.get_unity_dialogues_path.return_value = str(tmp_path)
+
+        zip_bytes, _ = build_batch_download_zip(config, ["quest_arc"])
+
+        with zipfile.ZipFile(BytesIO(zip_bytes)) as archive:
+            assert archive.namelist() == ["quest_arc.json"]
+
+    def test_a_name_that_leaves_the_folder_is_refused(self, tmp_path: Path):
+        """Le fichier visé existe : c'est le nom qui est refusé, pas l'absence."""
+        (tmp_path / "secret.json").write_text(json.dumps(_DOCUMENT), encoding="utf-8")
+        config = MagicMock(spec=ConfigurationService)
+        config.get_unity_dialogues_path.return_value = str(tmp_path / "Dialogue")
+
+        with pytest.raises(ValueError, match="caractère interdit"):
+            build_batch_download_zip(config, ["../secret.json"])
+
 
 @pytest.mark.unit
 class TestContentDispositionAttachment:
@@ -70,13 +73,13 @@ class TestContentDispositionAttachment:
 
     def test_ascii_name_keeps_plain_filename(self) -> None:
         """Un nom ASCII reste sous la forme historique."""
-        assert content_disposition_attachment("quest_arc") == (
+        assert content_disposition_attachment("quest_arc.json") == (
             'attachment; filename="quest_arc.json"'
         )
 
     def test_unicode_name_travels_in_filename_star(self) -> None:
         """Accents, typographie et emoji : repli ASCII + nom exact encodé RFC 5987."""
-        header = content_disposition_attachment("L’Épée_«_brisée_»_—_🐉")
+        header = content_disposition_attachment("L’Épée_«_brisée_»_—_🐉.json")
 
         header.encode("latin-1")
         assert header.startswith('attachment; filename="LEpee__brisee___')
@@ -87,6 +90,6 @@ class TestContentDispositionAttachment:
 
     def test_name_without_ascii_letters_falls_back_to_dialogue(self) -> None:
         """Sans aucune lettre ASCII, le repli reste un nom utilisable."""
-        header = content_disposition_attachment("🐉")
+        header = content_disposition_attachment("🐉.json")
 
         assert header.startswith('attachment; filename="dialogue.json"; ')

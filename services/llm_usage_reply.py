@@ -10,10 +10,8 @@ from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Tuple,
 
 from models.llm_usage import NOT_NODE_GENERATION_ENDPOINTS
 from services.document_id_validation import validate_document_id
-from services.document_persistence_service import (
-    DialogueNotFoundError,
-    DocumentPersistenceService,
-)
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import DialogueNotFoundError
 from services.llm_usage_stats import aware
 from services.repositories.llm_usage_repository import LLMUsageCostLine, is_unkept_option
 from services.unity_dialogue_search_fields import extract_document_title, extract_explicit_title
@@ -159,7 +157,7 @@ class UsageReplyResolver:
         if self._journal_base_dir is None:
             return {}
         try:
-            return self._persistence.read_option_calls(self._journal_base_dir, dialogue_id)
+            return self._persistence.journal.read_option_calls(self._journal_base_dir, dialogue_id)
         except (ValueError, OSError):
             logger.warning("Journal de %s illisible pour le suivi d'usage", dialogue_id, exc_info=True)
             return {}

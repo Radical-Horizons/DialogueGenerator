@@ -9,14 +9,11 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Literal, Optional
 
 from services.configuration_service import ConfigurationService
+from services.document_id_validation import validate_document_id
 from services.graph_conversion_service import GraphConversionService
 from services.graph_validation_service import GraphValidationService
 from services.unity_export_rendering import render_persisted_export
-from services.unity_persisted_document_io import (
-    read_document_blob,
-    resolve_unity_dir,
-    safe_document_id,
-)
+from services.unity_persisted_document_io import read_document_blob, resolve_unity_dir
 
 logger = logging.getLogger(__name__)
 
@@ -108,13 +105,13 @@ class BatchValidationService:
             )
 
         try:
-            document_id = safe_document_id(document_id)
+            resolved_id = validate_document_id(document_id)
         except ValueError:
             return not_validated("skipped", "invalid_document_id", "Identifiant de dialogue invalide")
         if not access_allowed:
             return not_validated("denied", "access_denied", "Dialogue inaccessible")
         try:
-            document = read_document_blob(resolve_unity_dir(self._config), document_id)
+            document = read_document_blob(resolve_unity_dir(self._config), resolved_id)
         except FileNotFoundError:
             return not_validated("skipped", "not_found", "Dialogue introuvable sur le disque")
         except Exception as exc:  # noqa: BLE001 — isolé par item
@@ -122,8 +119,8 @@ class BatchValidationService:
             return not_validated("skipped", "read_error", f"Lecture impossible: {exc}")
 
         issues = [
-            *self._graph_issues(document_id, document),
-            *self._schema_issues(document_id),
+            *self._graph_issues(resolved_id, document),
+            *self._schema_issues(resolved_id),
         ]
         has_errors = any(issue.severity == "error" for issue in issues)
         return BatchValidationItem(

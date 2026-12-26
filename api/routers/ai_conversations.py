@@ -29,21 +29,24 @@ from api.schemas.ai_conversations import (
     AIConversationSummaryResponse,
     AIConversationTurnEstimate,
 )
-from services.ai_conversation_service import (
+from services.ai_conversation_contract import InvalidSubjectError, SubjectAccessDeniedError
+from services.ai_conversation_node_subject import (
     DIALOGUE_NODE_SUBJECT_KIND,
-    AIConversationMessageView,
+    dialogue_node_subject_key,
+)
+from services.ai_conversation_service import (
     AIConversationNotFoundError,
     AIConversationService,
-    AIConversationSummary,
-    AIConversationView,
     ConversationBudgetExceededError,
     ConversationFullError,
     ConversationLLMError,
-    InvalidSubjectError,
-    SubjectAccessDeniedError,
-    TurnEstimate,
     UnknownSubjectKindError,
-    dialogue_node_subject_key,
+)
+from services.ai_conversation_views import (
+    AIConversationMessageView,
+    AIConversationSummary,
+    AIConversationView,
+    TurnEstimate,
 )
 from services.document_id_validation import validate_document_id
 from services.generation_trace import GenerationTraceUnavailableError

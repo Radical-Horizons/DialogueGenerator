@@ -59,13 +59,9 @@ from services.dialogue_flags_service import DialogueFlagsService
 from services.choice_effect_validation import ChoiceEffectValidationService
 from services.visibility_condition_validation import VisibilityConditionValidationService
 from services.game_systems_social_diagnostics import validate_document_social_systems
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueNotFoundError,
-    DialogueRevisionConflictError,
-    DocumentPersistenceService,
-    SCENE_KEY,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import DialogueNotFoundError, DialogueRevisionConflictError, SCENE_KEY
 from services.unity_document_format import to_canonical_document
 from services.scene_version_service import (
     SceneVersion,
@@ -374,7 +370,7 @@ def list_scene_versions(
     """Liste les versions de la scène, de la plus récente à la plus ancienne (lecteurs compris)."""
     base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
     try:
-        current, versions = persistence_service.list_scene_versions(base_dir, doc_id, current_user)
+        current, versions = persistence_service.history.list_versions(base_dir, doc_id, current_user)
     except DialogueAccessDeniedError:
         _raise_access_denied(document_id)
     except DialogueNotFoundError:
@@ -407,7 +403,7 @@ def get_scene_version(
     """Lit une version entière : document, fiche de scène et positions."""
     base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
     try:
-        version, state = persistence_service.read_scene_version(
+        version, state = persistence_service.history.read_version(
             base_dir, doc_id, version_id, current_user
         )
     except DialogueAccessDeniedError:
@@ -456,7 +452,7 @@ def name_scene_version(
     """Nomme une version (écrivain seulement) ; une version nommée n'est jamais élaguée."""
     base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
     try:
-        version = persistence_service.name_scene_version(
+        version = persistence_service.history.name_version(
             base_dir, doc_id, version_id, body.name, current_user
         )
     except DialogueAccessDeniedError:
@@ -505,7 +501,7 @@ def get_edit_journal(
     try:
         doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         journal_base_dir = resolve_journal_dir(config_service, request_id)
-        persisted = persistence_service.read_edit_journal(
+        persisted = persistence_service.journal.read(
             doc_base_dir,
             journal_base_dir,
             doc_id,
@@ -581,7 +577,7 @@ def put_edit_journal(
     try:
         doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         journal_base_dir = resolve_journal_dir(config_service, request_id)
-        new_revision = persistence_service.write_edit_journal(
+        new_revision = persistence_service.journal.write(
             doc_base_dir,
             journal_base_dir,
             doc_id,
@@ -750,7 +746,7 @@ def put_document(
             schemaVersion=str(exc.payload["schemaVersion"]),
             revision=exc.revision,
             capabilities=_capabilities_response(
-                persistence_service.capabilities(
+                persistence_service.access.capabilities(
                     doc_id,
                     current_user,
                     base_dir / f"{doc_id}.json",

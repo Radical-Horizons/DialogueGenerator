@@ -5,7 +5,6 @@ import io
 import re
 import unicodedata
 import zipfile
-from pathlib import Path
 from typing import Literal, Tuple
 from urllib.parse import quote
 
@@ -24,15 +23,14 @@ def content_disposition_attachment(filename: str) -> str:
     """Construit un en-tête Content-Disposition sûr pour pièce jointe JSON.
 
     Args:
-        filename: Nom de fichier (basename attendu).
+        filename: Nom du fichier livré, extension comprise.
 
     Returns:
         ``attachment; filename="<repli ASCII>"; filename*=UTF-8''<nom exact>``
         (RFC 6266) : un en-tête HTTP n'admet que du latin-1, le nom exact —
         accents, typographie, emoji — passe donc par ``filename*``.
     """
-    safe_name = safe_export_filename(filename)
-    header_value = safe_name.replace('"', "").replace("\r", "").replace("\n", "")
+    header_value = filename.replace('"', "").replace("\r", "").replace("\n", "")
     ascii_fallback = (
         unicodedata.normalize("NFKD", header_value)
         .encode("ascii", "ignore")
@@ -46,28 +44,6 @@ def content_disposition_attachment(filename: str) -> str:
         f'attachment; filename="{ascii_fallback}"; '
         f"filename*=UTF-8''{quote(header_value, safe='')}"
     )
-
-
-def safe_export_filename(filename: str) -> str:
-    """Valide un nom de fichier export (basename uniquement, pas de path traversal).
-
-    Args:
-        filename: Nom de fichier avec ou sans extension ``.json``.
-
-    Returns:
-        Nom de fichier sécurisé se terminant par ``.json``.
-
-    Raises:
-        ValueError: Si le nom contient des séquences interdites.
-    """
-    if ".." in filename or "/" in filename or "\\" in filename:
-        raise ValueError("filename invalide (path traversal)")
-    basename = Path(filename).name.strip()
-    if not basename:
-        raise ValueError("filename requis")
-    if not basename.lower().endswith(".json"):
-        basename = f"{basename}.json"
-    return basename
 
 
 def _slug_entry_name(export: UnityExport) -> str:
@@ -121,7 +97,7 @@ def build_batch_download_zip(
 
     Args:
         config_service: Service de configuration.
-        filenames: Noms de fichiers exportés (basename ``.json``).
+        filenames: Noms des fichiers à livrer, avec ou sans ``.json``.
         compression: ``store`` ou ``deflate`` (zipfile).
         request_id: ID requête pour exceptions.
         filename_strategy: Noms d'entrée : ceux des fichiers, ou tirés des titres.
@@ -137,12 +113,7 @@ def build_batch_download_zip(
     """
     if not filenames:
         raise ValueError("Au moins un filename requis")
-    exports = [
-        render_persisted_export(
-            config_service, safe_export_filename(name).removesuffix(".json"), request_id
-        )
-        for name in filenames
-    ]
+    exports = [render_persisted_export(config_service, name, request_id) for name in filenames]
     refused = [export for export in exports if not export.validation.is_valid]
     if refused:
         raise UnityExportRefusedError(

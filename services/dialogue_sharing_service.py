@@ -5,10 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Mapping
 
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DocumentPersistenceService,
-)
+from services.dialogue_access import DialogueAccess, DialogueAccessDeniedError
 from services.repositories.sqlite.dialogue_shares_repository import (
     DialogueShareEntry,
     DialogueSharesRepository,
@@ -80,14 +77,14 @@ class DialogueSharingService:
         shares_repository: DialogueSharesRepository,
         dialogues_index_repository: DialoguesIndexRepository,
         user_repository: UserRepository,
-        persistence_service: DocumentPersistenceService,
+        access: DialogueAccess,
         audit_log_service: AuditLogService | None = None,
     ) -> None:
         """Injecte les dépendances SQLite et l'autorité d'accès."""
         self._shares = shares_repository
         self._index = dialogues_index_repository
         self._users = user_repository
-        self._persistence = persistence_service
+        self._access = access
         self._audit_log_service = audit_log_service
 
     def _require_share_manager(
@@ -100,7 +97,7 @@ class DialogueSharingService:
             raise DialogueAccessDeniedError(
                 f"Gestion des partages refusée pour {document_id}"
             )
-        capabilities = self._persistence.capabilities(document_id, current_user)
+        capabilities = self._access.capabilities(document_id, current_user)
         is_admin = (
             current_user.get("role") == "admin"
             and current_user.get("is_active") is True
@@ -148,7 +145,7 @@ class DialogueSharingService:
         entry = self._index.find_by_document_id(document_id)
         if entry is None:
             raise DialogueShareNotFoundError(f"Dialogue non indexé: {document_id}")
-        capabilities = self._persistence.capabilities(document_id, current_user)
+        capabilities = self._access.capabilities(document_id, current_user)
         if not capabilities.can_read:
             raise DialogueAccessDeniedError(
                 f"Lecture des permissions refusée pour {document_id}"

@@ -11,16 +11,13 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from services.configuration_service import ConfigurationService
+from services.document_id_validation import validate_document_id
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_export_validation_service import (
     UnityExportValidationResult,
     validate_unity_export_document,
 )
-from services.unity_persisted_document_io import (
-    read_document_blob,
-    resolve_unity_dir,
-    safe_document_id,
-)
+from services.unity_persisted_document_io import read_document_blob, resolve_unity_dir
 
 
 class UnityExportRefusedError(ValueError):
@@ -79,7 +76,7 @@ def render_persisted_export(
         AuthorFacingError: Chemin Unity non configuré.
         ValueError: Identifiant invalide, ou fichier qui n'est pas un dialogue.
     """
-    doc_id = safe_document_id(document_id)
+    doc_id = validate_document_id(document_id)
     try:
         stored = read_document_blob(resolve_unity_dir(config_service, request_id), doc_id)
     except json.JSONDecodeError as exc:

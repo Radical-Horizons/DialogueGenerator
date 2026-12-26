@@ -12,7 +12,7 @@ import zipfile
 import pytest
 
 from services.author_data_backup import DATABASE_PATH
-from services.document_persistence_service import SceneFiles
+from services.scene_files import SceneFiles
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.scene_backup_archive import (
     MANIFEST_NAME,

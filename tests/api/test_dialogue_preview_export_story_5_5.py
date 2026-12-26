@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_config_service
 from api.main import app
-from api.routers.dialogues import BATCH_PREVIEW_MAX_BYTES
+from api.routers.dialogue_exports import BATCH_PREVIEW_MAX_BYTES
 
 client = TestClient(app)
 

@@ -29,11 +29,7 @@ import zlib
 
 from services.author_data_backup import in_parts, is_author_file, whole, without_accounts
 from services.document_id_validation import validate_document_id
-from services.document_persistence_service import (
-    SceneFiles,
-    is_scene_file,
-    scene_companion_paths,
-)
+from services.scene_files import SceneFiles, is_scene_file, scene_companion_paths
 from services.scene_version_service import (
     is_version_content_filename,
     normalize_timestamp,

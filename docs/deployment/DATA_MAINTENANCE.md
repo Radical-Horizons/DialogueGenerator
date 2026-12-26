@@ -64,7 +64,7 @@ Le dossier `Assets/Dialogue/` est posé par `DEFAULT_UNITY_DIALOGUES_PATH`
 ### Fiches de scène
 
 - Une fiche s'écrit, se restaure et se supprime avec sa scène
-  (`services/document_persistence_service.py`) ; l'API la rend sous la clé `scene` du document.
+  (`services/document_persistence_service.py`, chemins dans `services/scene_files.py`) ; l'API la rend sous la clé `scene` du document.
 - Aucun export ne la contient : elle n'a rien à faire dans le projet Unity.
 - Renommer ou copier une scène à la main sur le disque impose de faire de même avec sa fiche.
 
