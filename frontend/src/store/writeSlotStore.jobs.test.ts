@@ -62,6 +62,16 @@ async function load(document: unknown, id = SCENE) {
 
 const generate = () => act(async () => void (await slots().generate(TARGET, { expectedTokens: 4000 })))
 
+const COMPLETE = {
+  type: 'complete',
+  cost_usd: 0.02,
+  result: {
+    node: { id: 'gen-1', speaker: 'Grish', line: 'Je pars, voilà.', choices: [] },
+    suggested_connections: [{ from: 'START', to: 'gen-1', via_choice_index: 0, connection_type: 'choice' }],
+    parent_node_id: 'START',
+  },
+}
+
 const outcomeResult = (outcome: string) => ({
   type: 'complete',
   cost_usd: 0.01,
@@ -132,18 +142,38 @@ describe('« Garder ce qui est écrit » pendant l’écriture', () => {
     await act(async () => void (await slots().keepWritten(KEY)))
     expect(slots().generations[KEY]).toMatchObject({ status: 'streaming', keepOnStop: false })
     await act(async () => {
-      lastStream().emit({
-        type: 'complete',
-        cost_usd: 0.02,
-        result: {
-          node: { id: 'gen-1', speaker: 'Grish', line: 'Je pars, voilà.', choices: [] },
-          suggested_connections: [{ from: 'START', to: 'gen-1', via_choice_index: 0, connection_type: 'choice' }],
-          parent_node_id: 'START',
-        },
-      })
+      lastStream().emit(COMPLETE)
     })
     await flush()
     expect(lines()).toEqual(['Bonjour.', 'Je pars, voilà.'])
+  })
+})
+
+describe('« Garder ce qui est écrit » sur un texte en attente : la réplique seule, sans double aux textes sans place', () => {
+  const unplaced = () => useReceivedTextsStore.getState().texts
+
+  it('texte partiel d’une génération interrompue', async () => {
+    await generate()
+    vi.mocked(cancelGenerateNodeJob).mockResolvedValue({
+      success: true,
+      draft: { title: '', line: 'Je pars', choices: [] },
+      cost_engaged_usd: 0.005,
+    })
+    await act(async () => void (await slots().interrupt(KEY)))
+    await act(async () => void (await slots().keepWritten(KEY)))
+    expect(lines()).toEqual(['Bonjour.', 'Je pars'])
+    expect(unplaced()).toEqual([])
+  })
+
+  it('résultat entier arrivé scène fermée', async () => {
+    await generate()
+    await load(DOC, 'autre')
+    await act(async () => lastStream().emit(COMPLETE))
+    await flush()
+    await load(DOC)
+    await act(async () => void (await slots().keepWritten(KEY)))
+    expect(lines()).toEqual(['Bonjour.', 'Je pars, voilà.'])
+    expect(unplaced()).toEqual([])
   })
 })
 

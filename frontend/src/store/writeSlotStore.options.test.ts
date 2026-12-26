@@ -1119,6 +1119,7 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
       await useWriteSlotStore.getState().keepWritten(OPENING_KEY)
     })
     expect(node('START')?.data).toMatchObject({ line: 'Qui va là ?', title: 'La porte' })
+    expect(useReceivedTextsStore.getState().texts).toEqual([])
   })
 
   it('Variante d’une ouverture : demande sans parent, deux options, START mis à jour', async () => {
