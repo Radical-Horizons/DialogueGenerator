@@ -12,6 +12,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { theme } from '../../theme'
 import { mechanicalFormClass } from '../../theme/fieldTokens'
 import { remSize } from '../../theme/uiTypography'
@@ -52,6 +53,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
   'data-testid': testId,
   'data-store-undo': storeUndo,
 }: FuzzyPickerInputProps) {
+  const targetHeight = useSceneTargetHeight(0)
   const listId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -116,6 +118,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
   )
 
   const inputStyle: CSSProperties = {
+    minHeight: targetHeight || undefined,
     border: `1px solid ${fieldErrorBorder(hasError, theme.input.border)}`,
     backgroundColor: theme.background.tertiary,
     color: theme.text.primary,
@@ -194,6 +197,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
                 style={{
                   display: 'block',
                   width: '100%',
+                  minHeight: targetHeight,
                   textAlign: 'left',
                   padding: '0.45rem 0.6rem',
                   border: 'none',

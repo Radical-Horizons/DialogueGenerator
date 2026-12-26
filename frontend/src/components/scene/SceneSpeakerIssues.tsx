@@ -1,4 +1,5 @@
 /** « Locuteurs à vérifier » : noms écrits de deux façons, répliques sans locuteur, et leur correction. */
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGraphStore } from '../../store/graphStore'
 import { redesignSpacing, redesignText } from '../../theme/redesignTokens'
 import type { SceneSheet, findSpeakerIssues } from '../../utils/sceneSheet'
@@ -26,6 +27,7 @@ export function SceneSpeakerIssues({
   readOnly: boolean
 }) {
   const rewriteSpeakers = useGraphStore((state) => state.rewriteSpeakers)
+  const actionStyle = { ...buttonStyle, minHeight: useSceneTargetHeight(28) }
   if (spellings.length === 0 && emptyNodeIds.length === 0) return null
   return (
     <div
@@ -50,7 +52,7 @@ export function SceneSpeakerIssues({
             <button
               type="button"
               onClick={() => rewriteSpeakers(issue.nodeIds, issue.target)}
-              style={buttonStyle}
+              style={actionStyle}
             >
               Écrire « {issue.target} »
             </button>
@@ -64,7 +66,7 @@ export function SceneSpeakerIssues({
             <button
               type="button"
               onClick={() => rewriteSpeakers(emptyNodeIds, sheet.npcs[0].name)}
-              style={buttonStyle}
+              style={actionStyle}
             >
               Attribuer à {sheet.npcs[0].name}
             </button>

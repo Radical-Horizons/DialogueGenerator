@@ -1,4 +1,5 @@
 /** Fiches du GDD proposées après un `@` dans le brief. Le champ garde le focus et annonce l'option active. */
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import {
   redesignAccent,
   redesignHairline,
@@ -27,6 +28,7 @@ export function BriefMentionList({
   onHover: (index: number) => void
   onChoose: (suggestion: MentionSuggestion) => void
 }) {
+  const targetHeight = useSceneTargetHeight(0)
   return (
     <ul
       id={id}
@@ -63,6 +65,8 @@ export function BriefMentionList({
           style={{
             display: 'flex',
             justifyContent: 'space-between',
+            alignItems: 'center',
+            minHeight: targetHeight,
             gap: 9,
             padding: '5px 9px',
             borderRadius: redesignRadius.control,

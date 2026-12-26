@@ -6,6 +6,7 @@
  */
 import { useRef, useState, type CSSProperties } from 'react'
 import { gddImageKey } from '../../api/gddImages'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGddImageStore } from '../../store/gddImageStore'
 import { redesignControl, redesignFont, redesignRadius, redesignText } from '../../theme/redesignTokens'
 import { getErrorMessage } from '../../types/errors'
@@ -15,7 +16,6 @@ const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif'
 type UploadState = { status: 'idle' } | { status: 'busy' } | { status: 'saved' } | { status: 'error'; message: string }
 
 const buttonStyle: CSSProperties = {
-  minHeight: 24,
   padding: '0 9px',
   borderRadius: redesignRadius.control,
   border: `1px solid ${redesignControl.border}`,
@@ -43,6 +43,7 @@ export interface GddImageButtonProps {
 }
 
 export function GddImageButton({ entryId, name, allowRemove = false }: GddImageButtonProps) {
+  const actionStyle = { ...buttonStyle, minHeight: useSceneTargetHeight(24) }
   const inputRef = useRef<HTMLInputElement>(null)
   const [state, setState] = useState<UploadState>({ status: 'idle' })
   const upload = useGddImageStore((s) => s.upload)
@@ -90,7 +91,7 @@ export function GddImageButton({ entryId, name, allowRemove = false }: GddImageB
         aria-label={`Image de ${name}…`}
         disabled={state.status === 'busy'}
         onClick={() => inputRef.current?.click()}
-        style={{ ...buttonStyle, cursor: state.status === 'busy' ? 'progress' : 'pointer' }}
+        style={{ ...actionStyle, cursor: state.status === 'busy' ? 'progress' : 'pointer' }}
       >
         Image…
       </button>
@@ -99,7 +100,7 @@ export function GddImageButton({ entryId, name, allowRemove = false }: GddImageB
           type="button"
           disabled={state.status === 'busy'}
           onClick={() => void onRemove()}
-          style={buttonStyle}
+          style={actionStyle}
         >
           Retirer l’image
         </button>

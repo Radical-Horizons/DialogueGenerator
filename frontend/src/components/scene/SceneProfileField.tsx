@@ -2,6 +2,7 @@
  * Profil d'auteur de la scène : une voix d'écriture ou aucune, `scene.authorProfileId`.
  */
 import { useEffect } from 'react'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useGraphStore } from '../../store/graphStore'
 import { useSceneProfileStore, type SceneVoice } from '../../store/sceneProfileStore'
 import { sceneAuthorProfileId, type SceneSheet } from '../../utils/sceneSheet'
@@ -17,6 +18,7 @@ export function SceneProfileField({ sheet, readOnly }: { sheet: SceneSheet; read
     void load()
   }, [load])
 
+  const targetHeight = useSceneTargetHeight(28)
   const profileId = sceneAuthorProfileId(sheet)
   const voice = voices.find((item) => item.id === profileId)
 
@@ -61,7 +63,7 @@ export function SceneProfileField({ sheet, readOnly }: { sheet: SceneSheet; read
             const authorProfileId = event.target.value || null
             updateScene((current) => ({ ...current, authorProfileId }))
           }}
-          style={{ ...fieldStyle, height: 28, maxWidth: 320, padding: '0 9px' }}
+          style={{ ...fieldStyle, height: targetHeight, maxWidth: 320, padding: '0 9px' }}
         >
           <option value="">aucun</option>
           {profileId && !voice ? (
