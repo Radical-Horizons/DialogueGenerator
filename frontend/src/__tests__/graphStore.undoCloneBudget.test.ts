@@ -7,8 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 const N1: Node = {
   id: 'n1',

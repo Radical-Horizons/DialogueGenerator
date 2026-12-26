@@ -3,7 +3,8 @@
 Une mécanique est un trait (``choices[].traitRequirements[].trait``), la compétence d'un test
 (partie ``Compétence`` de ``Caractéristique+Compétence:DD``, sur la réponse et sur le nœud) ou un
 flag (``flagId`` des atomes de condition du nœud et de la réponse, des effets de la réponse,
-``consequences.flag`` du nœud et ``dialogueFlags[].flagId``).
+``condition`` de la réponse dans l'ancien format, ``consequences.flag`` du nœud et
+``dialogueFlags[].flagId``).
 
 Ce module est la définition unique des occurrences. Miroir front :
 ``frontend/src/utils/mechanicsOccurrences.ts`` ; attendus partagés
@@ -30,10 +31,13 @@ from services.document_persistence_service import (
     DialogueRevisionConflictError,
 )
 from services.trait_gender_aliases import gender_aliases
+from services.unity_export_normalizer import split_legacy_condition
 
 MechanicKind = Literal["trait", "skill", "flag"]
 
-OccurrenceField = Literal["trait", "test", "condition", "effect", "pose", "declaration"]
+OccurrenceField = Literal[
+    "trait", "test", "condition", "legacy_condition", "effect", "pose", "declaration"
+]
 
 # Longueur de l'extrait d'une réplique (en caractères Unicode, comme ``Array.from`` du front).
 EXCERPT_MAX = 80
@@ -66,9 +70,11 @@ class MechanicOccurrence:
         excerpt: Début de la réplique (sinon son titre, sinon son id).
         choice_index: Index de la réponse ; ``None`` sur le nœud.
         choice_key: ``choiceKeyOf`` de la réponse ; ``None`` sur le nœud.
-        field: ``trait`` | ``test`` | ``condition`` | ``effect`` | ``pose`` | ``declaration``.
+        field: ``trait`` | ``test`` | ``condition`` | ``legacy_condition`` | ``effect`` |
+            ``pose`` | ``declaration``.
         path: Chemin pointé dans le document (``nodes.3.choices.0.test``).
-        value: Valeur actuelle (la compétence seule pour un test).
+        value: Valeur actuelle (la compétence seule pour un test, le flag seul, sans ``NOT``,
+            pour une condition d'ancien format).
     """
 
     node_id: Optional[str]
@@ -257,6 +263,9 @@ def find_occurrences(
                 if parts is not None and _matches(parts.skill, folded, target):
                     add(node, choice_index, choice, "test", f"{choice_base}.test", parts.skill)
             if kind == "flag":
+                legacy = split_legacy_condition(choice.get("condition"))
+                if legacy is not None and _matches(legacy[1], folded, target):
+                    add(node, choice_index, choice, "legacy_condition", f"{choice_base}.condition", legacy[1])
                 for path, atom in _atom_flag_paths(
                     choice.get("visibilityConditions"), f"{choice_base}.visibilityConditions"
                 ):
@@ -292,8 +301,9 @@ def rename_in_document(
 ) -> Tuple[Dict[str, Any], int]:
     """Copie du document où chaque occurrence de ``source`` devient ``target``.
 
-    Pour un test, seule la compétence change (caractéristique et DD intacts). Pour un flag, une
-    déclaration ``dialogueFlags`` renommée vers une cible déjà déclarée disparaît (pas de doublon).
+    Pour un test, seule la compétence change (caractéristique et DD intacts) ; une condition
+    d'ancien format garde son ``NOT``. Pour un flag, une déclaration ``dialogueFlags`` renommée
+    vers une cible déjà déclarée disparaît (pas de doublon).
 
     Args:
         document: Document Unity, jamais modifié.
@@ -317,6 +327,10 @@ def rename_in_document(
             parts = split_test(holder[key])
             if parts is not None:
                 holder[key] = f"{parts.prefix}{target}{parts.suffix}"
+        elif occurrence.field == "legacy_condition":
+            legacy = split_legacy_condition(holder[key])
+            if legacy is not None:
+                holder[key] = f"{legacy[0]}{target}"
         elif occurrence.field == "declaration":
             declarations_dropped.append(int(segments[1]))
         else:

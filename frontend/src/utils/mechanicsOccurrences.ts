@@ -5,15 +5,22 @@
  *
  * Une mécanique est un trait (`choices[].traitRequirements[].trait`), la compétence d'un test
  * (`Caractéristique+Compétence:DD`, réponse et nœud) ou un flag (atomes de condition du nœud et de
- * la réponse, effets de la réponse, `consequences.flag`, `dialogueFlags[].flagId`). Comparaison :
- * casse, accents et espaces ignorés, comme `mechanicsCatalog.ts` ; une valeur déjà égale à la
- * cible n'est pas une occurrence.
+ * la réponse, `condition` de la réponse dans l'ancien format, effets de la réponse,
+ * `consequences.flag`, `dialogueFlags[].flagId`). Comparaison : casse, accents et espaces ignorés,
+ * comme `mechanicsCatalog.ts` ; une valeur déjà égale à la cible n'est pas une occurrence.
  */
 import { normalizeForSearch } from './fuzzyMatch'
 import { choiceKeyOf } from './stableChoiceId'
 
 export type MechanicKind = 'trait' | 'skill' | 'flag'
-export type OccurrenceField = 'trait' | 'test' | 'condition' | 'effect' | 'pose' | 'declaration'
+export type OccurrenceField =
+  | 'trait'
+  | 'test'
+  | 'condition'
+  | 'legacy_condition'
+  | 'effect'
+  | 'pose'
+  | 'declaration'
 
 export interface MechanicOccurrence {
   /** Réplique qui la porte ; `null` pour une déclaration `dialogueFlags`. */
@@ -25,7 +32,7 @@ export interface MechanicOccurrence {
   field: OccurrenceField
   /** `nodes.3.choices.0.test`. */
   path: string
-  /** Valeur actuelle (la compétence seule pour un test). */
+  /** Valeur actuelle (la compétence seule pour un test, le flag sans `NOT` pour une ancienne condition). */
   value: string
 }
 
@@ -61,6 +68,18 @@ export function splitTest(value: string): { prefix: string; skill: string; suffi
   const plus = head.indexOf('+')
   if (plus < 0) return null
   return { prefix: head.slice(0, plus + 1), skill: head.slice(plus + 1), suffix }
+}
+
+/**
+ * Condition d'ancien format réduite à un flag (`flag` ou `NOT flag`) ; `null` pour une expression
+ * (`startState == 1`). Miroir de `split_legacy_condition` (`services/unity_export_normalizer.py`).
+ */
+export function splitLegacyCondition(value: unknown): { prefix: string; flag: string } | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed || /[<>=!&|]/.test(trimmed)) return null
+  if (/^NOT /i.test(trimmed)) return { prefix: trimmed.slice(0, 4), flag: trimmed.slice(4).trim() }
+  return trimmed.includes(' ') ? null : { prefix: '', flag: trimmed }
 }
 
 const isRecord = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -139,6 +158,10 @@ export function findMechanicOccurrences(
         if (parts && matches(parts.skill, folded, target)) add(node, choiceIndex, choice, 'test', `${choiceBase}.test`, parts.skill)
       }
       if (kind === 'flag') {
+        const legacy = splitLegacyCondition(choice.condition)
+        if (legacy && matches(legacy.flag, folded, target)) {
+          add(node, choiceIndex, choice, 'legacy_condition', `${choiceBase}.condition`, legacy.flag)
+        }
         for (const [path, atom] of atomFlags(choice.visibilityConditions, `${choiceBase}.visibilityConditions`)) {
           if (matches(atom.flagId, folded, target)) add(node, choiceIndex, choice, 'condition', path, atom.flagId)
         }
@@ -165,7 +188,8 @@ export function findMechanicOccurrences(
 
 /**
  * Copie du document où chaque occurrence devient `target` (déjà canonique). Pour un test, seule la
- * compétence change ; une déclaration renommée vers un flag déjà déclaré disparaît.
+ * compétence change ; une ancienne condition garde son `NOT` ; une déclaration renommée vers un
+ * flag déjà déclaré disparaît.
  */
 export function renameMechanicInDocument(
   document: Json,
@@ -187,6 +211,9 @@ export function renameMechanicInDocument(
     if (occurrence.field === 'test') {
       const parts = splitTest(record[key] as string)
       if (parts) record[key] = `${parts.prefix}${target}${parts.suffix}`
+    } else if (occurrence.field === 'legacy_condition') {
+      const legacy = splitLegacyCondition(record[key])
+      if (legacy) record[key] = `${legacy.prefix}${target}`
     } else if (occurrence.field === 'declaration') {
       dropped.add(Number(segments[1]))
     } else {
@@ -237,6 +264,7 @@ export function presentMechanicValues(document: Json, kind: MechanicKind): strin
       }
       if (kind === 'skill' && typeof choice.test === 'string') remember(splitTest(choice.test)?.skill)
       if (kind === 'flag') {
+        remember(splitLegacyCondition(choice.condition)?.flag)
         for (const [, atom] of atomFlags(choice.visibilityConditions, '')) remember(atom.flagId)
         if (Array.isArray(choice.choiceEffects)) for (const effect of choice.choiceEffects) if (isRecord(effect)) remember(effect.flagId)
       }

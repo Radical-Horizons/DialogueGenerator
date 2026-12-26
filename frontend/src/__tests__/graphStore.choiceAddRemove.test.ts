@@ -10,8 +10,7 @@ import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 import { maxChoicesOf, nextFreeChoiceId } from '../utils/stableChoiceId'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 function makeDocument() {
   return {

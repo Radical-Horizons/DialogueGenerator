@@ -14,7 +14,7 @@ from __future__ import annotations
 import copy
 import re
 import unicodedata
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from services.document_choice_id_service import ensure_document_choice_ids
 from services.graph_choice_slots import INTENDED_END_FIELD, choice_has_test
@@ -42,7 +42,7 @@ _UNITY_FLAG_TOKEN = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _EXPRESSION_OPERATOR = re.compile(r"[<>=!&|]")
 
 
-def _normalize_unity_flag_token(raw: str) -> str:
+def normalize_unity_flag_token(raw: str) -> str:
     """Normalise un identifiant de flag Unity en ``SCREAMING_SNAKE_CASE``.
 
     Accepte les formes legacy générées par le LLM (ex. ``FLAG_rencontre_valkazer_init``)
@@ -82,20 +82,23 @@ def _normalize_unity_flag_token(raw: str) -> str:
     return not_prefix + slug
 
 
-def _normalize_condition_field(value: Any) -> Any:
-    """Normalise une condition legacy réduite à un flag (``flag`` ou ``NOT flag``).
+def split_legacy_condition(value: Any) -> Optional[Tuple[str, str]]:
+    """Lit une condition d'ancien format réduite à un flag (``flag`` ou ``NOT flag``).
 
-    Une expression (``startState == 1``, ``startState==1``) est laissée telle quelle :
-    la transformer en nom de flag en changerait le sens sans que rien ne le signale.
+    Miroir front : ``splitLegacyCondition`` (``frontend/src/utils/mechanicsOccurrences.ts``).
+
+    Returns:
+        ``(préfixe, flag)``, préfixe ``"NOT "`` ou vide. ``None`` pour une expression
+        (``startState == 1``) : y lire un nom de flag en changerait le sens.
     """
     if not isinstance(value, str):
-        return value
+        return None
     stripped = value.strip()
-    if _EXPRESSION_OPERATOR.search(stripped):
-        return value
-    if " " in stripped and not stripped.upper().startswith("NOT "):
-        return value
-    return _normalize_unity_flag_token(stripped)
+    if not stripped or _EXPRESSION_OPERATOR.search(stripped):
+        return None
+    if stripped.upper().startswith("NOT "):
+        return stripped[:4], stripped[4:].strip()
+    return None if " " in stripped else ("", stripped)
 
 
 def _normalize_consequences(consequences: Any) -> Any:
@@ -105,7 +108,7 @@ def _normalize_consequences(consequences: Any) -> Any:
     normalized = dict(consequences)
     flag = normalized.get("flag")
     if isinstance(flag, str):
-        normalized["flag"] = _normalize_unity_flag_token(flag)
+        normalized["flag"] = normalize_unity_flag_token(flag)
     return normalized
 
 
@@ -154,8 +157,8 @@ def _clean_choice(choice: Dict[str, Any], *, keep_author_input: bool) -> Dict[st
         value = cleaned.get(key)
         if value is None or (isinstance(value, str) and not value.strip()):
             cleaned.pop(key, None)
-        elif key == "condition" and isinstance(value, str) and not keep_author_input:
-            cleaned[key] = _normalize_condition_field(value)
+        elif not keep_author_input and split_legacy_condition(value) is not None:
+            cleaned[key] = normalize_unity_flag_token(value)
     test_value = cleaned.get("test")
     if test_value is None or (isinstance(test_value, str) and not test_value.strip()):
         cleaned.pop("test", None)

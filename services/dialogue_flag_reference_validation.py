@@ -1,7 +1,9 @@
 """Validation des références de flags catalogue vs liaisons ``dialogueFlags`` (Story 9.5 / FR93).
 
 Logique pure : aucun I/O ; comparer les atomes ``flag_*`` / effets flag aux identifiants
-déclarés pour le dialogue.
+déclarés pour le dialogue. Un flag posé par ``consequences`` ou lu par une ``condition``
+d'ancien format compte comme utilisé, sans exiger de déclaration : l'éditeur les choisit au
+catalogue, qui suffit.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from api.schemas.visibility_conditions import (
     VisibilityConditionsBlock,
 )
 from services.edit_distance import levenshtein_bounded
+from services.unity_export_normalizer import normalize_unity_flag_token, split_legacy_condition
 
 logger = logging.getLogger(__name__)
 
@@ -242,6 +245,25 @@ def collect_referenced_flag_ids_with_paths(
     return out
 
 
+def collect_flags_used_without_declaration(document: Mapping[str, Any]) -> FrozenSet[str]:
+    """Flags posés par ``consequences`` ou lus par une ``condition`` d'ancien format.
+
+    Chacun sous sa forme écrite et sous celle que l'export donne au jeu.
+    """
+    raw_flags: List[str] = []
+    for node in document.get("nodes") or []:
+        if not isinstance(node, Mapping):
+            continue
+        consequences = node.get("consequences")
+        if isinstance(consequences, Mapping) and isinstance(consequences.get("flag"), str):
+            raw_flags.append(consequences["flag"].strip())
+        for choice in node.get("choices") or []:
+            legacy = split_legacy_condition(choice.get("condition")) if isinstance(choice, Mapping) else None
+            if legacy is not None:
+                raw_flags.append(legacy[1])
+    return frozenset(raw_flags) | frozenset(normalize_unity_flag_token(flag) for flag in raw_flags)
+
+
 def analyze_dialogue_flag_references(
     document: Mapping[str, Any],
     *,
@@ -288,7 +310,7 @@ def analyze_dialogue_flag_references(
         )
 
     warnings: List[FlagReferenceWarningDetail] = []
-    for fid in sorted(declared - used):
+    for fid in sorted(declared - used - collect_flags_used_without_declaration(document)):
         warnings.append(
             FlagReferenceWarningDetail(
                 flag_id=fid,
