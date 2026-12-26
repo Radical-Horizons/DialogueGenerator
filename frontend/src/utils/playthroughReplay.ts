@@ -61,6 +61,8 @@ export type PlayStep =
       outcome?: ScriptOutcome
       scores?: PlayScores
       forced?: boolean
+      /** Réplique où la partie repassait : posée par le rejeu, elle fait lire la suite au Script. */
+      revisits?: string
     }
   | { kind: 'continue' }
 
@@ -172,7 +174,7 @@ export type PlayTail =
 export interface PlaythroughReplay {
   startId: string | null
   steps: ReplayedStep[]
-  /** Pas encore valides sur le graphe courant, normalisés (issue posée là où un test l'exige). */
+  /** Pas encore valides sur le graphe courant, normalisés (issue là où un test l'exige, réplique relue). */
   validSteps: PlayStep[]
   tail: PlayTail
   /** Réplique courante (choix, continuer) ou dernière atteinte ; `null` sans ouverture. */
@@ -239,12 +241,13 @@ function consequenceFlag(node: Node): string | null {
 
 const finiteDelta = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
 
-/** Le Script garde une issue seulement pour une réponse testée. */
+/** Le Script garde une issue seulement pour une réponse testée, une réplique seulement si elle est relue. */
 export function projectScriptSteps(steps: readonly PlayStep[]): ScriptStep[] {
   const out: ScriptStep[] = []
   for (const step of steps) {
     if (step.kind !== 'choice') continue
-    out.push(step.outcome === undefined ? { choiceIndex: step.choiceIndex } : { choiceIndex: step.choiceIndex, outcome: step.outcome })
+    const { choiceIndex, outcome, revisits } = step
+    out.push({ choiceIndex, ...(outcome === undefined ? {} : { outcome }), ...(revisits ? { revisits } : {}) })
   }
   return out
 }
@@ -456,6 +459,7 @@ export function replayPlaythrough(
       ...(resolution ? { outcome: resolution.outcome } : {}),
       ...(step.scores ? { scores: step.scores } : {}),
       ...(resolution && step.forced ? { forced: true } : {}),
+      ...(reachedNodeIds.indexOf(node.id) < reachedNodeIds.length - 1 ? { revisits: node.id } : {}),
     })
     replayed.push({
       index,

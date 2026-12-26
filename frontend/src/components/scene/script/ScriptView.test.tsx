@@ -348,7 +348,9 @@ describe('ScriptView (story 20.6, lot A)', () => {
   it('partie jouée au-delà d’un renvoi : la réplique relue tient en une ligne, la suite s’affiche', async () => {
     await loadDoc()
     act(() =>
-      useScriptPathStore.getState().setPath(SCENE, [{ choiceIndex: 0, outcome: 2 }, { choiceIndex: 1 }, { choiceIndex: 1 }]),
+      useScriptPathStore
+        .getState()
+        .setPath(SCENE, [{ choiceIndex: 0, outcome: 2 }, { choiceIndex: 1 }, { choiceIndex: 1, revisits: 'START' }]),
     )
     renderScript()
     expect(blockIds()).toEqual(['START', 'node-a', 'node-b'])

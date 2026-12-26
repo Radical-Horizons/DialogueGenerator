@@ -231,6 +231,18 @@ describe('PlayView (story 20.24, lot A)', () => {
     expect(within(screen.getByTestId('play-current')).getByText('Merci.')).toBeInTheDocument()
   })
 
+  it('partie qui repasse par l’ouverture : le chemin du Script dit que c’est là qu’elle a rejoué', () => {
+    setGraph(NODES.map((node) => (node.id === 'n-caravane' ? { ...node, data: { ...node.data, nextNode: 'START' } } : node)))
+    renderPlay()
+    press('2', 'Digit2')
+    press('Enter')
+    press('1', 'Digit1')
+    expect(useScriptPathStore.getState().paths.forgeron).toEqual([
+      { choiceIndex: 1 },
+      { choiceIndex: 0, outcome: 2, revisits: 'START' },
+    ])
+  })
+
   it('suite manquante (END) puis fin voulue', () => {
     renderPlay()
     press('2', 'Digit2')

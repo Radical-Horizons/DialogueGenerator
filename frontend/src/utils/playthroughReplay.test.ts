@@ -238,6 +238,19 @@ describe('replayPlaythrough (story 20.24)', () => {
     expect(replay.currentNodeId).toBeNull()
   })
 
+  it('partie qui repasse par une réplique : le pas dit laquelle, et le Script suit jusqu’au bout', () => {
+    const nodes = [
+      dialogue('START', { choices: [{ text: 'Vers A', targetNode: 'A' }, { text: 'Vers B', targetNode: 'B' }] }),
+      dialogue('A', { choices: [{ text: 'Revenir', targetNode: 'START' }] }),
+      dialogue('B', { choices: [{ text: 'Rester' }] }),
+    ]
+    const replay = replayPlaythrough({ nodes, edges: [] }, [choose(0), choose(0), choose(1)], initial())
+    expect(replay.validSteps).toEqual([choose(0), choose(0), choose(1, { revisits: 'START' })])
+    expect(projectScriptSteps(replay.validSteps)).toEqual(replay.scriptSteps)
+    const script = resolveScriptPath(nodes.map((node) => node.data), replay.scriptSteps)
+    expect(script.blocks.map((block) => block.node.id)).toEqual(replay.reachedNodeIds)
+  })
+
   it('projection et compteur', () => {
     expect(projectScriptSteps([choose(0, { outcome: 3 }), { kind: 'continue' }, choose(1)])).toEqual([
       { choiceIndex: 0, outcome: 3 },

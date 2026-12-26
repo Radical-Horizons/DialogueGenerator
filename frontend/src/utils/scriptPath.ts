@@ -48,6 +48,11 @@ export type ScriptOutcome = 0 | 1 | 2 | 3
 export interface ScriptStep {
   choiceIndex: number
   outcome?: ScriptOutcome
+  /**
+   * Réplique déjà lue où la partie a joué cette réponse. Sans elle, l'étape a été choisie pour la
+   * suite : un renvoi vers cette réplique, posé depuis, ne la reprend pas.
+   */
+  revisits?: string
 }
 
 export const SCRIPT_OUTCOME_LABELS = ['É. CRIT', 'ÉCHEC', 'RÉUSSITE', 'R. CRIT'] as const
@@ -217,14 +222,14 @@ export function stepLink(step: ScriptStep): string {
   return step.outcome === undefined ? base : `${base} · ${SCRIPT_OUTCOME_LABELS[step.outcome]}`
 }
 
-/** Le chemin gardé continue-t-il depuis `from` ? Les répliques sans réponses se traversent seules. */
-function savedStepAhead(from: ScriptNode, byId: Map<string, ScriptNode>, saved: ScriptStep | undefined): boolean {
+/** La partie a-t-elle rejoué depuis `from` ? Les répliques sans réponses se traversent seules. */
+function playedAgain(from: ScriptNode, byId: Map<string, ScriptNode>, saved: ScriptStep | undefined): boolean {
   const crossed = new Set<string>()
   let node: ScriptNode | undefined = from
   while (node && !crossed.has(node.id)) {
     crossed.add(node.id)
     const choices = choicesOf(node)
-    if (choices.length > 0) return validStep(saved, choices) !== null
+    if (choices.length > 0) return saved?.revisits === node.id && validStep(saved, choices) !== null
     node = byId.get(node.nextNode ?? '')
   }
   return false
@@ -233,8 +238,8 @@ function savedStepAhead(from: ScriptNode, byId: Map<string, ScriptNode>, saved: 
 /**
  * Déroule le chemin depuis l'ouverture. Sans étape gardée : réponse 01, issue RÉUSSITE. Une
  * étape gardée devenue invalide tronque le chemin gardé là (la suite reprend par défaut). Un renvoi
- * vers une réplique déjà lue finit la lecture, sauf si le chemin gardé y choisit une réponse :
- * une partie jouée au-delà se lit en entier.
+ * vers une réplique déjà lue finit la lecture, sauf si la partie y a rejoué une réponse
+ * (`ScriptStep.revisits`) : jouée au-delà, elle se lit en entier.
  */
 export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[] = []): ScriptReading {
   const nodes = readNodes(rawNodes)
@@ -250,7 +255,7 @@ export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[
   let node: ScriptNode = start
   let link: string | null = null
   const stopsAt = (target: ScriptNode): boolean =>
-    shown.has(target.id) && !(savedValid && savedStepAhead(target, byId, saved[steps.length]))
+    shown.has(target.id) && !(savedValid && playedAgain(target, byId, saved[steps.length]))
 
   for (;;) {
     const revisited = shown.has(node.id)
@@ -285,6 +290,7 @@ export function resolveScriptPath(rawNodes: unknown, saved: readonly ScriptStep[
       savedValid = false
       step = defaultStep(choices)
     }
+    if (revisited) step.revisits = node.id
     steps.push(step)
     blocks.push({ node, title, link, stepIndex, step, revisited })
 
