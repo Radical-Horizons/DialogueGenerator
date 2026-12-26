@@ -790,15 +790,11 @@ class DocumentPersistenceService:
                         document_id,
                     )
             if self._audit_log_service is not None:
-                self._audit_log_service.log_action(
-                    action="dialogue.saved",
-                    target_type="dialogue",
-                    target_id=document_id,
-                    actor=current_user,
-                    metadata={
-                        "revision": new_revision,
-                        "created": not existed and entry is None,
-                    },
+                self._audit_log_service.log_dialogue_saved(
+                    document_id,
+                    current_user,
+                    revision=new_revision,
+                    created=not existed and entry is None,
                 )
             return new_revision
 
@@ -1391,6 +1387,12 @@ class DocumentPersistenceService:
                 )
             if journal_base_dir is not None:
                 paths.extend(edit_journal_paths(journal_base_dir, document_id))
+            # L'effacement de l'index emporte les partages avec lui.
+            shares = (
+                self._shares_repository.list_for_document(document_id)
+                if self._shares_repository is not None
+                else []
+            )
             snapshot = self._snapshot(paths)
             try:
                 for path in paths:
@@ -1419,3 +1421,15 @@ class DocumentPersistenceService:
                     target_id=document_id,
                     actor=current_user,
                 )
+                for share in shares:
+                    self._audit_log_service.log_action(
+                        action="dialogue.share.revoked",
+                        target_type="share",
+                        target_id=f"{document_id}:{share.user_id}",
+                        actor=current_user,
+                        metadata={
+                            "document_id": document_id,
+                            "revoked_user_id": share.user_id,
+                            "reason": "dialogue_deleted",
+                        },
+                    )

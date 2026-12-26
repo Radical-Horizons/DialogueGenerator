@@ -1,9 +1,7 @@
-"""Tests de performance pour l'estimation tokens contexte GDD (FR20).
+"""Tests de performance pour la mesure et l'optimisation du contexte GDD (FR20, FR21).
 
-Seuils cibles (sélection réaliste : 2 personnages volumineux + lieux) :
-- pipeline service seul : 500 ms ;
-- endpoint HTTP (TestClient + routing + prompt léger + gros contexte) : 2000 ms
-  (garde-fou régression — le NFR produit <200 ms vise les GET simples, pas cette sélection).
+Seuils cibles, sur une sélection réaliste (2 personnages volumineux + lieux) : 500 ms pour la
+mesure seule, 5 s pour la proposition d'optimisation, garde-fou de régression.
 """
 from __future__ import annotations
 
@@ -23,8 +21,6 @@ from core.context.context_builder import ContextBuilder
 from services.context_token_budget import compute_context_selection_token_metrics
 
 PERF_BUDGET_MS = 500.0
-# Budget HTTP : sélection lourde + premier hit DI ; surcharge via env en CI stricte si besoin.
-API_PERF_BUDGET_MS = float(os.environ.get("CONTEXT_ESTIMATE_API_PERF_BUDGET_MS", "2000"))
 # Optimize = estimate + heuristiques ; sous suite T3 complète Windows peut dépasser 3s (cold DI).
 OPTIMIZE_PERF_BUDGET_MS = float(os.environ.get("CONTEXT_OPTIMIZE_API_PERF_BUDGET_MS", "5000"))
 _PERF_LOGGERS = (
@@ -159,40 +155,6 @@ def warmed_api_client(real_context_builder: ContextBuilder) -> TestClient:
     client = TestClient(app)
     yield client
     app.dependency_overrides.clear()
-
-
-@pytest.mark.integration
-@pytest.mark.slow
-@pytest.mark.api
-def test_context_estimate_tokens_api_under_budget(
-    warmed_api_client: TestClient,
-    realistic_selection: Dict[str, Any],
-) -> None:
-    """Mesure endpoint POST /context/estimate-tokens (chemin UI panneau gauche)."""
-    payload = {
-        "context_selections": {
-            "characters_full": realistic_selection["characters_full"],
-            "locations_full": realistic_selection.get("locations_full") or [],
-        },
-        "user_instructions": realistic_selection["user_instructions"],
-        "max_context_tokens": realistic_selection["max_context_tokens"],
-        "organization_mode": realistic_selection["organization_mode"],
-    }
-    for _ in range(5):
-        warmed_api_client.post("/api/v1/context/estimate-tokens", json=payload)
-    samples_ms: List[float] = []
-    for _ in range(3):
-        t0 = time.perf_counter()
-        response = warmed_api_client.post("/api/v1/context/estimate-tokens", json=payload)
-        samples_ms.append((time.perf_counter() - t0) * 1000.0)
-    elapsed_ms = min(samples_ms)
-    data = response.json()
-    assert response.status_code == 200, response.text
-    assert data["selection_tokens"] > 0
-    assert elapsed_ms < API_PERF_BUDGET_MS, (
-        f"POST /context/estimate-tokens: {elapsed_ms:.0f} ms "
-        f"(cible < {API_PERF_BUDGET_MS:.0f} ms), selection_tokens={data['selection_tokens']}"
-    )
 
 
 @pytest.mark.integration

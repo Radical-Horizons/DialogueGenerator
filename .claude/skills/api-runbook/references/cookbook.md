@@ -43,10 +43,12 @@ pwsh -File scripts/Invoke-DialogueApi.ps1 -Method GET -Path /api/v1/gdd-notion-s
 
 ## Contexte GDD
 
-### Estimer tokens sélection contexte
+### Estimer les tokens d'une sélection
+
+`context_tokens` compte les fiches, `token_count` le prompt entier.
 
 ```powershell
-pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/context/estimate-tokens -BodyJson '{"selection":{"characters":["Uresaïr"]},"user_instructions":"","organization_mode":"default"}'
+pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/dialogues/estimate-tokens -BodyJson '{"context_selections":{"characters_full":["Uresaïr"]},"user_instructions":"Une rencontre."}'
 ```
 
 Adapter le corps selon [`api/schemas/dialogue.py`](../../../api/schemas/dialogue.py) / contrats API.

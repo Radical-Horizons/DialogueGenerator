@@ -200,9 +200,7 @@ laisse l'utilisateur exactement où il était.
 ## Dette connue
 
 L'écart avec l'epic est comblé : liste unique, deux statuts, tout éditable. Ce qui reste
-est suivi dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md` — écriture non
-atomique des profils d'auteur, cache de flags GDD jamais invalidé, schémas orphelins du
-marketplace, erreurs non typées dans les deux routeurs.
+est suivi dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
 
 ---
 

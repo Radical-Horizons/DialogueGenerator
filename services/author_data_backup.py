@@ -101,14 +101,23 @@ def without_accounts(path: str, content: bytes) -> bytes:
             copy.execute(
                 "UPDATE users SET username = id, email = '', hashed_password = '', is_active = 0"
             )
-            # Il nomme des comptes à chaque ligne.
-            copy.execute("DELETE FROM audit_logs")
+            _empty_audit_log(copy)
             # Texte des scènes, déjà dans l'archive ; l'application refait l'index au démarrage.
             copy.execute("DELETE FROM dialogues_search_fts")
             copy.execute("UPDATE dialogues_search_meta SET last_rebuild_at = NULL")
         # Les lignes d'avant restent sinon lisibles dans les pages libres.
         copy.execute("VACUUM")
         return copy.serialize()
+
+
+def _empty_audit_log(copy: sqlite3.Connection) -> None:
+    """Vide le journal, qui nomme des comptes à chaque ligne ; ses déclencheurs refusent un DELETE."""
+    schema = copy.execute(
+        "SELECT sql FROM sqlite_master WHERE tbl_name = 'audit_logs' AND sql IS NOT NULL ORDER BY rowid"
+    ).fetchall()
+    copy.execute("DROP TABLE audit_logs")
+    for (statement,) in schema:
+        copy.execute(statement)
 
 
 def in_parts(path: str, content: bytes) -> dict[str, bytes]:

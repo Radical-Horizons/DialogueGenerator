@@ -245,8 +245,8 @@ class PrebuiltTemplate(BaseModel):
 class ABTestCreateRequest(BaseModel):
     """Lancement d'un test A/B entre deux templates."""
 
-    templateAId: str = Field(..., min_length=1, description="UUID custom, prebuilt:{slug} ou marketplace:{id}")
-    templateBId: str = Field(..., min_length=1, description="UUID custom, prebuilt:{slug} ou marketplace:{id}")
+    templateAId: str = Field(..., min_length=1, description="UUID custom ou prebuilt:{slug}")
+    templateBId: str = Field(..., min_length=1, description="UUID custom ou prebuilt:{slug}")
     generationsPerTemplate: int = Field(
         default=3,
         ge=MIN_GENERATIONS,
@@ -291,9 +291,9 @@ class TemplateSuggestionRequest(BaseModel):
 
 
 class TemplateSuggestionItem(BaseModel):
-    """Candidat classé (custom, pré-built ou marketplace)."""
+    """Candidat classé (custom ou pré-built)."""
 
-    source: Literal["custom", "prebuilt", "marketplace"]
+    source: Literal["custom", "prebuilt"]
     id: str
     name: str
     description: str = ""

@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 419ade100e83259d
+// Schéma : e172e2e7d9c61ef8
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -2825,7 +2825,7 @@ export interface components {
         };
         TemplateSuggestionItem: {
             /** @enum {string} */
-            source: "custom" | "prebuilt" | "marketplace";
+            source: "custom" | "prebuilt";
             id: string;
             name: string;
             /** @default  */

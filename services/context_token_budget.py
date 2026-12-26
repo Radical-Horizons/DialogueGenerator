@@ -74,7 +74,6 @@ class ContextSelectionTokenMetrics:
     context_tokens: int
     breakdown: List[ContextTokenBreakdownRow]
     breakdown_note: str
-    serialized_text: str = ""
 
 
 def _empty_context_selection_dict() -> Dict[str, Any]:
@@ -183,7 +182,7 @@ def compute_context_selection_token_metrics(
         prebuilt_structure: Structure déjà construite (évite un second ``build_context_json``).
 
     Returns:
-        Métriques pour réponse ``/context/estimate-tokens``.
+        Tokens de la sélection, plafonnés au budget de l'auteur, et leur détail.
     """
     full_dict = full_selection.model_dump()
 
@@ -266,7 +265,6 @@ def compute_context_selection_token_metrics(
             context_tokens=context_tokens,
             breakdown=breakdown,
             breakdown_note="Breakdown non calculé pour cette mesure rapide.",
-            serialized_text=text,
         ))
 
     structured_breakdown = _breakdown_from_prompt_structure(structured)
@@ -290,7 +288,6 @@ def compute_context_selection_token_metrics(
             context_tokens=context_tokens,
             breakdown=structured_breakdown,
             breakdown_note=note,
-            serialized_text=text,
         ))
 
     non_empty_buckets = [
@@ -330,5 +327,4 @@ def compute_context_selection_token_metrics(
         context_tokens=context_tokens,
         breakdown=breakdown,
         breakdown_note=note,
-        serialized_text=text,
     ))

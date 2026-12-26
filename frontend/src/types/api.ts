@@ -184,7 +184,7 @@ export interface ContextTokenBreakdownRow {
   token_count: number
 }
 
-/** Réponse POST /context/estimate-tokens — voir schéma Pydantic pour la sémantique exacte. */
+/** Réponse POST /dialogues/estimate-tokens — voir schéma Pydantic pour la sémantique exacte. */
 export interface EstimateTokensResponse {
   /** Contexte GDD tel qu’avec troncature `max_context_tokens` de la requête (budget). */
   context_tokens: number

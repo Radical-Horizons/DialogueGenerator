@@ -128,8 +128,8 @@ async def get_current_user(
     """Dépendance pour obtenir l'utilisateur courant depuis le token JWT.
 
     Si ``DISABLE_AUTH=true`` et environnement non-production : sans Bearer valide,
-    utilisateur mock admin (pytest / seeds). Un Bearer JWT valide (guest ou compte)
-    est honoré pour permettre le chemin guest-first et le login E2E.
+    compte ``admin`` de la base, ou un admin factice s'il n'est pas semé. Un Bearer JWT
+    valide (guest ou compte) est honoré pour permettre le chemin guest-first et le login E2E.
     Sinon (auth stricte) : Bearer JWT obligatoire (y compris guest).
 
     Args:
@@ -162,7 +162,8 @@ async def get_current_user(
         logger.debug(
             "DISABLE_AUTH=true: JWT absent ou non résolu, utilisateur mock (développement uniquement)"
         )
-        return {
+        # Le vrai compte quand il est semé : collections, conversations et réglages le référencent.
+        return auth_service.get_user_by_username("admin") or {
             "id": "1",
             "username": "admin",
             "email": "admin@example.com",

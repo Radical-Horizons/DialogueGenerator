@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
 from services.gdd_notion_manifest import filter_stale_page_ids, save_manifest
+from services.gdd_notion_sync_dates import record_synced
 from services.gdd_notion_sync_errors import (
     SYNC_RECOVERABLE_ERRORS,
     format_partial_error_detail,
@@ -256,6 +257,7 @@ async def sync_one_source(
         if not state.defer_manifest_persist:
             workspace.record_category_digests([cat_file], state.manifest)
             save_manifest(workspace.manifest_path, state.manifest)
+            record_synced(workspace.gdd_root, cat_file, [pid for pid, _rec in written_page_records])
         log_sync_event(
             f"Écrit {cat_file}: {len(written_page_records)} entité(s) traitée(s)",
             request_id=request_id,

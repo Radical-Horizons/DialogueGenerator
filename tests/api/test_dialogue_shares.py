@@ -263,3 +263,31 @@ def test_unknown_user_and_duplicate_share(
     )
     assert duplicate.status_code == 409
 
+
+
+def test_deleting_a_scene_logs_the_revocation_of_each_coeditor(
+    shares_client: tuple[TestClient, Path],
+    isolated_app_database: DatabaseConnection,
+) -> None:
+    """L'effacement emporte les partages : le journal dit qui a perdu son accès, et pourquoi."""
+    client, _ = shares_client
+    _create_owned(client)
+    for username in ("writer-b", "writer-c"):
+        isolated_app_database.execute(
+            "INSERT OR IGNORE INTO users(id, username, role, is_active, created_at, updated_at) "
+            "VALUES (?, ?, 'writer', 1, 'x', 'x')",
+            (username, username),
+        )
+        granted = client.post("/api/v1/dialogues/shared-doc/shares", json={"username": username})
+        assert granted.status_code == 201
+
+    assert client.delete("/api/v1/documents/shared-doc").status_code == 204
+
+    revoked = isolated_app_database.execute_fetchall(
+        "SELECT actor_username, target_id, json_extract(metadata, '$.reason') "
+        "FROM audit_logs WHERE action = 'dialogue.share.revoked' ORDER BY target_id"
+    )
+    assert revoked == [
+        ("writer-a", "shared-doc:writer-b", "dialogue_deleted"),
+        ("writer-a", "shared-doc:writer-c", "dialogue_deleted"),
+    ]

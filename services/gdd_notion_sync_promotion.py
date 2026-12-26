@@ -15,6 +15,7 @@ from services.gdd_notion_full_sync_checkpoint import (
     validate_checkpoint_for_resume,
 )
 from services.gdd_notion_manifest import save_manifest
+from services.gdd_notion_sync_dates import record_synced
 from services.gdd_notion_sync_log import log_sync_event
 from services.gdd_notion_sync_mirror import (
     collect_sync_targets,
@@ -101,6 +102,8 @@ def promote_and_finalize(
             state.manifest.last_full_sync_at = datetime.now(timezone.utc).isoformat()
         workspace.record_category_digests(scope.eligible_cf, state.manifest)
         save_manifest(workspace.manifest_path, state.manifest)
+        for category_file in scope.eligible_cf:
+            record_synced(workspace.gdd_root, category_file)
         prune_included: List[str] = (
             [] if scope.scope_set else list(scope.persisted_included_list)
         )
@@ -257,6 +260,8 @@ def apply_pending_staging(
     manifest_run.last_full_sync_at = datetime.now(timezone.utc).isoformat()
     workspace.record_category_digests(promoted_cf, manifest_run)
     save_manifest(workspace.manifest_path, manifest_run)
+    for category_file in promoted_cf:
+        record_synced(workspace.gdd_root, category_file)
     prune_included: List[str] = list(scope.persisted_included_list)
     removed_live = remove_excluded_database_sources_from_live(
         workspace.gdd_root,
