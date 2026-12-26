@@ -45,11 +45,14 @@ const componentSize = (max) => ({
 
 /** Composants encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part. */
 const OVERSIZED_COMPONENTS = {
+  'src/components/scene/shell/SceneHome.tsx': 510,
   'src/components/context/ContextOptimizeModal.tsx': 421,
   'src/components/scene/script/ScriptView.tsx': 400,
   'src/components/generation/TemplateCatalog.tsx': 396,
   'src/components/fiches/FicheArticle.tsx': 396,
   'src/components/generation/TemplateCreatorModal.tsx': 395,
+  'src/components/graph/GraphEditor.tsx': 393,
+  'src/components/scene/shell/SceneHealthPopover.tsx': 359,
   'src/components/scene/shell/SceneShell.tsx': 357,
   'src/components/generation/VocabularyGuidesTab.tsx': 331,
   'src/components/admin/UserManagementPanel.tsx': 330,
@@ -94,24 +97,8 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING, RAW_LAYER],
     },
   },
-  {
-    // Modifiés par d'autres lots (décembre 2026) : à passer sur `layers.ts` et `dg-focus-panel`, puis retirer ce bloc.
-    files: [
-      'src/components/unityDialogues/{DialogueBatchDialogs,ExportPreviewModal}.tsx',
-      'src/components/scene/shell/{SceneToastRegion,SceneHomeSelectionBar}.tsx',
-    ],
-    rules: { 'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS] },
-  },
   { files: ['src/**/*.tsx'], ignores: TEST_SOURCES, rules: componentSize(MAX_COMPONENT_LINES) },
   ...Object.entries(OVERSIZED_COMPONENTS).map(([file, max]) => ({ files: [file], rules: componentSize(max) })),
-  {
-    // Modifiés par d'autres lots (décembre 2026) : leur donner un plafond ci-dessus, puis retirer ce bloc.
-    files: [
-      'src/components/graph/GraphEditor.tsx',
-      'src/components/scene/shell/{SceneHome,SceneHealthPopover}.tsx',
-    ],
-    rules: { 'max-lines-per-function': 'off' },
-  },
   {
     // Une seule direction : les composants lisent les stores, les hooks et les utilitaires.
     files: ['src/{store,hooks,utils,api,types,theme}/**/*.{ts,tsx}'],

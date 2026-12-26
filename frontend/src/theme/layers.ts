@@ -11,6 +11,8 @@ export const layer = {
   canvasControl: 10,
   /** Popover ancré dans son bloc : note d'intention, filtres de l'accueil, « Pourquoi ? ». */
   inlinePopover: 20,
+  /** Toasts d'une scène : devant sa page, derrière ses tiroirs. */
+  sceneNotice: 30,
   /** Panneau latéral d'un écran étroit et son voile. */
   narrowDrawerScrim: 200,
   narrowDrawer: 210,

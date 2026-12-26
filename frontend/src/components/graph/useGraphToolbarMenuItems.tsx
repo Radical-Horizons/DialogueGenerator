@@ -85,15 +85,6 @@ export interface GraphToolbarMenuItemsParams {
   setShowContextDroppingPanel: (next: boolean | ((v: boolean) => boolean)) => void
   handleToggleSchemaValidation: () => void
   setShowCostBreakdown: (next: boolean | ((v: boolean) => boolean)) => void
-  // Encore passés par `GraphEditorHeader`, plus lus : l'entrée d'un outil ouvert n'a pas de marque. À retirer avec lui.
-  showFlowSimulationPanel: boolean
-  showGameSystemsIntegrationPanel: boolean
-  showContextRulesModal: boolean
-  showQualityLlmPanel: boolean
-  showAiSlopPanel: boolean
-  showContextDroppingPanel: boolean
-  showSchemaValidationPanel: boolean
-  showCostBreakdown: boolean
 }
 
 const DROPDOWN_ITEM_SIZE = {

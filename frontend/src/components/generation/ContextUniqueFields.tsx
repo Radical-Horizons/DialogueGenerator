@@ -37,7 +37,7 @@ export function ContextUniqueFields({
             {Object.entries(itemFields).map(([path, label]) => {
               const isSelected = selectedFields.includes(path)
               return (
-                <div
+                <label
                   key={path}
                   style={{
                     display: 'flex',
@@ -46,7 +46,6 @@ export function ContextUniqueFields({
                     cursor: 'pointer',
                     color: isSelected ? theme.text.primary : theme.text.secondary,
                   }}
-                  onClick={() => onToggle(path)}
                 >
                   <input
                     type="checkbox"
@@ -62,7 +61,7 @@ export function ContextUniqueFields({
                   }}>
                     ({path})
                   </span>
-                </div>
+                </label>
               )
             })}
           </div>
