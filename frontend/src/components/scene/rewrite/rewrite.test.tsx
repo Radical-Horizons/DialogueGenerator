@@ -10,6 +10,7 @@ import { useRewriteStore } from '../../../store/rewriteStore'
 import { DialogueLineField } from '../DialogueLineField'
 import { DialogueChoiceField } from '../DialogueChoiceField'
 import { REWRITE_LABELS } from './rewriteLabels'
+import { rewriteFieldFor } from './rewriteRegistry'
 
 const media = vi.hoisted(() => ({ tablet: true }))
 vi.mock('../../../hooks/useMediaQuery', () => ({ useMediaQuery: () => media.tablet }))
@@ -186,6 +187,51 @@ describe('Réécrire une sélection — champ (story 20.13)', () => {
     await launch()
     fireEvent.click(screen.getByTestId('dialogue-line-read'))
     expect(screen.queryByRole('textbox', { name: 'Texte de la réplique' })).toBeNull()
+  })
+
+  it.each([
+    ['un clic', () => fireEvent.click(screen.getByTestId('dialogue-line-read'))],
+    ['ENTRÉE', () => fireEvent.keyDown(screen.getByTestId('dialogue-line-read'), { key: 'Enter' })],
+  ])('proposition acceptée, %s dans le texte : le pied s’en va et le champ s’ouvre sur le texte écrit', async (_name, openAgain) => {
+    render(<DialogueLineField nodeId="N1" readOnly={false} />)
+    await openOnSelection()
+    await launch()
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(screen.getByTestId('rewrite-done')).toBeInTheDocument()
+    openAgain()
+    expect(screen.queryByTestId('rewrite-done')).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Texte de la réplique' })).toHaveValue(LINE.replace(SPAN, 'rien'))
+    expect(useRewriteStore.getState().active).toBeNull()
+  })
+
+  it('pendant la proposition, ENTRÉE sur le texte ne l’ouvre pas non plus', async () => {
+    render(<DialogueLineField nodeId="N1" readOnly={false} />)
+    await openOnSelection()
+    await launch()
+    fireEvent.keyDown(screen.getByTestId('dialogue-line-read'), { key: 'Enter' })
+    expect(screen.queryByRole('textbox', { name: 'Texte de la réplique' })).toBeNull()
+    expect(useRewriteStore.getState().active?.status).toBe('proposal')
+  })
+
+  it('le champ disparaît pendant une réécriture : elle se ferme sans rien écrire', async () => {
+    const { unmount } = render(<DialogueLineField nodeId="N1" readOnly={false} />)
+    await openOnSelection()
+    unmount()
+    expect(useRewriteStore.getState().active).toBeNull()
+    expect(lineInStore()).toBe(LINE)
+  })
+
+  it('« Corriger » d’une note : le champ s’ouvre, la plage choisie, bornée au texte ; refusé par l’hôte, non', () => {
+    let allowed = false
+    render(<DialogueLineField nodeId="N1" readOnly={false} canStartEditing={() => allowed} />)
+    const entry = rewriteFieldFor('N1', 'line', null)!
+    expect(entry.editRange!(START, START + SPAN.length)).toBe(false)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    allowed = true
+    act(() => void entry.editRange!(START, LINE.length + 50))
+    const field = screen.getByRole('textbox', { name: 'Texte de la réplique' }) as HTMLTextAreaElement
+    expect(field).toHaveFocus()
+    expect([field.selectionStart, field.selectionEnd]).toEqual([START, LINE.length])
   })
 
   it('réponse : CTRL+K sur la sélection vise la réponse', async () => {
