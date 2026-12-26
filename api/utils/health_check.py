@@ -46,7 +46,7 @@ class HealthCheckResult:
         Returns:
             Dictionnaire représentant le résultat.
         """
-        result = {
+        result: Dict[str, Any] = {
             "name": self.name,
             "status": self.status
         }

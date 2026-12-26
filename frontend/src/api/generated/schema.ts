@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 77932c78bb0e5787
+// Schéma : 0fe6ae37f9c4c28d
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -3000,8 +3000,7 @@ export interface components {
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
         };
         UnitySchemaReferenceResponse: {
-            available: boolean;
-            version: string | null;
+            version: string;
             source_path: string;
             required_root_fields: string[];
             sections: components["schemas"]["UnitySchemaSectionSummary"][];

@@ -40,7 +40,7 @@ from services.dialogue_sharing_service import DialogueSharingService
 from services.repositories.sqlite import UserRepository
 from services.unity_persisted_document_io import resolve_unity_dir
 from api.utils.pagination import PaginationParams, paginate_list
-from services.unity_schema_validator import load_unity_schema, schema_exists
+from services.unity_schema_validator import SCHEMA_SOURCE, load_unity_schema
 from api.dependencies import (
     is_guest,
     get_config_service,
@@ -448,17 +448,12 @@ def search_unity_dialogues(
     }
 
 
-_SCHEMA_SOURCE = "docs/resources/dialogue-format.schema.json"
-
-
 @router.get(
     "/schema",
     response_model=UnitySchemaReferenceResponse,
     status_code=status.HTTP_200_OK,
 )
-def get_unity_schema_reference(
-    request_id: Annotated[str, Depends(get_request_id)],
-) -> UnitySchemaReferenceResponse:
+def get_unity_schema_reference() -> UnitySchemaReferenceResponse:
     """Retourne les métadonnées du schéma Unity de référence (Story 5.3 / FR51)."""
     schema = load_unity_schema()
     sections = [
@@ -483,13 +478,10 @@ def get_unity_schema_reference(
             required_fields=["flagId", "type", "initialValue"],
         ),
     ]
-    version = str(schema.get("version")) if isinstance(schema, dict) and schema.get("version") else None
-    logger.debug("Schéma Unity référence: available=%s version=%s (request_id=%s)", schema_exists(), version, request_id)
     return UnitySchemaReferenceResponse(
-        available=schema_exists(),
-        version=version,
-        source_path=_SCHEMA_SOURCE,
-        required_root_fields=["schemaVersion", "nodes"],
+        version=schema["version"],
+        source_path=SCHEMA_SOURCE,
+        required_root_fields=schema["required"],
         sections=sections,
     )
 

@@ -486,8 +486,7 @@ export interface UnitySchemaSectionSummary {
 }
 
 export interface UnitySchemaReferenceResponse {
-  available: boolean
-  version: string | null
+  version: string
   source_path: string
   required_root_fields: string[]
   sections: UnitySchemaSectionSummary[]

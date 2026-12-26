@@ -104,7 +104,7 @@ else:
     cors_origin_regex = r"https://.*\.ngrok-free\.app|https://.*\.ngrok\.io"
 
 # Configuration du middleware CORS
-cors_middleware_kwargs = {
+cors_middleware_kwargs: dict[str, Any] = {
     "allow_credentials": True,
     "allow_methods": ["*"],
     "allow_headers": ["*"],
@@ -594,7 +594,7 @@ if __name__ == "__main__":
     enable_reload = os.getenv("RELOAD", "true").lower() not in ("false", "0", "no", "off")
     
     # Configuration du reload pour éviter les redémarrages trop fréquents
-    reload_config = {}
+    reload_config: dict[str, Any] = {}
     if enable_reload:
         # Limiter la surveillance aux dossiers pertinents (évite les redémarrages
         # lors de modifications dans frontend/, tests/, docs/, etc.)

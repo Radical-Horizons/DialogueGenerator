@@ -1,160 +1,30 @@
-"""Validateur de schéma JSON Unity pour les dialogues.
+"""Validation d'un document contre le schéma JSON du jeu.
 
-Ce module charge et valide les exports Unity contre le schéma JSON Schema
-fourni par Unity. Le schéma est chargé depuis docs/resources/ et n'est
-disponible qu'en développement (pas en production).
-
-Document racine = objet { schemaVersion, nodes } ;
-accepte aussi une liste (legacy) en la normalisant en document pour validation.
-Si le schéma JSON Schema est absent ou jsonschema indisponible, la validation
-structurée (utilisée par PUT documents) retombe sur ``UnityJsonRenderer.validate_nodes``.
+Le schéma (``docs/resources/dialogue-format.schema.json``) est versionné, donc présent partout, production
+comprise. Absent ou illisible, c'est une installation cassée : la validation échoue, elle ne passe pas.
 """
 import json
-import logging
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Tuple
 
-from services.unity_document_format import UNITY_SCHEMA_VERSION
+from jsonschema import Draft7Validator
+
 from services.unity_schema_error_formatter import format_test_pattern_error, is_test_field_path
 
-logger = logging.getLogger(__name__)
+SCHEMA_SOURCE = "docs/resources/dialogue-format.schema.json"
+_SCHEMA_PATH = Path(__file__).resolve().parents[1] / SCHEMA_SOURCE
 
 
-def _validate_with_renderer_structured(
-    json_data: Union[List[Dict[str, Any]], Dict[str, Any]]
-) -> Tuple[bool, List[Dict[str, Any]]]:
-    """Valide via UnityJsonRenderer lorsque le schéma JSON Schema n'est pas utilisable.
+@lru_cache(maxsize=1)
+def load_unity_schema() -> Dict[str, Any]:
+    """Schéma JSON du jeu, lu une fois.
 
-    Args:
-        json_data: Document ou liste de nœuds Unity.
-
-    Returns:
-        Tuple (is_valid, erreurs structurées code/message/path).
+    Raises:
+        OSError: Fichier absent ou illisible.
+        ValueError: Fichier qui n'est pas du JSON.
     """
-    from services.json_renderer.unity_json_renderer import UnityJsonRenderer
-
-    try:
-        payload = _normalize_to_document(json_data)
-    except ValueError as exc:
-        return False, [{"code": "validation_error", "message": str(exc), "path": ""}]
-
-    nodes = payload.get("nodes")
-    if not isinstance(nodes, list):
-        return False, [{"code": "validation_error", "message": "nodes must be a list", "path": "nodes"}]
-
-    ok, messages = UnityJsonRenderer().validate_nodes(nodes)
-    if ok:
-        return True, []
-    return False, [
-        {"code": "validation_error", "message": msg, "path": ""} for msg in messages
-    ]
-
-# Chemin relatif depuis la racine du projet
-_SCHEMA_PATH = Path(__file__).resolve().parents[1] / "docs" / "resources" / "dialogue-format.schema.json"
-
-# Cache du schéma chargé
-_schema_cache: Optional[Dict[str, Any]] = None
-
-
-def load_unity_schema() -> Optional[Dict[str, Any]]:
-    """Charge le schéma JSON Unity depuis le fichier.
-    
-    Returns:
-        Le schéma JSON sous forme de dict, ou None si le fichier est absent.
-        
-    Note:
-        Le schéma est mis en cache après le premier chargement.
-    """
-    global _schema_cache
-    
-    if _schema_cache is not None:
-        return _schema_cache
-    
-    if not _SCHEMA_PATH.exists():
-        logger.debug(f"Schéma Unity non trouvé à {_SCHEMA_PATH} (normal en production)")
-        return None
-    
-    try:
-        with open(_SCHEMA_PATH, 'r', encoding='utf-8') as f:
-            _schema_cache = json.load(f)
-        logger.info(f"Schéma Unity chargé depuis {_SCHEMA_PATH}")
-        return _schema_cache
-    except (json.JSONDecodeError, IOError) as e:
-        logger.warning(f"Erreur lors du chargement du schéma Unity: {e}")
-        return None
-
-
-def _normalize_to_document(data: Union[List[Dict[str, Any]], Dict[str, Any]]) -> Dict[str, Any]:
-    """Normalise l'entrée en document (objet avec schemaVersion et nodes).
-    
-    - Si dict avec clé 'nodes' : retourne tel quel (doit contenir schemaVersion pour être valide).
-    - Si list : enveloppe en { schemaVersion, nodes: data } pour validation (legacy).
-    - Sinon : lève ValueError (malformed input).
-    """
-    if isinstance(data, dict) and "nodes" in data:
-        return data
-    if isinstance(data, list):
-        return {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": data}
-    # Dict sans 'nodes' ou type invalide
-    logger.warning(f"_normalize_to_document: input malformed (type={type(data).__name__}, keys={data.keys() if isinstance(data, dict) else 'N/A'})")
-    raise ValueError("Invalid document format: expected dict with 'nodes' key or list of nodes")
-
-
-def validate_unity_json(json_data: Union[List[Dict[str, Any]], Dict[str, Any]]) -> Tuple[bool, List[str]]:
-    """Valide un JSON Unity contre le schéma.
-    
-    Accepte un document (dict avec schemaVersion et nodes) ou une liste
-    de nœuds (legacy), normalisée en document pour validation.
-    
-    Args:
-        json_data: Document (dict avec schemaVersion, nodes) ou liste de nœuds (legacy).
-        
-    Returns:
-        Tuple (is_valid, errors) où errors est la liste des messages d'erreur.
-        Si le schéma fichier est absent, validation via ``UnityJsonRenderer``.
-    """
-    schema = load_unity_schema()
-
-    if schema is None:
-        ok, structured = _validate_with_renderer_structured(json_data)
-        if ok:
-            return True, []
-        return False, [str(e.get("message", "")) for e in structured]
-
-    payload = _normalize_to_document(json_data)
-
-    try:
-        import jsonschema
-
-        validator = jsonschema.Draft7Validator(schema)
-        errors = []
-
-        for error in validator.iter_errors(payload):
-            # Formater l'erreur de manière lisible
-            path = " -> ".join(str(p) for p in error.path)
-            error_msg = f"{error.message}"
-            if path:
-                error_msg = f"[{path}] {error_msg}"
-            errors.append(error_msg)
-
-        is_valid = len(errors) == 0
-
-        if not is_valid:
-            logger.warning(f"Validation Unity échouée: {len(errors)} erreur(s)")
-            for err in errors[:5]:  # Logger les 5 premières erreurs
-                logger.warning(f"  - {err}")
-
-        return (is_valid, errors)
-
-    except ImportError:
-        logger.warning("jsonschema non installé, repli sur UnityJsonRenderer.validate_nodes")
-        ok, structured = _validate_with_renderer_structured(json_data)
-        if ok:
-            return True, []
-        return False, [str(e.get("message", "")) for e in structured]
-    except Exception as e:
-        logger.error(f"Erreur lors de la validation Unity: {e}")
-        return (False, [f"Erreur de validation: {str(e)}"])
+    return json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
 
 
 def _error_to_structured(error: Any) -> Dict[str, Any]:
@@ -181,48 +51,14 @@ def _error_to_structured(error: Any) -> Dict[str, Any]:
     return {"code": code, "message": msg, "path": path_dot}
 
 
-def validate_unity_json_structured(
-    json_data: Union[List[Dict[str, Any]], Dict[str, Any]]
-) -> Tuple[bool, List[Dict[str, Any]]]:
-    """Valide un JSON Unity et retourne des erreurs structurées (code, message, path).
-    
-    Une réponse sans ``choiceId`` produit une erreur de code ``missing_choice_id`` ; un document
-    lu par l'app en a toujours un (``to_canonical_document``).
-    
+def validate_unity_json_structured(document: Dict[str, Any]) -> Tuple[bool, List[Dict[str, Any]]]:
+    """Valide un document (``schemaVersion``, ``nodes``) contre le schéma du jeu.
+
     Args:
-        json_data: Document (dict avec schemaVersion, nodes) ou liste de nœuds (legacy).
-        
-    Returns:
-        Tuple (is_valid, errors_structured) où errors_structured est une liste de
-        dicts avec clés "code", "message", "path". Si schéma fichier absent,
-        repli sur ``UnityJsonRenderer.validate_nodes``.
-    """
-    schema = load_unity_schema()
-    if schema is None:
-        return _validate_with_renderer_structured(json_data)
-
-    payload = _normalize_to_document(json_data)
-
-    try:
-        import jsonschema
-        validator = jsonschema.Draft7Validator(schema)
-        errors_structured: List[Dict[str, Any]] = []
-        for error in validator.iter_errors(payload):
-            errors_structured.append(_error_to_structured(error))
-        is_valid = len(errors_structured) == 0
-        return (is_valid, errors_structured)
-    except ImportError:
-        logger.warning("jsonschema non installé, repli sur UnityJsonRenderer.validate_nodes")
-        return _validate_with_renderer_structured(json_data)
-    except Exception as e:
-        logger.error(f"Erreur lors de la validation Unity: {e}")
-        return (False, [{"code": "validation_error", "message": str(e), "path": ""}])
-
-
-def schema_exists() -> bool:
-    """Vérifie si le schéma Unity est disponible.
+        document: Document à valider, non modifié.
 
     Returns:
-        True si le fichier de schéma existe, False sinon.
+        (valide, erreurs), chaque erreur portant ``code``, ``message`` et ``path``.
     """
-    return _SCHEMA_PATH.exists()
+    errors = [_error_to_structured(error) for error in Draft7Validator(load_unity_schema()).iter_errors(document)]
+    return not errors, errors
