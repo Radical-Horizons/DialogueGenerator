@@ -283,8 +283,8 @@ jet, et un clic ou une sélection rend la pleine opacité. Au contraste élevé,
 **Téléphone, écarts au board `Mobile` (20.18 lot A).** Trois écarts voulus, pour ne perdre aucune fonction :
 la recherche reste dans l'en-tête, entre le titre et ⋯ (le board n'a que ‹, titre et ⋯) ; une seconde rangée de
 44 px, défilable, garde ↶ ↷, « Actions ▾ », les outils de la vue et ÉDITER sous la grille des onglets ; la barre
-d'état garde santé, modèle (en points de suspension) et « ? ». Le bandeau repliable « fiche de scène ▾ » de 44 px
-du board n'est pas encore là : la fiche compacte de 20.4/20.5 reste (différé, `deferred-work.md`). Au téléphone,
+d'état garde santé, modèle (en points de suspension) et « ? ». La fiche de scène repliée est le bandeau de 44 px du
+board ; quand elle attend une vérification, « 2 à vérifier ▾ » y remplace « fiche de scène ▾ ». Au téléphone,
 le graphe se lit seulement : tout geste « écrire » qui y mènerait (Nouveau / Générer nœud, CTRL+G, « écrire » de
 Santé hors Script) reste dans le Script ou ne s'offre pas.
 

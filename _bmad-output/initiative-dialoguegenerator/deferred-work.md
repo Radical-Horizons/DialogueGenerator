@@ -138,6 +138,7 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-telephone-tactile-et-petits-gestes-4-sessions-integre-18-10-plan.md`
   summary: Au téléphone, la fiche de scène compacte n'est pas le bandeau de 44 px « fiche de scène ▾ » du board Mobile.
   evidence: Le board `docs/design/refonte-scene/Mobile.dc.html` montre un bandeau repliable de 44 px sous l'en-tête ; le rendu actuel garde la fiche compacte livrée en 20.4/20.5, antérieure au lot A (écart préexistant, non causé par 20.18).
+  status: done (dette 2026-12-26) — bandeau de 44 px du board (`SceneSheetPhoneBand`) au lieu de 120 px environ ; `SceneSheetBar.test.tsx`, `scene-mobile.spec.ts` à 375 px.
 
 - source_plan: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-ambiance-teinte-de-lieu-portraits-couvertures-3-sessions-plan.md`
   summary: "(préexistant) Aucun champ de la fiche de scène (lieu, teinte, brief, tons, distribution) n'est une étape d'undo : CTRL+Z ne défait pas un changement de fiche."

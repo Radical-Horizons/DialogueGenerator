@@ -2,7 +2,8 @@
  * Story 20.18 lot A : la scène au téléphone (375 px, board `Mobile`) ; lot B : au doigt sur tablette
  * (768 px, `hasTouch`).
  *
- * - En-tête : ‹ « Toutes les scènes », titre, recherche et ⋯ « Plus d'actions », cibles de 44 px.
+ * - En-tête : ‹ « Toutes les scènes », titre, recherche et ⋯ « Plus d'actions », cibles de 44 px ;
+ *   dessous, la fiche de scène en un bandeau de 44 px qui se déplie.
  * - Script : réponses de 44 px ; la réplique s'écrit dans le bloc (enregistrée au document).
  * - Emplacement à écrire : « Générer la suite » pleine largeur, l'estimation en euros visible
  *   dans le bouton AVANT tout appel, puis la génération (client factice, aucun appel LLM).
@@ -101,6 +102,17 @@ test.describe('Scène au téléphone (story 20.18 lot A)', () => {
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(TOUCH)
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(TOUCH)
     }
+
+    // Fiche repliée : un bandeau de 44 px, qui se déplie et se replie au toucher.
+    const sheet = page.getByTestId('scene-sheet')
+    const band = sheet.getByTestId('scene-sheet-phone-band')
+    await expect(band).toContainText('Grish · PJ à préciser · lieu à préciser')
+    expect((await band.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(TOUCH)
+    expect((await sheet.boundingBox())?.height ?? 0).toBeLessThan(TOUCH + 4)
+    await band.tap()
+    await expect(sheet.getByRole('button', { name: 'fiche de scène ▾' })).toBeVisible()
+    await sheet.getByRole('button', { name: /replier la fiche/ }).tap()
+    await expect(band).toBeVisible()
 
     // Réponses et « + Réponse » : 44 px.
     for (const button of await opening.getByRole('button', { name: /^Suivre la réponse \d\d$/ }).all()) {

@@ -13,6 +13,7 @@ import {
 import { createPortal } from 'react-dom'
 import * as contextAPI from '../../api/context'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
@@ -93,6 +94,7 @@ export function SceneSheetMenu({
   const versionsAllowed = useDrawerStore((state) => state.allowed.versions)
   const toast = useToast()
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const triggerHeight = useSceneTargetHeight(28)
   const menuRef = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const [openWindow, setOpenWindow] = useState<SceneWindowId | null>(null)
@@ -221,7 +223,7 @@ export function SceneSheetMenu({
           event.stopPropagation()
           open()
         }}
-        style={{ ...buttonStyle, border: 'none', padding: 0 }}
+        style={{ ...buttonStyle, minHeight: triggerHeight, border: 'none', padding: 0 }}
       >
         fiche de scène ▾
       </button>

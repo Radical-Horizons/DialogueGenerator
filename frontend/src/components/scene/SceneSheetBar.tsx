@@ -13,11 +13,11 @@
  * Lot B (images), en Pleine seulement : portrait de 28 px à la place des initiales, filigrane du
  * premier PNJ illustré en haut à droite du bandeau (jamais au téléphone). « Image… » à côté de chaque
  * fiche de la distribution et du lieu dans la fiche dépliée : écrivain, quelle que soit l'ambiance.
- * Repliée : `SceneSheetBand` ; dépliée : `SceneSheetFields`.
+ * Repliée : `SceneSheetBand`, au téléphone `SceneSheetPhoneBand` ; dépliée : `SceneSheetFields`.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useSceneAmbiance } from '../../hooks/useSceneAmbiance'
-import { useScenePhone } from '../../hooks/useSceneBinderLayout'
+import { useScenePhone, useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { selectContentNodes, useSceneSheet } from '../../hooks/useSceneSheet'
 import { useGddRevisionStore } from '../../store/gddRevisionStore'
@@ -38,6 +38,7 @@ import { findSpeakerIssues } from '../../utils/sceneSheet'
 import { SceneSheetBand } from './SceneSheetBand'
 import { SceneSheetFields } from './SceneSheetFields'
 import { SceneSheetMenu } from './SceneSheetMenu'
+import { SceneSheetPhoneBand } from './SceneSheetPhoneBand'
 import { SHEET_BAND_PADDING_X, buttonStyle, monoLabel } from './sceneStyles'
 
 export function SceneSheetBar() {
@@ -74,7 +75,8 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
       : formatDialogueTitle(documentId)
 
   const ambiance = useSceneAmbiance()
-  const phone = useScenePhone()
+  const phoneBand = useScenePhone() && !expanded
+  const toggleHeight = useSceneTargetHeight(28)
 
   const newSceneLabel = isNewScene ? (
     <span style={{ ...monoLabel, whiteSpace: 'normal' }}>
@@ -94,7 +96,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         type="button"
         aria-expanded={expanded}
         onClick={() => setChosen(!expanded)}
-        style={{ ...buttonStyle, border: 'none', padding: 0 }}
+        style={{ ...buttonStyle, minHeight: toggleHeight, border: 'none', padding: 0 }}
       >
         {expanded ? 'replier la fiche ▴' : 'déplier la fiche ▾'}
       </button>
@@ -113,10 +115,10 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         overflowY: expanded ? 'auto' : undefined,
         padding: expanded
           ? `${redesignSpacing.md}px ${redesignSpacing.lg}px`
-          : phone
-            ? '14px 14px 9px'
+          : phoneBand
+            ? 0
             : `18px ${SHEET_BAND_PADDING_X}px 14px`,
-        ...(!expanded && {
+        ...(!expanded && !phoneBand && {
           display: 'flex',
           flexDirection: 'column',
           gap: redesignSpacing.sm,
@@ -124,6 +126,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
           overflow: 'hidden',
         }),
         borderBottom: `1px solid ${redesignHairline.standard}`,
+        ...(phoneBand && { borderTop: `1px solid ${redesignHairline.standard}` }),
         // Lavis de la teinte du lieu (story 20.20) : un fond, jamais une couleur de texte.
         background: ambiance.washes?.hero ?? redesignSurface.base,
         // Sur ce lavis, `text.label` et `text.muted` passent sous 4,5:1 (Nuit 0,16, Papier 0,12) :
@@ -136,7 +139,13 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
         minWidth: 0,
       }}
     >
-      {expanded ? (
+      {phoneBand ? (
+        <SceneSheetPhoneBand
+          sheet={sheet}
+          notice={issueCount > 0 ? `${issueCount} à vérifier` : isDeduced ? 'déduite, à vérifier' : null}
+          onUnfold={() => setChosen(true)}
+        />
+      ) : expanded ? (
         <>
           <div
             style={{

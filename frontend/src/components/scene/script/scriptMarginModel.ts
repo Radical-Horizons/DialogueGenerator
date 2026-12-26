@@ -6,6 +6,7 @@ import { redesignSpeaker, redesignSurface, redesignText } from '../../../theme/r
 import { entityInitials } from '../../../utils/entityInitials'
 import { speakerKey } from '../../../utils/sceneDramatis'
 import type { SceneSheet } from '../../../utils/sceneSheet'
+import { speakerColor } from './scriptModel'
 
 export const SCRIPT_MARGIN_WIDTH = 44
 export const SCRIPT_MARGIN_GAP = 20
@@ -46,4 +47,10 @@ export function scriptMargin(speaker: string, color: string, ring: string, entry
     ring,
     entryId,
   }
+}
+
+/** Couleur du Script pour les deux premiers PNJ ; au-delà, le gris des libellés manquerait de contraste. */
+export function chipColor(name: string, npcs: SceneSheet['npcs']): string | null {
+  const color = speakerColor(name, npcs)
+  return color === redesignText.label ? null : color
 }
