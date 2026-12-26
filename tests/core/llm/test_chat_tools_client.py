@@ -74,10 +74,13 @@ class Provider:
             "created": 0,
             "model": "m",
             "usage": USAGE,
-            "choices": [{"index": 0, "message": message, "finish_reason": finish_reason}],
+            "choices": [{"index": 0, "message": message, "finish_reason": "stop"}],
         }
         sdk_type = ChatCompletionResponse if self.kind == "mistral" else ChatCompletion
-        return sdk_type.model_validate(body)
+        response = sdk_type.model_validate(body)
+        # Posée après : les SDK ne valident pas les réponses, et leurs types n'ont pas toutes les fins d'OpenRouter.
+        response.choices[0].finish_reason = finish_reason
+        return response
 
     def refusal(self, status: int) -> Exception:
         """Erreur du SDK pour ce statut."""
@@ -169,8 +172,21 @@ async def test_consequences_given_as_a_list_are_accepted(provider: Provider) -> 
         ({"content": None}, None, UnusableReason.EMPTY),
         ({"content": "Début de rép", "finish_reason": "length"}, None, UnusableReason.OUTPUT_LIMIT),
         ({"arguments": '{"title": "T"', "finish_reason": "length"}, Line, UnusableReason.OUTPUT_LIMIT),
+        ({"content": "Début de rép", "finish_reason": "content_filter"}, None, UnusableReason.INTERRUPTED),
+        ({"content": "Début de rép", "finish_reason": "error"}, None, UnusableReason.INTERRUPTED),
     ],
-    ids=["champ absent", "JSON coupé", "autre outil", "texte", "vide", "vide en texte", "texte coupé", "outil coupé"],
+    ids=[
+        "champ absent",
+        "JSON coupé",
+        "autre outil",
+        "texte",
+        "vide",
+        "vide en texte",
+        "texte coupé",
+        "outil coupé",
+        "filtre de contenu",
+        "erreur en cours de réponse",
+    ],
 )
 async def test_unusable_answer_is_returned_with_its_reason_and_billed(
     provider: Provider, reply: Dict[str, Any], model: Optional[type[BaseModel]], reason: UnusableReason

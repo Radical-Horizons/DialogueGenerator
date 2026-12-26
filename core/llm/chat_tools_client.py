@@ -41,8 +41,13 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SYSTEM_PROMPT = "Tu es un assistant expert en écriture de dialogues pour jeux de rôle (RPG)."
 
-# ``model_length`` : contexte du modèle plein (Mistral).
-_CUT_OFF_REASONS = ("length", "model_length")
+# Fins qui laissent une réponse inachevée ; ``model_length`` : contexte du modèle plein (Mistral).
+_UNFINISHED = {
+    "length": UnusableReason.OUTPUT_LIMIT,
+    "model_length": UnusableReason.OUTPUT_LIMIT,
+    "content_filter": UnusableReason.INTERRUPTED,
+    "error": UnusableReason.INTERRUPTED,
+}
 
 
 class ChatToolsClient(ILLMClient):
@@ -191,8 +196,8 @@ class ChatToolsClient(ILLMClient):
         choice = response.choices[0] if response.choices else None
         if choice is None:
             return UnusableAnswer(UnusableReason.EMPTY, "Aucun choix dans la réponse")
-        if choice.finish_reason in _CUT_OFF_REASONS:
-            return UnusableAnswer(UnusableReason.OUTPUT_LIMIT, f"Réponse coupée ({choice.finish_reason})")
+        if choice.finish_reason in _UNFINISHED:
+            return UnusableAnswer(_UNFINISHED[choice.finish_reason], f"Réponse coupée ({choice.finish_reason})")
         if response_model and choice.message.tool_calls:
             function = choice.message.tool_calls[0].function
             if function.name == STRUCTURED_TOOL_NAME:

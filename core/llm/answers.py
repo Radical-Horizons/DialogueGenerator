@@ -32,7 +32,7 @@ class UnusableReason(str, Enum):
     """Coupée par la longueur maximale."""
 
     INTERRUPTED = "interrupted"
-    """Arrêtée par le fournisseur avant la fin (filtre de contenu)."""
+    """Arrêtée par le fournisseur avant la fin (filtre de contenu, erreur)."""
 
     REFUSED = "refused"
     """Le modèle refuse de répondre."""

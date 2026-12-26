@@ -333,14 +333,3 @@ class OpenAIStreamParser:
                     event_type=StreamEventType.ERROR,
                     data={"error": str(e)},
                 )
-    
-    def get_completed_function_call_arguments(self, item_id: str) -> Optional[str]:
-        """Récupère les arguments accumulés d'un function call.
-        
-        Args:
-            item_id: ID de l'item (function call).
-            
-        Returns:
-            Arguments JSON accumulés, ou None si pas trouvé.
-        """
-        return self.function_call_buffer.get(item_id)
