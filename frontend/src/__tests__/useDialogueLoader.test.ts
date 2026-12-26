@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, act, waitFor } from '@testing-library/react'
+import { renderHook, act, cleanup, waitFor } from '@testing-library/react'
 import { useDialogueLoader } from '../hooks/useDialogueLoader'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
+import type { UserResponse } from '../types/api'
 
 const toastMock = vi.fn()
 
@@ -272,6 +274,75 @@ describe('useDialogueLoader', () => {
 
       expect(saveDialogueMock).toHaveBeenCalledWith({ keepalive: true })
       unmount()
+    })
+  })
+
+  describe('le compte change, la scène déjà ouverte', () => {
+    const account = (id: string, role: UserResponse['role'] = 'writer') =>
+      useAuthStore.setState({ user: { id, username: id, role, is_active: true }, isAuthenticated: true })
+    const saveDialogue = vi.fn()
+    const load = vi.fn()
+
+    /** Scène lue par ce compte, avec une saisie qui n'est pas partie. */
+    function openedBy(loadedByUserId: string) {
+      saveDialogue.mockReset().mockResolvedValue({ success: true, filename: 'forge' })
+      load.mockReset().mockImplementation(async () => {
+        useGraphStore.setState({
+          loadedByUserId: useAuthStore.getState().user?.id ?? null,
+          canEditDocument: true,
+          hasUnsavedChanges: false,
+        })
+      })
+      useGraphStore.setState({
+        documentId: 'forge',
+        dialogueMetadata: { title: 'Forge', node_count: 1, edge_count: 0, filename: 'forge' },
+        canEditDocument: false,
+        loadedByUserId,
+        hasUnsavedChanges: false,
+        loadDialogueByDocumentId: load,
+        saveDialogue,
+        validateGraph: vi.fn().mockResolvedValue(undefined),
+      })
+    }
+    const target = routeTo('forge')
+    const mount = () => renderHook(() => useDialogueLoader(toastMock, target))
+
+    afterEach(() => {
+      cleanup()
+      useAuthStore.setState({ user: null, isAuthenticated: false })
+    })
+
+    it('ouverte en invité puis connexion : relue avec les droits du compte, une seule fois', async () => {
+      openedBy('guest')
+      account('guest', 'guest')
+      const { result } = mount()
+      expect(load).not.toHaveBeenCalled()
+
+      act(() => account('marc'))
+      await waitFor(() => expect(load).toHaveBeenCalledExactlyOnceWith('forge'))
+      await waitFor(() => expect(result.current.isLoadingDialogue).toBe(false))
+      expect(useGraphStore.getState().canEditDocument).toBe(true)
+      expect(load).toHaveBeenCalledTimes(1)
+    })
+
+    it('un autre compte se connecte : la saisie du précédent n’est pas enregistrée en son nom', async () => {
+      openedBy('ana')
+      useGraphStore.setState({ hasUnsavedChanges: true })
+      account('marc')
+      mount()
+      await waitFor(() => expect(load).toHaveBeenCalledExactlyOnceWith('forge'))
+      expect(saveDialogue).not.toHaveBeenCalled()
+    })
+
+    it('le même compte revient après une déconnexion : sa saisie en cours reste là', async () => {
+      openedBy('marc')
+      useGraphStore.setState({ hasUnsavedChanges: true })
+      account('guest', 'guest')
+      mount()
+      act(() => account('marc'))
+      await act(async () => {})
+      expect(load).not.toHaveBeenCalled()
+      expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
     })
   })
 })

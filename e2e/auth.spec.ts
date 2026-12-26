@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-import { E2E_MS } from './timeouts'
+import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const documentUrl = (id: string) => `${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`
@@ -106,6 +106,46 @@ test.describe('Authentification, jetons exigés comme en production', () => {
       await expect(page.getByText('Sous vrai jeton').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
     } finally {
       await request.delete(documentUrl(id), { headers: await authorized() })
+    }
+  })
+
+  test('scène ouverte en invité, puis connexion : elle se relit et s’écrit sans recharger', async ({ page, request }) => {
+    test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+    const login = await request.post(`${API_BASE}/api/v1/auth/login`, { data: { username: 'admin', password: 'admin123' } })
+    const headers = { Authorization: `Bearer ${(await login.json()).access_token}` }
+    const id = `e2e-invite-puis-compte-${Date.now().toString(36)}`
+    const title = `Lue puis écrite ${id.slice(-6)}`
+    const document = {
+      schemaVersion: '1.2.0',
+      title,
+      nodes: [{ id: 'START', title: 'Ouverture', speaker: 'Grish', line: 'Approchez.', nextNode: 'END' }],
+    }
+    expect((await request.put(documentUrl(id), { data: { document, revision: 1 }, headers })).ok()).toBe(true)
+    try {
+      await page.goto(`/scene?scene=${id}&vue=script`)
+      const sheet = page.getByTestId('scene-sheet')
+      await expect(sheet.getByText('Lecture seule')).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+      // Navigation interne jusqu'au bout : un rechargement masquerait le défaut.
+      await page.evaluate(() => Object.assign(window, { samePage: true }))
+      await page.getByTestId('header-login-button').click()
+      await page.getByLabel(/nom d'utilisateur/i).fill('admin')
+      await page.getByLabel(/mot de passe/i).fill('admin123')
+      await page.getByRole('button', { name: /se connecter/i }).click()
+      await page.getByTestId('scene-home-item').filter({ hasText: title }).click()
+      await expect(sheet).toContainText(title, { timeout: E2E_MS.graphLoad })
+      await expect(sheet.getByText('Lecture seule')).toHaveCount(0)
+      expect(await page.evaluate(() => 'samePage' in window)).toBe(true)
+
+      await sheet.getByRole('button', { name: /déplier la fiche/ }).click()
+      await page.getByRole('textbox', { name: 'Titre de la scène' }).fill('Écrite après connexion')
+      await expect
+        .poll(async () => (await (await request.get(documentUrl(id), { headers })).json()).document.title, {
+          timeout: E2E_MS.graphLoad,
+        })
+        .toBe('Écrite après connexion')
+    } finally {
+      await request.delete(documentUrl(id), { headers })
     }
   })
 })

@@ -197,6 +197,8 @@ export interface GraphState {
   remoteChanges: RemoteChanges[]
   /** Ce que la fiche a reçu sans geste de l'auteur, depuis l'ouverture (voir `GraphSnapshot.arrivalsSeen`). */
   sheetArrivals: SheetChange[]
+  /** Compte qui a lu la scène ouverte : ses droits sont les siens, un autre la relit. */
+  loadedByUserId: string | null
   /** Le document existe sur le serveur (lu ou déjà écrit) : l'autosave ne doit jamais le recréer. */
   documentPersisted: boolean
 
@@ -607,6 +609,7 @@ export const initialState = {
   layoutRevision: null as number | null,
   acknowledgedLayout: null as Record<string, unknown> | null,
   acknowledgedScene: null as StoredScene | null,
+  loadedByUserId: null as string | null,
   documentPersisted: false,
   scene: null as SceneSheet | null,
   canEditDocument: true,

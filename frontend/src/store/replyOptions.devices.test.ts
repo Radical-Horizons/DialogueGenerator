@@ -1,6 +1,6 @@
 /**
  * Options payées d'une réplique face à un autre appareil, une reprise du journal local, une scène
- * récupérée d'une sauvegarde : aucune n'est écrasée. Serveur simulé, avec
+ * récupérée d'une sauvegarde et un invité : aucune n'est écrasée ni consommée. Serveur simulé, avec
  * ses révisions ; l'autre appareil y écrit directement.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -71,6 +71,7 @@ const DOCUMENT = {
 const TARGET: WriteSlotTarget = { parentNodeId: 'START', choiceIndex: 0, outcome: null, speaker: 'Grish' }
 const GK = generatedKey(SCENE, 'gen-1')
 const MARC: UserResponse = { id: 'marc', username: 'marc', role: 'admin', is_active: true }
+const GUEST: UserResponse = { id: 'guest', username: 'guest', role: 'guest', is_active: true }
 
 /** Ce que tient le serveur. */
 let server: {
@@ -410,5 +411,76 @@ describe('scène récupérée d’une sauvegarde pendant qu’un onglet la tient
     await save()
     expect(server.document).toMatchObject({ title: 'Renommée ailleurs' })
     expect(vi.mocked(documentsAPI.putDocument).mock.lastCall![1].versionOrigin).toBe('merge')
+  })
+})
+
+describe('invité', () => {
+  async function waitingVariant() {
+    await withOptions('Un.')
+    await askVariant()
+    await act(async () => {
+      graph().incrementLoadSeq()
+      await graph().loadDialogueFromRawJson(JSON.stringify(DOCUMENT), 'autre')
+    })
+    await receive('Variante payée.', 'call-2')
+  }
+
+  it('la variante payée attend sur ce poste, le compte la retrouve à la connexion', async () => {
+    await waitingVariant()
+    useAuthStore.setState({ user: GUEST })
+    await reloadPage()
+    const editor = mountEditor()
+    await settle()
+    expect(optionLines()).toEqual(['Un.'])
+    expect(displacedTexts()).toEqual([])
+
+    act(() => useAuthStore.setState({ user: MARC }))
+    await openScene()
+    await settle()
+    expect(optionLines()).toEqual(['Un.', 'Variante payée.'])
+    editor.unmount()
+  })
+
+  it('texte reçu pendant la session invité : ni posé ni jeté, il attend le compte', async () => {
+    await openScene()
+    const editor = mountEditor()
+    await settle()
+    await act(async () => void (await slots().generate(TARGET)))
+    act(() => useAuthStore.setState({ user: GUEST }))
+    await receive('Suite payée.', 'call-1')
+    expect(lineOf('gen-1')).toBeUndefined()
+    expect(Object.values(slots().generations).map(({ draft }) => draft.line)).toEqual(['Suite payée.'])
+
+    act(() => useAuthStore.setState({ user: MARC }))
+    await act(async () => void (await slots().keepWritten(Object.keys(slots().generations)[0])))
+    expect(lineOf('gen-1')).toBe('Suite payée.')
+    editor.unmount()
+  })
+
+  it('coûts retirés du journal servi à l’invité : la connexion les relit avant d’écrire', async () => {
+    await withOptions('Un.', 'Deux.')
+    const complete = cloneJson(server.journal)
+    useAuthStore.setState({ user: GUEST })
+    vi.mocked(getEditJournal).mockImplementationOnce(async () => {
+      const served = servedJournal()
+      const { variants, provenance } = served.journal.entries['gen-1']
+      for (const priced of [...variants!.options, provenance!]) delete (priced as Partial<typeof priced>).costUsd
+      return served
+    })
+    await reloadPage()
+    const editor = mountEditor()
+    await settle()
+    expect(reply().options[0].costUsd).toBeUndefined()
+
+    act(() => useAuthStore.setState({ user: MARC }))
+    await openScene()
+    await settle()
+    show(0)
+    await saveJournal()
+    expect(serverVariants().options.map(({ costUsd }) => costUsd)).toEqual(
+      complete.entries['gen-1'].variants!.options.map(({ costUsd }) => costUsd),
+    )
+    expect(server.journal.entries['gen-1'].provenance!.costUsd).toBe(0.02)
+    editor.unmount()
   })
 })

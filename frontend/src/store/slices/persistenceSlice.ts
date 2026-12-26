@@ -575,6 +575,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       layoutRevision: rest.layoutRevision,
       acknowledgedLayout: rest.acknowledgedLayout ?? null,
       acknowledgedScene: rest.acknowledgedScene ?? null,
+      loadedByUserId: useAuthStore.getState().user?.id ?? null,
       documentPersisted: rest.documentPersisted ?? false,
       scene: rest.scene ?? null,
       canEditDocument: rest.canEditDocument ?? true,

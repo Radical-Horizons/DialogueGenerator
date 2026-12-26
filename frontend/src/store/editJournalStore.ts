@@ -261,7 +261,8 @@ export const useEditJournalStore = create<EditJournalState>((set, get) => {
     load: async (dialogueId, { canWrite }) => {
       const previous = get()
       const isOpen = previous.dialogueId === dialogueId && (previous.status === 'loading' || previous.status === 'ready')
-      if (isOpen) {
+      // Droit d'écrire obtenu (connexion) : un invité a lu un journal sans ses coûts, il se relit.
+      if (isOpen && (previous.canWrite || !canWrite)) {
         set({ canWrite })
         if (canWrite) schedule()
         return

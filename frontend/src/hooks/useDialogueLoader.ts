@@ -4,6 +4,7 @@
  */
 import { useState, useRef, useCallback, useEffect, useLayoutEffect } from 'react'
 import { shallow } from 'zustand/shallow'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore, type GraphState } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
@@ -251,9 +252,16 @@ export function useDialogueLoader(
     }
   }, [])
 
+  // Invité : pas de relecture à la déconnexion, le compte retrouvera sa saisie s'il revient.
+  const accountId = useAuthStore((s) => (s.user && s.user.role !== 'guest' ? s.user.id : null))
   useEffect(() => {
     if (!routeTarget) return
+    const { loadedByUserId } = useGraphStore.getState()
+    // Lue par un invité ou un autre compte : ses droits sont les siens, et sa saisie non enregistrée
+    // aussi, que son journal local lui rendra.
+    const isForeign = accountId !== null && loadedByUserId !== null && loadedByUserId !== accountId
     if (
+      !isForeign &&
       activeDialogueFilenameRef.current?.replace(/\.json$/i, '') ===
         routeTarget.normalizedDialogueId
     ) {
@@ -283,7 +291,7 @@ export function useDialogueLoader(
 
     const loadFromRoute = async () => {
       setIsLoadingDialogue(true)
-      if (!(await saveBeforeLeaving())) {
+      if (!isForeign && !(await saveBeforeLeaving())) {
         setIsLoadingDialogue(false)
         const graph = useGraphStore.getState()
         const displayed = graph.dialogueMetadata?.filename || graph.documentId
@@ -335,7 +343,7 @@ export function useDialogueLoader(
     }
 
     void loadFromRoute()
-  }, [routeTarget, saveBeforeLeaving, toast])
+  }, [routeTarget, accountId, saveBeforeLeaving, toast])
 
   // Micro-batch de 50 ms (ADR-006), très fréquent pour ne pas perdre d’éditions au changement
   // d’onglet. Abonné au store hors du rendu : `clientSeq` change à chaque frappe.
