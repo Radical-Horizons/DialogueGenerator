@@ -208,32 +208,17 @@ Veuillez définir une clé secrète sécurisée dans .env ou les variables d'env
 - **Pas de suivi de sessions actives** : impossible de lister les appareils connectés ou d'en couper un seul
 - **Invité** : pas de compte ni de refresh ; reconnexion guest requise après expiration du token
 
-## Limites anti-DoS (Epic 9)
-
-L'endpoint de preview d'un document borne la taille des payloads **authentifiés** pour éviter un abus CPU/mémoire. Constantes dans `services/dialogue_preview_limits.py` :
-
-| Limite | Valeur | Endpoint / champ |
-|--------|--------|------------------|
-| `MAX_PREVIEW_FLAG_STATES` | 512 | `POST /documents/{id}/preview` → `flag_states` |
-| `MAX_PREVIEW_REPUTATION_STATES` | 256 | `preview` → `reputation_states` |
-| `MAX_PREVIEW_GAME_SYSTEMS_ATTRIBUTES` | 64 | `preview` → `game_systems_state.attributes` |
-| `MAX_PREVIEW_GAME_SYSTEMS_SKILLS` | 128 | `preview` → `game_systems_state.skills` |
-| `MAX_PREVIEW_GAME_SYSTEMS_REPUTATION_VALUES` | 256 | `preview` → `game_systems_state.reputation_values` |
-| `MAX_PREVIEW_GAME_SYSTEMS_FACTION_TITLES` | 64 | `preview` → `game_systems_state.faction_titles` |
-
-Dépassement → `422` (validation Pydantic) avant exécution métier.
-
 ## Export Unity — path traversal
 
-Les routes d'export Unity (graphe `save-and-write`, bibliothèque `batch-export`, téléchargement) valident les identifiants et noms de fichier **avant** toute écriture ou lecture disque :
+Les routes d'export Unity (aperçu, `batch-export`, téléchargement) valident les identifiants et noms de fichier **avant** toute lecture disque ; aucune n'écrit :
 
 | Fonction | Module | Rôle |
 |----------|--------|------|
 | `safe_document_id` | `services/unity_persisted_document_io.py` | Normalise l'id document (pas de `..`, `/`, `\`) |
 | `safe_export_filename` | `services/unity_dialogue_download_service.py` | Basename uniquement, extension `.json` forcée |
-| `validate_document_id` | `services/document_id_validation.py` | Refuse séparateurs, `..`, lettres de lecteur et noms réservés de Windows avant toute écriture (`save-and-write`, `PUT /documents/{id}`) |
+| `validate_document_id` | `services/document_id_validation.py` | Refuse séparateurs, `..`, lettres de lecteur et noms réservés de Windows avant toute écriture (`PUT /documents/{id}`) |
 
-Comportement en cas d'abus : `ValidationException` (422) ou `ValueError` côté service — pas d'écriture hors du dossier Unity. Tests : `tests/services/test_unity_dialogue_download_service.py`, `tests/api/test_unity_export_story_5_1.py`.
+Comportement en cas d'abus : `ValidationException` (422) ou `ValueError` côté service — pas d'écriture hors du dossier Unity. Tests : `tests/services/test_unity_dialogue_download_service.py`, `tests/api/test_dialogue_download_story_5_4.py`, `tests/api/test_dialogue_preview_export_story_5_5.py`.
 
 ## Réponses d'erreur en production
 

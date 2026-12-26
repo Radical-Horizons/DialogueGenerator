@@ -1,6 +1,6 @@
 # Intégration systèmes de jeu (FR94)
 
-**Dernière mise à jour :** 2026-07-13  
+**Dernière mise à jour :** 2026-12-26  
 **Référence d'implémentation :** le code et les tests font foi (`services/game_systems_*.py`, `frontend/src/utils/*`, tests `test_game_systems_*`).
 
 Ce guide décrit le comportement **livré** dans l'éditeur de graphe et l'API documents. En cas d'écart avec un document de planification, vérifier le code.
@@ -13,11 +13,15 @@ Trois familles de systèmes sont intégrées aux dialogues :
 
 | Famille | ID catalogue | Rôle dans l'éditeur |
 |---------|--------------|---------------------|
-| Caractéristiques & Compétences | `attributes_skills` | Tests tentables (`skillCheck`) sur les choix |
+| Caractéristiques & Compétences | `attributes_skills` | Test d'une réponse (`test`, `Caractéristique+Compétence:DD`) |
 | Gestion de l'Effort | `effort` | Coût PE (`effortCost`), grisage si pool insuffisant |
-| Réputation | `reputation` | Conditions/effets FR94, paliers calculés à la volée |
+| Réputation | `reputation` | Conditions et effets `axisId::factionId` |
 
-La logique d'évaluation est **déterministe** et vit dans les utilitaires TypeScript du front. Elle ne passe pas par le LLM. Le serveur porte le catalogue, les limites de simulation et les diagnostics de sauvegarde.
+La logique d'évaluation est **déterministe** et vit dans les utilitaires TypeScript du front. Elle ne passe pas par le LLM. Le serveur porte le catalogue et les diagnostics de sauvegarde.
+
+Le schéma Unity (`docs/resources/dialogue-format.schema.json`) décrit aussi `skillCheck`, `reputation_fr94`,
+`reputation_delta_fr94` et `faction_title`. Rien ne les écrit et aucun dialogue connu n'en porte : l'app a cessé de
+les lire le 2026-12-26. Un document qui en porterait les garde tels quels, à l'enregistrement comme à l'export.
 
 ---
 
@@ -44,53 +48,17 @@ La logique d'évaluation est **déterministe** et vit dans les utilitaires TypeS
 
 ---
 
-## Preview scénario avec stats simulées
+## État simulé de la vue Jouer
 
-Le store `graphViewStore.previewGameSystemsState` (et la vue Jouer, qui en part) permet de simuler :
+Le store `graphViewStore.previewGameSystemsState`, d'où part la vue Jouer, porte :
 
 | Champ | Défaut | Usage |
 |-------|--------|-------|
-| `attributes` | `{}` | Valeurs de caractéristiques pour skill checks |
-| `skills` | `{}` | Valeurs de compétences pour skill checks |
+| `attributes` | `{}` | Valeurs de caractéristiques pour les tests |
+| `skills` | `{}` | Valeurs de compétences pour les tests |
 | `effortPool` | `10` | Pool d'Effort (PE) pour griser les choix coûteux |
-| `reputationValues` | `{}` | Clés FR94 → valeur numérique |
-| `factionTitles` | `{}` | Titres de faction simulés |
 
-`POST /api/v1/documents/{document_id}/preview` accepte le même état dans `game_systems_state` (snake_case côté API). La réponse échoe cet état et peut inclure `simulation_limits`.
-
-### Exemple `game_systems_state` (API)
-
-```json
-{
-  "attributes": { "sociabilite": 4 },
-  "skills": { "tromperie": 3 },
-  "effort_pool": 10,
-  "reputation_values": {
-    "fr94::HEROINE_A::community::garde::Admiration::community_calculated": 35
-  },
-  "faction_titles": { "garde": "garde_capitaine" }
-}
-```
-
-### Clés de réputation FR94
-
-Format stable (voir `frontend/src/utils/visibilityConditions.ts`) :
-
-```
-fr94::{heroineId}::{targetKind}::{targetId}::{axis}::{readMode}
-```
-
-- **Axes :** `Admiration`, `Prestige`, `Crainte`
-- **Cible :** `heroine` | `npc` | `community`
-- **Mode lecture :** `raw_npc` | `final_npc` | `community_calculated`
-
-Le format legacy `axisId::factionId` reste supporté pour la réputation Story 9.2/9.4 (`reputation_states`).
-
-### `simulation_limits`
-
-Quand la preview locale ne peut pas reproduire le runtime (ex. agrégat communautaire avec témoins/propagation), la réponse inclut des messages explicites. Exemple actuel :
-
-> Agrégat communautaire simulé localement : témoins, propagation et poids PNJ restent responsabilité runtime.
+La réputation simulée est dans l'état d'évaluation (`VisibilityEvalState.reputation`), par clé `axisId::factionId`.
 
 ---
 
@@ -125,36 +93,13 @@ Sociabilité+Tromperie:7
 
 **Utilitaires :** `frontend/src/utils/attributeSkillTest.ts` (`parseAttributeSkillTest`, `formatAttributeSkillTest`).
 
-En **preview playthrough**, le même format est évalué via `parseAttributeSkillTest` + `evaluateSkillCheck` pour router vers les branches test.
+La vue Jouer évalue ce format par `parseAttributeSkillTest` puis `evaluateSkillCheck` (`frontend/src/utils/skillChecks.ts`).
 
----
+**Score :** caractéristique + compétence, contre le DD, sans dé.
 
-## Tests de compétence (skill checks)
-
-Sur un choix, champ `skillCheck` (camelCase dans le JSON dialogue) :
-
-```json
-{
-  "skillCheck": {
-    "attributeId": "sociabilite",
-    "skillId": "tromperie",
-    "dc": 7,
-    "modifier": 0,
-    "branches": {
-      "succès": "SUCCESS",
-      "échec_critique": "CRIT_FAILURE"
-    }
-  }
-}
-```
-
-**Score :** `attribute + skill + modifier` vs `dc`.
-
-**Quatre issues :** `succès_critique` (marge ≥ 5), `succès` (marge ≥ 0), `échec` (marge ≤ -1), `échec_critique` (marge ≤ -5).
-
-Les choix avec skill check **restent visibles** en preview ; le routage utilise `branches[issue]` → `targetNode`.
-
-**Code :** `frontend/src/utils/skillChecks.ts`.
+**Quatre issues :** `succès_critique` (marge ≥ 5), `succès` (marge ≥ 0), `échec` (marge ≤ -1), `échec_critique`
+(marge ≤ -5). Une réponse testée **reste visible** ; l'issue route vers `testCriticalSuccessNode`, `testSuccessNode`,
+`testFailureNode` ou `testCriticalFailureNode`.
 
 ---
 
@@ -166,37 +111,15 @@ Champ `effortCost` (nombre) sur un choix. En preview, si `effortCost > effortPoo
 
 ---
 
-## Réputation FR94
+## Réputation
 
-### Conditions (`visibilityConditions`)
+Condition `reputation` (`axisId`, `factionId`, `operator`, `threshold`) et effet `reputation_delta` (`axisId`,
+`factionId`, `delta`, borné par axe : `reputationDeltaBounds`).
 
-Kind `reputation_fr94` :
+**Paliers (`RepPalier`)** : calculés à la volée depuis la valeur numérique. **Ne pas** persister `RepPalier*` dans
+`dialogueFlags` — la validation document le rejette.
 
-```json
-{
-  "kind": "reputation_fr94",
-  "heroineId": "HEROINE_A",
-  "target": { "kind": "community", "id": "garde" },
-  "axis": "Admiration",
-  "readMode": "community_calculated",
-  "operator": ">=",
-  "threshold": 30
-}
-```
-
-### Effets (`choiceEffects`)
-
-Kind `reputation_delta_fr94` : même structure de cible + `delta` numérique.
-
-### Paliers (`RepPalier`)
-
-Calculés à la volée depuis la valeur numérique (9 paliers : Hostilité → Icône). **Ne pas** persister `RepPalier*` dans `dialogueFlags` — la validation document le rejette.
-
-### Titres de faction
-
-Kind `faction_title` : `flagId` (flag one-way `Flag_faction_titre_{faction}`, seul lu par l'évaluation) ou `titleId`. Les titres ne sont **pas** accordés automatiquement par palier de réputation.
-
-**Code :** `frontend/src/utils/visibilityConditions.ts`.
+**Code :** `frontend/src/utils/visibilityConditions.ts`, `frontend/src/utils/choiceEffects.ts`.
 
 ---
 
@@ -223,8 +146,8 @@ une suite de pas rejouée par `replayPlaythrough` (`utils/playthroughReplay.ts`)
 
 **État simulé, réglable dans le rail :** scores du test (attributs, compétences), traits du PJ,
 respect et influence par locuteur, flags (booléens, compteurs bornés par le catalogue, énumérations),
-effort, réputation FR94 et `axis::faction`, issue imposée aux tests à venir. Le rail affiche aussi la
-synthèse de visibilité (`computeDialoguePreviewCounts`), les limites de simulation, l'historique des
+effort, réputation `axis::faction`, issue imposée aux tests à venir. Le rail affiche aussi la
+synthèse de visibilité (`computeDialoguePreviewCounts`), l'historique des
 effets (effaçable) et la couverture (réponses accessibles non testées, `listUntestedChoices`).
 
 **Raccourcis :** `1–9` choix · `Entrée` continuer · `Retour arrière` · `R` rejouer · `D` tiroir ·
@@ -250,8 +173,7 @@ Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDI
 | API catalogue | `api/routers/mechanics_systems.py`, `services/game_systems_integration_service.py`, `services/skill_catalog_service.py` |
 | Playthrough VN | `frontend/src/components/scene/play/*`, `frontend/src/utils/scenarioPlaythroughEngine.ts` |
 | Éditeur tests | `frontend/src/components/graph/AttributeSkillTestEditor.tsx` |
-| API preview | `api/routers/documents.py`, `api/schemas/dialogue_preview.py`, `api/schemas/game_systems.py` |
 | UI | `GameSystemsIntegrationPanel.tsx`, `scene/play/PlaySimulation.tsx`, `scene/mechanics/MechanicChips.tsx` |
-| Tests | `tests/api/test_mechanics_systems_integration.py`, `tests/api/test_documents_preview_game_systems.py`, `tests/services/test_game_systems_*.py` |
+| Tests | `tests/api/test_mechanics_systems_integration.py`, `tests/api/test_documents_social_diagnostics.py`, `tests/services/test_game_systems_*.py` |
 
 Contrats HTTP détaillés : [`docs/api/api-contracts-api.md`](../api/api-contracts-api.md).

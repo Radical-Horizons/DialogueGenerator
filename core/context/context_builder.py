@@ -188,21 +188,15 @@ class ContextBuilder:
         
         # Configuration des chemins GDD via ConfigManager ou paramètres
         # Priorité : paramètre > ConfigManager > valeur par défaut
-        if gdd_categories_path is not None:
-            self._gdd_categories_path = gdd_categories_path
-        else:
+        if gdd_categories_path is None or gdd_import_path is None:
             from services.config_manager import get_config_manager
+
             config_manager = get_config_manager()
-            self._gdd_categories_path = config_manager.get_gdd_categories_path()
-            # Si toujours None, utilisera la valeur par défaut dans GDDLoader
-        
-        if gdd_import_path is not None:
-            self._gdd_import_path = gdd_import_path
-        else:
-            from services.config_manager import get_config_manager
-            config_manager = get_config_manager()
-            self._gdd_import_path = config_manager.get_gdd_import_path()
-            # Si toujours None, utilisera la valeur par défaut dans GDDLoader
+            gdd_categories_path = gdd_categories_path or config_manager.get_gdd_categories_path()
+            gdd_import_path = gdd_import_path or config_manager.get_gdd_import_path()
+        # None : le GDDLoader prend sa valeur par défaut.
+        self._gdd_categories_path = gdd_categories_path
+        self._gdd_import_path = gdd_import_path
 
         # GDDLoader
         if gdd_loader is None:
@@ -239,15 +233,10 @@ class ContextBuilder:
         # ContextTruncator
         if context_truncator is None:
             from services.context_truncator import ContextTruncator
-            # Laisser ContextTruncator gérer la création du tokenizer
-            # Il détectera automatiquement si tiktoken est disponible
             self._context_truncator = ContextTruncator()
         else:
             self._context_truncator = context_truncator
 
-        # Garder tokenizer pour compatibilité (délègue au truncator)
-        self.tokenizer = self._context_truncator.tokenizer
-        
         # ContextFieldManager (sera créé après load_gdd_files)
         self._context_field_manager: Optional['ContextFieldManager'] = context_field_manager
         
@@ -272,8 +261,7 @@ class ContextBuilder:
     def _count_tokens(self, text: str) -> int:
         """Compte le nombre de tokens dans un texte.
         
-        Délègue le comptage à ContextTruncator qui utilise tiktoken
-        si disponible, sinon un comptage approximatif basé sur les mots.
+        Délègue le comptage à ContextTruncator.
         
         Args:
             text: Le texte pour lequel compter les tokens.
@@ -367,6 +355,11 @@ class ContextBuilder:
             self._gdd_revision += 1
 
     @property
+    def unreadable_gdd_files(self) -> List[str]:
+        """Fichiers GDD trouvés illisibles au dernier ``load_gdd_files()``."""
+        return list(self._gdd_data.unreadable_files) if self._gdd_data is not None else []
+
+    @property
     def gdd_revision(self) -> int:
         """Jeton d'invalidation incrémenté à chaque ``load_gdd_files()``.
 
@@ -388,7 +381,9 @@ class ContextBuilder:
 
         if self._gdd_data is None:
             self.load_gdd_files()
-        return GddNameResolver(self._gdd_data, self._element_repository)
+        gdd_data = self._gdd_data
+        assert gdd_data is not None, "load_gdd_files() pose toujours les données"
+        return GddNameResolver(gdd_data, self._element_repository)
 
     # Propriétés pour compatibilité rétroactive (délèguent à GDDDataAccessor)
     @property

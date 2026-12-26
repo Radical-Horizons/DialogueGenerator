@@ -145,7 +145,7 @@ def _entity_cache_path(
 
 def _gdd_fingerprint(repo_root: Path) -> str:
     """Empreinte du disque GDD (alignée cache runtime)."""
-    from api.utils.gdd_cache import gdd_shard_directory_fingerprint
+    from services.gdd_cache import gdd_shard_directory_fingerprint
 
     gdd_dir = repo_root / "data" / "GDD_categories"
     try:

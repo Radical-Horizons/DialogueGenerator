@@ -1,8 +1,8 @@
 /**
  * Story 20.10 : 409 pendant la frappe dans une scène. Un autre onglet enregistre le même dialogue
- * (révision montée) pendant que l'auteur écrit dans un bloc du Script : la révision serveur est
- * adoptée, la saisie réappliquée, l'annonce « VERSION PLUS RÉCENTE ADOPTÉE · SAISIE RÉAPPLIQUÉE »
- * apparaît dans la région des toasts de la scène, et le texte tapé est relu par le GET.
+ * (révision montée) pendant que l'auteur écrit dans un bloc du Script : les deux versions sont
+ * réunies, l'annonce « SCÈNE MODIFIÉE AILLEURS · LES DEUX VERSIONS SONT RÉUNIES » apparaît dans la
+ * région des toasts de la scène, et le texte tapé est relu par le GET. À deux pages : `scene-conflict`.
  * Aucun appel LLM.
  */
 import { test, expect, type APIRequestContext } from '@playwright/test'
@@ -29,7 +29,7 @@ test.describe('États transverses de la scène (story 20.10)', () => {
     await request.delete(`${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`)
   })
 
-  test('409 pendant la frappe : révision adoptée, saisie réappliquée, annonce de la scène, texte relu', async ({ page, request }, testInfo) => {
+  test('409 pendant la frappe : versions réunies, annonce de la scène, texte relu', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId('e2e-scene-states', testInfo)
     await seedDocumentWithRetry(request, API_BASE, id, {
       schemaVersion: '1.2.0',
@@ -69,11 +69,12 @@ test.describe('États transverses de la scène (story 20.10)', () => {
     await page.keyboard.type('def')
 
     const announce = page.getByTestId('scene-toast-region').getByRole('status')
-    await expect(announce).toContainText('VERSION PLUS RÉCENTE ADOPTÉE', { timeout: E2E_MS.graphLoad })
-    await expect(announce).toContainText('SAISIE RÉAPPLIQUÉE')
+    await expect(announce).toContainText('SCÈNE MODIFIÉE AILLEURS', { timeout: E2E_MS.graphLoad })
+    await expect(announce).toContainText('LES DEUX VERSIONS SONT RÉUNIES')
     await expect(page.getByTestId('scene-status-bar')).toContainText(/(^|[^ ])ENREGISTRÉ/, { timeout: E2E_MS.graphLoad })
     await expect.poll(() => lineOf(request, id, 'node-lame'), { timeout: E2E_MS.graphLoad }).toBe('Elle chante abcdef')
     // Le long message ne sert qu'à un enregistrement qui aboutit après la sortie de la scène.
-    await expect(page.getByText(/Ce dialogue avait été modifié ailleurs/)).toHaveCount(0)
+    await expect(page.getByText(/avait été modifiée ailleurs/)).toHaveCount(0)
+    expect((await readDocument(request, id)).document.title).toBe(`États e2e ${id} (ailleurs)`)
   })
 })

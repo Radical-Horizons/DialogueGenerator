@@ -15,7 +15,7 @@ from services.lore_contradiction_validator import (
     LoreGddFact,
     validate_explicit_lore_contradictions,
 )
-from services.unity_export_validation_service import validate_persisted_document
+from services.unity_export_rendering import render_persisted_export
 from services.unity_persisted_document_io import (
     read_document_blob,
     resolve_unity_dir,
@@ -257,30 +257,21 @@ class BatchValidationService:
 
         # 2) Schéma Unity
         try:
-            schema_result = validate_persisted_document(self._config, doc_id)
-            for message in schema_result.errors:
-                node_id = None
-                for structured in schema_result.errors_structured or []:
-                    if structured.get("message") == message:
-                        node_id = structured.get("node_id")
-                        break
-                issues.append(
+            schema_result = render_persisted_export(self._config, doc_id).validation
+            by_severity: dict[Literal["error", "warning"], list[dict[str, Any]]] = {
+                "error": schema_result.errors_structured,
+                "warning": schema_result.warnings,
+            }
+            for severity, found in by_severity.items():
+                issues.extend(
                     BatchValidationIssue(
-                        type="schema_error",
-                        message=str(message),
-                        severity="error",
+                        type=f"schema_{severity}",
+                        message=issue["message"],
+                        severity=severity,
                         source="schema",
-                        node_id=node_id if isinstance(node_id, str) else None,
+                        node_id=issue.get("node_id"),
                     )
-                )
-            for message in schema_result.warnings:
-                issues.append(
-                    BatchValidationIssue(
-                        type="schema_warning",
-                        message=str(message),
-                        severity="warning",
-                        source="schema",
-                    )
+                    for issue in found
                 )
         except FileNotFoundError:
             issues.append(

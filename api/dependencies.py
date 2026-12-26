@@ -24,6 +24,7 @@ from services.batch_validation_service import BatchValidationService
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
 from services.llm_usage_service import LLMUsageService
 from services.export_log_service import ExportLogService
+from services.llm_catalog_service import LLMCatalogService
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
 from services.cost_governance_service import CostGovernanceService
@@ -67,7 +68,6 @@ if TYPE_CHECKING:
     from services.graph_node_orchestrator import GraphNodeOrchestrator
     from services.graph_prompt_context import GraphPromptContextFactory
     from services.llm_quality_judge_service import LLMQualityJudgeService
-    from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -437,26 +437,6 @@ def get_service_container(request: Request) -> ServiceContainer:
     return container
 
 
-def get_unity_dialogue_orchestrator(
-    request: Request,
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> "UnityDialogueOrchestrator":
-    """Retourne l'orchestrateur Unity Dialogue via le container.
-
-    Le ``request_id`` de la requête est injecté pour homogénéiser les
-    métadonnées de logs et faciliter les tests.
-
-    Args:
-        request: La requête HTTP.
-        request_id: Identifiant de la requête.
-
-    Returns:
-        Instance de UnityDialogueOrchestrator.
-    """
-    container = get_service_container(request)
-    return container.get_unity_dialogue_orchestrator(request_id=request_id)
-
-
 def get_graph_prompt_context_factory(request: Request) -> "GraphPromptContextFactory":
     """Retourne la fabrique de contexte GDD des prompts du graphe via le container.
 
@@ -518,6 +498,22 @@ def get_llm_pricing_service(request: Request) -> LLMPricingService:
         Instance de LLMPricingService.
     """
     return LLMPricingService()
+
+
+def get_llm_catalog_service(
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+) -> LLMCatalogService:
+    """Retourne le service qui modifie ensemble le catalogue des modèles et leurs tarifs.
+
+    Args:
+        config_service: Catalogue des modèles.
+        pricing_service: Grille de tarifs.
+
+    Returns:
+        Instance de LLMCatalogService.
+    """
+    return LLMCatalogService(config_service, pricing_service)
 
 
 # Variables globales _vocab_service et _guides_service supprimées - utilisez ServiceContainer
@@ -720,12 +716,3 @@ def get_dialogue_flag_reference_validation_service(flags: Annotated[FlagCatalogS
     )
 
     return DialogueFlagReferenceValidationService(flags)
-
-
-def get_dialogue_preview_service(request: Request):
-    """Retourne DialoguePreviewService (Story 9.4, preview état masque visibilité)."""
-    from services.dialogue_preview_service import DialoguePreviewService
-
-    container = get_service_container(request)
-    svc: DialoguePreviewService = container.get_dialogue_preview_service()
-    return svc

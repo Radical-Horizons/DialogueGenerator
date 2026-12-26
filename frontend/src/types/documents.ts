@@ -14,7 +14,9 @@ export interface DocumentGetResponse {
   document: Record<string, unknown>
   schemaVersion: string
   revision: number
-  capabilities?: DialogueCapabilities
+  capabilities?: DialogueCapabilities | null
+  /** `saveId` de l'enregistrement qui a écrit cette révision, s'il s'est nommé. */
+  saveId?: string | null
 }
 
 export interface PutDocumentRequest {
@@ -25,7 +27,11 @@ export interface PutDocumentRequest {
   /** Le document a été lu sur le serveur : supprimé entre-temps → 404, jamais recréé. */
   mustExist?: boolean
   /** Ce qui remplace l'état du serveur, qu'il garde alors comme version de la scène (10.5). */
-  versionOrigin?: 'lot' | 'rename' | 'restore'
+  versionOrigin?: 'lot' | 'rename' | 'restore' | 'merge' | 'conflict'
+  /** Nom de cet enregistrement : au 409, le client reconnaît un envoi dont la réponse s'est perdue. */
+  saveId?: string
+  /** Enregistrement encore sans réponse dont `revision` devine le résultat ; 409 si un autre l'a écrite. */
+  afterSaveId?: string
 }
 
 export interface PutDocumentResponse {

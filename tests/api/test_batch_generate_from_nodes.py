@@ -99,7 +99,7 @@ def test_job_rejects_small_batch(
         "/api/v1/unity-dialogues/graph/batch-generate-from-nodes/jobs",
         json={"parents": [_parent_spec(f"n{i}") for i in range(3)]},
     )
-    assert response.status_code in (400, 422)
+    assert response.status_code == 422
 
 
 def test_job_large_batch_returns_202(

@@ -3,9 +3,7 @@
  */
 import apiClient from './client'
 import { API_TIMEOUTS } from '../constants'
-import { buildCostEstimateHeaders, type CostEstimateHeadersInput } from './costEstimateHeaders'
 import type {
-  GenerateUnityDialogueRequest,
   BatchExportRequest,
   BatchExportResponse,
   BatchExportPreviewRequest,
@@ -16,36 +14,6 @@ import type {
   PreviewPromptResponse,
 } from '../types/api'
 import type { ValidateSchemaResponse, ExportPreviewResponse } from '../types/graph'
-
-/**
- * Crée un job de génération Unity Dialogue avec streaming SSE (Story 0.2).
- * 
- * Retourne un job_id et une stream_url pour EventSource.
- */
-export async function createGenerationJob(
-  request: GenerateUnityDialogueRequest,
-  costEstimate?: CostEstimateHeadersInput
-): Promise<{ job_id: string; stream_url: string; status: string }> {
-  const hdr = buildCostEstimateHeaders(costEstimate)
-  const response = await apiClient.post<{ job_id: string; stream_url: string; status: string }>(
-    '/api/v1/dialogues/generate/jobs',
-    request,
-    hdr ? { headers: hdr } : {}
-  )
-  return response.data
-}
-
-/**
- * Annule un job de génération en cours (Story 0.2).
- */
-export async function cancelGenerationJob(
-  job_id: string
-): Promise<{ success: boolean; message: string; job_id: string }> {
-  const response = await apiClient.post<{ success: boolean; message: string; job_id: string }>(
-    `/api/v1/dialogues/generate/jobs/${job_id}/cancel`
-  )
-  return response.data
-}
 
 /**
  * Estime le nombre de tokens pour un contexte donné.

@@ -27,6 +27,7 @@ import {
   openDialogueRef,
   type DialogueRef,
 } from '../store/utils/dialogueOrigin'
+import type { ContextSelection } from '../types/api'
 import { getErrorMessage } from '../types/errors'
 import { choiceHasOpenSlot, type SlotChoice } from '../utils/graphChoiceLabels'
 import {
@@ -59,8 +60,8 @@ function hasUnconnectedChoice(node: Node | undefined): boolean {
   return Array.isArray(choices) && (choices as SlotChoice[]).some(choiceHasOpenSlot)
 }
 
-function contextForParent(parentId: string): Record<string, unknown> {
-  return sceneGenerationFor(parentId).contextSelections as unknown as Record<string, unknown>
+function contextForParent(parentId: string): ContextSelection {
+  return sceneGenerationFor(parentId).contextSelections
 }
 
 function summarizeLocal(items: BatchGenerateParentItem[], cancelled: boolean): BatchGenerateReport {

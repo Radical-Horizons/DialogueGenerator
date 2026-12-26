@@ -7,8 +7,8 @@ from typing import Any, Mapping
 
 from pydantic import TypeAdapter
 
-from api.schemas.choice_effects import ChoiceEffectAtom, ReputationDeltaEffect
-from api.schemas.visibility_conditions import ReputationCondition, VisibilityConditionsBlock
+from models.choice_effects import ChoiceEffectAtom, ReputationDeltaEffect
+from models.visibility_conditions import ReputationCondition, VisibilityConditionsBlock
 from services.game_systems_reputation import validate_dialogue_flags_do_not_store_rep_palier
 
 INFLUENCE_RESPECT_SYSTEM_LABEL = "Influence & Respect (PJ possédés)"

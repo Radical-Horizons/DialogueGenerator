@@ -139,8 +139,6 @@ class TestContextBuilderInitialization:
         assert cb.context_config is not None
         assert "characters" in cb.context_config
         assert cb.context_config["characters"]["1"][0]["path"] == "Nom"
-        # Tiktoken might not be installed in test env, so check if it's None or an instance
-        assert cb.tokenizer is None or hasattr(cb.tokenizer, "encode")
 
     def test_init_with_nonexistent_config_file(self, temp_test_dir: Path, monkeypatch, caplog):
         """Tests ContextBuilder initialization with a non-existent config file."""
@@ -162,14 +160,6 @@ class TestContextBuilderInitialization:
         cb = ContextBuilder(config_file_path=malformed_config_file)
         assert cb.context_config == {} # Should default to empty dict
         assert f"Erreur de décodage JSON pour le fichier de configuration {malformed_config_file}" in caplog.text
-
-    @patch('services.context_truncator.tiktoken', None)
-    @patch('services.context_truncator.TIKTOKEN_AVAILABLE', False)
-    def test_init_without_tiktoken(self, dummy_context_config_file: Path, mock_project_root_for_context_builder, caplog):
-        """Tests ContextBuilder initialization when tiktoken is not available."""
-        cb = ContextBuilder(config_file_path=dummy_context_config_file)
-        assert cb.tokenizer is None
-        assert "tiktoken n'est pas installé" in caplog.text
 
 # More test classes and methods will follow for other functionalities
 # e.g., TestContextBuilderGDDLoading, TestContextBuilderDataAccess, TestContextBuilderContextBuilding, etc.
@@ -201,7 +191,7 @@ class TestContextBuilderGDDLoading:
         self, mock_gdd_project_root: Path, dummy_context_config_file: Path
     ) -> None:
         """Story 3.9 : après mutation disque + invalidation cache, le resolver suit le JSON à jour."""
-        from api.utils.gdd_cache import get_gdd_cache
+        from services.gdd_cache import get_gdd_cache
 
         cb = ContextBuilder(
             config_file_path=dummy_context_config_file,
@@ -257,7 +247,7 @@ class TestContextBuilderGDDLoading:
         cb.load_gdd_files()
 
         assert cb.species == [] # Should be an empty list
-        assert f"Erreur de décodage JSON pour {malformed_json_path.name}" in caplog.text
+        assert f"Fichier GDD illisible, ses fiches manquent : {malformed_json_path.name}" in caplog.text
          # Ensure other files were loaded
         assert len(cb.characters) == 1
 
@@ -278,7 +268,7 @@ class TestContextBuilderGDDLoading:
         
         # The attribute should remain an empty list as per default or if type check fails
         assert cb.communities == [] 
-        assert f"Type de données inattendu pour communautes dans {communities_file_path.name}" in caplog.text
+        assert f"Fichier GDD illisible, ses fiches manquent : {communities_file_path.name}" in caplog.text
 
     def test_load_gdd_files_structure_macro_micro_as_dict(self, mock_gdd_project_root, dummy_context_config_file, caplog):
         """Tests loading structure_macro.json and structure_micro.json when they are single dictionaries."""
@@ -774,26 +764,12 @@ class TestContextBuilderLinkedElements:
 class TestContextBuilderTokenization:
     @patch('services.context_truncator.ContextTruncator')
     def test_count_tokens_with_tiktoken(self, mock_truncator_class, dummy_context_config_file):
-        # Créer un mock de ContextTruncator avec un tokenizer mocké
-        from unittest.mock import MagicMock
         mock_truncator = mock_truncator_class.return_value
-        mock_encoder = MagicMock()
-        mock_encoder.encode.return_value = [0, 0, 0, 0, 0]  # Simulate 5 tokens
-        mock_truncator.tokenizer = mock_encoder
         mock_truncator.count_tokens.return_value = 5
 
         cb = ContextBuilder(config_file_path=dummy_context_config_file)
         assert cb._count_tokens("some text") == 5
         mock_truncator.count_tokens.assert_called_once_with("some text")
-
-    @patch('services.context_truncator.tiktoken', None)
-    @patch('services.context_truncator.TIKTOKEN_AVAILABLE', False)
-    def test_count_tokens_without_tiktoken(self, dummy_context_config_file):
-        cb = ContextBuilder(config_file_path=dummy_context_config_file)
-        assert cb.tokenizer is None
-        assert cb._count_tokens("Hello world test") == 3 # Counts words
-        assert cb._count_tokens("OneWord") == 1
-        assert cb._count_tokens("") == 0
 
 
 class TestContextBuilderCustomFieldsWithModes:

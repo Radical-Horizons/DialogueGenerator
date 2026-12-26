@@ -17,7 +17,7 @@ from slowapi.util import get_remote_address
 
 from api.dependencies import get_auth_service, get_llm_usage_service
 from api.main import app
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from api.middleware.rate_limiter import rate_limit_exception_handler
 from api.routers import auth
 from api.utils.route_table import api_routes
@@ -39,7 +39,6 @@ LOOP_OWNED_ROUTES: dict[str, str] = {
     "scene_lots.cancel_scene_lot": "annule la tâche asyncio du lot",
     "scene_lots.get_scene_lot": "lit l'état du lot que sa tâche écrit",
     "scene_lots.get_scene_lot_for_dialogue": "lit l'état du lot que sa tâche écrit",
-    "streaming.stream_job": "s'abonne au flux d'une tâche de la boucle",
 }
 
 

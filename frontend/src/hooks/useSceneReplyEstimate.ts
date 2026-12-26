@@ -79,7 +79,7 @@ export function buildSceneEstimateRequest(spec: SceneRequestSpec): EstimateCostR
     parent_node_id: spec.parentId,
     parent_node_content: (parent.data ?? {}) as Record<string, unknown>,
     user_instructions: composeSceneInstructions(spec.brief, GRAPH_DEFAULT_REPLY_INSTRUCTION),
-    context_selections: spec.selections as unknown as Record<string, unknown>,
+    context_selections: spec.selections,
     llm_model_identifier: spec.model,
     generate_all_choices: false,
     dialogue_nodes: serializeDialogueNodesForApi(nodes),

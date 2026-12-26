@@ -7,7 +7,7 @@ La CI est déclenchée sur **pull request** vers `main`, sur **push** vers `main
 - **Fichier** : `.github/workflows/ci.yml`
 - **Jobs** (dépendances verrouillées ; versions de Python et de Node dans le workflow) :
   - **Frontend lint** : ESLint à zéro erreur, `tsc`, vulnérabilités des paquets livrés
-  - **Backend** : `ruff check` (bloquant), vulnérabilités (informatif), pytest
+  - **Backend** : `ruff check` et `mypy` (bloquants), vulnérabilités (informatif), pytest
   - **Frontend** : Vitest, en deux parts
   - **PWA** : build, poids du premier écran, `npm run test:e2e:pwa`
   - **Auth E2E** : `npm run test:e2e:auth`
@@ -86,7 +86,7 @@ La CI, `npm run setup` et le déploiement installent des versions exactes, véri
 
 ## Health check
 
-Le endpoint `/health` est couvert par les tests API (`tests/api/test_health.py` et `tests/api/test_health_check.py`). Aucune étape dédiée « health » en CI.
+Le endpoint `/health` est couvert par les tests API (`tests/api/test_health.py` et `tests/api/test_health_check.py`). `tests/test_gunicorn_config.py`, joué par le job Backend, lance le vrai gunicorn avec `gunicorn.conf.py` en mode production et attend `healthy`.
 
 ## Checklist PR graphe
 

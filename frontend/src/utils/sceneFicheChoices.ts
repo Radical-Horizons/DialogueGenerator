@@ -9,22 +9,22 @@ import type {
   GddSearchSelection,
   SceneGddSearch,
   SearchChanges,
-  SelectedElement,
+  ChosenElement,
 } from '../types/sceneSearch'
 import { speakerKey } from './sceneDramatis'
 import { chosenReason, isImposed, pageKey, sceneGddSearch, sentElements, withSceneGddSearch } from './sceneSearch'
 import type { SceneSheet } from './sceneSheet'
 
-type Elements = ElementsByType<SelectedElement>
+type Elements = ElementsByType<ChosenElement>
 
 export interface FicheEntry {
   type: string
   name: string
-  element: SelectedElement
+  element: ChosenElement
 }
 
-function isElement(value: unknown): value is SelectedElement {
-  const element = value as Partial<SelectedElement> | null
+function isElement(value: unknown): value is ChosenElement {
+  const element = value as Partial<ChosenElement> | null
   return (
     typeof element === 'object' &&
     element !== null &&
@@ -40,7 +40,7 @@ function readElements(raw: unknown): Elements {
   if (!raw || typeof raw !== 'object') return read
   for (const [type, group] of Object.entries(raw)) {
     const fiches = Object.entries(group && typeof group === 'object' ? group : {}).filter(([, value]) => isElement(value))
-    if (fiches.length > 0) read[type] = Object.fromEntries(fiches) as Record<string, SelectedElement>
+    if (fiches.length > 0) read[type] = Object.fromEntries(fiches) as Record<string, ChosenElement>
   }
   return read
 }
@@ -68,7 +68,7 @@ function idsOf(elements: Elements): Set<string> {
 }
 
 /** Range une fiche ; un homonyme déjà présent sous ce nom la fait ranger sous son id. */
-function put(elements: Elements, type: string, name: string, element: SelectedElement): Elements {
+function put(elements: Elements, type: string, name: string, element: ChosenElement): Elements {
   const group = elements[type] ?? {}
   const taken = group[name] !== undefined && pageKey(group[name].id) !== pageKey(element.id)
   return { ...elements, [type]: { ...group, ...(taken ? { [element.id]: { ...element, name } } : { [name]: element }) } }
@@ -114,7 +114,7 @@ export function joinedFiches(sheet: SceneSheet): Elements {
 }
 
 /** Raison d'une fiche jointe, figée en texte dès que l'auteur la garde ou l'écarte. */
-export function joinedReason(sheet: SceneSheet, type: string, element: SelectedElement): string {
+export function joinedReason(sheet: SceneSheet, type: string, element: ChosenElement): string {
   return element.reasonLabel ?? chosenReason({ elements: joinedFiches(sheet), start: sceneGddSearch(sheet)?.start }, type, element)
 }
 

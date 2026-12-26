@@ -36,6 +36,7 @@ const archive = (id: string, over: Partial<SceneArchive> = {}): SceneArchive => 
   readable: true,
   scene_count: 35,
   unreadable_scene_count: 0,
+  has_author_data: true,
   kept_as: 'daily',
   ...over,
 })
@@ -185,19 +186,24 @@ describe('BackupsSettings', () => {
     expect(screen.getByText('Aucune scène à ce titre dans cette archive.')).toBeInTheDocument()
   })
 
-  it('archive illisible : signalée, seulement téléchargeable', async () => {
+  it('archive illisible : signalée, elle reste sur le serveur', async () => {
     vi.mocked(getSceneBackups).mockResolvedValue(
       backups({ archives: [archive('ok'), archive('abimee', { readable: false, scene_count: null, kept_as: null })] }),
     )
-    vi.mocked(downloadSceneArchive).mockResolvedValue(new Blob(['PK']))
     renderSection()
     const row = await screen.findByTestId('backup-archive-abimee')
     expect(row).toHaveTextContent('ARCHIVE ILLISIBLE')
-    expect(within(row).queryByRole('button', { name: /Récupérer/ })).toBeNull()
+    // Le serveur ne peut pas en retirer les comptes : il ne la donne pas.
+    expect(within(row).queryAllByRole('button')).toEqual([])
     expect(within(screen.getByTestId('backup-archive-ok')).getByRole('button', { name: /Récupérer/ })).toBeEnabled()
-    await userEvent.click(within(row).getByRole('button', { name: /Télécharger/ }))
+  })
+
+  it('archive lisible : se télécharge sous son nom', async () => {
+    vi.mocked(downloadSceneArchive).mockResolvedValue(new Blob(['PK']))
+    renderSection()
+    await userEvent.click(await screen.findByRole('button', { name: /Télécharger/ }))
     await waitFor(() =>
-      expect(triggerBlobDownload).toHaveBeenCalledWith(expect.objectContaining({ filename: 'abimee.zip' })),
+      expect(triggerBlobDownload).toHaveBeenCalledWith(expect.objectContaining({ filename: 'a1.zip' })),
     )
   })
 

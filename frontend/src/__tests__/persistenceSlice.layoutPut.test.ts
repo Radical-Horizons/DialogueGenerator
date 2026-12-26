@@ -5,6 +5,7 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as documentsAPI from '../api/documents'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import * as journal from '../utils/graphJournal'
 
@@ -19,6 +20,7 @@ vi.mock('../api/documents', () => ({
 vi.mock('../api/graph', () => ({ validateGraph: vi.fn().mockResolvedValue({ errors: [], warnings: [] }) }))
 
 const DOC_ID = 'scene-a'
+const JOURNAL_KEY = { userId: 'ana', documentId: DOC_ID }
 const HOME = { x: 520, y: 0 }
 const MOVED = { x: 900, y: 80 }
 
@@ -45,6 +47,7 @@ beforeEach(async () => {
   vi.stubGlobal('indexedDB', new IDBFactory())
   vi.clearAllMocks()
   state().resetGraph()
+  useAuthStore.setState({ user: { id: 'ana', username: 'ana', role: 'writer', is_active: true } })
   vi.mocked(documentsAPI.getDocument).mockResolvedValue({
     document: {
       schemaVersion: '1.2.0',
@@ -80,7 +83,7 @@ describe('PUT de la disposition', () => {
     expect(documentPuts.flatMap((put) => vi.mocked(put).mock.calls)).toHaveLength(1)
     expect(documentsAPI.putLayout).not.toHaveBeenCalled()
     expect(documentsAPI.putLayoutKeepalive).not.toHaveBeenCalled()
-    expect(await journal.readJournalEntry(DOC_ID)).toBeNull()
+    expect(await journal.readJournalEntry(JOURNAL_KEY)).toBeNull()
     expect(state()).toMatchObject({ hasUnsavedChanges: false, isSaving: false, layoutRevision: 1 })
     expect(state().lastSavedAt).not.toBeNull()
   })
@@ -109,12 +112,12 @@ describe('PUT de la disposition', () => {
     move(MOVED)
     vi.mocked(documentsAPI.putLayout).mockRejectedValueOnce(new Error('Network Error'))
     await expect(state().saveDialogue()).rejects.toThrow()
-    expect(await journal.readJournalEntry(DOC_ID)).not.toBeNull()
+    expect(await journal.readJournalEntry(JOURNAL_KEY)).not.toBeNull()
 
     move(HOME)
     await state().saveDialogue()
     expect(sentPositions(documentsAPI.putLayout)).toEqual([MOVED, HOME])
-    expect(await journal.readJournalEntry(DOC_ID)).toBeNull()
+    expect(await journal.readJournalEntry(JOURNAL_KEY)).toBeNull()
   })
 
   it('une carte remise en place pendant l’envoi repart à sa place d’origine', async () => {
@@ -153,14 +156,23 @@ describe('PUT de la disposition', () => {
     expect(documentsAPI.putLayout).toHaveBeenCalledTimes(2)
   })
 
-  it('document remplacé ailleurs : la disposition du graphe ouvert part avec lui', async () => {
+  it('scène modifiée ailleurs : la carte bougée là-bas y reste, celle bougée ici part', async () => {
     await open()
-    type('« Entre donc. »')
+    move(MOVED)
+    vi.mocked(documentsAPI.getLayout).mockResolvedValue({
+      layout: { nodes: {}, nodesLR: { START: { x: 40, y: 40 }, 'node-a': HOME } },
+      revision: 6,
+    })
+    const { document } = await documentsAPI.getDocument(DOC_ID)
     vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
-      Object.assign(new Error('409'), { response: { status: 409, data: { revision: 8, document: {} } } }),
+      Object.assign(new Error('Conflit'), { response: { status: 409, data: { revision: 9, document } } }),
     )
     await state().saveDialogue()
-    expect(sentPositions(documentsAPI.putLayout)).toEqual([HOME])
+
+    const [, sent] = vi.mocked(documentsAPI.putLayout).mock.calls[0]
+    expect(sent.revision).toBe(6)
+    expect(sent.layout.nodesLR).toEqual({ START: { x: 40, y: 40 }, 'node-a': MOVED })
+    expect(state().nodes.map((node) => node.position)).toEqual([{ x: 40, y: 40 }, MOVED])
   })
 
   it('première ouverture : la disposition calculée part, puis la frappe ne la renvoie pas', async () => {

@@ -9,7 +9,7 @@ from api.services.in_memory_batch_job_manager import (
     ACTIVE_STATUSES,
     InMemoryBatchJobManager,
 )
-from api.utils.job_ownership import job_owner_key
+from services.job_ownership import job_owner_key
 
 
 def resolve_resume_job_id(

@@ -86,14 +86,14 @@ describe('Toast — région de la scène (story 20.10)', () => {
   it('annonce mono : deux lignes dans un `status`', () => {
     render(<SceneToastRegion />)
     act(() => {
-      toastManager.show('VERSION PLUS RÉCENTE ADOPTÉE\nSAISIE RÉAPPLIQUÉE', 'info', undefined, undefined, {
+      toastManager.show('SCÈNE MODIFIÉE AILLEURS\nLES DEUX VERSIONS SONT RÉUNIES', 'info', undefined, undefined, {
         placement: 'scene',
         mono: true,
       })
     })
     const status = within(screen.getByTestId('scene-toast-region')).getByRole('status')
-    expect(status).toHaveTextContent('VERSION PLUS RÉCENTE ADOPTÉESAISIE RÉAPPLIQUÉE')
-    expect(within(status).getByText('SAISIE RÉAPPLIQUÉE')).toHaveStyle({ display: 'block' })
+    expect(status).toHaveTextContent('SCÈNE MODIFIÉE AILLEURSLES DEUX VERSIONS SONT RÉUNIES')
+    expect(within(status).getByText('LES DEUX VERSIONS SONT RÉUNIES')).toHaveStyle({ display: 'block' })
   })
 
   it('région démontée : ses toasts encore affichés passent au conteneur global', () => {

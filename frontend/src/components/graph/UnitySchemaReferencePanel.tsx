@@ -74,16 +74,9 @@ export function UnitySchemaReferencePanel({ isOpen, onClose }: UnitySchemaRefere
       )}
       {!loading && schema && (
         <div data-testid="schema-reference-content">
-          {!schema.available && (
-            <p style={{ color: theme.text.secondary, fontSize: '0.82rem' }}>
-              Schéma indisponible en production — source : {schema.source_path}
-            </p>
-          )}
-          {schema.version && (
-            <p style={{ margin: '0 0 8px', fontSize: '0.82rem' }}>
-              Version : <strong>{schema.version}</strong>
-            </p>
-          )}
+          <p style={{ margin: '0 0 8px', fontSize: '0.82rem' }}>
+            Version : <strong>{schema.version}</strong>
+          </p>
           <p style={{ margin: '0 0 8px', fontSize: '0.82rem', color: theme.text.secondary }}>
             Champs racine requis : {schema.required_root_fields.join(', ')}
           </p>

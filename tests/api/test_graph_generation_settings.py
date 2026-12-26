@@ -21,11 +21,10 @@ from api.dependencies import (
     get_dialogue_tree_expansion_service,
     get_llm_pricing_service,
     get_token_estimation_service,
-    get_unity_dialogue_orchestrator,
 )
 from api.main import app
 from api.routers.graph_router_helpers import apply_max_completion_tokens
-from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueResponse
+from api.schemas.dialogue import ContextSelection
 from core.context.context_builder import ContextBuilder
 from core.llm.fallback_client import FallbackLLMClient
 from services.dialogue_tree_expansion_service import (
@@ -34,7 +33,6 @@ from services.dialogue_tree_expansion_service import (
 )
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
 from services.scene_dramatis import split_scene_place
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 # Fixtures partagées avec le test d'inventaire de 20.4 (vraie fabrique, LLM factice).
 from tests.api.test_graph_scene_tone_profile import (  # noqa: F401
@@ -312,14 +310,10 @@ def test_expand_tree_route_passes_scene_settings() -> None:
             failed_parents=[],
             failed_parent_details=[],
             expansion_status="complete",
-            title="Réglages",
         )
     )
     app.dependency_overrides[get_config_service] = lambda: config
     app.dependency_overrides[get_dialogue_tree_expansion_service] = lambda: expansion
-    app.dependency_overrides[get_unity_dialogue_orchestrator] = lambda: MagicMock(
-        spec=UnityDialogueOrchestrator
-    )
     fake_client = MagicMock()
     fake_client.max_tokens = 4000
     try:
@@ -352,27 +346,14 @@ def test_expand_tree_route_passes_scene_settings() -> None:
     kwargs = expansion.expand.await_args.kwargs
     assert kwargs["game_rules"] == RULES
     assert kwargs["system_prompt_override"] == SYSTEM
-    assert kwargs["max_completion_tokens"] == 2000
-    assert kwargs["reasoning_effort"] == "high"
-    assert fake_client.max_tokens == 2000
+    assert kwargs["llm_client"] is fake_client
+    assert (fake_client.max_tokens, fake_client.reasoning_effort) == (2000, "high")
 
 
 @pytest.mark.asyncio
 async def test_expand_tree_service_passes_settings_to_start_and_children() -> None:
     """Expand-tree : le START et chaque suite reçoivent règles et prompt système."""
-    unity = MagicMock()
-    start_json = json.dumps(
-        [{"id": "START", "speaker": NPC, "line": "Bonjour", "choices": [{"text": "A"}]}]
-    )
-    unity.generate = AsyncMock(
-        return_value=GenerateUnityDialogueResponse(
-            json_content=start_json,
-            title="Test",
-            raw_prompt="prompt",
-            prompt_hash="hash",
-            estimated_tokens=100,
-        )
-    )
+    start_node = {"id": "START", "speaker": NPC, "line": "Bonjour", "choices": [{"text": "A"}]}
     children: List[Dict[str, Any]] = []
 
     async def fake_generate(**kwargs: Any) -> GenerationResult:
@@ -394,10 +375,13 @@ async def test_expand_tree_service_passes_settings_to_start_and_children() -> No
 
     graph = MagicMock()
     graph.generate = fake_generate
-    service = DialogueTreeExpansionService(graph_orchestrator=graph)
+    graph.generate_opening = AsyncMock(
+        return_value=GenerationResult(nodes=[start_node], suggested_connections=[], parent_node_id="")
+    )
+    service = DialogueTreeExpansionService(graph, MagicMock())
+    llm_client = MagicMock()
     await service.expand(
-        unity_orchestrator=unity,
-        llm_client=MagicMock(),
+        llm_client=llm_client,
         user_instructions="Scène",
         context_selections=ContextSelection(characters_full=[NPC]),
         max_depth=1,
@@ -405,17 +389,15 @@ async def test_expand_tree_service_passes_settings_to_start_and_children() -> No
         llm_model_identifier="gpt-5.6-luna",
         system_prompt_override=SYSTEM,
         game_rules=RULES,
-        max_completion_tokens=2000,
-        reasoning_effort="high",
     )
 
-    start = unity.generate.await_args.args[0]
+    start, start_client = graph.generate_opening.await_args.args
+    assert start_client is llm_client
     assert start.game_rules == RULES
     assert start.system_prompt_override == SYSTEM
-    assert start.max_completion_tokens == 2000
-    assert start.reasoning_effort == "high"
     assert children
     for kwargs in children:
+        assert kwargs["llm_client"] is llm_client
         assert kwargs["game_rules"] == RULES
         assert kwargs["system_prompt_override"] == SYSTEM
 
@@ -425,20 +407,15 @@ async def test_expand_tree_start_splits_place_and_keeps_default_on_blank_prompt(
     context_builder: ContextBuilder,
 ) -> None:
     """Expand-tree : le lieu du START est rangé en région + sous-lieu ; un prompt blanc = défaut."""
-    unity = MagicMock()
-    unity.dialogue_service.context_builder = context_builder
-    unity.generate = AsyncMock(
-        return_value=GenerateUnityDialogueResponse(
-            json_content=json.dumps([{"id": "START", "speaker": NPC, "line": "Bonjour"}]),
-            title="Test",
-            raw_prompt="prompt",
-            prompt_hash="hash",
-            estimated_tokens=100,
+    graph = MagicMock()
+    graph.generate_opening = AsyncMock(
+        return_value=GenerationResult(
+            nodes=[{"id": "START", "speaker": NPC, "line": "Bonjour"}],
+            suggested_connections=[],
+            parent_node_id="",
         )
     )
-    service = DialogueTreeExpansionService(graph_orchestrator=MagicMock())
-    await service.expand(
-        unity_orchestrator=unity,
+    await DialogueTreeExpansionService(graph, context_builder).expand(
         llm_client=MagicMock(),
         user_instructions="Scène",
         context_selections=ContextSelection(
@@ -450,7 +427,7 @@ async def test_expand_tree_start_splits_place_and_keeps_default_on_blank_prompt(
         system_prompt_override="   ",
     )
 
-    start = unity.generate.await_args.args[0]
+    start = graph.generate_opening.await_args.args[0]
     assert start.system_prompt_override is None
     assert start.context_selections.scene_location == {"lieu": REGION, "sous_lieu": SUB_PLACE}
     assert REGION in (start.context_selections.locations_excerpt or [])
@@ -463,7 +440,6 @@ def test_fallback_client_applies_max_tokens_to_every_client() -> None:
     def create(model_id: str, **_kwargs: Any) -> Any:
         client = MagicMock()
         client.max_tokens = 4000
-        client.get_max_tokens.return_value = 4000
         created.append(client)
         return client
 
@@ -472,7 +448,7 @@ def test_fallback_client_applies_max_tokens_to_every_client() -> None:
     first = fallback._get_client(0)
     second = fallback._get_client(1)
 
-    assert fallback.get_max_tokens() == 2000
+    assert fallback.max_tokens == 2000
     assert first.max_tokens == 2000
     assert second.max_tokens == 2000
 

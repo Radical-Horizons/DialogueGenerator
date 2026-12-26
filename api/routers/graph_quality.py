@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import time
-from functools import partial
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, status
@@ -23,7 +21,7 @@ from api.dependencies import (
 )
 from api.exceptions import APIException, InternalServerException, ValidationException
 from api.routers.auth import get_current_user
-from api.schemas.dialogue_quality import (
+from models.dialogue_quality import (
     EvaluateDialogueQualityRequest,
     EvaluateDialogueQualityResponse,
 )
@@ -38,7 +36,6 @@ from api.schemas.graph import (
     DetectContextDroppingResponse,
 )
 from api.utils.context_dropping_response import build_detect_context_dropping_response
-from core.llm.usage_recording import record_off_loop
 from models.llm_usage import QUALITY_ENDPOINT
 from services.ai_slop_detector import (
     AISlopDetector,
@@ -283,7 +280,6 @@ async def evaluate_dialogue_quality(
     else:
         primary_model = LLMQualityJudgeService.resolve_default_model_id(config_service)
 
-    t0 = time.perf_counter()
     try:
         # Le juge reçoit tout le graphe : sa taille en JSON borne celle du prompt.
         prompt_tokens, completion_tokens = token_service.estimate_tokens(
@@ -295,8 +291,8 @@ async def evaluate_dialogue_quality(
             pricing_service.calculate_cost(primary_model, prompt_tokens, completion_tokens),
             request_id,
         )
-        # Le client enregistre lui-même l'usage et le coût de l'appel ; un second
-        # track_usage ici comptait chaque évaluation deux fois dans le budget (2026-11-19).
+        # Le client inscrit lui-même son appel, raté ou non : un second ``track_usage`` ici
+        # comptait chaque évaluation deux fois (2026-11-19).
         llm_client = create_llm_client_for_router(
             primary_model,
             config_service,
@@ -329,29 +325,6 @@ async def evaluate_dialogue_quality(
             "Évaluation qualité LLM échouée (request_id=%s)",
             request_id,
         )
-        duration_ms = int((time.perf_counter() - t0) * 1000)
-        try:
-            await record_off_loop(
-                partial(
-                    usage_service.track_usage,
-                    request_id=request_id,
-                    model_name=primary_model,
-                    prompt_tokens=0,
-                    completion_tokens=0,
-                    total_tokens=0,
-                    duration_ms=max(1, duration_ms),
-                    success=False,
-                    endpoint=_QUALITY_ENDPOINT,
-                    k_variants=1,
-                    error_message=str(exc),
-                )
-            )
-        except Exception as track_exc:
-            logger.debug(
-                "track_usage échec juge ignoré (request_id=%s): %s",
-                request_id,
-                track_exc,
-            )
         raise InternalServerException(
             message=f"Échec de l'évaluation qualité LLM : {exc}",
             details={"error": str(exc)},

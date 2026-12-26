@@ -1,41 +1,78 @@
-# DialogueGenerator/llm_client.py
+"""Interface des clients LLM, et client factice."""
 import asyncio
 import json
 import logging
 import os
+import re
 from abc import ABC, abstractmethod
 from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Sequence, Tuple, Type, Union
 from pydantic import BaseModel, ValidationError
-import inspect
-import re
 
-from core.llm.tool_calling import ToolCall, ToolCallingUnsupportedError, ToolTurn, ToolTurnUsage
+from core.llm.answers import Answer, CallUsage
+from core.llm.tool_calling import ToolCall, ToolCallingUnsupportedError, ToolTurn
 
 logger = logging.getLogger(__name__)
 
 class ILLMClient(ABC):
-    """Interface pour les clients LLM."""
+    """Interface des clients LLM : les réglages que l'appelant pose avant l'appel, la demande, et son coût.
+
+    Un client qui diffuse a aussi ``generate_variants_streaming`` : il rend des ``StreamChunk``,
+    puis la réponse de chaque variante.
+    """
+
+    model_name: str = "unknown"
+    """Modèle facturé."""
+
+    system_prompt_template: Optional[str] = None
+    """Instructions système quand l'appelant n'en donne pas."""
+
+    max_tokens: Optional[int] = None
+    """Plafond de tokens de la réponse ; ``None`` = celui du modèle."""
+
+    reasoning_effort: Optional[str] = None
+    """Niveau de raisonnement ; ``None`` = celui du modèle. Sans effet sur un modèle qui ne raisonne pas."""
+
+    reasoning_summary: Optional[str] = None
+    """``auto`` demande un résumé du raisonnement. Sans effet sur un modèle qui n'en donne pas."""
+
+    simulated: bool = False
+    """Client factice : rien n'est facturé ni inscrit à l'usage."""
+
+    last_call_cost: float = 0.0
+    """Coût du dernier appel inscrit à l'usage, en dollars, réponse inutilisable comprise."""
+
+    last_usage_prompt_tokens: int = 0
+    """Tokens d'entrée du dernier appel inscrit."""
+
+    last_usage_completion_tokens: int = 0
+    """Tokens de sortie du dernier appel inscrit."""
+
     @abstractmethod
-    async def generate_variants(self, prompt: str, k: int, response_model: Optional[Type[BaseModel]] = None, previous_dialogue_context: Optional[List[Dict[str, Any]]] = None, user_system_prompt_override: Optional[str] = None) -> List[Union[str, BaseModel]]:
-        """
-        Génère k variantes de texte à partir du prompt donné.
+    async def generate_variants(
+        self,
+        prompt: str,
+        k: int = 1,
+        response_model: Optional[Type[BaseModel]] = None,
+        previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
+        user_system_prompt_override: Optional[str] = None,
+    ) -> List[Answer]:
+        """Demande ``k`` variantes d'une réponse.
 
         Args:
-            prompt (str): Le prompt à envoyer au LLM.
-            k (int): Le nombre de variantes à générer.
-            response_model (Optional[Type[BaseModel]]): Le modèle Pydantic attendu pour la sortie structurée.
-            previous_dialogue_context (Optional[List[Dict[str, Any]]]): Contexte de dialogue précédent.
-            user_system_prompt_override (Optional[str]): Pour surcharger le system prompt.
+            prompt: Prompt envoyé au modèle.
+            k: Nombre de variantes.
+            response_model: Schéma demandé, ``None`` pour un texte libre.
+            previous_dialogue_context: Messages précédents de la conversation.
+            user_system_prompt_override: Remplace ``system_prompt_template``.
 
         Returns:
-            list[Union[str, BaseModel]]: Une liste de k éléments, chaque élément étant une variante ou une instance de response_model.
-        """
-        pass
+            Une réponse par variante. Inutilisable (coupée, refusée, hors schéma), elle est rendue en
+            ``UnusableAnswer`` et déjà inscrite à l'usage. La liste est plus courte que ``k`` si le
+            fournisseur a cessé de répondre après une variante exploitable.
 
-    @abstractmethod
-    def get_max_tokens(self) -> int:
-        """Retourne le nombre maximum de tokens que le modèle peut gérer pour un prompt."""
-        pass
+        Raises:
+            LLMProviderError: Le fournisseur n'a rendu aucune réponse exploitable avant de cesser de répondre.
+        """
 
     async def run_tool_turn(
         self,
@@ -51,7 +88,8 @@ class ILLMClient(ABC):
     ) -> ToolTurn:
         """Fait un tour d'une conversation où le modèle peut appeler des outils.
 
-        Contrairement à ``generate_variants``, une erreur est levée, jamais rendue en texte.
+        Contrairement à ``generate_variants``, une réponse inutilisable est levée (``ToolTurnError``) :
+        la conversation ne peut pas continuer sans elle.
 
         Args:
             instructions: Consigne système, identique à chaque tour de la conversation.
@@ -73,13 +111,9 @@ class ILLMClient(ABC):
         """
         raise ToolCallingUnsupportedError(f"{type(self).__name__} ne gère pas les appels d'outils.")
 
-    async def close(self):
-        if hasattr(self, 'client') and hasattr(self.client, 'close'): # Vérifier si le client existe et a une méthode close
-            if inspect.iscoroutinefunction(self.client.close):
-                await self.client.close()
-            else:
-                self.client.close() # Pour les clients synchrones si jamais ils sont utilisés dans l'interface
-        pass
+    async def close(self) -> None:
+        """Libère la connexion du client ; rien à faire pour un client qui n'en garde pas."""
+
 
 DUMMY_LLM_DELAY_ENV = "DUMMY_LLM_DELAY_SECONDS"
 
@@ -168,7 +202,7 @@ def passages_containing(message: str, texts: Sequence[str]) -> List[int]:
 
 
 def scripted_tool_turn(
-    rank: int, calls: Sequence[Tuple[str, Dict[str, Any]]], usage: ToolTurnUsage = ToolTurnUsage(1000, 100, 1100)
+    rank: int, calls: Sequence[Tuple[str, Dict[str, Any]]], usage: CallUsage = CallUsage(1000, 100, 1100)
 ) -> ToolTurn:
     """Tour joué : les items et appels qu'un modèle rendrait, raisonnement compris.
 
@@ -201,8 +235,9 @@ def _dummy_tool_script() -> Optional[List[List[Tuple[str, Dict[str, Any]]]]]:
 
 
 class DummyLLMClient(ILLMClient):
+    """Client sans réseau : réponses factices, pour le développement sans clé et les tests."""
+
     simulated = True
-    """Aucun appel facturé : la diffusion et l'usage le savent (coût 0, rien d'inscrit)."""
 
     def __init__(self, delay_seconds: Optional[float] = None):
         """Client factice, sans réseau.
@@ -210,12 +245,7 @@ class DummyLLMClient(ILLMClient):
         Args:
             delay_seconds: Délai par variante ; ``None`` lit ``DUMMY_LLM_DELAY_SECONDS``.
         """
-        super().__init__()
         self.delay_seconds = _dummy_delay_from_env() if delay_seconds is None else delay_seconds
-        self.last_call_cost: float = 0.0
-        self.last_usage_prompt_tokens: int = 0
-        self.last_usage_completion_tokens: int = 0
-        self.reasoning_summary: Optional[str] = None
         logger.info(f"DummyLLMClient initialisé avec un délai de {self.delay_seconds}s par variante.")
 
     async def run_tool_turn(self, *, input_items: List[Dict[str, Any]], **request: Any) -> ToolTurn:
@@ -236,9 +266,17 @@ class DummyLLMClient(ILLMClient):
         ]
         return scripted_tool_turn(done + 1, calls)
 
-    async def generate_variants(self, prompt: str, k: int, response_model: Optional[Type[BaseModel]] = None, previous_dialogue_context: Optional[List[Dict[str, Any]]] = None, user_system_prompt_override: Optional[str] = None) -> List[Union[str, BaseModel]]:
+    async def generate_variants(
+        self,
+        prompt: str,
+        k: int = 1,
+        response_model: Optional[Type[BaseModel]] = None,
+        previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
+        user_system_prompt_override: Optional[str] = None,
+    ) -> List[Answer]:
+        """Rend ``k`` variantes factices, après le délai réglé pour chacune."""
         logger.info(f"DummyLLMClient (délai={self.delay_seconds}s): Début de la génération de {k} variante(s). response_model: {response_model.__name__ if response_model else 'None'}")
-        variants = []
+        variants: List[Answer] = []
         for i in range(k):
             if self.delay_seconds > 0:
                 await asyncio.sleep(self.delay_seconds)
@@ -252,7 +290,6 @@ class DummyLLMClient(ILLMClient):
         response_model: Optional[Type[BaseModel]] = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-        chunk_callback: Optional[Any] = None,
     ) -> AsyncIterator[Any]:
         """Diffuse comme le client OpenAI : trace factice (si demandée), JSON en morceaux, résultat.
 
@@ -285,7 +322,7 @@ class DummyLLMClient(ILLMClient):
                 chunks.append(
                     StreamChunk(
                         event_type="response.reasoning_summary_text.done",
-                        data={"item_id": f"dummy-reasoning-{i}", "text": "".join(DUMMY_TRACE_PIECES), "simulated": True},
+                        data={"item_id": f"dummy-reasoning-{i}", "simulated": True},
                     )
                 )
             event_type = (
@@ -299,8 +336,6 @@ class DummyLLMClient(ILLMClient):
             pause = self.delay_seconds / len(chunks) if chunks else 0.0
             for chunk in chunks:
                 await asyncio.sleep(pause)
-                if chunk_callback is not None:
-                    await chunk_callback(chunk)
                 yield chunk
             yield variant
 
@@ -405,9 +440,3 @@ class DummyLLMClient(ILLMClient):
         except ValidationError as e_dummy_parse:
             logger.warning(f"DummyLLMClient: Erreur de validation Pydantic factice {response_model.__name__} pour la variante {i+1}: {e_dummy_parse}. Retour d'un dict brut: {dummy_data}")
             return dummy_data
-        except Exception as e_generic_dummy:
-            logger.error(f"DummyLLMClient: Erreur générique lors de la simulation de variante structurée: {e_generic_dummy}")
-            return f"// Erreur Dummy LLM: {e_generic_dummy}"
-
-    def get_max_tokens(self) -> int:
-        return 16000

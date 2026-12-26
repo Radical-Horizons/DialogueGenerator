@@ -76,8 +76,7 @@ def main():
         if result.invalid_fields:
             print("\n[ERREUR] Problemes detectes:")
             for issue in result.invalid_fields:
-                severity_icon = "[ERREUR]" if issue.severity == "error" else "[WARNING]"
-                print(f"  {severity_icon} {issue.field_path}")
+                print(f"  - {issue.field_path}")
                 print(f"     {issue.message}")
                 if issue.suggested_path:
                     print(f"     -> Suggestion: {issue.suggested_path}")
@@ -95,23 +94,18 @@ def main():
             print("\n" + report)
         else:
             print("\n=== RÉSUMÉ DE VALIDATION ===")
-            total_errors = 0
-            total_warnings = 0
+            total_invalid = 0
             
             for element_type, result in validation_results.items():
-                errors = sum(1 for i in result.invalid_fields if i.severity == "error")
-                warnings = sum(1 for i in result.invalid_fields if i.severity == "warning")
-                total_errors += errors
-                total_warnings += warnings
-                
+                total_invalid += len(result.invalid_fields)
                 status = "[OK]" if len(result.invalid_fields) == 0 else "[ERREUR]"
                 print(f"{status} {element_type}: {len(result.valid_fields)}/{result.total_fields_in_config} valides")
                 if result.invalid_fields:
-                    print(f"   {errors} erreur(s), {warnings} avertissement(s)")
+                    print(f"   {len(result.invalid_fields)} champ(s) absent(s) du GDD")
             
-            print(f"\nTotal: {total_errors} erreur(s), {total_warnings} avertissement(s)")
+            print(f"\nTotal: {total_invalid} champ(s) absent(s) du GDD")
             
-            if total_errors == 0 and total_warnings == 0:
+            if not total_invalid:
                 print("\n[OK] Tous les champs sont valides!")
                 sys.exit(0)
             else:

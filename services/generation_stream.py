@@ -6,8 +6,8 @@ les reçoit (``StreamChunk``), en tire un **brouillon** (titre, réplique, texte
 réponses) et tient le coût engagé, que l'appel aille au bout ou non.
 
 Le puits passe par une ``ContextVar``, comme la provenance : seul
-``UnityDialogueGenerationService.generate_dialogue_node`` (et la boucle de la page
-Générer) le lit, l'orchestrateur du graphe et son aiguillage n'en savent rien.
+``UnityDialogueGenerationService.generate_dialogue_node`` le lit, l'orchestrateur du
+graphe et son aiguillage n'en savent rien.
 """
 
 from __future__ import annotations
@@ -26,10 +26,9 @@ from pydantic import ValidationError
 from api.exceptions import APIException
 from core.llm.errors import provider_failure
 from core.llm.openai.stream_parser import StreamChunk
-from core.llm.usage_recording import cancelled_after_recording
+from core.llm.usage_recording import interruptible_calls
 from services.context_truncator import ContextTruncator
 from services.llm_call_provenance import capture_llm_cost
-from services.llm_cost_estimation import as_float
 from services.token_estimation_service import count_prompt_tokens_for_model
 
 logger = logging.getLogger(__name__)
@@ -273,15 +272,6 @@ def extract_partial_node(prefix: str) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def is_simulated_client(llm_client: Any) -> bool:
-    """Vrai pour un client factice (aucun appel facturé, aucun usage à inscrire)."""
-    try:
-        return getattr(llm_client, "simulated", False) is True
-    except Exception:
-        logger.exception("Nature du client LLM indéterminée, traité comme facturé")
-        return False
-
-
 class GenerationStreamSink:
     """Reçoit les morceaux d'un appel diffusé et en publie brouillon, trace et coût engagé.
 
@@ -291,6 +281,7 @@ class GenerationStreamSink:
     Args:
         model_name: Modèle facturé (prix de ``LLMPricingService``).
         publish: Reçoit chaque événement ``draft`` / ``trace`` (``None`` : rien n'est publié).
+        stopped_by_author: Dit si l'auteur a demandé l'arrêt (sinon : panne, délai, arrêt du serveur).
         pricing_service: Service de prix (``calculate_cost``) ; absent = coût 0.
         draft_interval_seconds: Écart minimal entre deux brouillons publiés.
         clock: Horloge monotone (tests).
@@ -301,11 +292,13 @@ class GenerationStreamSink:
         *,
         model_name: str,
         publish: Optional[PublishFn] = None,
+        stopped_by_author: Callable[[], bool] = lambda: False,
         pricing_service: Optional[Any] = None,
         draft_interval_seconds: float = DEFAULT_DRAFT_INTERVAL_SECONDS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.model_name = model_name
+        self.stopped_by_author = stopped_by_author
         self._publish = publish
         self._pricing_service = pricing_service
         self._draft_interval = max(0.0, draft_interval_seconds)
@@ -353,7 +346,7 @@ class GenerationStreamSink:
         if not self.started or self.simulated or self._pricing_service is None:
             return 0.0
         try:
-            cost = self._pricing_service.calculate_cost(
+            return self._pricing_service.calculate_cost(
                 model_name=self.model_name,
                 prompt_tokens=self.prompt_tokens,
                 completion_tokens=self.completion_tokens,
@@ -361,7 +354,6 @@ class GenerationStreamSink:
         except Exception:
             logger.exception("Coût engagé incalculable pour %s", self.model_name)
             return 0.0
-        return as_float(cost)
 
     @property
     def received_tokens(self) -> int:
@@ -438,13 +430,13 @@ class GenerationStreamSink:
             # Réponse coupée par l'API : le client inscrit son usage réel s'il est donné.
             self.completed = True
 
-    def end_call(self, succeeded: bool) -> None:
-        """Le flux est allé au bout ; s'il a rendu un résultat, le client a inscrit l'usage réel.
+    def end_call(self, answered: bool) -> None:
+        """Le flux est allé au bout ; s'il a rendu une réponse, même inutilisable, le client l'a inscrite.
 
         Args:
-            succeeded: Le flux a rendu une réponse exploitable.
+            answered: Le flux a rendu une réponse.
         """
-        if succeeded:
+        if answered:
             self.completed = True
 
     def fail_call(self, error: BaseException) -> None:
@@ -513,12 +505,13 @@ def stream_generation_to(sink: GenerationStreamSink) -> Iterator[GenerationStrea
     """
     token = _current_sink.set(sink)
     try:
-        with capture_llm_cost() as sink.billed_costs:
-            yield sink
-    except asyncio.CancelledError as exc:
-        # Appel en échec ou client sans diffusion : aucun morceau n'a dit au puits qu'il est compté.
-        sink.completed = sink.completed or cancelled_after_recording(exc)
-        raise
+        with capture_llm_cost() as sink.billed_costs, interruptible_calls(sink.stopped_by_author) as interruption:
+            try:
+                yield sink
+            except asyncio.CancelledError:
+                # Appel en échec ou client sans diffusion : aucun morceau n'a dit au puits qu'il est compté.
+                sink.completed = sink.completed or interruption.recorded
+                raise
     finally:
         _current_sink.reset(token)
 
@@ -561,6 +554,9 @@ def interrupted_usage_estimate(sink: GenerationStreamSink) -> Optional[Tuple[int
     return sink.prompt_tokens, sink.completion_tokens
 
 
+SERVER_STOPPED_MESSAGE = "Génération interrompue par l'arrêt du serveur"
+
+
 def record_interrupted_usage(
     sink: Optional[GenerationStreamSink],
     usage_service: Optional[Any],
@@ -568,7 +564,6 @@ def record_interrupted_usage(
     request_id: str,
     endpoint: str,
     error_message: str,
-    interrupted: bool = False,
 ) -> Optional[str]:
     """Inscrit au journal d'usage (``success=False``) un appel interrompu ou en erreur.
 
@@ -581,7 +576,6 @@ def record_interrupted_usage(
         request_id: Requête ou job de la génération.
         endpoint: Libellé d'usage.
         error_message: Raison de l'interruption.
-        interrupted: L'auteur a demandé l'arrêt (sinon : panne, délai, arrêt du serveur).
 
     Returns:
         ``call_id`` de la ligne inscrite, ou ``None`` s'il n'y avait rien à inscrire.
@@ -604,7 +598,7 @@ def record_interrupted_usage(
             endpoint=endpoint,
             error_message=error_message,
             response=sink.json_text or None,
-            interrupted=interrupted,
+            interrupted=sink.stopped_by_author(),
         )
     except Exception:
         logger.exception("Usage de la génération interrompue %s non inscrit", request_id)

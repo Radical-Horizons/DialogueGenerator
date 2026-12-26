@@ -221,7 +221,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
   tête, absent sans intention. Ni le tiroir Versions, ni l'emplacement, ni les cartes ne la montrent.
 - **Non couverts** (restent sans intention même interrupteur ouvert) : lot FR88 de la sélection
   multiple (`/batch-generate`), `expand-tree` (`api/routers/graph_expansion.py`) et ouverture d'une
-  scène vide (`/dialogues/generate/jobs`).
+  scène vide (`/graph/opening/jobs`).
 - **Expérience** : `scripts/llm_probes/intent_notes_experiment.py`. 20 réponses déjà reliées de
   vraies scènes (4 par scène au plus, graine fixe, scènes à fiche d'abord ; fixtures `e2e-*`,
   `voknir_latelier_du_cartographe` et `Dialogue_Unity` écartées d'office), chacune seul lien vers

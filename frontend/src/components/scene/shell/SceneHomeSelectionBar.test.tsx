@@ -98,18 +98,18 @@ describe('SceneHomeSelectionBar', () => {
 
 describe('SceneHomeExportsMenu', () => {
   function renderMenu() {
-    const handlers = { onOpenLogs: vi.fn(), onOpenExportOptions: vi.fn(), onOpenDownloadOptions: vi.fn() }
+    const handlers = { onOpenLogs: vi.fn(), onOpenDownloadOptions: vi.fn() }
     render(<SceneHomeExportsMenu {...handlers} />)
     return handlers
   }
 
-  it('trois entrées ; choisir referme le menu et rend le focus au bouton avant d’ouvrir', () => {
+  it('deux entrées ; choisir referme le menu et rend le focus au bouton avant d’ouvrir', () => {
     const h = renderMenu()
     const button = screen.getByRole('button', { name: /Exports/ })
     expect(button).toHaveAttribute('aria-haspopup', 'menu')
     fireEvent.click(button)
     const items = screen.getAllByRole('menuitem')
-    expect(items.map((i) => i.textContent)).toEqual(["Journal d'export", "Options d'export", 'Options de téléchargement'])
+    expect(items.map((i) => i.textContent)).toEqual(["Journal d'export", 'Options de téléchargement'])
     expect(items[0]).toHaveFocus()
     fireEvent.click(items[0])
     expect(h.onOpenLogs).toHaveBeenCalledTimes(1)
@@ -118,12 +118,9 @@ describe('SceneHomeExportsMenu', () => {
   })
 
   it('invité, sans accès au journal : l’entrée n’est pas proposée', () => {
-    render(<SceneHomeExportsMenu onOpenExportOptions={vi.fn()} onOpenDownloadOptions={vi.fn()} />)
+    render(<SceneHomeExportsMenu onOpenDownloadOptions={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /Exports/ }))
-    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
-      "Options d'export",
-      'Options de téléchargement',
-    ])
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Options de téléchargement'])
   })
 
   it('clavier : ↓ ouvre, flèches et Fin parcourent, ÉCHAP ferme et rend le focus', () => {
@@ -132,7 +129,9 @@ describe('SceneHomeExportsMenu', () => {
     fireEvent.keyDown(button, { key: 'ArrowDown' })
     const menu = screen.getByRole('menu')
     fireEvent.keyDown(menu, { key: 'ArrowDown' })
-    expect(screen.getByRole('menuitem', { name: "Options d'export" })).toHaveFocus()
+    expect(screen.getByRole('menuitem', { name: 'Options de téléchargement' })).toHaveFocus()
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(screen.getByRole('menuitem', { name: "Journal d'export" })).toHaveFocus()
     fireEvent.keyDown(menu, { key: 'End' })
     expect(screen.getByRole('menuitem', { name: 'Options de téléchargement' })).toHaveFocus()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Options de téléchargement' }))

@@ -21,7 +21,7 @@ import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { SCRIPT_PATH_STORAGE_PREFIX, useScriptPathStore } from '../../../store/scriptPathStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
-import type { SaveGraphResponse } from '../../../types/graph'
+import type { SaveOutcome } from '../../../types/graph'
 import { GENERAL_SHORTCUTS } from '../../../utils/generalShortcuts'
 import { usePlayStore } from '../../../store/playStore'
 import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHomeStore'
@@ -664,7 +664,7 @@ describe('SceneShell (story 20.5, lot A)', () => {
     // (`useDialogueLoader.leaveScene.test.ts`) ; plus de garde lien par lien.
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
-    const saveDialogue = vi.fn(async () => ({}) as SaveGraphResponse)
+    const saveDialogue = vi.fn(async () => ({}) as SaveOutcome)
     act(() => {
       useGraphStore.setState({ hasUnsavedChanges: true, documentId: 'forgeron.json', clientSeq: 7, saveDialogue })
     })

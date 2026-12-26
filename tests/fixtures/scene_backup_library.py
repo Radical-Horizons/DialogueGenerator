@@ -7,12 +7,14 @@ import json
 from pathlib import Path
 from typing import Any
 
+from services.author_data_backup import AuthorData
 from services.document_persistence_service import (
     DocumentPersistenceService,
     scene_companion_paths,
 )
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import DialoguesIndexRepository
+from services.scene_backup_heartbeat import SceneBackupHeartbeat
 from services.scene_backup_remote import SceneBackupRemote
 from services.scene_backup_service import SceneBackupService
 from services.scene_version_service import SceneVersionService, scene_versions_dir
@@ -54,6 +56,7 @@ class SceneLibrary:
         self.backups = root / "sauvegardes"
         self.clock = Clock()
         self.database = database
+        self.author_data = AuthorData(root / "application", database.database_path)
         for user in (MARC, LEA):
             database.execute(
                 """
@@ -69,10 +72,20 @@ class SceneLibrary:
         self.persistence = DocumentPersistenceService(self.index, scene_versions=self.versions)
         self.service = self.backup_service()
 
-    def backup_service(self, remote: SceneBackupRemote | None = None) -> SceneBackupService:
+    def backup_service(
+        self,
+        remote: SceneBackupRemote | None = None,
+        heartbeat: SceneBackupHeartbeat | None = None,
+    ) -> SceneBackupService:
         """Service sans mémoire : ce que voit un serveur redémarré."""
         return SceneBackupService(
-            self.persistence, lambda: self.base_dir, self.backups, remote, clock=self.clock
+            self.persistence,
+            lambda: self.base_dir,
+            self.author_data,
+            self.backups,
+            remote,
+            heartbeat,
+            clock=self.clock,
         )
 
     def write(self, scene_id: str, content: dict[str, Any], user: dict[str, object] = MARC) -> None:

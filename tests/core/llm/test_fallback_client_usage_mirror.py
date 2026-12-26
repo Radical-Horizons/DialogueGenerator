@@ -13,12 +13,6 @@ from core.llm.llm_client import ILLMClient
 class _StubPrimary(ILLMClient):
     """Client principal qui échoue toujours."""
 
-    def __init__(self) -> None:
-        super().__init__()
-        self.last_call_cost = 0.0
-        self.last_usage_prompt_tokens = 0
-        self.last_usage_completion_tokens = 0
-
     async def generate_variants(
         self,
         prompt: str,
@@ -28,9 +22,6 @@ class _StubPrimary(ILLMClient):
         user_system_prompt_override: Optional[str] = None,
     ) -> List[Union[str, BaseModel]]:
         raise LLMProviderError(503)
-
-    def get_max_tokens(self) -> int:
-        return 8000
 
 
 class _StubFallback(ILLMClient):
@@ -51,9 +42,6 @@ class _StubFallback(ILLMClient):
         user_system_prompt_override: Optional[str] = None,
     ) -> List[Union[str, BaseModel]]:
         return ["ok"]
-
-    def get_max_tokens(self) -> int:
-        return 8000
 
 
 @pytest.mark.asyncio

@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 from api.dependencies import get_ai_conversation_service, get_config_service
 from api.main import app
 from api.routers.auth import get_current_user
+from core.llm.answers import Answer, UnusableAnswer, UnusableReason
+from core.llm.llm_client import ILLMClient
 from core.llm.openai.client import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX
 from services.ai_conversation_service import AIConversationService, DialogueNodeSubjectResolver
 from services.ai_conversation_subjects import (
@@ -46,10 +48,10 @@ def _user(user_id: str, role: str = "writer") -> Dict[str, object]:
 
 
 @dataclass
-class ScriptedClient:
+class ScriptedClient(ILLMClient):
     """Faux client LLM : réponses scriptées, appels mémorisés."""
 
-    answers: List[str]
+    answers: List[Answer]
     calls: List[Dict[str, Any]] = field(default_factory=list)
     last_call_cost: float = 0.0
 
@@ -60,7 +62,7 @@ class ScriptedClient:
         response_model: Any = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-    ) -> List[str]:
+    ) -> List[Answer]:
         """Mémorise l'appel et rend la réponse suivante."""
         self.calls.append(
             {
@@ -71,10 +73,6 @@ class ScriptedClient:
         )
         return [self.answers.pop(0) if self.answers else f"Réponse {len(self.calls)}"]
 
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
-
 
 @dataclass
 class Env:
@@ -83,7 +81,7 @@ class Env:
     client: TestClient
     usage: LLMUsageService
     budget: MagicMock
-    scripted_answers: List[str]
+    scripted_answers: List[Answer]
     llm_calls: List[Dict[str, Any]]
     repository: AIConversationsRepository
 
@@ -279,9 +277,9 @@ def test_node_without_trace_returns_404(env: Env) -> None:
 
 
 def test_llm_error_returns_502_and_persists_nothing(env: Env) -> None:
-    """Réponse « Erreur: … » ⇒ 502 llm_error, aucun message."""
+    """Réponse inutilisable ⇒ 502 llm_error, aucun message."""
     conversation_id = _create(env).json()["id"]
-    env.scripted_answers.append("Erreur: fournisseur indisponible")
+    env.scripted_answers.append(UnusableAnswer(UnusableReason.OUTPUT_LIMIT, "Réponse coupée"))
     response = env.client.post(f"{BASE}/{conversation_id}/messages", json={"content": "Pourquoi ?"})
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "llm_error"

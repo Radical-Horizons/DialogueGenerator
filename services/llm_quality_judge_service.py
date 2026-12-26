@@ -4,9 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional, Set
 
-from pydantic import BaseModel
-
-from api.schemas.dialogue_quality import (
+from models.dialogue_quality import (
     DialogueQualityCriterionDetail,
     EvaluateDialogueQualityResponse,
 )
@@ -141,7 +139,7 @@ class LLMQualityJudgeService:
 
         Raises:
             ValueError: Conversion graphe ou réponse LLM invalide.
-            RuntimeError: Réponse LLM vide ou non structurée.
+            RuntimeError: Réponse du modèle inutilisable.
             LLMProviderError, AllLLMProvidersUnavailableError: Le fournisseur n'a pas répondu.
         """
         unity_json = self._unity_json_from_graph(nodes, edges)
@@ -162,15 +160,10 @@ class LLMQualityJudgeService:
             response_model=DialogueQualityJudgeStructuredResult,
             user_system_prompt_override=DIALOGUE_QUALITY_JUDGE_SYSTEM_PROMPT,
         )
-        if not variants:
-            raise RuntimeError("Le juge LLM n'a retourné aucune variante.")
         first = variants[0]
-        if not isinstance(first, BaseModel):
-            raise RuntimeError("Réponse juge non structurée (attendu Pydantic).")
         if not isinstance(first, DialogueQualityJudgeStructuredResult):
-            raise RuntimeError(
-                f"Type de réponse juge inattendu: {type(first).__name__}"
-            )
+            logger.error("Réponse inutilisable du juge %s : %s", model_id, first)
+            raise RuntimeError("La réponse du modèle est inutilisable. Réessayez.")
         return self._structured_to_api_response(
             first,
             model_id=model_id,

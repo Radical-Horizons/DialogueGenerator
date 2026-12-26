@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from core.llm.errors import LLMProviderError
-from core.llm.llm_client import DummyLLMClient
+from core.llm.llm_client import DummyLLMClient, ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 from services.generation_stream import (
@@ -291,7 +291,7 @@ class TestStreamedGenerationService:
     async def test_failed_stream_raises_and_keeps_the_draft(self) -> None:
         """Fournisseur en échec en cours de flux : son erreur remonte, le brouillon reste dans le puits."""
 
-        class FailingClient:
+        class FailingClient(ILLMClient):
             model_name = "gpt-6.2-sol"
 
             async def generate_variants_streaming(self, **_: Any) -> Any:

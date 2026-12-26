@@ -27,6 +27,8 @@ from api.main import app
 from api.routers import graph_router_helpers
 from api.routers.auth import get_current_user
 from api.schemas.graph_rewrite import utf16_offset_to_index
+from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.llm_client import ILLMClient
 from services.configuration_service import ConfigurationService
 from services.graph_rewrite_span import (
     DEFAULT_REWRITE_INSTRUCTION,
@@ -47,7 +49,7 @@ SPAN = "pas la toile"
 START = LINE.index(SPAN)
 
 
-class FakeRewriteClient:
+class FakeRewriteClient(ILLMClient):
     """Client factice : rend ``outputs`` (ou lève ``error``) et trace l'appel réussi."""
 
     def __init__(self, usage: LLMUsageService, request_id: str, outputs: List[Any], error: Optional[Exception]) -> None:
@@ -86,10 +88,6 @@ class FakeRewriteClient:
             response=json.dumps({"output": []}),
         )
         return self.outputs
-
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
 
 
 def _user(user_id: str, role: str = "writer") -> Dict[str, object]:
@@ -304,7 +302,7 @@ def test_model_out_of_catalog_is_422_and_named(api: Dict[str, Any], monkeypatch:
 
 @pytest.mark.parametrize(
     "outputs",
-    [[], ["Erreur: pas de JSON"], [RewriteSpanLLMResponse(variants=["", "  ", SPAN])]],
+    [[], [UnusableAnswer(UnusableReason.UNSTRUCTURED, "pas de JSON")], [RewriteSpanLLMResponse(variants=["", "  ", SPAN])]],
     ids=["rien", "texte", "vides-ou-identiques"],
 )
 def test_unusable_answer_is_502(api: Dict[str, Any], outputs: List[Any]) -> None:

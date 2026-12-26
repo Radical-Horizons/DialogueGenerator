@@ -155,7 +155,6 @@ function PlayGame({ sceneId, crumbSlot, toolsSlot, onOpenInScript, onOpenInGraph
                 forcedIssue={game.forcedIssue}
                 onForcedIssue={simulation.setForcedIssue}
                 visibility={simulation.visibility}
-                limits={simulation.limits}
                 history={simulation.history}
                 onClearHistory={simulation.clearHistory}
                 coverage={simulation.coverage}

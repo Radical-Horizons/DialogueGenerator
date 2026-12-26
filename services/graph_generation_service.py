@@ -18,6 +18,7 @@ from services.graph_prompt_context import PromptRenderer
 from services.generation_intention import record_node_intention
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.generation_stream import describe_generation_error
+from services.sibling_tasks import sibling_tasks
 from services.unity_dialogue_generation_service import (
     UNUSABLE_ANSWER_MESSAGE,
     UnityDialogueGenerationService,
@@ -90,6 +91,7 @@ class GraphGenerationService:
         player_choice_label: str = "PJ",
         choices_mode: ChoicesMode = "capped",
         render_prompt: Optional[PromptRenderer] = None,
+        allow_partial: bool = True,
     ) -> Dict[str, Any]:
         """Génère la suite pour chaque choix du parent sans cible (ou END).
 
@@ -106,9 +108,14 @@ class GraphGenerationService:
             max_choices: Nombre maximum de choix pour chaque nœud généré (optionnel).
             render_prompt: Enveloppe chaque corps dans le prompt complet (contexte GDD,
                 catalogues) ; sans lui, le corps part seul.
+            allow_partial: Si False, la première réponse en échec arrête les autres, issues de
+                test comprises.
 
         Returns:
             Dictionnaire avec ``nodes``, ``connections`` (SuggestedConnection), compteurs batch.
+
+        Raises:
+            Exception: Une réponse a échoué sans ``allow_partial``, ou le fournisseur n'en a rendu aucune.
         """
         parent_id = parent_node.get("id", "UNKNOWN")
         parent_choices = parent_node.get("choices", [])
@@ -183,6 +190,7 @@ class GraphGenerationService:
                         render_prompt=render_prompt,
                         outcomes=open_test_outcomes(choice),
                         max_choices=llm_max_choices,
+                        allow_partial=allow_partial,
                     )
                     nodes = result.get("nodes") or []
                     conns_raw = result.get("connections") or []
@@ -294,13 +302,8 @@ class GraphGenerationService:
                 )
                 return (choice_index, [], [], _choice_failure(e, choice))
 
-        tasks: List[asyncio.Task] = []
-        for choice_index, choice in choices_to_generate:
-            tasks.append(asyncio.create_task(generate_for_one_choice(choice_index, choice)))
-            await asyncio.sleep(0)
-
         completed_count = 0
-        total_count = len(tasks)
+        total_count = len(choices_to_generate)
         results: List[
             Tuple[
                 int,
@@ -310,16 +313,25 @@ class GraphGenerationService:
             ]
         ] = []
 
-        for coro in asyncio.as_completed(tasks):
-            result = await coro
-            completed_count += 1
-            results.append(result)
+        async with sibling_tasks() as group:
+            tasks: List[asyncio.Task] = []
+            for choice_index, choice in choices_to_generate:
+                tasks.append(group.create_task(generate_for_one_choice(choice_index, choice)))
+                await asyncio.sleep(0)
 
-            if progress_callback:
-                try:
-                    progress_callback(completed_count, total_count)
-                except Exception as e:
-                    logger.warning("Erreur dans progress_callback: %s", e)
+            for coro in asyncio.as_completed(tasks):
+                result = await coro
+                failure = result[3]
+                if failure is not None and not allow_partial:
+                    raise failure.get("exception") or ValueError(failure["error"])
+                completed_count += 1
+                results.append(result)
+
+                if progress_callback:
+                    try:
+                        progress_callback(completed_count, total_count)
+                    except Exception as e:
+                        logger.warning("Erreur dans progress_callback: %s", e)
 
         results.sort(key=lambda x: x[0])
 

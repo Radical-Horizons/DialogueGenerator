@@ -1,13 +1,12 @@
 """Expansion BFS d'un dialogue Unity complet (START + N rounds de choix PJ)."""
 from __future__ import annotations
 
-import asyncio
-import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
 from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueRequest
+from core.context.context_builder import ContextBuilder
 from core.llm.llm_client import ILLMClient
 from services.document_choice_id_service import ensure_document_choice_ids
 from services.generation_stream import describe_generation_error
@@ -17,13 +16,13 @@ from services.graph_choice_slots import (
     split_test_node_id,
 )
 from services.graph_node_orchestrator import GraphNodeOrchestrator
-from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.scene_dramatis import (
     enrich_context_selections_for_scene,
     place_scene_selections,
     resolve_scene_dramatis,
 )
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
+from services.sibling_tasks import sibling_tasks
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_node_validation_service import (
     ChoicesMode,
     infer_choices_mode,
@@ -78,7 +77,6 @@ class TreeExpansionResult:
     failed_parents: List[str] = field(default_factory=list)
     failed_parent_details: List[TreeExpansionParentFailure] = field(default_factory=list)
     expansion_status: ExpansionStatus = "complete"
-    title: str = "Dialogue auto"
 
 
 def estimate_tree_llm_calls(max_depth: int, max_choices: int) -> int:
@@ -100,29 +98,6 @@ def estimate_tree_llm_calls(max_depth: int, max_choices: int) -> int:
         total += parents * max_choices
         parents *= max_choices
     return total
-
-
-def _parse_nodes_from_unity_json(json_content: str) -> List[Dict[str, Any]]:
-    """Extrait la liste de nœuds depuis une réponse Unity JSON."""
-    parsed = json.loads(json_content)
-    if isinstance(parsed, list):
-        return parsed
-    if isinstance(parsed, dict):
-        nodes = parsed.get("nodes")
-        if isinstance(nodes, list):
-            return nodes
-        return [parsed]
-    raise ValueError("Format Unity JSON invalide pour l'expansion d'arbre.")
-
-
-def _find_start_node(nodes: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Retourne le nœud START ou le premier nœud disponible."""
-    for node in nodes:
-        if node.get("id") == "START":
-            return node
-    if nodes:
-        return nodes[0]
-    raise ValueError("Aucun nœud dans le dialogue généré.")
 
 
 def _truncate_choices(node: Dict[str, Any], max_choices: int) -> None:
@@ -184,15 +159,16 @@ class DialogueTreeExpansionService:
 
     def __init__(
         self,
-        graph_orchestrator: Optional[GraphNodeOrchestrator] = None,
+        graph_orchestrator: GraphNodeOrchestrator,
+        context_builder: ContextBuilder,
     ) -> None:
-        """Initialise le service avec un orchestrateur graphe injectable."""
-        self._graph_orchestrator = graph_orchestrator or GraphNodeOrchestrator()
+        """Injecte l'orchestrateur des répliques (START et suites) et le contexte GDD."""
+        self._graph_orchestrator = graph_orchestrator
+        self._context_builder = context_builder
 
     async def expand(
         self,
         *,
-        unity_orchestrator: UnityDialogueOrchestrator,
         llm_client: ILLMClient,
         user_instructions: str,
         context_selections: ContextSelection,
@@ -201,7 +177,6 @@ class DialogueTreeExpansionService:
         npc_speaker_id: Optional[str] = None,
         player_character_id: Optional[str] = None,
         llm_model_identifier: str,
-        title: str = "Dialogue auto",
         progress_callback: Optional[ProgressCallback] = None,
         max_concurrency: int = 5,
         scene_type: Optional[str] = None,
@@ -212,30 +187,25 @@ class DialogueTreeExpansionService:
         allow_partial: bool = False,
         system_prompt_override: Optional[str] = None,
         game_rules: Optional[str] = None,
-        max_completion_tokens: Optional[int] = None,
-        reasoning_effort: Optional[str] = None,
         max_llm_calls: Optional[int] = None,
     ) -> TreeExpansionResult:
         """Génère un dialogue complet par expansion BFS.
 
         Args:
-            unity_orchestrator: Orchestrateur pour le nœud START.
-            llm_client: Client LLM pour les expansions graphe.
+            llm_client: Client LLM de tout l'arbre, déjà réglé (longueur, raisonnement).
             user_instructions: Consignes utilisateur pour la scène.
             context_selections: Sélection GDD.
             max_depth: Rounds de choix PJ après le START.
             max_choices: Choix PJ par nœud intermédiaire (branching BFS).
             npc_speaker_id: PNJ interlocuteur (optionnel).
-            llm_model_identifier: Modèle LLM pour le START.
-            title: Titre du dialogue.
+            llm_model_identifier: Modèle du client, cité par le prompt du START.
             progress_callback: ``(level, current, total, node_count)``.
             max_concurrency: Parallélisme max par niveau BFS.
             choices_mode: Mode capped/free (aligné UI ; défaut capped si plafond).
-            allow_partial: Si False, échec immédiat ; si True, statut partial.
+            allow_partial: Si False, la première réponse en échec arrête l'arbre et ses appels en
+                cours ; si True, statut partial.
             system_prompt_override: Prompt système des Réglages (vide = celui du serveur).
             game_rules: Règles du jeu des Réglages, pour le START comme pour les suites.
-            max_completion_tokens: Longueur maximale du START (les suites : client du router).
-            reasoning_effort: Niveau de raisonnement du START (les suites : client du router).
             max_llm_calls: Appels au modèle au plus ; un parent qui le ferait dépasser n'est pas
                 développé et le statut devient ``partial`` (``None`` : sans plafond).
 
@@ -243,13 +213,13 @@ class DialogueTreeExpansionService:
             Résultat avec document Unity et métriques.
 
         Raises:
-            TreeExpansionError: Échec parent en mode fail-fast.
+            TreeExpansionError: Une réponse a échoué sans ``allow_partial``.
         """
         from constants import Defaults
 
         effective_choices_mode = infer_choices_mode(choices_mode, max_choices)
 
-        context_builder = unity_orchestrator.dialogue_service.context_builder
+        context_builder = self._context_builder
         character_catalog = context_builder.get_characters_names()
         placed_selections = place_scene_selections(context_selections.model_dump(), context_builder)
         dramatis = resolve_scene_dramatis(
@@ -286,15 +256,10 @@ class DialogueTreeExpansionService:
             system_prompt_override=(
                 system_prompt_override if system_prompt_override and system_prompt_override.strip() else None
             ),
-            reasoning_effort=reasoning_effort,
             game_rules=game_rules,
-            max_completion_tokens=max_completion_tokens,
         )
-        with capture_llm_calls() as start_calls:
-            start_response = await unity_orchestrator.generate(start_request)
-        start_nodes = _parse_nodes_from_unity_json(start_response.json_content)
-        start_node = _find_start_node(start_nodes)
-        link_nodes_to_calls([start_node.get("id")], start_calls)
+        start = await self._graph_orchestrator.generate_opening(start_request, llm_client)
+        start_node = start.nodes[0]
         _truncate_choices(start_node, max_choices)
         validate_enriched_node(
             start_node,
@@ -309,8 +274,6 @@ class DialogueTreeExpansionService:
         frontier = [start_node["id"]]
         levels_expanded = 0
         ceiling_reached = False
-
-        semaphore = asyncio.Semaphore(max(1, max_concurrency))
 
         for round_num in range(1, max_depth + 1):
             child_max_choices = 0 if round_num == max_depth else max_choices
@@ -335,58 +298,54 @@ class DialogueTreeExpansionService:
                     ceiling_reached = True
                     return
                 llm_calls += parent_calls
-                async with semaphore:
-                    try:
-                        result = await self._graph_orchestrator.generate(
-                            llm_client=llm_client,
-                            parent_node_id=parent_id,
-                            parent_node_content=parent,
-                            user_instructions=user_instructions.strip(),
-                            context_selections=context_dict,
-                            max_choices=child_max_choices,
-                            generate_all_choices=True,
-                            dialogue_nodes=list(node_registry.values()),
-                            player_character_id=dramatis.player_character_id,
-                            npc_speaker_id=dramatis.npc_speaker_id,
-                            max_depth=max_depth,
-                            choices_mode=effective_choices_mode,
-                            system_prompt_override=system_prompt_override,
-                            game_rules=game_rules,
-                            max_context_tokens=effective_max_context,
-                        )
-                    except Exception as exc:
-                        failure = TreeExpansionParentFailure(
-                            parent_id=parent_id,
-                            round_num=round_num,
-                            error=describe_generation_error(exc)[0],
-                        )
-                        logger.error(
-                            "Échec expansion parent %s (round %s): %s",
-                            parent_id,
-                            round_num,
-                            exc,
-                            exc_info=True,
-                        )
-                        if not allow_partial:
-                            raise TreeExpansionError(
-                                f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
-                                failure=failure,
-                            ) from exc
-                        failed_parents.append(parent_id)
-                        failed_parent_details.append(failure)
-                        return
-
-                if result.failed_choices_count:
+                try:
+                    result = await self._graph_orchestrator.generate(
+                        llm_client=llm_client,
+                        parent_node_id=parent_id,
+                        parent_node_content=parent,
+                        user_instructions=user_instructions.strip(),
+                        context_selections=context_dict,
+                        max_choices=child_max_choices,
+                        generate_all_choices=True,
+                        dialogue_nodes=list(node_registry.values()),
+                        player_character_id=dramatis.player_character_id,
+                        npc_speaker_id=dramatis.npc_speaker_id,
+                        max_depth=max_depth,
+                        choices_mode=effective_choices_mode,
+                        system_prompt_override=system_prompt_override,
+                        game_rules=game_rules,
+                        max_context_tokens=effective_max_context,
+                        allow_partial=allow_partial,
+                    )
+                except Exception as exc:
                     failure = TreeExpansionParentFailure(
-                        parent_id=parent_id, round_num=round_num, error=" ".join(result.warnings)
+                        parent_id=parent_id,
+                        round_num=round_num,
+                        error=describe_generation_error(exc)[0],
+                    )
+                    logger.error(
+                        "Échec expansion parent %s (round %s): %s",
+                        parent_id,
+                        round_num,
+                        exc,
+                        exc_info=True,
                     )
                     if not allow_partial:
                         raise TreeExpansionError(
                             f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
                             failure=failure,
-                        )
+                        ) from exc
                     failed_parents.append(parent_id)
                     failed_parent_details.append(failure)
+                    return
+
+                if result.failed_choices_count:
+                    failed_parents.append(parent_id)
+                    failed_parent_details.append(
+                        TreeExpansionParentFailure(
+                            parent_id=parent_id, round_num=round_num, error=" ".join(result.warnings)
+                        )
+                    )
 
                 for generated in result.nodes:
                     if child_max_choices > 0:
@@ -415,12 +374,16 @@ class DialogueTreeExpansionService:
                 if progress_callback:
                     progress_callback(round_num, index + 1, total_parents, len(node_registry))
 
-            await asyncio.gather(
-                *[
-                    expand_one_parent(parent, idx)
-                    for idx, parent in enumerate(parents_to_expand)
-                ]
-            )
+            # File partagée plutôt qu'un sémaphore : la place d'un parent en échec n'est reprise par personne.
+            waiting = enumerate(parents_to_expand)
+
+            async def expand_waiting_parents() -> None:
+                for index, parent in waiting:
+                    await expand_one_parent(parent, index)
+
+            async with sibling_tasks() as level:
+                for _ in range(min(max(1, max_concurrency), total_parents)):
+                    level.create_task(expand_waiting_parents())
             frontier = next_frontier
 
         if ceiling_reached:
@@ -428,10 +391,9 @@ class DialogueTreeExpansionService:
                 "Expansion arrêtée à %s appels au modèle (plafond %s).", llm_calls, max_llm_calls
             )
 
-        dialogue_title = start_response.title or title
         document: Dict[str, Any] = ensure_document_choice_ids(
             {
-                "schemaVersion": "1.2.0",
+                "schemaVersion": UNITY_SCHEMA_VERSION,
                 "nodes": list(node_registry.values()),
             }
         )
@@ -446,5 +408,4 @@ class DialogueTreeExpansionService:
             failed_parents=failed_parents,
             failed_parent_details=failed_parent_details,
             expansion_status=expansion_status,
-            title=dialogue_title,
         )

@@ -21,13 +21,12 @@ from api.dependencies import (
     get_item_access_service,
     get_template_suggestion_service,
     get_token_estimation_service,
-    get_unity_dialogue_orchestrator,
     require_non_guest,
 )
 from api.exceptions import public_error_message
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
-from api.schemas.preset import PresetValidationResult
+from models.preset import PresetValidationResult
 from api.schemas.template import (
     ABTestCreateRequest,
     ABTestCreateResponse,
@@ -43,7 +42,7 @@ from api.schemas.template import (
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
 from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
-from api.utils.job_ownership import template_owner_key
+from services.job_ownership import template_owner_key
 from constants import ModelNames
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
@@ -71,7 +70,6 @@ from services.token_estimation_service import (
     DEFAULT_COMPLETION_TOKENS_PER_NODE,
     TokenEstimationService,
 )
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 logger = logging.getLogger(__name__)
@@ -291,7 +289,6 @@ def _schedule_ab_job(
     ab_service: TemplateABTestingService,
     job_manager: TemplateABTestJobManager,
     expansion_service: DialogueTreeExpansionService,
-    unity_orchestrator: UnityDialogueOrchestrator,
     judge_service: LLMQualityJudgeService,
     config_service: ConfigurationService,
     usage_service: LLMUsageService,
@@ -324,7 +321,6 @@ def _schedule_ab_job(
             await ab_service.run_ab_test(
                 test_id,
                 expansion_service=expansion_service,
-                unity_orchestrator=unity_orchestrator,
                 generation_llm_client=generation_client,
                 judge_llm_client=judge_client,
                 judge_service=judge_service,
@@ -424,9 +420,6 @@ async def start_ab_test(
     expansion_service: DialogueTreeExpansionService = Depends(
         get_dialogue_tree_expansion_service
     ),
-    unity_orchestrator: UnityDialogueOrchestrator = Depends(
-        get_unity_dialogue_orchestrator
-    ),
     judge_service: LLMQualityJudgeService = Depends(get_llm_quality_judge_service),
     config_service: ConfigurationService = Depends(get_config_service),
     usage_service: LLMUsageService = Depends(get_llm_usage_service),
@@ -497,7 +490,6 @@ async def start_ab_test(
             ab_service=ab_service,
             job_manager=job_manager,
             expansion_service=expansion_service,
-            unity_orchestrator=unity_orchestrator,
             judge_service=judge_service,
             config_service=config_service,
             usage_service=usage_service,
@@ -578,9 +570,6 @@ async def rerun_ab_test(
     expansion_service: DialogueTreeExpansionService = Depends(
         get_dialogue_tree_expansion_service
     ),
-    unity_orchestrator: UnityDialogueOrchestrator = Depends(
-        get_unity_dialogue_orchestrator
-    ),
     judge_service: LLMQualityJudgeService = Depends(get_llm_quality_judge_service),
     config_service: ConfigurationService = Depends(get_config_service),
     usage_service: LLMUsageService = Depends(get_llm_usage_service),
@@ -630,7 +619,6 @@ async def rerun_ab_test(
             ab_service=ab_service,
             job_manager=job_manager,
             expansion_service=expansion_service,
-            unity_orchestrator=unity_orchestrator,
             judge_service=judge_service,
             config_service=config_service,
             usage_service=usage_service,

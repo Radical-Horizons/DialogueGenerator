@@ -22,9 +22,12 @@ ssh ubuntu@137.74.115.203
 ### Déploiement : Git sur le VPS
 
 - `npm run deploy` part d'un dépôt local propre et identique à `origin/<branche>`, sinon il refuse (`-SkipPreflight` pour passer outre). `npm run deploy -- -DryRun` affiche les commandes distantes sans rien lancer.
-- Déroulé : build local → envoi dans `frontend/dist.next` → sauvegarde → **`git reset --hard origin/main`** → **`pip install`** → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
+- Déroulé : build local → envoi dans `frontend/dist.next` → fin des générations en cours → sauvegarde → réglages du serveur gardés en surcharge → **`git reset --hard origin/main`** → **`pip install`** → fin des générations lancées entre-temps → redémarrage → attente de `/health` à la version de `package.json` (90 s) → bascule de `frontend/dist`. Au premier échec le script s'arrête en code 1, et l'ancien frontend reste en ligne tant que la nouvelle API n'a pas répondu.
 - Les modifications faites sur le serveur dans des fichiers suivis (ex. `data/GDD_categories`) sont **écrasées** par GitHub — comportement voulu — mais copiées d'abord dans la sauvegarde.
+- Les modèles, tarifs et réglages de synchro changés depuis l'application vivent dans `config/llm_config.local.json`, `config/llm_pricing.local.json` et `data/gdd_notion_sync/settings.local.json` : git les ignore, un déploiement ne les touche pas. Les supprimer, c'est revenir aux valeurs livrées (puis redémarrer).
 - Ancien mode merge : lancer le script PowerShell avec **`-GitUseAutostash`** si tu dois absolument tenter un `git pull --autostash`.
+- **Générations en cours** : le script lit `active_operations` dans `/health` et attend zéro avant de toucher au code, puis de nouveau avant de redémarrer. Au bout de 10 minutes d'attente en tout, il continue en l'annonçant (`-GenerationWaitSeconds 60` pour attendre moins, `0` pour ne pas attendre, par exemple quand l'API en place est bloquée). Une API qui tarde à répondre est attendue ; arrêtée, ou trop ancienne pour donner ce compte, elle ne l'est pas.
+- **Version de Python** : `.python-version` est la référence, celle que la CI teste. Si le venv du serveur en a une autre, le script s'arrête avant de rien changer : écrire la version du serveur dans `.python-version` (la CI la testera), ou refaire le venv du serveur. `-SkipPreflight` réduit l'arrêt à un avertissement.
 - Branche suivie : **`main`**. Un correctif : `npm run deploy -- -GitRemoteBranch hotfix/1.14.7`, depuis cette branche.
 
 ### Sauvegardes et retour arrière
@@ -66,10 +69,10 @@ Le frontend d'avant se remet en redéployant la version précédente.
 - **`demo.auto-diffusion.net`** pointe vers la même machine (**`137.74.115.203`**). C’est l’URL à utiliser pour **`PUBLIC_ORIGIN`** / CORS en HTTPS en prod.
 - Les URLs ci‑dessous en **`http://IP`** restent valides pour des tests directs ou l’accès par IP.
 
-### Validation `context_config` / GDD (dev vs prod)
+### Champs de `context_config` absents du GDD
 
 - Les chemins de `context_config.json` absents du schéma GDD détecté sont des **avertissements** : à l’exécution, l’organizer les **filtre** (comme en dev — panneau contexte / UI inchangés).
-- En **`ENVIRONMENT=production`**, le démarrage **ne bloque plus** sur ces écarts (aligné sur le comportement runtime). Les logs restent en **WARNING** ; rapport détaillé : **`STARTUP_REPORT=full`** ou **`npm run diagnose:prod-context`**.
+- Ils n’arrêtent jamais le démarrage, en production comme en dev. Rapport détaillé : **`STARTUP_REPORT=full`** ou **`npm run diagnose:context-fields`**.
 
 ### Frontend (Interface Web)
 - **URL principale** : http://137.74.115.203
@@ -113,64 +116,30 @@ curl http://localhost:4242/api/v1/healthcheck
 ```json
 {
   "status": "healthy",
+  "reasons": [],
+  "active_operations": 0,
   "service": "DialogueGenerator API",
   "timestamp": "2026-01-24T18:30:00Z",
   "app_version": "1.14.7"
 }
 ```
 
-Cette réponse publique ne donne que l'état global : les vérifications (chemins, environnement, erreurs) sont dans `/health/detailed`.
+`status` autre que `healthy` : `reasons` dit pourquoi en une phrase par problème (« GDD incomplet : fichiers illisibles ou absents », « Démarrage incomplet : voir le journal du serveur »…). Les chemins, noms de fichiers et textes d'erreur sont dans `/health/detailed`. `active_operations` : générations et écritures en cours, que le déploiement laisse finir.
 
 ### Health Check Détaillé
 
-Vérifie tous les composants (GDD, Vision.json, etc.) ; réservé à l'administrateur (jeton requis) :
+Même état, vérification par vérification ; réservé à l'administrateur (jeton requis) :
 
 ```bash
-curl http://137.74.115.203/health/detailed | jq
+npm run api:invoke -- -Method GET -Path /health/detailed
 ```
 
-**Réponse attendue** :
-```json
-{
-  "status": "healthy",
-  "service": "DialogueGenerator API",
-  "timestamp": "2026-01-24T18:30:00Z",
-  "checks": [
-    {
-      "name": "config",
-      "status": "healthy"
-    },
-    {
-      "name": "storage",
-      "status": "healthy"
-    },
-    {
-      "name": "gdd_files",
-      "status": "healthy",
-      "details": {
-        "count": 144,
-        "path": "/opt/DialogueGeneratorV2/data/GDD_categories"
-      }
-    },
-    {
-      "name": "vision_file",
-      "status": "healthy",
-      "details": {
-        "path": "/opt/DialogueGeneratorV2/data/Vision.json"
-      }
-    },
-    {
-      "name": "llm_connectivity",
-      "status": "healthy"
-    }
-  ]
-}
-```
+`checks` porte `config`, `storage`, `database`, `gdd_files` (fichiers illisibles dans `details.issues`), `startup` (étapes en échec dans `details.failed_steps`) et `llm_connectivity`.
 
 **Statuts possibles** :
 - `healthy` : Tout fonctionne correctement
-- `degraded` : L'application fonctionne mais avec des limitations (ex: certains fichiers GDD manquants)
-- `unhealthy` : Problème critique, l'application ne peut pas fonctionner correctement
+- `degraded` (HTTP 200) : l'application sert, mais il lui manque quelque chose (fiches illisibles, étape du démarrage en échec)
+- `unhealthy` (HTTP 503) : base, dossier des scènes ou configuration de sécurité hors service
 
 ### Test des Endpoints API
 
@@ -522,13 +491,8 @@ ls -la /opt/DialogueGeneratorV2/frontend/dist/index.html
 
 ### Health Checks Réguliers
 
-Mettre en place un monitoring qui vérifie régulièrement :
-
-```bash
-# Health check basique (toutes les 5 minutes)
-# Note: Nécessite que mailx ou un service de notification soit configuré
-*/5 * * * * curl -f http://localhost:4242/health > /dev/null 2>&1 || echo "API down" | mail -s "Alert" admin@example.com
-```
+- **Le serveur est-il vivant ?** Un surveillant extérieur : `SCENE_BACKUP_HEARTBEAT_URL`, appelé après chaque sauvegarde, prévient par son silence (`docs/deployment/SAUVEGARDES.md`, « Être prévenu d'une panne »).
+- **Plus vite qu'une fois par jour** : une sonde HTTP externe toutes les 5 minutes sur `https://demo.auto-diffusion.net/health`, qui alerte si le code n'est pas 200 ou si la réponse contient `"degraded"`.
 
 ### Métriques à Surveiller
 
@@ -566,7 +530,7 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - ✅ Mettre à jour régulièrement le système (`sudo apt update && sudo apt upgrade`)
 - ✅ Surveiller les logs pour détecter les intrusions
 - ✅ Ne jamais commiter le fichier `.env`
-- ✅ Sauvegardes des scènes : automatiques chaque nuit, hors du dossier de l'application ; régler la copie dans un dépôt privé (`docs/deployment/SAUVEGARDES.md`)
+- ✅ Sauvegardes (scènes et données d’auteur) : automatiques chaque nuit, hors du dossier de l'application ; régler la copie dans un dépôt privé (`docs/deployment/SAUVEGARDES.md`)
 - ✅ GDD et Vision.json : Notion en est la source, une synchronisation les refait
 
 ## 📚 Documentation Complémentaire
@@ -574,8 +538,8 @@ Le firewall (UFW) est configuré pour autoriser uniquement :
 - **Guide de déploiement complet** : `docs/guides/DEPLOYMENT.md`
 - **Script de déploiement** : `scripts/deploy-production.sh`
 - **Configuration Nginx** : `docs/deployment/nginx.conf.example`
-- **Configuration Gunicorn** : `docs/deployment/gunicorn.conf.example` ; fichier **versionné** à la racine `gunicorn.conf.py` qui fait foi (**`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream ; **`max_requests = 0`** : recycler ce worker couperait les générations en cours)
-- **Sauvegardes des scènes** : `docs/deployment/SAUVEGARDES.md` (archives de la nuit, dépôt privé, récupération, perte du serveur)
+- **Configuration Gunicorn** : `gunicorn.conf.py`, versionné à la racine, le même sur le serveur et dans les tests (**`workers = 1`** : jobs de génération + SSE en mémoire — plusieurs workers sans sticky sessions → 404 sur le stream ; **`max_requests = 0`** : recycler ce worker couperait les générations en cours)
+- **Sauvegardes** : `docs/deployment/SAUVEGARDES.md` (archives de la nuit, dépôt privé, récupération, restauration des comptes, perte du serveur)
 - **Maintenance des données GDD** : `docs/deployment/DATA_MAINTENANCE.md`
 
 ## 📝 Notes Importantes

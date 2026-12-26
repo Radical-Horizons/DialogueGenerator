@@ -11,7 +11,7 @@ from api.schemas.template import (
     Template,
     TemplateSuggestionItem,
 )
-from api.utils.job_ownership import template_owner_key
+from services.job_ownership import template_owner_key
 from services.scene_instruction_loader import extract_rencontre_initiale
 from services.template_service import TemplateService
 from services.owned_item_access import OwnedItemAccessService

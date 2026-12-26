@@ -65,7 +65,8 @@ const APP_SOURCES = ['src/**/*.{ts,tsx}']
 const TEST_SOURCES = ['**/*.test.{ts,tsx}', 'src/__tests__/**']
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules'] },
+  // Écrit par `npm run api:contract`, vérifié par `tsc`.
+  { ignores: ['dist', 'node_modules', 'src/api/generated'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -76,6 +77,14 @@ export default tseslint.config(
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'crypto',
+          property: 'randomUUID',
+          message: 'Absent sur une page ouverte en http par adresse IP : `randomUuid` (`utils/randomId.ts`).',
+        },
+      ],
     },
   },
   {

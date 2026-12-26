@@ -4,10 +4,11 @@
  */
 import type { DiagnosticLinkField } from '../../utils/sceneDiagnostics'
 import type { Node, Edge } from 'reactflow'
-import type { SaveGraphResponse, ValidationErrorDetail } from '../../types/graph'
+import type { SaveOutcome, ValidationErrorDetail } from '../../types/graph'
 import type { DialogueFlagBinding } from '../../types/dialogueFlags'
 import type { DocumentFieldError } from '../../utils/documentValidationFieldErrors'
 import type { SceneSheet } from '../../utils/sceneSheet'
+import type { MergeReport, RemoteChanges } from '../../utils/sceneMerge'
 import type { JournalEntry } from '../../utils/graphJournal'
 import type { TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../../utils/textCardLayout'
@@ -17,14 +18,30 @@ import type { SceneVersionContent } from '../../types/sceneVersions'
 export interface JournalRecovery {
   documentId: string
   entry: JournalEntry
-  /** Le serveur a avancé depuis la révision d'où partait l'enregistrement perdu. */
+  /** Un autre enregistrement que les nôtres est passé depuis la révision d'où partait la saisie perdue. */
   conflict: boolean
+  /** État d'où partait la saisie perdue ; `null` si l'entrée, d'avant la fusion, ne le dit pas. */
+  base: StoredScene | null
 }
+
+/** Scène telle que le serveur la range ; aussi ce qu'un enregistrement lui a envoyé. */
+export interface StoredScene {
+  /** Document sans la fiche. */
+  document: Record<string, unknown>
+  scene: SceneSheet | null
+  /** Forme de `toPersistedLayout`. */
+  layout: Record<string, unknown>
+}
+
+/** Document parti au serveur, sous le nom que lui donne `saveId`. */
+export type SentSave = Omit<StoredScene, 'layout'> & { saveId: string }
 
 /** Story 2.14 FR35: snapshot du graphe pour undo/redo (incl. SoT document + layout). */
 export interface GraphSnapshot {
   nodes: Node[]
   edges: Edge[]
+  /** Longueur de `remoteChanges` à la prise : les fusions d'après se rejouent quand on y revient. */
+  remoteSeen: number
   /** Copie profonde au moment du snapshot ; null si pas de document SoT. */
   document: Record<string, unknown> | null
   /** Copie profonde au moment du snapshot ; null si pas de layout SoT. */
@@ -46,7 +63,13 @@ export interface GraphSnapshotHeader {
 }
 
 /** Ce qui remplace l'état du serveur : il garde alors celui-ci comme version de la scène (10.5). */
-export type VersionOrigin = 'lot' | 'rename' | 'restore'
+export type VersionOrigin = 'lot' | 'rename' | 'restore' | 'merge' | 'conflict'
+
+export interface VersionMark {
+  origin: VersionOrigin
+  /** Fusions faites depuis le dernier enregistrement abouti : il les annonce. */
+  merge?: MergeReport
+}
 
 /** Story 2.9 FR30: types de nœuds pour filtrage (dialogue / end). */
 export type NodeType = 'dialogue' | 'end'
@@ -80,7 +103,7 @@ export interface GraphFilters {
 
 export interface GraphMetadata {
   title: string
-  filename?: string
+  filename?: string | null
   node_count: number
   edge_count: number
 }
@@ -129,6 +152,18 @@ export interface GraphState {
    * celui qui en diffère. `null` tant qu'on n'en est pas sûr, il part alors toujours.
    */
   acknowledgedLayout: Record<string, unknown> | null
+  /**
+   * Dernier état que le serveur a acquitté (lu ou écrit) : base de la fusion à trois sur un conflit.
+   * Pour les positions, le dernier connu, même quand `acknowledgedLayout` n'en est plus sûr.
+   */
+  acknowledgedScene: StoredScene | null
+  /**
+   * Enregistrements partis dont la réponse n'est pas revenue, du plus ancien au plus récent : un
+   * conflit avec l'un d'eux n'en est pas un, le serveur l'a reçu et la coupure a mangé son accord.
+   */
+  unansweredSaves: SentSave[]
+  /** Ce que chaque fusion a pris à l'autre version, depuis l'ouverture (voir `GraphSnapshot.remoteSeen`). */
+  remoteChanges: RemoteChanges[]
   /** Le document existe sur le serveur (lu ou déjà écrit) : l'autosave ne doit jamais le recréer. */
   documentPersisted: boolean
 
@@ -153,7 +188,7 @@ export interface GraphState {
    * Origine que portera le prochain enregistrement de chaque dialogue, jusqu'à son acquittement :
    * elle survit à un échec et à un changement de dialogue. Un objet par marque, comparé par identité.
    */
-  pendingVersionOrigins: Record<string, { origin: VersionOrigin }>
+  pendingVersionOrigins: Record<string, VersionMark>
   /** Le prochain enregistrement du dialogue ouvert remplace un état à garder comme version. */
   markVersionOrigin: (origin: VersionOrigin) => void
   /**
@@ -203,6 +238,7 @@ export interface GraphState {
     documentRevision: number
     layoutRevision: number
     acknowledgedLayout?: Record<string, unknown> | null
+    acknowledgedScene?: StoredScene | null
     loadSeq: number
     documentPersisted?: boolean
     scene?: SceneSheet | null
@@ -234,8 +270,8 @@ export interface GraphState {
     content: { title: string; line: string; choices: Record<string, unknown>[] },
   ) => void
   /**
-   * Ajoute une réponse vide (story 18.6, lot B) : `choiceId` au premier `choice_<nodeId>_<i>`
-   * libre, cible `END`, ou la suite écrite si c'est la première (`nextNode` repris puis retiré).
+   * Ajoute une réponse vide (story 18.6, lot B) : `choiceId` neuf (`newChoiceId`), cible `END`,
+   * ou la suite écrite si c'est la première (`nextNode` repris puis retiré).
    * Une étape d'undo. Retourne la clé de la réponse, `null` au maximum du schéma (8, 4 en cutscene).
    */
   addChoice: (nodeId: string) => string | null
@@ -414,7 +450,7 @@ export interface GraphState {
 
   // Persistence
   /** `keepalive` : le PUT du document survit au déchargement de la page (F5, fermeture). */
-  saveDialogue: (options?: { keepalive?: boolean }) => Promise<SaveGraphResponse>
+  saveDialogue: (options?: { keepalive?: boolean }) => Promise<SaveOutcome>
 
   // Layout
   /** « Disposer ▾ » : redispose toutes les cartes et garde la direction choisie. */
@@ -504,6 +540,9 @@ export const initialState = {
   documentRevision: null as number | null,
   layoutRevision: null as number | null,
   acknowledgedLayout: null as Record<string, unknown> | null,
+  acknowledgedScene: null as StoredScene | null,
+  unansweredSaves: [] as SentSave[],
+  remoteChanges: [] as RemoteChanges[],
   documentPersisted: false,
   scene: null as SceneSheet | null,
   sceneDirty: false,
@@ -513,7 +552,7 @@ export const initialState = {
   titleDirty: false,
   flagsDirty: false,
   isDeletingDocument: false,
-  pendingVersionOrigins: {} as Record<string, { origin: VersionOrigin }>,
+  pendingVersionOrigins: {} as Record<string, VersionMark>,
   dialogueFlagBindings: [] as DialogueFlagBinding[],
   graphFilters: {} as GraphFilters,
   layoutSpacingMode: 'normal' as GraphLayoutSpacingMode,

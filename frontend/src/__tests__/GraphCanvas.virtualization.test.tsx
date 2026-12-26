@@ -47,7 +47,6 @@ vi.mock('reactflow', async (importOriginal) => {
 
 vi.mock('../api/graph', () => ({
   getNodePrompt: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

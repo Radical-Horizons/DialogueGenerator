@@ -16,7 +16,7 @@ Le nom du fichier date de GPT-5 : le contenu vaut pour toutes les familles OpenA
 | `parameter_builder.py` | paramètres de la requête, schéma strict |
 | `prompt_cache.py` | coupure du prompt pour le cache |
 | `response_parser.py`, `stream_parser.py` | lecture d'une réponse entière, d'un flux |
-| `reasoning_extractor.py`, `usage_tracker.py` | résumé du raisonnement, tokens |
+| `usage_tracker.py` | tokens d'une réponse |
 
 Mistral et OpenRouter passent par leurs propres clients (`core/llm/`).
 
@@ -61,7 +61,7 @@ Tout passe par `client.responses.create(...)`, jamais par Chat Completions.
 
 ### Température
 
-`temperature` et `top_p` ne partent jamais vers les familles à raisonnement
+`temperature` ne part jamais vers les familles à raisonnement (et l'application n'a pas de réglage `top_p`)
 (`ModelNames.is_reasoning_family`) : l'API répond
 `400 Unsupported parameter: 'temperature' is not supported with this model` (constaté le
 2026-07-17). L'interface règle l'effort de raisonnement à la place.

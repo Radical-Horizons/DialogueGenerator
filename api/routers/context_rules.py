@@ -3,7 +3,7 @@ import logging
 from typing import Annotated
 from fastapi import APIRouter, Depends, Request, status
 from api.routers.auth import get_current_user
-from api.schemas.context_rules import (
+from models.context_rules import (
     ContextRule,
     CreateRuleRequest,
     UpdateRuleRequest,

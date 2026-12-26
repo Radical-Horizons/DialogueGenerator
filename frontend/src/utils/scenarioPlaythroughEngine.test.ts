@@ -53,9 +53,6 @@ describe('scenarioPlaythroughEngine', () => {
         attributes: {},
         skills: {},
         effortPool: 10,
-        reputationValues: {},
-        factionTitles: {},
-        simulationLimits: [],
       },
       undefined,
       null,
@@ -88,9 +85,6 @@ describe('scenarioPlaythroughEngine', () => {
       attributes: {},
       skills: {},
       effortPool: 10,
-      reputationValues: {},
-      factionTitles: {},
-      simulationLimits: [],
     }
 
     it('un choix masqué donne la raison de l’atome qui échoue, pas du premier', () => {

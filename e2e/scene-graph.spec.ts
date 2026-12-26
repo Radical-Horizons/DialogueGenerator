@@ -295,7 +295,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(responses().nth(2)).toHaveText('Je reviendrai.')
     await expect
       .poll(async () => (await startChoices()).choices?.[2], { timeout: E2E_MS.graphLoad })
-      .toEqual({ choiceId: 'choice_START_0', text: 'Je reviendrai.', targetNode: 'END' })
+      .toEqual({ choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: 'Je reviendrai.', targetNode: 'END' })
     const validation = await request.post(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/validate-schema`)
     expect(((await validation.json()) as { is_valid?: boolean }).is_valid).toBe(true)
 
@@ -321,7 +321,7 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
         nodes: ['START', 'node-a', 'node-b'],
         choices: [
           { choiceId: 'c-2', text: 'Parlez-moi du marteau.', targetNode: 'node-b' },
-          { choiceId: 'choice_START_0', text: 'Je reviendrai.', targetNode: 'END' },
+          { choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: 'Je reviendrai.', targetNode: 'END' },
         ],
       })
 
@@ -410,8 +410,8 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
         },
         { timeout: E2E_MS.graphLoad },
       )
-      // Le PUT de document normalise : toute réponse sans cible y reçoit `END` (`_clean_choice`), testée comprise.
-      .toEqual({ choiceId: 'c-3', text: 'Belle.', targetNode: 'END', respectDelta: 1, test: 'Intelligence+Artisanat:12' })
+      // Le fichier non plus : l'enregistrement n'ajoute pas de cible à une réponse testée.
+      .toEqual({ choiceId: 'c-3', text: 'Belle.', respectDelta: 1, test: 'Intelligence+Artisanat:12' })
   })
 
   test('trait tiré du catalogue : « Empatique » refusé, non écrit ; « Au catalogue : Empathique » écrit, relu par GET (20.19)', async ({ page, request }, testInfo) => {

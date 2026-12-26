@@ -15,19 +15,17 @@ import { GRAPH_SHORTCUT_KEYS } from '../utils/graphShortcutKeys'
 import { getErrorMessage } from '../types/errors'
 import type { UseToastFn } from '../store/toastStore'
 import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../utils/textCardLayout'
-import * as graphAPI from '../api/graph'
-import { buildGraphSchemaApiPayload } from '../utils/buildGraphApiPayload'
+import { validateSavedDialogue } from '../store/utils/savedDialogueRender'
 import {
   buildUnityNodeIndexToIdMap,
   resolveGraphNodeIdFromUnityPath,
 } from '../utils/unityNodeIndexMap'
+import { useSchemaValidationPanel, type SchemaValidationPanelState } from './useSchemaValidationPanel'
 import { useUnityExport } from './useUnityExport'
 import { useUnityExportDownload } from './useUnityExportDownload'
-import { useUnityExportPreview } from './useUnityExportPreview'
 import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 import type { LastExportDownload } from './useUnityExportDownload'
-import type { SchemaValidationIssue, ExportPreviewModalMode, ExportPreviewResponse } from '../types/graph'
-import type { BatchExportPreviewResponse } from '../types/api'
+import type { SchemaValidationIssue, ExportPreviewResponse } from '../types/graph'
 
 export interface UseGraphToolbarReturn {
   showAutoLayoutDropdown: boolean
@@ -53,13 +51,7 @@ export interface UseGraphToolbarReturn {
   /** Fenêtre « Règles de contexte » d'Actions ▾ (story 20.15), même éditeur que le tiroir Contexte. */
   showContextRulesModal: boolean
   setShowContextRulesModal: (v: boolean | ((prev: boolean) => boolean)) => void
-  showSchemaValidationPanel: boolean
-  schemaValidationLoading: boolean
-  schemaValidationIsValid: boolean
-  schemaValidationErrors: string[]
-  schemaValidationErrorCount: number
-  schemaValidationWarnings: SchemaValidationIssue[]
-  schemaValidationStructuredErrors: SchemaValidationIssue[]
+  schemaValidation: SchemaValidationPanelState
   handleToggleSchemaValidation: () => void
   handleSchemaIssueClick: (issue: SchemaValidationIssue) => void
   showCostBreakdown: boolean
@@ -86,14 +78,8 @@ export interface UseGraphToolbarReturn {
   handleExportSVG: () => Promise<void>
   handleExportUnity: () => Promise<void>
   handlePreviewExport: () => Promise<void>
-  previewOpen: boolean
-  previewMode: ExportPreviewModalMode
-  previewLoading: boolean
-  previewError: string | null
-  singlePreview: ExportPreviewResponse | null
-  batchPreview: BatchExportPreviewResponse | null
-  isExportingFromPreview: boolean
-  handleExportFromPreview: () => Promise<void>
+  exportPreview: ExportPreviewResponse | null
+  handleExportFromPreview: () => void
   closePreview: () => void
   undo: () => void
   redo: () => void
@@ -175,15 +161,7 @@ export function useGraphToolbar(
   const [showFlowSimulationPanel, setShowFlowSimulationPanel] = useState(false)
   const [showGameSystemsIntegrationPanel, setShowGameSystemsIntegrationPanel] = useState(false)
   const [showContextRulesModal, setShowContextRulesModal] = useState(false)
-  const [showSchemaValidationPanel, setShowSchemaValidationPanel] = useState(false)
-  const [schemaValidationLoading, setSchemaValidationLoading] = useState(false)
-  const [schemaValidationIsValid, setSchemaValidationIsValid] = useState(false)
-  const [schemaValidationErrors, setSchemaValidationErrors] = useState<string[]>([])
-  const [schemaValidationErrorCount, setSchemaValidationErrorCount] = useState(0)
-  const [schemaValidationWarnings, setSchemaValidationWarnings] = useState<SchemaValidationIssue[]>([])
-  const [schemaValidationStructuredErrors, setSchemaValidationStructuredErrors] = useState<
-    SchemaValidationIssue[]
-  >([])
+  const schemaValidation = useSchemaValidationPanel()
   const [showCostBreakdown, setShowCostBreakdown] = useState(false)
   const [showShortcutsTooltip, setShowShortcutsTooltip] = useState(false)
   const [showSearchBar, setShowSearchBar] = useState(false)
@@ -463,54 +441,14 @@ export function useGraphToolbar(
     ]
   )
 
-  const handleToggleSchemaValidation = useCallback(async () => {
-    if (showSchemaValidationPanel) {
-      setShowSchemaValidationPanel(false)
-      return
-    }
-    setShowSchemaValidationPanel(true)
-    setSchemaValidationLoading(true)
-    try {
-      const { nodes, edges, dialogueFlagBindings } = useGraphStore.getState()
-      const payload = buildGraphSchemaApiPayload(nodes, edges, dialogueFlagBindings)
-      const res = await graphAPI.validateSchema(payload)
-      setSchemaValidationIsValid(res.is_valid)
-      setSchemaValidationErrors(res.errors)
-      setSchemaValidationErrorCount(res.error_count)
-      setSchemaValidationWarnings(res.warnings ?? [])
-      setSchemaValidationStructuredErrors(res.structured_errors ?? [])
-    } catch (err) {
-      setSchemaValidationErrors([getErrorMessage(err)])
-      setSchemaValidationErrorCount(1)
-      setSchemaValidationIsValid(false)
-      setSchemaValidationWarnings([])
-      setSchemaValidationStructuredErrors([])
-    } finally {
-      setSchemaValidationLoading(false)
-    }
-  }, [showSchemaValidationPanel])
+  const { isOpen: schemaPanelOpen, close: closeSchemaPanel, run: runSchemaValidation } = schemaValidation
+  const handleToggleSchemaValidation = useCallback(() => {
+    if (schemaPanelOpen) closeSchemaPanel()
+    else void runSchemaValidation(validateSavedDialogue)
+  }, [schemaPanelOpen, closeSchemaPanel, runSchemaValidation])
 
   const exportDownload = useUnityExportDownload()
-
-  const { handleExportUnity } = useUnityExport(toast, {
-    setShowSchemaValidationPanel,
-    setSchemaValidationLoading,
-    setSchemaValidationIsValid,
-    setSchemaValidationErrors,
-    setSchemaValidationErrorCount,
-    setSchemaValidationWarnings,
-    setSchemaValidationStructuredErrors,
-  }, exportDownload)
-
-  const exportPreview = useUnityExportPreview(toast, {
-    setShowSchemaValidationPanel,
-    setSchemaValidationLoading,
-    setSchemaValidationIsValid,
-    setSchemaValidationErrors,
-    setSchemaValidationErrorCount,
-    setSchemaValidationWarnings,
-    setSchemaValidationStructuredErrors,
-  }, exportDownload)
+  const unityExport = useUnityExport(toast, schemaValidation, exportDownload)
 
   const handleSchemaIssueClick = useCallback((issue: SchemaValidationIssue) => {
     if (issue.node_id) {
@@ -519,7 +457,7 @@ export function useGraphToolbar(
     }
     const { nodes } = useGraphStore.getState()
     const unityIndexMap = buildUnityNodeIndexToIdMap(nodes)
-    const graphNodeId = resolveGraphNodeIdFromUnityPath(issue.path, unityIndexMap)
+    const graphNodeId = resolveGraphNodeIdFromUnityPath(issue.path ?? undefined, unityIndexMap)
     if (graphNodeId) {
       useGraphViewStore.getState().focusNode(graphNodeId)
       return
@@ -555,13 +493,7 @@ export function useGraphToolbar(
     setShowGameSystemsIntegrationPanel,
     showContextRulesModal,
     setShowContextRulesModal,
-    showSchemaValidationPanel,
-    schemaValidationLoading,
-    schemaValidationIsValid,
-    schemaValidationErrors,
-    schemaValidationErrorCount,
-    schemaValidationWarnings,
-    schemaValidationStructuredErrors,
+    schemaValidation,
     handleToggleSchemaValidation,
     handleSchemaIssueClick,
     showCostBreakdown,
@@ -586,17 +518,11 @@ export function useGraphToolbar(
     handleOpenExportDialog,
     handleExportPNG,
     handleExportSVG,
-    handleExportUnity,
-    handlePreviewExport: exportPreview.handlePreviewExport,
-    previewOpen: exportPreview.previewOpen,
-    previewMode: exportPreview.previewMode,
-    previewLoading: exportPreview.previewLoading,
-    previewError: exportPreview.previewError,
-    singlePreview: exportPreview.singlePreview,
-    batchPreview: exportPreview.batchPreview,
-    isExportingFromPreview: exportPreview.isExportingFromPreview,
-    handleExportFromPreview: exportPreview.handleExportFromPreview,
-    closePreview: exportPreview.closePreview,
+    handleExportUnity: unityExport.handleExportUnity,
+    handlePreviewExport: unityExport.handlePreviewExport,
+    exportPreview: unityExport.preview,
+    handleExportFromPreview: unityExport.handleExportFromPreview,
+    closePreview: unityExport.closePreview,
     undo,
     redo,
     lastExportDownload: exportDownload.lastExportDownload,

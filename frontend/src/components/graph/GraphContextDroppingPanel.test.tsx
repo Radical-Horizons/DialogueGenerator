@@ -103,10 +103,7 @@ describe('GraphContextDroppingPanel', () => {
     const user = userEvent.setup()
     render(<GraphContextDroppingPanel onClose={() => undefined} />)
     await user.click(screen.getByTestId('graph-context-dropping-detect'))
-    const body = vi.mocked(graphAPI.detectContextDropping).mock.calls[0][0] as {
-      context_selections: Record<string, unknown>
-      scene_instruction: string
-    }
+    const body = vi.mocked(graphAPI.detectContextDropping).mock.calls[0][0]
     const sent = JSON.stringify(body.context_selections)
     expect(sent).toContain('Grish')
     expect(sent).not.toContain('Entité Synthétique Quarante')

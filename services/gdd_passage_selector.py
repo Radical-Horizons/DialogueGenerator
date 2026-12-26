@@ -32,7 +32,8 @@ from api.schemas.context import (
 )
 from constants import ModelNames
 from core.llm.llm_client import ILLMClient
-from core.llm.tool_calling import ToolCallingUnsupportedError, ToolTurn, ToolTurnError, ToolTurnUsage
+from core.llm.answers import CallUsage
+from core.llm.tool_calling import ToolCallingUnsupportedError, ToolTurn, ToolTurnError
 from factories.llm_factory import LLMClientFactory
 from models.llm_usage import SELECT_CONTEXT_ENDPOINT
 from services.configuration_service import ConfigurationService
@@ -296,7 +297,7 @@ class GddPassageSelector:
         except Exception as exc:  # noqa: BLE001 - tout échec du modèle mène aux fiches imposées
             if timer.expired():
                 # L'appel est parti : son entrée est facturée, sa réponse n'est pas connue.
-                search.add_usage(ToolTurnUsage(prompt_tokens=search.input_tokens))
+                search.add_usage(CallUsage(prompt_tokens=search.input_tokens))
                 raise _Fallback("time_limit", f"Pas de réponse en {self.MAX_SECONDS:g} s.") from exc
             raise _Fallback("llm_error", f"{type(exc).__name__} : {exc}") from exc
         search.add_usage(turn.usage)
@@ -324,7 +325,7 @@ class _Search:
         self.message = self._message()
         self.input_tokens = count_literal_tokens(_INSTRUCTIONS + json.dumps(_TOOL, ensure_ascii=False) + self.message)
 
-    def add_usage(self, usage: ToolTurnUsage) -> None:
+    def add_usage(self, usage: CallUsage) -> None:
         """Ajoute les tokens d'un appel à la trace."""
         self.trace.prompt_tokens += usage.prompt_tokens
         self.trace.completion_tokens += usage.completion_tokens

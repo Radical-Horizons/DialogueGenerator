@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from api.schemas.context_rules import ContextRule, CreateRuleRequest, RuleCondition, UpdateRuleRequest
+from models.context_rules import ContextRule, CreateRuleRequest, RuleCondition, UpdateRuleRequest
 
 logger = logging.getLogger(__name__)
 

@@ -68,8 +68,8 @@ class TestOpenAIClient:
         # Mock la réponse API
         mock_response = MagicMock()
         mock_item = MagicMock()
-        mock_item.type = "text"
-        mock_item.text = "Test response"
+        mock_item.type = "message"
+        mock_item.content = [MagicMock(type="output_text", text="Test response")]
         mock_response.output = [mock_item]
         mock_usage = MagicMock()
         mock_usage.input_tokens = 10
@@ -114,23 +114,6 @@ class TestOpenAIClient:
             assert results[0].title == "Test"
             mock_create.assert_called_once()
 
-    def test_get_max_tokens_gpt_5_2(self, mock_api_key, client_config):
-        """Test get_max_tokens pour GPT-5.2."""
-        client = OpenAIClient(api_key=mock_api_key, config=client_config)
-        
-        max_tokens = client.get_max_tokens()
-        
-        assert max_tokens == 128000
-
-    def test_get_max_tokens_unknown_model(self, mock_api_key):
-        """Test get_max_tokens pour modèle inconnu."""
-        config = {"default_model": "unknown-model"}
-        client = OpenAIClient(api_key=mock_api_key, config=config)
-        
-        max_tokens = client.get_max_tokens()
-        
-        assert max_tokens == 4096
-
     @pytest.mark.asyncio
     async def test_close(self, mock_api_key, client_config):
         """Test fermeture du client."""
@@ -162,8 +145,8 @@ class TestOpenAIClient:
         mock_completed.type = "response.completed"
         mock_response = MagicMock()
         mock_item = MagicMock()
-        mock_item.type = "text"
-        mock_item.text = "Hello World"
+        mock_item.type = "message"
+        mock_item.content = [MagicMock(type="output_text", text="Hello World")]
         mock_response.output = [mock_item]
         mock_usage = MagicMock()
         mock_usage.input_tokens = 10
@@ -268,57 +251,6 @@ class TestOpenAIClient:
             assert isinstance(results[0], TestClientModel)
             assert results[0].title == "Test"
             assert results[0].content == "Content"
-    
-    @pytest.mark.asyncio
-    async def test_generate_variants_streaming_with_chunk_callback(self, mock_api_key, client_config):
-        """Test génération streaming avec chunk callback."""
-        from core.llm.openai.stream_parser import StreamChunk
-        
-        client = OpenAIClient(api_key=mock_api_key, config=client_config)
-        
-        callback_chunks = []
-        async def chunk_callback(chunk: StreamChunk):
-            callback_chunks.append(chunk)
-        
-        mock_delta = MagicMock()
-        mock_delta.type = "response.output_text.delta"
-        mock_delta.delta = "Test"
-        mock_delta.sequence_number = 1
-        
-        mock_completed = MagicMock()
-        mock_completed.type = "response.completed"
-        mock_response = MagicMock()
-        mock_item = MagicMock()
-        mock_item.type = "text"
-        mock_item.text = "Test"
-        mock_response.output = [mock_item]
-        mock_usage = MagicMock()
-        mock_usage.input_tokens = 10
-        mock_usage.output_tokens = 5
-        mock_response.usage = mock_usage
-        mock_response.reasoning = None
-        mock_completed.response = mock_response
-        mock_completed.sequence_number = 2
-        
-        async def mock_stream():
-            yield mock_delta
-            yield mock_completed
-        
-        with patch.object(client, '_make_api_call_streaming', new_callable=AsyncMock) as mock_stream_call:
-            mock_stream_call.return_value = mock_stream()
-            
-            results = []
-            async for item in client.generate_variants_streaming(
-                "Test prompt",
-                k=1,
-                chunk_callback=chunk_callback
-            ):
-                if not isinstance(item, StreamChunk):
-                    results.append(item)
-            
-            # Vérifier que le callback a été appelé
-            assert len(callback_chunks) > 0
-            assert any(c.event_type == "response.output_text.delta" for c in callback_chunks)
     
     @pytest.mark.asyncio
     async def test_generate_variants_streaming_error_handling(self, mock_api_key, client_config):

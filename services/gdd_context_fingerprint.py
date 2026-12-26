@@ -65,7 +65,7 @@ def _gdd_invalidation_token(repo_root: Path) -> str:
     gdd_dir = repo_root / "data" / "GDD_categories"
     try:
         if gdd_dir.is_dir():
-            from api.utils.gdd_cache import gdd_shard_directory_fingerprint
+            from services.gdd_cache import gdd_shard_directory_fingerprint
 
             mmax, njson = gdd_shard_directory_fingerprint(gdd_dir)
             parts.append(f"{mmax:.9f}|{njson}")

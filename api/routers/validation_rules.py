@@ -12,7 +12,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.dependencies import get_cd_rules_service
-from api.schemas.validation_rules import ContextDroppingRulesSchema
+from models.validation_rules import ContextDroppingRulesSchema
 from services.context_dropping_rules_service import ContextDroppingRulesService
 
 logger = logging.getLogger(__name__)

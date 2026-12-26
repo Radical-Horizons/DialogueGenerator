@@ -2,7 +2,8 @@
 
 Régression (décembre 2026) : l'expansion d'arbre, l'évaluation de qualité et l'essai A/B
 créaient leur client sans regarder le budget mensuel, et l'expansion n'avait aucun
-plafond (profondeur 6, 8 choix : près de 300 000 appels).
+plafond (profondeur 6, 8 choix : près de 300 000 appels). L'ouverture d'une scène n'était
+jugée que sur un forfait, quel que soit son prompt.
 """
 from __future__ import annotations
 
@@ -14,9 +15,12 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_cost_governance_service
 from api.main import app
+from api.middleware.cost_governance import CostGovernanceMiddleware
 from api.routers import graph_expansion, graph_quality, templates
+from api.services.generation_job_manager import GenerationJobManager
+from factories.llm_factory import LLMClientFactory
 from services.llm_pricing_service import LLMPricingService
-from services.token_estimation_service import TokenEstimationService
+from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE, TokenEstimationService
 
 GRAPH = "/api/v1/unity-dialogues/graph"
 
@@ -29,6 +33,11 @@ EXPANSION: dict[str, Any] = {
     "max_choices": 2,
     "title": "Budget",
     "persist": False,
+}
+OPENING: dict[str, Any] = {
+    "user_instructions": "Une rencontre courte.",
+    "context_selections": CONTEXTE,
+    "llm_model_identifier": "gpt-6.1-terra",
 }
 EVALUATION: dict[str, Any] = {
     "nodes": [{"id": "A", "type": "dialogueNode", "data": {"id": "A", "line": "Bonjour."}}],
@@ -56,6 +65,8 @@ def aucun_client_llm(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     fabrique = MagicMock(side_effect=AssertionError("client LLM créé malgré le refus"))
     for module in (graph_expansion, graph_quality, templates):
         monkeypatch.setattr(module, "create_llm_client_for_router", fabrique)
+    monkeypatch.setattr(LLMClientFactory, "create_client", fabrique)
+    monkeypatch.setattr(LLMClientFactory, "create_client_with_fallback", fabrique)
     return fabrique
 
 
@@ -65,6 +76,7 @@ def aucun_client_llm(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     [
         (f"{GRAPH}/expand-tree", EXPANSION),
         (f"{GRAPH}/evaluate-dialogue-quality", EVALUATION),
+        (f"{GRAPH}/opening/jobs", OPENING),
     ],
 )
 def test_budget_epuise_refuse_avant_tout_appel(
@@ -81,6 +93,42 @@ def test_budget_epuise_refuse_avant_tout_appel(
     assert response.json()["error"]["code"] == "QUOTA_EXCEEDED"
     aucun_client_llm.assert_not_called()
     assert budget_epuise.check_budget.call_args.kwargs["estimated_cost"] > 0
+
+
+def test_ouverture_refusee_ne_cree_aucun_job(
+    client: TestClient, budget_epuise: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Le refus précède le job : rien à suivre ni à annuler."""
+    create_job = MagicMock()
+    monkeypatch.setattr(GenerationJobManager, "create_job", create_job)
+
+    assert client.post(f"{GRAPH}/opening/jobs", json=OPENING).status_code == 429
+    create_job.assert_not_called()
+
+
+def test_ouverture_estimee_sur_son_prompt_et_non_au_forfait(
+    client: TestClient, budget_epuise: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Le budget n'est interrogé qu'une fois, avec le coût du prompt que l'ouverture enverra."""
+    pre_filter = MagicMock(side_effect=AssertionError("forfait du middleware interrogé"))
+    monkeypatch.setattr(CostGovernanceMiddleware, "_estimate_cost", pre_filter)
+
+    def estimated_cost(**changes: Any) -> float:
+        budget_epuise.check_budget.reset_mock()
+        response = client.post(f"{GRAPH}/opening/jobs", json={**OPENING, **changes})
+        assert response.status_code == 429, response.text
+        budget_epuise.check_budget.assert_called_once()
+        return budget_epuise.check_budget.call_args.kwargs["estimated_cost"]
+
+    pricing = LLMPricingService()
+    base = estimated_cost()
+    longer = estimated_cost(user_instructions=OPENING["user_instructions"] + " encore" * 4_000)
+    assert longer - base >= pricing.calculate_cost("gpt-6.1-terra", 4_000, 0)
+    with_system_prompt = estimated_cost(system_prompt_override=" encore" * 4_000)
+    assert with_system_prompt - base > pricing.calculate_cost("gpt-6.1-terra", 3_000, 0)
+    assert base - estimated_cost(max_completion_tokens=100) == pytest.approx(
+        pricing.calculate_cost("gpt-6.1-terra", 0, DEFAULT_COMPLETION_TOKENS_PER_NODE - 100)
+    )
 
 
 def test_expansion_trop_grande_refusee(client: TestClient, aucun_client_llm: MagicMock) -> None:

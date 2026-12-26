@@ -23,7 +23,7 @@ import threading
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
-from api.schemas.context_selection import GddSearch, SectionFilters, SelectedElement, SelectedElements
+from models.context_selection import GddSearch, SectionFilters, SelectedElement, SelectedElements
 from api.schemas.dialogue import ContextSelection
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import PromptMetadata, PromptSection, PromptStructure

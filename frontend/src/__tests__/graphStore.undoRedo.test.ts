@@ -5,8 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from '../store/graphStore'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 describe('graphStore - undo/redo', () => {
   beforeEach(() => {

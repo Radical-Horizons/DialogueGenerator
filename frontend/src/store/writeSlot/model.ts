@@ -3,11 +3,9 @@
  * un store ; l'état et ses transitions vivent dans `store/writeSlotStore.ts`.
  */
 import type { GenerationDraft } from '../../api/graphGenerationJobs'
-import type { GenerateUnityDialogueResponse } from '../../types/api'
 import type { GenerateNodeResponse } from '../../types/graph'
 import { formatCost } from '../../utils/formatCurrency'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../utils/sceneSheet'
-import { firstUnityNode } from '../../utils/generationOptionDiagnostics'
 import { TEST_RESULT_EDGE_CONFIG, type TestOutcomeHandle } from '../../utils/graphEdgeBuilders'
 import { choiceKeyOf, stableChoiceId } from '../../utils/stableChoiceId'
 
@@ -29,15 +27,15 @@ export interface WriteSlotTarget {
 export type WriteSlotStatus = 'starting' | 'streaming' | 'interrupting' | 'interrupted' | 'error' | 'ready'
 
 /**
- * `continuation` : suite d'une réponse (job du graphe) ; `opening` : première réplique d'une scène
- * vide (job d'ouverture, `/dialogues/generate/jobs`) ; `variant` : nouvelle option d'une réplique existante.
+ * `continuation` : suite d'une réponse ; `opening` : première réplique d'une scène vide ;
+ * `variant` : nouvelle option d'une réplique existante.
  */
 export type WriteSlotJobKind = 'continuation' | 'opening' | 'variant'
 
 export interface WriteSlotGeneration {
   runId: number
   kind: WriteSlotJobKind
-  /** Requête du job d'ouverture `/dialogues/generate/jobs` (ouverture, ou variante d'une ouverture). */
+  /** Demande sans parent : ouverture, ou variante d'une ouverture. */
   opening: boolean
   /** Réponse visée (`choiceKeyOf`) : son index se résout à l'application, pas à la demande. */
   choiceKey: string | null
@@ -63,7 +61,7 @@ export interface WriteSlotGeneration {
   /** `elapsedMs` : temps écoulé depuis la demande, pour « DÉLAI DÉPASSÉ APRÈS 60 S ». */
   error: { message: string; code: string; elapsedMs: number } | null
   /** Résultat arrivé dialogue fermé. */
-  result: { response: JobResult; costUsd: number; durationMs: number; callId: string | null } | null
+  result: { response: GenerateNodeResponse; costUsd: number; durationMs: number; callId: string | null } | null
   /** « Garder ce qui est écrit » pendant l'écriture : la réplique se crée à l'arrêt. */
   keepOnStop: boolean
   /** Flux du job (jeton compris), gardé pour la reprise. */
@@ -82,9 +80,6 @@ export interface GeneratedProvenance {
 }
 
 export const ACTIVE_STATUSES: ReadonlySet<WriteSlotStatus> = new Set(['starting', 'streaming', 'interrupting'])
-
-/** Résultat d'un job : nœud du graphe, ou dialogue du job d'ouverture. */
-export type JobResult = GenerateNodeResponse | GenerateUnityDialogueResponse
 
 /** Durée, coût réel et appel d'une génération finie. */
 export interface JobMeta {
@@ -275,29 +270,17 @@ export function receivedContent(
   }
 }
 
-/** Premier nœud d'un dialogue du job d'ouverture (tableau nu ou document). */
-export function openingNodeOf(result: JobResult | undefined): Record<string, unknown> | null {
-  const json = (result as GenerateUnityDialogueResponse | undefined)?.json_content
-  if (typeof json !== 'string') return null
-  const node = firstUnityNode(json) as Record<string, unknown> | null
-  if (!node) return null
-  const title = (result as GenerateUnityDialogueResponse).title
-  return typeof node.title === 'string' || typeof title !== 'string' ? node : { ...node, title }
-}
-
-/** Nœud reçu d'un job, quelle que soit sa voie. */
-export function resultNodeOf(generation: Pick<WriteSlotGeneration, 'opening'>, result: JobResult | undefined): Record<string, unknown> | null {
-  if (generation.opening) return openingNodeOf(result)
-  const node = (result as GenerateNodeResponse | undefined)?.node
+/** Nœud reçu d'un job. */
+export function resultNodeOf(result: GenerateNodeResponse | undefined): Record<string, unknown> | null {
+  const node = result?.node
   return node && typeof node === 'object' ? (node as Record<string, unknown>) : null
 }
 
-/** Intention du nœud reçu d'un job du graphe (l'ouverture n'en a pas), en champ de `JobMeta`. */
-export function resultIntention(generation: Pick<WriteSlotGeneration, 'opening'>, result: JobResult | undefined): { intention?: string } {
-  if (generation.opening) return {}
-  const node = resultNodeOf(generation, result)
+/** Intention du nœud reçu d'un job (l'ouverture n'en a pas), en champ de `JobMeta`. */
+export function resultIntention(result: GenerateNodeResponse | undefined): { intention?: string } {
+  const node = resultNodeOf(result)
   const nodeId = typeof node?.id === 'string' ? node.id : null
-  return intentionField(intentionForNode(result as GenerateNodeResponse | undefined, nodeId))
+  return intentionField(intentionForNode(result, nodeId))
 }
 
 /** Flux perdu, job peut-être fini et payé : il se rouvre au lieu de se relancer. */

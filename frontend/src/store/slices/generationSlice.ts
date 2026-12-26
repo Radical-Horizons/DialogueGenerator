@@ -1,6 +1,7 @@
 /**
  * Slice génération IA du store graphe : generateFromNode, acceptNode, rejectNode.
  */
+import type { ContextSelection } from '../../types/api'
 import type { StateCreator } from 'zustand'
 import type { Node } from 'reactflow'
 import type { GraphState } from '../types/graphState'
@@ -13,7 +14,7 @@ import {
   type DialogueOrigin,
 } from '../utils/dialogueOrigin'
 import { serializeDialogueNodesForApi } from '../../utils/dialoguePathContext'
-import { composeSceneInstructions } from '../../utils/sceneSheet'
+import { emptySelection, composeSceneInstructions } from '../../utils/sceneSheet'
 import { withoutGddSearch } from '../../utils/sceneSearch'
 import { openSceneGeneration } from './sceneSlice'
 import {
@@ -51,7 +52,7 @@ function schedulePostGenerateContextDropDetect(
   nodes: GraphState['nodes'],
   edges: GraphState['edges'],
   overlay: ContextDroppingRules,
-  contextSelections: Record<string, unknown>,
+  contextSelections: ContextSelection,
 ): void {
   void graphAPI
     .detectContextDropping({
@@ -215,7 +216,7 @@ export function reopenTarget(content: Record<string, unknown>, nodeId: string): 
 /** Demande `generate-node` construite comme une génération du graphe, avec ce qu'il faut pour l'appliquer. */
 export interface BuiltGenerateNodeRequest {
   request: GenerateNodeRequest
-  contextSelections: Record<string, unknown>
+  contextSelections: ContextSelection
   llmModelIdentifier: string | undefined
   targetChoiceIndex: number | null
   generateAllChoices: boolean
@@ -252,7 +253,7 @@ export async function buildGenerateNodeRequest(
     { scene: get().scene, nodes: state.nodes },
     parentNodeId,
   )
-  const contextSelections = generation.contextSelections as unknown as Record<string, unknown>
+  const contextSelections = generation.contextSelections
   // Plafond passé par l'appel (`null` = libre) : il l'emporte sur les Réglages.
   const callMaxChoices =
     'max_choices' in options
@@ -702,9 +703,7 @@ export const createGenerationSlice: StateCreator<
       const overlay = useTemplateSessionStore.getState().contextDroppingRulesOverlay
       if (overlay) {
         const detectSelections =
-          typeof options.context_selections === 'object' && options.context_selections != null
-            ? (options.context_selections as Record<string, unknown>)
-            : {}
+          (options.context_selections as ContextSelection | null | undefined) ?? emptySelection()
         const applied = get()
         schedulePostGenerateContextDropDetect(
           applied.nodes,

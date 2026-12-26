@@ -57,7 +57,7 @@ export function useWriteSlotEstimate(
           sceneGeneration.brief,
           instructions.trim() || GRAPH_DEFAULT_REPLY_INSTRUCTION,
         ),
-        context_selections: sceneGeneration.contextSelections as unknown as Record<string, unknown>,
+        context_selections: sceneGeneration.contextSelections,
         llm_model_identifier: model,
         target_choice_index: choiceIndex ?? undefined,
         ...(outcome ? { target_outcome: outcome } : {}),

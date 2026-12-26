@@ -1,162 +1,62 @@
-"""Tests unitaires pour OpenAIResponseParser."""
+"""Lecture d'une réponse finale de la Responses API, dans la forme du SDK."""
 
-from unittest.mock import MagicMock
-from pydantic import BaseModel, Field
+from __future__ import annotations
+
+from typing import Any, List
+
+import pytest
+from openai.types.responses import (
+    Response,
+    ResponseFunctionToolCall,
+    ResponseOutputMessage,
+    ResponseOutputRefusal,
+    ResponseOutputText,
+    ResponseReasoningItem,
+)
+from openai.types.responses.response import IncompleteDetails
+from openai.types.responses.response_reasoning_item import Summary
+from pydantic import BaseModel
+
+from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.openai.response_parser import OpenAIResponseParser
+from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 
 
-class TestParserModel(BaseModel):
-    """Modèle de test pour structured output."""
-    title: str = Field(description="Titre")
-    content: str = Field(description="Contenu")
+class Line(BaseModel):
+    """Schéma demandé au modèle."""
+
+    title: str
+    content: str
 
 
-class TestOpenAIResponseParser:
-    """Tests pour OpenAIResponseParser."""
-
-    def test_extract_structured_output_success(self):
-        """Test extraction structured output avec succès."""
-        mock_item = MagicMock()
-        mock_item.type = "function_call"
-        mock_item.name = "generate_interaction"
-        mock_item.arguments = '{"title": "Test", "content": "Content"}'
-        
-        output_items = [mock_item]
-        parsed, error, success = OpenAIResponseParser.extract_structured_output(
-            output_items, TestParserModel, "gpt-5.6-terra", variant_index=1
-        )
-        
-        assert success is True
-        assert parsed is not None
-        assert isinstance(parsed, TestParserModel)
-        assert parsed.title == "Test"
-        assert error is None
-
-    def test_extract_structured_output_validation_error(self):
-        """Test extraction structured output avec erreur de validation."""
-        mock_item = MagicMock()
-        mock_item.type = "function_call"
-        mock_item.name = "generate_interaction"
-        mock_item.arguments = '{"invalid": "data"}'  # Manque title et content
-        
-        output_items = [mock_item]
-        parsed, error, success = OpenAIResponseParser.extract_structured_output(
-            output_items, TestParserModel, "gpt-5.6-terra", variant_index=1
-        )
-        
-        assert success is False
-        assert parsed is None
-        assert error is not None
-        assert "Validation error" in error
-
-    def test_extract_structured_output_no_function_call(self):
-        """Test extraction quand aucun function call trouvé."""
-        mock_item = MagicMock()
-        mock_item.type = "text"
-        
-        output_items = [mock_item]
-        parsed, error, success = OpenAIResponseParser.extract_structured_output(
-            output_items, TestParserModel, "gpt-5.6-terra", variant_index=1
-        )
-        
-        assert success is False
-        assert parsed is None
-        assert error is not None
-
-    def test_extract_text_output_success(self):
-        """Test extraction texte simple avec succès."""
-        mock_item = MagicMock()
-        mock_item.type = "text"
-        mock_item.text = "Hello world"
-        
-        output_items = [mock_item]
-        text, error, success = OpenAIResponseParser.extract_text_output(
-            output_items, variant_index=1
-        )
-        
-        assert success is True
-        assert text == "Hello world"
-        assert error is None
-
-    def test_extract_text_output_no_text_item(self):
-        """Test extraction texte quand aucun item text."""
-        mock_item = MagicMock()
-        mock_item.type = "function_call"
-        
-        output_items = [mock_item]
-        text, error, success = OpenAIResponseParser.extract_text_output(
-            output_items, variant_index=1
-        )
-        
-        assert success is False
-        assert text is None
-        assert error is not None
-
-    def test_parse_response_with_model(self):
-        """Test parsing avec response_model."""
-        mock_response = MagicMock()
-        mock_item = MagicMock()
-        mock_item.type = "function_call"
-        mock_item.name = "generate_interaction"
-        mock_item.arguments = '{"title": "Test", "content": "Content"}'
-        mock_response.output = [mock_item]
-        
-        parsed, error, success = OpenAIResponseParser.parse_response(
-            mock_response, TestParserModel, "gpt-5.6-terra", variant_index=1
-        )
-        
-        assert success is True
-        assert parsed is not None
-        assert isinstance(parsed, TestParserModel)
-
-    def test_parse_response_without_model(self):
-        """Test parsing sans response_model (texte simple)."""
-        mock_response = MagicMock()
-        mock_item = MagicMock()
-        mock_item.type = "text"
-        mock_item.text = "Hello"
-        mock_response.output = [mock_item]
-        
-        parsed, error, success = OpenAIResponseParser.parse_response(
-            mock_response, None, "gpt-5.6-terra", variant_index=1
-        )
-        
-        assert success is True
-        assert parsed == "Hello"
-
-
-def _sdk_text_response(*texts_per_message: list[str]):
-    """Vraie réponse SDK Responses : un item de raisonnement puis des messages ``output_text``."""
-    from openai.types.responses import (
-        Response,
-        ResponseOutputMessage,
-        ResponseOutputText,
-        ResponseReasoningItem,
-    )
-    from openai.types.responses.response_reasoning_item import Summary
-
-    output: list = [
-        ResponseReasoningItem(
-            id="rs_1",
-            type="reasoning",
-            summary=[Summary(type="summary_text", text="Je réfléchis.")],
-        )
+def _message(*parts: Any) -> ResponseOutputMessage:
+    """Message d'assistant fait de ces parties (texte ou refus)."""
+    content = [
+        ResponseOutputText(type="output_text", text=part, annotations=[]) if isinstance(part, str) else part
+        for part in parts
     ]
-    for index, texts in enumerate(texts_per_message):
-        output.append(
-            ResponseOutputMessage(
-                id=f"msg_{index}",
-                type="message",
-                role="assistant",
-                status="completed",
-                content=[ResponseOutputText(type="output_text", text=t, annotations=[]) for t in texts],
-            )
-        )
+    return ResponseOutputMessage(id="msg", type="message", role="assistant", status="completed", content=content)
+
+
+def _call(arguments: str, name: str = "generate_interaction") -> ResponseFunctionToolCall:
+    """Appel d'outil rendu par le modèle."""
+    return ResponseFunctionToolCall(type="function_call", id="fc", call_id="c", name=name, arguments=arguments)
+
+
+def _response(*items: Any) -> Response:
+    """Réponse terminée : un raisonnement, puis ces éléments."""
+    output: List[Any] = [
+        ResponseReasoningItem(
+            id="rs", type="reasoning", summary=[Summary(type="summary_text", text="Je réfléchis.")]
+        ),
+        *items,
+    ]
     return Response(
-        id="resp_1",
+        id="resp",
         created_at=0.0,
         model="gpt-6.2-sol",
         object="response",
+        status="completed",
         parallel_tool_calls=True,
         tool_choice="auto",
         tools=[],
@@ -164,60 +64,79 @@ def _sdk_text_response(*texts_per_message: list[str]):
     )
 
 
-def test_extract_text_output_reads_sdk_message_output_text() -> None:
-    """Texte libre réel : items ``message`` / parties ``output_text`` joints (comme ``Response.output_text``)."""
-    response = _sdk_text_response(["Bonjour ", "voyageur."], [" Suite."])
+def test_structured_answer_is_validated() -> None:
+    """Arguments de l'outil imposé : l'instance du schéma."""
+    answer = OpenAIResponseParser.parse_response(_response(_call('{"title": "T", "content": "C"}')), Line)
 
-    text, error, success = OpenAIResponseParser.extract_text_output(response.output)
-
-    assert success is True
-    assert error is None
-    assert text == response.output_text.strip() == "Bonjour voyageur. Suite."
+    assert answer == Line(title="T", content="C")
 
 
-def test_parse_response_without_model_on_sdk_response() -> None:
-    """parse_response sans response_model sur une vraie réponse SDK rend le texte."""
-    parsed, error, success = OpenAIResponseParser.parse_response(
-        _sdk_text_response(["Réponse libre."]), None, "gpt-6.2-sol"
-    )
-    assert (parsed, error, success) == ("Réponse libre.", None, True)
+def test_free_text_joins_message_parts() -> None:
+    """Texte libre : les parties des messages jointes, comme ``Response.output_text``."""
+    response = _response(_message("Bonjour ", "voyageur."), _message(" Suite."))
+
+    answer = OpenAIResponseParser.parse_response(response, None)
+
+    assert answer == response.output_text.strip() == "Bonjour voyageur. Suite."
 
 
-def test_extract_text_output_only_reasoning_is_empty() -> None:
-    """Raisonnement sans message : réponse vide (échec explicite, pas de texte inventé)."""
-    text, error, success = OpenAIResponseParser.extract_text_output(_sdk_text_response().output)
-    assert text is None
-    assert success is False
-    assert error is not None
-
-
-def test_extract_text_output_reports_sdk_refusal() -> None:
-    """Un message fait d'un seul refus (``refusal``) est un échec, avec le motif du modèle."""
-    from openai.types.responses import ResponseOutputMessage, ResponseOutputRefusal
-
-    refusal = ResponseOutputMessage(
-        id="msg_r",
-        type="message",
-        role="assistant",
-        status="completed",
-        content=[ResponseOutputRefusal(type="refusal", refusal="Je ne peux pas aider.")],
+def test_consequences_given_as_a_list_are_accepted() -> None:
+    """``node.consequences`` en liste malgré le schéma : son premier objet est gardé, la réponse aussi."""
+    arguments = (
+        '{"title": "T", "node": {"line": "Bonjour.", '
+        '"consequences": [{"flag": "VU"}, {"flag": "ENTENDU"}]}}'
     )
 
-    text, error, success = OpenAIResponseParser.extract_text_output([refusal])
+    answer = OpenAIResponseParser.parse_response(_response(_call(arguments)), UnityDialogueGenerationResponse)
 
-    assert (text, success) == (None, False)
-    assert error is not None and "Je ne peux pas aider." in error
+    assert isinstance(answer, UnityDialogueGenerationResponse)
+    assert answer.node.consequences.flag == "VU"
 
 
-def test_parse_response_incomplete_is_failure_even_with_text() -> None:
-    """``status == "incomplete"`` (max_output_tokens) : le texte coupé n'est pas une réponse."""
-    from openai.types.responses.response import IncompleteDetails
+@pytest.mark.parametrize(
+    ("items", "model", "reason", "detail"),
+    [
+        ([_call('{"title": "T"}')], Line, UnusableReason.INVALID, "content"),
+        ([_call('{"title": "T", "cont')], Line, UnusableReason.INVALID, "hors schéma"),
+        ([_call("{}", name="autre")], Line, UnusableReason.UNSTRUCTURED, "autre"),
+        ([_message("Voici la réplique.")], Line, UnusableReason.UNSTRUCTURED, "Voici la réplique."),
+        ([], Line, UnusableReason.EMPTY, ""),
+        ([], None, UnusableReason.EMPTY, ""),
+        (
+            [_message(ResponseOutputRefusal(type="refusal", refusal="Je ne peux pas aider."))],
+            None,
+            UnusableReason.REFUSED,
+            "Je ne peux pas aider.",
+        ),
+        (
+            [_message(ResponseOutputRefusal(type="refusal", refusal="Je ne peux pas aider."))],
+            Line,
+            UnusableReason.REFUSED,
+            "Je ne peux pas aider.",
+        ),
+    ],
+    ids=["champ absent", "JSON coupé", "autre outil", "texte", "rien", "rien en texte", "refus", "refus structuré"],
+)
+def test_unusable_answer_says_why(items: List[Any], model: Any, reason: UnusableReason, detail: str) -> None:
+    """Une réponse inutilisable porte sa raison, jamais un texte qui passerait pour une réponse."""
+    answer = OpenAIResponseParser.parse_response(_response(*items), model)
 
-    response = _sdk_text_response(["Début de réponse coup"])
+    assert isinstance(answer, UnusableAnswer)
+    assert answer.reason is reason
+    assert detail in answer.detail
+
+
+@pytest.mark.parametrize(
+    ("cause", "reason"),
+    [("max_output_tokens", UnusableReason.OUTPUT_LIMIT), ("content_filter", UnusableReason.INTERRUPTED)],
+)
+def test_cut_off_text_is_not_an_answer(cause: Any, reason: UnusableReason) -> None:
+    """``status: incomplete`` : le texte coupé n'est pas rendu, sa cause est distinguée."""
+    response = _response(_message("Début de réponse coup"))
     response.status = "incomplete"
-    response.incomplete_details = IncompleteDetails(reason="max_output_tokens")
+    response.incomplete_details = IncompleteDetails(reason=cause)
 
-    parsed, error, success = OpenAIResponseParser.parse_response(response, None, "gpt-6.2-sol")
+    answer = OpenAIResponseParser.parse_response(response, None)
 
-    assert (parsed, success) == (None, False)
-    assert error is not None and "max_output_tokens" in error
+    assert isinstance(answer, UnusableAnswer)
+    assert answer.reason is reason

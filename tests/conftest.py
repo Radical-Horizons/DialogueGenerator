@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
+from services.context_truncator import BUNDLED_ENCODINGS_DIR
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
 from services.repositories.sqlite.bootstrap import initialize_database
 from services.repositories.sqlite.connection import DatabaseConnection
@@ -36,6 +37,10 @@ os.environ["LLM_USAGE_DIR"] = str(
     Path(tempfile.gettempdir()) / "dialoguegenerator-pytest" / f"llm-usage{_PYTEST_PART and '-' + _PYTEST_PART}"
 )
 
+# L'encodage de tokens livré avec l'app, même si la machine a son propre cache : aucun test n'a besoin
+# du réseau pour compter.
+os.environ["TIKTOKEN_CACHE_DIR"] = str(BUNDLED_ENCODINGS_DIR)
+
 # Clés des services facturés ou distants. Sur un poste de dev elles vivent souvent dans
 # l'environnement utilisateur Windows : pytest en hérite, et le garde `load_dotenv` de
 # `api.main` n'y peut rien. Sans ce retrait, un test « DummyLLM » appelait OpenAI pour de
@@ -52,6 +57,10 @@ _REAL_SERVICE_CREDENTIALS: dict[str, str] = {
 }
 
 from api.main import app
+
+# Avec un `frontend/dist` construit sur le poste, l'app sert l'interface sur `/` : un chemin d'API mal
+# formé y tombe et rend 405 au lieu de 404. La suite se joue sans, comme en CI.
+app.router.routes[:] = [route for route in app.router.routes if getattr(route, "name", "") != "static"]
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -140,10 +149,24 @@ def isolated_local_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         "services.template_service.DEFAULT_TEMPLATES_DIR",
         tmp_path / ".pytest-templates" / "custom",
     )
+    # Surcharges locales (modèles, tarifs, synchro) : ni lues ni écrites à côté des vrais fichiers.
+    # Un test qui place sa base sous ``tmp_path`` garde la règle normale.
+    monkeypatch.setattr(
+        "services.layered_config.local_path_of",
+        lambda base: (
+            (base.parent if base.is_relative_to(tmp_path) else tmp_path / ".pytest-local-config")
+            / f"{base.stem}.local.json"
+        ),
+    )
+    # Sauvegardes : ni templates, ni profils, ni images, ni réglages du poste dans une archive.
+    monkeypatch.setattr(
+        "services.author_data_backup._AUTHOR_DATA_ROOT", tmp_path / ".pytest-author-data"
+    )
     # Archives de scènes (story 10.3) : jamais celles du poste, jamais d'envoi réglé sur le poste.
     monkeypatch.setenv("SCENE_BACKUP_DIR", str(tmp_path / ".pytest-scene-backups"))
     monkeypatch.delenv("SCENE_BACKUP_GIT_URL", raising=False)
     monkeypatch.delenv("SCENE_BACKUP_GIT_SSH_KEY", raising=False)
+    monkeypatch.delenv("SCENE_BACKUP_HEARTBEAT_URL", raising=False)
 
 
 @pytest.fixture

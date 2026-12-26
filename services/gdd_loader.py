@@ -4,7 +4,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,8 @@ class GDDData:
     micro_structure: Optional[Dict[str, Any]] = None
     quests: List[Dict[str, Any]] = field(default_factory=list)
     vision_data: Optional[Dict[str, Any]] = None
+    #: Fichiers présents mais illisibles, relatifs au dossier des catégories (``especes/x.json``).
+    unreadable_files: List[str] = field(default_factory=list)
 
 
 class GDDLoader:
@@ -96,6 +98,29 @@ class GDDLoader:
         self._project_root_dir = (
             project_root_dir if project_root_dir is not None else context_builder_dir.parent
         )
+        self._unreadable_files: List[str] = []
+
+    def missing_sources(self) -> List[str]:
+        """Sources du GDD absentes du disque : dossier des catégories, ``Vision.json``.
+
+        Returns:
+            Une phrase par source absente, chemin compris (pour l'administrateur).
+        """
+        missing: List[str] = []
+        if not self._categories_path.is_dir():
+            missing.append(f"Dossier des catégories absent : {self._categories_path}")
+        if self._resolve_vision_json_path() is None:
+            missing.append(f"Vision.json absent : {self._import_path}")
+        return missing
+
+    def _report_unreadable(self, path: Path, reason: object) -> None:
+        """Note un fichier illisible : ses fiches manquent au contexte jusqu'à sa réparation."""
+        try:
+            name = path.relative_to(self._categories_path).as_posix()
+        except ValueError:
+            name = path.name
+        logger.error("Fichier GDD illisible, ses fiches manquent : %s (%s)", name, reason)
+        self._unreadable_files.append(name)
     
     def _get_gdd_cache(self):
         """Récupère l'instance du cache GDD si disponible.
@@ -104,7 +129,7 @@ class GDDLoader:
             Instance de GDDCache ou None si non disponible.
         """
         try:
-            from api.utils.gdd_cache import get_gdd_cache
+            from services.gdd_cache import get_gdd_cache
             return get_gdd_cache()
         except (ImportError, AttributeError):
             logger.debug("Cache GDD non disponible. Chargement direct depuis fichiers.")
@@ -193,18 +218,14 @@ class GDDLoader:
         aggregated: List[Dict[str, Any]] = []
         for p in paths:
             try:
-                with open(p, "r", encoding="utf-8") as f:
-                    raw = json.load(f)
-                if isinstance(raw, dict):
-                    aggregated.append(raw)
-                else:
-                    logger.warning(
-                        "Shard GDD ignoré (attendu un objet JSON): %s", p.name
-                    )
-            except json.JSONDecodeError as e:
-                logger.error("JSON invalide dans shard %s: %s", p.name, e)
-            except OSError as e:
-                logger.error("Lecture shard impossible %s: %s", p.name, e)
+                raw = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as e:
+                self._report_unreadable(p, e)
+                continue
+            if isinstance(raw, dict):
+                aggregated.append(raw)
+            else:
+                self._report_unreadable(p, "un objet JSON est attendu")
         return aggregated
     
     def _resolve_vision_json_path(self) -> Optional[Path]:
@@ -214,19 +235,9 @@ class GDDLoader:
             Chemin absolu logique ou None si absent.
         """
         if self._import_path.is_file() and self._import_path.name.lower() == "vision.json":
-            vision_file_path = self._import_path
-        elif self._import_path.is_dir() and self._import_path.name == "Bible_Narrative":
-            vision_file_path = self._find_file_case_insensitive(self._import_path, "Vision.json")
-            if vision_file_path is None:
-                vision_file_path = self._import_path / "Vision.json"
-        else:
-            vision_file_path = self._find_file_case_insensitive(self._import_path, "Vision.json")
-            if vision_file_path is None:
-                vision_file_path = self._import_path / "Vision.json"
-        
-        if vision_file_path is None or not vision_file_path.exists() or not vision_file_path.is_file():
-            return None
-        return vision_file_path
+            return self._import_path
+        found = self._find_file_case_insensitive(self._import_path, "Vision.json")
+        return found if found is not None and found.is_file() else None
 
     def _resolve_category_json_path(self, category_name: str) -> Optional[Path]:
         """Résout le fichier JSON utilisé pour une catégorie (_full prioritaire), ou None."""
@@ -277,11 +288,8 @@ class GDDLoader:
                 gdd_cache.set(vision_cache_key, vision_data, vision_file_path)
             
             return vision_data
-        except json.JSONDecodeError as e:
-            logger.error(f"Erreur de décodage JSON pour {vision_file_path.name}: {e}")
-            return None
-        except Exception as e:
-            logger.error(f"Erreur inattendue lors du chargement de {vision_file_path.name}: {e}")
+        except (OSError, ValueError) as e:
+            self._report_unreadable(vision_file_path, e)
             return None
     
     def load_category(self, category_name: str) -> Optional[Any]:
@@ -299,14 +307,12 @@ class GDDLoader:
         """
         if category_name not in self.CATEGORIES_CONFIG:
             logger.warning(f"Catégorie '{category_name}' non reconnue.")
-            config = {"type": list}  # Type par défaut
-            default_value = [] if config.get("type") == list else {}
-            return default_value
+            return []
         
         config = self.CATEGORIES_CONFIG[category_name]
         json_main_key = config["key"]
         expected_type = config["type"]
-        default_value = [] if expected_type == list else {}
+        default_value: Union[List[Any], Dict[str, Any]] = [] if expected_type == list else {}
 
         gdd_cache = self._get_gdd_cache()
 
@@ -321,7 +327,7 @@ class GDDLoader:
                         if p.is_file() and p.suffix.lower() == ".json"
                     ]
                 except OSError as exc:
-                    logger.warning("Liste shards impossible pour %s: %s", shard_dir, exc)
+                    self._report_unreadable(shard_dir, exc)
                     shard_files = []
                 if shard_files:
                     composite_cache_key = f"{category_name}:shards:{shard_dir.resolve()}"
@@ -334,6 +340,7 @@ class GDDLoader:
                             category_name,
                         )
                         return cached_list
+                    unreadable_before = len(self._unreadable_files)
                     aggregated = self._load_list_from_shard_directory(shard_dir)
                     logger.info(
                         "Répertoire shards %s chargé. %s fiche(s) pour '%s'.",
@@ -341,7 +348,8 @@ class GDDLoader:
                         len(aggregated),
                         json_main_key,
                     )
-                    if gdd_cache:
+                    # Une liste incomplète gardée en cache ne dirait plus qu'il lui manque des fiches.
+                    if gdd_cache and len(self._unreadable_files) == unreadable_before:
                         gdd_cache.set(composite_cache_key, aggregated, shard_dir)
                     return aggregated
 
@@ -397,23 +405,18 @@ class GDDLoader:
                         gdd_cache.set(composite_cache_key, data_to_set, file_path)
                     return data_to_set
                 else:
-                    logger.warning(
-                        f"Type de données inattendu pour {json_main_key} dans {file_path.name}. "
-                        f"Attendu {expected_type}, obtenu {type(data_to_set)}."
+                    self._report_unreadable(
+                        file_path,
+                        f"'{json_main_key}' : {expected_type.__name__} attendu, "
+                        f"{type(data_to_set).__name__} reçu",
                     )
             else:
-                logger.warning(
-                    f"Contenu inattendu dans {file_path.name}. "
-                    f"Clé '{json_main_key}' non trouvée ou format non géré."
-                )
+                self._report_unreadable(file_path, f"clé '{json_main_key}' absente")
             
             return default_value
             
-        except json.JSONDecodeError as e:
-            logger.error(f"Erreur de décodage JSON pour {file_path.name}: {e}")
-            return default_value
-        except Exception as e:
-            logger.error(f"Erreur inattendue lors du chargement de {file_path.name}: {e}")
+        except (OSError, ValueError) as e:
+            self._report_unreadable(file_path, e)
             return default_value
     
     def load_all(self) -> GDDData:
@@ -436,6 +439,7 @@ class GDDLoader:
         )
         
         gdd_data = GDDData()
+        self._unreadable_files = []
         
         # Charger Vision.json
         gdd_data.vision_data = self.load_vision()
@@ -447,7 +451,11 @@ class GDDLoader:
             if data is not None:
                 setattr(gdd_data, attribute_name, data)
         
+        gdd_data.unreadable_files = list(self._unreadable_files)
         logger.info("Chargement des fichiers GDD terminé.")
+        if gdd_data.unreadable_files:
+            # Le cache disque ferait oublier les fichiers illisibles au prochain démarrage.
+            return gdd_data
 
         try:
             from services.gdd_disk_cache import try_save_gdd_to_disk

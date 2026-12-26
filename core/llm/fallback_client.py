@@ -2,9 +2,10 @@
 import inspect
 from contextlib import aclosing
 import logging
-from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Type, Union
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Type
 from pydantic import BaseModel
 
+from core.llm.answers import Answer
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
 from core.llm.tool_calling import ToolTurn
@@ -110,120 +111,67 @@ class FallbackLLMClient(ILLMClient):
         self._usage_service = usage_service
         self._request_id = request_id or ""
         self._clients: List[Optional[ILLMClient]] = [None] * len(model_ids)
-        self._max_tokens = 0
-        self._last_used_fallback: Optional[tuple[str, str]] = None  # (fallback_from, fallback_to)
-        self.last_call_cost: float = 0.0
-        self.last_usage_prompt_tokens: int = 0
-        self.last_usage_completion_tokens: int = 0
-        self._last_client: Optional[object] = None
-        self._reasoning_effort: Optional[str] = None
-        self._reasoning_summary: Optional[str] = None
-        self._max_tokens_override: Optional[int] = None
+        self.model_name = self._model_ids[0]
 
     @property
-    def reasoning_effort(self) -> Optional[str]:
-        """Niveau de raisonnement transmis à chaque client de la chaîne qui en a un."""
-        return self._reasoning_effort
-
-    @reasoning_effort.setter
-    def reasoning_effort(self, value: Optional[str]) -> None:
-        """Pose le niveau sur les clients déjà créés et sur ceux à venir."""
-        self._reasoning_effort = value
-        for client in self._clients:
-            if client is not None and hasattr(client, "reasoning_effort"):
-                client.reasoning_effort = value
-
-    @property
-    def reasoning_summary(self) -> Optional[str]:
-        """Résumé de raisonnement demandé (``auto``) à chaque client de la chaîne qui en a un."""
-        return self._reasoning_summary
-
-    @reasoning_summary.setter
-    def reasoning_summary(self, value: Optional[str]) -> None:
-        """Pose la demande sur les clients déjà créés et sur ceux à venir."""
-        self._reasoning_summary = value
-        for client in self._clients:
-            if client is not None and hasattr(client, "reasoning_summary"):
-                client.reasoning_summary = value
-
-    @property
-    def simulated(self) -> bool:
+    def simulated(self) -> bool:  # type: ignore[override]
         """Vrai si le client principal de la chaîne est factice (sans clé API)."""
-        return getattr(self._get_client(0), "simulated", False) is True
+        return self._get_client(0).simulated
 
     @property
-    def system_prompt_template(self) -> Optional[str]:
+    def system_prompt_template(self) -> Optional[str]:  # type: ignore[override]
         """Instructions système du premier client de la chaîne (comptées dans le coût engagé)."""
-        return getattr(self._get_client(0), "system_prompt_template", None)
+        return self._get_client(0).system_prompt_template
 
-    @property
-    def max_tokens(self) -> int:
-        """Plafond de tokens de la réponse (Réglages › longueur maximale), ``0`` = défaut."""
-        return self._max_tokens
+    def _adopt_result_of(self, client: ILLMClient) -> None:
+        """Reprend le coût et l'usage du client qui a répondu."""
+        self.last_call_cost = client.last_call_cost
+        self.last_usage_prompt_tokens = client.last_usage_prompt_tokens
+        self.last_usage_completion_tokens = client.last_usage_completion_tokens
 
-    @max_tokens.setter
-    def max_tokens(self, value: int) -> None:
-        """Pose le plafond sur les clients déjà créés et sur ceux à venir."""
-        self._max_tokens = value
-        self._max_tokens_override = value
-        for client in self._clients:
-            if client is not None and hasattr(client, "max_tokens"):
-                client.max_tokens = value
+    def _apply_settings(self, client: ILLMClient) -> None:
+        """Pose sur un client de la chaîne les réglages demandés ; les autres restent ceux du modèle."""
+        if self.max_tokens is not None:
+            client.max_tokens = self.max_tokens
+        if self.reasoning_effort is not None:
+            client.reasoning_effort = self.reasoning_effort
+        if self.reasoning_summary is not None:
+            client.reasoning_summary = self.reasoning_summary
 
-    @property
-    def tracks_usage(self) -> bool:
-        """Le dernier appel a-t-il été fait par un client qui trace son usage ?
-
-        Sans clé API, la fabrique rend des ``DummyLLMClient`` qui ne tracent rien : la
-        chaîne a beau avoir un suivi d'usage, aucun appel n'est alors enregistré.
-        """
-        if self._usage_service is None:
-            return False
-        if self._last_client is None:
-            return True
-        return getattr(self._last_client, "usage_service", None) is not None
-
-    def _sync_last_usage_from(self, client: object) -> None:
-        """Copie last_* du client effectif (OpenAI, Mistral, etc.) pour l'orchestrateur SSE."""
-        self._last_client = client
-        self.last_call_cost = float(getattr(client, "last_call_cost", 0.0) or 0.0)
-        self.last_usage_prompt_tokens = int(getattr(client, "last_usage_prompt_tokens", 0) or 0)
-        self.last_usage_completion_tokens = int(getattr(client, "last_usage_completion_tokens", 0) or 0)
-
-    def _get_client(self, index: int, fallback_from: Optional[str] = None, fallback_reason: Optional[str] = None) -> ILLMClient:
-        """Retourne le client à l'index, en le créant si nécessaire."""
-        if self._clients[index] is not None:
-            return self._clients[index]
-        kwargs = dict(self._create_client_kwargs)
-        if index == 0:
-            kwargs["usage_service"] = self._usage_service
-        else:
-            kwargs["usage_service"] = _FallbackUsageWrapper(
-                self._usage_service,
-                fallback_from=fallback_from or self._model_ids[0],
-                fallback_reason=fallback_reason or "Unknown",
-            )
-        kwargs["request_id"] = self._request_id
-        client = self._create_client_fn(model_id=self._model_ids[index], **kwargs)
-        if self._reasoning_effort is not None and hasattr(client, "reasoning_effort"):
-            client.reasoning_effort = self._reasoning_effort
-        if self._reasoning_summary is not None and hasattr(client, "reasoning_summary"):
-            client.reasoning_summary = self._reasoning_summary
-        if self._max_tokens_override is not None and hasattr(client, "max_tokens"):
-            client.max_tokens = self._max_tokens_override
-        self._clients[index] = client
-        if index == 0 and self._max_tokens_override is None:
-            self._max_tokens = client.get_max_tokens()
+    def _get_client(
+        self, index: int, fallback_from: Optional[str] = None, fallback_reason: Optional[str] = None
+    ) -> ILLMClient:
+        """Client à l'index, créé au premier besoin, avec les réglages du moment."""
+        client = self._clients[index]
+        if client is None:
+            kwargs = dict(self._create_client_kwargs)
+            if index == 0:
+                kwargs["usage_service"] = self._usage_service
+            else:
+                kwargs["usage_service"] = _FallbackUsageWrapper(
+                    self._usage_service,
+                    fallback_from=fallback_from or self._model_ids[0],
+                    fallback_reason=fallback_reason or "Unknown",
+                )
+            kwargs["request_id"] = self._request_id
+            client = self._clients[index] = self._create_client_fn(model_id=self._model_ids[index], **kwargs)
+        self._apply_settings(client)
         return client
+
+    async def close(self) -> None:
+        """Ferme les clients créés."""
+        for client in self._clients:
+            if client is not None:
+                await client.close()
 
     async def generate_variants(
         self,
         prompt: str,
-        k: int,
+        k: int = 1,
         response_model: Optional[Type[BaseModel]] = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-    ) -> List[Union[str, BaseModel]]:
+    ) -> List[Answer]:
         """Génère k variantes avec le premier modèle de la chaîne qui répond.
 
         Raises:
@@ -249,14 +197,13 @@ class FallbackLLMClient(ILLMClient):
                     user_system_prompt_override=user_system_prompt_override,
                 )
                 if i > 0:
-                    self._last_used_fallback = (self._model_ids[0], self._model_ids[i])
                     logger.info(
                         "Fallback: %s → %s (reason: %s)",
                         self._model_ids[0],
                         self._model_ids[i],
                         last_reason,
                     )
-                self._sync_last_usage_from(client)
+                self._adopt_result_of(client)
                 return result
             except LLMProviderError as e:
                 if not e.retryable:
@@ -273,7 +220,7 @@ class FallbackLLMClient(ILLMClient):
 
     def _stands_in_for_real_model(self, index: int, client: ILLMClient) -> bool:
         """Client factice (clé absente) à la place d'un modèle de repli : son texte n'est pas une réponse."""
-        return index > 0 and getattr(client, "simulated", False) is True and not self.simulated
+        return index > 0 and client.simulated and not self.simulated
 
     def _exhausted(self, failures: List[LLMProviderError]) -> AllLLMProvidersUnavailableError:
         """Erreur d'une chaîne épuisée, à lever ``from`` l'échec du dernier modèle.
@@ -289,13 +236,6 @@ class FallbackLLMClient(ILLMClient):
             message=str(last),
             request_id=self._request_id or None,
         )
-
-    def get_max_tokens(self) -> int:
-        """Retourne le max_tokens du premier client de la chaîne."""
-        if self._max_tokens > 0:
-            return self._max_tokens
-        client = self._get_client(0)
-        return client.get_max_tokens()
 
     async def run_tool_turn(
         self,
@@ -325,7 +265,7 @@ class FallbackLLMClient(ILLMClient):
             service_tier=service_tier,
             on_received=on_received,
         )
-        self._sync_last_usage_from(client)
+        self._adopt_result_of(client)
         return turn
 
     async def generate_variants_streaming(
@@ -335,7 +275,6 @@ class FallbackLLMClient(ILLMClient):
         response_model: Optional[Type[BaseModel]] = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-        chunk_callback: Optional[Callable[..., Any]] = None,
     ) -> AsyncIterator[Any]:
         """Streaming: premier modèle qui répond, diffusé ou non.
 
@@ -355,18 +294,12 @@ class FallbackLLMClient(ILLMClient):
             if self._stands_in_for_real_model(i, client):
                 continue
             streaming_attr = getattr(client, "generate_variants_streaming", None)
-            has_streaming = (
-                streaming_attr is not None
-                and callable(streaming_attr)
-                and (
-                    inspect.isasyncgenfunction(streaming_attr)
-                    or inspect.iscoroutinefunction(streaming_attr)
-                )
+            has_streaming = inspect.isasyncgenfunction(streaming_attr) or inspect.iscoroutinefunction(
+                streaming_attr
             )
             try:
-                if has_streaming:
+                if streaming_attr is not None and has_streaming:
                     if i > 0:
-                        self._last_used_fallback = (self._model_ids[0], self._model_ids[i])
                         logger.info(
                             "Fallback (streaming): %s → %s (reason: %s)",
                             self._model_ids[0],
@@ -375,19 +308,18 @@ class FallbackLLMClient(ILLMClient):
                         )
                     # Refermé dans la tâche de l'appelant s'il quitte avant la fin.
                     async with aclosing(
-                        client.generate_variants_streaming(
+                        streaming_attr(
                             prompt=prompt,
                             k=k,
                             response_model=response_model,
                             previous_dialogue_context=previous_dialogue_context,
                             user_system_prompt_override=user_system_prompt_override,
-                            chunk_callback=chunk_callback,
                         )
                     ) as items:
                         async for item in items:
                             emitted = True
                             yield item
-                    self._sync_last_usage_from(client)
+                    self._adopt_result_of(client)
                     return
                 # Pas de streaming sur ce client: dégrader en generate_variants
                 result = await client.generate_variants(
@@ -398,14 +330,13 @@ class FallbackLLMClient(ILLMClient):
                     user_system_prompt_override=user_system_prompt_override,
                 )
                 if i > 0:
-                    self._last_used_fallback = (self._model_ids[0], self._model_ids[i])
                     logger.info(
                         "Fallback (non-streaming): %s → %s (reason: %s)",
                         self._model_ids[0],
                         self._model_ids[i],
                         last_reason,
                     )
-                self._sync_last_usage_from(client)
+                self._adopt_result_of(client)
                 for r in result:
                     yield r
                 return

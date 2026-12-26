@@ -3,7 +3,6 @@ import { useCallback, useMemo } from 'react'
 import { usePlayStore } from '../../../store/playStore'
 import { collectKeysFromGraphNodes } from '../../../utils/collectPreviewKeys'
 import { computeDialoguePreviewCounts } from '../../../utils/dialoguePreviewStats'
-import { collectPreviewSimulationLimits } from '../../../utils/previewSimulationLimits'
 import { computePlaythroughCoverage, listUntestedChoices } from '../../../utils/scenarioPlaythroughEngine'
 import { choiceIsTested, pad2, type ScriptOutcome } from '../../../utils/scriptPath'
 import { choicesOfNode, upper } from './playModel'
@@ -57,10 +56,6 @@ export function usePlaySimulation(
     () => (hasConditions ? computeDialoguePreviewCounts(nodes, replay.evalState, true) : null),
     [hasConditions, nodes, replay.evalState],
   )
-  const limits = useMemo(
-    () => collectPreviewSimulationLimits({ reputation_values: replay.gameSystemsState.reputationValues }),
-    [replay.gameSystemsState.reputationValues],
-  )
   const history = useMemo(() => {
     const clearedAt = game.historyClearedAt
     if (replay.effects.length === 0 && clearedAt === null) return null
@@ -100,7 +95,6 @@ export function usePlaySimulation(
     hasTests,
     setForcedIssue,
     visibility,
-    limits,
     history,
     clearHistory,
     coverage,

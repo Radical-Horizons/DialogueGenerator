@@ -9,29 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from services.export_log_service import (
-    ExportLogService,
-    build_export_log_metadata,
-    metadata_from_document,
-)
-
-_VALID_NODE_ID = "node-a1b2c3d4e5f6789012345678abcdef01"
-
-_VALID_DOCUMENT = {
-    "schemaVersion": "1.2.0",
-    "nodes": [
-        {
-            "id": _VALID_NODE_ID,
-            "line": "Bonjour",
-            "speaker": "PNJ",
-            "choices": [
-                {"choiceId": "choice_reply", "text": "Répondre", "targetNode": "END"},
-            ],
-        },
-        {"id": "END", "line": ""},
-    ],
-}
-
+from services.export_log_service import ExportLogService, build_export_log_metadata
 
 @pytest.fixture
 def export_logs_dir(tmp_path: Path) -> Path:
@@ -67,13 +45,9 @@ class TestExportLogServicePersistence:
     def test_log_export_appends_success_entry(self, export_log_service: ExportLogService):
         entry = build_export_log_metadata(
             dialogue_id="doc_a",
-            filename="doc_a.json",
-            export_status="success",
-            validation_status="valid",
             file_size_bytes=128,
             errors=[],
             warnings_gdd=[],
-            source="graph",
         )
         export_log_service.log_export(entry)
 
@@ -89,13 +63,9 @@ class TestExportLogServicePersistence:
     def test_log_export_appends_failure_entry(self, export_log_service: ExportLogService):
         entry = build_export_log_metadata(
             dialogue_id="bad_doc",
-            filename="bad_doc.json",
-            export_status="failure",
-            validation_status="invalid",
             file_size_bytes=None,
             errors=["choiceId manquant"],
             warnings_gdd=[],
-            source="batch",
         )
         export_log_service.log_export(entry)
 
@@ -112,24 +82,16 @@ class TestExportLogServiceList:
     def test_list_exports_sorted_recent_first(self, export_log_service: ExportLogService):
         older = build_export_log_metadata(
             dialogue_id="a",
-            filename="a.json",
-            export_status="success",
-            validation_status="valid",
             file_size_bytes=10,
             errors=[],
             warnings_gdd=[],
-            source="graph",
         )
         older["timestamp"] = "2026-01-01T10:00:00+00:00"
         newer = build_export_log_metadata(
             dialogue_id="b",
-            filename="b.json",
-            export_status="success",
-            validation_status="valid",
             file_size_bytes=20,
             errors=[],
             warnings_gdd=[],
-            source="graph",
         )
         newer["timestamp"] = "2026-01-02T10:00:00+00:00"
         export_log_service.log_export(older)
@@ -143,25 +105,17 @@ class TestExportLogServiceList:
         export_log_service.log_export(
             build_export_log_metadata(
                 dialogue_id="ok",
-                filename="ok.json",
-                export_status="success",
-                validation_status="valid",
                 file_size_bytes=1,
                 errors=[],
                 warnings_gdd=[],
-                source="batch",
             )
         )
         export_log_service.log_export(
             build_export_log_metadata(
                 dialogue_id="ko",
-                filename="ko.json",
-                export_status="failure",
-                validation_status="invalid",
                 file_size_bytes=None,
                 errors=["err"],
                 warnings_gdd=[],
-                source="batch",
             )
         )
 
@@ -191,13 +145,9 @@ class TestBuildExportLogMetadata:
         }
         meta = build_export_log_metadata(
             dialogue_id="doc_x",
-            filename="doc_x.json",
-            export_status="success",
-            validation_status="valid",
             file_size_bytes=50,
             errors=[],
             warnings_gdd=[],
-            source="graph",
             llm_usage_service=mock_llm,
         )
         assert meta["cost_eur"] is None
@@ -213,13 +163,9 @@ class TestBuildExportLogMetadata:
         }
         meta = build_export_log_metadata(
             dialogue_id="doc_y",
-            filename="doc_y.json",
-            export_status="success",
-            validation_status="valid",
             file_size_bytes=50,
             errors=[],
             warnings_gdd=[],
-            source="library",
             llm_usage_service=mock_llm,
         )
         assert meta["cost_eur"] == pytest.approx(0.0123)
@@ -230,26 +176,9 @@ class TestBuildExportLogMetadata:
         mock_llm.get_dialogue_costs.return_value = {"total_cost_eur": 0.004, "node_count": 0}
         meta = build_export_log_metadata(
             dialogue_id="doc_z",
-            filename="doc_z.json",
-            export_status="success",
-            validation_status="valid",
             file_size_bytes=50,
             errors=[],
             warnings_gdd=[],
-            source="library",
             llm_usage_service=mock_llm,
         )
         assert meta["cost_eur"] == pytest.approx(0.004)
-
-    def test_metadata_from_document_success(self):
-        meta = metadata_from_document(
-            _VALID_DOCUMENT,
-            dialogue_id="valid_one",
-            filename="valid_one.json",
-            export_status="success",
-            skip_validation=False,
-            source="batch",
-        )
-        assert meta["validation_status"] == "valid"
-        assert meta["file_size_bytes"] is not None
-        assert meta["file_size_bytes"] > 0

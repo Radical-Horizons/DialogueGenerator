@@ -74,11 +74,9 @@ def calls_on_loop(dialogues_dir: Path) -> Iterator[list[bool]]:
         ("GET", "/unity-dialogues", None),
         ("GET", "/unity-dialogues/search?q=bonjour", None),
         ("GET", "/unity-dialogues/forgeron", None),
-        ("GET", "/documents/check-migration", None),
         ("GET", "/documents/forgeron", None),
         ("PUT", "/documents/forgeron", {"document": DOCUMENT, "revision": 1}),
         ("DELETE", "/documents/forgeron", None),
-        ("POST", "/documents/forgeron/preview", {}),
         ("GET", "/documents/forgeron/layout", None),
         ("PUT", "/documents/forgeron/layout", {"layout": {"nodes": {}}, "revision": 1}),
         ("GET", "/documents/forgeron/journal", None),
@@ -102,8 +100,9 @@ def test_schema_reference_leaves_the_event_loop_free(monkeypatch: pytest.MonkeyP
     """Le schéma de référence se lit lui aussi hors de la boucle."""
     calls: list[bool] = []
 
-    def noted_schema() -> None:
+    def noted_schema() -> dict[str, object]:
         calls.append(_on_event_loop())
+        return {"version": "1.2.0", "required": ["schemaVersion", "nodes"]}
 
     monkeypatch.setattr(unity_dialogues, "load_unity_schema", noted_schema)
 
