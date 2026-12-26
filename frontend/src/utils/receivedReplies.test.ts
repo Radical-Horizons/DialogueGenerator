@@ -1,8 +1,9 @@
 import type { Edge, Node } from 'reactflow'
 import { describe, expect, it } from 'vitest'
+import { linkNodes, type GraphLink } from './graphLinks'
 import { normalizeTestBars } from './graphNormalizers'
 import { placeReplies, type ReceivedAnswer, type ReplyTarget, type SceneDisplay } from './receivedReplies'
-import { estimateTextCardHeight } from './textCardLayout'
+import { estimateTextCardHeight, TEXT_CARD_WIDTH, textCardChildPosition } from './textCardLayout'
 
 const card = (id: string, data: Record<string, unknown> = {}, x = 0): Node => ({
   id,
@@ -77,8 +78,8 @@ describe('placeReplies', () => {
     expect(of('a').position).toEqual(sister.position)
   })
 
-  it('issue d’un test : la disposition est reprise autour de la parente, qui ne bouge pas', () => {
-    const tested = card('p', { choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }] }, 320)
+  it('issue d’un test : la réplique pend à la barre, pas à la réponse', () => {
+    const tested = card('p', { choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force:12' }] })
     const { nodes, edges } = normalizeTestBars([tested], [])
     const { of, links } = place(
       nodes,
@@ -90,8 +91,73 @@ describe('placeReplies', () => {
       edges,
     )
     expect(links).toEqual(['p>test-node-p-choice-0', 'test-node-p-choice-0>g'])
-    expect(of('p').position).toEqual(tested.position)
     expect(of('p').data.choices[0]).toMatchObject({ testSuccessNode: 'g' })
-    expect(of('g').position.x).toBeGreaterThan(tested.position.x)
+  })
+
+  /** `a`, déjà écrite, tient la place d'une suite unique : au milieu, à droite de la parente. */
+  const besideParent = (parent: Node): Node => {
+    const a = card('a')
+    const position = textCardChildPosition({
+      parent,
+      siblingIndex: 0,
+      siblingHeights: [estimateTextCardHeight(a)],
+      spacingMode: display.spacingMode,
+    })
+    return { ...a, position }
+  }
+  const overlaps = (nodes: Node[]) => {
+    const cards = nodes.filter(({ type }) => type === 'dialogueNode')
+    return cards.flatMap((one, i) =>
+      cards
+        .slice(i + 1)
+        .filter(
+          (other) =>
+            Math.abs(one.position.x - other.position.x) < TEXT_CARD_WIDTH &&
+            one.position.y < other.position.y + estimateTextCardHeight(other) &&
+            other.position.y < one.position.y + estimateTextCardHeight(one),
+        )
+        .map((other) => `${one.id}/${other.id}`),
+    )
+  }
+
+  // Dans chaque cas, une seule raison de reprendre la disposition est vraie.
+  it.each<[string, { choices?: object[]; link?: GraphLink; answer: ReceivedAnswer; target: Partial<ReplyTarget> }]>([
+    [
+      'issue d’un test dont l’autre issue est écrite',
+      {
+        choices: [{ choiceId: 'c0', text: 'Forcer', test: 'Force:12', testSuccessNode: 'a' }],
+        answer: {
+          node: received('g'),
+          suggested_connections: [{ from: 'test-node-p-choice-0', to: 'g', connection_type: 'test-failure' }],
+        },
+        target: { choiceIndex: 0 },
+      },
+    ],
+    [
+      'réponse dont la voisine est écrite',
+      {
+        choices,
+        link: { sourceId: 'p', targetId: 'a', choiceIndex: 0, connectionType: 'choice' },
+        answer: { node: received('g') },
+        target: { choiceIndex: 1 },
+      },
+    ],
+    [
+      'toutes les réponses, une seule réplique, carte d’une autre branche à sa place',
+      { choices: [choices[0]], answer: { node: received('g') }, target: { allChoices: true } },
+    ],
+    [
+      'plusieurs répliques sous une parente sans réponse, carte d’une autre branche à leur place',
+      { answer: { nodes: [received('g'), received('h')] }, target: {} },
+    ],
+  ])('%s : disposition reprise, aucune carte n’en couvre une autre, la parente ne bouge pas', (_name, scene) => {
+    const parent = card('p', scene.choices ? { choices: scene.choices } : {}, 320)
+    const written = { nodes: [parent, besideParent(parent)], edges: [] }
+    const opened = scene.link ? linkNodes(written, scene.link)! : written
+    const { nodes, edges } = normalizeTestBars(opened.nodes, opened.edges)
+    const placed = place(nodes, scene.answer, scene.target, edges)
+    expect(overlaps(placed.nodes)).toEqual([])
+    expect(placed.of('p').position).toEqual(parent.position)
+    expect(placed.of('g').position.x).toBeGreaterThan(parent.position.x + TEXT_CARD_WIDTH)
   })
 })
