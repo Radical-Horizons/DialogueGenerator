@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Set
 
 import pytest
 
-from services import gdd_notion_sync_source
+from services import gdd_notion_sync_workspace
 from services.gdd_fiches_service import GddFichesService
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
 from services.gdd_notion_sync_dates import SYNC_DATES_FILE, WHOLE_BASE
@@ -254,7 +254,7 @@ async def test_page_not_written_is_not_recorded_as_up_to_date(
         raise OSError("No space left on device")
 
     with monkeypatch.context() as patched:
-        patched.setattr(gdd_notion_sync_source, "write_gdd_shard_atomic", full_disk)
+        patched.setattr(gdd_notion_sync_workspace, "write_gdd_shard_atomic", full_disk)
         assert (await service.run_sync()).partial_errors
     assert not heros_shard.exists()
 

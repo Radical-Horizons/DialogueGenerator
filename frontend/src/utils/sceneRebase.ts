@@ -162,14 +162,14 @@ export function rebaseOpenScene(
 export function rebaseSnapshot(snapshot: GraphSnapshot, state: GraphState): GraphSnapshot {
   const missed = state.remoteChanges.slice(snapshot.remoteSeen)
   if (missed.length === 0) return snapshot
-  const { header, dialogueFlagBindings } = snapshot
+  const { header, scene, dialogueFlagBindings } = snapshot
   const payload = buildSavePayload({
     ...state,
     nodes: snapshot.nodes,
     edges: snapshot.edges,
     document: snapshot.document,
     layout: snapshot.layout,
-    scene: header?.scene ?? null,
+    scene: header?.scene ?? scene ?? null,
     dialogueFlagBindings: dialogueFlagBindings ?? [],
     intentionalCycles: header?.intentionalCycles ?? state.intentionalCycles,
   })
@@ -187,6 +187,7 @@ export function rebaseSnapshot(snapshot: GraphSnapshot, state: GraphState): Grap
           },
         }
       : {}),
+    ...(scene !== undefined ? { scene: merged.scene } : {}),
     ...(dialogueFlagBindings ? { dialogueFlagBindings: merged.flags } : {}),
   }
 }

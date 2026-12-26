@@ -6,7 +6,6 @@ import type { FlagDefinition } from '../types/flags'
 import type { ChoiceEffect } from '../types/choiceEffects'
 import type { VisibilityConditionsBlock, VisibilityEvalState } from '../types/visibilityConditions'
 import type { PreviewGameSystemsState } from '../store/graphViewStore'
-import type { GraphStructure } from './graphStructure'
 import { evaluateVisibilityConditions, formatConditionAtomSummary } from './visibilityConditions'
 import { applyChoiceEffectsToEvalState } from './choiceEffects'
 import { linesForAppliedChoiceEffects } from './previewEffectHistory'
@@ -173,25 +172,6 @@ export function playthroughTestDetail(
     dc,
     issue: result.issue,
   }
-}
-
-/**
- * Trouve le nœud de départ : id START, sinon racine sans arête entrante.
- */
-export function findPlaythroughStartNode(
-  nodes: GraphStructure['nodes'],
-  edges: GraphStructure['edges'],
-): string | null {
-  const explicit = nodes.find((n) => n.id === 'START')
-  if (explicit) return explicit.id
-
-  const targets = new Set(edges.map((e) => e.target))
-  const roots = nodes.filter((n) => n.type !== 'endNode' && !targets.has(n.id))
-  if (roots.length === 1) return roots[0].id
-  const dialogueRoots = roots.filter((n) => n.type === 'dialogueNode')
-  if (dialogueRoots.length === 1) return dialogueRoots[0].id
-  if (roots.length > 0) return roots[0].id
-  return nodes.find((n) => n.type === 'dialogueNode')?.id ?? null
 }
 
 function skillStateFromPreview(gs: PreviewGameSystemsState) {

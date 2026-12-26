@@ -221,7 +221,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
       // Un graphe quitté reste en mémoire sans que rien ne l'enregistre : la pose attend le retour.
       if (!waiting || openDialogueId(graph) !== dialogueId || isGraphLeft(graph) || !canWrite()) return
       set((s) => ({ received: omit(s.received, dialogueId) }))
-      graph.updateScene((sheet) => withNewSearch(sheet, waiting.search, waiting.lostIds))
+      graph.receiveInScene((sheet) => withNewSearch(sheet, waiting.search, waiting.lostIds))
     },
   }
 })

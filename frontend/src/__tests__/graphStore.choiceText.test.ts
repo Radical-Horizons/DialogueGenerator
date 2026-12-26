@@ -11,9 +11,6 @@ import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
 
 vi.mock('../api/graph', () => ({}))
 
-/** `direct` : store sans document (graphe jamais enregistré). */
-type Mode = 'scene' | 'direct'
-
 function makeDocument() {
   return {
     schemaVersion: '1.1.0',
@@ -45,16 +42,16 @@ function makeDocument() {
   }
 }
 
-function load(mode: Mode) {
+function load() {
   const document = makeDocument()
-  const layout = mode === 'direct' ? null : toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
+  const layout = toTextCardsWorkingLayout({ nodes: {}, nodesLR: {} })
   const projected = documentToGraph(document, layout as { nodes?: Record<string, { x: number; y: number }> })
   const { nodes, edges } = normalizeTestBars(projected.nodes, projected.edges, layout as never)
   useGraphStore.getState().resetGraph()
   useGraphStore.setState({
     nodes,
     edges,
-    document: mode === 'direct' ? null : document,
+    document,
     layout,
     undoStack: [],
     redoStack: [],
@@ -101,67 +98,61 @@ describe('graphStore.updateChoiceText (story 18.6)', () => {
     vi.restoreAllMocks()
   })
 
-  it.each<Mode>(['scene', 'direct'])(
-    'P0 — continuous typing in a tested response keeps ids, order, targets, bar and result edges (%s)',
-    (mode) => {
-      load(mode)
-      const before = linkShape(state().nodes, state().edges)
-      const barId = 'test-node-d1-choice-1'
-      const resultEdgeIds = state()
-        .edges.filter((e) => e.source === barId)
-        .map((e) => e.id)
-        .sort()
-      expect(resultEdgeIds).toHaveLength(4)
+  it('P0 — continuous typing in a tested response keeps ids, order, targets, bar and result edges', () => {
+    load()
+    const before = linkShape(state().nodes, state().edges)
+    const barId = 'test-node-d1-choice-1'
+    const resultEdgeIds = state()
+      .edges.filter((e) => e.source === barId)
+      .map((e) => e.id)
+      .sort()
+    expect(resultEdgeIds).toHaveLength(4)
 
-      const text = 'Enfoncer la porte'
-      for (let i = 1; i <= text.length; i++) {
-        state().updateChoiceText('d1', 'c2', text.slice(0, i))
-        expect(linkShape(state().nodes, state().edges)).toEqual(before)
-        expect(
-          state()
-            .edges.filter((e) => e.source === barId)
-            .map((e) => e.id)
-            .sort()
-        ).toEqual(resultEdgeIds)
-      }
-
-      const choices = choicesOf('d1')
-      expect(choices.map((c) => c.text)).toEqual(['Partir', text, 'Sans identifiant'])
-      expect(choices[1]).toMatchObject({
-        choiceId: 'c2',
-        testCriticalFailureNode: 'd3',
-        testFailureNode: 'd4',
-        testSuccessNode: 'd5',
-        testCriticalSuccessNode: 'd6',
-      })
-      expect(state().nodes.find((n) => n.id === barId)!.data.line).toBe(text)
-      if (mode !== 'direct') expect(docChoicesOf('d1')[1].text).toBe(text)
-      expect(state().hasUnsavedChanges).toBe(true)
+    const text = 'Enfoncer la porte'
+    for (let i = 1; i <= text.length; i++) {
+      state().updateChoiceText('d1', 'c2', text.slice(0, i))
+      expect(linkShape(state().nodes, state().edges)).toEqual(before)
+      expect(
+        state()
+          .edges.filter((e) => e.source === barId)
+          .map((e) => e.id)
+          .sort()
+      ).toEqual(resultEdgeIds)
     }
-  )
 
-  it.each<Mode>(['scene', 'direct'])(
-    'the edge to the next card follows the text without being recreated (%s)',
-    (mode) => {
-      load(mode)
-      const edge = () => state().edges.find((e) => e.source === 'd1' && e.target === 'd2')!
-      const edgeId = edge().id
-      typeInto('c1', 'Fuir')
-      expect(edge().id).toBe(edgeId)
-      expect(edge().label).toBe('Fuir')
-      expect(choicesOf('d1')[0]).toMatchObject({ choiceId: 'c1', targetNode: 'd2', text: 'Fuir' })
-    }
-  )
+    const choices = choicesOf('d1')
+    expect(choices.map((c) => c.text)).toEqual(['Partir', text, 'Sans identifiant'])
+    expect(choices[1]).toMatchObject({
+      choiceId: 'c2',
+      testCriticalFailureNode: 'd3',
+      testFailureNode: 'd4',
+      testSuccessNode: 'd5',
+      testCriticalSuccessNode: 'd6',
+    })
+    expect(state().nodes.find((n) => n.id === barId)!.data.line).toBe(text)
+    expect(docChoicesOf('d1')[1].text).toBe(text)
+    expect(state().hasUnsavedChanges).toBe(true)
+  })
+
+  it('the edge to the next card follows the text without being recreated', () => {
+    load()
+    const edge = () => state().edges.find((e) => e.source === 'd1' && e.target === 'd2')!
+    const edgeId = edge().id
+    typeInto('c1', 'Fuir')
+    expect(edge().id).toBe(edgeId)
+    expect(edge().label).toBe('Fuir')
+    expect(choicesOf('d1')[0]).toMatchObject({ choiceId: 'c1', targetNode: 'd2', text: 'Fuir' })
+  })
 
   it('a response without choiceId is addressed by its index key', () => {
-    load('scene')
+    load()
     state().updateChoiceText('d1', '__idx_2', 'Avec index')
     expect(choicesOf('d1')[2]).toEqual({ text: 'Avec index', targetNode: 'd3' })
     expect(docChoicesOf('d1')[2]).toEqual({ text: 'Avec index', targetNode: 'd3' })
   })
 
   it('an edge built without choiceId (index-keyed response) follows the text by its handle', () => {
-    load('scene')
+    load()
     const handle = 'choice:__idx_2'
     useGraphStore.setState({
       edges: state().edges.map((e) =>
@@ -175,7 +166,7 @@ describe('graphStore.updateChoiceText (story 18.6)', () => {
   })
 
   it('scene fast path equals a full reprojection of the document', () => {
-    load('scene')
+    load()
     typeInto('c2', 'Ouvrir *doucement*')
     typeInto('c1', '')
     state().updateChoiceText('d1', 'c1', '')
@@ -199,14 +190,14 @@ describe('graphStore.updateChoiceText (story 18.6)', () => {
   })
 
   it('an emptied response is kept with its choiceId', () => {
-    load('scene')
+    load()
     state().updateChoiceText('d1', 'c1', '')
     expect(choicesOf('d1')).toHaveLength(3)
     expect(choicesOf('d1')[0]).toEqual({ choiceId: 'c1', text: '', targetNode: 'd2' })
   })
 
   it('a typing burst is one undo step; another response or the line opens another', () => {
-    load('scene')
+    load()
     typeInto('c1', 'Fuir')
     expect(state().undoStack).toHaveLength(1)
 
@@ -232,7 +223,7 @@ describe('graphStore.updateChoiceText (story 18.6)', () => {
   })
 
   it('an unchanged text or an unknown response writes nothing', () => {
-    load('scene')
+    load()
     state().updateChoiceText('d1', 'c1', 'Partir')
     state().updateChoiceText('d1', 'inconnu', 'X')
     state().updateChoiceText('absent', 'c1', 'X')

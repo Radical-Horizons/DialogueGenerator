@@ -103,6 +103,9 @@ data/ab-tests/**
 
 # Data directories (generated/cache files)
 data/cost_budgets.json
+# Règles de contexte et du contexte oublié, écrites depuis l'interface.
+data/context-rules/
+data/validation-rules/*.json
 data/app.db
 data/app.db-wal
 data/app.db-shm

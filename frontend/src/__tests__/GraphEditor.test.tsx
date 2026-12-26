@@ -18,6 +18,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { toastManager } from '../store/toastStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 import { mockViewportWidth } from '../test/mockViewportWidth'
 
 vi.mock('../components/context/ContextRulesEditor', () => ({
@@ -111,38 +112,25 @@ describe('GraphEditor', () => {
     expect(empty.querySelector('svg, img')).toBeNull()
   })
 
+  it('contexte abandonné par une génération : un avertissement par signalement, même texte compris', () => {
+    const show = vi.spyOn(toastManager, 'show')
+    mountGraphEditor()
+    const warn = () => act(() => useTemplateSessionStore.getState().setContextDroppingWarning('Lore dans le mauvais champ'))
+    const warned = () => show.mock.calls.filter(([message, type]) => message === 'Lore dans le mauvais champ' && type === 'warning')
+
+    warn()
+    expect(warned()).toHaveLength(1)
+    expect(useTemplateSessionStore.getState().contextDroppingWarning).toBeNull()
+
+    warn()
+    expect(warned()).toHaveLength(2)
+  })
+
   it('suppression et relecture de la liste sont renvoyées à l’enveloppe', () => {
     const onDialogueListChanged = vi.fn()
     const onActiveDialogueDeleted = vi.fn()
     const useLoader = mountGraphEditor({ onDialogueListChanged, onActiveDialogueDeleted })
     expect(useLoader.mock.lastCall?.[2]).toEqual({ onDialogueListChanged, onActiveDialogueDeleted })
-  })
-
-  it('journal retrouvé pour le dialogue ouvert : le bandeau de reprise est monté sur le graphe (20.28)', () => {
-    useAuthStore.setState({ user: { id: 'ana', username: 'ana', role: 'writer', is_active: true } })
-    useGraphStore.setState({
-      documentId: 'forgeron',
-      journalRecovery: {
-        documentId: 'forgeron',
-        conflict: false,
-        base: null,
-        entry: {
-          userId: 'ana',
-          documentId: 'forgeron',
-          seq: 4,
-          baseRevision: 3,
-          savedAt: Date.now(),
-          document: { schemaVersion: '1.2.0', nodes: [] },
-          scene: null,
-          layout: {},
-          flagBindings: [],
-        },
-      },
-    })
-    mountGraphEditor()
-    expect(screen.getByTestId('graph-canvas')).toContainElement(
-      screen.getByTestId('journal-recovery-banner'),
-    )
   })
 
   it('graphe quitté : son historique d’annulation est vidé, un « Annuler » tardif n’y écrit rien', () => {

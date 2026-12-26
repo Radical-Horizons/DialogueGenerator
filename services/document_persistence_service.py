@@ -658,41 +658,19 @@ class DocumentPersistenceService:
         with self._lock:
             document_path = base_dir / f"{document_id}.json"
             meta_path = base_dir / f"{document_id}.meta"
+            scene_path = scene_sheet_path(base_dir, document_id)
             existed = document_path.exists()
             entry = self._repository.find_by_document_id(document_id)
             if existed or entry is not None:
-                self.require_edit(document_id, current_user, document_path)
-                if create_only:
-                    if existed:
-                        current = self.read_document(
-                            base_dir,
-                            document_id,
-                            current_user,
-                        )
-                        raise DialogueRevisionConflictError(
-                            payload=current.document,
-                            revision=current.revision,
-                            scene=current.scene,
-                        )
-                    raise DialogueRevisionConflictError(
-                        payload=empty_document(),
-                        revision=1,
-                    )
-                if entry is not None and not existed:
-                    raise DialogueNotFoundError(document_id)
-                current_revision = self._read_revision(meta_path)
-                guessed_wrong = after_save_id is not None and after_save_id != self._read_meta_text(
-                    meta_path, "save_id"
+                new_revision = self._revision_after(
+                    base_dir,
+                    document_id,
+                    client_revision,
+                    current_user,
+                    on_disk=existed,
+                    create_only=create_only,
+                    after_save_id=after_save_id,
                 )
-                if client_revision != current_revision or guessed_wrong:
-                    current = self.read_document(base_dir, document_id, current_user)
-                    raise DialogueRevisionConflictError(
-                        payload=current.document,
-                        revision=current.revision,
-                        scene=current.scene,
-                        save_id=current.save_id,
-                    )
-                new_revision = current_revision + 1
             else:
                 if self._is_guest(current_user):
                     raise DialogueAccessDeniedError(
@@ -703,48 +681,25 @@ class DocumentPersistenceService:
                     raise DialogueNotFoundError(document_id)
                 new_revision = 1
 
-            created_at = self.read_recorded_created_at(base_dir, document_id)
-            if created_at is None:
-                created_at = (
-                    file_creation_time_iso(document_path.stat())
-                    if existed
-                    else datetime.now(timezone.utc).isoformat()
-                )
-
-            scene_path = scene_sheet_path(base_dir, document_id)
-            snapshot_paths = [meta_path, scene_path]
-            if not create_only:
-                snapshot_paths.insert(0, document_path)
-            snapshot = self._snapshot(snapshot_paths)
+            created_at = self.read_recorded_created_at(base_dir, document_id) or (
+                file_creation_time_iso(document_path.stat())
+                if existed
+                else datetime.now(timezone.utc).isoformat()
+            )
+            snapshot = self._snapshot([document_path, meta_path, scene_path])
             recorded = self._recorded_stamp(entry, document_path) if existed else None
             actor_id = self._referenced_actor_id(current_user)
-            created_document = False
+            content = self._document_bytes(document)
+            if create_only:
+                # Hors compensation : si un autre processus l'a créé entre-temps, ses fichiers restent.
+                try:
+                    self._create_file(document_path, content)
+                except FileExistsError as exc:
+                    self.require_edit(document_id, current_user, document_path)
+                    raise self._conflict(base_dir, document_id, current_user) from exc
             try:
-                if create_only:
-                    try:
-                        self._create_file(
-                            document_path,
-                            self._document_bytes(document),
-                        )
-                    except FileExistsError as exc:
-                        self.require_edit(
-                            document_id,
-                            current_user,
-                            document_path,
-                        )
-                        current = self.read_document(
-                            base_dir,
-                            document_id,
-                            current_user,
-                        )
-                        raise DialogueRevisionConflictError(
-                            payload=current.document,
-                            revision=current.revision,
-                            scene=current.scene,
-                        ) from exc
-                    created_document = True
-                else:
-                    self._replace_file(document_path, self._document_bytes(document))
+                if not create_only:
+                    self._replace_file(document_path, content)
                 if scene is not None:
                     self._replace_file(scene_path, self._document_bytes(scene))
                 elif has_scene or not existed:
@@ -763,8 +718,6 @@ class DocumentPersistenceService:
                     )
             except Exception:
                 self._restore(snapshot)
-                if created_document:
-                    document_path.unlink(missing_ok=True)
                 logger.exception(
                     "Compensation après échec de persistance du dialogue %s",
                     document_id,
@@ -777,26 +730,68 @@ class DocumentPersistenceService:
                 document,
                 scene,
                 has_scene,
-                existed,
                 recorded,
                 version_origin,
             )
-            if self._dialogue_index_service is not None:
-                try:
-                    self._dialogue_index_service.index_document(document_id, document)
-                except Exception:
-                    logger.exception(
-                        "Échec d'indexation FTS après écriture de %s",
-                        document_id,
-                    )
+            self._index_document(document_id, document)
             if self._audit_log_service is not None:
                 self._audit_log_service.log_dialogue_saved(
                     document_id,
                     current_user,
                     revision=new_revision,
-                    created=not existed and entry is None,
+                    created=not existed,
                 )
             return new_revision
+
+    def _revision_after(
+        self,
+        base_dir: Path,
+        document_id: str,
+        client_revision: int,
+        current_user: Mapping[str, object],
+        *,
+        on_disk: bool,
+        create_only: bool,
+        after_save_id: str | None,
+    ) -> int:
+        """Révision qui suit celle d'un document connu, ou le refus de l'écrire.
+
+        À appeler sous le verrou de l'écriture : entre ce contrôle et elle, rien ne doit passer.
+        """
+        self.require_edit(document_id, current_user, base_dir / f"{document_id}.json")
+        if not on_disk:
+            if create_only:
+                raise DialogueRevisionConflictError(payload=empty_document(), revision=1)
+            raise DialogueNotFoundError(document_id)
+        meta_path = base_dir / f"{document_id}.meta"
+        revision = self._read_revision(meta_path)
+        guessed_wrong = after_save_id is not None and after_save_id != self._read_meta_text(
+            meta_path, "save_id"
+        )
+        if create_only or client_revision != revision or guessed_wrong:
+            raise self._conflict(base_dir, document_id, current_user)
+        return revision + 1
+
+    def _conflict(
+        self, base_dir: Path, document_id: str, current_user: Mapping[str, object]
+    ) -> DialogueRevisionConflictError:
+        """Refus qui rend au client l'état présent."""
+        current = self.read_document(base_dir, document_id, current_user)
+        return DialogueRevisionConflictError(
+            payload=current.document,
+            revision=current.revision,
+            scene=current.scene,
+            save_id=current.save_id,
+        )
+
+    def _index_document(self, document_id: str, document: dict[str, object]) -> None:
+        """Met la recherche à jour ; un échec n'atteint jamais l'enregistrement."""
+        if self._dialogue_index_service is None:
+            return
+        try:
+            self._dialogue_index_service.index_document(document_id, document)
+        except Exception:
+            logger.exception("Échec d'indexation de %s pour la recherche", document_id)
 
     def _recorded_stamp(
         self, entry: DialogueIndexEntry | None, document_path: Path
@@ -819,7 +814,6 @@ class DocumentPersistenceService:
         document: dict[str, object],
         scene: dict[str, object] | None,
         has_scene: bool,
-        existed: bool,
         recorded: SceneStamp | None,
         origin: RequestedOrigin | None,
     ) -> None:
@@ -827,14 +821,15 @@ class DocumentPersistenceService:
         if self._scene_versions is None:
             return
         try:
-            if not existed:
+            replaced = snapshot[base_dir / f"{document_id}.json"]
+            if replaced is None:
                 # Document neuf : un dossier resté là appartient à une scène disparue.
                 self._scene_versions.delete_versions(base_dir, document_id)
                 return
-            before = parse_document(snapshot.get(base_dir / f"{document_id}.json"))
+            before = parse_document(replaced)
             if recorded is None or before is None:
                 return
-            before_scene = parse_object(snapshot.get(scene_sheet_path(base_dir, document_id)))
+            before_scene = parse_object(snapshot[scene_sheet_path(base_dir, document_id)])
             layout_path = self._layout_path(base_dir, document_id)
             layout = parse_object(layout_path.read_bytes() if layout_path.exists() else None)
             self._scene_versions.after_document_write(
@@ -1237,13 +1232,9 @@ class DocumentPersistenceService:
                     # Un autre processus vient de la créer.
                     self._add_archived_version(base_dir, archived, version_name)
                     outcome, owner_kept = "version_added", True
-            if outcome == "recreated" and self._dialogue_index_service is not None:
-                document = parse_document(archived.document)
-                try:
-                    if document is not None:
-                        self._dialogue_index_service.index_document(document_id, document)
-                except Exception:
-                    logger.exception("Échec d'indexation FTS après récupération de %s", document_id)
+            document = parse_document(archived.document) if outcome == "recreated" else None
+            if document is not None:
+                self._index_document(document_id, document)
             if self._audit_log_service is not None:
                 self._audit_log_service.log_action(
                     action="dialogue.recovered",

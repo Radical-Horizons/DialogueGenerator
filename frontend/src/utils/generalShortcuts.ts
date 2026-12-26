@@ -6,7 +6,7 @@
  * Chaque entrée correspond à un écouteur réellement monté (`Ctrl+E` y figurait alors que seul un
  * composant jamais monté l'enregistrait). ALT+1/2/3, L, CTRL+MAJ+↵ et « ? » : `SceneShell` ; CTRL+\ et
  * l'ÉCHAP du mode focus : `useSceneFocus` ;
- * TAB et CTRL+CLIC du Script : `ScriptView` ; 1–9, RETOUR ARRIÈRE, R, D, J, G, ENTRÉE : `PlayView`
+ * TAB du Script : `useScriptJumps`, son CTRL+CLIC : `ScriptBlock` ; 1–9, RETOUR ARRIÈRE, R, D, J, G, ENTRÉE : `PlayView`
  * (hors d'un champ) ; J, K, G, R, TAB, ÉCHAP de la revue : `SceneLotReview` ; P, SUPPR, W / A / S / D et
  * CTRL+J : le graphe ; CTRL+K, TAB, CTRL+→, ÉCHAP de la réécriture : `useRewriteKeys`.
  *
@@ -98,6 +98,8 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
     description:
       'Carte suivante ou précédente dans l’ordre du flux (rang depuis l’ouverture, puis par position), amenée en vue, puis sortie du canvas',
   },
+  { context: 'Graphe', keys: ['clic'], description: 'Dans le texte d’une carte : écrire' },
+  { context: 'Graphe', keys: ['glisser'], description: 'Par l’en-tête d’une carte : la déplacer' },
   { context: 'Graphe', keys: ['l'], description: 'Lentille Technique (bascule TEXTE / TECHNIQUE)' },
   { context: 'Graphe', keys: ['ctrl+j'], description: 'Aller à une réplique' },
   { context: 'Graphe', keys: ['delete'], description: 'Supprimer la réplique sélectionnée, délier le fil sélectionné' },

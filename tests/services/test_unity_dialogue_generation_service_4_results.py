@@ -145,62 +145,6 @@ async def test_generate_nodes_for_choice_with_test_creates_4_nodes(unity_service
     assert connection["testCriticalSuccessNode"] in node_ids
 
 
-@pytest.mark.asyncio
-async def test_enrich_with_ids_choice_with_test_sets_4_connections(unity_service: UnityDialogueGenerationService):
-    """Test que enrich_with_ids établit les 4 connexions dans le choix quand test est présent.
-    
-    Note: Ce test vérifie que enrich_with_ids détecte les choix avec test et établit
-    les connexions. La génération des nœuds est faite séparément.
-    """
-    # Créer une réponse avec un choix contenant un test
-    # Les 4 nœuds de résultat doivent déjà exister (générés séparément)
-    response = UnityDialogueGenerationResponse(
-        title="Test Dialogue",
-        node=UnityDialogueNodeContent(
-            speaker="TEST_NPC",
-            line="Test dialogue line",
-            choices=[
-                UnityDialogueChoiceContent(
-                    text="Tenter de convaincre",
-                    test="Raison+Diplomatie:8"
-                )
-            ]
-        )
-    )
-    
-    # IDs des 4 nœuds de résultat (simulés comme déjà générés)
-    test_node_ids = {
-        "critical-failure": "NODE_START_CHOICE_0_CRITICAL_FAILURE",
-        "failure": "NODE_START_CHOICE_0_FAILURE",
-        "success": "NODE_START_CHOICE_0_SUCCESS",
-        "critical-success": "NODE_START_CHOICE_0_CRITICAL_SUCCESS"
-    }
-    
-    # Enrichir avec IDs - devrait détecter le test et établir les connexions
-    enriched_nodes = unity_service.enrich_with_ids(
-        content=response,
-        start_id="START",
-        test_result_node_ids=test_node_ids  # Passer les IDs des nœuds de résultat
-    )
-    
-    # Devrait y avoir 1 nœud : START (les 4 nœuds de résultat sont créés séparément)
-    assert len(enriched_nodes) == 1
-    
-    # Vérifier le nœud START
-    start_node = enriched_nodes[0]
-    assert start_node["id"] == "START"
-    assert "choices" in start_node
-    assert len(start_node["choices"]) == 1
-    
-    # Vérifier que le choix a les 4 champs de connexion
-    choice = start_node["choices"][0]
-    assert choice["test"] == "Raison+Diplomatie:8"
-    assert choice["testCriticalFailureNode"] == test_node_ids["critical-failure"]
-    assert choice["testFailureNode"] == test_node_ids["failure"]
-    assert choice["testSuccessNode"] == test_node_ids["success"]
-    assert choice["testCriticalSuccessNode"] == test_node_ids["critical-success"]
-
-
 def _outcome(line: str, choices: int = 0) -> List[UnityDialogueGenerationResponse]:
     """Réponse du modèle pour une issue."""
     return [

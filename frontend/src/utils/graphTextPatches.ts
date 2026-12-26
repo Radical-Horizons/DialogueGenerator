@@ -33,7 +33,7 @@ export function patchTextFieldOnly(
   }
 }
 
-export function withChoiceText(choices: unknown, index: number, text: string): unknown {
+function withChoiceText(choices: unknown, index: number, text: string): unknown {
   return Array.isArray(choices)
     ? choices.map((c, i) => (i === index ? { ...(c as Record<string, unknown>), text } : c))
     : choices

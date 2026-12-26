@@ -20,9 +20,7 @@ démarre quand même, production comprise. Le détail : `STARTUP_REPORT=full`, o
 ## Vérifier et corriger
 
 ```bash
-python scripts/validate_fields.py                          # résumé
-python scripts/validate_fields.py --report                 # détail
-python scripts/validate_fields.py --fix                    # corrections proposées, sans rien écrire
+npm run diagnose:context-fields                            # champs absents et remplaçants proposés
 python scripts/validate_fields.py --element-type character # un seul type de fiche
 ```
 

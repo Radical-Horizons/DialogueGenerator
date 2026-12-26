@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { ReactFlowProvider } from 'reactflow'
 import { TextCardNode } from '../components/graph/nodes/TextCardNode'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
@@ -89,7 +90,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
   beforeEach(() => {
     useWriteSlotStore.getState().reset()
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       documentId: SCENE,
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data }],
       canEditDocument: true,
@@ -186,7 +187,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
 
   it('teinte « généré » tant que le texte est celui reçu ; retouché, elle part, le coût réel reste', () => {
     useGraphViewStore.setState({ zoomTier: 'write' })
-    useGraphStore.setState({
+    openScene({
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...data, status: 'pending' } }],
     })
     act(() =>
@@ -262,7 +263,7 @@ describe('TextCardNode — emplacement à écrire (story 20.11 lot B)', () => {
   })
 
   it('placé là où la suite de la réponse sera posée (cartes de la scène), pas sur la colonne suivante', () => {
-    useGraphStore.setState({
+    openScene({
       layout: { nodes: {} },
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 100, y: 40 }, data }],
     })
@@ -291,7 +292,7 @@ describe('TextCardNode — options sur la carte (story 20.11 lot C, board Gestes
   beforeEach(() => {
     useWriteSlotStore.getState().reset()
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       documentId: SCENE,
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...data, status: 'pending', line: 'Deux.' } }],
       canEditDocument: true,
@@ -334,7 +335,7 @@ describe('TextCardNode — options sur la carte (story 20.11 lot C, board Gestes
   })
 
   it('réplique validée qu’on régénère : les actions d’option sont au pied, même sans À VALIDER', () => {
-    useGraphStore.setState({
+    openScene({
       nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: { ...data, status: 'accepted', line: 'Deux.' } }],
     })
     renderCard()

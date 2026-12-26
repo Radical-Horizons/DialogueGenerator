@@ -2,7 +2,7 @@
  * Fiche de scène en tête du graphe (story 20.4 lot A).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { SceneSheetBar } from './SceneSheetBar'
 import { useGraphStore } from '../../store/graphStore'
 import { useAuthStore } from '../../store/authStore'
@@ -12,6 +12,7 @@ import { useAppearanceStore } from '../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../utils/appearance'
 import { defaultPlaceTint } from '../../utils/sceneAmbiance'
 import { useGddImageStore } from '../../store/gddImageStore'
+import { mockViewportWidth } from '../../test/mockViewportWidth'
 
 const gddImageApi = vi.hoisted(() => ({
   getGddImageIndex: vi.fn(),
@@ -94,6 +95,44 @@ describe('SceneSheetBar', () => {
 
     expect(useGraphStore.getState().scene).toBeNull()
     expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)
+  })
+
+  it('téléphone (board `Mobile`) : repliée, un seul bouton de 44 px qui dit la distribution, le lieu et ce qui attend', () => {
+    const viewport = mockViewportWidth(375)
+    try {
+      render(<SceneSheetBar />)
+      const sheet = screen.getByTestId('scene-sheet')
+      const band = within(sheet).getByRole('button')
+      expect(band).toHaveStyle({ height: '44px', width: '100%' })
+      expect(band).toHaveAttribute('aria-expanded', 'false')
+      // Le titre est dans l'en-tête de la scène ; la graphie à vérifier passe avant « fiche de scène ».
+      expect(within(sheet).queryByRole('heading')).toBeNull()
+      expect(band).toHaveTextContent("GTURGrish T'vok · Uresaïr · lieu à préciser1 à vérifier ▾")
+
+      fireEvent.click(band)
+      expect(within(sheet).getByRole('button', { name: /replier la fiche/ })).toHaveStyle({ minHeight: '44px' })
+      expect(within(sheet).getByRole('button', { name: /fiche de scène ▾/ })).toHaveStyle({ minHeight: '44px' })
+      fireEvent.click(within(sheet).getByRole('button', { name: /replier la fiche/ }))
+      expect(within(sheet).getByRole('button')).toHaveTextContent('1 à vérifier ▾')
+
+      act(() => viewport.setWidth(820))
+      expect(within(sheet).getByRole('heading', { level: 1 })).toHaveTextContent('Rencontre avec le forgeron')
+    } finally {
+      viewport.restore()
+    }
+  })
+
+  it('téléphone : fiche déduite puis enregistrée, « fiche de scène ▾ » revient', () => {
+    const viewport = mockViewportWidth(375)
+    try {
+      useGraphStore.setState({ nodes: [node('START', "Grish T'vok")] })
+      render(<SceneSheetBar />)
+      expect(screen.getByRole('button')).toHaveTextContent('déduite, à vérifier ▾')
+      act(() => useGraphStore.getState().updateScene((sheet) => ({ ...sheet, brief: 'Une fissure.' })))
+      expect(screen.getByRole('button')).toHaveTextContent('fiche de scène ▾')
+    } finally {
+      viewport.restore()
+    }
   })
 
   it('ligne repliée : puces du board, rond sur la couleur du locuteur du Script, PJ sur fond relevé (20.10)', () => {

@@ -36,6 +36,8 @@ export interface FuzzyPickerInputProps {
   disabled?: boolean
   hasError?: boolean
   'data-testid'?: string
+  /** Valeur tenue par le store du graphe : CTRL+Z y défait le store, pas le champ. */
+  'data-store-undo'?: boolean
 }
 
 export const FuzzyPickerInput = memo(function FuzzyPickerInput({
@@ -48,6 +50,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
   disabled = false,
   hasError = false,
   'data-testid': testId,
+  'data-store-undo': storeUndo,
 }: FuzzyPickerInputProps) {
   const listId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -132,6 +135,7 @@ export const FuzzyPickerInput = memo(function FuzzyPickerInput({
         aria-controls={listId}
         aria-autocomplete="list"
         data-testid={testId}
+        data-store-undo={storeUndo}
         onFocus={() => {
           syncDropdownPosition()
           setIsOpen(true)

@@ -3,11 +3,13 @@
  * l'emplacement où la vue active rend ↶ ↷ et Actions ▾. SCRIPT (20.6) pose son fil d'Ariane
  * après les onglets et « FIL ▾ » à droite sous 1280 px ; JOUER (20.24) son fil et ses outils.
  * Vue Script (story 20.16) : A− / A+ (taille des répliques, réglage d'apparence) et « Focus CTRL+\ ».
+ * Sous 1024 px et au doigt, les commandes font 44 px et la barre 52.
  * Au téléphone (story 20.18 lot A, board `Mobile`) : les onglets en grille de trois colonnes de
  * 42 px, puis une rangée de 44 px pour ↶ ↷, Actions ▾ et le fil, qui défile seule.
  */
 import { SCENE_TOUCH_TARGET_PX } from './binderStyles'
 import type { CSSProperties } from 'react'
+import { useSceneTargetHeight, useSceneTouchTargets } from '../../../hooks/useSceneBinderLayout'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { FONT_SIZE_MAX, FONT_SIZE_MIN } from '../../../utils/appearance'
 import {
@@ -32,7 +34,6 @@ const SCENE_VIEW_TABS: readonly ViewTab[] = [
 ]
 
 const tabBase: CSSProperties = {
-  height: 26,
   display: 'flex',
   alignItems: 'center',
   padding: '0 11px',
@@ -43,9 +44,9 @@ const tabBase: CSSProperties = {
   background: 'transparent',
 }
 
-const readingButtonStyle: CSSProperties = {
-  width: 28,
-  height: 28,
+const readingButtonStyle = (size: number): CSSProperties => ({
+  width: size,
+  height: size,
   boxSizing: 'border-box',
   padding: 0,
   borderRadius: 6,
@@ -54,12 +55,14 @@ const readingButtonStyle: CSSProperties = {
   color: redesignText.body,
   fontFamily: 'inherit',
   cursor: 'pointer',
-}
+})
 
 /** A− / A+ et Focus (board `Main`) : la taille ne bouge pas à sa borne, le bouton est grisé. */
 function ReadingTools({ focusActive, onToggleFocus }: { focusActive: boolean; onToggleFocus: () => void }) {
   const fontSize = useAppearanceStore((s) => s.appearance.fontSize)
   const step = useAppearanceStore((s) => s.stepFontSize)
+  const touch = useSceneTouchTargets()
+  const size = useSceneTargetHeight(28)
   const atMin = fontSize <= FONT_SIZE_MIN
   const atMax = fontSize >= FONT_SIZE_MAX
   return (
@@ -71,7 +74,7 @@ function ReadingTools({ focusActive, onToggleFocus }: { focusActive: boolean; on
           title={`Réduire le texte (${fontSize} PX)`}
           disabled={atMin}
           onClick={() => step(-1)}
-          style={{ ...readingButtonStyle, fontSize: '12px', opacity: atMin ? 0.4 : 1, cursor: atMin ? 'default' : 'pointer' }}
+          style={{ ...readingButtonStyle(size), fontSize: '12px', opacity: atMin ? 0.4 : 1, cursor: atMin ? 'default' : 'pointer' }}
         >
           A−
         </button>
@@ -81,7 +84,7 @@ function ReadingTools({ focusActive, onToggleFocus }: { focusActive: boolean; on
           title={`Agrandir le texte (${fontSize} PX)`}
           disabled={atMax}
           onClick={() => step(1)}
-          style={{ ...readingButtonStyle, fontSize: '14px', opacity: atMax ? 0.4 : 1, cursor: atMax ? 'default' : 'pointer' }}
+          style={{ ...readingButtonStyle(size), fontSize: '14px', opacity: atMax ? 0.4 : 1, cursor: atMax ? 'default' : 'pointer' }}
         >
           A+
         </button>
@@ -92,7 +95,7 @@ function ReadingTools({ focusActive, onToggleFocus }: { focusActive: boolean; on
         aria-keyshortcuts={'Control+\\'}
         onClick={onToggleFocus}
         style={{
-          height: 28,
+          height: size,
           boxSizing: 'border-box',
           display: 'flex',
           alignItems: 'center',
@@ -109,9 +112,11 @@ function ReadingTools({ focusActive, onToggleFocus }: { focusActive: boolean; on
         }}
       >
         Focus
-        <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.05em', color: redesignText.label }}>
-          {'CTRL+\\'}
-        </span>
+        {!touch && (
+          <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', letterSpacing: '0.05em', color: redesignText.label }}>
+            {'CTRL+\\'}
+          </span>
+        )}
       </button>
     </div>
   )
@@ -145,6 +150,8 @@ export function SceneViewBar({
   focusActive = false,
   onToggleFocus,
 }: SceneViewBarProps) {
+  const touch = useSceneTouchTargets()
+  const tabHeight = useSceneTargetHeight(28) - 2
   if (compact) {
     return (
       <PhoneViewBar
@@ -161,12 +168,12 @@ export function SceneViewBar({
       data-testid="scene-view-bar"
       style={{
         flex: 'none',
-        height: 40,
+        height: touch ? 52 : 40,
         boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
         gap: 14,
-        padding: '0 40px',
+        padding: touch ? '0 20px' : '0 40px',
         borderTop: `1px solid ${redesignHairline.standard}`,
         borderBottom: `1px solid ${redesignHairline.standard}`,
       }}
@@ -193,6 +200,7 @@ export function SceneViewBar({
               onClick={() => onSelectView(tab.id)}
               style={{
                 ...tabBase,
+                height: tabHeight,
                 borderLeft: index > 0 ? `1px solid ${redesignControl.border}` : 'none',
                 background: active ? redesignSurface.nodeHeader : 'transparent',
                 color: active ? redesignText.strong : redesignText.secondary,
@@ -216,13 +224,14 @@ export function SceneViewBar({
       <div
         ref={actionsSlotRef}
         data-testid="scene-view-bar-actions"
-        // L'emplacement prend la place libre, où la vue Graphe cale sa lentille à droite.
+        // L'emplacement prend la place libre, où la vue Graphe cale sa lentille à droite. En Script,
+        // c'est le fil qui cède : rétréci, « Actions ▾ » passait sous « A− ».
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 14,
           minWidth: 0,
-          flex: view === 'jouer' ? 'none' : '1 1 auto',
+          flex: view === 'jouer' ? 'none' : view === 'script' ? '1 0 auto' : '1 1 auto',
         }}
       />
       {readingTools && onToggleFocus && <ReadingTools focusActive={focusActive} onToggleFocus={onToggleFocus} />}

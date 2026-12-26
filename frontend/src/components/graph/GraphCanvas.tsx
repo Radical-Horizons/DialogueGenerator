@@ -29,7 +29,7 @@ import { GRAPH_CANVAS_COMFORT_MIN_WIDTH_PX } from '../../theme/responsiveChrome'
 import { EDGE_NEUTRAL_COLOR, EDGE_STROKE_WIDTH } from '../../utils/graphEdgeBuilders'
 import { sameSetOr } from '../../utils/reuseUnchanged'
 import { GUTTER_EDGE_TYPE } from '../../utils/textCardGraph'
-import { textCardsDirection } from '../../utils/textCardLayout'
+import { CARD_KEYS_HELP_ID, textCardsDirection } from '../../utils/textCardLayout'
 import { isUnreachedFrameId, UNREACHED_FRAME_NODE_TYPE } from '../../utils/unreachedGroups'
 import { ZOOM_TIER_LABELS } from '../../utils/zoomTiers'
 import { useScenePhone } from '../../hooks/useSceneBinderLayout'
@@ -235,6 +235,10 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
       {...(hidden ? undefined : cardKeyboard)}
     >
       <CanvasViewFraming hidden={hidden} />
+      <p id={CARD_KEYS_HELP_ID} hidden>
+        {canWrite ? 'ENTRÉE : écrire la réplique' : 'ENTRÉE : sélectionner la carte'}. TAB : carte suivante. Flèches : déplacer
+        la vue.
+      </p>
       <TextCardCanvasEffects gestureRef={zoomTierHandlers.gestureRef} />
       <TextCardCanvasHiddenContext.Provider value={hidden}>
       <TextCardCanvasReadOnlyContext.Provider value={canvasReadOnly}>
@@ -283,6 +287,9 @@ export const GraphCanvas = memo(function GraphCanvas({ hidden = false }: GraphCa
         elementsSelectable
         // TAB ne va que de carte en carte (story 18.9, lot B) ; un lien reste cliquable.
         edgesFocusable={false}
+        // Le clavier des cartes est le nôtre (`useCardKeyboard`) : celui de React Flow poussait la
+        // carte sélectionnée aux flèches, qui déplacent la vue, et s'annonçait en anglais.
+        disableKeyboardA11y
         multiSelectionKeyCode="Shift"
         // Masqué, le RETOUR ARRIÈRE de React Flow supprimerait la sélection sans qu'on la voie.
         deleteKeyCode={hidden || canvasReadOnly ? null : undefined}

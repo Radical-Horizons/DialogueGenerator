@@ -213,3 +213,40 @@ class TestGraphToUnityJsonKeepsGddFields:
         ids = {n["id"] for n in doc["nodes"]}
         assert "test-node-1" not in ids
         assert _VALID_NODE_ID in ids
+
+    def test_links_set_what_the_player_follows(self) -> None:
+        """Suite, cible d'une réponse et issue d'un nœud viennent des liens, jamais des champs gardés."""
+        nodes = [
+            {"id": "A", "type": "dialogueNode", "data": {"id": "A", "line": "a", "nextNode": "OLD"}},
+            {
+                "id": "B",
+                "type": "dialogueNode",
+                "data": {
+                    "id": "B",
+                    "line": "b",
+                    "nextNode": "OLD",
+                    "choices": [
+                        {"choiceId": "b1", "text": "Oui", "targetNode": "OLD"},
+                        {"choiceId": "b2", "text": "Non", "targetNode": "OLD"},
+                    ],
+                },
+            },
+            {"id": "C", "type": "dialogueNode", "data": {"id": "C", "line": "c"}},
+        ]
+        edges = [
+            {"id": "e1", "source": "A", "target": "B"},
+            {"id": "e2", "source": "B", "target": "C", "data": {"edgeType": "choice", "choiceIndex": 1}},
+            {"id": "e3", "source": "B", "target": "C", "data": {"edgeType": "choice", "choiceIndex": 5}},
+            {"id": "e4", "source": "B", "target": "C", "data": {"edgeType": "choice"}},
+            {"id": "e5", "source": "B", "target": "A"},
+            {"id": "e6", "source": "C", "target": "A", "data": {"edgeType": "success"}},
+            {"id": "e7", "source": "C", "target": "B", "data": {"edgeType": "failure"}},
+            {"id": "e8", "source": "GONE", "target": "A"},
+        ]
+        a, b, c = json.loads(GraphConversionService.graph_to_unity_json(nodes, edges))["nodes"]
+
+        assert a["nextNode"] == "B"
+        assert "nextNode" not in b
+        assert [choice["targetNode"] for choice in b["choices"]] == ["END", "C"]
+        assert (c["successNode"], c["failureNode"]) == ("A", "B")
+        assert "nextNode" not in c

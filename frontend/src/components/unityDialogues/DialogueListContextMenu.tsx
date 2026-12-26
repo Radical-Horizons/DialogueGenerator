@@ -1,7 +1,7 @@
 /**
  * Menu contextuel d'une scène dans l'Accueil.
  */
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
@@ -9,6 +9,7 @@ import type { UnityDialogueMetadata } from '../../types/api'
 import { getErrorMessage } from '../../types/errors'
 import { clampContextMenuToViewport } from '../../utils/contextMenuPlacement'
 import { getDialogueDisplayTitle } from '../../utils/formatDialogueTitle'
+import { moveMenuFocus } from '../../utils/menuKeyboard'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
@@ -33,23 +34,6 @@ interface DialogueListContextMenuProps {
 }
 
 const MENU_ITEM_SIZE = { padding: '0.5rem 0.75rem', fontSize: '0.85rem' } as const
-
-/** Flèches, Début et Fin entre les entrées du menu. */
-function moveMenuFocus(event: ReactKeyboardEvent<HTMLDivElement>): void {
-  const items = Array.from(
-    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])'),
-  )
-  if (items.length === 0) return
-  const index = items.indexOf(document.activeElement as HTMLButtonElement)
-  let next: number | null = null
-  if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length
-  else if (event.key === 'ArrowUp') next = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length
-  else if (event.key === 'Home') next = 0
-  else if (event.key === 'End') next = items.length - 1
-  if (next === null) return
-  event.preventDefault()
-  items[next].focus()
-}
 
 export function DialogueListContextMenu({
   state,

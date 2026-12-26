@@ -13,6 +13,7 @@ import { DialogueSpeakerField } from '../components/scene/DialogueSpeakerField'
 import { DialogueTitleField } from '../components/scene/DialogueTitleField'
 import { GraphHistoryAnnouncer } from '../components/graph/GraphHistoryAnnouncer'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { useAuthStore } from '../store/authStore'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { graphUndoRedoShortcuts } from '../hooks/useGraphToolbar'
@@ -44,7 +45,7 @@ const ctrl = (el: HTMLElement, key: string, shiftKey = false) =>
 
 beforeEach(() => {
   useGraphStore.getState().resetGraph()
-  useGraphStore.setState({
+  openScene({
     nodes: [dialogueNode('START', 'Bonjour')],
     edges: [],
     selectedNodeId: 'START',

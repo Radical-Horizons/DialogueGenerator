@@ -1,5 +1,6 @@
 /** Là où la partie s'arrête : une suite pas encore écrite, ou la fin de la scène. */
 import type { CSSProperties, RefObject } from 'react'
+import { useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
 import { redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { monoText } from '../script/scriptModel'
 import { endTextStyle, keyHintStyle, toolButtonStyle } from './playModel'
@@ -15,8 +16,8 @@ const endBoxStyle: CSSProperties = {
   gap: 9,
 }
 
-const actionStyle = (compact: boolean): CSSProperties => ({
-  ...toolButtonStyle(compact ? 44 : 30),
+const actionStyle = (height: number): CSSProperties => ({
+  ...toolButtonStyle(height),
   gap: 9,
   padding: '0 12px',
 })
@@ -37,6 +38,7 @@ export function PlayMissing({
   compact: boolean
   actions: PlayActions
 }) {
+  const action = actionStyle(useSceneTargetHeight(30))
   return (
     <section ref={sectionRef} aria-label="Fin de ce qui est écrit" data-testid="play-missing" style={endBoxStyle}>
       <span style={{ ...monoText(10, '0.08em'), color: redesignText.label }}>
@@ -53,12 +55,12 @@ export function PlayMissing({
         <button
           type="button"
           onClick={() => openInScript(parentNodeId)}
-          style={actionStyle(compact)}
+          style={action}
         >
           Écrire la suite dans le script{!compact && <span style={keyHintStyle}>CTRL+CLIC</span>}
         </button>
         {canGoBack && (
-          <button type="button" onClick={back} style={actionStyle(compact)}>
+          <button type="button" onClick={back} style={action}>
             {compact ? 'Choisir une autre réponse' : "↶ Revenir d'un choix"}
           </button>
         )}
@@ -78,6 +80,7 @@ export function PlayEnd({
   compact: boolean
   onRestart: () => void
 }) {
+  const action = actionStyle(useSceneTargetHeight(30))
   return (
     <section ref={sectionRef} aria-label="Fin de la scène" data-testid="play-end" style={endBoxStyle}>
       <span style={{ ...monoText(10, '0.08em'), color: redesignText.label }}>FIN DE LA SCÈNE</span>
@@ -88,7 +91,7 @@ export function PlayEnd({
         </span>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 5 }}>
-        <button type="button" onClick={onRestart} style={actionStyle(compact)}>
+        <button type="button" onClick={onRestart} style={action}>
           Rejouer depuis le début{!compact && <span style={keyHintStyle}>R</span>}
         </button>
       </div>

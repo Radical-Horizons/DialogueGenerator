@@ -1,7 +1,6 @@
-/** ↶ ↷ de la barre de vue d'une scène : boutons cadrés de 28 px (board `Graphe`), 44 au téléphone. */
+/** ↶ ↷ de la barre de vue d'une scène : boutons cadrés de 28 px (board `Graphe`), 44 sous 1024 px et au doigt. */
 import { redesignControl, redesignRadius, redesignText } from '../../theme/redesignTokens'
-import { useScenePhone } from '../../hooks/useSceneBinderLayout'
-import { SCENE_TOUCH_TARGET_PX } from '../scene/shell/binderStyles'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 
 interface GraphToolbarUndoRedoButtonsProps {
   canUndoNow: boolean
@@ -16,7 +15,7 @@ export function GraphToolbarUndoRedoButtons({
   undo,
   redo,
 }: GraphToolbarUndoRedoButtonsProps) {
-  const size = useScenePhone() ? SCENE_TOUCH_TARGET_PX : 28
+  const size = useSceneTargetHeight(28)
   const style = (enabled: boolean) =>
     ({
       width: size,

@@ -7,7 +7,7 @@ from typing import Any, Callable, Dict, List, Set
 
 import pytest
 
-from services import gdd_notion_sync_source
+from services import gdd_notion_sync_workspace
 from services.gdd_notion_full_sync_checkpoint import checkpoint_json_path
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
 from services.gdd_notion_sync_service import GddNotionSyncService
@@ -216,13 +216,13 @@ async def test_cancel_before_the_promotion_leaves_the_live_files(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Annuler pendant l'écriture de la dernière source : le miroir n'est pas appliqué."""
-    write = gdd_notion_sync_source.write_gdd_shard_atomic
+    write = gdd_notion_sync_workspace.write_gdd_shard_atomic
 
     def cancel_then_write(*args: Any) -> Path:
         service.progress.request_cancel()
         return write(*args)
 
-    monkeypatch.setattr(gdd_notion_sync_source, "write_gdd_shard_atomic", cancel_then_write)
+    monkeypatch.setattr(gdd_notion_sync_workspace, "write_gdd_shard_atomic", cancel_then_write)
 
     result = await service.run_sync(force_full=True)
 

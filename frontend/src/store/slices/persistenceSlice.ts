@@ -3,7 +3,13 @@
  * Gère le chargement (loadDialogueByDocumentId) et la sauvegarde (saveDialogue).
  */
 import type { StateCreator } from 'zustand'
-import type { GraphState, SentSave, StoredScene, VersionMark } from '../types/graphState'
+import {
+  freshSceneSession,
+  type GraphState,
+  type SentSave,
+  type StoredScene,
+  type VersionMark,
+} from '../types/graphState'
 import type { SaveOutcome } from '../../types/graph'
 import * as documentsAPI from '../../api/documents'
 import { documentToGraph } from '../../utils/documentToGraph'
@@ -623,6 +629,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
     }
 
     set({
+      ...freshSceneSession,
       nodes: rest.nodes,
       edges: rest.edges,
       document: rest.document,
@@ -633,39 +640,14 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       layoutRevision: rest.layoutRevision,
       acknowledgedLayout: rest.acknowledgedLayout ?? null,
       acknowledgedScene: rest.acknowledgedScene ?? null,
-      unansweredSaves: [],
-      remoteChanges: [],
       documentPersisted: rest.documentPersisted ?? false,
       scene: rest.scene ?? null,
-      sceneDirty: false,
       canEditDocument: rest.canEditDocument ?? true,
       canDeleteDocument: rest.canDeleteDocument ?? false,
       isDocumentOwner: rest.isDocumentOwner ?? false,
-      titleDirty: false,
-      flagsDirty: false,
-      isDeletingDocument: false,
       dialogueFlagBindings: parseBindingsFromDocument(rest.document as Record<string, unknown>),
-      isLoading: false,
-      isSaving: false,
       activeSaveSeq: get().activeSaveSeq + 1,
-      validationErrors: [],
-      loreExplicitValidationSummary: null,
-      highlightedNodeIds: [],
-      highlightedCycleNodes: [],
-      journalRecovery: null,
       intentionalCycles,
-      hasUnsavedChanges: false,
-      lastSaveError: null,
-      lastSavedAt: null,
-      syncStatus: 'synced',
-      undoStack: [],
-      redoStack: [],
-      historyAnnouncement: null,
-      selectedNodeId: null,
-      selectedNodeIds: [],
-      documentFieldErrors: [],
-      graphFilters: {},
-      isGenerating: false,
     })
     return true
   },

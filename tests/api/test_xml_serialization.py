@@ -586,63 +586,20 @@ def test_end_to_end_no_duplicate_fields_real_data(real_client):
     xml_content = raw_prompt.split('?>', 1)[-1].strip()
     root = ET.fromstring(xml_content)
     
-    # Trouver tous les éléments <character>
-    context_elem = root.find("context")
-    if context_elem is None:
-        pytest.skip("Pas de section <context> dans le prompt")
-    
-    characters_elem = context_elem.find("characters")
-    if characters_elem is None:
-        pytest.skip("Pas de section <characters> dans le prompt")
-    
-    character_elems = characters_elem.findall("character")
-    if not character_elems:
-        pytest.skip("Aucun personnage trouvé dans le prompt")
-    
-    # Pour chaque personnage, vérifier qu'il n'y a pas de duplications
-    for char_elem in character_elems:
-        # Collecter tous les champs dans les sections structurées
-        structured_fields = set()
-        
-        # Champs dans <characterization>
-        characterization = char_elem.find("characterization")
-        if characterization is not None:
-            for child in characterization:
-                if child.text:
-                    structured_fields.add(child.tag.lower())
-        
-        # Champs dans <background>
-        background = char_elem.find("background")
-        if background is not None:
-            for child in background:
-                if child.text:
-                    structured_fields.add(child.tag.lower())
-                    # Extraire récursivement les champs des sous-dicts
-                    for subchild in child:
-                        if subchild.text:
-                            structured_fields.add(subchild.tag.lower())
-        
-        # Champs dans <narrative_arcs>
-        narrative_arcs = char_elem.find("narrative_arcs")
-        if narrative_arcs is not None:
-            for child in narrative_arcs:
-                if child.text:
-                    structured_fields.add(child.tag.lower())
-        
-        # Vérifier que <metadata> ne contient AUCUN de ces champs
-        metadata = char_elem.find("metadata")
-        if metadata is not None:
-            metadata_fields = {child.tag.lower() for child in metadata if child.text}
-            
-            # Vérifier qu'il n'y a pas de champs dupliqués
-            duplicates = structured_fields & metadata_fields
-            assert len(duplicates) == 0, \
-                f"Champs dupliqués trouvés dans metadata ET sections structurées pour {char_elem.get('name', 'unknown')}: {duplicates}"
-            
-            if duplicates:
-                print(f"\n⚠️ DUPLICATIONS DÉTECTÉES pour {char_elem.get('name', 'unknown')}:")
-                for dup in duplicates:
-                    print(f"  - {dup} présent à la fois dans sections structurées ET metadata")
+    characters = root.findall("context/characters/character")
+    assert characters, f"{test_character} doit être dans le prompt"
+    for character in characters:
+        structured = {
+            field.tag.lower()
+            for section in character
+            if section.tag != "metadata"
+            for field in section.iter()
+            if field is not section and field.text
+        }
+        metadata = {field.tag.lower() for field in character.findall("metadata/*") if field.text}
+        assert not structured & metadata, (
+            f"Champs à la fois dans metadata et dans une section pour {character.get('name')}"
+        )
 
 
 @pytest.fixture

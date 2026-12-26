@@ -25,9 +25,4 @@ def context_construction_service(context_builder_with_real_data):
     
     Dépend de context_builder_with_real_data pour avoir les données chargées.
     """
-    builder = context_builder_with_real_data
-    
-    if builder._context_construction_service is None:
-        pytest.skip("ContextConstructionService non initialisé")
-    
-    return builder._context_construction_service
+    return context_builder_with_real_data.construction_service

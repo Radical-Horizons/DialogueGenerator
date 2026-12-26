@@ -3,7 +3,6 @@
 import pytest
 
 from services.json_renderer import UnityJsonRenderer
-# Imports d'Interaction supprimés - système obsolète
 
 
 @pytest.fixture
@@ -14,8 +13,6 @@ def renderer() -> UnityJsonRenderer:
 
 class TestUnityJsonRenderer:
     """Tests pour UnityJsonRenderer."""
-    
-    # Tests render_interactions supprimés - système obsolète
     
     def test_normalize_node_removes_empty_fields(self, renderer: UnityJsonRenderer):
         """Test que la normalisation supprime les champs vides."""

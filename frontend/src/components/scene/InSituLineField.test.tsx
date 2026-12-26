@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { useGraphStore } from '../../store/graphStore'
+import { openScene } from '../../testFixtures/openScene'
 import { graphUndoRedoShortcuts } from '../../hooks/useGraphToolbar'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { matchingSpeakers, sceneCastNames } from '../../utils/speakerSuggestions'
@@ -32,7 +33,7 @@ const DATA = {
 }
 
 const loadNode = (data: Record<string, unknown> = DATA) =>
-  useGraphStore.setState({
+  openScene({
     nodes: [{ id: 'N1', type: 'dialogueNode', position: { x: 0, y: 0 }, data }],
     edges: [],
     scene: SHEET as never,

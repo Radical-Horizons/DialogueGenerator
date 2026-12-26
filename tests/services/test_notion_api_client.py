@@ -343,11 +343,8 @@ class TestNotionAPIClient:
         assert out == "fallback"
 
     @pytest.mark.asyncio
-    async def test_get_page_content_success_if_exists(self, notion_client):
-        """Test de récupération du contenu d'une page avec succès si la méthode existe."""
-        if not hasattr(notion_client, "get_page_content"):
-            pytest.skip("get_page_content method does not exist")
-        
+    async def test_get_page_content_success(self, notion_client):
+        """Test de récupération du contenu d'une page avec succès."""
         page_id = "test_page_id"
         
         # Mocker _try_get_page_markdown (sinon appel réel Notion avec clé de test invalide)

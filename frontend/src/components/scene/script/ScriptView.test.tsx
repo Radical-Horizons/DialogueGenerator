@@ -345,6 +345,32 @@ describe('ScriptView (story 20.6, lot A)', () => {
     ])
   })
 
+  it('partie jouée au-delà d’un renvoi : la réplique relue tient en une ligne, la suite s’affiche', async () => {
+    await loadDoc()
+    act(() =>
+      useScriptPathStore
+        .getState()
+        .setPath(SCENE, [{ choiceIndex: 0, outcome: 2 }, { choiceIndex: 1 }, { choiceIndex: 1, revisits: 'START' }]),
+    )
+    renderScript()
+    expect(blockIds()).toEqual(['START', 'node-a', 'node-b'])
+    expect(screen.queryByTestId('script-return')).toBeNull()
+    const revisit = screen.getByTestId('script-revisit')
+    expect(revisit).toHaveTextContent('→ Ouverture · RÉPONSE 02')
+    const scrolled = vi.fn()
+    block('Réplique Ouverture de Grish').scrollIntoView = scrolled
+    fireEvent.click(revisit)
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    const thread = within(screen.getByRole('complementary', { name: 'Fil de la lecture' })).getAllByRole('listitem')
+    expect(thread.map((entry) => entry.textContent)).toEqual([
+      expect.stringContaining('Ouverture'),
+      expect.stringContaining('Réussite'),
+      expect.stringContaining('OuvertureRÉPONSE 02'),
+      expect.stringContaining('Branche B'),
+      expect.stringContaining('À écrire'),
+    ])
+  })
+
   it('renvoi vers une réplique déjà affichée : « → titre », sans redérouler', async () => {
     await loadDoc()
     renderScript()
@@ -1900,6 +1926,20 @@ describe('ScriptView en mode Focus (story 20.16)', () => {
     act(() => within(success).getAllByRole('button')[0].focus())
     expect(success).toHaveStyle({ opacity: '1' })
     expect(block('Réplique Ouverture de Grish').style.opacity).toBe(redesignDim.focusBlock)
+  })
+
+  it('fil laissé ouvert en entrant : TAB mène quand même à la suite vide suivante', async () => {
+    await loadDoc()
+    const { rerender } = renderScript('narrow')
+    fireEvent.click(within(screen.getByTestId('tools-slot')).getByRole('button', { name: 'FIL ▾' }))
+    rerender(
+      <MemoryRouter>
+        <Harness tier="narrow" focusActive />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('dialog', { name: 'Fil de la lecture' })).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    expect(screen.getByTestId('script-slot')).toHaveAttribute('data-tab-target', 'true')
   })
 
   it('hors Focus : aucun bloc atténué, le fil revient', async () => {

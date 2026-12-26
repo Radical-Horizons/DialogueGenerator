@@ -74,9 +74,8 @@ def prompt_context_factory(tmp_path: Path) -> GraphPromptContextFactory:
     context_builder = ContextBuilder(gdd_categories_path=categories, gdd_import_path=import_dir)
     context_builder.load_gdd_files()
     # Même branchement que ServiceContainer._inject_relation_index_into_context_builder.
-    construction = context_builder._context_construction_service
-    assert construction is not None
-    construction._relation_index = build_global_relation_index(categories)
+    construction = context_builder.construction_service
+    construction.relation_index = build_global_relation_index(categories)
     prompt_engine = PromptEngine(
         context_builder=context_builder,
         prompt_builder=PromptBuilder(context_builder=context_builder),

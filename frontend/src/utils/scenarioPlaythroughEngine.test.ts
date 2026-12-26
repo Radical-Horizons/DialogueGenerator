@@ -4,7 +4,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Node, Edge } from 'reactflow'
 import {
-  findPlaythroughStartNode,
   playthroughChoiceKey,
   applyPlaythroughChoice,
   computePlaythroughCoverage,
@@ -30,11 +29,6 @@ function dialogueNode(
 }
 
 describe('scenarioPlaythroughEngine', () => {
-  it('findPlaythroughStartNode préfère START', () => {
-    const nodes = [dialogueNode('OTHER', 'x'), dialogueNode('START', 'hello')]
-    expect(findPlaythroughStartNode(nodes, [])).toBe('START')
-  })
-
   it('navigue via targetNode et marque choix', () => {
     const nodes = [
       dialogueNode('START', 'Hi', [

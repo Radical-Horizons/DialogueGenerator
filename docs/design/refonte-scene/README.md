@@ -283,8 +283,8 @@ jet, et un clic ou une sélection rend la pleine opacité. Au contraste élevé,
 **Téléphone, écarts au board `Mobile` (20.18 lot A).** Trois écarts voulus, pour ne perdre aucune fonction :
 la recherche reste dans l'en-tête, entre le titre et ⋯ (le board n'a que ‹, titre et ⋯) ; une seconde rangée de
 44 px, défilable, garde ↶ ↷, « Actions ▾ », les outils de la vue et ÉDITER sous la grille des onglets ; la barre
-d'état garde santé, modèle (en points de suspension) et « ? ». Le bandeau repliable « fiche de scène ▾ » de 44 px
-du board n'est pas encore là : la fiche compacte de 20.4/20.5 reste (différé, `deferred-work.md`). Au téléphone,
+d'état garde santé, modèle (en points de suspension) et « ? ». La fiche de scène repliée est le bandeau de 44 px du
+board ; quand elle attend une vérification, « 2 à vérifier ▾ » y remplace « fiche de scène ▾ ». Au téléphone,
 le graphe se lit seulement : tout geste « écrire » qui y mènerait (Nouveau / Générer nœud, CTRL+G, « écrire » de
 Santé hors Script) reste dans le Script ou ne s'offre pas.
 
@@ -292,7 +292,8 @@ Santé hors Script) reste dans le Script ou ne s'offre pas.
 réponse (rendu ou champ) sélectionne le texte, sans menu de la carte ; un champ ouvert au toucher porte « Terminé »
 (44 px, la sortie sans ÉCHAP) et reste au-dessus du clavier logiciel (le Script défile, le graphe se décale, du seul
 dépassement). Carte et bloc du Script passent en densité tactile : × visible sans survol, « ■ Fin », puces, « + » et
-« + Réponse » à 44 px, 8 px entre eux ; à la souris, rien ne change. Au téléphone, le fil d'Ariane de la rangée de
+« + Réponse » à 44 px, 8 px entre eux ; à la souris, rien ne change. La barre de vue, la barre d'état et le rail de
+Jouer font 44 px au doigt et, à la souris aussi, sous 1024 px (§ 11). Au téléphone, le fil d'Ariane de la rangée de
 commandes garde 64 px au moins, la rangée défile au-delà.
 
 ## 13. Rien ne se perd : où va chaque fonction actuelle

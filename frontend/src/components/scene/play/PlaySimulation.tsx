@@ -5,6 +5,7 @@
  * écrit dans le document.
  */
 import { useId, type CSSProperties, type ReactNode } from 'react'
+import { useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
 import { redesignControl, redesignText } from '../../../theme/redesignTokens'
 import { SCRIPT_OUTCOME_LABELS, type ScriptOutcome } from '../../../utils/scriptPath'
 import { monoText } from '../script/scriptModel'
@@ -82,7 +83,6 @@ const rowStyle: CSSProperties = {
   gridTemplateColumns: 'minmax(0, 1fr) auto',
   alignItems: 'center',
   columnGap: 9,
-  minHeight: 24,
 }
 
 const rowName: CSSProperties = {
@@ -95,7 +95,6 @@ const rowName: CSSProperties = {
 
 const linkButton: CSSProperties = {
   ...monoText(10, '0.04em'),
-  minHeight: 24,
   padding: 0,
   border: 'none',
   background: 'transparent',
@@ -109,8 +108,6 @@ const linkButton: CSSProperties = {
 
 const fieldStyle: CSSProperties = {
   ...numberInputStyle,
-  height: 24,
-  width: 'auto',
   textAlign: 'left',
 }
 
@@ -130,12 +127,15 @@ function Section({ testId, label, children }: { testId: string; label: string; c
 
 export function PlaySimulation(props: PlaySimulationProps) {
   const { coverage, history, visibility } = props
+  const target = useSceneTargetHeight(24)
+  const rowBox = { ...rowStyle, minHeight: target }
+  const link = { ...linkButton, minHeight: target }
   const hiddenUntested = coverage ? Math.max(0, coverage.untested.length - UNTESTED_SHOWN) : 0
   return (
     <>
       {props.effort !== null && (
         <Section testId="play-sim-effort" label="EFFORT">
-          <div style={rowStyle}>
+          <div style={rowBox}>
             <span style={rowName}>Points d'effort</span>
             <RailNumberInput label="Points d'effort" value={props.effort} min={0} onValue={props.onEffort} />
           </div>
@@ -145,7 +145,7 @@ export function PlaySimulation(props: PlaySimulationProps) {
       {props.reputation.length > 0 && (
         <Section testId="play-sim-reputation" label="RÉPUTATION">
           {props.reputation.map((row) => (
-            <div key={row.key} style={rowStyle}>
+            <div key={row.key} style={rowBox}>
               <span style={rowName} title={row.key}>{`${row.axis} · ${row.faction}`}</span>
               <RailNumberInput
                 label={`Réputation ${row.axis} ${row.faction}`}
@@ -160,7 +160,7 @@ export function PlaySimulation(props: PlaySimulationProps) {
       {props.otherFlags.length > 0 && (
         <Section testId="play-sim-flags" label="AUTRES FLAGS">
           {props.otherFlags.map((flag) => (
-            <div key={flag.id} style={rowStyle}>
+            <div key={flag.id} style={rowBox}>
               <span style={{ ...monoText(11.5, '0'), color: redesignText.strong, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {flag.id}
               </span>
@@ -180,7 +180,7 @@ export function PlaySimulation(props: PlaySimulationProps) {
                     props.onFlag(flag.id, event.target.value)
                     event.currentTarget.blur()
                   }}
-                  style={{ ...drawerSelectStyle(24, true), border: `1px solid ${redesignControl.inputBorder}`, maxWidth: 120 }}
+                  style={{ ...drawerSelectStyle(target, true), border: `1px solid ${redesignControl.inputBorder}`, maxWidth: 120 }}
                 >
                   {!flag.options.includes(String(flag.value)) && <option value={String(flag.value)}>{String(flag.value) || '—'}</option>}
                   {flag.options.map((option) => (
@@ -195,7 +195,7 @@ export function PlaySimulation(props: PlaySimulationProps) {
                   aria-label={`Valeur ${flag.id}`}
                   value={String(flag.value)}
                   onChange={(event) => props.onFlag(flag.id, event.target.value)}
-                  style={{ ...fieldStyle, width: 90 }}
+                  style={{ ...fieldStyle, width: 90, height: target }}
                 />
               )}
             </div>
@@ -205,7 +205,7 @@ export function PlaySimulation(props: PlaySimulationProps) {
 
       {props.hasTests && (
         <Section testId="play-sim-tests" label="TESTS À VENIR">
-          <div style={rowStyle}>
+          <div style={rowBox}>
             <span style={rowName}>Issue</span>
             <select
               aria-label="Issue des tests à venir"
@@ -216,7 +216,7 @@ export function PlaySimulation(props: PlaySimulationProps) {
                 // Les touches de la partie (1–9, R, J…) ne partent pas d'un menu qui garde le focus.
                 event.currentTarget.blur()
               }}
-              style={{ ...drawerSelectStyle(24, true), border: `1px solid ${redesignControl.inputBorder}` }}
+              style={{ ...drawerSelectStyle(target, true), border: `1px solid ${redesignControl.inputBorder}` }}
             >
               <option value="">AUTO (CALCUL)</option>
               {SCRIPT_OUTCOME_LABELS.map((label, rank) => (
@@ -258,7 +258,7 @@ export function PlaySimulation(props: PlaySimulationProps) {
             </ul>
           )}
           {history.lines.length > 0 && (
-            <button type="button" onClick={props.onClearHistory} style={linkButton}>
+            <button type="button" onClick={props.onClearHistory} style={link}>
               Effacer
             </button>
           )}
@@ -281,7 +281,7 @@ export function PlaySimulation(props: PlaySimulationProps) {
                     data-testid="play-untested"
                     onClick={() => props.onUntested(item)}
                     title={`Aller à ${item.label}`}
-                    style={{ ...linkButton, width: '100%' }}
+                    style={{ ...link, width: '100%' }}
                   >
                     {`› ${item.label}`}
                   </button>

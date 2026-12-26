@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 import { DELETED_DIALOGUE_MESSAGE } from '../utils/documentSaveErrors'
@@ -19,7 +20,7 @@ const toastMock = vi.fn()
 type SaveDialogue = ReturnType<typeof useGraphStore.getState>['saveDialogue']
 
 function dirtyDialogueState(saveDialogue: unknown) {
-  useGraphStore.setState({
+  openScene({
     saveDialogue: saveDialogue as SaveDialogue,
     hasUnsavedChanges: true,
     nodes: [{ id: 'n1', type: 'dialogueNode', position: { x: 0, y: 0 }, data: {} }],

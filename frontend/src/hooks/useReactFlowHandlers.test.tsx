@@ -48,7 +48,7 @@ function dragChoiceHandleFrom(
   handlers: ReturnType<typeof useReactFlowHandlers>,
   nodeId: string
 ): void {
-  handlers.onConnectStart({} as React.MouseEvent, { nodeId, handleId: 'choice:c1' })
+  handlers.onConnectStart({} as React.MouseEvent, { nodeId, handleId: 'choice:c1', handleType: 'source' })
 }
 
 describe('useReactFlowHandlers', () => {
@@ -112,6 +112,29 @@ describe('useReactFlowHandlers', () => {
     const fromB = useGraphStore.getState().edges.filter((e) => e.source === 'b')
     expect(fromB.map((e) => e.target)).toEqual(['c'])
     expect(useGraphStore.getState().nodes.find((n) => n.id === 'b')?.data.nextNode).toBe('c')
+  })
+
+  it('« SUITE → » lâché sur le corps d’une carte la relie, comme un port de réponse', () => {
+    vi.mocked(resolveReactFlowNodeIdUnderPointer).mockReturnValue('a')
+    const { result } = renderHandlers()
+    act(() => {
+      result.current.onConnectStart({} as React.MouseEvent, { nodeId: 'b', handleId: null, handleType: 'source' })
+      result.current.onConnectEnd(new MouseEvent('mouseup'))
+    })
+    expect(useGraphStore.getState().nodes.find((n) => n.id === 'b')?.data.nextNode).toBe('a')
+  })
+
+  it('« SUITE → » lâché dans le vide ou fil tiré du port d’entrée : rien', () => {
+    const { result, onChoiceDropOnPane } = renderHandlers()
+    vi.mocked(resolveReactFlowNodeIdUnderPointer).mockReturnValue(null)
+    result.current.onConnectStart({} as React.MouseEvent, { nodeId: 'b', handleId: null, handleType: 'source' })
+    result.current.onConnectEnd(new MouseEvent('mouseup'))
+    vi.mocked(resolveReactFlowNodeIdUnderPointer).mockReturnValue('a')
+    result.current.onConnectStart({} as React.MouseEvent, { nodeId: 'b', handleId: null, handleType: 'target' })
+    result.current.onConnectEnd(new MouseEvent('mouseup'))
+
+    expect(onChoiceDropOnPane).not.toHaveBeenCalled()
+    expect(useGraphStore.getState().edges).toEqual([])
   })
 
   it('un choix lâché dans le vide ouvre toujours le menu de création', () => {

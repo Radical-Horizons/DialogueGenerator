@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Mapping
+from typing import Any, Iterator, Mapping
 
 from pydantic import TypeAdapter
 
@@ -61,21 +61,33 @@ def _parse_choice_effect(raw: Any, path: str) -> ChoiceEffectAtom | None:
         return None
 
 
-def _append_axis_diagnostic(
-    findings: list[dict[str, str]],
-    axis_id: str,
-    path: str,
-) -> None:
-    diagnostic = diagnose_reputation_axis_confusion(axis_id)
-    if diagnostic is None:
-        return
-    findings.append(
-        {
-            "code": diagnostic["code"],
-            "path": path,
-            "message": diagnostic["message"],
-        }
-    )
+def _condition_axes(holder: Mapping[str, Any], prefix: str) -> Iterator[tuple[str, str]]:
+    """Axes que testent les conditions d'une réplique ou d'une réponse, avec leur chemin."""
+    path = f"{prefix}.visibilityConditions"
+    block = _parse_visibility_block(holder.get("visibilityConditions"), path)
+    for index, atom in enumerate(block.items if block else ()):
+        if isinstance(atom, ReputationCondition):
+            yield atom.axisId, f"{path}.items[{index}].axisId"
+
+
+def _effect_axes(choice: Mapping[str, Any], prefix: str) -> Iterator[tuple[str, str]]:
+    """Axes que font bouger les effets d'une réponse, avec leur chemin."""
+    effects = choice.get("choiceEffects")
+    for index, raw_effect in enumerate(effects if isinstance(effects, list) else ()):
+        path = f"{prefix}.choiceEffects[{index}]"
+        effect = _parse_choice_effect(raw_effect, path)
+        if isinstance(effect, ReputationDeltaEffect):
+            yield effect.axisId, f"{path}.axisId"
+
+
+def _node_axes(node: Mapping[str, Any], prefix: str) -> Iterator[tuple[str, str]]:
+    """Axes de réputation d'une réplique, puis de chacune de ses réponses."""
+    yield from _condition_axes(node, prefix)
+    for index, choice in enumerate(node.get("choices") or []):
+        if isinstance(choice, Mapping):
+            choice_prefix = f"{prefix}.choices[{index}]"
+            yield from _condition_axes(choice, choice_prefix)
+            yield from _effect_axes(choice, choice_prefix)
 
 
 def validate_document_social_systems(document: Mapping[str, Any]) -> list[dict[str, str]]:
@@ -86,50 +98,13 @@ def validate_document_social_systems(document: Mapping[str, Any]) -> list[dict[s
         findings.extend(validate_dialogue_flags_do_not_store_rep_palier(dialogue_flags))
 
     nodes = document.get("nodes")
-    if not isinstance(nodes, list):
-        return findings
-
-    for node_index, node in enumerate(nodes):
+    for index, node in enumerate(nodes if isinstance(nodes, list) else ()):
         if not isinstance(node, Mapping):
             continue
         node_id = _node_identity(node)
-        node_prefix = f"nodes[{node_index}]"
-        if node_id:
-            node_prefix = f"{node_prefix}({node_id})"
-        block = _parse_visibility_block(node.get("visibilityConditions"), f"{node_prefix}.visibilityConditions")
-        if block:
-            for item_index, atom in enumerate(block.items):
-                if isinstance(atom, ReputationCondition):
-                    _append_axis_diagnostic(
-                        findings,
-                        atom.axisId,
-                        f"{node_prefix}.visibilityConditions.items[{item_index}].axisId",
-                    )
-        for choice_index, choice in enumerate(node.get("choices") or []):
-            if not isinstance(choice, Mapping):
-                continue
-            choice_prefix = f"{node_prefix}.choices[{choice_index}]"
-            choice_block = _parse_visibility_block(
-                choice.get("visibilityConditions"),
-                f"{choice_prefix}.visibilityConditions",
-            )
-            if choice_block:
-                for item_index, atom in enumerate(choice_block.items):
-                    if isinstance(atom, ReputationCondition):
-                        _append_axis_diagnostic(
-                            findings,
-                            atom.axisId,
-                            f"{choice_prefix}.visibilityConditions.items[{item_index}].axisId",
-                        )
-            effects = choice.get("choiceEffects")
-            if not isinstance(effects, list):
-                continue
-            for effect_index, raw_effect in enumerate(effects):
-                effect = _parse_choice_effect(raw_effect, f"{choice_prefix}.choiceEffects[{effect_index}]")
-                if isinstance(effect, ReputationDeltaEffect):
-                    _append_axis_diagnostic(
-                        findings,
-                        effect.axisId,
-                        f"{choice_prefix}.choiceEffects[{effect_index}].axisId",
-                    )
+        prefix = f"nodes[{index}]({node_id})" if node_id else f"nodes[{index}]"
+        for axis_id, path in _node_axes(node, prefix):
+            diagnostic = diagnose_reputation_axis_confusion(axis_id)
+            if diagnostic:
+                findings.append({**diagnostic, "path": path})
     return findings

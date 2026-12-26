@@ -231,14 +231,14 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
     )
 
     const viewBar = document.body.appendChild(document.createElement('div'))
-    renderGraphEditor({ sceneViewBarSlot: viewBar })
+    const notices = document.body.appendChild(document.createElement('div'))
+    renderGraphEditor({ sceneViewBarSlot: viewBar, sceneNoticeSlot: notices })
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /actions/i }))
     await user.click(screen.getByRole('menuitem', { name: /export unity/i }))
 
-    const downloadBanner = await screen.findByTestId('export-download-banner')
-    expect(downloadBanner).toBeTruthy()
+    expect(notices).toContainElement(await screen.findByTestId('export-download-banner'))
     expect(screen.getByTestId('export-download-filename')).toHaveTextContent('quest_arc.json')
 
     await user.click(screen.getByTestId('export-download-button'))
@@ -250,5 +250,6 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
     createElementSpy.mockRestore()
     vi.unstubAllGlobals()
     viewBar.remove()
+    notices.remove()
   })
 })

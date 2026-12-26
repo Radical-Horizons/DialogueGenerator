@@ -16,8 +16,12 @@ from models.choice_effects import (
     SetBoolEffect,
     SetEnumEffect,
 )
-from services.dialogue_flag_validation import default_counter_bounds
-from services.flag_catalog_index import definitions_by_id_from_catalog
+from services.flag_catalog_index import (
+    counter_bounds,
+    definitions_by_id_from_catalog,
+    require_enum_value,
+    usable_definition,
+)
 from services.flag_catalog_service import FlagCatalogService
 from services.reputation_effect_bounds import reputation_delta_bounds_for_axis
 
@@ -37,19 +41,10 @@ def _parse_catalog_default_numeric(meta: Mapping[str, Any]) -> float | None:
         return None
 
 
-def _counter_bounds(meta: Mapping[str, Any], csv_type: str) -> tuple[float, float]:
-    """Bornes du catalogue, sinon celles du type."""
-    lo, hi = meta.get("minValue"), meta.get("maxValue")
-    if lo is None or hi is None:
-        lo, hi = default_counter_bounds(csv_type)
-    return float(lo), float(hi)
-
-
 def _initial_counter_value(
     document: Mapping[str, Any],
     flag_id: str,
     meta: Mapping[str, Any],
-    csv_type: str,
 ) -> float:
     """Valeur de départ pour simulation clamp (dialogueFlags puis défaut catalogue)."""
     bindings = document.get("dialogueFlags")
@@ -69,7 +64,7 @@ def _initial_counter_value(
     d = _parse_catalog_default_numeric(meta)
     if d is not None:
         return d
-    return _counter_bounds(meta, csv_type)[0]
+    return counter_bounds(meta)[0]
 
 
 def _apply_counter_operator(current: float, op: str, operand: float) -> float:
@@ -104,15 +99,8 @@ def validate_effect_atom_against_catalog(
         return
 
     flag_id = atom.flagId.strip()
-    meta = definitions_by_id.get(flag_id)
-    if meta is None:
-        raise ValueError(f"{path}: flag catalogue inconnu: {flag_id}")
-
-    semantic = str(meta.get("semanticType") or "").strip().lower()
-    if semantic == "unsupported":
-        raise ValueError(f"{path}: flag {flag_id} non utilisable (unsupported).")
-
-    csv_type = str(meta.get("type") or "bool").strip().lower()
+    meta = usable_definition(definitions_by_id, flag_id, path)
+    semantic = meta["semanticType"]
 
     if isinstance(atom, SetBoolEffect):
         if semantic != "bool":
@@ -128,15 +116,7 @@ def validate_effect_atom_against_catalog(
                 f"{path}: effet set_enum incompatible avec le type catalogue de {flag_id} "
                 f"(« {semantic} », attendu enum)."
             )
-        allowed = meta.get("enumValues") or []
-        if not isinstance(allowed, list) or not allowed:
-            raise ValueError(f"{path}: catalogue enum incomplet pour {flag_id}.")
-        allowed_str = [str(x) for x in allowed]
-        if atom.value not in allowed_str:
-            raise ValueError(
-                f"{path}: valeur enum « {atom.value} » invalide pour {flag_id} "
-                f"(autorisé: {allowed_str})."
-            )
+        require_enum_value(meta, flag_id, atom.value, path)
         return
 
     if isinstance(atom, AdjustCounterEffect):
@@ -145,9 +125,9 @@ def validate_effect_atom_against_catalog(
                 f"{path}: effet adjust_counter incompatible avec le type catalogue de {flag_id} "
                 f"(« {semantic} », attendu compteur)."
             )
-        lo_f, hi_f = _counter_bounds(meta, csv_type)
+        lo_f, hi_f = counter_bounds(meta)
 
-        current = _initial_counter_value(document, flag_id, meta, csv_type)
+        current = _initial_counter_value(document, flag_id, meta)
         try:
             result = _apply_counter_operator(float(current), atom.operator, float(atom.value))
         except (TypeError, ValueError) as exc:

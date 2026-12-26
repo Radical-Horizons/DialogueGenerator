@@ -184,7 +184,6 @@ export function PlayStep({
   onForce,
   onOpenInScript,
   resolutionRef,
-  compact = false,
 }: {
   step: ReplayedStep
   color: string
@@ -193,7 +192,6 @@ export function PlayStep({
   onForce: (stepIndex: number, outcome: ScriptOutcome, calculated: ScriptOutcome) => void
   onOpenInScript: (nodeId: string) => void
   resolutionRef?: Ref<HTMLDivElement>
-  compact?: boolean
 }) {
   const speaker = step.node.speaker || NO_SPEAKER
   return (
@@ -214,7 +212,6 @@ export function PlayStep({
           <PlayResolution
             resolution={step.resolution}
             onForce={(outcome) => onForce(step.index, outcome, step.resolution!.calculated)}
-            compact={compact}
           />
         </div>
       )}

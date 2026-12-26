@@ -1,5 +1,6 @@
 /** Colonne de la partie : les pas joués, la réplique en cours et ses réponses, ou la fin. */
 import { useEffect, useRef, type CSSProperties } from 'react'
+import { useSceneTargetHeight } from '../../../hooks/useSceneBinderLayout'
 import { redesignText } from '../../../theme/redesignTokens'
 import { speakerColor } from '../script/scriptModel'
 import { PlayChoices } from './PlayChoices'
@@ -50,6 +51,7 @@ export function PlayStory({
 }) {
   const { force, choose, continueLinear, openInScript } = actions
   const { tail } = replay
+  const continueHeight = useSceneTargetHeight(30)
   const lastStep = replay.steps[replay.steps.length - 1]
   const colorOf = (speaker: string) => speakerColor(speaker, npcs)
   const startTitle = replay.startOverridden && replay.startId ? upper(titleOf(replay.startId)) : null
@@ -99,7 +101,6 @@ export function PlayStory({
                 onForce={force}
                 onOpenInScript={openInScript}
                 resolutionRef={step === lastStep ? lastResolutionRef : undefined}
-                compact={compact}
               />
             ))}
             {(tail.kind === 'choices' || tail.kind === 'continue') && (
@@ -127,7 +128,7 @@ export function PlayStory({
                         type="button"
                         aria-keyshortcuts="Enter"
                         onClick={continueLinear}
-                        style={{ ...toolButtonStyle(30), gap: 9, padding: '0 12px', marginTop: 14 }}
+                        style={{ ...toolButtonStyle(continueHeight), gap: 9, padding: '0 12px', marginTop: 14 }}
                       >
                         Continuer<span style={keyHintStyle}>ENTRÉE</span>
                       </button>

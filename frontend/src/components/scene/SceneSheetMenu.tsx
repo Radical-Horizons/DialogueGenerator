@@ -13,6 +13,7 @@ import {
 import { createPortal } from 'react-dom'
 import * as contextAPI from '../../api/context'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
@@ -30,6 +31,7 @@ import { getErrorMessage } from '../../types/errors'
 import type { TemplateConfiguration } from '../../types/template'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
 import { dialogueDocumentId } from '../../utils/formatDialogueTitle'
+import { moveMenuFocus } from '../../utils/menuKeyboard'
 import { speakerKey } from '../../utils/sceneDramatis'
 import { buildSceneTemplateConfiguration, locateGeneratorPlace } from '../../utils/sceneTemplate'
 import { TemplateCreatorModal } from '../generation/TemplateCreatorModal'
@@ -92,6 +94,7 @@ export function SceneSheetMenu({
   const versionsAllowed = useDrawerStore((state) => state.allowed.versions)
   const toast = useToast()
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const triggerHeight = useSceneTargetHeight(28)
   const menuRef = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const [openWindow, setOpenWindow] = useState<SceneWindowId | null>(null)
@@ -126,11 +129,6 @@ export function SceneSheetMenu({
     triggerRef.current?.focus()
   }
 
-  const items = () => [
-    ...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ??
-      []),
-  ]
-
   useEffect(() => {
     if (!isOpen) return
     menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
@@ -144,7 +142,7 @@ export function SceneSheetMenu({
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [isOpen])
 
-  const onMenuKeyDown = (event: ReactKeyboardEvent) => {
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     // Les raccourcis du graphe ne jouent pas derrière un menu ouvert.
     event.stopPropagation()
     if (event.key === 'Escape') {
@@ -157,17 +155,7 @@ export function SceneSheetMenu({
       close()
       return
     }
-    const list = items()
-    const at = list.indexOf(document.activeElement as HTMLButtonElement)
-    const next = {
-      ArrowDown: (at + 1) % list.length,
-      ArrowUp: (at - 1 + list.length) % list.length,
-      Home: 0,
-      End: list.length - 1,
-    }[event.key]
-    if (next === undefined) return
-    event.preventDefault()
-    list[next]?.focus()
+    moveMenuFocus(event)
   }
 
   const saveAsTemplate = async () => {
@@ -235,7 +223,7 @@ export function SceneSheetMenu({
           event.stopPropagation()
           open()
         }}
-        style={{ ...buttonStyle, border: 'none', padding: 0 }}
+        style={{ ...buttonStyle, minHeight: triggerHeight, border: 'none', padding: 0 }}
       >
         fiche de scène ▾
       </button>
@@ -311,7 +299,7 @@ export function SceneSheetMenu({
       {snapshot ? (
         // La fenêtre de création garde ÉCHAP : elle l'ignore pendant l'enregistrement.
         <SceneWindowFocus trigger={triggerRef}>
-          <TemplateCreatorModal isOpen snapshot={snapshot} onClose={() => setSnapshot(null)} />
+          <TemplateCreatorModal snapshot={snapshot} onClose={() => setSnapshot(null)} />
         </SceneWindowFocus>
       ) : null}
     </>

@@ -5,12 +5,14 @@
  * l'avancement d'un lot existant, en texte. Lot terminé avec des répliques À VALIDER : REVOIR
  * ouvre la revue en série (lot C).
  */
-import type { RefObject } from 'react'
+import type { CSSProperties, RefObject } from 'react'
+import { useSceneTouchTargets } from '../../../hooks/useSceneBinderLayout'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
-import { redesignAccent, redesignHairline, redesignState, redesignSurface, redesignText } from '../../../theme/redesignTokens'
-import { statusBarButtonStyle } from '../shell/statusBarStyles'
+import { redesignAccent, redesignHairline, redesignState, redesignText } from '../../../theme/redesignTokens'
+import { SCENE_TOUCH_TARGET_PX } from '../shell/binderStyles'
+import { statusBarButtonStyle, statusSegmentStyle } from '../shell/statusBarStyles'
 import { LOT_DRAWER_ID, LOT_LABELS, lotPhase, okCount, remainingCount } from '../../../utils/sceneLotModel'
 import { selectOpenSlotCount, useLotPendingCount, useOpenSceneLot } from './useSceneLot'
 
@@ -22,26 +24,16 @@ export interface SceneLotStatusProps {
   onBeforeToggle?: () => void
 }
 
-const segmentButton = (open: boolean, color: string) => ({
-  ...statusBarButtonStyle,
-  height: 20,
-  display: 'flex',
-  alignItems: 'center',
+const segmentButton = (open: boolean, color: string, touch: boolean): CSSProperties => ({
+  ...statusSegmentStyle(open, touch),
   gap: 9,
-  margin: '0 -9px',
-  padding: '0 9px',
-  borderRadius: 6,
-  background: open ? redesignSurface.nodeHeader : 'transparent',
   color: open ? redesignText.strong : color,
 })
 
-const plainButton = (color: string) => ({
+const plainButton = (color: string, touch: boolean): CSSProperties => ({
   ...statusBarButtonStyle,
-  border: 'none',
-  background: 'transparent',
-  padding: 0,
+  ...(touch ? { height: SCENE_TOUCH_TARGET_PX, minWidth: SCENE_TOUCH_TARGET_PX } : {}),
   color,
-  cursor: 'pointer',
 })
 
 export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: SceneLotStatusProps) {
@@ -50,6 +42,7 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
   const pending = useLotPendingCount(job)
   const openSlots = useGraphStore(selectOpenSlotCount)
   const phase = lotPhase(job)
+  const touch = useSceneTouchTargets()
 
   const toggle = () => {
     if (!open) onBeforeToggle?.()
@@ -68,10 +61,10 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+Shift+Enter"
         onClick={toggle}
-        style={segmentButton(open, redesignText.muted)}
+        style={segmentButton(open, redesignText.muted, touch)}
       >
         {LOT_LABELS.idleStatus(openSlots)}
-        <span style={{ fontSize: '10px', color: redesignText.label }}>{LOT_LABELS.shortcut}</span>
+        {!touch && <span style={{ fontSize: '10px', color: redesignText.label }}>{LOT_LABELS.shortcut}</span>}
         {open && <span aria-hidden="true" style={{ color: redesignText.muted }}>▸</span>}
       </button>
     )
@@ -122,7 +115,7 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
           aria-haspopup="dialog"
           aria-keyshortcuts="Control+Shift+Enter"
           onClick={toggle}
-          style={segmentButton(open, color)}
+          style={segmentButton(open, color, touch)}
         >
           {content}
         </button>
@@ -136,7 +129,7 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
             type="button"
             data-testid="scene-lot-interrupt"
             onClick={() => void useSceneLotStore.getState().cancel()}
-            style={plainButton(redesignText.body)}
+            style={plainButton(redesignText.body, touch)}
           >
             {LOT_LABELS.statusInterrupt}
           </button>
@@ -149,7 +142,7 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
             type="button"
             data-testid="scene-lot-status-review"
             onClick={() => useSceneLotStore.getState().openReview()}
-            style={plainButton(redesignText.strong)}
+            style={plainButton(redesignText.strong, touch)}
           >
             {LOT_LABELS.statusReview}
           </button>
@@ -163,7 +156,7 @@ export function SceneLotStatus({ drawerAllowed, buttonRef, onBeforeToggle }: Sce
             data-testid="scene-lot-resume"
             disabled={job.busy === true}
             onClick={() => void useSceneLotStore.getState().resume()}
-            style={{ ...plainButton(redesignText.strong), opacity: job.busy ? 0.55 : 1 }}
+            style={{ ...plainButton(redesignText.strong, touch), opacity: job.busy ? 0.55 : 1 }}
           >
             {LOT_LABELS.statusResume}
           </button>

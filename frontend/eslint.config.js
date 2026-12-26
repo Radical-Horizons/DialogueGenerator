@@ -60,10 +60,7 @@ const componentSize = (max) => ({
 
 /** Composants encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part. */
 const OVERSIZED_COMPONENTS = {
-  'src/components/scene/script/ScriptView.tsx': 400,
-  'src/components/scene/shell/SceneShell.tsx': 357,
-  'src/components/scene/SceneBriefField.tsx': 315,
-  'src/components/scene/play/PlayRail.tsx': 308,
+  'src/components/scene/SceneBriefField.tsx': 311,
 }
 
 const APP_SOURCES = ['src/**/*.{ts,tsx}']
@@ -98,11 +95,6 @@ export default tseslint.config(
     rules: {
       'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, ...HAND_MADE_FILLED_BUTTON],
     },
-  },
-  {
-    // Le dernier bouton plein dessiné à la main : cette dérogation part avec lui.
-    files: ['src/components/graph/GraphContextDroppingPanel.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX] },
   },
   { files: ['src/**/*.tsx'], ignores: TEST_SOURCES, rules: componentSize(MAX_COMPONENT_LINES) },
   ...Object.entries(OVERSIZED_COMPONENTS).map(([file, max]) => ({ files: [file], rules: componentSize(max) })),

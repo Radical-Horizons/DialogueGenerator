@@ -8,6 +8,7 @@ En déploiement, imposer une limite (ex. middleware ou reverse proxy) pour évit
 un DoS par envoi de très gros JSON (layout = objet libre, non validé en taille).
 """
 from copy import deepcopy
+from dataclasses import dataclass
 import json
 import logging
 from pathlib import Path
@@ -102,6 +103,53 @@ def _raise_access_denied(document_id: str) -> NoReturn:
             "document_id": document_id,
         },
     )
+
+
+@dataclass(frozen=True)
+class _CatalogIssue:
+    """Un champ de la scène que les catalogues refusent."""
+
+    field: str
+    code: str
+    message: str
+    path: str
+
+
+def _check_against_catalogs(
+    document: dict[str, Any],
+    flags: DialogueFlagsService,
+    conditions: VisibilityConditionValidationService,
+    effects: ChoiceEffectValidationService,
+) -> tuple[list[_CatalogIssue], list[str]]:
+    """Confronte flags, conditions et effets de la scène aux catalogues.
+
+    Un refus est rendu, pas levé : une liaison vide ou un flag retiré du catalogue ne doit pas
+    faire perdre l'enregistrement au fil de la saisie, et la donnée de l'auteur reste telle quelle.
+
+    Returns:
+        Champs refusés, un au plus par sorte, et alertes de seuil des flags.
+    """
+    issues: list[_CatalogIssue] = []
+    warnings: list[str] = []
+    if "dialogueFlags" in document:
+        try:
+            document["dialogueFlags"], warnings = flags.normalize_and_warnings(
+                document["dialogueFlags"]
+            )
+        except ValueError as exc:
+            issues.append(
+                _CatalogIssue("dialogueFlags", "invalid_dialogue_flag", str(exc), "dialogueFlags")
+            )
+    for field, code, validate in (
+        ("visibilityConditions", "invalid_visibility_condition", conditions.validate_document),
+        ("choiceEffects", "invalid_choice_effect", effects.validate_document),
+    ):
+        try:
+            validate(document)
+        except ValueError as exc:
+            message = str(exc)
+            issues.append(_CatalogIssue(field, code, message, message.split(":", 1)[0]))
+    return issues, warnings
 
 
 def _document_exists(base_dir: Path, document_id: str) -> bool:
@@ -603,27 +651,21 @@ def put_document(
         base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         base_dir.mkdir(parents=True, exist_ok=True)
 
-        doc = deepcopy(body.document) if isinstance(body.document, dict) else body.document
-        # AC3 : refuser payload type nodes/edges (ancien contrat graphe)
-        if isinstance(doc, dict):
-            has_nodes = "nodes" in doc
-            has_edges = "edges" in doc
-            has_schema_version = "schemaVersion" in doc
-            if has_nodes and has_edges and not has_schema_version:
-                raise APIException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    code="GRAPH_PAYLOAD_NOT_ACCEPTED",
-                    message="Seul le document canonique est accepté (schemaVersion, nodes). Payload nodes/edges non accepté.",
-                    details={"code": "graph_payload_not_accepted"},
-                    request_id=request_id,
-                )
-
+        document = body.document
+        if "nodes" in document and "edges" in document and "schemaVersion" not in document:
+            raise APIException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                code="GRAPH_PAYLOAD_NOT_ACCEPTED",
+                message="Seul le document canonique est accepté (schemaVersion, nodes). Payload nodes/edges non accepté.",
+                details={"code": "graph_payload_not_accepted"},
+                request_id=request_id,
+            )
         # Un client ancien ne fait pas redescendre la scène à la version de son époque.
-        doc = to_canonical_document(doc)
+        doc = to_canonical_document(deepcopy(document))
 
         # La fiche de scène sort du corps avant la validation d'export, qui la retirerait.
-        has_scene = isinstance(doc, dict) and SCENE_KEY in doc
-        scene = doc.pop(SCENE_KEY) if has_scene else None
+        has_scene = SCENE_KEY in doc
+        scene = doc.pop(SCENE_KEY, None)
         if scene is not None and not isinstance(scene, dict):
             raise APIException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -633,72 +675,36 @@ def put_document(
                 request_id=request_id,
             )
 
-        # Mode validation : header X-Validation-Mode override body.validationMode
-        validation_mode = (x_validation_mode or body.validationMode or "draft").strip().lower()
-        if validation_mode not in ("draft", "export"):
-            validation_mode = "draft"
-
-        # En draft, une condition, un effet ou une liaison de flag invalide (flagId vide, flag
-        # retiré du catalogue) ne doit pas faire refuser l'autosave de tout le graphe :
-        # l'erreur passe dans le rapport et la donnée de l'auteur est gardée telle quelle.
-        draft_catalog_issues: list[dict[str, str]] = []
-        flag_warnings: list[str] = []
-        if isinstance(doc, dict) and "dialogueFlags" in doc:
-            try:
-                normalized_flags, flag_warnings = dialogue_flags_service.normalize_and_warnings(
-                    doc.get("dialogueFlags")
-                )
-                doc["dialogueFlags"] = normalized_flags
-            except ValueError as exc:
-                if validation_mode != "draft":
-                    raise ValidationException(
-                        message=str(exc),
-                        details={"field": "dialogueFlags"},
-                        request_id=request_id,
-                    )
-                draft_catalog_issues.append(
-                    {"code": "invalid_dialogue_flag", "message": str(exc), "path": "dialogueFlags"}
-                )
-
-        if isinstance(doc, dict):
-            for field, code, validator in (
-                ("visibilityConditions", "invalid_visibility_condition", visibility_condition_validation_service),
-                ("choiceEffects", "invalid_choice_effect", choice_effect_validation_service),
-            ):
-                try:
-                    validator.validate_document(doc)
-                except ValueError as exc:
-                    if validation_mode != "draft":
-                        raise ValidationException(
-                            message=str(exc),
-                            details={"field": field},
-                            request_id=request_id,
-                        )
-                    message = str(exc)
-                    draft_catalog_issues.append(
-                        {"code": code, "message": message, "path": message.split(":", 1)[0]}
-                    )
+        validation_mode = (x_validation_mode or body.validationMode).strip().lower()
+        exporting = validation_mode == "export"
+        catalog_issues, flag_warnings = _check_against_catalogs(
+            doc,
+            dialogue_flags_service,
+            visibility_condition_validation_service,
+            choice_effect_validation_service,
+        )
+        if exporting and catalog_issues:
+            refused = catalog_issues[0]
+            raise ValidationException(
+                message=refused.message,
+                details={"field": refused.field},
+                request_id=request_id,
+            )
 
         # Validation export unifiée (normalise choiceId, flags, targetNode, puis schéma + GDD),
         # sur une copie : elle retire aussi ce qui ne part pas dans le jeu.
         export_copy = deepcopy(doc)
         export_validation = validate_unity_export_document(export_copy)
-        is_valid = export_validation.is_valid
-        errors_structured = export_validation.errors_structured
         validation_report = [
-            {
-                "code": e.get("code", "validation_error"),
-                "message": e.get("message", ""),
-                "path": e.get("path", ""),
-            }
-            for e in errors_structured
+            {"code": error["code"], "message": error["message"], "path": error.get("path", "")}
+            for error in export_validation.errors_structured
         ]
-        validation_report.extend(draft_catalog_issues)
-        if isinstance(doc, dict):
-            validation_report.extend(validate_document_social_systems(export_copy))
-
-        # AC4 export : si validation échoue, refuser persistance et retourner 400 + validationReport
-        if validation_mode == "export" and not is_valid:
+        validation_report.extend(
+            {"code": issue.code, "message": issue.message, "path": issue.path}
+            for issue in catalog_issues
+        )
+        validation_report.extend(validate_document_social_systems(export_copy))
+        if exporting and not export_validation.is_valid:
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 content={"validationReport": validation_report, "message": "Validation export échouée"},
@@ -721,7 +727,7 @@ def put_document(
             after_save_id=body.afterSaveId,
         )
 
-        logger.info(f"PUT document {doc_id} revision={new_revision} mode={validation_mode} (request_id: {request_id})")
+        logger.info(f"PUT document {doc_id} revision={new_revision} mode={'export' if exporting else 'draft'} (request_id: {request_id})")
         return PutDocumentResponse(
             revision=new_revision,
             validationReport=validation_report,

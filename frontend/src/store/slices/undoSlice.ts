@@ -15,6 +15,8 @@ import { openDialogueId } from '../utils/dialogueOrigin'
 import { cloneJson } from '../../utils/cloneJson'
 import { describeHistoryChange } from '../../utils/historyAnnouncement'
 import { rebaseSnapshot } from '../../utils/sceneRebase'
+import type { SceneSheet } from '../../utils/sceneSheet'
+import { effectiveSceneSheet } from './sceneSlice'
 
 const MAX_UNDO_SNAPSHOTS = 50
 
@@ -54,12 +56,14 @@ function cloneSnapshot(
     document: Record<string, unknown> | null
     layout: Record<string, unknown> | null
     remoteChanges: GraphState['remoteChanges']
+    sheetArrivals: GraphState['sheetArrivals']
   },
   rewritten: readonly HiddenChoicesChange[] = [],
 ): GraphSnapshot {
   return {
     replyOptions: { shown: replyOptions.shown(), rewritten },
     remoteSeen: state.remoteChanges.length,
+    arrivalsSeen: state.sheetArrivals.length,
     nodes: state.nodes.map((n) => ({ ...n, data: cloneJson(n.data) })),
     edges: state.edges.map((e) => ({ ...e })),
     document: state.document ? cloneJson(state.document) : null,
@@ -89,7 +93,8 @@ function oppositeOf(restored: GraphSnapshot, state: GraphState): GraphSnapshot {
     before: change.after,
     after: change.before,
   }))
-  return withHeader(withFlagBindings(cloneSnapshot(state, rewritten), restored, state), restored, state)
+  const opposite = withFlagBindings(cloneSnapshot(state, rewritten), restored, state)
+  return withHeader(withScene(opposite, restored, state), restored, state)
 }
 
 /** L'étape opposée garde les déclarations du moment, si l'étape restaurée en porte. */
@@ -108,7 +113,7 @@ function headerOf(
 ): GraphSnapshotHeader {
   return {
     title: state.document?.title,
-    scene: state.scene ? cloneJson(state.scene) : null,
+    scene: sceneOf(state),
     intentionalCycles: [...state.intentionalCycles],
   }
 }
@@ -126,6 +131,41 @@ function restoredHeader(snapshot: GraphSnapshot): Partial<GraphState> {
     titleDirty: true,
     intentionalCycles: [...snapshot.header.intentionalCycles],
   }
+}
+
+function sceneOf(state: Pick<GraphState, 'scene'>): SceneSheet | null {
+  return state.scene ? cloneJson(state.scene) : null
+}
+
+/** L'étape opposée garde la fiche du moment, si l'étape restaurée en porte une. */
+function withScene(opposite: GraphSnapshot, restored: GraphSnapshot, state: GraphState): GraphSnapshot {
+  return restored.scene === undefined ? opposite : { ...opposite, scene: sceneOf(state) }
+}
+
+function restoredScene(snapshot: GraphSnapshot): Partial<GraphState> {
+  if (snapshot.scene === undefined) return {}
+  return { scene: snapshot.scene ? cloneJson(snapshot.scene) : null, sceneDirty: true }
+}
+
+/** La fiche de l'étape, avec ce qu'elle a reçu depuis (résultat d'une recherche). */
+function withSheetArrivals(snapshot: GraphSnapshot, state: GraphState): GraphSnapshot {
+  const missed = state.sheetArrivals.slice(snapshot.arrivalsSeen)
+  if (missed.length === 0) return snapshot
+  const replay = (scene: SceneSheet | null) =>
+    missed.reduce((sheet, arrival) => arrival(sheet), effectiveSceneSheet({ scene, nodes: snapshot.nodes }))
+  return {
+    ...snapshot,
+    ...(snapshot.scene === undefined ? {} : { scene: replay(snapshot.scene) }),
+    ...(snapshot.header ? { header: { ...snapshot.header, scene: replay(snapshot.header.scene) } } : {}),
+  }
+}
+
+/**
+ * L'étape telle qu'elle revient : annuler ne reprend que les gestes de l'auteur. Une fusion se rejoue
+ * sur la fiche complétée : elle a pu y remplacer le résultat reçu.
+ */
+function snapshotToRestore(taken: GraphSnapshot, state: GraphState): GraphSnapshot {
+  return rebaseSnapshot(withSheetArrivals(taken, state), state)
 }
 
 function restoredFlagBindings(snapshot: GraphSnapshot): Partial<GraphState> {
@@ -149,7 +189,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
   undo: () => {
     const state = get()
     if (state.undoStack.length === 0) return
-    const snapshot = rebaseSnapshot(state.undoStack[state.undoStack.length - 1], state)
+    const snapshot = snapshotToRestore(state.undoStack[state.undoStack.length - 1], state)
     const redoSnapshot = oppositeOf(snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({
       ...n,
@@ -166,10 +206,11 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
         ? (JSON.parse(JSON.stringify(snapshot.layout)) as Record<string, unknown>)
         : null,
       historyAnnouncement: {
-        message: describeHistoryChange('undo', state.nodes, restoredNodes),
+        message: describeHistoryChange('undo', state.nodes, restoredNodes, snapshot.scene !== undefined),
         seq: (state.historyAnnouncement?.seq ?? 0) + 1,
       },
       ...restoredFlagBindings(snapshot),
+      ...restoredScene(snapshot),
       ...restoredHeader(snapshot),
       ...(snapshot.header ? { pendingVersionOrigins: withoutPendingRestore(state) } : {}),
     }
@@ -181,7 +222,7 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
   redo: () => {
     const state = get()
     if (state.redoStack.length === 0) return
-    const snapshot = rebaseSnapshot(state.redoStack[state.redoStack.length - 1], state)
+    const snapshot = snapshotToRestore(state.redoStack[state.redoStack.length - 1], state)
     const undoSnapshot = oppositeOf(snapshot, state)
     const restoredNodes = snapshot.nodes.map((n) => ({
       ...n,
@@ -197,10 +238,11 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
         ? (JSON.parse(JSON.stringify(snapshot.layout)) as Record<string, unknown>)
         : null,
       historyAnnouncement: {
-        message: describeHistoryChange('redo', state.nodes, restoredNodes),
+        message: describeHistoryChange('redo', state.nodes, restoredNodes, snapshot.scene !== undefined),
         seq: (state.historyAnnouncement?.seq ?? 0) + 1,
       },
       ...restoredFlagBindings(snapshot),
+      ...restoredScene(snapshot),
       ...restoredHeader(snapshot),
     }
     set(redoUpdates)
@@ -222,7 +264,9 @@ export const createUndoSlice: StateCreator<GraphState, [], [], UndoSlice> = (set
           dialogueFlagBindings: state.dialogueFlagBindings.map((b) => ({ ...b })),
           header: headerOf(state),
         }
-      : cloned
+      : options?.withScene
+        ? { ...cloned, scene: sceneOf(state) }
+        : cloned
     let nextUndo = [...state.undoStack, snapshot]
     if (nextUndo.length > MAX_UNDO_SNAPSHOTS) nextUndo = nextUndo.slice(-MAX_UNDO_SNAPSHOTS)
     set({ undoStack: nextUndo, redoStack: [] })

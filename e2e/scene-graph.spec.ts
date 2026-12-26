@@ -333,6 +333,43 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
     await expect(responses()).toHaveText(['Parlez-moi du marteau.', 'Je reviendrai.'])
   })
 
+  // Le clic qui pose la demande d'édition remonte au canvas, qui change la sélection après elle.
+  test('emplacement d’une carte : le clic « taper » ouvre la réplique créée, la frappe y arrive', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id, undefined, [
+      {
+        id: 'node-t',
+        speaker: 'Forgeron',
+        line: 'Soulève-la.',
+        choices: [{ choiceId: 'c-7', text: 'Soulever la lame.', test: 'Force:12', testSuccessNode: 'node-a' }],
+      },
+    ])
+    await focusAtFullZoom(page, 'node-t')
+    const card = page.locator('.react-flow__node[data-id="node-t"]')
+    await card.getByTestId('text-card-to-write').first().click()
+    await card.getByTestId('write-slot-type').click()
+    await expect(page.getByRole('textbox', { name: /^Réplique/ })).toBeFocused()
+    await page.keyboard.type('Écoutez-la.')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.react-flow__node').filter({ hasText: 'Écoutez-la.' })).toHaveCount(1)
+  })
+
+  test('« + Réponse » d’une carte, une carte d’avant sélectionnée : le champ s’ouvre, la frappe y arrive', async ({ page, request }, testInfo) => {
+    const id = uniqueE2EDocumentId(PREFIX, testInfo)
+    await openSceneGraph(page, request, id)
+    const cardOf = (nodeId: string) => page.locator(`.react-flow__node[data-id="${nodeId}"]`)
+    await focusAtFullZoom(page, 'node-a')
+    await cardOf('node-a').getByTestId('dialogue-line-read').click()
+    await page.keyboard.press('Escape')
+    await expect(cardOf('node-a')).toHaveClass(/selected/)
+    await focusAtFullZoom(page, 'node-b')
+    await cardOf('node-b').getByRole('button', { name: '+ Réponse' }).click()
+    await expect(cardOf('node-b').getByRole('textbox', { name: 'Réponse 02' })).toBeFocused()
+    await page.keyboard.type('Je le prends.')
+    await page.keyboard.press('Escape')
+    await expect(cardOf('node-b').getByTestId('dialogue-choice-read').nth(1)).toHaveText('Je le prends.')
+  })
+
   test('supprimer une réplique sans modale : menu puis toast « Annuler » de 6 s, puis Suppr, relu par GET (20.18 lot C)', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId(PREFIX, testInfo)
     await openSceneGraph(page, request, id)
@@ -872,6 +909,24 @@ test.describe('Graphe de la scène — cartes de texte (story 20.7)', () => {
       'CLIC DANS LE TEXTE : ÉCRIRE · EN-TÊTE : DÉPLACER · L : TECHNIQUE',
     )
     await expect(page.getByTestId('scene-word-count')).toBeVisible()
+    // Barre plus étroite : chaque geste se lit entier ou ne se montre pas, jamais coupé.
+    const gestures = page.getByTestId('scene-gesture-hint').locator('> span')
+    const shownGestures = () =>
+      gestures.evaluateAll((pieces) =>
+        pieces.map((piece) => {
+          const box = piece.getBoundingClientRect()
+          const frame = piece.parentElement!.parentElement!.getBoundingClientRect()
+          if (box.top >= frame.bottom) return 'absent'
+          return box.right <= frame.right + 0.5 ? 'entier' : 'coupé'
+        }),
+      )
+    const seen = new Set<string>()
+    for (const width of [1920, 1440, 1400, 1360, 1320, 1280, 1180, 1100]) {
+      await page.setViewportSize({ width, height: 900 })
+      for (const state of await shownGestures()) seen.add(state)
+    }
+    expect([...seen].sort()).toEqual(['absent', 'entier'])
+    await page.setViewportSize({ width: 1440, height: 900 })
 
     await page.getByRole('button', { name: 'SCRIPT' }).click()
     await expect(page).toHaveURL(/vue=script/)

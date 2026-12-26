@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useGraphStore } from './graphStore'
+import { openScene } from '../testFixtures/openScene'
 import { useRewriteStore } from './rewriteStore'
 import { beginLineEdit, endLineEdit, useEditJournalStore } from './editJournalStore'
 import { commitNodeText } from './utils/nodeTextField'
@@ -72,7 +73,7 @@ describe('rewriteStore (story 20.13)', () => {
       model_id: 'm',
     })
     useGraphStore.getState().resetGraph()
-    useGraphStore.setState({
+    openScene({
       nodes: [node()],
       edges: [],
       undoStack: [],

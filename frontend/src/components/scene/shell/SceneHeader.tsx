@@ -78,13 +78,15 @@ function PhoneSceneHeader({
       <Link to={SCENE_PATH} aria-label="Toutes les scènes" data-testid="scene-header-home" style={{ ...square, fontSize: '22px' }}>
         <span aria-hidden="true">‹</span>
       </Link>
-      <span
+      <h1
         data-testid="scene-breadcrumb-title"
         aria-current="page"
         style={{
           flex: 1,
           minWidth: 0,
+          margin: 0,
           fontFamily: redesignFont.serif,
+          fontWeight: 400,
           fontSize: '19px',
           lineHeight: 1.1,
           color: redesignText.strong,
@@ -94,7 +96,7 @@ function PhoneSceneHeader({
         }}
       >
         {sceneTitle}
-      </span>
+      </h1>
       <SceneSearchButton compact />
       {onOpenBinder && (
         <button

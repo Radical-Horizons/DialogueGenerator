@@ -47,7 +47,7 @@ class BasePromptRequest(BaseModel):
     )
     in_game_flags: Optional[List[Dict[str, Any]]] = Field(None, description="Flags in-game sélectionnés pour la génération réactive")
     llm_model_identifier: str = Field(
-        default=ModelNames.GPT_5_MINI,
+        default=ModelNames.ECONOMY,
         description="Identifiant du modèle LLM (estimation tokens / coût / comptage prompt)",
     )
     # Plafond API — doit couvrir le slider UI (COMPLETION_TOKENS_LIMITS.MAX) ; voir .claude/rules/api_validation_errors.md

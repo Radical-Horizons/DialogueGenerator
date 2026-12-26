@@ -178,6 +178,28 @@ class TestNotionImportService:
         assert result_true == "Oui"
         assert result_false is None
     
+    @pytest.mark.parametrize(
+        ("kind", "value", "expected"),
+        [
+            ("title", [], None),
+            ("rich_text", [{"plain_text": "un"}, {"plain_text": "mot"}], "un mot"),
+            ("rich_text", [{"plain_text": " "}], None),
+            ("select", None, None),
+            ("status", {"name": "Validé"}, "Validé"),
+            ("multi_select", [], None),
+            ("number", 0, "0"),
+            ("number", None, None),
+            ("date", {"start": "2026-01-01", "end": "2026-02-01"}, "2026-01-01"),
+            ("date", None, None),
+            ("url", "https://exemple.test", "https://exemple.test"),
+            ("url", None, None),
+            ("relation", [{"id": "abc"}], None),
+        ],
+    )
+    def test_extract_property_value_by_kind(self, notion_import_service, kind, value, expected):
+        """Une propriété vide, ou d'un type que le vocabulaire n'a pas, ne donne rien."""
+        assert notion_import_service._extract_property_value({"type": kind, kind: value}) == expected
+
     def test_get_dialogue_guide_page_id(self):
         """Test de récupération de l'ID de la page du guide des dialogues."""
         page_id = NotionImportService.get_dialogue_guide_page_id()

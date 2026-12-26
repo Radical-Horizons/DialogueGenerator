@@ -1,17 +1,20 @@
 /**
- * Compare l'empreinte GDD stockée sur le nœud à l'empreinte courante (Story 3.9 FR19).
+ * Dit si le GDD a changé depuis la génération d'une réplique : son empreinte enregistrée contre
+ * l'empreinte courante des mêmes fiches (Story 3.9 FR19).
  *
  * L'empreinte ne couvre que le contenu des fiches du snapshot : les réglages d'affichage du
  * contexte (champs, organisation) n'y entrent pas et ne doivent pas relancer le contrôle.
+ *
+ * Une même sélection de fiches se demande une fois pour toutes les cartes, et se garde : le canvas
+ * démonte et remonte ses cartes à chaque déplacement de la vue.
  */
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { postGddContentFingerprint } from '../api/gddContextStale'
 import type { ContextSelection } from '../types/api'
 
-const FINGERPRINT_DEBOUNCE_MS = 280
+const FINGERPRINT_STALE_MS = 60_000
 
 export interface GddStaleNodeDataRef {
-  id: string
   contextGddContentFingerprint?: unknown
   gddContextSelectionsSnapshot?: unknown
 }
@@ -26,60 +29,18 @@ function isStaleFingerprint(stored: string, current: string): boolean {
   return fingerprintVersion(stored) === fingerprintVersion(current) && stored !== current
 }
 
-export function useGddStaleIndicator(nodeData: GddStaleNodeDataRef): {
-  stale: boolean
-  checking: boolean
-} {
-  const [stale, setStale] = useState(false)
-  const [checking, setChecking] = useState(false)
-
-  useEffect(() => {
-    const fp = nodeData.contextGddContentFingerprint
-    const snap = nodeData.gddContextSelectionsSnapshot
-    if (
-      typeof fp !== 'string' ||
-      !fp ||
-      typeof snap !== 'object' ||
-      snap === null ||
-      Array.isArray(snap)
-    ) {
-      setStale(false)
-      setChecking(false)
-      return
-    }
-
-    let cancelled = false
-    setChecking(true)
-
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const { fingerprint } = await postGddContentFingerprint({
-            context_selections: snap as ContextSelection,
-          })
-          if (!cancelled) {
-            setStale(isStaleFingerprint(fp, fingerprint))
-          }
-        } catch (err) {
-          if (import.meta.env.DEV) {
-            console.debug('[useGddStaleIndicator] fingerprint request failed', err)
-          }
-          if (!cancelled) {
-            setStale(false)
-          }
-        } finally {
-          if (!cancelled) {
-            setChecking(false)
-          }
-        }
-      })()
-    }, FINGERPRINT_DEBOUNCE_MS)
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [nodeData.id, nodeData.contextGddContentFingerprint, nodeData.gddContextSelectionsSnapshot])
-
-  return { stale, checking }
+export function useGddStaleIndicator({
+  contextGddContentFingerprint: stored,
+  gddContextSelectionsSnapshot: snapshot,
+}: GddStaleNodeDataRef): boolean {
+  const hasSnapshot = typeof snapshot === 'object' && snapshot !== null && !Array.isArray(snapshot)
+  const { data: current } = useQuery({
+    queryKey: ['gdd-content-fingerprint', snapshot],
+    queryFn: async () =>
+      (await postGddContentFingerprint({ context_selections: snapshot as ContextSelection })).fingerprint,
+    enabled: typeof stored === 'string' && stored !== '' && hasSnapshot,
+    staleTime: FINGERPRINT_STALE_MS,
+    retry: false,
+  })
+  return typeof stored === 'string' && stored !== '' && current !== undefined && isStaleFingerprint(stored, current)
 }

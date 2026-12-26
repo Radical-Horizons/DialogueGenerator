@@ -4,6 +4,7 @@
  * classeur, le titre, la fiche et l'état d'enregistrement appartiennent à l'enveloppe (`SceneShell`).
  */
 import { memo, useCallback, useLayoutEffect, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { ReactFlowProvider } from 'reactflow'
 import { useQueryClient } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
@@ -31,11 +32,8 @@ import { GraphCanvas } from './GraphCanvas'
 import { GraphContextBreadcrumb } from './GraphContextBreadcrumb'
 import { GraphEditorHeader } from './GraphEditorHeader'
 import { GraphEmptyState } from './GraphEmptyState'
-import { GraphHistoryAnnouncer } from './GraphHistoryAnnouncer'
-import { GraphSaveStatusAnnouncer } from './GraphSaveStatusAnnouncer'
 import { GraphSearchBar } from './GraphSearchBar'
 import { GraphToolPanels } from './GraphToolPanels'
-import { JournalRecoveryBanner } from './JournalRecoveryBanner'
 import { NodePromptViewer } from './NodePromptViewer'
 import { resolveGraphRouteTarget } from './graphRouteTarget'
 import { useSceneWriteSlots } from './sceneWriteSlots'
@@ -46,6 +44,8 @@ interface GraphEditorProps {
   onActiveDialogueDeleted?: () => void
   /** Emplacement de la barre de vue où rendre ↶ ↷ et Actions ▾. */
   sceneViewBarSlot?: HTMLElement | null
+  /** Emplacement au-dessus des vues : ce que l'auteur doit lire dans celle où il se trouve. */
+  sceneNoticeSlot?: HTMLElement | null
   /**
    * Vue active de l'enveloppe. Hors Graphe, le canvas est masqué : ses
    * raccourcis (Suppr, flèches, CTRL+J…) se taisent et l'export image disparaît d'Actions ▾.
@@ -67,6 +67,7 @@ export const GraphEditor = memo(function GraphEditor({
   routeDialogueId,
   onActiveDialogueDeleted,
   sceneViewBarSlot = null,
+  sceneNoticeSlot = null,
   sceneView = 'graphe',
   onShowGraphView,
   onDialogueListChanged,
@@ -175,8 +176,6 @@ export const GraphEditor = memo(function GraphEditor({
         flex: 1,
       }}
     >
-      <GraphHistoryAnnouncer />
-      <GraphSaveStatusAnnouncer />
       <div
         style={{
           boxSizing: 'border-box',
@@ -207,14 +206,17 @@ export const GraphEditor = memo(function GraphEditor({
 
         <GraphContextBreadcrumb />
 
-        {toolbar.lastExportDownload && (
-          <ExportDownloadBanner
-            exportDownload={toolbar.lastExportDownload}
-            isDownloading={toolbar.isExportDownloading}
-            onDownload={toolbar.handleDownloadLastExport}
-            onDismiss={toolbar.dismissExportDownload}
-          />
-        )}
+        {toolbar.lastExportDownload &&
+          sceneNoticeSlot &&
+          createPortal(
+            <ExportDownloadBanner
+              exportDownload={toolbar.lastExportDownload}
+              isDownloading={toolbar.isExportDownloading}
+              onDownload={toolbar.handleDownloadLastExport}
+              onDismiss={toolbar.dismissExportDownload}
+            />,
+            sceneNoticeSlot,
+          )}
 
         <ExportPreviewModal
           isOpen={toolbar.exportPreview !== null}
@@ -258,7 +260,6 @@ export const GraphEditor = memo(function GraphEditor({
                 <GraphCanvas hidden={canvasHidden} />
               </ReactFlowProvider>
               <SceneFirstSlot />
-              <JournalRecoveryBanner />
             </div>
             <GraphToolPanels toolbar={toolbar} activeDialogueFilename={activeDialogueFilename} />
           </div>

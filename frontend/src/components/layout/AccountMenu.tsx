@@ -3,7 +3,7 @@
  * « Connexion » pour un invité. Partagé par l'en-tête de `/` et celui de la scène (20.5).
  */
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
@@ -20,6 +20,7 @@ import {
 } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { moveMenuFocus } from '../../utils/menuKeyboard'
 
 export interface AccountMenuProps {
   /**
@@ -30,15 +31,11 @@ export interface AccountMenuProps {
 }
 
 const menuItemStyle: CSSProperties = {
-  width: '100%',
   minHeight: TOUCH_TARGET_MIN_PX,
-  marginBottom: '0.5rem',
   padding: '0.5rem 0.75rem',
   fontSize: remSize('body'),
-  borderColor: theme.border.primary,
-  borderRadius: '4px',
+  borderRadius: redesignRadius.control,
   cursor: 'pointer',
-  textAlign: 'left',
 }
 
 export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
@@ -46,21 +43,41 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
   const navigate = useNavigate()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
-  const userMenuRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const handleClickOutside = (event: Event) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
-        setIsUserMenuOpen(false)
-      }
+    if (!isUserMenuOpen) return
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setIsUserMenuOpen(false)
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    document.addEventListener('pointerdown', handleClickOutside)
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('pointerdown', handleClickOutside)
+    // Phase de capture : React Flow arrête la propagation des clics du graphe.
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [isUserMenuOpen])
+
+  const closeMenu = () => {
+    setIsUserMenuOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    // Les raccourcis de la page ne jouent pas derrière un menu ouvert.
+    event.stopPropagation()
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closeMenu()
+      return
     }
-  }, [])
+    // Sans `preventDefault` : la tabulation repart du bouton du menu.
+    if (event.key === 'Tab') {
+      closeMenu()
+      return
+    }
+    moveMenuFocus(event)
+  }
 
   const isScene = variant === 'scene'
 
@@ -117,6 +134,14 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
     )
   }
 
+  const entries = [
+    ...(user.role === 'admin' && user.is_active
+      ? [{ label: 'Administration', onSelect: () => navigate('/admin') }]
+      : []),
+    { label: 'Changer mon mot de passe', onSelect: () => setIsChangePasswordOpen(true) },
+    { label: 'Déconnexion', onSelect: () => void logout() },
+  ]
+
   const initial = user.username ? user.username.charAt(0).toUpperCase() : '?'
   const triggerStyle: CSSProperties = isScene
     ? {
@@ -146,12 +171,16 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
       }
 
   return (
-    <div ref={userMenuRef} style={{ position: 'relative', display: 'inline-block' }}>
+    <div ref={rootRef} style={{ position: 'relative', display: 'inline-block' }}>
       <button
+        ref={triggerRef}
         type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          setIsUserMenuOpen(!isUserMenuOpen)
+        onClick={() => setIsUserMenuOpen((open) => !open)}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown') return
+          event.preventDefault()
+          event.stopPropagation()
+          setIsUserMenuOpen(true)
         }}
         aria-label={`Menu utilisateur ${user.username}`}
         aria-expanded={isUserMenuOpen}
@@ -213,39 +242,24 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
               {user.username}
             </div>
           </div>
-          {user.role === 'admin' && user.is_active && (
-            <button
-              onClick={(event) => {
-                event.stopPropagation()
-                setIsUserMenuOpen(false)
-                navigate('/admin')
-              }}
-              style={menuItemStyle}
-            >
-              Administration
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation()
-              setIsUserMenuOpen(false)
-              setIsChangePasswordOpen(true)
-            }}
-            style={menuItemStyle}
-          >
-            Changer mon mot de passe
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              setIsUserMenuOpen(false)
-              void logout()
-            }}
-            style={{ ...menuItemStyle, minHeight: undefined, marginBottom: 0 }}
-          >
-            Déconnexion
-          </button>
+          <div ref={menuRef} role="menu" aria-label="Compte" onKeyDown={onMenuKeyDown}>
+            {entries.map((entry) => (
+              <button
+                key={entry.label}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className="dg-menu-item"
+                onClick={() => {
+                  closeMenu()
+                  entry.onSelect()
+                }}
+                style={menuItemStyle}
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <ChangePasswordModal

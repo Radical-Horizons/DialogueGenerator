@@ -702,7 +702,7 @@ class TestContextBuilderTokenization:
         mock_truncator.count_tokens.return_value = 5
 
         cb = ContextBuilder(config_file_path=dummy_context_config_file)
-        assert cb._count_tokens("some text") == 5
+        assert cb.count_tokens("some text") == 5
         mock_truncator.count_tokens.assert_called_once_with("some text")
 
 

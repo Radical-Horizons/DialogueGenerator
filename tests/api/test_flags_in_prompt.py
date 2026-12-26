@@ -10,7 +10,7 @@ def mock_dialogue_service():
     """Mock du DialogueGenerationService."""
     mock_service = MagicMock()
     mock_service.context_builder = MagicMock()
-    mock_service.context_builder._count_tokens = MagicMock(return_value=100)
+    mock_service.context_builder.count_tokens = MagicMock(return_value=100)
     
     # Mock d'un structured_context (simple MagicMock suffit pour les tests)
     mock_structured_context = MagicMock()

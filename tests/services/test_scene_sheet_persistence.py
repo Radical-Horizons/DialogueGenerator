@@ -121,6 +121,38 @@ def test_creation_does_not_inherit_an_orphan_sheet(
     assert not companion.exists()
 
 
+def test_a_lost_creation_race_leaves_the_winner_whole(
+    service: DocumentPersistenceService,
+    dialogue_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Un autre processus crée le même dialogue entre le contrôle et l'écriture : il garde tout."""
+    create_file = service._create_file
+    companion = scene_sheet_path(dialogue_dir, "race")
+
+    def beaten(path: Path, content: bytes) -> None:
+        """L'autre processus écrit dialogue, fiche et révision juste avant celui-ci."""
+        path.write_text(json.dumps(_document(title="Le premier")), encoding="utf-8")
+        companion.parent.mkdir(parents=True)
+        companion.write_text(json.dumps(SHEET), encoding="utf-8")
+        (dialogue_dir / "race.meta").write_text(
+            json.dumps({"revision": 1, "save_id": "premier"}), encoding="utf-8"
+        )
+        create_file(path, content)
+
+    monkeypatch.setattr(service, "_create_file", beaten)
+    with pytest.raises(DialogueRevisionConflictError) as refused:
+        service.write_document(
+            dialogue_dir, "race", _document(title="Le second"), 1, ADMIN, create_only=True
+        )
+
+    assert refused.value.scene == SHEET
+    persisted = service.read_document(dialogue_dir, "race", ADMIN)
+    assert persisted.document["title"] == "Le premier"
+    assert persisted.scene == SHEET
+    assert persisted.save_id == "premier"
+
+
 @pytest.mark.parametrize("scene", [[], "fiche", 3])
 def test_malformed_scene_writes_nothing(
     service: DocumentPersistenceService, dialogue_dir: Path, scene: object

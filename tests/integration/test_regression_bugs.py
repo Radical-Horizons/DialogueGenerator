@@ -107,51 +107,6 @@ class TestRegressionStableIDCorruption:
         assert len(converted_ids) == len(set(converted_ids))  # Pas de doublons
 
 
-class TestRegressionEventSourceRaceConditions:
-    """Non-régression Story 0.8 (EventSource) : couverte par Vitest ``useSSEStreaming.test.ts``.
-    
-    Fermeture idempotente, debounce 600 ms sur ``onerror``, et ``tokens === 0`` en metadata.
-    """
-
-
-class TestRegressionDatetimeParsing:
-    """Tests de non-régression : Bug datetime.fromisoformat() (Story 0.8).
-    
-    Bug : datetime.fromisoformat() peut échouer avec formats variés.
-    Fix : Helper avec fallback nécessaire (action item Epic 0).
-    """
-    
-    def test_datetime_parsing_robustness(self):
-        """REGRESSION TEST : Parsing datetime doit gérer plusieurs formats.
-        
-        Bug Story 0.8 : datetime.fromisoformat() échoue avec formats variés.
-        Action item : Créer helper safe_parse_datetime().
-        """
-        from datetime import datetime
-        
-        # GIVEN: Formats datetime variés
-        date_formats = [
-            "2026-01-21T10:30:00",
-            "2026-01-21T10:30:00.000Z",
-            "2026-01-21T10:30:00+00:00",
-            "2026-01-21 10:30:00",
-        ]
-        
-        # WHEN: Parsing (sans helper pour l'instant)
-        # THEN: Les formats ISO standard doivent fonctionner
-        for date_str in date_formats[:3]:  # Formats ISO standards
-            try:
-                dt = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
-                assert dt.year == 2026
-                assert dt.month == 1
-                assert dt.day == 21
-            except ValueError:
-                # Format non supporté - helper nécessaire
-                pytest.skip(f"Format {date_str} nécessite helper safe_parse_datetime()")
-        
-        # Note: Un helper safe_parse_datetime() devrait être créé pour gérer tous les formats
-
-
 class TestRegression4TestResults:
     """Tests de non-régression : Feature 4 résultats de test (Story 0.10).
     

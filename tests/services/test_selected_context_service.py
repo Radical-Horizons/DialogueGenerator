@@ -45,8 +45,7 @@ def gdd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Gdd:
 async def ask(gdd: Gdd, *steps: Step, **request: Any) -> SelectContextResponse:
     """Une sélection complète avec un modèle joué."""
     builder, pages = gdd
-    assert builder._element_repository is not None
-    selector = GddPassageSelector(builder._element_repository, ScriptedClient(steps), pages)
+    selector = GddPassageSelector(builder.element_repository, ScriptedClient(steps), pages)
     body = SelectContextRequest(**{"user_instructions": SCENE, **request})
     return await select_and_render_context(body, selector, builder, pages)
 
@@ -175,9 +174,9 @@ async def test_flag_relations_are_named_and_production_fields_left_out(gdd: Gdd)
     """Relation hors du corpus : son nom si l'index global le connaît, sinon rien ; ni ``ID`` ni champ vide."""
     builder, pages = gdd
     known, unknown = ("90000000-0000-4000-8000-000000000001", "90000000-0000-4000-8000-000000000002")
-    construction = builder._context_construction_service
-    assert construction is not None and construction._relation_index is not None
-    construction._relation_index = {**construction._relation_index, known: "Acte premier"}
+    construction = builder.construction_service
+    assert construction.relation_index is not None
+    construction.relation_index = {**construction.relation_index, known: "Acte premier"}
     flag = next(record for record in pages.load()["flags"] if record["notion_page_id"] == flag_id(1))
     flag["values"] |= {
         "Actes liés": f"{known}, {unknown}", "Chapitres liés": unknown, "Personnage lié": AMBRE, "ID": "FLAG329",
@@ -209,8 +208,7 @@ async def test_page_removed_during_the_search_is_omitted(gdd: Gdd, monkeypatch: 
             return await super().run_tool_turn(**request)
 
     builder, pages = gdd
-    assert builder._element_repository is not None
-    selector = GddPassageSelector(builder._element_repository, SyncingClient([RuntimeError("panne")]), pages)
+    selector = GddPassageSelector(builder.element_repository, SyncingClient([RuntimeError("panne")]), pages)
     body = SelectContextRequest(
         user_instructions=SCENE, hints={"characters": ["Ambre du Quai"], "game_systems": ["Effort"]}
     )

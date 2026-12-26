@@ -51,7 +51,7 @@ SPEAKER_VOICE_TICS_RULE = (
 if TYPE_CHECKING:
     from core.prompt.prompt_engine import PromptInput
     from core.context.context_builder import ContextBuilder
-    from models.prompt_structure import PromptStructure
+    from models.prompt_structure import ContextItem, PromptStructure
     from services.prompt_enricher import PromptEnricher
 
 logger = logging.getLogger(__name__)
@@ -187,15 +187,40 @@ class PromptBuilder:
         "Présence physique", "Registre", "Langage",
     )
 
-    def _item_section_text(self, item_section: Any) -> str:
-        """Texte d'une section de fiche (``content`` ou ``raw_content`` sérialisé)."""
-        content = (getattr(item_section, "content", None) or "").strip()
-        if content:
-            return content
-        raw_content = getattr(item_section, "raw_content", None)
-        if raw_content is None:
-            return ""
-        return TextSerializer._raw_content_to_text(raw_content).strip()
+    @staticmethod
+    def _speaker_sheet(structured_context: 'PromptStructure', npc_name: str) -> Optional['ContextItem']:
+        """Fiche du PNJ parmi les personnages du contexte, nommée en clair ou numérotée."""
+        from services.scene_dramatis import normalize_character_name
+
+        key = normalize_character_name(npc_name)
+        characters = (
+            item
+            for section in structured_context.sections
+            for category in section.categories or []
+            if category.type == "characters"
+            for item in category.items
+        )
+        return next(
+            (
+                item
+                for item in characters
+                if key in map(normalize_character_name, (item.name, (item.metadata or {}).get("real_name") or ""))
+            ),
+            None,
+        )
+
+    def _voice_text(self, sheet: 'ContextItem') -> str:
+        """Section de voix d'une fiche, sinon ses sections qui en parlent dès les premiers mots."""
+        titled: List[str] = []
+        mentions: List[str] = []
+        for section in sheet.sections:
+            text = section.content.strip() or TextSerializer._raw_content_to_text(section.raw_content).strip()
+            opening = text.lower()[:120]
+            if section.title.strip().upper() in self._VOICE_SECTION_TITLES:
+                titled.append(text)
+            elif any(keyword.lower() in opening for keyword in self._VOICE_FIELD_KEYWORDS):
+                mentions.append(text)
+        return "\n\n".join(filter(None, titled)) or "\n\n".join(mentions)
 
     def _build_speaker_voice_section(self, input: 'PromptInput') -> Optional[ET.Element]:
         """Extrait les champs voix du NPC speaker depuis structured_context et les injecte.
@@ -210,64 +235,23 @@ class PromptBuilder:
         Returns:
             Élément XML ``<speaker_voice>`` ou None si aucun contenu trouvé.
         """
-        if not input.structured_context or not input.npc_speaker_id:
+        npc_name = (input.npc_speaker_id or "").strip()
+        if not input.structured_context or not npc_name:
+            return None
+        sheet = self._speaker_sheet(input.structured_context, npc_name)
+        voice = self._voice_text(sheet) if sheet else ""
+        if not voice:
             return None
 
-        npc_name = input.npc_speaker_id.strip()
-        voice_parts: List[str] = []
-
-        try:
-            from services.scene_dramatis import normalize_character_name
-
-            npc_key = normalize_character_name(npc_name)
-            for section in input.structured_context.sections:
-                cats = getattr(section, "categories", None) or []
-                for category in cats:
-                    if getattr(category, "type", "") != "characters":
-                        continue
-                    for item in getattr(category, "items", []):
-                        item_name = (getattr(item, "name", None) or "").strip()
-                        real_name = ((getattr(item, "metadata", None) or {}).get("real_name", "") or "").strip()
-                        if (
-                            normalize_character_name(item_name) != npc_key
-                            and normalize_character_name(real_name) != npc_key
-                        ):
-                            continue
-                        voice_section_content: List[str] = []
-                        other_voice_fields: List[str] = []
-                        for item_section in getattr(item, "sections", []):
-                            title = (getattr(item_section, "title", "") or "").strip().upper()
-                            content = self._item_section_text(item_section)
-                            if not content:
-                                continue
-                            if title in self._VOICE_SECTION_TITLES:
-                                voice_section_content.append(content)
-                            else:
-                                for kw in self._VOICE_FIELD_KEYWORDS:
-                                    if kw.lower() in content.lower()[:120]:
-                                        other_voice_fields.append(content)
-                                        break
-                        voice_parts.extend(voice_section_content or other_voice_fields)
-                        break
-                if voice_parts:
-                    break
-        except Exception:
-            logger.debug("_build_speaker_voice_section: erreur de lecture du structured_context", exc_info=True)
-            return None
-
-        if not voice_parts:
-            return None
-
-        raw_content = "\n\n".join(voice_parts)
         # Limiter à 400 tokens (≈ 1600 caractères) pour rester hors budget contexte
-        if len(raw_content) > 1600:
-            cut = raw_content[:1600]
+        if len(voice) > 1600:
+            cut = voice[:1600]
             last_nl = cut.rfind("\n")
-            raw_content = (cut[:last_nl] if last_nl > 1200 else cut) + "\n... (extrait)"
+            voice = (cut[:last_nl] if last_nl > 1200 else cut) + "\n... (extrait)"
 
         voice_elem = ET.Element("speaker_voice")
         voice_elem.text = clean_xml_text(
-            f"Voix du PNJ {npc_name} — à respecter dans toutes les répliques `line` :\n{raw_content}"
+            f"Voix du PNJ {npc_name} — à respecter dans toutes les répliques `line` :\n{voice}"
             f"\n\n{SPEAKER_VOICE_TICS_RULE}"
         )
         return voice_elem

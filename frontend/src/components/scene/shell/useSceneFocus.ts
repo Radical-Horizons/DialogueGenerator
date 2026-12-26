@@ -1,7 +1,7 @@
 /**
  * Mode Focus d'une scène (story 20.16, board `Main`) : un seul état pour l'enveloppe, en mémoire
  * de session (il survit au changement de vue). Actif : classeur, fiche et fil masqués, en-tête à
- * 0,4, barre d'état réduite ; au Script, les blocs hors focus à 0,5 (`ScriptView`).
+ * 0,4, barre d'état réduite ; au Script, les blocs hors focus à 0,5 (`useScriptFocusBlock`).
  *
  * ÉCHAP n'en sort qu'en dernier : si aucun champ, popover, menu, tiroir ni fenêtre ne l'a pris.
  * L'état est relevé en capture, avant que les gestionnaires ne ferment ce qu'ils tiennent (sinon

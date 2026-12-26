@@ -52,7 +52,7 @@ class ElementRepository:
         Args:
             gdd_data: Instance de GDDData contenant les données chargées.
         """
-        self._gdd_data = gdd_data
+        self.gdd_data = gdd_data
     
     @staticmethod
     def _normalize_string_for_matching(text: str) -> str:
@@ -115,7 +115,7 @@ class ElementRepository:
         Returns:
             Liste des éléments (peut être vide).
         """
-        element_list = getattr(self._gdd_data, category.value, None)
+        element_list = getattr(self.gdd_data, category.value, None)
         return element_list if isinstance(element_list, list) else []
     
     def _get_element_details_by_name(

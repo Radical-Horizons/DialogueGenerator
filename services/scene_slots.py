@@ -14,7 +14,8 @@ Règles d'ouverture : celles de ``services/graph_choice_slots.py`` (cible vide o
 vides d'une réponse testée, fin voulue exclue), à une différence près, tranchée comme le front :
 une cible qui désigne un nœud absent du document compte ouverte (``listOpenSlots``), là où
 ``count_open_slots`` la compte écrite. Une réponse testée qui garde une cible présente se suit
-par cette cible et n'a aucun emplacement (les deux s'accordent).
+par cette cible et n'a aucun emplacement (les deux s'accordent) ; si cette cible est absente, elle
+se suit par ses issues, une par emplacement.
 """
 from __future__ import annotations
 
@@ -130,8 +131,25 @@ def slot_key(parent_node_id: str, choice_index: int, outcome_rank: Optional[int]
 
 
 def _script_nodes(nodes: Iterable[Any]) -> List[Dict[str, Any]]:
-    """Nœuds lus par la vue Script : objets dont l'``id`` est une chaîne (``readNodes``)."""
-    return [n for n in nodes if isinstance(n, dict) and isinstance(n.get("id"), str)]
+    """Nœuds dont se lisent chemins et emplacements (``readPathNodes`` du front).
+
+    Objets dont l'``id`` est une chaîne. Une réponse testée n'y garde pas une cible absente : elle se
+    suit par ses issues, sinon la génération en écrirait plusieurs pour un seul emplacement compté.
+    """
+    script = [n for n in nodes if isinstance(n, dict) and isinstance(n.get("id"), str)]
+    ids: Set[str] = {n["id"] for n in script}
+
+    def without_absent_target(choice: Any) -> Any:
+        if not isinstance(choice, dict) or not choice.get("targetNode") or not choice_has_test(choice):
+            return choice
+        return choice if choice["targetNode"] in ids else {**choice, "targetNode": None}
+
+    return [
+        {**n, "choices": [without_absent_target(c) for c in n["choices"]]}
+        if isinstance(n.get("choices"), list)
+        else n
+        for n in script
+    ]
 
 
 def _choices(node: Mapping[str, Any]) -> List[tuple[int, Dict[str, Any]]]:
