@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from api.main import app
 from api.routers.auth import get_current_user
 from api.routers.gdd_fiches import get_gdd_fiches_root
-from services.gdd_trait_axes_service import TRAIT_AXES_FILE, split_axis_name
+from services.gdd_trait_axes_service import TRAIT_AXES_STEM, split_axis_name
 
 PC_ID = "1996e4d2-1b45-80c4-9c73-ddac6322e9bd"
 OTHER_PC_ID = "1996e4d2-1b45-80fa-97db-fe99255e6c0c"
@@ -41,7 +41,7 @@ def gdd_root(tmp_path: Path) -> Path:
         _axis("Curieuse ↔ Indifférente", PC_ID, "NaN", "a6"),
         _axis("Brave ↔ Lâche", PC_ID, "250", "a7"),
     ]
-    (root / TRAIT_AXES_FILE).write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    (root / f"{TRAIT_AXES_STEM}.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
     return root
 
 
@@ -82,10 +82,26 @@ def test_same_axis_of_another_character_keeps_its_own_value(client: TestClient) 
 def test_unknown_character_or_missing_file_is_an_empty_list(client: TestClient, gdd_root: Path) -> None:
     """PJ absent de la base, puis fichier absent : 200 et liste vide (le front prend 0)."""
     assert client.get("/api/v1/gdd-fiches/trait-axes/inconnu").json()["axes"] == []
-    (gdd_root / TRAIT_AXES_FILE).unlink()
+    (gdd_root / f"{TRAIT_AXES_STEM}.json").unlink()
     response = client.get(f"/api/v1/gdd-fiches/trait-axes/{PC_ID}")
     assert response.status_code == 200
     assert response.json() == {"entryId": PC_ID, "axes": []}
+
+
+def test_a_base_split_into_one_file_per_row_keeps_its_axes(client: TestClient, gdd_root: Path) -> None:
+    """Base découpée en dossier de fiches : mêmes axes que depuis le fichier d'un bloc."""
+    url = f"/api/v1/gdd-fiches/trait-axes/{PC_ID}"
+    before = client.get(url).json()["axes"]
+    monolith = gdd_root / f"{TRAIT_AXES_STEM}.json"
+    folder = gdd_root / TRAIT_AXES_STEM
+    folder.mkdir()
+    for row in json.loads(monolith.read_text(encoding="utf-8")):
+        (folder / f"{row['notion_page_id']}.json").write_text(
+            json.dumps(row, ensure_ascii=False), encoding="utf-8"
+        )
+    monolith.unlink()
+
+    assert client.get(url).json()["axes"] == before != []
 
 
 @pytest.mark.parametrize(
