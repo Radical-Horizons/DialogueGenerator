@@ -202,7 +202,7 @@ export function AskDrawer({ onClose, inertRootRef }: AskDrawerProps) {
         {!lock && (
           <MessageList messages={messages} pendingQuestion={pendingQuestion} testIdPrefix="ask" hrefOf={sourceHref} />
         )}
-        <TurnStatus sending={sending} failed={turnError === 'model'} modelLabel={modelLabel} testIdPrefix="ask" />
+        <TurnStatus sending={sending} error={turnError} modelLabel={modelLabel} testIdPrefix="ask" />
       </DrawerBody>
 
       {!lock && (
@@ -218,7 +218,7 @@ export function AskDrawer({ onClose, inertRootRef }: AskDrawerProps) {
           placeholder={placeholder}
           costLine={costLine}
           countLine={L.messages(Math.min(messageCount, maxMessages), maxMessages)}
-          retry={turnError === 'model'}
+          retry={turnError !== null}
           budgetBlocked={budgetBlocked}
           budgetQuota={budgetQuota}
           full={full}

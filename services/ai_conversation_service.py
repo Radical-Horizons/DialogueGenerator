@@ -41,6 +41,7 @@ from uuid import uuid4
 from core.llm.errors import AllLLMProvidersUnavailableError
 from constants import ModelNames
 from core.llm.llm_client import ILLMClient
+from core.llm.provider_call import REQUEST_DEADLINE_SECONDS
 from models.llm_usage import AI_CONVERSATION_ENDPOINT
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
@@ -50,6 +51,7 @@ from services.document_persistence_service import (
     DialogueNotFoundError,
     DocumentPersistenceService,
 )
+from services.generation_stream import describe_generation_error, unusable_answer_message
 from services.generation_trace import (
     GenerationTrace,
     GenerationTraceUnavailableError,
@@ -143,7 +145,7 @@ class ConversationBudgetExceededError(Exception):
 
 
 class ConversationLLMError(RuntimeError):
-    """Le modèle n'a pas produit de réponse exploitable."""
+    """Le modèle n'a pas produit de réponse exploitable ; le message s'adresse à l'auteur."""
 
 
 # ---------------------------------------------------------------------------
@@ -1029,13 +1031,14 @@ class AIConversationService:
         try:
             llm_client = self._llm_client_factory(turn.model_id, request_id)
             with capture_llm_calls() as llm_calls:
-                variants = await llm_client.generate_variants(
-                    prompt=content,
-                    k=1,
-                    response_model=None,
-                    previous_dialogue_context=turn.context,
-                    user_system_prompt_override=turn.instructions or None,
-                )
+                async with asyncio.timeout(REQUEST_DEADLINE_SECONDS):
+                    variants = await llm_client.generate_variants(
+                        prompt=content,
+                        k=1,
+                        response_model=None,
+                        previous_dialogue_context=turn.context,
+                        user_system_prompt_override=turn.instructions or None,
+                    )
         except AllLLMProvidersUnavailableError:
             raise
         except Exception as exc:
@@ -1046,8 +1049,7 @@ class AIConversationService:
                 exc,
                 exc_info=True,
             )
-            # Le détail (erreur du fournisseur, identifiants de requête) reste dans les logs.
-            raise ConversationLLMError("Le modèle n'a pas pu répondre.") from exc
+            raise ConversationLLMError(describe_generation_error(exc)[0]) from exc
 
         answer = variants[0] if variants else None
         if not isinstance(answer, str):
@@ -1057,7 +1059,7 @@ class AIConversationService:
                 request_id,
                 answer,
             )
-            raise ConversationLLMError("Le modèle n'a pas produit de réponse exploitable.")
+            raise ConversationLLMError(unusable_answer_message(answer, length_is_a_setting=False))
         return answer, (llm_calls[-1] if llm_calls else None), llm_client
 
     def _persist_turn(

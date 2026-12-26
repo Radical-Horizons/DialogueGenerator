@@ -13,6 +13,7 @@ import pytest
 
 import services.dialogue_flag_thresholds as flag_thresholds
 from constants import Defaults, ModelNames, PlayableCharacters
+from core.llm.provider_call import REQUEST_DEADLINE_SECONDS
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "frontend" / "src"
@@ -89,3 +90,11 @@ def test_flag_thresholds_match() -> None:
     values = {name: int(value) for name, value in re.findall(r"export const (\w+) = (\d+)", source)}
     assert values
     assert values == {name: getattr(flag_thresholds, name) for name in values}
+
+
+def test_the_browser_waits_longer_than_the_server_for_an_answer() -> None:
+    """Dans l'autre ordre, l'écran abandonne une réponse que le serveur paie jusqu'au bout."""
+    timeouts = dict(re.findall(r"(\w+): (\d+),", _block(CONSTANTS_TS, "export const API_TIMEOUTS")))
+    nginx = (ROOT / "docs" / "deployment" / "nginx.conf.example").read_text(encoding="utf-8")
+    proxy_seconds = min(int(seconds) for seconds in re.findall(r"proxy_read_timeout (\d+)s", nginx))
+    assert REQUEST_DEADLINE_SECONDS < int(timeouts["MODEL_ANSWER"]) / 1000 < proxy_seconds

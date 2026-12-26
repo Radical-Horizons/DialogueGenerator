@@ -551,7 +551,7 @@ caractères, non blanc). La paire question/réponse n'est persistée que si le m
 | `422` | `unknown_model` | `llm_model_identifier` absent de la configuration ; rien n'est créé |
 | `422` | `VALIDATION_ERROR` | Sujet inconnu ou invalide, contenu vide ou trop long |
 | `429` | `QUOTA_EXCEEDED` | Budget LLM dépassé (`details.percentage`, `details.estimated_cost`) ; aucun appel LLM |
-| `502` | `llm_error` | Client LLM impossible à créer, réponse en erreur (`Erreur…`, indisponibilité Mistral / OpenRouter), vide, ou appel non enregistré par un client qui trace son usage ; aucun message persisté |
+| `502` | `llm_error` | Client LLM impossible à créer, appel en échec, pas de réponse en 240 s, réponse coupée ou vide ; `message` nomme la cause, aucun message persisté |
 | `503` | `ALL_LLM_PROVIDERS_UNAVAILABLE` | Chaîne de repli épuisée |
 
 **Traçabilité nœud → appel LLM** : chaque appel LLM a un `call_id` unique dans

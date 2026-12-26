@@ -23,8 +23,9 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from pydantic import ValidationError
 
-from core.errors import AuthorFacingError
-from core.llm.errors import provider_failure
+from core.errors import AuthorFacingError, INTERNAL_ERROR_MESSAGE
+from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.errors import TIMED_OUT_MESSAGE, provider_failure
 from core.llm.openai.stream_parser import StreamChunk
 from core.llm.usage_recording import interruptible_calls
 from services.context_truncator import ContextTruncator
@@ -40,7 +41,13 @@ REASONING_SUMMARY_DONE = "response.reasoning_summary_text.done"
 RESPONSE_COMPLETED = "response.completed"
 RESPONSE_INCOMPLETE = "response.incomplete"
 
-INTERNAL_ERROR_MESSAGE = "Erreur lors de la génération de nœud."
+TRUNCATED_ANSWER_MESSAGE = (
+    "La réponse du modèle a été coupée : augmentez la longueur maximale dans les Réglages."
+)
+TRUNCATED_FIXED_LENGTH_MESSAGE = (
+    "La réponse du modèle a été coupée avant la fin. Réessayez ou changez de modèle dans les Réglages."
+)
+UNUSABLE_ANSWER_MESSAGE = "La réponse du modèle est inutilisable. Réessayez."
 
 DEFAULT_DRAFT_INTERVAL_SECONDS = 0.15
 """Écart minimal entre deux brouillons publiés : chaque brouillon relit tout le JSON reçu."""
@@ -537,7 +544,7 @@ def describe_generation_error(exc: BaseException) -> Tuple[str, str]:
     if isinstance(exc, AuthorFacingError):
         return str(exc.detail), str(exc.code).lower()
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
-        return "Le modèle n'a pas répondu à temps.", "timeout"
+        return TIMED_OUT_MESSAGE, "timeout"
     # Les ``ValueError`` de nos services s'adressent à l'auteur. Celles du décodage et de Pydantic
     # héritent du même type mais citent des données internes.
     technical = (UnicodeError, json.JSONDecodeError, ValidationError)
@@ -545,6 +552,19 @@ def describe_generation_error(exc: BaseException) -> Tuple[str, str]:
         return str(exc), "validation"
     # Le détail d'une erreur imprévue reste dans le journal serveur.
     return INTERNAL_ERROR_MESSAGE, "internal"
+
+
+def unusable_answer_message(answer: object, *, length_is_a_setting: bool = True) -> str:
+    """Phrase pour l'auteur quand le modèle a répondu sans rien rendre d'utilisable.
+
+    Args:
+        answer: Ce que le client a rendu à la place de la réponse demandée ; son détail reste au journal.
+        length_is_a_setting: L'appel suit la longueur maximale des Réglages ; sinon, conseiller de
+            l'augmenter ne changerait rien.
+    """
+    if not isinstance(answer, UnusableAnswer) or answer.reason is not UnusableReason.OUTPUT_LIMIT:
+        return UNUSABLE_ANSWER_MESSAGE
+    return TRUNCATED_ANSWER_MESSAGE if length_is_a_setting else TRUNCATED_FIXED_LENGTH_MESSAGE
 
 
 def interrupted_usage_estimate(sink: GenerationStreamSink) -> Optional[Tuple[int, int]]:

@@ -328,12 +328,12 @@ export function MessageList({
 /** « GPT-6.2 SOL RÉPOND… » pendant le tour, puis l'échec réessayable. */
 export function TurnStatus({
   sending,
-  failed,
+  error,
   modelLabel,
   testIdPrefix,
 }: {
   sending: boolean
-  failed: boolean
+  error: string | null
   modelLabel: string
   testIdPrefix: string
 }) {
@@ -350,7 +350,7 @@ export function TurnStatus({
           {L.answering(modelLabel)}
         </div>
       )}
-      {failed && !sending && (
+      {error && !sending && (
         <div
           role="alert"
           data-testid={`${testIdPrefix}-error`}
@@ -364,7 +364,11 @@ export function TurnStatus({
           }}
         >
           <span style={monoCaps(10, '0.06em', redesignState.error)}>{L.errorTitle}</span>
-          <span style={{ fontSize: '13px', lineHeight: 1.5, color: redesignText.body }}>{L.errorText}</span>
+          <span style={{ fontSize: '13px', lineHeight: 1.5, color: redesignText.body }}>
+            {error}
+            <br />
+            {L.errorText}
+          </span>
         </div>
       )}
     </>

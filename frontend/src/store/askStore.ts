@@ -25,7 +25,7 @@ import {
 } from '../api/aiConversations'
 import { askShortcutsFor } from '../utils/askScreens'
 import { useDrawerStore } from './drawerStore'
-import { classifyTurnFailure, serverError } from './utils/conversationErrors'
+import { classifyTurnFailure, modelRequestError, serverError } from './utils/conversationErrors'
 
 export const ASK_ESTIMATE_DELAY_MS = 400
 export const ASK_DEFAULT_MAX_MESSAGES = 40
@@ -53,7 +53,8 @@ interface AskState {
   draft: string
   pendingQuestion: string | null
   sending: boolean
-  turnError: 'model' | null
+  /** Raison de l'échec du dernier tour, dite à l'auteur. */
+  turnError: string | null
   full: boolean
   budgetQuota: number | null
   budgetBlocked: boolean
@@ -76,7 +77,7 @@ const perQuestion = {
   draft: '',
   pendingQuestion: null,
   sending: false,
-  turnError: null as 'model' | null,
+  turnError: null as string | null,
   full: false,
   budgetQuota: null,
   budgetBlocked: false,
@@ -136,7 +137,7 @@ export const useAskStore = create<AskState>((set, get) => {
         return
       case 'trace_lost':
       case 'model':
-        set({ ...restored, turnError: 'model' })
+        set({ ...restored, turnError: modelRequestError(error, 'la réponse') })
     }
   }
 

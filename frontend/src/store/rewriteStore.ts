@@ -17,6 +17,7 @@ import { useGraphStore } from './graphStore'
 import { useLLMStore } from './llmStore'
 import { resolveSceneAuthorProfile } from './sceneProfileStore'
 import { openSceneGeneration } from './slices/sceneSlice'
+import { modelRequestError } from './utils/conversationErrors'
 import { openDialogueId } from './utils/dialogueOrigin'
 import { commitChoiceText, commitNodeText, hasChoice, readChoiceText, readNodeText } from './utils/nodeTextField'
 
@@ -169,22 +170,6 @@ function changesOf(rewrite: Pick<ActiveRewrite, 'baseText' | 'start' | 'end'>, p
   return shiftChanges(diffWords(rewrite.baseText.slice(rewrite.start, rewrite.end), proposal), rewrite.start)
 }
 
-function errorMessage(error: unknown): string {
-  const response = (error as { response?: { status?: number } })?.response
-  switch (response?.status) {
-    case 429:
-      return 'Budget atteint : la réécriture n’est pas partie.'
-    case 502:
-      return 'Le modèle n’a pas produit de réécriture utilisable.'
-    case 422:
-      return 'Sélection invalide : rien n’est parti.'
-    case 403:
-      return 'Vous ne pouvez pas écrire dans cette scène.'
-    default:
-      return response ? 'La réécriture a échoué.' : 'Réseau indisponible : la réécriture n’est pas partie.'
-  }
-}
-
 async function buildRequest(rewrite: ActiveRewrite): Promise<RewriteSpanRequest> {
   const graph = useGraphStore.getState()
   graph.ensureSceneStored()
@@ -310,7 +295,7 @@ export const useRewriteStore = create<RewriteStoreState>((set, get) => {
         if (seq !== launchSeq || !current || current.targetKey !== active.targetKey) return
         patch({
           status: current.proposals.length > 0 && previous === 'proposal' ? 'proposal' : 'compose',
-          error: errorMessage(error),
+          error: modelRequestError(error, 'la réécriture'),
         })
       }
     },

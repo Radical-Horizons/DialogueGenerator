@@ -49,23 +49,24 @@ from api.services.scene_lot_job_manager import SceneLotJobManager
 from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.chat_tools_client import ChatToolsClient
 from core.llm.errors import LLMProviderError
+from core.errors import INTERNAL_ERROR_MESSAGE
 from core.llm.llm_client import DummyLLMClient, ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from core.llm.tracking_format import STRUCTURED_TOOL_NAME
 from core.llm.usage_recording import INTERRUPTED_MESSAGE
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 from services.configuration_service import ConfigurationService
-from services.generation_stream import INTERNAL_ERROR_MESSAGE, SERVER_STOPPED_MESSAGE
+from services.generation_stream import (
+    SERVER_STOPPED_MESSAGE,
+    TRUNCATED_ANSWER_MESSAGE,
+    UNUSABLE_ANSWER_MESSAGE,
+)
 from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.repositories.llm_usage_repository import FileLLMUsageRepository
 from services.repositories.sqlite.connection import DatabaseConnection
-from services.unity_dialogue_generation_service import (
-    TRUNCATED_ANSWER_MESSAGE,
-    UNUSABLE_ANSWER_MESSAGE,
-    UnityDialogueGenerationService,
-)
+from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 
 GRAPH = "/api/v1/unity-dialogues/graph"
 JOBS = f"{GRAPH}/generate-node/jobs"
