@@ -238,6 +238,8 @@ export interface GenerateNodeResponse {
   total_choices_count?: number | null
   /** Empreinte SHA-256 du contexte GDD au moment de la génération (Story 3.9). */
   context_gdd_content_fingerprint?: string | null
+  /** Fiches GDD à garder sur la réplique, celles de la recherche comprises : base de l'empreinte. */
+  context_gdd_selections?: Record<string, unknown> | null
   /** Avertissements non bloquants (ex. test hors catalogue caractéristiques/compétences). */
   warnings?: string[] | null
   /**

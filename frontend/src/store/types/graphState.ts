@@ -424,6 +424,7 @@ export interface GraphState {
       total_choices_count?: number | null
       batch_count?: number | null
       context_gdd_content_fingerprint?: string | null
+      context_gdd_selections?: Record<string, unknown> | null
       warnings?: string[] | null
     },
     options?: Record<string, unknown>

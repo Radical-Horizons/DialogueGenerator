@@ -2,7 +2,7 @@
  * Lots FR88 : changer de dialogue pendant un lot n'écrit jamais dans l'autre.
  * Les stores sont les vrais ; seules les API sont simulées.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { StrictMode } from 'react'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import type { Node } from 'reactflow'
@@ -11,6 +11,7 @@ import * as batchApi from '../api/batchNodeGeneration'
 import * as graphAPI from '../api/graph'
 import { useBatchNodeGenerationJobStore } from '../store/batchNodeGenerationJobStore'
 import { useGraphStore } from '../store/graphStore'
+import { useTemplateSessionStore } from '../store/templateSessionStore'
 
 vi.mock('../api/batchNodeGeneration', async () => {
   const actual = await vi.importActual<typeof import('../api/batchNodeGeneration')>(
@@ -249,6 +250,86 @@ describe('useBatchGenerateFromNodes, dialogue changé pendant le lot', () => {
     expect(graphAPI.generateNode).not.toHaveBeenCalled()
     expect(batchApi.startBatchGenerateFromNodesJob).toHaveBeenCalledTimes(1)
     expect(messages()).toContain('dialogue-a')
+  })
+
+  describe('fiche de scène changée entre le lancement et la pose', () => {
+    const item = (parent: string, child: string): batchApi.BatchGenerateParentItem => ({
+      parent_node_id: parent,
+      status: 'ok',
+      nodes: [{ id: child, speaker: 'PNJ', line: child }],
+      suggested_connections: [{ from: parent, to: child, via_choice_index: 0, connection_type: 'choice' }],
+      context_gdd_content_fingerprint: `v2:${child}`,
+      context_gdd_selections: { locations_full: [`noté-${child}`] },
+    })
+    const moveTo = (name: string) =>
+      useGraphStore.getState().updateScene((sheet) => ({ ...sheet, place: { name, entryId: null } }))
+    /** Lieu du contexte comparé aux répliques posées, dans l'ordre des poses. */
+    const comparedPlaces = () =>
+      vi.mocked(graphAPI.detectContextDropping).mock.calls.map(
+        ([request]) => request.context_selections?.scene_location?.lieu
+      )
+
+    beforeEach(() => {
+      vi.mocked(graphAPI.detectContextDropping).mockResolvedValue({ case_count: 0 } as never)
+      useTemplateSessionStore.setState({ contextDroppingRulesOverlay: {} as never })
+      moveTo('Forge')
+    })
+    afterEach(() => useTemplateSessionStore.setState({ contextDroppingRulesOverlay: null }))
+
+    it('chaque réplique garde les fiches notées au serveur et se compare au contexte envoyé', async () => {
+      let finish!: (status: batchApi.BatchGenerateJobStatus) => void
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve
+        })
+      )
+      const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+      await act(async () => {
+        await result.current.startBatchGenerate(IDS)
+      })
+      await act(async () => {
+        moveTo('Port')
+        finish({ ...completedStatus(), report: { ...REPORT, items: [item('n0', 'g0')] } })
+      })
+      await waitFor(() => expect(nodeIds()).toContain('g0'))
+
+      expect(comparedPlaces()).toEqual(['Forge'])
+      expect(useGraphStore.getState().nodes.find((n) => n.id === 'g0')?.data).toMatchObject({
+        contextGddContentFingerprint: 'v2:g0',
+        gddContextSelectionsSnapshot: { locations_full: ['noté-g0'] },
+      })
+    })
+
+    it('« Reprendre » : le premier contexte pour les répliques déjà écrites, le nouveau pour les autres', async () => {
+      const cut: batchApi.BatchGenerateParentItem = {
+        parent_node_id: 'n1',
+        status: 'cancelled',
+        nodes: [],
+        suggested_connections: [],
+      }
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValueOnce({
+        ...completedStatus(),
+        status: 'interrupted',
+        report: { ...REPORT, items: [item('n0', 'g0'), cut] },
+      })
+      const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+      await act(async () => {
+        await result.current.startBatchGenerate(IDS)
+      })
+      await waitFor(() => expect(useBatchNodeGenerationJobStore.getState().status).toBe('interrupted'))
+
+      vi.mocked(batchApi.getBatchGenerateFromNodesJob).mockResolvedValue({
+        ...completedStatus(),
+        report: { ...REPORT, items: [item('n0', 'g0'), item('n1', 'g1')] },
+      })
+      await act(async () => {
+        moveTo('Port')
+        await result.current.retryFailedParents()
+      })
+      await waitFor(() => expect(nodeIds()).toContain('g1'))
+
+      expect(comparedPlaces()).toEqual(['Forge', 'Port'])
+    })
   })
 
   it('« Reprendre » un lot interrompu exige son dialogue', async () => {

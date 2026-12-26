@@ -13,7 +13,12 @@ from api.schemas.dialogue import ContextSelection
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import PromptStructure
 from services.context_dropping_facts import extract_key_phrases_from_context
-from services.gdd_context_fingerprint import compute_gdd_content_fingerprint
+from services.gdd_context_fingerprint import (
+    clear_gdd_content_fingerprint_cache,
+    compute_gdd_content_fingerprint,
+    note_gdd_context,
+    noted_selections,
+)
 from services.gdd_context_refresh import clear_gdd_runtime_caches
 from services.lore_contradiction_validator import merge_lore_facts_with_context_builder
 from services.prompt_builder import fit_context_to_budget
@@ -25,7 +30,7 @@ from services.scene_search_context import (
     merge_scene_search,
     read_fiche_status,
 )
-from tests.fixtures.mini_gdd import AMBRE, GUILDE, REPUTATION, fiche, flag_id
+from tests.fixtures.mini_gdd import AMBRE, CORAIL_ESPECE, GUILDE, REPUTATION, fiche, flag_id
 from tests.fixtures.scene_search import (
     BRUME,
     COTE,
@@ -257,11 +262,48 @@ def test_dropped_context_check_counts_the_chosen_fiches() -> None:
     assert {phrase.label for phrase in phrases} == {"Guilde des Prêteurs", "Corail"}
 
 
-def test_content_fingerprint_ignores_the_search(builder: ContextBuilder) -> None:
-    """L'alerte « fiche modifiée depuis » reste à la story 15.6."""
-    assert compute_gdd_content_fingerprint(builder, scene_selections(scene_search())) == (
-        compute_gdd_content_fingerprint(builder, scene_selections())
-    )
+def test_a_reply_keeps_only_the_ids_of_the_searched_fiches() -> None:
+    """Réplique : listes de la scène et ids des fiches jointes ; ni passages, ni fiche imposée."""
+    search = scene_search()
+    search["selected_elements"]["flags"]["Sans page"] = chosen("flags:Sans page", "full")
+
+    assert noted_selections(scene_selections(search)) == {
+        **scene_selections(),
+        "searched_fiches": {
+            "communities": [GUILDE],
+            "species": [CORAIL_ESPECE],
+            "flags": [flag_id(3), "Sans page"],
+            "game_systems": [REPUTATION],
+        },
+    }
+    assert noted_selections(scene_selections()) == scene_selections()
+
+
+@pytest.mark.parametrize(
+    ("path", "alerted"),
+    [
+        (f"communautes/{GUILDE}.json", True),
+        (f"systemes_de_jeu/{REPUTATION}.json", True),
+        (f"personnages/{BRUME}.json", False),
+    ],
+    ids=["fiche-choisie", "regle-choisie", "fiche-absente-de-la-scene"],
+)
+def test_changing_a_searched_fiche_marks_the_reply(
+    builder: ContextBuilder, tmp_path: Path, path: str, alerted: bool
+) -> None:
+    """« GDD modifié » : une fiche trouvée ou gardée compte autant qu'une fiche de la scène."""
+    clear_gdd_content_fingerprint_cache()
+    noted = note_gdd_context(builder, scene_selections(scene_search()))
+
+    page = tmp_path / "gdd" / "GDD_categories" / path
+    record = json.loads(page.read_text(encoding="utf-8"))
+    record["values"]["Note"] = "Réécrite depuis."
+    page.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    clear_gdd_runtime_caches()
+    clear_gdd_content_fingerprint_cache()
+
+    now = compute_gdd_content_fingerprint(builder, noted.selections)
+    assert (now != noted.fingerprint) is alerted
 
 
 def test_region_chosen_whole_still_goes_as_an_excerpt(builder: ContextBuilder) -> None:

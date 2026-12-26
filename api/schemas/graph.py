@@ -216,6 +216,10 @@ class GenerateNodeResponse(BaseModel):
         None,
         description="Empreinte SHA-256 du contexte GDD structuré au moment de la génération (Story 3.9)",
     )
+    context_gdd_selections: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Fiches GDD à garder sur la réplique, celles de la recherche comprises : base de l'empreinte",
+    )
     batch_count: Optional[int] = Field(None, description="Nombre total de nœuds générés en batch (si applicable)")
     generated_choices_count: Optional[int] = Field(
         None,

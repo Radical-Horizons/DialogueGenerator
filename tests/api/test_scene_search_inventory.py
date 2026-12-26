@@ -93,7 +93,7 @@ OTHER_ROUTES = {
     "/api/v1/context/estimate-tokens": "compteur du panneau de contexte historique, hors scène",
     "/api/v1/context/optimize": "OPTIMISER, inactif sous une recherche ; fiches gardées comptées : tests/services/test_context_token_budget.py",
     "/api/v1/context/suggestions": "le front exclut les fiches choisies par leur nom",
-    "/api/v1/context/gdd-content-fingerprint": "« GDD modifié » d'une réplique déjà écrite : les fiches de la recherche n'y comptent pas encore (deferred-work.md)",
+    "/api/v1/context/gdd-content-fingerprint": "reçoit la sélection notée sur la réplique (`searched_fiches`), pas la recherche : tests/api/test_gdd_fingerprint_generation_parity.py",
 }
 
 

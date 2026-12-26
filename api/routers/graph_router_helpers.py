@@ -20,6 +20,7 @@ from services.document_persistence_service import (
     DialogueAccessDeniedError,
     DocumentPersistenceService,
 )
+from services.gdd_context_fingerprint import NotedGddContext, note_gdd_context
 from services.llm_usage_service import LLMUsageService
 from services.scene_dramatis import (
     SceneDramatis,
@@ -156,21 +157,18 @@ def resolve_and_enrich_graph_context(
     return dramatis, enriched_dict
 
 
-def fingerprint_for_selections_safe(
+def note_gdd_context_safe(
     context_builder: ContextBuilder,
     selections: dict,
-) -> Optional[str]:
-    """Empreinte des fiches GDD sélectionnées ; None si vide ou erreur.
+) -> Optional[NotedGddContext]:
+    """Fiches GDD à noter sur une réplique et leur empreinte ; None si vide ou erreur.
 
-    Prend la sélection brute du front : c'est elle que le nœud garde en snapshot et que le
-    contrôle de péremption reprend, pas le contexte enrichi pour la génération.
+    Prend la sélection brute du front, pas le contexte enrichi pour la génération.
     """
     if not selections:
         return None
     try:
-        from services.gdd_context_fingerprint import compute_gdd_content_fingerprint
-
-        return compute_gdd_content_fingerprint(context_builder, selections)
+        return note_gdd_context(context_builder, selections)
     except Exception as exc:
         logger.warning("Empreinte contexte GDD omise: %s", exc)
         return None

@@ -723,7 +723,7 @@ async def test_cancel_after_the_call_finished_keeps_the_paid_node(
         time.sleep(0.3)
         return None
 
-    monkeypatch.setattr("api.routers.graph_generation.fingerprint_for_selections_safe", slow_fingerprint)
+    monkeypatch.setattr("api.routers.graph_generation.note_gdd_context_safe", slow_fingerprint)
     api["state"]["make"] = lambda request_id: StreamingNodeClient(usage, request_id)
     job_id = await _start(api["http"], _continuation_body())
     job = get_job_manager().get_job(job_id)

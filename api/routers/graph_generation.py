@@ -39,7 +39,7 @@ from api.routers.graph_router_helpers import (
     apply_max_completion_tokens,
     apply_reasoning_effort,
     create_llm_client_for_router,
-    fingerprint_for_selections_safe,
+    note_gdd_context_safe,
     require_generation_rights,
     resolve_and_enrich_graph_context,
 )
@@ -78,6 +78,7 @@ from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory
+from services.gdd_context_fingerprint import NotedGddContext
 from services.generation_intention import intent_notes, resolve_intent_notes
 from services.llm_call_provenance import collect_node_provenance
 from services.llm_pricing_service import LLMPricingService
@@ -126,6 +127,7 @@ def _report_to_response(report: BatchNodeGenerationReport) -> BatchGenerateFromN
                 failed_choices_count=item.failed_choices_count,
                 total_choices_count=item.total_choices_count,
                 context_gdd_content_fingerprint=item.context_gdd_content_fingerprint,
+                context_gdd_selections=item.context_gdd_selections,
             )
         )
     return BatchGenerateFromNodesReport(
@@ -246,7 +248,7 @@ async def execute_generate_node(
         configure_client(llm_client)
 
     intentions: Mapping[str, str] = {}
-    fingerprint: Optional[str] = None
+    noted: Optional[NotedGddContext] = None
     template: Dict[str, Optional[str]] = {}
     with collect_node_provenance() as provenance:
         if isinstance(request_data, GenerateUnityDialogueRequest):
@@ -258,8 +260,8 @@ async def execute_generate_node(
                 result = await _generate_continuation(
                     request_data, llm_client, orchestrator, context_builder
                 )
-            fingerprint = await asyncio.to_thread(
-                fingerprint_for_selections_safe, context_builder, request_data.context_selections
+            noted = await asyncio.to_thread(
+                note_gdd_context_safe, context_builder, request_data.context_selections
             )
             template = {
                 "template_id": request_data.template_id,
@@ -298,7 +300,8 @@ async def execute_generate_node(
         connected_choices_count=result.connected_choices_count,
         failed_choices_count=result.failed_choices_count,
         total_choices_count=result.total_choices_count,
-        context_gdd_content_fingerprint=fingerprint,
+        context_gdd_content_fingerprint=noted.fingerprint if noted else None,
+        context_gdd_selections=noted.selections if noted else None,
         warnings=result.warnings or None,
         intentions=_intentions_of(result.nodes, intentions),
     )
@@ -590,8 +593,8 @@ async def start_batch_generate_from_nodes_job(
                 )
                 return enriched
 
-            def fingerprint_for(selections: Dict[str, Any]) -> Optional[str]:
-                return fingerprint_for_selections_safe(context_builder, selections)
+            def note_context(selections: Dict[str, Any]) -> Optional[NotedGddContext]:
+                return note_gdd_context_safe(context_builder, selections)
 
             offset = len(done)
             # Posé dans la tâche du job (et non dans la requête qui l'a créée).
@@ -623,7 +626,7 @@ async def start_batch_generate_from_nodes_job(
                     max_choices=max_choices,
                     choices_mode=choices_mode,
                     enrich_context=enrich_context,
-                    fingerprint_for=fingerprint_for,
+                    note_context=note_context,
                     should_cancel=lambda: job_manager.is_cancelled(job_id),
                     on_progress=lambda current, _total, detail: job_manager.set_progress(
                         job_id, current + offset, detail
