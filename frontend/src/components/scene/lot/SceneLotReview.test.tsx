@@ -11,7 +11,7 @@ import { useGraphStore } from '../../../store/graphStore'
 import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'
 import { getSceneLotForDialogue, type SceneLotJob } from '../../../api/sceneLots'
-import { acceptNode as acceptNodeApi, rejectNode as rejectNodeApi } from '../../../api/graph'
+import { putDocument } from '../../../api/documents'
 import { postOptionKept } from '../../../api/llmUsage'
 import { useRewriteStore } from '../../../store/rewriteStore'
 import { rewriteSpan } from '../../../api/graphRewrite'
@@ -41,8 +41,6 @@ vi.mock('../../../api/sceneLots', () => ({
 }))
 vi.mock('../../../api/graph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/graph')>()),
-  acceptNode: vi.fn().mockResolvedValue({}),
-  rejectNode: vi.fn().mockResolvedValue({}),
   validateGraph: vi.fn().mockResolvedValue({ valid: true, errors: [], warnings: [] }),
 }))
 vi.mock('../../../api/llmUsage', async (importOriginal) => ({
@@ -144,7 +142,7 @@ function key(k: string, init: KeyboardEventInit = {}) {
   })
 }
 
-/** G et R attendent le serveur : quelques tours de boucle avant de relire. */
+/** G et R attendent l'enregistrement : quelques tours de boucle avant de relire. */
 async function press(k: string) {
   key(k)
   for (let i = 0; i < 5; i += 1) await flush()
@@ -235,7 +233,6 @@ describe('SceneLotReview', () => {
   it('G garde (validation et rang inscrit) et passe à la suivante À VALIDER', async () => {
     await renderReview()
     await press('g')
-    expect(acceptNodeApi).toHaveBeenCalledWith(expect.anything(), 'lot-0')
     expect(node('lot-0')?.data?.status).toBe('accepted')
     expect(postOptionKept).toHaveBeenCalledWith('call-0', expect.anything())
     expect(screen.getByTestId('lot-review-position')).toHaveTextContent('02 / 03')
@@ -245,7 +242,6 @@ describe('SceneLotReview', () => {
   it('R rejette : la réplique part, la ligne reste REJETÉE ; tout revu = REVUE TERMINÉE', async () => {
     await renderReview()
     await press('r')
-    expect(rejectNodeApi).toHaveBeenCalledWith(expect.anything(), 'lot-0')
     expect(node('lot-0')).toBeUndefined()
     const rows = screen.getAllByTestId('lot-review-row')
     expect(rows).toHaveLength(3)
@@ -274,18 +270,30 @@ describe('SceneLotReview', () => {
     expect(screen.getByTestId('lot-review-position')).toHaveTextContent('03 / 03')
   })
 
-  it('échec de validation : reste À VALIDER, message ; échec de rejet : rien ne part', async () => {
+  it('G sans pouvoir enregistrer : reste À VALIDER, avec un message', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await renderReview()
-    vi.mocked(acceptNodeApi).mockRejectedValueOnce(new Error('500'))
+    vi.mocked(putDocument).mockRejectedValueOnce(new Error('500'))
     await press('g')
     expect(node('lot-0')?.data?.status).toBe('pending')
     expect(screen.getByTestId('lot-review-error')).toHaveTextContent(LOT_LABELS.keepFailed)
     expect(screen.getByTestId('lot-review-position')).toHaveTextContent('01 / 03')
+    error.mockRestore()
+  })
 
-    vi.mocked(rejectNodeApi).mockRejectedValueOnce(new Error('500'))
+  it('R sans attendre le serveur : la ligne est REJETÉE pendant l’envoi, puis la suivante, même s’il échoue', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await renderReview()
+    let fail!: (reason: Error) => void
+    vi.mocked(putDocument).mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
     await press('r')
-    expect(node('lot-0')).toBeDefined()
-    expect(screen.getByTestId('lot-review-error')).toHaveTextContent(LOT_LABELS.rejectFailed)
+    expect(node('lot-0')).toBeUndefined()
+    expect(screen.getAllByTestId('lot-review-row')[0]).toHaveAttribute('data-status', 'rejected')
+    await act(async () => fail(new Error('500')))
+    await flush()
+    expect(screen.getByTestId('lot-review-position')).toHaveTextContent('02 / 03')
+    expect(screen.queryByTestId('lot-review-error')).not.toBeInTheDocument()
+    error.mockRestore()
   })
 
   it('correction au clic : la réplique et les réponses s’écrivent sur place ; les lettres y restent', async () => {

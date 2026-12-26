@@ -7,11 +7,10 @@ import { useTemplateSessionStore } from '@/store/templateSessionStore'
 import * as graphAPI from '@/api/graph'
 import * as documentsAPI from '@/api/documents'
 import { markNodeDeleted } from '@/api/llmUsage'
+import { toastManager } from '@/store/toastStore'
 import type { Node } from 'reactflow'
 
 vi.mock('@/api/graph', () => ({
-  acceptNode: vi.fn(),
-  rejectNode: vi.fn(),
   generateNode: vi.fn(),
   detectContextDropping: vi.fn(),
   validateGraph: vi.fn(),
@@ -38,10 +37,10 @@ vi.mock('@/store/toastStore', () => ({
   toastManager: { show: vi.fn() },
 }))
 
-const nameDialogue = () =>
-  useGraphStore.setState((state) => ({
-    dialogueMetadata: { ...state.dialogueMetadata, filename: 'test-dialogue.json' },
-  }))
+const sentNodes = () =>
+  vi.mocked(documentsAPI.putDocument).mock.calls.map(
+    ([, body]) => (body.document as { nodes: Array<{ id: string; status?: string }> }).nodes,
+  )
 
 describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
   beforeEach(() => {
@@ -66,7 +65,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
   })
 
   describe('acceptNode', () => {
-    it('should mark node as accepted and call API', async () => {
+    it('garder pose le statut et l’enregistre, en un seul envoi', async () => {
       const pendingNode: Node = {
         id: 'node-1',
         type: 'dialogueNode',
@@ -79,18 +78,16 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
         },
       }
       useGraphStore.getState().addNode(pendingNode)
-      nameDialogue()
-      vi.mocked(graphAPI.acceptNode).mockResolvedValue(undefined)
 
       await useGraphStore.getState().acceptNode('node-1')
 
       const node = useGraphStore.getState().nodes.find((n) => n.id === 'node-1')
       expect(node?.data.status).toBe('accepted')
-      expect(graphAPI.acceptNode).toHaveBeenCalledWith('test-dialogue.json', 'node-1')
-      expect(documentsAPI.putDocument).toHaveBeenCalled()
+      expect(sentNodes()).toEqual([[expect.objectContaining({ id: 'node-1', status: 'accepted' })]])
+      expect(useGraphStore.getState().hasUnsavedChanges).toBe(false)
     })
 
-    it('déjà gardée : ni appel ni enregistrement', async () => {
+    it('déjà gardée : aucun enregistrement', async () => {
       useGraphStore.getState().addNode({
         id: 'n1',
         type: 'dialogueNode',
@@ -98,7 +95,6 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
         data: { id: 'n1', status: 'accepted' },
       })
       await useGraphStore.getState().acceptNode('n1')
-      expect(graphAPI.acceptNode).not.toHaveBeenCalled()
       expect(documentsAPI.putDocument).not.toHaveBeenCalled()
     })
 
@@ -121,15 +117,12 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
         },
       }
       useGraphStore.getState().addNode(pendingNode)
-      nameDialogue()
-      vi.mocked(graphAPI.acceptNode).mockResolvedValue(undefined)
       vi.mocked(documentsAPI.putDocument).mockRejectedValue(new Error('Save failed'))
 
       await expect(useGraphStore.getState().acceptNode('node-1')).rejects.toThrow('Save failed')
 
       const node = useGraphStore.getState().nodes.find((n) => n.id === 'node-1')
       expect(node?.data.status).toBe('pending')
-      const { toastManager } = await import('@/store/toastStore')
       expect(toastManager.show).toHaveBeenCalledWith(
         'Impossible de sauvegarder l\u2019acceptation. Réessayez.',
         'error',
@@ -142,8 +135,6 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
     it('coût non marqué comme rejeté : le rejet vaut quand même', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       vi.mocked(markNodeDeleted).mockRejectedValueOnce(new Error('usage'))
-      vi.mocked(graphAPI.rejectNode).mockResolvedValue(undefined)
-      nameDialogue()
       useGraphStore.getState().addNode({
         id: 'n1',
         type: 'dialogueNode',
@@ -153,11 +144,11 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       await useGraphStore.getState().rejectNode('n1')
       expect(markNodeDeleted).toHaveBeenCalledWith('n1', 'test-dialogue.json')
       expect(useGraphStore.getState().nodes).toHaveLength(0)
-      expect(warn).toHaveBeenCalledWith('mark-node-deleted non-critique:', expect.any(Error))
+      await vi.waitFor(() => expect(warn).toHaveBeenCalled())
       warn.mockRestore()
     })
 
-    it('should remove node, call API and saveDialogue (persist removal)', async () => {
+    it('rejeter retire la réplique et enregistre la scène sans elle', async () => {
       const pendingNode: Node = {
         id: 'node-1',
         type: 'dialogueNode',
@@ -177,14 +168,11 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       }
       useGraphStore.getState().addNode(pendingNode)
       useGraphStore.getState().addNode(otherNode)
-      nameDialogue()
-      vi.mocked(graphAPI.rejectNode).mockResolvedValue(undefined)
 
       await useGraphStore.getState().rejectNode('node-1')
 
       expect(useGraphStore.getState().nodes.find((n) => n.id === 'node-1')).toBeUndefined()
-      expect(graphAPI.rejectNode).toHaveBeenCalledWith('test-dialogue.json', 'node-1')
-      expect(documentsAPI.putDocument).toHaveBeenCalled()
+      expect(sentNodes()).toEqual([[expect.objectContaining({ id: 'END' })]])
     })
 
     it('should throw error if node not found', async () => {
@@ -193,26 +181,33 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       )
     })
 
-    it('should not modify state and throw when reject API fails', async () => {
-      const pendingNode: Node = {
-        id: 'node-1',
+    it('coût marqué une fois le rejet enregistré, pas avant ; jamais si l’enregistrement échoue', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const pending = (id: string): Node => ({
+        id,
         type: 'dialogueNode',
         position: { x: 0, y: 0 },
-        data: {
-          id: 'node-1',
-          speaker: 'Test',
-          line: 'Test line',
-          status: 'pending' as const,
-        },
-      }
-      useGraphStore.getState().addNode(pendingNode)
-      nameDialogue()
-      vi.mocked(graphAPI.rejectNode).mockRejectedValue(new Error('Network error'))
+        data: { id, speaker: 'Test', line: 'Test line', status: 'pending' },
+      })
+      useGraphStore.getState().addNode(pending('node-1'))
+      useGraphStore.getState().addNode(pending('node-2'))
+      let answer!: (response: { revision: number }) => void
+      vi.mocked(documentsAPI.putDocument).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
 
-      await expect(useGraphStore.getState().rejectNode('node-1')).rejects.toThrow('Network error')
+      const rejecting = useGraphStore.getState().rejectNode('node-1')
+      expect(useGraphStore.getState().nodes.map((n) => n.id)).toEqual(['node-2'])
+      expect(toastManager.show).toHaveBeenCalledWith('Nœud rejeté', 'info', 3000)
+      await vi.waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalledOnce())
+      expect(markNodeDeleted).not.toHaveBeenCalled()
+      answer({ revision: 2 })
+      await rejecting
+      expect(markNodeDeleted).toHaveBeenCalledExactlyOnceWith('node-1', 'test-dialogue.json')
 
-      expect(useGraphStore.getState().nodes.find((n) => n.id === 'node-1')).toBeDefined()
-      expect(documentsAPI.putDocument).not.toHaveBeenCalled()
+      vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(new Error('panne'))
+      await useGraphStore.getState().rejectNode('node-2')
+      expect(useGraphStore.getState()).toMatchObject({ nodes: [], hasUnsavedChanges: true, lastSaveError: 'panne' })
+      expect(markNodeDeleted).toHaveBeenCalledOnce()
+      error.mockRestore()
     })
 
     it('should clean parent targetNode when rejecting node referenced by choice', async () => {
@@ -240,8 +235,6 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       }
       useGraphStore.getState().addNode(parent)
       useGraphStore.getState().addNode(child)
-      nameDialogue()
-      vi.mocked(graphAPI.rejectNode).mockResolvedValue(undefined)
 
       await useGraphStore.getState().rejectNode('child-1')
 
@@ -280,8 +273,6 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       }
       useGraphStore.getState().addNode(parent)
       useGraphStore.getState().addNode(child)
-      nameDialogue()
-      vi.mocked(graphAPI.rejectNode).mockResolvedValue(undefined)
 
       await useGraphStore.getState().rejectNode('child-2')
 

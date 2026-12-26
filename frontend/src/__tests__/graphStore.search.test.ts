@@ -7,8 +7,6 @@ import type { Node } from 'reactflow'
 import { documentToGraph } from '@/utils/documentToGraph'
 
 vi.mock('@/api/graph', () => ({
-  acceptNode: vi.fn(),
-  rejectNode: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

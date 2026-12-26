@@ -20,6 +20,7 @@ import { MAX_REPLY_OPTIONS } from '../utils/editJournalModel'
 import { cancelGenerateNodeJob, createGenerateNodeJob, createOpeningJob } from '../api/graphGenerationJobs'
 import { postOptionKept } from '../api/llmUsage'
 import { getBudget } from '../api/costs'
+import { putDocument } from '../api/documents'
 import { commitNodeText } from './utils/nodeTextField'
 import { useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore } from './receivedTexts'
@@ -34,6 +35,11 @@ vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   cancelGenerateNodeJob: vi.fn(),
 }))
 
+vi.mock('../api/graph', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/graph')>()),
+  validateGraph: vi.fn().mockResolvedValue({ valid: true, errors: [], warnings: [] }),
+}))
+
 vi.mock('../api/llmUsage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/llmUsage')>()),
   postOptionKept: vi.fn(),
@@ -46,8 +52,8 @@ vi.mock('../api/costs', () => ({
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
   getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
-  putDocument: vi.fn(),
-  putLayout: vi.fn(),
+  putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
+  putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
   putLayoutKeepalive: vi.fn(),
 }))
@@ -104,13 +110,6 @@ const lineOf = (id: string) => node(id)?.data?.line
 const startChoices = () => node('START')?.data?.choices as Array<{ choiceId: string; targetNode?: string }>
 
 let jobCount = 0
-const realAccept = useGraphStore.getState().acceptNode
-/** `acceptNode` sans réseau : le statut seul, comme la mise à jour optimiste du store. */
-const acceptLocally = vi.fn(async (nodeId: string) => {
-  useGraphStore.setState((state) => ({
-    nodes: state.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, status: 'accepted' } } : n)),
-  }))
-})
 async function complete(line: string, callId: string, cost = 0.02, intention?: string) {
   await act(async () => {
     const payload = result(line)
@@ -180,7 +179,6 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
   })
 
   afterEach(() => {
-    useGraphStore.setState({ acceptNode: realAccept })
     useWriteSlotStore.getState().reset()
     vi.unstubAllGlobals()
   })
@@ -324,11 +322,9 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     await variant('Deux.', 'call-2')
     await variant('Trois.', 'call-3')
     act(() => useWriteSlotStore.getState().showOption('gen-1', 1))
-    useGraphStore.setState({ acceptNode: acceptLocally })
     await act(async () => {
       await useWriteSlotStore.getState().keepOption('gen-1')
     })
-    expect(acceptLocally).toHaveBeenCalledWith('gen-1')
     expect(node('gen-1')?.data?.status).toBe('accepted')
     expect(lineOf('gen-1')).toBe('Deux.')
     expect(reply()).toBeUndefined()
@@ -344,7 +340,6 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.mocked(postOptionKept).mockRejectedValue(new Error('réseau'))
     await firstReply()
-    useGraphStore.setState({ acceptNode: acceptLocally })
     await act(async () => {
       await useWriteSlotStore.getState().keepOption('gen-1')
     })
@@ -461,7 +456,6 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     })
     const jobId = useWriteSlotStore.getState().generations[VK]?.jobId
     expect(jobId).toBeTruthy()
-    useGraphStore.setState({ acceptNode: acceptLocally })
     await act(async () => {
       await useWriteSlotStore.getState().keepOption('gen-1')
     })
@@ -469,14 +463,15 @@ describe('writeSlotStore — options sur place (story 20.11 lot C)', () => {
     expect(useWriteSlotStore.getState().generations[VK]).toBeUndefined()
   })
 
-  it('Garder refusé par le serveur : les options restent', async () => {
+  it('Garder sans pouvoir enregistrer : À VALIDER, les options restent', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await firstReply()
     await variant('Deux.', 'call-2')
-    useGraphStore.setState({ acceptNode: vi.fn().mockRejectedValue(new Error('refus')) })
+    vi.mocked(putDocument).mockRejectedValueOnce(new Error('panne'))
     await act(async () => {
       await useWriteSlotStore.getState().keepOption('gen-1')
     })
+    expect(node('gen-1')?.data?.status).toBe('pending')
     expect(reply().options).toHaveLength(2)
     expect(postOptionKept).not.toHaveBeenCalled()
     error.mockRestore()
@@ -880,16 +875,11 @@ describe('writeSlotStore — consigne d’une régénération', () => {
 
   it('Garder referme le champ', async () => {
     await firstReply()
-    useGraphStore.setState({ acceptNode: acceptLocally })
-    try {
-      act(() => store().openRedoInstructions('gen-1'))
-      await act(async () => {
-        await store().keepOption('gen-1')
-      })
-      expect(typed()).toBeUndefined()
-    } finally {
-      useGraphStore.setState({ acceptNode: realAccept })
-    }
+    act(() => store().openRedoInstructions('gen-1'))
+    await act(async () => {
+      await store().keepOption('gen-1')
+    })
+    expect(typed()).toBeUndefined()
   })
 
   it('CTRL+Z qui change l’option affichée : le champ non retouché la suit, la saisie reste sinon', async () => {

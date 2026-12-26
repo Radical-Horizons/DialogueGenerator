@@ -22,7 +22,7 @@ import {
 } from '../api/sceneLots'
 import { createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getBudget } from '../api/costs'
-import { rejectNode as rejectNodeApi } from '../api/graph'
+import { putDocument } from '../api/documents'
 import { DOC, job, PREVIEW, SCENE, SLOTS } from '../testFixtures/sceneLot'
 
 vi.mock('../api/sceneLots', () => ({
@@ -42,8 +42,7 @@ vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
 
 vi.mock('../api/graph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graph')>()),
-  acceptNode: vi.fn().mockResolvedValue({}),
-  rejectNode: vi.fn().mockResolvedValue({}),
+  validateGraph: vi.fn().mockResolvedValue({ valid: true, errors: [], warnings: [] }),
 }))
 
 vi.mock('../api/llmUsage', async (importOriginal) => ({
@@ -70,8 +69,8 @@ vi.mock('./sceneProfileStore', async (importOriginal) => ({
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
   getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
-  putDocument: vi.fn(),
-  putLayout: vi.fn(),
+  putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
+  putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
   putLayoutKeepalive: vi.fn(),
 }))
@@ -545,25 +544,24 @@ describe('sceneLotStore — revue en série (lot C)', () => {
   it('rejectReply : la réplique part avec ses options, la réponse redevient à écrire', async () => {
     await poseLot()
     expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeDefined()
-    let removed = false
     await act(async () => {
-      removed = await useWriteSlotStore.getState().rejectReply('lot-a')
+      await useWriteSlotStore.getState().rejectReply('lot-a')
     })
-    expect(removed).toBe(true)
     expect(node('lot-a')).toBeUndefined()
     expect(startChoices()[0].targetNode).toBeUndefined()
     expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeUndefined()
   })
 
-  it('rejectReply refusé par le serveur : rien ne part', async () => {
+  it('rejectReply sans pouvoir enregistrer : la réplique part quand même, le rejet reste à enregistrer', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await poseLot()
-    vi.mocked(rejectNodeApi).mockRejectedValueOnce(new Error('500'))
-    let removed = true
+    vi.mocked(putDocument).mockRejectedValueOnce(new Error('panne'))
     await act(async () => {
-      removed = await useWriteSlotStore.getState().rejectReply('lot-a')
+      await useWriteSlotStore.getState().rejectReply('lot-a')
     })
-    expect(removed).toBe(false)
-    expect(node('lot-a')?.data?.status).toBe('pending')
-    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeDefined()
+    expect(node('lot-a')).toBeUndefined()
+    expect(useWriteSlotStore.getState().replies[generatedKey(SCENE, 'lot-a')]).toBeUndefined()
+    expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
+    error.mockRestore()
   })
 })

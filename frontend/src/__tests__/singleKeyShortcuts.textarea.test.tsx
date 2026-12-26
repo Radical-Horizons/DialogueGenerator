@@ -26,7 +26,6 @@ import { useCommandPaletteStore } from '../store/commandPaletteStore'
 import { useSceneLotStore } from '../store/sceneLotStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { getSceneLotForDialogue, type SceneLotJob } from '../api/sceneLots'
-import { acceptNode as acceptNodeApi, rejectNode as rejectNodeApi } from '../api/graph'
 
 vi.mock('../hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 // Enveloppe de la scène (« ? », L) : même préparation que `SceneShell.test.tsx`, graphe remplacé par un témoin.
@@ -62,8 +61,6 @@ vi.mock('../api/sceneLots', () => ({
 }))
 vi.mock('../api/graph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graph')>()),
-  acceptNode: vi.fn().mockResolvedValue({}),
-  rejectNode: vi.fn().mockResolvedValue({}),
   validateGraph: vi.fn().mockResolvedValue({ valid: true, errors: [], warnings: [] }),
   estimateCost: vi.fn().mockRejectedValue(new Error('hors test')),
 }))
@@ -290,8 +287,7 @@ const reviewScreen: Screen = {
         JSON.stringify([
           container.innerHTML,
           useSceneLotStore.getState().reviewCurrent,
-          vi.mocked(acceptNodeApi).mock.calls.length,
-          vi.mocked(rejectNodeApi).mock.calls.length,
+          useGraphStore.getState().nodes.map((node) => [node.id, node.data.status]),
         ]),
     }
   },

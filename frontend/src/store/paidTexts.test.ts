@@ -13,7 +13,6 @@ import { useWriteSlotStore } from './writeSlotStore'
 import { generatedKey, variantKey, writeSlotKey, type WriteSlotTarget } from './writeSlot/model'
 import { createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getEditJournal } from '../api/editJournal'
-import { rejectNode as rejectNodeApi } from '../api/graph'
 import {
   acknowledgeSceneLotResults,
   cancelSceneLot,
@@ -41,10 +40,6 @@ vi.mock('../api/sceneLots', () => ({
   cancelSceneLot: vi.fn(),
   abandonSceneLot: vi.fn(),
   acknowledgeSceneLotResults: vi.fn(),
-}))
-vi.mock('../api/graph', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api/graph')>()),
-  rejectNode: vi.fn(),
 }))
 vi.mock('../api/llmUsage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/llmUsage')>()),
@@ -200,7 +195,6 @@ beforeEach(async () => {
     return { job_id: `job-${jobs}`, stream_url: `/jobs/job-${jobs}/stream`, status: 'running' }
   })
   vi.mocked(acknowledgeSceneLotResults).mockResolvedValue(undefined as never)
-  vi.mocked(rejectNodeApi).mockResolvedValue({} as never)
   vi.mocked(resolveSceneAuthorProfile).mockResolvedValue(undefined)
   vi.mocked(getEditJournal).mockResolvedValue({ journal: { entries: {} }, revision: 1 })
   slots().reset()
@@ -585,7 +579,7 @@ describe('rejet puis un seul CTRL+Z (F8)', () => {
     await load({ ...document, nodes: [...document.nodes, { id: 'node-x', speaker: 'Grish', line: 'Suite.' }] })
     const edges = useGraphStore.getState().edges.length
     await act(async () => {
-      await useGraphStore.getState().rejectNode('node-x').catch(() => {})
+      await useGraphStore.getState().rejectNode('node-x')
     })
     expect(node('node-x')).toBeUndefined()
     act(() => useGraphStore.getState().undo())

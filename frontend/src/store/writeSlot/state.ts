@@ -65,9 +65,9 @@ export interface WriteSlotActions {
   rejectOption: (nodeId: string) => Promise<void>
   /**
    * Revue en série (20.12 lot C) : la réplique entière part, options comprises ; l'emplacement
-   * redevient une suite à écrire. Vrai si le nœud n'est plus dans le graphe.
+   * redevient une suite à écrire.
    */
-  rejectReply: (nodeId: string) => Promise<boolean>
+  rejectReply: (nodeId: string) => Promise<void>
   fold: (nodeId: string) => void
   unfold: (nodeId: string) => void
   /** Régénérer une réplique existante : son texte devient l'option 1, une variante s'ajoute. */
