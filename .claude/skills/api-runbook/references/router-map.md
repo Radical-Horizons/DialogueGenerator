@@ -5,7 +5,7 @@ Enregistrement dans [`api/main.py`](../../../api/main.py). OpenAPI live : `GET /
 | Prefix API | Router(s) | Client TS | Tests pytest (exemples) |
 |------------|-----------|-----------|-------------------------|
 | `/api/v1/auth` | `auth.py` | `auth.ts` | `test_auth.py` |
-| `/api/v1/dialogues` | `dialogues.py` | `dialogues.ts` | `test_dialogues_*.py`, `test_batch_*.py` |
+| `/api/v1/dialogues` | `dialogues.py` (métadonnées), `dialogue_exports.py`, `dialogue_batch_validation.py`, `dialogue_shares.py` | `dialogues.ts` | `test_dialogue*.py`, `test_batch_*.py` |
 | `/api/v1/unity-dialogues` | `unity_dialogues.py` | `unityDialogues.ts` | `test_unity_dialogues*.py` |
 | `/api/v1/unity-dialogues/graph` | `graph_*.py` | `graph.ts`, `graphGenerationJobs.ts` | `test_graph_*.py` |
 | `/api/v1/documents` | `documents.py` | `documents.ts` | `test_documents*.py` |

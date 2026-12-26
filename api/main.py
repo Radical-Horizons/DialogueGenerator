@@ -428,6 +428,8 @@ from api.routers import (
     context_suggestions,
     costs,
     collections,
+    dialogue_batch_validation,
+    dialogue_exports,
     dialogue_shares,
     dialogues,
     documents,
@@ -463,6 +465,8 @@ app.include_router(user_settings.router, prefix="/api/v1", tags=["User Settings"
 app.include_router(audit_logs.router, prefix="/api/v1", tags=["Audit Logs"])
 app.include_router(admin.router, prefix="/api/v1", tags=["Admin"])
 app.include_router(dialogues.router, prefix="/api/v1/dialogues", tags=["Dialogues"])
+app.include_router(dialogue_exports.router, prefix="/api/v1/dialogues", tags=["Dialogues"])
+app.include_router(dialogue_batch_validation.router, prefix="/api/v1/dialogues", tags=["Dialogues"])
 app.include_router(collections.router, prefix="/api/v1/collections", tags=["Collections"])
 app.include_router(
     ai_conversations.router,

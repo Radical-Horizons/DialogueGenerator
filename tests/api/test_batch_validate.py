@@ -261,6 +261,24 @@ def test_rbac_denied_via_access_callback(
     assert statuses["secret"] == "denied"
 
 
+def test_an_unusable_name_is_skipped_in_a_batch_and_refused_alone(
+    batch_client: tuple[TestClient, MagicMock, MagicMock],
+) -> None:
+    """Dans un lot, un nom impossible n'est pas un refus de droit ; seul, il répond comme un refus."""
+    client, _, batch_service = batch_client
+    batch_service.validate_batch.side_effect = BatchValidationService(
+        config_service=app.dependency_overrides[get_config_service]()
+    ).validate_batch
+
+    batch = client.post("/api/v1/dialogues/batch-validate", json={"document_ids": ["../CON"]})
+    export = client.get("/api/v1/dialogues/CON/preview-export")
+    metadata = client.get("/api/v1/dialogues/CON/metadata")
+
+    [item] = batch.json()["items"]
+    assert (item["status"], item["issues"][0]["type"]) == ("skipped", "invalid_document_id")
+    assert (export.status_code, metadata.status_code) == (403, 404)
+
+
 def test_batch_validate_job_idor_cross_user(
     batch_client: tuple[TestClient, MagicMock, MagicMock],
 ) -> None:

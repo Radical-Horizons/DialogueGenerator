@@ -5,6 +5,7 @@ paths:
   - "services/unity_document_format.py"
   - "services/batch_{export,validation}_service.py"
   - "api/schemas/unity_export.py"
+  - "api/routers/{dialogue_exports,dialogue_batch_validation}.py"
   - "frontend/src/hooks/{useUnityExport,useBatchExportPreview,useBatchUnityExport,useSchemaValidationPanel}*.ts"
   - "frontend/src/store/utils/savedDialogueRender.ts"
   - "frontend/src/utils/unity{Export*,SchemaVersion}.ts"
