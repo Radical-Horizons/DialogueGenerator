@@ -116,9 +116,13 @@ export function withShownOption(
 ): Pick<WriteSlotData, 'generated' | 'replies' | 'instructions'> {
   const option = options[index]
   const provenance = provenanceForOption(option)
+  // Seule l'option affichée suit encore le texte d'un autre appareil.
+  const settled = options.map((other, rank) =>
+    rank === index || !other.elsewhere ? other : { ...other, elsewhere: undefined },
+  )
   return {
     generated: provenance ? { ...state.generated, [gk]: provenance } : omitKey(state.generated, gk),
-    replies: { ...state.replies, [gk]: { ...reply, options, shown: index } },
+    replies: { ...state.replies, [gk]: { ...reply, options: settled, shown: index } },
     instructions: followShownInstructions(state.instructions, reply, option),
   }
 }

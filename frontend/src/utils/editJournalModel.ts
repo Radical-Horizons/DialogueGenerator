@@ -8,9 +8,11 @@ import type {
   EditJournalEntry,
   JournalDismissed,
   JournalSummarizedVersion,
+  JournalVariants,
   JournalVersion,
   JournalVersionKind,
 } from '../types/editJournal'
+import type { ReplyOption } from '../store/writeSlot/model'
 import { randomUuid } from './randomId'
 import { countWords } from './sceneWordCount'
 
@@ -100,6 +102,11 @@ export function followShownOption(entry: EditJournalEntry | undefined, shown: Sh
   return appendVersion(base, { by: 'llm', ...fields }, now)
 }
 
+/** Ce texte est-il au journal comme écrit ou restauré par l'auteur, et non reçu d'un appel ? */
+export function isAuthorText(entry: EditJournalEntry | undefined, text: string): boolean {
+  return Boolean(entry?.versions?.some((version) => version.by === 'auteur' && version.text === text))
+}
+
 const dismissedKey = (d: JournalDismissed) => JSON.stringify([d.rule, d.nodeId, d.field, d.choiceId, d.span])
 
 /** Ajoute une note écartée, sans doublon. */
@@ -159,35 +166,109 @@ function withoutEmpty(entry: EditJournalEntry): EditJournalEntry {
 /** Options d'une réplique au plus : la comparaison côte à côte n'a de place que pour quatre colonnes. */
 export const MAX_REPLY_OPTIONS = 4
 
+/** Option qui n'a plus de place dans sa réplique : l'appelant la garde aux textes sans place. */
+export interface DisplacedOption {
+  nodeId: string
+  speaker: string
+  option: ReplyOption
+}
+
+/** Le même texte sur les deux appareils : même appel, sinon même réplique. */
+function isSameOption(a: ReplyOption, b: ReplyOption): boolean {
+  if (a.callId !== null && b.callId !== null) return a.callId === b.callId
+  // Texte pris à l'autre appareil pendant qu'il l'écrivait : le même, un peu plus loin dans la frappe.
+  return a.line === b.line || Boolean(a.elsewhere && b.elsewhere)
+}
+
+/** La même option des deux côtés : celle qui cite son appel, puis celle que l'auteur a retouchée, sinon la nôtre. */
+function richerOption(mine: ReplyOption, theirs: ReplyOption): ReplyOption {
+  const isRetouched = ({ line, received }: ReplyOption) => received !== null && line !== received.line
+  const isTheirs =
+    (mine.callId === null) !== (theirs.callId === null)
+      ? mine.callId === null
+      : isRetouched(theirs) && !isRetouched(mine)
+  const [kept, other] = isTheirs ? [theirs, mine] : [mine, theirs]
+  // Lue en invité, une option n'a pas son coût : l'autre côté le rend.
+  return { ...kept, costUsd: kept.costUsd ?? other.costUsd }
+}
+
 /**
- * Fusion au 409 : versions et notes écartées par union (versions par `id`, triées par heure,
- * plafonnées) ; options et provenance de la copie locale pour les répliques touchées ici
- * (`localState`, absence comprise), du serveur sinon.
+ * Options d'une même réplique tenues ici et au journal, réunies : notre ordre et notre option
+ * affichée. Une réplique rouverte avant la lecture de son journal ne montre que son texte (`seed`) :
+ * il ne compte pas, l'ordre et l'option affichée sont ceux du journal.
+ */
+export function uniteVariants(
+  mine: JournalVariants,
+  theirs: JournalVariants,
+): { variants: JournalVariants; displaced: ReplyOption[] } {
+  const current = mine.options[mine.shown]
+  const isProvisional = Boolean(current.seed) && !theirs.options.some(({ seed, line }) => seed && line === current.line)
+  const own = isProvisional ? mine.options.filter((option) => option !== current) : mine.options
+  const [first, second] = isProvisional ? [theirs.options, own] : [own, theirs.options]
+  const all = [
+    ...first.map((option) => {
+      const twin = second.find((other) => isSameOption(other, option))
+      if (!twin) return option
+      return isProvisional ? richerOption(twin, option) : richerOption(option, twin)
+    }),
+    ...second.filter((option) => !first.some((other) => isSameOption(other, option))),
+  ]
+  const shown = all[first.indexOf(isProvisional ? theirs.options[theirs.shown] : current)]
+  const fitting = all.slice(0, MAX_REPLY_OPTIONS)
+  // Celle qui est dans la réplique reste toujours une option.
+  const options = fitting.includes(shown) ? fitting : [...fitting.slice(0, -1), shown]
+  return {
+    variants: { source: theirs.source, options, shown: options.indexOf(shown) },
+    displaced: all.filter((option) => !options.includes(option)),
+  }
+}
+
+/**
+ * Fusion au 409, ou d'un journal quitté : versions et notes écartées par union (versions par `id`,
+ * triées par heure, plafonnées). Options et provenance : celles du serveur pour une réplique que rien
+ * n'a touchée ici (`localState`) ; pour les autres, les options des deux côtés se réunissent, et une
+ * réplique gardée ou retirée ici n'en a plus.
  */
 export function mergeEditJournals(
   local: EditJournal,
   server: EditJournal,
   localState: ReadonlySet<string> = new Set(),
-): EditJournal {
+): { journal: EditJournal; displaced: DisplacedOption[] } {
   const entries: Record<string, EditJournalEntry> = {}
+  const displaced: DisplacedOption[] = []
   const ids = new Set([...Object.keys(server.entries ?? {}), ...Object.keys(local.entries ?? {})])
   for (const nodeId of ids) {
     const mine = local.entries?.[nodeId] ?? {}
     const theirs = server.entries?.[nodeId] ?? {}
-    const state = localState.has(nodeId) ? mine : theirs
+    let { variants, provenance } = localState.has(nodeId) ? mine : theirs
+    if (localState.has(nodeId) && mine.variants && theirs.variants) {
+      const united = uniteVariants(mine.variants, theirs.variants)
+      variants = united.variants
+      if (mine.variants.options[mine.variants.shown]?.seed) provenance ??= theirs.provenance
+      for (const option of united.displaced) {
+        displaced.push({ nodeId, speaker: united.variants.source.speaker, option })
+      }
+    }
     const merged = capVersions(
       { summarized: unionSummarized(mine.summarized, theirs.summarized) },
       unionVersions(mine.versions, theirs.versions),
     )
     const entry = withoutEmpty({
       ...merged,
-      variants: state.variants,
-      provenance: state.provenance,
+      variants,
+      provenance,
       dismissed: unionDismissed(mine.dismissed, theirs.dismissed),
     })
     if (Object.keys(entry).length > 0) entries[nodeId] = entry
   }
-  return { entries }
+  return { journal: { entries }, displaced }
+}
+
+/** Options lisibles d'une entrée, l'une d'elles affichée ; rien si elle n'en a pas. */
+function readVariants(variants: EditJournalEntry['variants']): Pick<EditJournalEntry, 'variants'> {
+  if (!Array.isArray(variants?.options) || variants.options.length === 0) return {}
+  const shown = Math.min(Math.max(0, Number(variants.shown) || 0), variants.options.length - 1)
+  return { variants: { ...variants, shown } }
 }
 
 /** Lecture tolérante d'un journal venu du serveur : une entrée mal formée est ignorée. */
@@ -197,9 +278,10 @@ export function readEditJournal(raw: unknown): EditJournal {
   const out: Record<string, EditJournalEntry> = {}
   for (const [nodeId, value] of Object.entries(entries as Record<string, unknown>)) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) continue
-    const entry = value as EditJournalEntry
+    const { variants, ...entry } = value as EditJournalEntry
     out[nodeId] = {
       ...entry,
+      ...readVariants(variants),
       ...(Array.isArray(entry.versions)
         ? { versions: entry.versions.filter((v) => v && typeof v.text === 'string' && typeof v.id === 'string') }
         : {}),

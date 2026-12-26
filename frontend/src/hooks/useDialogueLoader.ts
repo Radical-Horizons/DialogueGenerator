@@ -12,14 +12,11 @@ import { getErrorMessage } from '../types/errors'
 import { API_TIMEOUTS } from '../constants'
 import type { SaveOutcome } from '../types/graph'
 import type { UseToastFn } from '../store/toastStore'
-import { toastManager } from '../store/toastStore'
-import { dialogueDocumentId, normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
-import { isQuietMerge, mergeNotice, sceneMergeNotice } from '../utils/mergeNotice'
-import type { MergeReport } from '../utils/sceneMerge'
+import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
 import { consumePendingValidationFocus } from '../utils/pendingValidationFocus'
 import { isNetworkSaveError } from '../utils/graphSaveStatus'
 import { saveGraphBeforeLeaving, saveGraphOnUnmount } from '../store/utils/saveGraphBeforeLeaving'
-import { noteGraphEditorMounted, noteGraphEditorUnmounted, openDialogueId } from '../store/utils/dialogueOrigin'
+import { noteGraphEditorMounted, noteGraphEditorUnmounted } from '../store/utils/dialogueOrigin'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../utils/documentSaveErrors'
 import { useJournalAvailability } from '../utils/graphJournal'
 
@@ -44,9 +41,6 @@ export function resetJournalUnavailableWarningForTests(): void {
 
 /** Pause de saisie avant de relire la bibliothèque après un renommage. */
 const TITLE_LIST_REFRESH_MS = 1000
-
-/** Écrire à deux réunit les versions à chaque pause de frappe : sans rien à relire, une annonce suffit. */
-const QUIET_MERGE_NOTICE_MS = 60_000
 
 type ApiErrorShape = {
   response?: { status?: number }
@@ -110,24 +104,6 @@ async function tryLoadCanonicalDocuments(docIdsToTry: string[]): Promise<boolean
   return false
 }
 
-function announceMerge(
-  merge: MergeReport,
-  { filename, title }: SaveOutcome,
-  toast: UseToastFn,
-  quietAnnouncedAt: { current: number },
-): void {
-  if (isQuietMerge(merge)) {
-    if (Date.now() - quietAnnouncedAt.current < QUIET_MERGE_NOTICE_MS) return
-    quietAnnouncedAt.current = Date.now()
-  }
-  // Enregistrement résolu une fois la scène quittée : elle se nomme, dans un toast ordinaire.
-  if (toastManager.hasSceneRegion() && openDialogueId(useGraphStore.getState()) === filename) {
-    toast(sceneMergeNotice(merge), 'info', undefined, undefined, { placement: 'scene', mono: true })
-  } else {
-    toast(mergeNotice(merge, title ?? dialogueDocumentId(filename)), 'info')
-  }
-}
-
 export interface UseDialogueLoaderReturn {
   isLoadingDialogue: boolean
   activeDialogueFilename: string | null
@@ -155,7 +131,6 @@ export function useDialogueLoader(
   const eventsRef = useRef(events)
   eventsRef.current = events
   const titleRefreshTimerRef = useRef<number | null>(null)
-  const quietMergeAnnouncedAtRef = useRef(-Infinity)
   const lastNetworkErrorRef = useRef<{ message: string; timestamp: number } | null>(null)
   const saveRetryBlockedUntilRef = useRef<number>(0)
   /** Échec non passager : pas de relance avant une nouvelle modification de ce dialogue. */
@@ -172,7 +147,6 @@ export function useDialogueLoader(
 
   const notifySaveOutcome = useCallback(
     (response: SaveOutcome | undefined) => {
-      if (response?.merge) announceMerge(response.merge, response, toast, quietMergeAnnouncedAtRef)
       if (response?.titleChanged) {
         if (titleRefreshTimerRef.current !== null) window.clearTimeout(titleRefreshTimerRef.current)
         titleRefreshTimerRef.current = window.setTimeout(() => {
@@ -180,7 +154,7 @@ export function useDialogueLoader(
         }, TITLE_LIST_REFRESH_MS)
       }
     },
-    [toast],
+    [],
   )
   useEffect(
     () => () => {
@@ -281,7 +255,7 @@ export function useDialogueLoader(
     if (!routeTarget) return
     if (
       activeDialogueFilenameRef.current?.replace(/\.json$/i, '') ===
-      routeTarget.normalizedDialogueId
+        routeTarget.normalizedDialogueId
     ) {
       return
     }

@@ -1,7 +1,6 @@
 /**
  * Types TypeScript pour l'API Graph Editor.
  */
-import type { MergeReport } from '../utils/sceneMerge'
 
 import type { ContextSelection, ReasoningEffort } from './api'
 
@@ -30,10 +29,6 @@ export interface GraphEdgePayload {
 export interface SaveOutcome {
   success: boolean
   filename: string
-  /** La scène avait été modifiée ailleurs : les deux versions sont réunies, voici où elles se touchaient. */
-  merge?: MergeReport
-  /** Titre de la scène réunie : elle peut ne plus être à l'écran quand on l'annonce. */
-  title?: string
   /** Cet enregistrement portait un nouveau titre : la bibliothèque est à rafraîchir. */
   titleChanged?: boolean
 }

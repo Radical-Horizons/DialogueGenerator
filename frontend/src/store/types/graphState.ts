@@ -21,6 +21,8 @@ export interface JournalRecovery {
   entry: JournalEntry
   /** Un autre enregistrement que les nôtres est passé depuis la révision d'où partait la saisie perdue. */
   conflict: boolean
+  /** La scène est revenue d'une sauvegarde depuis : la saisie perdue la remplace, sans fusion. */
+  recovered: boolean
   /** État d'où partait la saisie perdue ; `null` si l'entrée, d'avant la fusion, ne le dit pas. */
   base: StoredScene | null
 }
@@ -92,7 +94,7 @@ export interface GraphSnapshotHeader {
 }
 
 /** Ce qui remplace l'état du serveur : il garde alors celui-ci comme version de la scène (10.5). */
-export type VersionOrigin = 'lot' | 'rename' | 'restore' | 'merge' | 'conflict'
+export type VersionOrigin = 'lot' | 'rename' | 'restore' | 'merge' | 'conflict' | 'recovery'
 
 export interface VersionMark {
   origin: VersionOrigin

@@ -57,6 +57,7 @@ describe('OpenScene : messages communs aux trois vues', () => {
         journalRecovery: {
           documentId: 'forgeron',
           conflict: false,
+          recovered: false,
           base: null,
           entry: {
             userId: 'ana',

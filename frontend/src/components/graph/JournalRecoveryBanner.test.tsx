@@ -25,13 +25,13 @@ const entry: JournalEntry = {
 const signIn = (id: string) =>
   useAuthStore.setState({ user: { id, username: id, role: 'writer', is_active: true } })
 
-function propose(conflict: boolean, documentId = 'scene-a') {
+function propose(conflict: boolean, documentId = 'scene-a', recovered = false) {
   signIn('ana')
   const resumeJournal = vi.fn()
   const discardJournalRecovery = vi.fn()
   useGraphStore.setState({
     documentId: 'scene-a',
-    journalRecovery: { documentId, entry, conflict, base: null },
+    journalRecovery: { documentId, entry, conflict, recovered, base: null },
     resumeJournal,
     discardJournalRecovery,
   })
@@ -98,6 +98,14 @@ describe('JournalRecoveryBanner', () => {
     render(<JournalRecoveryBanner />)
     expect(screen.getByTestId('journal-recovery-conflict')).toHaveTextContent(
       'MODIFIÉ AILLEURS DEPUIS · REPRENDRE RÉUNIT LES DEUX',
+    )
+  })
+
+  it('scène récupérée d’une sauvegarde depuis : Reprendre remet celle de l’auteur', () => {
+    propose(true, 'scene-a', true)
+    render(<JournalRecoveryBanner />)
+    expect(screen.getByTestId('journal-recovery-conflict')).toHaveTextContent(
+      'SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE DEPUIS · REPRENDRE REMET LA VÔTRE',
     )
   })
 

@@ -108,10 +108,10 @@ export default tseslint.config(
   { files: ['src/store/**/*.ts'], ignores: ['**/*.test.ts'], rules: storeSize(400) },
   // Stores encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part.
   ...Object.entries({
-    'src/store/slices/persistenceSlice.ts': 894,
+    'src/store/slices/persistenceSlice.ts': 799,
     'src/store/slices/generationSlice.ts': 770,
     'src/store/sceneLotStore.ts': 546,
-    'src/store/editJournalStore.ts': 534,
+    'src/store/editJournalStore.ts': 465,
     'src/store/contextConfigStore.ts': 484,
     'src/store/slices/edgeSlice.ts': 407,
     'src/store/rewriteStore.ts': 403,

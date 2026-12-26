@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useGraphStore } from '../store/graphStore'
+import { toastManager } from '../store/toastStore'
 import * as documentsAPI from '../api/documents'
 
 vi.mock('../api/documents', () => ({
@@ -76,7 +77,9 @@ describe('saveDialogue — conflit de révision', () => {
       .mockResolvedValueOnce({ revision: 10 })
     vi.mocked(documentsAPI.putLayout).mockResolvedValue({ revision: 3 })
 
-    const response = await useGraphStore.getState().saveDialogue()
+    const show = vi.spyOn(toastManager, 'show')
+
+    await useGraphStore.getState().saveDialogue()
 
     const docCalls = vi.mocked(documentsAPI.putDocument).mock.calls
     expect(docCalls).toHaveLength(2)
@@ -88,7 +91,7 @@ describe('saveDialogue — conflit de révision', () => {
     expect(state.hasUnsavedChanges).toBe(false)
     expect(state.syncStatus).toBe('synced')
     // Même texte au serveur : rien n'a été réuni, rien à annoncer.
-    expect(response.merge).toBeUndefined()
+    expect(show).not.toHaveBeenCalled()
     expect(docCalls[1][1].versionOrigin).toBeUndefined()
   })
 

@@ -1,4 +1,4 @@
-/** Ce que l'auteur lit quand sa scène avait été modifiée ailleurs et que les deux versions sont réunies. */
+/** Ce que l'auteur lit quand sa scène avait été modifiée ailleurs, ou récupérée d'une sauvegarde. */
 import type { MergedHeaderPart, MergeReport } from './sceneMerge'
 
 const HEADER_LABELS: Record<MergedHeaderPart, string> = { title: 'titre', scene: 'fiche', flags: 'flags' }
@@ -41,4 +41,13 @@ export function mergeNotice(report: MergeReport, title: string): string {
   ]
     .filter(Boolean)
     .join(' ')
+}
+
+/** Scène supprimée puis récupérée d'une sauvegarde pendant qu'elle restait ouverte ici, plus avancée. */
+export const sceneRecoveryNotice =
+  'SCÈNE RÉCUPÉRÉE D’UNE SAUVEGARDE\nCELLE D’ICI RESTE · L’ÉTAT RÉCUPÉRÉ EST DANS VERSIONS'
+
+/** La même annonce hors de la scène. */
+export function recoveryNotice(title: string): string {
+  return `« ${title} » avait été récupérée d’une sauvegarde : la scène d’ici reste, l’état récupéré est dans Versions.`
 }

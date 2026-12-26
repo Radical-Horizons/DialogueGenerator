@@ -6,6 +6,7 @@
  * Gardés sur ce poste (`localStorage`), jamais dans le document, son journal d'édition ni l'export.
  */
 import { create } from 'zustand'
+import type { DisplacedOption } from '../utils/editJournalModel'
 
 export const RECEIVED_TEXTS_STORAGE_KEY = 'dialogueGenerator.receivedTexts.v1'
 
@@ -92,6 +93,22 @@ export const useReceivedTextsStore = create<ReceivedTextsState>((set) => ({
   },
   reload: () => set({ texts: readAll() }),
 }))
+
+/** Options qui n'ont plus de place dans leur réplique : quatre au plus. */
+export function keepDisplacedOptions(dialogueId: string, displaced: readonly DisplacedOption[]): void {
+  for (const { nodeId, speaker, option } of displaced) {
+    useReceivedTextsStore.getState().keep({
+      id: option.callId ?? `${dialogueId}|${nodeId}|${option.line}`,
+      dialogueId,
+      reason: 'full',
+      speaker,
+      title: option.title,
+      line: option.line,
+      choices: option.choices.map((choice) => (typeof choice.text === 'string' ? choice.text : '')),
+      costUsd: option.costUsd,
+    })
+  }
+}
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
