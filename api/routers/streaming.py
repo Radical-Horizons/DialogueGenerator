@@ -44,6 +44,7 @@ from api.dependencies import (
     get_unity_dialogue_orchestrator,
     require_non_guest,
 )
+from core.llm.usage_recording import INTERRUPTED_MESSAGE
 from services.document_persistence_service import DocumentPersistenceService
 from models.llm_usage import OPENING_ENDPOINT
 from services.llm_usage_service import LLMUsageService
@@ -64,7 +65,6 @@ from api.utils.sse_stream import (
 from api.middleware.billable_user_context import push_billable_user_id, reset_billable_user_id
 from api.utils.job_ownership import job_owner_key
 from services.generation_stream import (
-    INTERRUPTED_MESSAGE,
     SERVER_STOPPED_MESSAGE,
     GenerationStreamSink,
     empty_draft,
@@ -153,6 +153,7 @@ def _generation_sink(job_id: str, orchestrator: UnityDialogueOrchestrator, model
     return GenerationStreamSink(
         model_name=model_name,
         publish=lambda payload: job_manager.append_event(job_id, payload),
+        stopped_by_author=lambda: job_manager.is_cancelled(job_id),
         pricing_service=getattr(usage_service, "pricing_service", None),
     )
 
@@ -167,8 +168,7 @@ def _sink_state(job: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 
 def _record_interrupted(job_id: str, orchestrator: UnityDialogueOrchestrator, message: str) -> None:
     """Inscrit l'usage estimé d'un appel interrompu ou en erreur (aucun pour le client factice)."""
-    job_manager = get_job_manager()
-    job = job_manager.get_job(job_id)
+    job = get_job_manager().get_job(job_id)
     sink = (job or {}).get("stream_sink")
     usage_service = getattr(orchestrator, "usage_service", None)
     if isinstance(sink, GenerationStreamSink) and usage_service is not None:
@@ -178,7 +178,6 @@ def _record_interrupted(job_id: str, orchestrator: UnityDialogueOrchestrator, me
             request_id=job_id,
             endpoint=GENERATE_USAGE_ENDPOINT,
             error_message=message,
-            interrupted=job_manager.is_cancelled(job_id),
         )
 
 

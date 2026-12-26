@@ -30,9 +30,9 @@ from core.llm.llm_client import ILLMClient
 from core.llm.provider_call import call_provider
 from core.llm.tracking_format import STRUCTURED_OUTPUT_INSTRUCTION_SUFFIX, STRUCTURED_TOOL_NAME
 from core.llm.usage_recording import (
-    CALL_CANCELLED_MESSAGE,
+    cancellation_reason,
     cancelled_in_flight,
-    mark_recorded,
+    claim_cancelled_call,
     record_off_loop,
 )
 from services.context_truncator import count_literal_tokens
@@ -152,6 +152,7 @@ class ChatToolsClient(ILLMClient):
         usage = CallUsage()
         received: Optional[str] = None
         failure: Optional[str] = None
+        by_author = False
         try:
             response = await call_provider(self.model_name, lambda: self._complete(params))
             received = response.model_dump_json()
@@ -165,10 +166,10 @@ class ChatToolsClient(ILLMClient):
                 )
             return answer
         except asyncio.CancelledError as exc:
-            failure = CALL_CANCELLED_MESSAGE
+            failure, by_author = cancellation_reason()
             if cancelled_in_flight(exc):
                 usage = _estimated_input(sent)
-            mark_recorded(exc)
+            claim_cancelled_call()
             raise
         except LLMProviderError as exc:
             failure = exc.provider_detail
@@ -185,6 +186,7 @@ class ChatToolsClient(ILLMClient):
                 duration_ms=int((time.monotonic() - started) * 1000),
                 k=k,
                 failure=failure,
+                interrupted=by_author,
                 prompt=sent,
                 response=received,
             )
@@ -217,6 +219,7 @@ class ChatToolsClient(ILLMClient):
         duration_ms: int,
         k: int,
         failure: Optional[str],
+        interrupted: bool,
         prompt: str,
         response: Optional[str],
     ) -> None:
@@ -245,6 +248,7 @@ class ChatToolsClient(ILLMClient):
                     endpoint=self.endpoint,
                     k_variants=k,
                     error_message=failure,
+                    interrupted=interrupted,
                     prompt=prompt,
                     response=response,
                 )

@@ -71,11 +71,11 @@ from api.utils.sse_stream import (
 )
 from constants import Defaults
 from core.context.context_builder import ContextBuilder
+from core.llm.usage_recording import INTERRUPTED_MESSAGE
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
 from services.generation_stream import (
-    INTERRUPTED_MESSAGE,
     SERVER_STOPPED_MESSAGE,
     GenerationStreamSink,
     describe_generation_error,
@@ -236,6 +236,7 @@ async def run_graph_generation_job(
     sink = GenerationStreamSink(
         model_name=model_id,
         publish=lambda payload: manager.append_event(job_id, payload),
+        stopped_by_author=lambda: manager.is_cancelled(job_id),
         pricing_service=pricing_service,
     )
     job = manager.get_job(job_id)
@@ -291,7 +292,6 @@ async def run_graph_generation_job(
             request_id=job_id,
             endpoint=USAGE_ENDPOINT,
             error_message=INTERRUPTED_MESSAGE if by_author else SERVER_STOPPED_MESSAGE,
-            interrupted=by_author,
         )
         if not by_author:
             # Le journal se clôt comme une interruption.

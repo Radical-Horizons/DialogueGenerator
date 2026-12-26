@@ -27,12 +27,13 @@ from core.llm.mistral_client import MistralClient
 from core.llm.openai.client import OpenAIClient
 from core.llm.openai.stream_parser import StreamChunk
 from core.llm.openrouter_client import OpenRouterClient
-from core.llm.usage_recording import CALL_CANCELLED_MESSAGE
+from core.llm.usage_recording import CALL_CANCELLED_MESSAGE, INTERRUPTED_MESSAGE
 from services.generation_stream import (
     GenerationStreamSink,
     record_interrupted_usage,
     stream_generation_to,
 )
+from services.graph_node_orchestrator import GraphNodeOrchestrator
 from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 
 TERRA = "gpt-6.1-terra"
@@ -47,6 +48,21 @@ USAGE = {
 }
 
 Handler = Callable[[Dict[str, Any]], Any]
+
+_unanswered: List[None] = []
+"""Appels partis vers un fournisseur muet pendant le test."""
+
+
+@pytest.fixture(autouse=True)
+def _no_call_out() -> None:
+    """Chaque test compte ses propres appels sans réponse."""
+    _unanswered.clear()
+
+
+async def _until_unanswered(task: "asyncio.Task[Any]") -> None:
+    """Attend que la tâche ait un appel en vol, quelle que soit la charge de la machine."""
+    while not _unanswered and not task.done():
+        await asyncio.wait({task}, timeout=0.01)
 
 
 @pytest.fixture(autouse=True)
@@ -124,6 +140,7 @@ def _refuse(status: int, headers: Optional[Dict[str, str]] = None) -> httpx.Resp
 
 async def _silent(_: Dict[str, Any]) -> httpx.Response:
     """Fournisseur qui ne répond jamais."""
+    _unanswered.append(None)
     await asyncio.Event().wait()
     raise AssertionError("jamais atteint")
 
@@ -593,6 +610,7 @@ def _silent_mistral(usage_service: Any) -> MistralClient:
 
 async def _silent_call(**_: Any) -> None:
     """Appel du SDK Mistral sans réponse."""
+    _unanswered.append(None)
     await asyncio.Event().wait()
 
 
@@ -628,7 +646,7 @@ async def test_call_cancelled_in_flight_says_why(client: Callable[[Any], Any]) -
     """Arrêt du serveur pendant l'appel : échec inscrit avec sa raison et son entrée, qui est facturée."""
     usage = _usage()
     task = asyncio.create_task(_collect(client(usage), streaming=False))
-    await asyncio.wait({task}, timeout=0.05)
+    await _until_unanswered(task)
 
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
@@ -661,19 +679,33 @@ async def test_call_cancelled_between_two_attempts_costs_nothing(monkeypatch: py
     assert (row["success"], row["total_tokens"]) == (False, 0)
 
 
-async def test_cancelled_client_without_stream_is_counted_once() -> None:
-    """Client sans diffusion interrompu en vol : il inscrit son entrée, le job n'y ajoute rien."""
-    usage = _usage()
+def _silent_chain(usage: MagicMock) -> FallbackLLMClient:
+    """Chaîne de repli dont le premier client répond d'un bloc, et ne répond jamais."""
     chain = _chain_without_stream(usage)
     chain._get_client(0).client.chat.complete_async = _silent_call
-    task = asyncio.create_task(_cancelled_job(chain, usage))
-    await asyncio.wait({task}, timeout=0.05)
+    return chain
+
+
+@pytest.mark.parametrize(
+    ("by_author", "reason"),
+    [(True, INTERRUPTED_MESSAGE), (False, CALL_CANCELLED_MESSAGE)],
+    ids=["auteur", "arrêt du serveur"],
+)
+@pytest.mark.parametrize("client", [_silent_openrouter, _silent_mistral, _silent_chain], ids=["openrouter", "mistral", "chaîne"])
+async def test_cancelled_client_without_stream_is_counted_once(
+    client: Callable[[MagicMock], Any], by_author: bool, reason: str
+) -> None:
+    """Client sans diffusion interrompu en vol : il inscrit son entrée et qui l'a arrêté, le job n'ajoute rien."""
+    usage = _usage()
+    task = asyncio.create_task(_cancelled_job(client(usage), usage, by_author=by_author))
+    await _until_unanswered(task)
 
     task.cancel()
     await task
 
     (row,) = _rows(usage)
     assert row["request_id"] != "job" and row["prompt_tokens"] > 0
+    assert (row["interrupted"], row["error_message"]) == (by_author, reason)
 
 
 async def test_unusable_answer_without_stream_is_counted_once() -> None:
@@ -811,12 +843,79 @@ async def test_fallback_cancelled_in_flight_is_counted_after_a_recorded_failure(
     assert [row["endpoint"] for row in _rows(usage)] == ["test", "job"]
 
 
-async def _cancelled_job(client: Any, usage: MagicMock) -> None:
-    """Génération sous un puits que l'auteur annule, puis inscription de l'interruption."""
-    sink = GenerationStreamSink(model_name=TERRA, pricing_service=usage.pricing_service)
+async def test_author_stop_after_the_whole_answer_keeps_its_real_usage() -> None:
+    """Flux arrêté entre la réponse finale et sa fermeture : tokens réels, et l'arrêt reste celui de l'auteur."""
+    answered = asyncio.Event()
+
+    async def body() -> AsyncIterator[bytes]:
+        yield _sse({"type": "response.completed", "response": _response_body(TERRA)}).content
+        answered.set()
+        await asyncio.Event().wait()
+
+    usage = _usage()
+    provider = _Provider(
+        terra=lambda _: httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body())
+    )
+    task = asyncio.create_task(_cancelled_job(provider.client(usage_service=usage), usage))
+    await answered.wait()
+
+    task.cancel()
+    await task
+
+    (row,) = _rows(usage)
+    assert (row["total_tokens"], row["success"]) == (18000, False)
+    assert (row["interrupted"], row["error_message"]) == (True, INTERRUPTED_MESSAGE)
+
+
+_ONE_OUTCOME_LEFT = {
+    "text": "Tenter",
+    "test": "Force:8",
+    "testFailureNode": "a",
+    "testSuccessNode": "b",
+    "testCriticalSuccessNode": "c",
+}
+
+
+@pytest.mark.parametrize("choice", [{"text": "Partir"}, _ONE_OUTCOME_LEFT], ids=["réponse", "issue de test"])
+async def test_call_cancelled_in_a_task_group_is_counted_once(choice: Dict[str, Any]) -> None:
+    """« Tous les choix » passe par un groupe de tâches : le job sait quand même l'appel déjà inscrit."""
+    usage = _usage()
+    task = asyncio.create_task(_cancelled_job(_silent_chain(usage), usage, choice=choice))
+    await _until_unanswered(task)
+
+    task.cancel()
+    await task
+
+    (row,) = _rows(usage)
+    assert row["request_id"] != "job"
+
+
+async def _cancelled_job(
+    client: Any, usage: MagicMock, *, by_author: bool = True, choice: Optional[Dict[str, Any]] = None
+) -> None:
+    """Génération annulée sous un puits, puis inscription de l'interruption, comme le fait le job.
+
+    Args:
+        client: Client LLM appelé.
+        usage: Suivi d'usage du client et du job.
+        by_author: L'auteur a demandé l'arrêt.
+        choice: Réponse à prolonger par « tous les choix » ; sans elle, un seul nœud est demandé.
+    """
+    sink = GenerationStreamSink(
+        model_name=TERRA, stopped_by_author=lambda: by_author, pricing_service=usage.pricing_service
+    )
     with pytest.raises(asyncio.CancelledError):
         with stream_generation_to(sink):
-            await UnityDialogueGenerationService().generate_dialogue_node(client, "prompt")
+            if choice is None:
+                await UnityDialogueGenerationService().generate_dialogue_node(client, "prompt")
+            else:
+                await GraphNodeOrchestrator().generate(
+                    llm_client=client,
+                    parent_node_id="P",
+                    parent_node_content={"id": "P", "choices": [choice]},
+                    user_instructions="Suite",
+                    generate_all_choices=True,
+                )
     record_interrupted_usage(sink, usage, request_id="job", endpoint="job", error_message="annulée")
 
 

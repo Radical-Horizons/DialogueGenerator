@@ -29,9 +29,9 @@ from core.llm.tracking_format import (
     format_tracked_prompt,
 )
 from core.llm.usage_recording import (
-    CALL_CANCELLED_MESSAGE,
+    cancellation_reason,
     cancelled_in_flight,
-    mark_recorded,
+    claim_cancelled_call,
     record_off_loop,
 )
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
@@ -189,6 +189,7 @@ class OpenAIClient(ILLMClient):
         response: Optional[Any] = None
         received_text: Optional[str] = None
         failure: Optional[str] = None
+        by_author = False
         try:
             response = await self._make_api_call_with_protection(params)
             if response.status == "failed":
@@ -200,10 +201,10 @@ class OpenAIClient(ILLMClient):
             failure = str(answer) if isinstance(answer, UnusableAnswer) else None
             return answer
         except asyncio.CancelledError as exc:
-            failure = CALL_CANCELLED_MESSAGE
+            failure, by_author = cancellation_reason()
             if cancelled_in_flight(exc):
                 received_text = ""
-            mark_recorded(exc)
+            claim_cancelled_call()
             raise
         except LLMProviderError as exc:
             failure = exc.provider_detail
@@ -223,6 +224,7 @@ class OpenAIClient(ILLMClient):
                     prompt=tracked_prompt,
                     duration_ms=int((time.time() - start_time) * 1000),
                     failure=failure,
+                    interrupted=by_author,
                     k=k,
                 )
             )
@@ -249,6 +251,7 @@ class OpenAIClient(ILLMClient):
         prompt: str,
         duration_ms: int,
         failure: Optional[str],
+        interrupted: bool,
         k: int,
     ) -> None:
         """Inscrit une variante à l'usage, aux tokens de sa réponse (0 sans réponse).
@@ -260,6 +263,7 @@ class OpenAIClient(ILLMClient):
             prompt: Prompt envoyé, instructions système comprises.
             duration_ms: Durée de l'appel.
             failure: Raison de l'échec, détail du fournisseur compris ; ``None`` = réponse exploitable.
+            interrupted: L'auteur a demandé l'arrêt.
             k: Nombre de variantes de la demande.
         """
         if not self.usage_service:
@@ -283,6 +287,7 @@ class OpenAIClient(ILLMClient):
                 endpoint=self.endpoint,
                 k_variants=k,
                 error_message=failure,
+                interrupted=interrupted,
                 prompt=prompt,
                 response=raw_response,
                 **usage,
@@ -334,6 +339,7 @@ class OpenAIClient(ILLMClient):
         for rank in range(1, k + 1):
             start_time = time.time()
             failure: Optional[str] = _STREAM_ABANDONED_MESSAGE
+            by_author = False
             emitted = False
             received_text: Optional[str] = None
             # Réponse finale, terminée ou non : c'est elle qui porte l'usage facturé.
@@ -392,7 +398,7 @@ class OpenAIClient(ILLMClient):
                 failure = str(answer) if isinstance(answer, UnusableAnswer) else None
                 yield answer
             except asyncio.CancelledError:
-                failure = CALL_CANCELLED_MESSAGE
+                failure, by_author = cancellation_reason()
                 raise
             except LLMProviderError as e:
                 failure = e.provider_detail
@@ -420,6 +426,7 @@ class OpenAIClient(ILLMClient):
                             prompt=tracked_prompt,
                             duration_ms=int((time.time() - start_time) * 1000),
                             failure=failure,
+                            interrupted=by_author,
                             k=k,
                         )
                     )

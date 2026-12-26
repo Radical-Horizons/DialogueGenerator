@@ -11,7 +11,8 @@ from api.routers.auth import get_current_user
 from api.schemas.dialogue import ContextSelection
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import ILLMClient
-from services.generation_stream import INTERRUPTED_MESSAGE, SERVER_STOPPED_MESSAGE
+from core.llm.usage_recording import INTERRUPTED_MESSAGE
+from services.generation_stream import SERVER_STOPPED_MESSAGE
 from services.generation_stream import INTERNAL_ERROR_MESSAGE
 
 @pytest.fixture
