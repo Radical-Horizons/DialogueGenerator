@@ -14,29 +14,27 @@ const HOVER_CLASSES =
   '`dg-menu-item`, `dg-list-row`, `dg-tinted-row`, `dg-label-btn`, `dg-segment`, `dg-btn-primary`, `dg-btn-danger`, ou le `<button>` nu'
 
 const HOVER_IN_JS = [
-  // Un geste qui écrit le style de l'élément, sous toutes ses formes : `e.currentTarget.style.color = …`.
-  'AssignmentExpression > MemberExpression.left > MemberExpression.object[property.name="style"] MemberExpression[property.name=/^(currentTarget|target)$/]',
-  'JSXAttribute[name.name=/^on(Mouse(Enter|Leave|Over|Out)|Pointer(Enter|Leave)|Focus|Blur)$/] AssignmentExpression > MemberExpression.left > MemberExpression.object[property.name="style"]',
+  // Le style de l'élément de l'événement, quelle que soit l'écriture : affectation, `setProperty`, `Object.assign`.
+  'MemberExpression[property.name="style"] MemberExpression[property.name=/^(currentTarget|target)$/]',
+  'JSXAttribute[name.name=/^on(Mouse(Enter|Leave|Over|Out)|Pointer(Enter|Leave)|Focus|Blur)$/] :matches(AssignmentExpression > MemberExpression.left, CallExpression > MemberExpression.callee[property.name=/^(set|remove)Property$/]) > MemberExpression.object[property.name="style"]',
 ].map((selector) => ({
   selector,
   message: `Survol ou focus écrit en JavaScript : la valeur reste collée après un rendu. Poser une classe de \`src/interactions.css\` (${HOVER_CLASSES}).`,
 }))
 
 const NO_FOCUS_RING = {
-  selector: 'Property[key.name="outline"][value.value="none"]',
+  selector: 'Property[key.name="outline"] :matches(Literal[value="none"], Literal[value=0])',
   message:
     "Retire l'anneau de focus du clavier. Un panneau en `tabIndex={-1}` prend `dg-focus-panel`, un champ dont la boîte dit le focus `dg-bare-field`, une recherche `dg-search-field` (`src/interactions.css`).",
 }
 
-const RAW_LAYER = [
-  'Property[key.name="zIndex"] > Literal[value>=10]',
-  'JSXAttribute[name.name="zIndex"] Literal[value>=10]',
-  'VariableDeclarator[id.name=/zIndex|_Z(_|$)/i] Literal[value>=10]',
-].map((selector) => ({
-  selector,
+const RAW_LAYER = {
+  // Descendants, pas enfants directs : la valeur se cache aussi dans une condition, un repli ou un défaut de prop.
+  selector:
+    ':matches(Property[key.name="zIndex"], JSXAttribute[name.name="zIndex"], VariableDeclarator[id.name=/zIndex|_Z(_|$)/i], AssignmentExpression[left.property.name="zIndex"]) Literal[value>=10]',
   message:
     'Couche écrite en nombre : prendre `layer.<nom>` (`src/theme/layers.ts`), la seule échelle. Un ordre local à un bloc reste sous 10.',
-}))
+}
 
 const MAX_COMPONENT_LINES = 300
 
@@ -84,7 +82,7 @@ export default tseslint.config(
     files: APP_SOURCES,
     ignores: TEST_SOURCES,
     rules: {
-      'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING, ...RAW_LAYER],
+      'no-restricted-syntax': ['error', WHOLE_GRAPH_STORE, ...HOVER_IN_JS, NO_FOCUS_RING, RAW_LAYER],
     },
   },
   {
