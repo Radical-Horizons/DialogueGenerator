@@ -521,7 +521,23 @@ describe('interrompre et abandonner', () => {
     expect(store().job?.status).toBe('cancelled')
   })
 
-  it('abandonner : le suivi cesse, la revue se vide, l’aperçu est relu ; refusé, tout reste', async () => {
+  it('abandonner pendant une relecture : la réponse qui arrive ne remet pas le lot, et il n’est plus demandé', async () => {
+    await open(running())
+    const reading = deferred<SceneLotJob>()
+    const late = running({ current: 1 })
+    vi.mocked(getSceneLot).mockReturnValueOnce(reading.promise).mockResolvedValue(late)
+    await wait(800)
+    vi.mocked(cancelSceneLot).mockResolvedValue(job({ status: 'cancelled', results: {} }))
+    await act(async () => void (await store().cancel()))
+    vi.mocked(abandonSceneLot).mockResolvedValue(undefined as never)
+    await act(async () => void (await store().abandon()))
+    reading.resolve(late)
+    await wait(5000)
+    expect(store()).toMatchObject({ job: null, pollError: null })
+    expect(getSceneLot).toHaveBeenCalledTimes(1)
+  })
+
+  it('abandonner : la revue se vide, l’aperçu est relu ; refusé, tout reste', async () => {
     const stopped = job({ status: 'cancelled' })
     useSceneLotStore.setState({ job: stopped, reviewOpen: true, reviewCurrent: 'START|0|-', reviewRejected: new Set(['START|1|-']) })
     vi.mocked(abandonSceneLot).mockRejectedValueOnce(new Error('Refusé'))
