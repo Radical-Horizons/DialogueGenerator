@@ -19,7 +19,7 @@ Le backend peut **télécharger le GDD depuis Notion** et l’écrire sous `data
 
 **Token** : si `notion_token.secret` est absent ou vide, le service utilise la variable d’environnement `NOTION_API_KEY` (voir `GddNotionSyncConfigStore.read_token()`).
 
-**Construction initiale des sources** : pour aligner `settings.json` sur le workspace Notion, le dépôt fournit `scripts.build_gdd_notion_settings_from_notion` (clé Notion dans `.env`). Détails : `.cursor/rules/gdd_notion_sync_builder.mdc`.
+**Construction initiale des sources** : pour aligner `settings.json` sur le workspace Notion, le dépôt fournit `scripts.build_gdd_notion_settings_from_notion` (clé Notion dans `.env`). Détails : `.claude/rules/gdd_notion_sync_builder.md`.
 
 ## Configuration (aperçu)
 

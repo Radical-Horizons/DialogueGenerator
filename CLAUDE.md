@@ -2,7 +2,7 @@
 
 Fichier d'instructions canonique du dépôt. `AGENTS.md` n'est qu'un pointeur vers celui-ci.
 
-DialogueGenerator est une app React + FastAPI de génération de dialogues RPG via LLM. Pas de base de données ni de Docker — toutes les données sont fichiers (JSON dans `data/`).
+DialogueGenerator est une app React + FastAPI de génération de dialogues RPG via LLM. Pas de Docker ni de serveur de base : les scènes sont des fichiers JSON (`Assets/`), le GDD et les réglages des fichiers de `data/`, et une base **SQLite** (`data/app.db`) porte comptes, partages, collections, réglages par compte, conversations et recherche — `.claude/rules/storage.md`.
 
 ## Règles toujours actives
 
@@ -32,6 +32,7 @@ premier fichier. Voir `.claude/rules/claude_harness_authoring.md`.
 | Tu touches à… | Règle chargée |
 |---|---|
 | `api/**/*.py` (routers, schemas) | `.claude/rules/backend_api.md` |
+| `services/repositories/**`, base SQLite, migration, nouvel état enregistré | `.claude/rules/storage.md` |
 | `api/schemas/**`, validation Unity, erreurs inline graphe | `.claude/rules/api_validation_errors.md` |
 | `frontend/**` (général) | `.claude/rules/frontend.md` |
 | **Refonte UI 2026** — tout écran de la maquette (1c, 2a–2e), branche `refonte-ui-2026` | `.claude/rules/ui_redesign_2026.md` — ⚠️ **lire le HTML de `docs/design/refonte-ui-2026/` avant de coder** |
@@ -77,7 +78,7 @@ premier fichier. Voir `.claude/rules/claude_harness_authoring.md`.
 | N'importe quel `**/*.py` — imports, types, architecture | `.claude/rules/python.md` |
 | `.claude/agents/**` — déléguer, revue multi-agents | `.claude/rules/subagents.md` |
 | `.claude/**/*.md` — écrire une règle / skill / commande | `.claude/rules/claude_harness_authoring.md` |
-| `.github/workflows/**` — CI, merge `data/`, relais `workflow_dispatch` | `.claude/rules/github_automation.md` |
+| `.github/**` — CI, Dependabot, merge `data/`, relais `workflow_dispatch` | `.claude/rules/github_automation.md` |
 
 ## Services
 
@@ -160,13 +161,13 @@ Spécialistes dans `.claude/agents/`. Invocables via l'outil `Agent` avec leur `
 - **Mettre à jour / diagnostiquer** : skill `bmad-core-tools:bmad` (« bmad setup », « bmad status »), ou directement `uv run --no-cache <bmad-core-tools>/skills/bmad/scripts/setup.py --project-root <racine> --skill <…/skills/bmad> --root <racine>/.claude/skills --root <cache plugin>/<module>/<version>/skills …` avec `--status` (lecture seule). Les `--root` des plugins sont obligatoires, sinon il ne voit pas les modules. Pas de `WinError 183` en 7 (vérifié le 2026-12-16). Un plugin se met à jour par sa marketplace ; `setup` ne fait que rafraîchir `_bmad/`.
 - ⚠️ **Ne pas lancer le nettoyage v6** (`migrate_v6.py --clean`) : il supprime `_bmad/_config/`, `_bmad/bmm/`, `_bmad/core/*.yaml`, que lisent encore `bmad-loop-setup` et des skills 6.10. Ce sont les seuls restes v6 de `_bmad/`.
 - Boucle **avec suivi en direct** : skill **`/loop-stories [N]`** (Claude Desktop, une session par story, `bmad-build` 7, vérification et fusion par la conversation cheffe ; journal dans le `.git` commun). `loop.py` lit la file et vérifie le plan `done` par `tickets.py`, sur l'arbre extrait de la ref (`git archive`) ; une story s'y nomme par sa référence (`20.12`).
-- **bmad-loop (boucle non supervisée) : hors service en 7.** Il ne cherche son skill de dev (`bmad-build-auto`, sinon `bmad-dev-auto`) que dans `.claude/skills/`, jamais dans un plugin, et en 7 il exige un arbre de tickets. `bmad-dev-auto` 6.10 a été retiré par `bmad setup`. Artefacts migrés le 2026-12-16 ; reste, pour le relancer, à installer le module method en portée projet. Le reste de sa doc tient : `psmux` ≥ 3.4.0, `pwsh` 7.3+, hooks `bmad-loop.exe relay` par chemin absolu dans `.claude/settings.json`, `.bmad-loop/policy.toml` gitignoré, worktree propre.
+- **bmad-loop (boucle non supervisée) : hors service en 7.** Il ne cherche son skill de dev (`bmad-build-auto`, sinon `bmad-dev-auto`) que dans `.claude/skills/`, jamais dans un plugin, et en 7 il exige un arbre de tickets. `bmad-dev-auto` 6.10 a été retiré par `bmad setup`. Artefacts migrés le 2026-12-16 ; reste, pour le relancer, à installer le module method en portée projet. Ses hooks `bmad-loop.exe relay` ont été retirés de `.claude/settings.json` le 2026-12-26 : `bmad-loop init` les repose. Le reste de sa doc tient : `psmux` ≥ 3.4.0, `pwsh` 7.3+, `.bmad-loop/policy.toml` gitignoré, worktree propre.
 - **Équivalents 7 non installés** : TEA existe en plugin `bmad-tea`, CIS en plugin `bmad-creative` (catalogue `bmad setup`) ; WDS n'en a pas. Les copies 6.10 du dépôt restent utilisées tant que ces plugins ne sont pas ajoutés.
 - ⚠️ Le cache du plugin garde `bmad-method/6.13.0-next` et `bmad-toolbox/6.13.0-next` : ne jamais en lire un skill à la main si le lanceur 7 échoue, c'est ce qui a fait tourner les stories 20.10 → 20.27 en 6.13. Relancer `bmad setup` à la place.
 
 ⚠️ Ne jamais écrire à la main sous `_bmad/` : `bmad setup` en est propriétaire (seul `_bmad/render/`, gitignoré, est son cache de rendu). Les surcharges durables vont dans `_bmad/custom/` (un fichier `<nom-du-skill>.toml` par skill surchargé). Epic 20 : `bmad-build.toml` et `bmad-build-auto.toml` chargent la même règle `ui_refonte_scene.md`.
 
-**Brownfield** : le dépôt a déjà ~259 fichiers pytest, ~231 Vitest et 60 specs Playwright. La contrainte « ne pas regénérer de tests déjà couverts » est injectée via `_bmad/custom/bmad-testarch-automate.toml` (`persistent_facts`) — elle remplace l'ancienne règle `tea_automate_brownfield.md`, devenue caduque quand les workflows TEA sont passés en skills.
+**Brownfield** : pytest, Vitest et Playwright couvrent déjà l'essentiel du dépôt. La contrainte « ne pas regénérer de tests déjà couverts » est injectée via `_bmad/custom/bmad-testarch-automate.toml` (`persistent_facts`) — elle remplace l'ancienne règle `tea_automate_brownfield.md`, devenue caduque quand les workflows TEA sont passés en skills.
 
 ## Caveats non évidents
 
@@ -208,6 +209,7 @@ Chaque fait appris vit dans la règle de son thème (tableau de routage ci-dessu
 | une génération dans une scène | `openSceneGeneration` / `useSceneGeneration`, réglages par `currentGraphGenerationSettings`, droits par `require_generation_rights` | `graph_generation.md`, `settings_profiles_templates.md` |
 | une route qui reçoit `context_selections` | contexte par `build_scene_context`, ligne dans `tests/api/test_scene_search_inventory.py` | `scene_gdd_search.md` |
 | un champ enregistré avec la scène | `buildSavePayload`, seule source du PUT et du journal local | `scene_saving.md` |
+| une table, une colonne, un fichier d'état dans `data/` | migration neuve (jamais une ancienne modifiée), écriture par `write_text_atomic`, `.gitignore` | `storage.md` |
 | un fichier à côté d'une scène | `scene_companion_paths`, sinon ni archivé ni récupéré | `scene_backups.md` |
 | un résultat payé gardé en mémoire | `wouldLoseText()`, sinon un rechargement le perd | `frontend_loading.md` |
 | un écran, une vue, un tiroir | import différé, `ViewErrorBoundary` ou `DrawerErrorBoundary`, `drawerStore` | `frontend.md` |

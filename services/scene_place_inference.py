@@ -21,7 +21,6 @@ import json
 import logging
 import os
 import re
-import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Literal, Mapping, Optional, Protocol, Sequence
@@ -30,6 +29,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from services.document_persistence_service import scene_sheet_path
+from services.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 
@@ -82,10 +82,8 @@ class PlaceGuesser(Protocol):
 
 
 def normalize_place_name(value: str) -> str:
-    """Nom comparable : sans accents, casse, apostrophes typographiques ni espaces doubles."""
-    folded = unicodedata.normalize("NFKD", value.replace("’", "'"))
-    plain = "".join(char for char in folded if not unicodedata.combining(char))
-    return _SPACES.sub(" ", plain).strip().lower()
+    """Clé de comparaison d'un nom de lieu."""
+    return comparable_name(value)
 
 
 def _clean(text: Any) -> str:

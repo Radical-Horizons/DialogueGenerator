@@ -38,7 +38,7 @@ class ValidationError:
     
     def to_dict(self) -> Dict[str, Any]:
         """Convertit en dictionnaire."""
-        result = {
+        result: Dict[str, Any] = {
             "type": self.type,
             "message": self.message,
             "severity": self.severity

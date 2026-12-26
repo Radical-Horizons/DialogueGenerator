@@ -16,7 +16,7 @@ import {
 import { speakerKey } from '../../../utils/sceneDramatis'
 import { listFiches, sceneDroppedFiches } from '../../../utils/sceneFicheChoices'
 import { chosenInSelection } from '../../../utils/sceneSearch'
-import type { ContextSelection, SuggestionEntityType, SuggestionItem } from '../../../types/api'
+import type { ContextSelection, EntityTypeStr, SuggestionEntityType, SuggestionItem } from '../../../types/api'
 import type { ContextSuggestionsSource } from '../../context/ContextSuggestionsPanel'
 import type { ContextOptimizeSource } from '../../context/ContextOptimizeModal'
 import { buildSceneOptimizeRequest, sceneContextCap, type SceneGenerationWithVoice } from './sceneOptimizeRequest'
@@ -48,7 +48,7 @@ export function acceptSceneSuggestions(type: SuggestionEntityType, names: string
 /** Suggestions liées au PNJ, au PJ et au lieu de la fiche, sauf ce qu'elle envoie déjà et ce que l'auteur a écarté. */
 export function useSceneSuggestionsSource(generation: SceneGenerationWithVoice, enabled: boolean): ContextSuggestionsSource {
   const triggers = useMemo(() => {
-    const list: Array<[string, string]> = []
+    const list: Array<[EntityTypeStr, string]> = []
     if (generation.npcSpeakerId) list.push(['character', generation.npcSpeakerId])
     if (generation.playerCharacterId) list.push(['character', generation.playerCharacterId])
     const place = generation.contextSelections.scene_location?.lieu
@@ -66,7 +66,7 @@ export function useSceneSuggestionsSource(generation: SceneGenerationWithVoice, 
   useEffect(() => {
     if (!key) return
     const { triggers: wanted, selected } = JSON.parse(key) as {
-      triggers: Array<[string, string]>
+      triggers: Array<[EntityTypeStr, string]>
       selected: ContextSelection
     }
     let cancelled = false

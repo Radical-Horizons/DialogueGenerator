@@ -75,7 +75,7 @@ Les specs de génération ouvrent l'emplacement à écrire et rejouent un job si
 
 - `e2e/e2e-llm-preflight.spec.ts` : preflight isolé (health, budget, auto-ajustement, fail-fast port).
 - `e2e/graph-node-accept-reject.spec.ts` : accept/reject avec jobs simulés (`e2e/helpers/writeSlotJob.ts`).
-- `.cursor/rules/workflow.mdc` : commandes, E2E, venv.
-- `.cursor/rules/frontend_testing.mdc` : tests frontend, E2E, LLM.
+- `.claude/rules/workflow.md` : commandes, E2E, venv.
+- `.claude/rules/frontend_testing.md` : tests frontend, E2E, LLM.
 - `README_API.md` : API REST.
 - `docs/troubleshooting/post-mortem-e2e-llm.md` : post-mortem des tests E2E LLM (causes, correctifs, leçons).

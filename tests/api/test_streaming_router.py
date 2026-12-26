@@ -10,6 +10,9 @@ from api.main import app
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import ContextSelection
 from core.llm.errors import LLMProviderError
+from core.llm.llm_client import ILLMClient
+from core.llm.usage_recording import INTERRUPTED_MESSAGE
+from services.generation_stream import SERVER_STOPPED_MESSAGE
 from services.generation_stream import INTERNAL_ERROR_MESSAGE
 
 @pytest.fixture
@@ -503,6 +506,54 @@ async def test_cancel_returns_draft_and_engaged_cost_and_records_usage(
     records = usage.repository.get_all()
     assert [(record.success, record.interrupted, record.action) for record in records] == [(False, True, action)]
     assert records[0].completion_tokens > 0
+    assert records[0].error_message == INTERRUPTED_MESSAGE
+
+
+@pytest.mark.asyncio
+async def test_server_stop_is_not_an_author_interruption(tmp_path) -> None:
+    """Tâche annulée par l'arrêt du serveur : le journal et l'usage le disent, `interrupted` reste faux."""
+    import asyncio
+
+    from api.routers import streaming as streaming_mod
+    from api.services.generation_job_manager import get_job_manager
+    from services.generation_stream import current_generation_sink
+    from services.llm_pricing_service import LLMPricingService
+    from services.llm_usage_service import LLMUsageService
+    from services.repositories.llm_usage_repository import FileLLMUsageRepository
+
+    usage = LLMUsageService(
+        repository=FileLLMUsageRepository(storage_dir=str(tmp_path / "usage")),
+        pricing_service=LLMPricingService(),
+    )
+    calling = asyncio.Event()
+
+    class SilentOrchestrator:
+        """Orchestrateur dont l'appel ne répond jamais."""
+
+        usage_service = usage
+
+        async def generate_with_events(self, request_data, check_cancelled):
+            current_generation_sink().begin_call("prompt " * 200)
+            calling.set()
+            await asyncio.Event().wait()
+            yield  # pragma: no cover
+
+    manager = get_job_manager()
+    job_id = manager.create_job(
+        {**_minimal_job_request(), "llm_model_identifier": "gpt-6.2-sol"}, owner_username="admin"
+    )
+    task = asyncio.create_task(streaming_mod.run_generation(job_id, SilentOrchestrator()))
+    await asyncio.wait_for(calling.wait(), timeout=5)
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    job = manager.get_job(job_id)
+    assert (job["status"], job["error"]) == ("cancelled", SERVER_STOPPED_MESSAGE)
+    assert (job["events"][-1]["code"], job["events"][-1]["message"]) == ("cancelled", SERVER_STOPPED_MESSAGE)
+    (record,) = usage.repository.get_all()
+    assert (record.success, record.interrupted, record.error_message) == (False, False, SERVER_STOPPED_MESSAGE)
 
 
 @pytest.mark.asyncio
@@ -577,8 +628,11 @@ async def test_unexpected_error_text_stays_in_the_log(
     from services.repositories.llm_usage_repository import FileLLMUsageRepository
     from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
-    class BrokenClient:
+    class BrokenClient(ILLMClient):
         """Client diffusé qui échoue après un premier morceau."""
+
+        async def generate_variants(self, prompt, **_kwargs):
+            raise AssertionError("la branche diffusée doit être prise")
 
         async def generate_variants_streaming(self, **_kwargs):
             yield StreamChunk(event_type="response.function_call_arguments.delta", data={"delta": '{"title":"T"'})

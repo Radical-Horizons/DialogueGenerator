@@ -70,7 +70,8 @@ def _build_test_node_parent_choice_map(
         tgt_node = nodes_by_id.get(tgt_s)
         if not tgt_node or str(tgt_node.get("type") or "") != "testNode":
             continue
-        ed = e.get("data") if isinstance(e.get("data"), dict) else {}
+        data = e.get("data")
+        ed: Dict[str, Any] = data if isinstance(data, dict) else {}
         edge_type = ed.get("edgeType")
         sh = e.get("sourceHandle")
         is_choice_edge = edge_type == "choice" or (
@@ -333,7 +334,7 @@ class AISlopDetector:
                         )
                     )
 
-        scan_pairs: List[Tuple[str, str, str]] = []
+        scan_pairs: List[Tuple[Literal["gpt_ism", "generic_phrase"], str, str]] = []
         if opts.include_gpt_isms:
             for sub, sug in DEFAULT_GPT_ISMS:
                 scan_pairs.append(("gpt_ism", sub.lower(), sug))

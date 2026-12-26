@@ -1,14 +1,6 @@
 """Schémas Pydantic pour la génération de dialogues."""
 from typing import Optional, List, Dict, Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
-import sys
-from pathlib import Path
-
-# Ajouter le répertoire racine au path pour importer constants
-_root_dir = Path(__file__).parent.parent.parent
-if str(_root_dir) not in sys.path:
-    sys.path.insert(0, str(_root_dir))
-
 from constants import Defaults, ModelNames
 from api.schemas.context_selection import GddSearch
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
@@ -171,7 +163,7 @@ class BasePromptRequest(BaseModel):
         default=ModelNames.GPT_5_MINI,
         description="Identifiant du modèle LLM (estimation tokens / coût / comptage prompt)",
     )
-    # Plafond API — doit couvrir le slider UI (COMPLETION_TOKENS_LIMITS.MAX) ; voir .cursor/rules/api_validation_errors.mdc
+    # Plafond API — doit couvrir le slider UI (COMPLETION_TOKENS_LIMITS.MAX) ; voir .claude/rules/api_validation_errors.md
     max_completion_tokens: Optional[int] = Field(
         default=None,
         ge=100,
@@ -270,68 +262,6 @@ class EstimateTokensResponse(BaseModel):
         if self.total_estimated_tokens is None:
             self.total_estimated_tokens = self.token_count
         return self
-
-
-class PrecomputedEntityRef(BaseModel):
-    """Référence à une fiche GDD pour lecture tokens précompilés."""
-
-    entity_type: Literal["characters", "locations", "items", "species", "communities"] = Field(
-        ...,
-        description="Catégorie de sélection API",
-    )
-    name: str = Field(..., min_length=1, description="Nom canonique GDD (champ Nom)")
-    mode: Literal["full", "excerpt"] = Field(default="full", description="Mode full ou excerpt")
-
-
-class PrecomputedEntityTokensRequest(BaseModel):
-    """Requête de lecture tokens depuis le cache disque de précompilation."""
-
-    entities: List[PrecomputedEntityRef] = Field(..., min_length=1, max_length=64)
-    organization_mode: str = Field(default="narrative", description="Mode d'organisation du contexte")
-    field_configs: Optional[Dict[str, List[str]]] = Field(
-        None,
-        description="Profil champs (identique estimate-tokens) ; repli sur standard si miss",
-    )
-    include_prompt_overhead: bool = Field(
-        default=False,
-        description="Inclure les sections prompt hors GDD (contrat, guides, etc.)",
-    )
-    user_instructions: str = Field(default=" ", description="Instructions scène (overhead)")
-    include_narrative_guides: bool = Field(default=True)
-    system_prompt_override: Optional[str] = None
-    game_rules: Optional[str] = None
-    author_profile: Optional[str] = None
-    vocabulary_config: Optional[Dict[str, str]] = None
-
-
-class PrecomputedEntityTokenRow(BaseModel):
-    """Tokens précompilés pour une fiche."""
-
-    entity_type: str
-    name: str
-    mode: str
-    token_count: int = Field(..., ge=0)
-    cache_hit: bool = Field(..., description="True si lu depuis le cache disque (sans reconcile global)")
-    profile_fallback: bool = Field(
-        default=False,
-        description="True si profil standard utilisé car le profil demandé était absent",
-    )
-    context_item: Optional[Dict[str, Any]] = Field(
-        None,
-        description="ContextItem sérialisé (pour fusion UI incrémentale)",
-    )
-
-
-class PrecomputedEntityTokensResponse(BaseModel):
-    """Somme des tokens précompilés pour les fiches demandées."""
-
-    entities: List[PrecomputedEntityTokenRow]
-    selection_tokens_sum: int = Field(..., ge=0)
-    prompt_overhead_tokens: int = Field(default=0, ge=0)
-    prompt_overhead_sections: Optional[List[Dict[str, Any]]] = Field(
-        None,
-        description="Sections prompt hors GDD (si include_prompt_overhead)",
-    )
 
 
 class ContextOptimizationRules(BaseModel):
@@ -471,7 +401,6 @@ class GenerateUnityDialogueRequest(BasePromptRequest):
         ),
     )
     reasoning_summary: Optional[Literal["auto"]] = Field(None, description="Format du résumé de reasoning (thinking summary). Uniquement 'auto' disponible (les résumés 'detailed' nécessitent une organisation OpenAI vérifiée Tier 2/3, non disponible actuellement). Si None, 'auto' est utilisé par défaut.")
-    top_p: Optional[float] = Field(None, ge=0.0, le=1.0, description="Nucleus sampling (0.0-1.0). Alternative/complément à temperature. 0.0=focalisé, 1.0=diversifié.")
     dialogue_id: Optional[str] = Field(
         None,
         description=(
@@ -567,7 +496,6 @@ class GenerateUnityDialogueResponse(BaseModel):
         raw_prompt: Le prompt brut réel utilisé pour la génération (RawPrompt).
         prompt_hash: Hash SHA-256 du prompt pour validation.
         estimated_tokens: Nombre estimé de tokens utilisés.
-        warning: Avertissement éventuel.
         structured_prompt: Structure JSON du prompt (optionnel).
         reasoning_trace: Trace de raisonnement du modèle (optionnel, uniquement pour GPT-5.2 avec reasoning effort).
     """
@@ -576,7 +504,6 @@ class GenerateUnityDialogueResponse(BaseModel):
     raw_prompt: str = Field(..., description="Le prompt brut réel utilisé pour la génération")
     prompt_hash: str = Field(..., description="Hash SHA-256 du prompt")
     estimated_tokens: int = Field(..., description="Nombre estimé de tokens")
-    warning: Optional[str] = Field(None, description="Avertissement (ex: DummyLLMClient utilisé)")
     structured_prompt: Optional[Dict[str, Any]] = Field(None, description="Structure JSON du prompt pour affichage structuré")
     reasoning_trace: Optional[Dict[str, Any]] = Field(None, description="Trace de raisonnement du modèle (effort, summary, items)")
 

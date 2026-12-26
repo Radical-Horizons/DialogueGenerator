@@ -68,8 +68,8 @@ class TestOpenAIClient:
         # Mock la réponse API
         mock_response = MagicMock()
         mock_item = MagicMock()
-        mock_item.type = "text"
-        mock_item.text = "Test response"
+        mock_item.type = "message"
+        mock_item.content = [MagicMock(type="output_text", text="Test response")]
         mock_response.output = [mock_item]
         mock_usage = MagicMock()
         mock_usage.input_tokens = 10
@@ -114,23 +114,6 @@ class TestOpenAIClient:
             assert results[0].title == "Test"
             mock_create.assert_called_once()
 
-    def test_get_max_tokens_gpt_5_2(self, mock_api_key, client_config):
-        """Test get_max_tokens pour GPT-5.2."""
-        client = OpenAIClient(api_key=mock_api_key, config=client_config)
-        
-        max_tokens = client.get_max_tokens()
-        
-        assert max_tokens == 128000
-
-    def test_get_max_tokens_unknown_model(self, mock_api_key):
-        """Test get_max_tokens pour modèle inconnu."""
-        config = {"default_model": "unknown-model"}
-        client = OpenAIClient(api_key=mock_api_key, config=config)
-        
-        max_tokens = client.get_max_tokens()
-        
-        assert max_tokens == 4096
-
     @pytest.mark.asyncio
     async def test_close(self, mock_api_key, client_config):
         """Test fermeture du client."""
@@ -162,8 +145,8 @@ class TestOpenAIClient:
         mock_completed.type = "response.completed"
         mock_response = MagicMock()
         mock_item = MagicMock()
-        mock_item.type = "text"
-        mock_item.text = "Hello World"
+        mock_item.type = "message"
+        mock_item.content = [MagicMock(type="output_text", text="Hello World")]
         mock_response.output = [mock_item]
         mock_usage = MagicMock()
         mock_usage.input_tokens = 10
@@ -289,8 +272,8 @@ class TestOpenAIClient:
         mock_completed.type = "response.completed"
         mock_response = MagicMock()
         mock_item = MagicMock()
-        mock_item.type = "text"
-        mock_item.text = "Test"
+        mock_item.type = "message"
+        mock_item.content = [MagicMock(type="output_text", text="Test")]
         mock_response.output = [mock_item]
         mock_usage = MagicMock()
         mock_usage.input_tokens = 10

@@ -104,7 +104,7 @@ class SectionMapper:
         # Tag générique si non trouvé
         return "section", True
     
-    def categorize_field(self, field_label: str) -> tuple[str, str]:
+    def categorize_field(self, field_label: str) -> tuple[str, str] | tuple[None, None]:
         """Catégorise un champ métadonnée et retourne sa catégorie et son tag XML.
         
         Args:

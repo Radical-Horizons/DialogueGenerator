@@ -11,7 +11,7 @@ finissent toujours par diverger, et ce dépôt en a déjà fait deux fois les fr
 
 from __future__ import annotations
 
-from typing import List, Mapping, Optional, Protocol, TypeVar, runtime_checkable
+from typing import Any, List, Mapping, Optional, Protocol, Self, TypeVar, runtime_checkable
 
 from api.utils.job_ownership import template_owner_key
 
@@ -20,11 +20,22 @@ from api.utils.job_ownership import template_owner_key
 class OwnedVisibleItem(Protocol):
     """Objet possédé portant un statut de visibilité."""
 
-    id: str
-    ownerId: Optional[str]
-    visibility: str
+    @property
+    def id(self) -> str:
+        """Identifiant de l'objet."""
+        ...
 
-    def model_copy(self, *, update: dict[str, object]) -> "OwnedVisibleItem":
+    @property
+    def ownerId(self) -> Optional[str]:
+        """Propriétaire, ``None`` pour un fichier antérieur au champ."""
+        ...
+
+    @property
+    def visibility(self) -> str:
+        """``shared`` ou ``private``."""
+        ...
+
+    def model_copy(self, *, update: Optional[Mapping[str, Any]] = None, deep: bool = False) -> Self:
         """Copie Pydantic avec surcharge de champs."""
         ...
 

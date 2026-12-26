@@ -37,6 +37,14 @@ def _parse_catalog_default_numeric(meta: Mapping[str, Any]) -> float | None:
         return None
 
 
+def _counter_bounds(meta: Mapping[str, Any], csv_type: str) -> tuple[float, float]:
+    """Bornes du catalogue, sinon celles du type."""
+    lo, hi = meta.get("minValue"), meta.get("maxValue")
+    if lo is None or hi is None:
+        lo, hi = default_counter_bounds(csv_type)
+    return float(lo), float(hi)
+
+
 def _initial_counter_value(
     document: Mapping[str, Any],
     flag_id: str,
@@ -61,11 +69,7 @@ def _initial_counter_value(
     d = _parse_catalog_default_numeric(meta)
     if d is not None:
         return d
-    lo = meta.get("minValue")
-    hi = meta.get("maxValue")
-    if lo is None or hi is None:
-        lo, hi = default_counter_bounds(csv_type)
-    return float(lo)
+    return _counter_bounds(meta, csv_type)[0]
 
 
 def _apply_counter_operator(current: float, op: str, operand: float) -> float:
@@ -141,11 +145,7 @@ def validate_effect_atom_against_catalog(
                 f"{path}: effet adjust_counter incompatible avec le type catalogue de {flag_id} "
                 f"(« {semantic} », attendu compteur)."
             )
-        lo = meta.get("minValue")
-        hi = meta.get("maxValue")
-        if lo is None or hi is None:
-            lo, hi = default_counter_bounds(csv_type)
-        lo_f, hi_f = float(lo), float(hi)
+        lo_f, hi_f = _counter_bounds(meta, csv_type)
 
         current = _initial_counter_value(document, flag_id, meta, csv_type)
         try:

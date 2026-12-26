@@ -13,6 +13,7 @@ from typing import AsyncIterator, Awaitable, Callable, List, Optional, TypeVar
 from api.utils.circuit_breaker import CircuitBreakerOpenError, get_llm_circuit_breaker
 from api.utils.retry import retry_with_backoff
 from core.llm.errors import LLMProviderError, provider_error_from
+from core.llm.usage_recording import mark_in_flight
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,9 @@ async def call_provider(
         try:
             async with asyncio.timeout_at(limit):
                 return await call()
+        except asyncio.CancelledError as exc:
+            mark_in_flight(exc)
+            raise
         except Exception as exc:
             error = provider_error_from(exc)
             if error is None:

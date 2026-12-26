@@ -74,7 +74,7 @@ PNJ et le PJ à partir du graphe.
   dialogue » de la PR #103 (`docs/architecture/conversations-ia.md`).
 - Toute génération (premier nœud, suite, lot, réécriture) lit la fiche. Aucun appel de génération ne lit de sélection globale.
 - **Export : `scene` est retirée.** Vérifié le 2026-11-20 sur le contrat publié
-  (`docs/JsonDocUnity/Documentation/dialogue-format.schema.json`) : la racine n'a pas d'`additionalProperties`, donc
+  (`docs/resources/dialogue-format.schema.json`) : la racine n'a pas d'`additionalProperties`, donc
   une clé de tête en plus y est permise, alors que tous les objets imbriqués l'interdisent. Le chargeur C# n'est pas
   dans ce dépôt ; plutôt que de parier sur lui, l'export retire `scene` comme il retire déjà les métadonnées éditeur
   des nœuds, dans son seul rendu (`services/unity_export_rendering.py`, depuis le 2026-12-26 ; trois chemins
@@ -128,8 +128,7 @@ préfixes « (Test d'intimidation DD9) ». Le correctif v1.10.1 (« `* [Vous …
   texte ;
 - test aller-retour `serialize(parse(x)) === x` exécuté **en CI** sur des fixtures committées
   (`tests/fixtures/unity_dialogues/`, à créer en story 20.1 : 4 dialogues copiés de `Assets/Dialogue/`, dont l'import
-  Notion de Voknir pour ses conventions hors modèle, plus `data/interactions/rencontre_dans_la_nef_centrale_unity.json`
-  déjà versionné), et en contrôle supplémentaire local sur les 36 dialogues de `Assets/Dialogue/` (dossier ignoré par
+  Notion de Voknir pour ses conventions hors modèle, plus la Nef centrale, `inputs/nef-centrale.json`), et en contrôle supplémentaire local sur les 36 dialogues de `Assets/Dialogue/` (dossier ignoré par
   git, présent seulement sur le poste de l'auteur).
 
 ### A4 — La vue Script est une projection, pas une donnée

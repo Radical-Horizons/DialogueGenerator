@@ -29,7 +29,7 @@ router = APIRouter()
 )
 def load_graph(
     request_data: LoadGraphRequest,
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> LoadGraphResponse:
     """Charge un dialogue Unity JSON et le convertit en format graphe (nodes/edges).
 

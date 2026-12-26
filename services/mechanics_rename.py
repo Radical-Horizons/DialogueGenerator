@@ -19,7 +19,6 @@ from __future__ import annotations
 import logging
 import math
 import re
-import unicodedata
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +29,7 @@ from services.document_persistence_service import (
     DialogueNotFoundError,
     DialogueRevisionConflictError,
 )
+from services.text_folding import comparable_name
 from services.trait_gender_aliases import gender_aliases
 from services.unity_export_normalizer import split_legacy_condition
 
@@ -42,6 +42,8 @@ OccurrenceField = Literal[
 # Longueur de l'extrait d'une réplique (en caractères Unicode, comme ``Array.from`` du front).
 EXCERPT_MAX = 80
 
+#: Format de ``consequences.flag`` dans le schéma Unity.
+_POSED_FLAG = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _WHITESPACE = re.compile(r"\s+")
 
 logger = logging.getLogger(__name__)
@@ -56,9 +58,7 @@ def fold(text: str) -> str:
     Returns:
         La valeur repliée.
     """
-    decomposed = unicodedata.normalize("NFD", text)
-    without_marks = "".join(char for char in decomposed if not unicodedata.combining(char))
-    return _WHITESPACE.sub("", without_marks.lower())
+    return _WHITESPACE.sub("", comparable_name(text))
 
 
 @dataclass(frozen=True)
@@ -480,11 +480,15 @@ def skill_catalog_names(entries: Iterable[Any]) -> List[CatalogName]:
 
 
 def flag_catalog_names(definitions: Iterable[Mapping[str, Any]]) -> List[CatalogName]:
-    """Flags de ``FlagCatalog.csv``, désignés par leur id."""
+    """Flags du catalogue qu'une réplique peut poser, désignés par leur id.
+
+    Un renommage touche aussi les flags posés (``consequences.flag``), que le schéma Unity n'accepte
+    qu'en majuscules : un flag du GDD (``Flag_lieu_…``) n'est donc pas une cible.
+    """
     names: List[CatalogName] = []
     for definition in definitions:
         flag_id = str(definition.get("id") or "").strip()
-        if flag_id:
+        if _POSED_FLAG.match(flag_id):
             names.append(CatalogName(value=flag_id, names=(flag_id,)))
     return names
 

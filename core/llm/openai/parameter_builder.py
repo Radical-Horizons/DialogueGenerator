@@ -14,6 +14,7 @@ except Exception:  # pragma: no cover
         pass
 
 from constants import ModelNames
+from core.llm.tracking_format import STRUCTURED_TOOL_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -71,18 +72,15 @@ class OpenAIParameterBuilder:
         return schema
 
     @staticmethod
-    def build_tool_definition(response_model: Type[BaseModel]) -> Optional[Dict[str, Any]]:
+    def build_tool_definition(response_model: Type[BaseModel]) -> Dict[str, Any]:
         """Construit la définition du tool pour Responses API.
         
         Args:
             response_model: Modèle Pydantic pour le structured output.
             
         Returns:
-            Dictionnaire avec la définition du tool pour Responses API, ou None si pas de response_model.
+            Dictionnaire avec la définition du tool pour Responses API.
         """
-        if not response_model:
-            return None
-        
         model_schema_for_tool = response_model.model_json_schema()
 
         # Normaliser le schéma pour le mode strict OpenAI (additionalProperties + required)
@@ -92,7 +90,7 @@ class OpenAIParameterBuilder:
         
         tool_definition_responses = {
             "type": "function",
-            "name": "generate_interaction",
+            "name": STRUCTURED_TOOL_NAME,
             "description": "Génère une interaction de dialogue structurée.",
             "parameters": model_schema_for_tool,
             # Mode strict (doc OpenAI) : force l'adhérence au schéma dans les arguments du tool.
@@ -107,7 +105,7 @@ class OpenAIParameterBuilder:
         return tool_definition_responses
 
     @staticmethod
-    def build_tool_choice(tool_name: str = "generate_interaction") -> Dict[str, Any]:
+    def build_tool_choice(tool_name: str = STRUCTURED_TOOL_NAME) -> Dict[str, Any]:
         """Construit le tool_choice pour forcer l'appel du tool.
         
         Args:
@@ -265,17 +263,6 @@ class OpenAIParameterBuilder:
         return False
 
     @staticmethod
-    def should_include_top_p(
-        model_name: str,
-        reasoning_config: Dict[str, Any],
-        reasoning_effort: Optional[str],
-    ) -> bool:
-        """True si ``top_p`` peut être envoyé (mêmes contraintes que temperature)."""
-        return OpenAIParameterBuilder.should_include_temperature(
-            model_name, reasoning_config, reasoning_effort
-        )
-
-    @staticmethod
     def build_responses_params(
         model_name: str,
         messages: List[Dict[str, Any]],
@@ -284,9 +271,8 @@ class OpenAIParameterBuilder:
         temperature: float,
         reasoning_effort: Optional[str],
         reasoning_summary: Optional[str],
-            instructions: Optional[str] = None,
-            top_p: Optional[float] = None,
-            stream: bool = False,
+        instructions: Optional[str] = None,
+        stream: bool = False,
     ) -> Dict[str, Any]:
         """Construit les paramètres complets pour Responses API.
         
@@ -299,7 +285,6 @@ class OpenAIParameterBuilder:
             reasoning_effort: Effort de reasoning (optionnel).
             reasoning_summary: Format du résumé reasoning (optionnel).
             instructions: Instructions système (system prompt) séparées de input (optionnel).
-            top_p: Nucleus sampling (0.0-1.0). Alternative/complément à temperature (optionnel).
             stream: Si True, active le streaming natif (optionnel, défaut: False).
             Note: Responses API n'utilise pas stream_options (c'est pour Chat Completions API uniquement).
             
@@ -318,9 +303,8 @@ class OpenAIParameterBuilder:
             logger.debug(f"Utilisation du paramètre 'instructions' séparé pour {model_name}")
         
         # Tool definition pour structured output
-        tool_definition = OpenAIParameterBuilder.build_tool_definition(response_model)
-        if tool_definition:
-            responses_params["tools"] = [tool_definition]
+        if response_model is not None:
+            responses_params["tools"] = [OpenAIParameterBuilder.build_tool_definition(response_model)]
             responses_params["tool_choice"] = OpenAIParameterBuilder.build_tool_choice()
             logger.info(f"Utilisation du structured output avec le modèle: {response_model.__name__}")
             logger.info(
@@ -345,22 +329,6 @@ class OpenAIParameterBuilder:
             model_name, reasoning_config, reasoning_effort
         ):
             responses_params["temperature"] = temperature
-        
-        # Top_p — même gate que temperature (GPT-5.6 : non supporté)
-        if top_p is not None:
-            if not (0.0 <= top_p <= 1.0):
-                logger.warning(
-                    f"top_p={top_p} hors limites (0.0-1.0), sera ignoré pour {model_name}"
-                )
-            elif OpenAIParameterBuilder.should_include_top_p(
-                model_name, reasoning_config, reasoning_effort
-            ):
-                responses_params["top_p"] = top_p
-                logger.debug(f"Utilisation de top_p={top_p} pour {model_name}")
-            else:
-                logger.debug(
-                    f"top_p omis pour {model_name} (même contrainte que temperature)."
-                )
         
         # Streaming
         # Responses API : seul `stream=True` est nécessaire.

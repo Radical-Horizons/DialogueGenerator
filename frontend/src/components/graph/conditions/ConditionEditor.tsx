@@ -1,19 +1,16 @@
 /**
  * Éditeur « Conditions de visibilité » (Story 9.2) — réplique ou réponse.
  *
- * Story 20.19 (R21) : le flag d'une condition vient du catalogue (`FlagCatalog.csv`) ou des flags
+ * Story 20.19 (R21) : le flag d'une condition vient du catalogue (GDD et `FlagCatalog.csv`) ou des flags
  * du dialogue (`dialogueFlags`) ; une saisie inconnue reste dans son champ sans être écrite au
  * formulaire (donc au store), avec la raison et la suggestion la plus proche.
  */
 import { memo, useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useFormContext, Controller } from 'react-hook-form'
 import * as contextAPI from '../../../api/context'
-import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
-import { useCatalogField, useFieldFlags, type CatalogFieldMode } from '../../../hooks/useCatalogField'
-import { useGraphStore } from '../../../store/graphStore'
-import { redesignState } from '../../../theme/redesignTokens'
-import { resolveFlag } from '../../../utils/mechanicsCatalog'
-import { CatalogRefusal } from '../../shared/CatalogRefusal'
+import { useFieldFlags } from '../../../hooks/useCatalogField'
+import { FlagIdField } from '../../shared/flags/FlagIdField'
+import { useFlagChoices, type FlagChoices } from '../../shared/flags/useFlagChoices'
 import { theme } from '../../../theme'
 import type { DialogueNodeData } from '../../../types/dialogueNode'
 import type { ConditionAtom } from '../../../types/visibilityConditions'
@@ -57,26 +54,6 @@ function defaultAtom(kind: ConditionAtom['kind']): ConditionAtom {
     default:
       return { kind: 'flag_bool', flagId: '', equals: true }
   }
-}
-
-/** Flags admis : catalogue Unity et flags du dialogue ; catalogue injoignable ou vide : saisie libre. */
-function useFlagChoices(): { mode: CatalogFieldMode; catalogIds: string[]; dialogueIds: string[]; catalogById: Record<string, FlagDefinition> } {
-  const { flags, status } = useFlagCatalog()
-  const bindings = useGraphStore((s) => s.dialogueFlagBindings)
-  return useMemo(() => {
-    const catalogById: Record<string, FlagDefinition> = {}
-    flags.forEach((flag) => {
-      catalogById[flag.id] = flag
-    })
-    const mode: CatalogFieldMode =
-      status === 'ready' ? (flags.length > 0 ? 'check' : 'free') : status === 'error' ? 'free' : 'wait'
-    return {
-      mode,
-      catalogIds: flags.map((flag) => flag.id),
-      dialogueIds: (bindings ?? []).map((binding) => binding.flagId),
-      catalogById,
-    }
-  }, [flags, status, bindings])
 }
 
 export const ConditionEditor = memo(function ConditionEditor({
@@ -380,90 +357,6 @@ export const ConditionEditor = memo(function ConditionEditor({
 
 const OPS = ['=', '!=', '>=', '<=', '>', '<'] as const
 
-type FlagChoices = ReturnType<typeof useFlagChoices>
-
-/** Champ flag d'une condition : autocomplété, seul un flag connu s'écrit au formulaire. */
-function FlagIdField({
-  value,
-  onCommit,
-  flagChoices,
-  listId,
-  placeholder,
-  pendingKey,
-  onPending,
-  onRefused,
-}: {
-  value: string
-  onCommit: (flagId: string) => void
-  flagChoices: FlagChoices
-  listId: string
-  placeholder: string
-  pendingKey: string
-  onPending: (key: string, pending: boolean) => void
-  onRefused: (key: string, refused: boolean) => void
-}) {
-  const { mode, catalogIds, dialogueIds } = flagChoices
-  const field = useCatalogField({
-    stored: value,
-    mode,
-    resolve: (raw) => resolveFlag(raw, catalogIds, dialogueIds),
-    onCommit,
-  })
-  const refusedNow = Boolean(field.refused)
-  useEffect(() => onPending(pendingKey, field.pending), [pendingKey, field.pending, onPending])
-  useEffect(() => onRefused(pendingKey, refusedNow), [pendingKey, refusedNow, onRefused])
-  useEffect(
-    () => () => {
-      onPending(pendingKey, false)
-      onRefused(pendingKey, false)
-    },
-    [pendingKey, onPending, onRefused],
-  )
-  const notice = field.refused ?? field.storedUnknown
-  const ids = [...new Set([...catalogIds, ...dialogueIds])]
-  return (
-    <>
-      <input
-        placeholder={placeholder}
-        aria-label="Flag de la condition"
-        aria-invalid={Boolean(field.refused)}
-        autoComplete="off"
-        spellCheck={false}
-        value={field.shown}
-        onChange={(e) => field.change(e.target.value)}
-        onBlur={field.settle}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') field.settle()
-        }}
-        style={{
-          width: '100%',
-          marginBottom: 4,
-          fontSize: '0.75rem',
-          padding: 4,
-          ...(field.refused ? { border: `1px solid ${redesignState.error}` } : null),
-        }}
-        list={listId}
-      />
-      <datalist id={listId}>
-        {ids.map((id) => (
-          <option key={id} value={id} />
-        ))}
-      </datalist>
-      {notice && (
-        <CatalogRefusal
-          kind="flag"
-          value={field.refused ? field.shown : value}
-          suggestion={notice.suggestion}
-          present={!field.refused}
-          onAccept={field.accept}
-          onCancel={field.refused ? field.cancel : undefined}
-          style={{ marginBottom: 4 }}
-        />
-      )}
-    </>
-  )
-}
-
 const ConditionRow = memo(function ConditionRow({
   index,
   fieldName,
@@ -527,7 +420,8 @@ const ConditionRow = memo(function ConditionRow({
             onCommit={(flagId) => setValue(`${base}.flagId` as never, flagId as never)}
             flagChoices={flagChoices}
             listId={`flag-datalist-${index}`}
-            placeholder="flagId (catalogue)"
+            nature="bool"
+            label="Flag de la condition"
             pendingKey={`${base}`}
             onPending={onFlagPending}
             onRefused={onFlagRefused}
@@ -550,7 +444,8 @@ const ConditionRow = memo(function ConditionRow({
             onCommit={(flagId) => setValue(`${base}.flagId` as never, flagId as never)}
             flagChoices={flagChoices}
             listId={`flag-datalist-c-${index}`}
-            placeholder="flagId"
+            nature="compteur"
+            label="Flag de la condition"
             pendingKey={`${base}`}
             onPending={onFlagPending}
             onRefused={onFlagRefused}
@@ -583,7 +478,8 @@ const ConditionRow = memo(function ConditionRow({
             onCommit={(flagId) => setValue(`${base}.flagId` as never, flagId as never)}
             flagChoices={flagChoices}
             listId={`flag-datalist-e-${index}`}
-            placeholder="flagId"
+            nature="enum"
+            label="Flag de la condition"
             pendingKey={`${base}`}
             onPending={onFlagPending}
             onRefused={onFlagRefused}

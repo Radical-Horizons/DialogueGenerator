@@ -27,7 +27,8 @@ from api.main import app
 from api.middleware.cost_governance import _is_cost_governed_generation_path
 from api.routers.auth import get_current_user
 from api.schemas.graph_rewrite import utf16_offset_to_index
-from core.llm.llm_client import DummyLLMClient
+from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.llm_client import DummyLLMClient, ILLMClient
 from services.configuration_service import ConfigurationService
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
@@ -74,7 +75,7 @@ def _llm_notes() -> SceneReviewLLMResponse:
     )
 
 
-class FakeReviewClient:
+class FakeReviewClient(ILLMClient):
     """Client factice : rend ``outputs`` (ou lève ``error``) et trace l'appel réussi."""
 
     max_tokens = 16000
@@ -114,10 +115,6 @@ class FakeReviewClient:
             response=json.dumps({"output": []}),
         )
         return self.outputs
-
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
 
 
 def _user(user_id: str, role: str = "writer") -> Dict[str, object]:
@@ -331,7 +328,7 @@ def test_provider_error_is_generic_502_without_secret(api: Dict[str, Any]) -> No
     assert SECRET not in response.text
 
 
-@pytest.mark.parametrize("outputs", [[], ["Erreur: pas de JSON"]], ids=["rien", "texte"])
+@pytest.mark.parametrize("outputs", [[], [UnusableAnswer(UnusableReason.UNSTRUCTURED, "pas de JSON")]], ids=["rien", "texte"])
 def test_unstructured_answer_is_502(api: Dict[str, Any], outputs: List[Any]) -> None:
     """Réponse vide ou non structurée : 502."""
     api["state"]["outputs"] = outputs

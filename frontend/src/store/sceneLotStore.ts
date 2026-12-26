@@ -133,15 +133,12 @@ function sameAnchor(a: LotAnchor | null, b: LotAnchor | null): boolean {
 
 /** Parents ayant au moins une suite ouverte : ceux dont l'aperçu ou le lot peut avoir besoin. */
 function parentsWithOpenSlots(nodes: SceneLotGeneration['dialogue_nodes']): string[] {
-  const list = nodes ?? []
-  const ids = new Set(list.map((node) => node.id))
+  const ids = new Set(nodes.map((node) => node.id))
   const leads = (target: unknown) => typeof target === 'string' && target !== '' && target !== 'END' && ids.has(target)
-  return list
+  return nodes
     .filter((node) =>
-      node.choices.some((raw) => {
-        const choice = raw as Record<string, unknown>
-        const test = choice.test
-        if (typeof test === 'string' && test.trim()) {
+      node.choices.some((choice) => {
+        if (choice.test?.trim()) {
           return TEST_RESULT_EDGE_CONFIG.some(({ field }) => !leads(choice[field]))
         }
         return !leads(choice.targetNode) && choice.intendedEnd !== true

@@ -4,7 +4,7 @@ Ce module charge et valide les exports Unity contre le schéma JSON Schema
 fourni par Unity. Le schéma est chargé depuis docs/resources/ et n'est
 disponible qu'en développement (pas en production).
 
-v1.1.0 (Story 16.1) : document racine = objet { schemaVersion, nodes } ;
+Document racine = objet { schemaVersion, nodes } ;
 accepte aussi une liste (legacy) en la normalisant en document pour validation.
 Si le schéma JSON Schema est absent ou jsonschema indisponible, la validation
 structurée (utilisée par PUT documents) retombe sur ``UnityJsonRenderer.validate_nodes``.
@@ -103,7 +103,7 @@ def _normalize_to_document(data: Union[List[Dict[str, Any]], Dict[str, Any]]) ->
 def validate_unity_json(json_data: Union[List[Dict[str, Any]], Dict[str, Any]]) -> Tuple[bool, List[str]]:
     """Valide un JSON Unity contre le schéma.
     
-    Accepte un document v1.1.0 (dict avec schemaVersion et nodes) ou une liste
+    Accepte un document (dict avec schemaVersion et nodes) ou une liste
     de nœuds (legacy), normalisée en document pour validation.
     
     Args:
@@ -201,7 +201,6 @@ def validate_unity_json_structured(
     if schema is None:
         return _validate_with_renderer_structured(json_data)
 
-    # Normalisation : document v1.1.0 uniquement (pas de rétrocompat v1.0)
     payload = _normalize_to_document(json_data)
 
     try:

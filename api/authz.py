@@ -39,14 +39,11 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("POST", f"{_GRAPH}/simulate-flow"),
         ("POST", f"{_GRAPH}/detect-ai-slop"),
         ("POST", f"{_GRAPH}/detect-context-dropping"),
-        ("POST", f"{_GRAPH}/calculate-layout"),
         ("POST", "/api/v1/context/gdd-content-fingerprint"),
-        # Tiroir Contexte d'une scène, consulté en lecture : relations du GDD et comptes en cache.
+        # Tiroir Contexte d'une scène, consulté en lecture : relations du GDD.
         ("POST", "/api/v1/context/suggestions"),
-        ("POST", "/api/v1/context/precomputed-entity-tokens"),
         # État des fiches déjà choisies : aucune recherche lancée.
         ("POST", "/api/v1/context/select-context/status"),
-        ("POST", "/api/v1/documents/{document_id}/preview"),
         ("POST", "/api/v1/dialogues/{document_id}/validate-schema"),
         ("POST", "/api/v1/dialogues/batch-preview-export"),
         ("POST", "/api/v1/dialogues/batch-download"),
@@ -84,7 +81,6 @@ GUEST_DENIED_READS: Final[frozenset[str]] = frozenset(
         f"{_NOTION}/notebooklm-export",
         "/api/v1/config/llm",
         "/api/v1/config/template-file-paths",
-        "/api/v1/config/unity-dialogues-path",
         "/api/v1/scene-backups",
         "/api/v1/scene-backups/{archive_id}/scenes",
         "/api/v1/scene-backups/{archive_id}/download",
@@ -108,7 +104,7 @@ def is_open_to_guests(method: str, route_path: str) -> bool:
 
 async def deny_guest_by_default(
     request: Request,
-    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(_bearer)] = None,
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(_bearer)],
 ) -> None:
     """Dépendance d'application : refuse à un invité toute route qui ne lui est pas ouverte.
 

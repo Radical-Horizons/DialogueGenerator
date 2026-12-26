@@ -1,6 +1,8 @@
 /**
  * Rôles PJ/PNJ Alteir — miroir de services/scene_dramatis.py
  */
+import { comparableText } from './textFolding'
+
 export const PLAYABLE_CHARACTERS = [
   'Uresaïr',
   "L'Éthérée",
@@ -14,18 +16,10 @@ export const DEFAULT_PLAYER_CHARACTER: PlayableCharacter = "L'Éthérée"
 
 const FORBIDDEN_NPC_NAMES = ["L'Éthérée"]
 
-function normalizeCharacterName(name: string): string {
-  return name
-    .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-}
-
 export function isPlayableCharacter(name: string | null | undefined): boolean {
   if (!name?.trim()) return false
-  const key = normalizeCharacterName(name)
-  return PLAYABLE_CHARACTERS.some((p) => normalizeCharacterName(p) === key)
+  const key = comparableText(name)
+  return PLAYABLE_CHARACTERS.some((p) => comparableText(p) === key)
 }
 
 export function isForbiddenNpc(name: string | null | undefined): boolean {
@@ -88,7 +82,7 @@ function validDialogueSpeaker(speaker: unknown): string | null {
 
 /** Mot le plus long du nom, sans accents : « L'Éthérée » → « etheree ». */
 function mentionKey(name: string): string {
-  const words = normalizeCharacterName(name).split(/[^a-z0-9]+/).filter(Boolean)
+  const words = comparableText(name).split(/[^a-z0-9]+/).filter(Boolean)
   return words.reduce((longest, w) => (w.length > longest.length ? w : longest), '')
 }
 
@@ -101,7 +95,7 @@ function countMentions(haystack: string, key: string): number {
 /** Clé de comparaison d'un locuteur : casse, accents, apostrophes et espaces neutralisés. */
 export function speakerKey(name: unknown): string {
   if (typeof name !== 'string') return ''
-  return normalizeCharacterName(name.replace(/[‘’ʼ`]/g, "'").replace(/\s+/g, ' '))
+  return comparableText(name)
 }
 
 /** PJ et PNJ que le dialogue permet de lire ; `null` quand il ne le dit pas. */
@@ -144,14 +138,13 @@ export function readDialogueDramatis(options: {
     }
   }
 
-  const corpus = normalizeCharacterName(
+  const corpus = comparableText(
     dialogueNodes
       .flatMap((node) => [
         typeof node.data?.line === 'string' ? node.data.line : '',
         ...choicesOf(node).map((c) => (typeof c?.text === 'string' ? c.text : '')),
       ])
-      .join('\n')
-      .replace(/[’`]/g, "'"),
+      .join('\n'),
   )
   const excluded = new Set([npc, ...(options.notPlayer ?? [])].map(speakerKey))
   let player: string | null = null

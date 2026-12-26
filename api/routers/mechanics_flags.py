@@ -9,7 +9,7 @@ from api.schemas.flags import (
     FlagDefinition,
 )
 from api.exceptions import InternalServerException
-from api.dependencies import get_request_id
+from api.dependencies import get_flag_catalog_service, get_request_id
 from services.flag_catalog_service import FlagCatalogService
 
 logger = logging.getLogger(__name__)
@@ -21,21 +21,14 @@ router = APIRouter(
 )
 
 
-def get_flag_catalog_service() -> FlagCatalogService:
-    """Retourne une instance du service de catalogue de flags.
-    
-    Returns:
-        Instance de FlagCatalogService.
-    """
-    return FlagCatalogService()
-
-
 @router.get(
     "",
     response_model=FlagsCatalogResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_flags(
+def list_flags(
+    flag_service: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)],
+    request_id: Annotated[str, Depends(get_request_id)],
     q: Optional[str] = Query(None, description="Terme de recherche (id, label, description, tags)"),
     category: Optional[str] = Query(None, description="Filtrer par catégorie"),
     favorites_only: bool = Query(False, description="Ne retourner que les favoris"),
@@ -47,8 +40,6 @@ async def list_flags(
         None,
         description="Filtre portée : conversationnel | mécanique",
     ),
-    flag_service: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)] = None,
-    request_id: Annotated[str, Depends(get_request_id)] = None
 ) -> FlagsCatalogResponse:
     """Liste les définitions de flags disponibles avec filtres optionnels.
     
@@ -89,6 +80,7 @@ async def list_flags(
                 minValue=flag.get("minValue"),
                 maxValue=flag.get("maxValue"),
                 enumValues=list(flag.get("enumValues") or []),
+                inUnity=flag.get("inUnity", True),
             )
             flag_definitions.append(flag_def)
         

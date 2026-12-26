@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass
 import re
 from typing import Sequence
+
+from services.text_folding import comparable_name
 
 REASON_KW = "Correspond aux mots-clés du brief"
 REASON_GDD = "Même personnages ou lieux que votre contexte"
@@ -48,23 +49,12 @@ class SuggestionScore:
     reasons: tuple[str, ...]
 
 
-def _fold(text: str) -> str:
-    """Minuscule sans diacritiques."""
-    decomposed = unicodedata.normalize("NFD", str(text).casefold())
-    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
-
-
 def normalize_tokens(text: str) -> frozenset[str]:
     """Tokens alphanumériques de longueur ≥ 2."""
     if not text:
         return frozenset()
-    stripped = _fold(text)
+    stripped = comparable_name(text)
     return frozenset(token for token in _TOKEN_RE.split(stripped) if len(token) >= 2)
-
-
-def _norm_name(value: str) -> str:
-    """Nom GDD comparable (casefold, sans accents)."""
-    return _fold(value).strip()
 
 
 def _half_up(value: float) -> int:
@@ -88,14 +78,14 @@ def gdd_score(
 ) -> int:
     """Fraction des persos/lieux de la requête présents dans le snapshot, max 25."""
     requested = {
-        _norm_name(item)
+        comparable_name(item)
         for item in (*request_characters, *request_locations)
         if str(item).strip()
     }
     if not requested:
         return 0
     owned = {
-        _norm_name(item)
+        comparable_name(item)
         for item in (*template_characters, *template_locations)
         if str(item).strip()
     }
@@ -142,7 +132,7 @@ def has_first_meeting_flag(
     if not character_tokens:
         return False
     for raw in flag_names:
-        folded = _fold(raw)
+        folded = comparable_name(raw)
         if "rencontre" not in folded or "initiale" not in folded:
             continue
         if character_tokens & set(normalize_tokens(raw)):

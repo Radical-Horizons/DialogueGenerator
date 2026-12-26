@@ -6,7 +6,7 @@
  * convertit aucun.
  */
 import apiClient from './client'
-import type { GenerateNodeRequest, GenerateNodeResponse, GraphGenerationSettings } from '../types/graph'
+import type { GenerateNodeResponse, GraphGenerationSettings, UnityDialogueNodeSnapshot } from '../types/graph'
 import type { BatchGenerateParentSpec } from './batchNodeGeneration'
 
 const BASE = '/api/v1/unity-dialogues/graph/scene-lots'
@@ -38,7 +38,7 @@ export interface SceneLotSlotRef {
 
 /** Ce que le front fournit pour générer : la scène et une requête par parent. */
 export type SceneLotGeneration = GraphGenerationSettings & {
-  dialogue_nodes: GenerateNodeRequest['dialogue_nodes']
+  dialogue_nodes: UnityDialogueNodeSnapshot[]
   parents: BatchGenerateParentSpec[]
   /** Suites en génération hors du lot, ou reçues et pas encore posées : exclues. */
   busy_slots?: SceneLotSlotRef[]

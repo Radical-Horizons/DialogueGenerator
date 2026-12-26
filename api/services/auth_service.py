@@ -328,6 +328,8 @@ class AuthService:
 
         Un admin déjà en base ne bloque jamais : le serveur en ligne doit pouvoir redémarrer.
         """
+        if self._user_repository is None:
+            raise RuntimeError("UserRepository requis pour vérifier le compte admin.")
         existing = self._user_repository.find_by_username("admin")
         if existing is None:
             if admin_password in (None, DEV_ADMIN_PASSWORD):

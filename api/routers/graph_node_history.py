@@ -136,12 +136,12 @@ def _reconstruct_prompt_for_node(
     response_model=NodePromptResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_node_prompt(
+def get_node_prompt(
     dialogue_id: str,
     node_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     usage_service: Annotated[LLMUsageService, Depends(get_llm_usage_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
     call_id: Optional[str] = None,
 ) -> NodePromptResponse:
     """Retourne le prompt exact ou reconstruit pour un nœud (Story 1.14).
@@ -223,11 +223,11 @@ async def get_node_prompt(
     "/nodes/{node_id}/accept",
     status_code=status.HTTP_200_OK,
 )
-async def accept_node(
+def accept_node(
     node_id: str,
     request_data: AcceptNodeRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ):
     """Accepte un nœud généré (validation dialogue existant ; persistance côté client)."""
     try:
@@ -256,11 +256,11 @@ async def accept_node(
     "/nodes/{node_id}/reject",
     status_code=status.HTTP_200_OK,
 )
-async def reject_node(
+def reject_node(
     node_id: str,
     request_data: RejectNodeRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ):
     """Rejette un nœud généré (validation dialogue existant ; persistance côté client)."""
     try:

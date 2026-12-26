@@ -117,5 +117,6 @@ export const createNodeContentSlice: StateCreator<GraphState, [], [], NodeConten
       }
     })
     if (updatedCount > 0) get().markDirty()
+    return updatedCount
   },
 })

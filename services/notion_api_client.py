@@ -30,6 +30,40 @@ _STRUCTURAL_BLOCKS_TRY_CHILDREN: frozenset[str] = frozenset(
 _MAX_PAGE_EMBED_DEPTH = 6
 
 
+_BLOCK_PREFIXES = {
+    "heading_1": "# ",
+    "heading_2": "## ",
+    "heading_3": "### ",
+    "bulleted_list_item": "- ",
+    "numbered_list_item": "1. ",
+    "quote": "> ",
+}
+_BLOCKS_WITHOUT_CHILD_TEXT = frozenset({"heading_1", "heading_2", "heading_3", "quote"})
+_BLOCKS_WITH_INLINE_CHILDREN = frozenset({"bulleted_list_item", "numbered_list_item", "paragraph"})
+
+
+def _rich_plain_text(rich_text: List[Dict[str, Any]]) -> str:
+    """Texte brut d'un ``rich_text`` Notion."""
+    return "".join(item.get("plain_text") or "" for item in rich_text)
+
+
+def _is_callout_subtitle(item: Dict[str, Any]) -> bool:
+    """Passage gras et coloré : le sous-titre d'un callout du GDD."""
+    annotations = item.get("annotations", {})
+    return bool(annotations.get("bold")) and annotations.get("color") != "default"
+
+
+def _table_row_text(block: Dict[str, Any]) -> Optional[str]:
+    """Ligne de tableau : le texte est dans ``table_row.cells``, pas dans ``rich_text``."""
+    cells = (block.get("table_row") or {}).get("cells") or []
+    texts = [
+        _rich_plain_text([item for item in cell if isinstance(item, dict)]).strip()
+        for cell in cells
+        if isinstance(cell, list)
+    ]
+    return " | ".join(texts).strip() or None
+
+
 class NotionAPIClient:
     """Client pour l'API Notion officielle.
 
@@ -158,9 +192,7 @@ class NotionAPIClient:
         url = f"{self.base_url}/data_sources/{data_source_id}/query"
         headers = self._headers_with_version(NOTION_VERSION_DATA_SOURCES)
         payload: Dict[str, Any] = {}
-        params: Optional[List[Tuple[str, str]]] = None
-        if filter_properties:
-            params = [("filter_properties", fp) for fp in filter_properties]
+        params = {"filter_properties": filter_properties} if filter_properties else None
 
         all_pages: List[Dict[str, Any]] = []
         has_more = True
@@ -608,7 +640,7 @@ class NotionAPIClient:
 
         async with httpx.AsyncClient(timeout=30.0) as client:
             while has_more:
-                params = {}
+                params: Dict[str, str] = {}
                 if start_cursor:
                     params["start_cursor"] = start_cursor
 
@@ -633,238 +665,139 @@ class NotionAPIClient:
     async def _extract_block_text_recursive(
         self, block: Dict[str, Any], *, embed_depth: int = 0
     ) -> Optional[str]:
-        """Extrait le texte d'un bloc Notion de manière récursive (avec enfants).
-        
-        Inspiré de la fonction transform_block de main.py.
-        
+        """Extrait le texte d'un bloc Notion et de ses enfants.
+
         Args:
             block: Bloc Notion.
             embed_depth: Profondeur courante pour résolution des ``child_page``.
-            
+
         Returns:
             Texte du bloc avec ses enfants ou None.
         """
         block_type = block.get("type")
         if not block_type:
             return None
-        
-        block_data = block.get(block_type, {})
-        rich_text = block_data.get("rich_text", [])
-        
-        # Extraire le texte principal
-        text_parts = []
-        for text_item in rich_text:
-            plain_text = text_item.get("plain_text", "")
-            if plain_text:
-                text_parts.append(plain_text)
-        
-        main_text = "".join(text_parts)
-
-        # Lignes de tableau : le texte est dans ``table_row.cells`` (pas dans ``rich_text``).
         if block_type == "table_row":
-            row_cells = block_data.get("cells") or []
-            parts: List[str] = []
-            for cell in row_cells:
-                if isinstance(cell, list):
-                    cell_plain = "".join(
-                        x.get("plain_text", "") for x in cell if isinstance(x, dict)
-                    ).strip()
-                    parts.append(cell_plain)
-            line = " | ".join(parts).strip()
-            return line if line else None
-
-        # Sous-page : l'ID du bloc est celui de la page enfant (API Notion).
+            return _table_row_text(block)
         if block_type == "child_page":
-            cp = block.get("child_page") or {}
-            title = str(cp.get("title") or "").strip()
-            nested_id = block.get("id")
-            if not nested_id:
-                return f"## {title}" if title else None
-            try:
-                inner = await self.get_page_content(
-                    str(nested_id), _embed_depth=embed_depth + 1
-                )
-            except httpx.HTTPStatusError as e:
-                logger.debug(
-                    "child_page %s : échec get_page_content → %s",
-                    nested_id,
-                    e.response.status_code,
-                )
-                return f"## {title}" if title else None
-            inner = (inner or "").strip()
-            if title and inner:
-                return f"## {title}\n\n{inner}"
-            if inner:
-                return inner
-            return f"## {title}" if title else None
-
-        # Bloc synchronisé : contenu souvent dupliqué depuis ``synced_from.block_id``.
+            return await self._child_page_text(block, embed_depth)
         if block_type == "synced_block":
-            synced_from = block_data.get("synced_from") or {}
-            src_id: Optional[str] = None
-            if isinstance(synced_from, dict) and synced_from.get("type") == "block_id":
-                raw_src = synced_from.get("block_id")
-                if raw_src:
-                    src_id = str(raw_src)
-            child_blocks_sb: List[Dict[str, Any]] = []
-            if block.get("has_children"):
-                child_blocks_sb = await self._get_all_blocks(block["id"])
-            elif src_id:
-                try:
-                    child_blocks_sb = await self._get_all_blocks(src_id)
-                except httpx.HTTPStatusError:
-                    child_blocks_sb = []
-            else:
-                child_blocks_sb = []
-            parts_sync: List[str] = []
-            for cb in child_blocks_sb:
-                chunk_sb = await self._extract_block_text_recursive(
-                    cb, embed_depth=embed_depth
-                )
-                if chunk_sb:
-                    parts_sync.append(chunk_sb)
-            merged_sb = "\n\n".join(parts_sync).strip()
-            return merged_sb if merged_sb else None
-        
-        # Gérer les callouts (comme dans main.py)
+            return await self._synced_block_text(block, embed_depth)
         if block_type == "callout":
-            callout_data = block.get("callout", {})
-            rich = callout_data.get("rich_text", [])
+            return await self._callout_text(block, embed_depth)
+        return await self._plain_block_text(block, block_type, embed_depth)
 
-            # Détecter un sous-titre (texte en gras coloré)
-            subtitle = None
-            for rt in rich:
-                ann = rt.get("annotations", {})
-                if ann.get("bold") and ann.get("color") != "default":
-                    subtitle = rt.get("plain_text", "").strip()
-                    break
-            
-            # Récupérer les enfants : toujours GET /blocks/{id}/children pour les callouts.
-            # Notion renvoie souvent ``has_children: false`` alors que des paragraphes enfants
-            # existent ; un second essai avec ``Notion-Version: 2025-09-03`` peut les exposer.
-            children_text = ""
-            raw_callout_children = await self._get_all_blocks(block["id"])
-            child_blocks = list(raw_callout_children)
-            if not child_blocks:
-                try:
-                    retry_raw = await self._get_all_blocks(
-                        block["id"], notion_version=NOTION_VERSION_DATA_SOURCES
-                    )
-                    child_blocks = list(retry_raw)
-                except httpx.HTTPStatusError as e:
-                    logger.debug(
-                        "GET block children (2025-09-03) %s → %s",
-                        block.get("id"),
-                        e.response.status_code,
-                    )
-                    child_blocks = []
+    async def _blocks_texts(
+        self, blocks: List[Dict[str, Any]], embed_depth: int
+    ) -> List[Tuple[Dict[str, Any], str]]:
+        """Blocs qui portent du texte, chacun avec le sien, dans l'ordre."""
+        texts: List[Tuple[Dict[str, Any], str]] = []
+        for block in blocks:
+            text = await self._extract_block_text_recursive(block, embed_depth=embed_depth)
+            if text:
+                texts.append((block, text))
+        return texts
 
-            # Si pas de sous-titre détecté, vérifier si le premier enfant est un heading_2
-            if not subtitle and child_blocks and child_blocks[0].get("type") == "heading_2":
-                hd = child_blocks[0]
-                hd_data = hd.get("heading_2", {})
-                subtitle = "".join(x.get("plain_text", "") for x in hd_data.get("rich_text", [])).strip()
-                child_blocks = child_blocks[1:]
+    async def _child_page_text(self, block: Dict[str, Any], embed_depth: int) -> Optional[str]:
+        """Sous-page : l'ID du bloc est celui de la page enfant (API Notion)."""
+        title = str((block.get("child_page") or {}).get("title") or "").strip()
+        heading = f"## {title}" if title else None
+        page_id = block.get("id")
+        if not page_id:
+            return heading
+        try:
+            content = await self.get_page_content(str(page_id), _embed_depth=embed_depth + 1)
+        except httpx.HTTPStatusError as e:
+            logger.debug(
+                "child_page %s : échec get_page_content → %s", page_id, e.response.status_code
+            )
+            return heading
+        return "\n\n".join(part for part in (heading, (content or "").strip()) if part) or None
 
-            # Si toujours pas de sous-titre, utiliser le texte principal comme sous-titre
-            if not subtitle and main_text:
-                subtitle = main_text.strip()
-                # Ne pas inclure le texte principal dans les enfants
-                main_text = ""
-
-            # Extraire le contenu des enfants
-            child_texts = []
-            for cb in child_blocks:
-                child_text = await self._extract_block_text_recursive(
-                    cb, embed_depth=embed_depth
-                )
-                if child_text:
-                    if cb.get("type") == "bulleted_list_item":
-                        child_texts.append(f"• {child_text}")
-                    else:
-                        child_texts.append(child_text)
-            children_text = "\n".join(child_texts) if child_texts else ""
-            
-            # Formater le résultat
-            if subtitle:
-                # Extraire le texte sans le sous-titre (si le sous-titre était dans le rich_text)
-                text_without_subtitle = ""
-                used_rt = False
-                for rt in rich:
-                    ann = rt.get("annotations", {})
-                    if not used_rt and ann.get("bold") and ann.get("color") != "default":
-                        used_rt = True
-                        continue
-                    text_without_subtitle += rt.get("plain_text", "") + " "
-                text_without_subtitle = text_without_subtitle.strip()
-                # Titres en ``##`` pour :func:`split_sections_general_text` (sync GDD).
-                if children_text:
-                    return f"## {subtitle}\n\n{children_text}"
-                if text_without_subtitle:
-                    return f"## {subtitle}\n\n{text_without_subtitle}"
-                return f"## {subtitle}"
-            else:
-                # Callout simple sans sous-titre détecté
-                if children_text:
-                    # Si on a des enfants mais pas de sous-titre, utiliser le texte principal comme titre
-                    if main_text:
-                        return f"## {main_text}\n\n{children_text}"
-                    return children_text
-                return main_text if main_text else None
-        
-        # Gérer les autres types de blocs.
-        # Ne pas court-circuiter si ``has_children`` : ``column_list``, ``column``, ``table``,
-        # toggles vides, etc. n'ont souvent pas de ``rich_text`` au nœud racine mais portent
-        # tout le contenu dans leurs enfants (cas typique des callouts Espèces sur Notion).
-        if (
-            not main_text
-            and not block.get("has_children")
-            and block_type not in _STRUCTURAL_BLOCKS_TRY_CHILDREN
-        ):
-            return None
-        
-        # Récupérer les enfants si présents (ou types structurels : tentative même si flag faux).
-        children_texts = []
-        try_fetch_children = bool(block.get("has_children")) or (
-            block_type in _STRUCTURAL_BLOCKS_TRY_CHILDREN
-        )
-        if try_fetch_children:
-            child_blocks = await self._get_all_blocks(block["id"])
-            child_blocks = [
-                b for b in child_blocks if b.get("type") != "child_database"
-            ]
-            for child_block in child_blocks:
-                child_text = await self._extract_block_text_recursive(
-                    child_block, embed_depth=embed_depth
-                )
-                if child_text:
-                    children_texts.append(child_text)
-        
-        # Formater selon le type
-        if block_type == "heading_1":
-            result = f"# {main_text}"
-        elif block_type == "heading_2":
-            result = f"## {main_text}"
-        elif block_type == "heading_3":
-            result = f"### {main_text}"
-        elif block_type == "bulleted_list_item":
-            result = f"- {main_text}"
-            if children_texts:
-                result += " " + " ".join(children_texts)
-        elif block_type == "numbered_list_item":
-            result = f"1. {main_text}"
-            if children_texts:
-                result += " " + " ".join(children_texts)
-        elif block_type == "quote":
-            result = f"> {main_text}"
-        elif block_type == "paragraph":
-            result = main_text
-            if children_texts:
-                result += " " + " ".join(children_texts)
+    async def _synced_block_text(self, block: Dict[str, Any], embed_depth: int) -> Optional[str]:
+        """Bloc synchronisé : contenu souvent dupliqué depuis ``synced_from.block_id``."""
+        children: List[Dict[str, Any]] = []
+        if block.get("has_children"):
+            children = await self._get_all_blocks(block["id"])
         else:
-            result = main_text
-            if children_texts:
-                result += "\n" + "\n".join(children_texts)
-        
+            source = (block.get("synced_block") or {}).get("synced_from") or {}
+            if isinstance(source, dict) and source.get("type") == "block_id" and source.get("block_id"):
+                try:
+                    children = await self._get_all_blocks(str(source["block_id"]))
+                except httpx.HTTPStatusError:
+                    children = []
+        texts = await self._blocks_texts(children, embed_depth)
+        return "\n\n".join(text for _, text in texts).strip() or None
+
+    async def _callout_children(self, block: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Enfants d'un callout, demandés même quand ``has_children`` est faux.
+
+        Notion renvoie souvent ``has_children: false`` alors que des paragraphes enfants
+        existent ; un second essai avec ``Notion-Version: 2025-09-03`` peut les exposer.
+        """
+        children = await self._get_all_blocks(block["id"])
+        if children:
+            return children
+        try:
+            return await self._get_all_blocks(block["id"], notion_version=NOTION_VERSION_DATA_SOURCES)
+        except httpx.HTTPStatusError as e:
+            logger.debug(
+                "GET block children (2025-09-03) %s → %s", block.get("id"), e.response.status_code
+            )
+            return []
+
+    async def _callout_text(self, block: Dict[str, Any], embed_depth: int) -> Optional[str]:
+        """Callout : son sous-titre en ``##`` (attendu par ``split_sections_general_text``) et son texte.
+
+        Le sous-titre est le premier passage gras et coloré, sinon le ``heading_2`` qui ouvre les
+        enfants, sinon le texte du callout.
+        """
+        rich = (block.get("callout") or {}).get("rich_text", [])
+        subtitle_at = next((i for i, item in enumerate(rich) if _is_callout_subtitle(item)), None)
+        subtitle = "" if subtitle_at is None else rich[subtitle_at].get("plain_text", "").strip()
+
+        children = await self._callout_children(block)
+        if not subtitle and children and children[0].get("type") == "heading_2":
+            subtitle = _rich_plain_text(children[0].get("heading_2", {}).get("rich_text", [])).strip()
+            children = children[1:]
+        if not subtitle:
+            subtitle = _rich_plain_text(rich).strip()
+
+        body = "\n".join(
+            f"• {text}" if child.get("type") == "bulleted_list_item" else text
+            for child, text in await self._blocks_texts(children, embed_depth)
+        )
+        if not subtitle:
+            return body or None
+        if not body:
+            body = " ".join(
+                item.get("plain_text", "") for i, item in enumerate(rich) if i != subtitle_at
+            ).strip()
+        return f"## {subtitle}\n\n{body}" if body else f"## {subtitle}"
+
+    async def _plain_block_text(
+        self, block: Dict[str, Any], block_type: str, embed_depth: int
+    ) -> Optional[str]:
+        """Bloc courant : son texte, puis celui de ses enfants.
+
+        ``column_list``, ``column``, ``table``, toggles vides… n'ont souvent pas de ``rich_text``
+        mais portent tout leur contenu dans leurs enfants : on les demande même sans ``has_children``.
+        """
+        text = _rich_plain_text(block.get(block_type, {}).get("rich_text", []))
+        children: List[str] = []
+        if block.get("has_children") or block_type in _STRUCTURAL_BLOCKS_TRY_CHILDREN:
+            blocks = [
+                child
+                for child in await self._get_all_blocks(block["id"])
+                if child.get("type") != "child_database"
+            ]
+            children = [child_text for _, child_text in await self._blocks_texts(blocks, embed_depth)]
+        elif not text:
+            return None
+
+        result = f"{_BLOCK_PREFIXES.get(block_type, '')}{text}"
+        if children and block_type not in _BLOCKS_WITHOUT_CHILD_TEXT:
+            separator = " " if block_type in _BLOCKS_WITH_INLINE_CHILDREN else "\n"
+            result += separator + separator.join(children)
         return result if result.strip() else None
 

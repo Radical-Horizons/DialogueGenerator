@@ -463,7 +463,6 @@ def test_fallback_client_applies_max_tokens_to_every_client() -> None:
     def create(model_id: str, **_kwargs: Any) -> Any:
         client = MagicMock()
         client.max_tokens = 4000
-        client.get_max_tokens.return_value = 4000
         created.append(client)
         return client
 
@@ -472,7 +471,7 @@ def test_fallback_client_applies_max_tokens_to_every_client() -> None:
     first = fallback._get_client(0)
     second = fallback._get_client(1)
 
-    assert fallback.get_max_tokens() == 2000
+    assert fallback.max_tokens == 2000
     assert first.max_tokens == 2000
     assert second.max_tokens == 2000
 

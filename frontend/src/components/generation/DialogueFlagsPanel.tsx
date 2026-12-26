@@ -1,15 +1,18 @@
 /**
  * Panneau « Variables et flags » du dialogue courant (Story 9.1 FR89).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import * as flagsAPI from '../../api/flags'
+import { useCallback, useMemo, useState } from 'react'
 import { FLAG_SCOPE_FILTERS, FLAG_SEMANTIC_FILTERS } from '../../constants/flagCatalogSemantics'
+import { useFlagCatalog } from '../../hooks/useFlagCatalog'
 import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
 import type { DialogueFlagBinding } from '../../types/dialogueFlags'
 import type { FlagDefinition } from '../../types/flags'
 import { computeDialogueFlagThresholdWarnings } from '../../utils/dialogueFlagThresholdWarnings'
-import { getErrorMessage } from '../../types/errors'
+import { comparableText } from '../../utils/textFolding'
+
+/** Le catalogue compte un millier de flags : la recherche mène aux autres. */
+const MAX_ROWS = 60
 
 function defaultInitialForFlag(def: FlagDefinition): boolean | number | string {
   const sem = def.semanticType
@@ -34,34 +37,17 @@ export function DialogueFlagsPanel({ readOnly = false }: { readOnly?: boolean })
   const upsertDialogueFlagBinding = useGraphStore((s) => s.upsertDialogueFlagBinding)
   const removeDialogueFlagBinding = useGraphStore((s) => s.removeDialogueFlagBinding)
 
-  const [catalogById, setCatalogById] = useState<Record<string, FlagDefinition>>({})
-  const [loadErr, setLoadErr] = useState<string | null>(null)
+  const { flags, status } = useFlagCatalog()
+  const catalogById = useMemo<Record<string, FlagDefinition>>(
+    () => Object.fromEntries(flags.map((flag) => [flag.id, flag])),
+    [flags],
+  )
   const [semanticFilter, setSemanticFilter] = useState<string>('')
   const [scopeFilter, setScopeFilter] = useState<string>('')
   const [query, setQuery] = useState('')
 
-  useEffect(() => {
-    let cancelled = false
-    flagsAPI
-      .listFlags()
-      .then((res) => {
-        if (cancelled) return
-        const idx: Record<string, FlagDefinition> = {}
-        res.flags.forEach((f) => {
-          idx[f.id] = f
-        })
-        setCatalogById(idx)
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setLoadErr(getErrorMessage(e))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
   const filteredCatalog = useMemo(() => {
-    let list = Object.values(catalogById)
+    let list = flags
     if (semanticFilter) {
       list = list.filter((f) => f.semanticType === semanticFilter)
     }
@@ -69,22 +55,18 @@ export function DialogueFlagsPanel({ readOnly = false }: { readOnly?: boolean })
       list = list.filter((f) => (f.scope || '').toLowerCase() === scopeFilter.toLowerCase())
     }
     if (query.trim()) {
-      const q = query.trim().toLowerCase()
-      list = list.filter(
-        (f) =>
-          f.id.toLowerCase().includes(q) ||
-          f.label.toLowerCase().includes(q) ||
-          (f.description || '').toLowerCase().includes(q) ||
-          f.tags.some((t) => t.toLowerCase().includes(q)),
+      const q = comparableText(query)
+      list = list.filter((f) =>
+        [f.id, f.label, f.description ?? '', ...f.tags].some((text) => comparableText(text).includes(q)),
       )
     }
-    return list.sort((a, b) => a.label.localeCompare(b.label))
-  }, [catalogById, semanticFilter, scopeFilter, query])
+    return [...list].sort((a, b) => a.label.localeCompare(b.label, 'fr'))
+  }, [flags, semanticFilter, scopeFilter, query])
 
   const warnings = useMemo(
     () =>
-      computeDialogueFlagThresholdWarnings(dialogueFlagBindings, Object.values(catalogById)),
-    [dialogueFlagBindings, catalogById],
+      computeDialogueFlagThresholdWarnings(dialogueFlagBindings, flags),
+    [dialogueFlagBindings, flags],
   )
 
   const addFlag = useCallback(
@@ -117,9 +99,9 @@ export function DialogueFlagsPanel({ readOnly = false }: { readOnly?: boolean })
           ? 'Lecture seule — liaisons persistées avec le document dialogue.'
           : 'Catalogue filtrable — liaisons persistées avec le document dialogue.'}
       </p>
-      {loadErr && (
+      {status === 'error' && (
         <div role="alert" style={{ color: theme.state.error.color, marginBottom: '0.5rem' }}>
-          {loadErr}
+          Catalogue des flags injoignable. Les liaisons du dialogue restent modifiables.
         </div>
       )}
       {warnings.length > 0 && (
@@ -204,7 +186,7 @@ export function DialogueFlagsPanel({ readOnly = false }: { readOnly?: boolean })
                 </tr>
               </thead>
               <tbody>
-                {filteredCatalog.map((def) => (
+                {filteredCatalog.slice(0, MAX_ROWS).map((def) => (
                   <tr key={def.id}>
                     <td style={{ padding: '0.35rem' }}>
                       <strong>{def.label}</strong>
@@ -232,6 +214,11 @@ export function DialogueFlagsPanel({ readOnly = false }: { readOnly?: boolean })
                 ))}
               </tbody>
             </table>
+            {filteredCatalog.length > MAX_ROWS && (
+              <p style={{ margin: 0, padding: '0.35rem', color: theme.text.secondary }}>
+                {MAX_ROWS} flags affichés sur {filteredCatalog.length} : affinez la recherche.
+              </p>
+            )}
           </div>
         </>
       )}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from dataclasses import dataclass
 import sqlite3
 
@@ -27,7 +28,7 @@ class DialogueSharesRepository:
         self._database = database
 
     @staticmethod
-    def _from_row(row: tuple[object, ...] | None) -> DialogueShareEntry | None:
+    def _from_row(row: tuple[Any, ...] | None) -> DialogueShareEntry | None:
         """Convertit une ligne SQLite en entrée typée."""
         if row is None:
             return None

@@ -207,7 +207,7 @@ class LLMUsageService:
         self,
         call_id: str,
         dialogue_id: str,
-        node_id: str,
+        node_id: Optional[str],
         template_id: Optional[str] = None,
         template_name: Optional[str] = None,
     ) -> None:
@@ -219,7 +219,7 @@ class LLMUsageService:
         Args:
             call_id: Identifiant de l'appel LLM déjà tracké.
             dialogue_id: ID du dialogue à associer.
-            node_id: ID du nœud généré à associer.
+            node_id: ID du nœud généré à associer ; ``None`` : l'appel n'a pas produit de nœud.
             template_id: Template appliqué (UUID ou slug), optionnel.
             template_name: Nom snapshoté du template, optionnel.
         """
@@ -269,7 +269,7 @@ class LLMUsageService:
 
     def annotate_calls(
         self,
-        annotations: Sequence[Tuple[str, str]],
+        annotations: Sequence[Tuple[str, Optional[str]]],
         dialogue_id: str,
         template_id: Optional[str] = None,
         template_name: Optional[str] = None,
@@ -398,7 +398,7 @@ class LLMUsageService:
         for line in self.repository.get_cost_lines():
             if line.dialogue_id:
                 grouped.setdefault(line.dialogue_id, []).append(line)
-        summaries = []
+        summaries: List[Dict[str, Any]] = []
         for dialogue_id, lines in grouped.items():
             total_cost_eur = round(
                 sum(line.estimated_cost for line in lines) * USD_TO_EUR_RATE, 8

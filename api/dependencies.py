@@ -57,6 +57,7 @@ from services.ai_conversation_service import AIConversationService
 from services.dialogue_index_service import DialogueIndexService
 from services.dialogue_metadata_service import DialogueMetadataService
 from services.audit_log_service import AuditLogService
+from services.flag_catalog_service import FlagCatalogService
 from services.gdd_system_pages import GddSystemPagesReader
 from services.gdd_passage_selector import GddPassageSelector, create_selection_client
 from constants import FilePaths
@@ -678,52 +679,44 @@ def get_gdd_notion_sync_service(request: Request):
     return svc
 
 
-def get_dialogue_flags_service():
+def get_flag_catalog_service(request: Request) -> FlagCatalogService:
+    """Retourne le catalogue des flags, un seul pour l'application."""
+    return get_service_container(request).get_flag_catalog()
+
+
+def get_dialogue_flags_service(flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)]):
     """Fabrique un service validation des liaisons flags ↔ document (Story 9.1).
 
     Returns:
-        Instance ``DialogueFlagsService`` avec catalogue CSV injecté.
+        Instance ``DialogueFlagsService`` avec le catalogue injecté.
     """
     from services.dialogue_flags_service import DialogueFlagsService
-    from services.flag_catalog_service import FlagCatalogService
 
-    return DialogueFlagsService(FlagCatalogService())
+    return DialogueFlagsService(flags)
 
 
-def get_visibility_condition_validation_service():
+def get_visibility_condition_validation_service(flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)]):
     """Fabrique la validation Story 9.2 (visibilityConditions vs catalogue).
 
     Returns:
-        Instance ``VisibilityConditionValidationService`` avec catalogue CSV injecté.
+        Instance ``VisibilityConditionValidationService`` avec le catalogue injecté.
     """
-    from services.flag_catalog_service import FlagCatalogService
     from services.visibility_condition_validation import VisibilityConditionValidationService
 
-    return VisibilityConditionValidationService(FlagCatalogService())
+    return VisibilityConditionValidationService(flags)
 
 
-def get_choice_effect_validation_service():
+def get_choice_effect_validation_service(flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)]):
     """Fabrique la validation Story 9.3 (choiceEffects vs catalogue)."""
     from services.choice_effect_validation import ChoiceEffectValidationService
-    from services.flag_catalog_service import FlagCatalogService
 
-    return ChoiceEffectValidationService(FlagCatalogService())
+    return ChoiceEffectValidationService(flags)
 
 
-def get_dialogue_flag_reference_validation_service():
+def get_dialogue_flag_reference_validation_service(flags: Annotated[FlagCatalogService, Depends(get_flag_catalog_service)]):
     """Fabrique la validation Story 9.5 (références flags vs dialogueFlags)."""
     from services.dialogue_flag_reference_validation_service import (
         DialogueFlagReferenceValidationService,
     )
-    from services.flag_catalog_service import FlagCatalogService
 
-    return DialogueFlagReferenceValidationService(FlagCatalogService())
-
-
-def get_dialogue_preview_service(request: Request):
-    """Retourne DialoguePreviewService (Story 9.4, preview état masque visibilité)."""
-    from services.dialogue_preview_service import DialoguePreviewService
-
-    container = get_service_container(request)
-    svc: DialoguePreviewService = container.get_dialogue_preview_service()
-    return svc
+    return DialogueFlagReferenceValidationService(flags)

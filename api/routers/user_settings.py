@@ -53,7 +53,7 @@ def _user_id(user: dict[str, object]) -> str:
 
 
 @router.get("/users/me/settings", response_model=AllUserSettingsMap)
-async def get_all_user_settings(
+def get_all_user_settings(
     current_user: Annotated[dict[str, object], Depends(_resolve_persisted_user)],
     repository: Annotated[
         UserSettingsRepository,
@@ -68,7 +68,7 @@ async def get_all_user_settings(
     "/users/me/settings/{namespace}",
     response_model=UserSettingsMap,
 )
-async def get_user_settings_namespace(
+def get_user_settings_namespace(
     namespace: SettingsNamespace,
     current_user: Annotated[dict[str, object], Depends(_resolve_persisted_user)],
     repository: Annotated[
@@ -84,7 +84,7 @@ async def get_user_settings_namespace(
     "/users/me/settings/{namespace}",
     response_model=UserSettingsMap,
 )
-async def upsert_user_settings_namespace(
+def upsert_user_settings_namespace(
     namespace: SettingsNamespace,
     settings: UserSettingsMap,
     current_user: Annotated[dict[str, object], Depends(_resolve_persisted_user)],

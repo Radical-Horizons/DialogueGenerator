@@ -5,7 +5,7 @@ Logique pure, testable sans FastAPI ni I/O fichier.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, MutableMapping, Tuple
+from typing import Any, Dict, List, Mapping, MutableMapping, Sequence, Tuple
 
 
 def infer_semantic_type(csv_type: str, enum_values: List[str]) -> str:
@@ -158,7 +158,7 @@ def normalize_dialogue_flag_bindings(
 
 
 def threshold_warnings_for_bindings(
-    normalized_bindings: List[Mapping[str, Any]],
+    normalized_bindings: Sequence[Mapping[str, Any]],
     definitions_by_id: Mapping[str, Mapping[str, Any]],
 ) -> List[str]:
     """Calcule les alertes non bloquantes (seuils GDD).

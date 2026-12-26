@@ -1,7 +1,6 @@
 """Service pour gérer les relations et liens entre éléments GDD."""
 import logging
 import re
-import unicodedata
 from typing import Any, Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -13,6 +12,7 @@ from services.gdd_relation_resolver import (
     get_gdd_property,
     resolve_relation_field_to_names,
 )
+from services.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 
@@ -25,9 +25,7 @@ def _is_region_location(location: Dict[str, Any]) -> bool:
     )
     if not raw_type:
         return False
-    normalized = unicodedata.normalize("NFKD", raw_type)
-    folded = "".join(char for char in normalized if not unicodedata.combining(char))
-    return folded.casefold().startswith("region")
+    return comparable_name(raw_type).startswith("region")
 
 
 class ElementLinker:
@@ -90,14 +88,14 @@ class ElementLinker:
         if not locations:
             return []
         legacy_regions = [
-            loc.get("Nom")
+            loc["Nom"]
             for loc in locations
             if isinstance(loc, dict) and loc.get("Nom") and loc.get("Catégorie") == "Région"
         ]
         if legacy_regions:
             return sorted(set(legacy_regions), key=lambda n: str(n).casefold())
         names = [
-            loc.get("Nom")
+            loc["Nom"]
             for loc in locations
             if isinstance(loc, dict) and loc.get("Nom")
         ]
@@ -178,7 +176,7 @@ class ElementLinker:
         Returns:
             Ensemble des noms trouvés dans le champ texte.
         """
-        linked_found = set()
+        linked_found: Set[str] = set()
         if not text_field or not isinstance(text_field, str):
             return linked_found
         potential_names = [name.strip() for name in text_field.split(',') if name.strip()]

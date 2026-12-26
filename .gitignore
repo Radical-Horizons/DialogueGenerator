@@ -90,6 +90,8 @@ data/templates/custom/*.json
 !data/templates/custom/.gitkeep
 # Marqueurs d'import des templates livrés : propres à chaque installation.
 data/templates/custom/.convergence-*
+# Versions des templates custom, écrites à chaque enregistrement.
+data/templates/versions/
 
 # Profils d'auteur (JSON UUID locaux, comme les templates). Dossier versionné via .gitkeep.
 data/author_profiles/*.json
@@ -163,7 +165,6 @@ test_prompt_output.txt
 
 # User interface settings file
 ui_settings.json
-app_config.json
 
 # Données locales et générées (fichiers JSON de logs uniquement, pas les configs)
 # Note: data/config/*.json peut être versionné selon besoin

@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from services.gdd_notion_atomic_io import read_json_file, write_json_atomic
 from services.gdd_notion_manifest import filter_stale_page_ids, save_manifest
@@ -88,7 +88,7 @@ async def sync_one_source(
         return
     try:
 
-        async def _load_pages() -> List[Mapping[str, Any]]:
+        async def _load_pages() -> Sequence[Mapping[str, Any]]:
             return await fetch_pages(client, kind, nid, ds_ids)
 
         pages = await read_notion_with_retries(
@@ -171,7 +171,7 @@ async def sync_one_source(
     manifest_touched = False
     for page_num, p in enumerate(stale_pages, start=1):
         await progress.cooperative_point()
-        pid = p.get("id")
+        pid = str(p.get("id") or "").strip()
         progress.update(
             current_page_in_source=page_num,
             current_page_id_short=notion_id_short(pid),
@@ -195,10 +195,9 @@ async def sync_one_source(
                     f"{cat_file} page {pid}: ignorée (corps et colonnes vides)"
                 )
             else:
-                pid_str = str(pid or "").strip()
-                written_page_records.append((pid_str, rec_out))
-                if fetched.image_url and pid_str:
-                    record_images.append((pid_str, fetched.image_url))
+                written_page_records.append((pid, rec_out))
+                if fetched.image_url and pid:
+                    record_images.append((pid, fetched.image_url))
                 if edited:
                     state.manifest.set_edited(pid, edited)
                     manifest_touched = True

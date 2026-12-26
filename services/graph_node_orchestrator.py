@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from core.llm.llm_client import ILLMClient
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueChoiceContent
@@ -86,7 +86,7 @@ class GenerationResult:
     warnings: List[str] = field(default_factory=list)
 
 
-def _outcomes_to_write(choice: Dict[str, Any], target_outcome: Optional[str]) -> List[str]:
+def _outcomes_to_write(choice: Mapping[str, Any], target_outcome: Optional[str]) -> List[str]:
     """Issues à écrire pour ce choix testé ; refus (sans appel LLM) s'il n'y a rien à écrire."""
     outcomes = requested_test_outcomes(choice, target_outcome)
     if not outcomes:
@@ -320,6 +320,7 @@ class GraphNodeOrchestrator:
         max_context_tokens: Optional[int] = None,
         target_outcome: Optional[str] = None,
         game_rules: Optional[str] = None,
+        allow_partial: bool = True,
     ) -> GenerationResult:
         """Point d'entrée unique – dispatche vers le bon mode de génération.
 
@@ -328,6 +329,8 @@ class GraphNodeOrchestrator:
         ``target_outcome`` n'écrit que cette issue d'un choix testé (ou d'une barre de test).
         ``game_rules`` et ``system_prompt_override`` viennent des Réglages (story 20.27) ;
         une surcharge vide vaut le prompt système du serveur.
+        ``allow_partial`` à False (« tous les choix » seulement) : la première réponse en échec
+        arrête les appels des autres et lève son erreur.
 
         Raises:
             ValueError: Paramètres incohérents (pas de choix pour batch, index invalide,
@@ -397,6 +400,7 @@ class GraphNodeOrchestrator:
                     choices_mode=effective_choices_mode,
                     progress_callback=progress_callback,
                     render_prompt=render_prompt,
+                    allow_partial=allow_partial,
                 )
 
             parent_speaker = parent_node_content.get("speaker", "PNJ")
@@ -490,6 +494,7 @@ class GraphNodeOrchestrator:
         choices_mode: ChoicesMode = "capped",
         progress_callback: Optional[Callable[[int, int], None]] = None,
         render_prompt: Optional[PromptRenderer] = None,
+        allow_partial: bool = True,
     ) -> GenerationResult:
         if not parent_choices:
             raise ValueError("Aucun choix disponible pour la génération batch.")
@@ -508,6 +513,7 @@ class GraphNodeOrchestrator:
             player_choice_label=player_choice_label,
             choices_mode=choices_mode,
             render_prompt=render_prompt,
+            allow_partial=allow_partial,
         )
 
         generated_nodes = batch_result["nodes"]

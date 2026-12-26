@@ -13,7 +13,7 @@ export default defineConfig({
   forbidOnly: isCi,
   retries: isCi ? 2 : 0,
   workers: isCi ? 1 : LOCAL_WORKERS,
-  reporter: isCi ? 'dot' : 'html',
+  reporter: isCi ? [['github'], ['dot']] : 'html',
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'on-first-retry',

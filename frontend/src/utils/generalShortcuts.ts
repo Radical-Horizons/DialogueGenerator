@@ -13,6 +13,8 @@
  * Une touche seule ne part jamais d'un champ de saisie (`utils/keyboardTargets.ts`) : l'inventaire
  * `singleKeyShortcuts.textarea.test.tsx` échoue si une touche seule est ajoutée ici sans son cas.
  */
+import { comparableText } from './textFolding'
+
 export type ShortcutContext =
   | 'Partout'
   | 'Scène'
@@ -156,25 +158,16 @@ export function collectHelpShortcuts(
   return result
 }
 
-/** Minuscules, sans accents : « echap » trouve « ÉCHAP ». */
-export function normalizeShortcutQuery(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLocaleLowerCase('fr-FR')
-    .trim()
-}
-
 /** Groupes de l'aide, dans l'ordre des contextes, filtrés par la recherche (touche, action ou contexte). */
 export function groupHelpShortcuts(
   entries: readonly ShortcutHelpEntry[],
   query: string,
   formatKey: (key: string) => string,
 ): { context: string; entries: ShortcutHelpEntry[] }[] {
-  const needle = normalizeShortcutQuery(query)
+  const needle = comparableText(query)
   const matches = (entry: ShortcutHelpEntry) =>
     needle === '' ||
-    normalizeShortcutQuery(
+    comparableText(
       [entry.context, entry.description, ...entry.keys, ...entry.keys.map(formatKey)].join(' '),
     ).includes(needle)
   const order = [...SHORTCUT_CONTEXTS, SCREEN_SHORTCUTS_CONTEXT] as string[]

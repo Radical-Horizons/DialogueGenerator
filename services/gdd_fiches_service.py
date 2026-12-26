@@ -17,6 +17,7 @@ import unicodedata
 from typing import Any, Callable, Iterable, Mapping
 
 from services.document_persistence_service import scene_sheet_path
+from services.text_folding import fold_search_text
 from services.unity_dialogue_search_fields import count_replies, extract_explicit_title
 
 logger = logging.getLogger(__name__)
@@ -354,21 +355,6 @@ def _gdd_fingerprint(files: list[Path]) -> tuple[tuple[str, int, int], ...]:
     return tuple(entries)
 
 
-def fold_search_text(text: str) -> str:
-    """Texte comparable sans accents ni casse, **de même longueur** que l'original.
-
-    Chaque caractère est remplacé par la première lettre de sa décomposition, en minuscule ;
-    les positions d'une correspondance valent donc dans le texte d'origine (extrait).
-    """
-    out: list[str] = []
-    for char in text:
-        base = unicodedata.normalize("NFD", char)[:1].lower()
-        if char in "’‘":
-            base = "'"
-        out.append(base if len(base) == 1 else char)
-    return "".join(out)
-
-
 _EXCERPT_BEFORE = 34
 _EXCERPT_AFTER = 70
 
@@ -558,12 +544,12 @@ class GddFichesService:
             title = _scene_title(document, document_id)
             replies = count_replies(_document_nodes(document))
             for ref in refs:
-                fiche = by_id.get(normalize_id(ref.entry_id)) if ref.entry_id else None
-                if fiche is None or fiche.category.key != ref.category:
-                    fiche = by_name.get((ref.category, normalize_name(ref.name)))
-                if fiche is None:
+                used = by_id.get(normalize_id(ref.entry_id)) if ref.entry_id else None
+                if used is None or used.category.key != ref.category:
+                    used = by_name.get((ref.category, normalize_name(ref.name)))
+                if used is None:
                     continue
-                key = normalize_id(fiche.id)
+                key = normalize_id(used.id)
                 per_scene = uses.setdefault(key, {})
                 current = per_scene.get(document_id)
                 if current is None or _ROLE_RANK[ref.role] < _ROLE_RANK[current.role]:

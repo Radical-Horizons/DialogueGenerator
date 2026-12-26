@@ -75,8 +75,6 @@ _TITLE_MAX_LENGTH = 120
 # Estimation pour le contrôle budget avant appel (le coût réel est relevé après).
 _ESTIMATED_COMPLETION_TOKENS = 1000
 _CHARS_PER_TOKEN = 4
-# Début de ce que les clients LLM rendent pour une réponse facturée mais inutilisable (tronquée, vide).
-_UNUSABLE_ANSWER_PREFIX = "Erreur: "
 _CURRENT_NODE_HEADER = (
     "Le nœud tel qu'il est aujourd'hui dans le dialogue (l'auteur a pu le retoucher) :"
 )
@@ -510,7 +508,8 @@ class DialogueNodeSubjectResolver:
         ) as exc:
             logger.debug("Nœud %s de %s non joint à la graine : %s", node_id, dialogue_id, exc)
             return None
-        for node in persisted.document.get("nodes") or []:
+        nodes = persisted.document.get("nodes")
+        for node in nodes if isinstance(nodes, list) else []:
             if isinstance(node, dict) and str(node.get("id")) == node_id:
                 return node
         logger.debug("Nœud %s absent du dialogue %s : non joint à la graine", node_id, dialogue_id)
@@ -628,18 +627,6 @@ def _message_view(
         created_at=entry.created_at,
         sources=sources,
     )
-
-
-def _client_tracks_usage(client: object) -> bool:
-    """Le client enregistre-t-il ses appels dans le suivi d'usage ?
-
-    ``FallbackLLMClient`` le dit pour le client qui a répondu (``tracks_usage``) ; les
-    autres clients tracent quand ils ont un ``usage_service`` (``DummyLLMClient`` : jamais).
-    """
-    tracks = getattr(client, "tracks_usage", None)
-    if isinstance(tracks, bool):
-        return tracks
-    return getattr(client, "usage_service", None) is not None
 
 
 def build_default_llm_client_factory(
@@ -1036,8 +1023,7 @@ class AIConversationService:
         """Appelle le modèle ; rend la réponse, l'appel tracké et le client utilisé.
 
         Raises:
-            ConversationLLMError: Client impossible à créer, exception, réponse en erreur,
-                vide, ou appel non tracké par un client qui trace son usage.
+            ConversationLLMError: Client impossible à créer, exception ou réponse inutilisable.
             AllLLMProvidersUnavailableError: Chaîne de repli épuisée.
         """
         try:
@@ -1064,20 +1050,12 @@ class AIConversationService:
             raise ConversationLLMError("Le modèle n'a pas pu répondre.") from exc
 
         answer = variants[0] if variants else None
-        unusable = (
-            not isinstance(answer, str)
-            or not answer.strip()
-            or answer.startswith(_UNUSABLE_ANSWER_PREFIX)
-            # Un client qui trace son usage n'a signalé aucun appel réussi : la chaîne
-            # rendue est un message d'échec, pas une réponse (et elle a pu être facturée).
-            or (_client_tracks_usage(llm_client) and not llm_calls)
-        )
-        if unusable:
+        if not isinstance(answer, str):
             logger.error(
-                "Conversation IA %s : réponse inexploitable (request_id=%s): %r",
+                "Conversation IA %s : réponse inexploitable (request_id=%s) : %s",
                 conversation_id,
                 request_id,
-                answer if not isinstance(answer, str) else answer[:300],
+                answer,
             )
             raise ConversationLLMError("Le modèle n'a pas produit de réponse exploitable.")
         return answer, (llm_calls[-1] if llm_calls else None), llm_client
@@ -1166,6 +1144,6 @@ class AIConversationService:
                 answer,
                 call_id,
                 turn.model_id,
-                float(getattr(llm_client, "last_call_cost", 0.0) or 0.0),
+                float(llm_client.last_call_cost or 0.0),
                 turn.sources,
             )

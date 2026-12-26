@@ -1,7 +1,7 @@
 """Parser pour les événements streaming de l'API OpenAI Responses."""
 
 import logging
-from typing import Dict, Any, Optional, Callable, Coroutine, AsyncIterator
+from typing import Any, AsyncGenerator, AsyncIterator, Callable, Coroutine, Dict, Optional
 from enum import Enum
 
 logger = logging.getLogger(__name__)
@@ -80,7 +80,7 @@ class OpenAIStreamParser:
     async def parse_stream(
         self,
         stream: AsyncIterator[Any]
-    ) -> AsyncIterator[StreamChunk]:
+    ) -> AsyncGenerator[StreamChunk, None]:
         """Parse un stream d'événements Responses API.
         
         Args:
@@ -333,14 +333,3 @@ class OpenAIStreamParser:
                     event_type=StreamEventType.ERROR,
                     data={"error": str(e)},
                 )
-    
-    def get_completed_function_call_arguments(self, item_id: str) -> Optional[str]:
-        """Récupère les arguments accumulés d'un function call.
-        
-        Args:
-            item_id: ID de l'item (function call).
-            
-        Returns:
-            Arguments JSON accumulés, ou None si pas trouvé.
-        """
-        return self.function_call_buffer.get(item_id)

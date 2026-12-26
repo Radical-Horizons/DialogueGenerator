@@ -249,13 +249,12 @@ def test_generate_node_without_settings_keeps_model_default(
 
 
 def test_fallback_client_forwards_reasoning_effort() -> None:
-    """Le client à repli transmet le niveau à chaque client de la chaîne qui en a un."""
+    """Le client à repli transmet le niveau du moment à chaque client de la chaîne."""
     created: List[MagicMock] = []
 
     def create(model_id: str, **_kwargs: Any) -> MagicMock:
         client = MagicMock()
         client.reasoning_effort = None
-        client.get_max_tokens.return_value = 1000
         created.append(client)
         return client
 
@@ -264,16 +263,4 @@ def test_fallback_client_forwards_reasoning_effort() -> None:
     first = fallback._get_client(0)
     assert first.reasoning_effort == "high"
     fallback.reasoning_effort = "low"
-    assert first.reasoning_effort == "low"
-
-
-def test_apply_reasoning_effort_ignores_client_without_reasoning() -> None:
-    """Un client sans raisonnement (Mistral, factice) n'est pas touché."""
-    from api.routers.graph_router_helpers import apply_reasoning_effort
-
-    class _NoReasoningClient:
-        pass
-
-    llm_client = _NoReasoningClient()
-    apply_reasoning_effort(llm_client, "high")
-    assert not hasattr(llm_client, "reasoning_effort")
+    assert fallback._get_client(0).reasoning_effort == "low"

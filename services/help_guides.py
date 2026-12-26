@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import logging
 import re
-import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+
+from services.text_folding import strip_accents
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +61,7 @@ def default_guides_dir() -> Path:
 
 def section_slug(title: str) -> str:
     """Ancre d'une section : sans accents, minuscules, mots séparés par des tirets."""
-    decomposed = unicodedata.normalize("NFD", title)
-    ascii_text = "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
-    return re.sub(r"[^a-z0-9]+", "-", ascii_text).strip("-") or "section"
+    return re.sub(r"[^a-z0-9]+", "-", strip_accents(title).lower()).strip("-") or "section"
 
 
 def whitelisted_guide_ids(guides_dir: Path) -> list[str]:

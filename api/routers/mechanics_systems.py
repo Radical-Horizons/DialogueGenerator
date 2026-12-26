@@ -42,7 +42,7 @@ def get_game_systems_integration_service() -> GameSystemsIntegrationService:
     response_model=GameSystemsIntegrationCatalogResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_systems_integration_catalog(
+def get_systems_integration_catalog(
     service: Annotated[
         GameSystemsIntegrationService,
         Depends(get_game_systems_integration_service),
@@ -69,7 +69,7 @@ async def get_systems_integration_catalog(
     response_model=SkillCheckCatalogResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_skill_check_catalog(
+def get_skill_check_catalog(
     skill_service: Annotated[SkillCatalogService, Depends(get_skill_catalog_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> SkillCheckCatalogResponse:
@@ -101,7 +101,7 @@ async def get_skill_check_catalog(
     response_model=TraitCatalogResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_trait_catalog(
+def get_trait_catalog(
     trait_service: Annotated[TraitCatalogService, Depends(get_trait_catalog_service)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> TraitCatalogResponse:

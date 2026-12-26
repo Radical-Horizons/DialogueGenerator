@@ -9,6 +9,7 @@ import type { PersistedDialogueListSortType } from './dialogueListSort'
 import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from './formatDialogueTitle'
 import { speakerKey } from './sceneDramatis'
 import { groupThousands } from './scriptPath'
+import { comparableText } from './textFolding'
 
 export interface SceneHomeFilters {
   query: string
@@ -45,17 +46,9 @@ export function sceneHomeSortLabel(sort: PersistedDialogueListSortType): string 
   return SCENE_HOME_SORT_LABELS.find(([value]) => value === sort)?.[1] ?? SCENE_HOME_SORT_LABELS[0][1]
 }
 
-/** Minuscules sans accents, ligatures œ / æ dépliées, apostrophes typographiques ramenées à `'`, espaces réduits. */
+/** Forme comparable, ligatures œ / æ dépliées : « coeur » trouve « Cœur ». */
 export function normalizeSceneSearch(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/œ/g, 'oe')
-    .replace(/æ/g, 'ae')
-    .replace(/[\u2018\u2019\u02bc`]/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
+  return comparableText(text).replace(/œ/g, 'oe').replace(/æ/g, 'ae')
 }
 
 function sceneNames(scene: UnityDialogueMetadata): string[] {

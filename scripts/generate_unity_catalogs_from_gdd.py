@@ -1,10 +1,15 @@
-"""Génère SkillCatalog.csv / TraitCatalog.csv depuis le GDD (one-shot)."""
+"""Génère SkillCatalog.csv et TraitCatalog.csv depuis le GDD, et FlagCatalog.csv avec ``--flags``."""
 from __future__ import annotations
 
 import csv
 import json
 import re
+import sys
 from pathlib import Path
+
+from services.flag_catalog_service import FlagCatalogService
+from services.gdd_flag_definitions import flag_definitions_from_gdd
+from services.gdd_system_pages import FLAGS, GddSystemPagesReader
 
 ROOT = Path(__file__).resolve().parent.parent
 UNITY = ROOT / "data" / "UnityData"
@@ -27,12 +32,11 @@ def gen_skills() -> int:
         if not name or name in seen:
             continue
         seen.add(name)
-        values = rec.get("values") if isinstance(rec.get("values"), dict) else {}
-        famille = str(values.get("Famille") or "").strip()
+        famille = str((rec.get("values") or {}).get("Famille") or "").strip()
         rows.append({"Compétence": name, "Famille": famille, "ID export": ""})
     rows.sort(key=lambda r: r["Compétence"].casefold())
     with out.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["Compétence", "Famille", "ID export"])
+        writer = csv.DictWriter(handle, fieldnames=["Compétence", "Famille", "ID export"], lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     return len(rows)
@@ -86,6 +90,7 @@ def gen_traits() -> int:
         writer = csv.DictWriter(
             handle,
             fieldnames=["Label Positif", "Label Négatif", "Axe", "Sphère"],
+            lineterminator="\n",
         )
         writer.writeheader()
         for pos, neg, sphere in pairs:
@@ -100,10 +105,65 @@ def gen_traits() -> int:
     return len(pairs)
 
 
+FLAG_COLUMNS = {
+    "Id": "id",
+    "Type": "type",
+    "Category": "category",
+    "Label": "label",
+    "Description": "description",
+    "DefaultValue": "defaultValue",
+    "Tags": "tags",
+    "IsFavorite": "isFavorite",
+    "Scope": "scopeOverride",
+    "MinValue": "minValue",
+    "MaxValue": "maxValue",
+    "EnumValues": "enumValues",
+}
+
+
+def _cell(value: object) -> str:
+    """Cellule du CSV : listes au point-virgule, booléens en minuscules, sur une seule ligne."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, list):
+        return ";".join(str(item) for item in value)
+    return " ".join(str(value).split())
+
+
+def flag_rows(gdd_definitions: list[dict], current_rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Lignes de ``FlagCatalog.csv`` : celles que le GDD ne définit pas, inchangées, puis celles du GDD."""
+    in_gdd = {definition["id"] for definition in gdd_definitions}
+    kept = [row for row in current_rows if row["Id"] not in in_gdd]
+    generated = [
+        {column: _cell(definition[key]) for column, key in FLAG_COLUMNS.items()}
+        for definition in sorted(gdd_definitions, key=lambda d: d["id"].casefold())
+    ]
+    return kept + generated
+
+
+def gen_flags() -> int:
+    """Flags du GDD ajoutés à ceux que Unity connaît déjà."""
+    path = FlagCatalogService().csv_path
+    with path.open(encoding="utf-8", newline="") as handle:
+        current = list(csv.DictReader(handle))
+    # Une ligne déjà générée d'un flag retiré du GDD s'en va ; les lignes écrites à la main restent.
+    manual = [row for row in current if not re.match(r"(?:Flag|Compteur)_", row["Id"])]
+    rows = flag_rows(flag_definitions_from_gdd(GddSystemPagesReader().load()[FLAGS]), manual)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(FLAG_COLUMNS), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    return len(rows)
+
+
 def main() -> None:
     UNITY.mkdir(parents=True, exist_ok=True)
     n_skills = gen_skills()
     n_traits = gen_traits()
+    if "--flags" in sys.argv[1:]:
+        print(f"FlagCatalog.csv: {gen_flags()} flags")
     print(f"SkillCatalog.csv: {n_skills} compétences")
     print(f"TraitCatalog.csv: {n_traits} axes")
 

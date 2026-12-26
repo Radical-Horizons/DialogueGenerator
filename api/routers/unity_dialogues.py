@@ -1,8 +1,9 @@
 """Router pour la bibliothèque de dialogues Unity JSON."""
+import os
 import json
 import logging
 from pathlib import Path
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
@@ -98,7 +99,7 @@ def _has_explicit_timezone(value: str) -> bool:
     return False
 
 
-def _file_creation_time(stat_result: object) -> str:
+def _file_creation_time(stat_result: os.stat_result) -> str:
     """Retourne une date de création fichier ISO UTC, repli quand non indexé.
 
     Utilise ``st_birthtime`` quand la plateforme l'expose (macOS, certains
@@ -302,7 +303,7 @@ def list_unity_dialogues(
                         characters,
                         [
                             *fields.speakers,
-                            *(m["name"] for m in cast or [] if not m["entry_id"]),
+                            *(m["name"] or "" for m in cast or [] if not m["entry_id"]),
                         ],
                     )
                 )
@@ -558,7 +559,7 @@ def read_unity_dialogue(
                 document_id,
                 current_user,
             )
-            json_data = persisted.document
+            json_data: Any = persisted.document
             title = _extract_document_title(json_data)
             json_content = json.dumps(json_data, ensure_ascii=False, indent=2)
             

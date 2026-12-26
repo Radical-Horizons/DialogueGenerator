@@ -4,7 +4,7 @@
  */
 import type { DiagnosticLinkField } from '../../utils/sceneDiagnostics'
 import type { Node, Edge } from 'reactflow'
-import type { SaveGraphResponse, ValidationErrorDetail } from '../../types/graph'
+import type { SaveOutcome, ValidationErrorDetail } from '../../types/graph'
 import type { DialogueFlagBinding } from '../../types/dialogueFlags'
 import type { DocumentFieldError } from '../../utils/documentValidationFieldErrors'
 import type { SceneSheet } from '../../utils/sceneSheet'
@@ -80,7 +80,7 @@ export interface GraphFilters {
 
 export interface GraphMetadata {
   title: string
-  filename?: string
+  filename?: string | null
   node_count: number
   edge_count: number
 }
@@ -288,7 +288,7 @@ export interface GraphState {
     failed: Array<{ id: string; reason?: string }>
   }
   /** Story 2.11 FR32: applique un tag à tous les nœuds ; appelle markDirty une fois. */
-  batchTagNodes: (nodeIds: string[], tag: string) => void
+  batchTagNodes: (nodeIds: string[], tag: string) => number
   connectNodes: (
     sourceId: string,
     targetId: string,
@@ -414,7 +414,7 @@ export interface GraphState {
 
   // Persistence
   /** `keepalive` : le PUT du document survit au déchargement de la page (F5, fermeture). */
-  saveDialogue: (options?: { keepalive?: boolean }) => Promise<SaveGraphResponse>
+  saveDialogue: (options?: { keepalive?: boolean }) => Promise<SaveOutcome>
 
   // Layout
   /** « Disposer ▾ » : redispose toutes les cartes et garde la direction choisie. */

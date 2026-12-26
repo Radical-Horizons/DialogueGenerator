@@ -183,7 +183,7 @@ async def estimate_rewrite_span(
     persistence_service: Annotated[
         DocumentPersistenceService, Depends(get_document_persistence_service)
     ],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> RewriteSpanEstimate:
     """Estime une réécriture (prompt réellement envoyé, réponse bornée), sans appel LLM."""
     await require_dialogue_edit(
@@ -227,7 +227,7 @@ async def rewrite_span(
     persistence_service: Annotated[
         DocumentPersistenceService, Depends(get_document_persistence_service)
     ],
-    request_id: Annotated[str, Depends(get_request_id)] = None,
+    request_id: Annotated[str, Depends(get_request_id)],
 ) -> RewriteSpanResponse:
     """Trois remplacements de la plage : budget, appel unique, provenance de l'appel."""
     await require_dialogue_edit(
@@ -285,7 +285,7 @@ async def rewrite_span(
     call_id = llm_calls[-1] if llm_calls else None
     if call_id:
         await asyncio.to_thread(usage_service.annotate_call, call_id, body.dialogue_id, body.node_id)
-    cost_usd = 0.0 if is_simulated_client(llm_client) else as_float(getattr(llm_client, "last_call_cost", 0.0))
+    cost_usd = 0.0 if is_simulated_client(llm_client) else as_float(llm_client.last_call_cost)
     logger.info(
         "rewrite-span : %d proposition(s), nœud %s (request_id=%s)",
         len(variants),

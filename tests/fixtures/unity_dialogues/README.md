@@ -20,7 +20,7 @@ normalisation `eol=lf` du dépôt : le forgeron et les Plis d'ossements sont en 
 | `voknir-atelier-cartographe.json` | `Assets/Dialogue/voknir_latelier_du_cartographe.json` | import Notion, `title` en tête, `*[Vous`, choix à la fois testés et ciblés |
 | `rencontre-plis-ossements.json` | `Assets/Dialogue/rencontre_dans_les_plis_dossements.json` | 11 nœuds, 21 tests, espace insécable |
 | `offre-sous-les-braises.json` | `Assets/Dialogue/Loffre_sous_les_braises.json` | instantané de contexte GDD (`gddContextSelectionsSnapshot`, empreintes) |
-| `nef-centrale.json` | `data/interactions/rencontre_dans_la_nef_centrale_unity.json`, blob versionné dans git (LF) | artefact d'un seul nœud (id uuid) dont `line` contient un tableau JSON sous forme de chaîne ; gardé pour l'enveloppe du tableau nu (forme legacy, sans `schemaVersion`) |
+| `nef-centrale.json` | ancien `data/interactions/rencontre_dans_la_nef_centrale_unity.json` (LF), retiré du dépôt : ce fichier en est la copie exacte | artefact d'un seul nœud (id uuid) dont `line` contient un tableau JSON sous forme de chaîne ; gardé pour l'enveloppe du tableau nu (forme legacy, sans `schemaVersion`) |
 | `passeur-du-gue.json` | écrit pour la story 20.8, au modèle actuel (réponses uniques, test = 4 issues) | une issue à `END`, un test en partie écrit, un test sans aucune suite |
 
 Toute nouvelle entrée déposée dans `inputs/` est prise d'office par les deux tests ; sans

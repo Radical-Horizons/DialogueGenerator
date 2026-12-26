@@ -20,7 +20,6 @@ GENERATION_ENDPOINTS = [
     "/api/v1/dialogues/generate/unity-dialogue",
     "/api/v1/unity-dialogues/graph/generate-node",
     "/api/v1/unity-dialogues/graph/batch-generate-from-nodes/jobs",
-    "/api/v1/dialogues/generate/jobs",  # Streaming generation
     "/api/v1/unity-dialogues/graph/rewrite-span",  # Réécrire une sélection (story 20.13)
     "/api/v1/unity-dialogues/graph/scene-review",  # Relire la scène (story 20.14 lot B)
 ]
@@ -232,10 +231,6 @@ class CostGovernanceMiddleware(BaseHTTPMiddleware):
             batch_count = _batch_parent_count_for_estimate(request)
             prompt_tokens = DEFAULT_PROMPT_TOKENS * batch_count
             completion_tokens = DEFAULT_COMPLETION_TOKENS * batch_count
-        elif "/generate/jobs" in path:
-            # Streaming generation: tokens similaires mais traitement spécial
-            prompt_tokens = DEFAULT_PROMPT_TOKENS
-            completion_tokens = int(DEFAULT_COMPLETION_TOKENS * 1.5)
         else:
             # Génération standard (unity-dialogue, generate-node)
             prompt_tokens = DEFAULT_PROMPT_TOKENS

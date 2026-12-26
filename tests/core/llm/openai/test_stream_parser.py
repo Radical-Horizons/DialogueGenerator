@@ -57,22 +57,29 @@ class TestOpenAIStreamParser:
         mock_event2.delta = 'Test"}'
         mock_event2.sequence_number = 2
         
+        done_event = MagicMock()
+        done_event.type = "response.function_call_arguments.done"
+        done_event.item_id = "item_123"
+        done_event.arguments = ""
+        done_event.sequence_number = 3
+        
         async def mock_stream():
             yield mock_event1
             yield mock_event2
+            yield done_event
         
         chunks = []
         async for chunk in parser.parse_stream(mock_stream()):
             chunks.append(chunk)
         
-        assert len(chunks) == 2
+        assert len(chunks) == 3
         assert chunks[0].data["delta"] == '{"title": "'
         assert chunks[0].data["accumulated"] == '{"title": "'
         assert chunks[1].data["delta"] == 'Test"}'
         assert chunks[1].data["accumulated"] == '{"title": "Test"}'
         
-        # Vérifier que les arguments sont accumulés dans le buffer
-        assert parser.get_completed_function_call_arguments("item_123") == '{"title": "Test"}'
+        # Le client lit les arguments sur le morceau « done », même quand l'événement ne les répète pas.
+        assert chunks[2].data["arguments"] == '{"title": "Test"}'
     
     @pytest.mark.asyncio
     async def test_parse_function_call_arguments_done(self, parser):

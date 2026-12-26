@@ -61,7 +61,7 @@ paths:
 ## Commandes de test
 
 - **Tous les tests (T3)** : `pytest tests/` ou `npm test` / `npm run test:backend:full`
-- **Tiers rapides (repo)** : `npm run test:backend:smoke` (T0, `p0 and not integration`), `npm run test:backend:fast` (T2, `not slow`) — implémentation [`scripts/pytest-tier.cjs`](scripts/pytest-tier.cjs)
+- **Tiers rapides (repo)** : `npm run test:backend:smoke` (T0, `p0 and not integration`), `npm run test:backend:fast` (T2, `not slow`) — implémentation [`scripts/pytest-tier.cjs`](../../scripts/pytest-tier.cjs)
 - **Tests API uniquement** : `pytest tests/api/` ou `npm run test:api`
 - **Tests unitaires (hors API)** : `pytest tests/ -k "not api"`
 - **Test spécifique** : `pytest tests/path/to/test_file.py::TestClass::test_method`
@@ -168,7 +168,7 @@ verrouillé (corrigé, voir `.claude/rules/logging.md`) ; elle était lisible en
 
 - **Fixture canonique** : `tests/fixtures/unity_post_generation.py` (`RAW_POST_GENERATION_DOCUMENT`) et miroir `frontend/src/testFixtures/rawPostGeneration.ts` — réutiliser pour export, PUT, `enrich_with_ids`, validate-schema, Vitest.
 - **Validateur obligatoire** : tout **nouveau chemin de persistance** (save, export, write fichier) doit passer par `validate_unity_export_document` (normalisation + schéma + GDD). Réserver `validate_unity_json_structured` aux tests unitaires du validateur brut ou aux assertions « sans normaliseur ».
-- **Schéma choices** (`docs/resources/dialogue-format.schema.json`, miroir `docs/JsonDocUnity/Documentation/`) : max **8** choix par nœud ; max **4** seulement si `cutsceneMode: true`. Tout `if/then` sur une propriété optionnelle doit inclure `"required": ["cutsceneMode"]` dans le `if` — sinon jsonschema applique le `then` par défaut (piège connu).
+- **Schéma choices** (`docs/resources/dialogue-format.schema.json`, seul exemplaire) : max **8** choix par nœud ; max **4** seulement si `cutsceneMode: true`. Tout `if/then` sur une propriété optionnelle doit inclure `"required": ["cutsceneMode"]` dans le `if` — sinon jsonschema applique le `then` par défaut (piège connu).
 - **Tests régression** : `tests/services/test_unity_export_normalizer.py` (messages `maxItems`, cutscene vs normal) ; `frontend/src/utils/documentValidationFieldErrors.test.ts` (mapping inline).
 - **Contrat intégration** : `tests/integration/test_unity_schema_save_contract.py` et `tests/api/test_graph_generate_node_schema_contract.py` couvrent génération IA → validate-schema → PUT.
 

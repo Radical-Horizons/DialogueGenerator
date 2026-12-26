@@ -239,15 +239,10 @@ class ContextBuilder:
         # ContextTruncator
         if context_truncator is None:
             from services.context_truncator import ContextTruncator
-            # Laisser ContextTruncator gérer la création du tokenizer
-            # Il détectera automatiquement si tiktoken est disponible
             self._context_truncator = ContextTruncator()
         else:
             self._context_truncator = context_truncator
 
-        # Garder tokenizer pour compatibilité (délègue au truncator)
-        self.tokenizer = self._context_truncator.tokenizer
-        
         # ContextFieldManager (sera créé après load_gdd_files)
         self._context_field_manager: Optional['ContextFieldManager'] = context_field_manager
         
@@ -272,8 +267,7 @@ class ContextBuilder:
     def _count_tokens(self, text: str) -> int:
         """Compte le nombre de tokens dans un texte.
         
-        Délègue le comptage à ContextTruncator qui utilise tiktoken
-        si disponible, sinon un comptage approximatif basé sur les mots.
+        Délègue le comptage à ContextTruncator.
         
         Args:
             text: Le texte pour lequel compter les tokens.

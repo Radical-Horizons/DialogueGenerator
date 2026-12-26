@@ -26,7 +26,7 @@ def _billable_scope_id(user: Dict[str, Any]) -> str:
     response_model=BudgetResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_budget(
+def get_budget(
     current_user: Annotated[dict, Depends(get_current_user)],
     request: Request,
     cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
@@ -68,7 +68,7 @@ async def get_budget(
     response_model=BudgetResponse,
     status_code=status.HTTP_200_OK
 )
-async def update_budget(
+def update_budget(
     current_user: Annotated[dict, Depends(get_current_user)],
     request: Request,
     budget_request: UpdateBudgetRequest,

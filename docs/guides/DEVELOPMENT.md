@@ -1,276 +1,113 @@
-# Guide de Développement - Diagnostic des Problèmes de Rafraîchissement
+# Guide de développement
 
-Ce guide explique comment diagnostiquer et résoudre les problèmes de rafraîchissement lors du développement avec Vite et React.
+Installer, lancer, dépanner. Les tests ont leur guide ([TESTING.md](TESTING.md)), l'organisation
+du code aussi ([architecture.md](../architecture/architecture.md)).
 
-## Problème : Les changements ne sont pas visibles après `npm run dev`
+## Installer
 
-### Causes possibles
-
-1. **Cache Vite obsolète** : Le cache de pré-transformation dans `node_modules/.vite` peut être obsolète
-2. **HMR (Hot Module Replacement) défaillant** : Le WebSocket pour le rafraîchissement automatique ne fonctionne pas
-3. **Watch de fichiers Windows** : Problèmes connus avec le watch de fichiers sur Windows
-4. **Cache du navigateur** : Le navigateur peut mettre en cache les assets
-
-## Solutions rapides
-
-### 1. Nettoyer le cache Vite
+Il faut Git, Python et Node.js, de préférence aux versions de la CI (`.github/`).
 
 ```bash
-# Depuis la racine du projet
-npm run dev:clean
-
-# Ou depuis frontend/
-cd frontend
-npm run dev:clean
-
-# Ou manuellement
-.\scripts\clear-vite-cache.ps1
+npm install              # scripts de la racine et Playwright
+npm run install:all      # venv Python (.venv/) depuis requirements-dev.lock, puis npm du frontend
+npm run verify:venv      # contrôle
+cp .env.example .env
 ```
 
-### 2. Forcer un rebuild complet
+Sous Linux ou macOS, `npm run setup` et `verify:venv` ne marchent pas (PowerShell). À la main :
 
 ```bash
-# Depuis frontend/
-npm run dev:force
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.lock
+npm install && npm --prefix frontend install
 ```
 
-### 3. Vérifier que le HMR fonctionne
+Les scripts npm trouvent seuls le Python du venv : l'activer ne sert que pour lancer `python` à la
+main (`.\scripts\activate-venv.ps1`, ou `source .venv/bin/activate`).
 
-1. Ouvrez la console du navigateur (F12)
-2. Allez dans l'onglet **Network**
-3. Filtrez par **WS** (WebSocket)
-4. Vous devriez voir une connexion WebSocket vers `ws://localhost:3000/`
-5. Si la connexion est fermée ou absente, le HMR ne fonctionne pas
+### `.env`
 
-### 4. Vider le cache du navigateur
+`.env.example` explique chaque variable. En développement, deux lignes à décommenter suffisent :
 
-- **Chrome/Edge** : `Ctrl+Shift+Delete` → Cocher "Images et fichiers en cache" → Effacer
-- **Firefox** : `Ctrl+Shift+Delete` → Cocher "Cache" → Effacer
-- **Ou** : Ouvrir en navigation privée pour tester
+| Variable | Effet |
+|---|---|
+| `ADMIN_PASSWORD` | crée le compte `admin` au premier démarrage ; sans elle, seule la session invité (lecture seule) est possible |
+| `OPENAI_API_KEY` | vraies générations ; tant qu'elle reste commentée, un modèle factice répond |
 
-### 5. Redémarrer avec nettoyage automatique
+- Une variable déjà définie dans l'environnement l'emporte sur `.env`, sans avertir.
+- Un worktree sans `.env` lit celui du dépôt parent, donc sa vraie clé. Pour ne rien facturer,
+  lancer avec `OPENAI_API_KEY=` vide dans l'environnement.
+
+Comptes, rôles et secrets : [SECURITY.md](SECURITY.md).
+
+### Données
+
+Le GDD est versionné dans `data/GDD_categories/` et `data/Vision.json` : rien à installer. Le
+mettre à jour : [GDD_NOTION_SYNC.md](GDD_NOTION_SYNC.md). La base `data/app.db` se crée et se
+migre au démarrage.
+
+## Lancer
 
 ```bash
-npm run dev:clean
+npm run dev              # API sur 4243, interface sur http://localhost:3000
+npm run dev:fast         # démarrage plus court : saute la validation des champs et le nettoyage des journaux
+npm run dev:back         # l'API seule
+npm run dev:front        # l'interface seule
+npm run dev:status       # état des deux services
+npm run dev:stop         # tout arrêter
 ```
 
-Cette commande nettoie automatiquement le cache avant de démarrer.
+`npm run dev` ouvre le navigateur, sauf avec `--no-browser` ou `DEV_NO_BROWSER=1`. L'API se
+recharge à chaque fichier Python modifié, l'interface à chaque fichier du frontend.
 
-## Diagnostic étape par étape
+Un deuxième serveur à côté du premier : `API_PORT`, `VITE_DEV_PORT` et `VITE_API_PROXY_TARGET`
+(`http://localhost:<port de l'API>`). Ne pas définir `VITE_API_BASE_URL` en développement : elle
+court-circuite le proxy.
 
-### Étape 1 : Vérifier que le serveur Vite démarre correctement
+## Ajouter
 
-Lors du démarrage avec `npm run dev`, vous devriez voir :
+| Quoi | Où, dans l'ordre |
+|---|---|
+| Une route | schéma dans `api/schemas/`, logique dans `services/`, route dans `api/routers/`, tests dans `tests/api/`, client dans `frontend/src/api/`, [contrat](../api/api-contracts-api.md) |
+| Un état enregistré | `.claude/rules/storage.md` |
+| Un composant | dossier de son domaine dans `frontend/src/components/`, test à côté |
+| Une dépendance Python | `requirements.txt` ou `requirements-dev.txt`, puis `npm run deps:lock` |
 
-```
-✅ Backend démarré et prêt!
-🔄 Démarrage du frontend...
-✅ Frontend démarré sur http://localhost:3000
-📡 HMR (Hot Module Replacement) activé
-```
+Les règles de chaque domaine sont dans `.claude/rules/` ; la table de routage de `CLAUDE.md` dit
+laquelle lire.
 
-Si vous ne voyez pas ces messages, il y a un problème de démarrage.
+## Dépanner
 
-### Étape 2 : Vérifier les logs Vite
+### Une modification ne s'affiche pas
 
-Dans la console où `npm run dev` est lancé, vous devriez voir :
+1. Onglet Réseau du navigateur, filtre WS : une connexion vers `ws://localhost:3000/` doit être
+   ouverte. Sinon le rechargement automatique ne marche pas (pare-feu, proxy).
+2. `npm run dev:clean` vide le cache de Vite (`node_modules/.vite`) et redémarre.
+   `npm --prefix frontend run dev:force` refait en plus la préparation des dépendances.
+3. Vider le cache du navigateur, ou essayer en navigation privée.
+4. Si les fichiers ne sont pas surveillés (dossier réseau, chemin Windows trop long), passer
+   `usePolling` à `true` dans `frontend/vite.config.ts`.
 
-```
-VITE v4.x.x  ready in xxx ms
+En développement, l'API interdit déjà toute mise en cache (`DevNoCacheMiddleware`).
 
-➜  Local:   http://localhost:3000/
-➜  Network: use --host to expose
-```
-
-Si vous voyez des erreurs, notez-les et consultez la section "Erreurs courantes" ci-dessous.
-
-### Étape 3 : Vérifier la connexion WebSocket HMR
-
-1. Ouvrez `http://localhost:3000` dans votre navigateur
-2. Ouvrez les outils de développement (F12)
-3. Allez dans l'onglet **Network**
-4. Filtrez par **WS** (WebSocket)
-5. Vous devriez voir une connexion vers `ws://localhost:3000/`
-
-**Si la connexion est absente ou fermée :**
-- Vérifiez que le port 3000 n'est pas bloqué par un firewall
-- Vérifiez que vous n'utilisez pas un proxy qui bloque les WebSockets
-- Essayez de redémarrer avec `npm run dev:clean`
-
-### Étape 4 : Tester un changement simple
-
-1. Ouvrez un fichier React (ex: `frontend/src/App.tsx`)
-2. Modifiez un texte visible (ex: un titre)
-3. Sauvegardez le fichier
-4. **Sans recharger la page**, le changement devrait apparaître automatiquement
-
-**Si le changement n'apparaît pas :**
-- Vérifiez la console du navigateur pour des erreurs
-- Vérifiez que le fichier est bien sauvegardé
-- Vérifiez que le watch de fichiers fonctionne (voir ci-dessous)
-
-### Étape 5 : Vérifier le watch de fichiers
-
-Vite utilise `chokidar` pour surveiller les changements de fichiers. Sur Windows, cela peut parfois échouer.
-
-**Symptômes :**
-- Les changements ne sont pas détectés
-- Le HMR ne se déclenche pas
-
-**Solutions :**
-1. Vérifiez que vous n'avez pas trop de fichiers ouverts
-2. Vérifiez que le chemin du projet n'est pas trop long (problème Windows)
-3. Essayez de redémarrer avec `npm run dev:clean`
-4. Si le problème persiste, activez le polling dans `vite.config.ts` :
-
-```typescript
-server: {
-  watch: {
-    usePolling: true, // Forcer le polling sur Windows
-    interval: 1000,
-  },
-}
-```
-
-## Vérification de la configuration
-
-### Configuration HMR dans `vite.config.ts`
-
-La configuration HMR devrait être :
-
-```typescript
-server: {
-  hmr: {
-    protocol: 'ws',
-    host: 'localhost',
-    port: 3000,
-    clientPort: 3000,
-    overlay: true,
-  },
-}
-```
-
-### Headers HTTP anti-cache
-
-En développement, le backend devrait envoyer :
-
-```
-Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0
-Pragma: no-cache
-Expires: 0
-```
-
-Ces headers sont automatiquement ajoutés par le middleware `DevNoCacheMiddleware` en développement.
-
-### Cache HTTP du backend
-
-Le backend ne garde aucune réponse en cache. En production, `api/middleware/http_cache.py` pose `private, no-store` sur les réponses de l'API ; seules les images des fiches GDD, servies sous une URL versionnée, restent en cache dans le navigateur.
-
-## Erreurs courantes
-
-### "Port 3000 is already in use"
-
-**Solution :**
-```bash
-# Arrêter le processus utilisant le port
-# Le script dev.js le fait automatiquement, mais si ça échoue :
-netstat -ano | findstr :3000
-taskkill /PID <PID> /F
-```
-
-### "WebSocket connection failed"
-
-**Causes possibles :**
-- Firewall bloquant le port 3000
-- Proxy bloquant les WebSockets
-- Conflit de port
-
-**Solutions :**
-1. Vérifiez votre firewall
-2. Désactivez temporairement votre proxy
-3. Changez le port dans `vite.config.ts` :
-
-```typescript
-server: {
-  port: 3001, // Changer le port
-}
-```
-
-### "Cannot find module" ou erreurs d'import
-
-**Solution :**
-```bash
-# Nettoyer et réinstaller
-cd frontend
-rm -rf node_modules package-lock.json
-npm install
-npm run dev:clean
-```
-
-### Les changements ne sont pas visibles même après rechargement
-
-**Solution :**
-1. Nettoyer le cache Vite : `npm run dev:clean`
-2. Vider le cache du navigateur (voir ci-dessus)
-3. Redémarrer avec `npm run dev:clean`
-4. Si le problème persiste, vérifier les headers HTTP dans l'onglet Network des DevTools
-
-## Checklist de diagnostic
-
-Avant de signaler un problème, vérifiez :
-
-- [ ] Le serveur Vite démarre sans erreur
-- [ ] La connexion WebSocket HMR est active (onglet Network > WS)
-- [ ] Le cache Vite a été nettoyé (`npm run dev:clean`)
-- [ ] Le cache du navigateur a été vidé
-- [ ] Les headers HTTP anti-cache sont présents (onglet Network > Headers)
-- [ ] Le fichier modifié est bien sauvegardé
-- [ ] Aucune erreur dans la console du navigateur
-- [ ] Aucune erreur dans la console du serveur
-
-## Commandes utiles
+### Un port est déjà pris
 
 ```bash
-# Démarrage normal
-npm run dev
-
-# Démarrage avec nettoyage du cache
-npm run dev:clean
-
-# Nettoyer le cache manuellement (PowerShell)
-.\scripts\clear-vite-cache.ps1
-
-# Nettoyer le cache manuellement (Node.js, cross-platform)
-node scripts/clear-vite-cache.js
-
-# Forcer un rebuild complet (depuis frontend/)
-cd frontend
-npm run dev:force
-
-# Vérifier les ports utilisés
-netstat -ano | findstr :3000
-netstat -ano | findstr :4243
+npm run dev:check            # processus du projet, ports 3000 et 4243, verrou oublié
+npm run dev:check -- --clean # les arrête et nettoie
 ```
 
-## Configuration automatique
+Vite refuse de démarrer si son port est pris, plutôt que d'en choisir un autre. Sous Windows, un
+port peut rester au nom d'un processus déjà mort : `scripts/dev-port-guard.js` arrête les enfants
+qui en ont hérité. À la main : `Get-NetTCPConnection -LocalPort 4243 | Select-Object OwningProcess`,
+puis `taskkill /F /PID <pid>`.
 
-Le projet est configuré pour :
+### « Module non trouvé »
 
-1. **Désactiver le cache HTTP en développement** : Le middleware `DevNoCacheMiddleware` ajoute automatiquement des headers anti-cache
-2. **Désactiver le cache Vite si nécessaire** : Utilisez `npm run dev:clean` pour nettoyer avant démarrage
-3. **Configurer le HMR robuste** : Configuration explicite dans `vite.config.ts` pour garantir le fonctionnement
-4. **Watch de fichiers optimisé** : Configuration pour Windows avec fallback sur polling si nécessaire
+- Python : `npm run verify:venv`, puis `npm run setup`. Venv abîmé : supprimer `.venv/` d'abord.
+- Frontend : supprimer `frontend/node_modules`, puis `npm --prefix frontend ci`.
 
-## Support
+### Une erreur de l'API
 
-Si le problème persiste après avoir suivi ce guide :
-
-1. Vérifiez les logs complets (console serveur + console navigateur)
-2. Vérifiez la version de Node.js (`node --version`) - recommandé : v18+
-3. Vérifiez la version de npm (`npm --version`) - recommandé : v9+
-4. Vérifiez que tous les fichiers de configuration sont à jour
-5. Créez un ticket avec :
-   - Version de Node.js/npm
-   - Logs complets
-   - Étapes pour reproduire
-   - Résultats des vérifications de la checklist
+Le `request_id` de la réponse se retrouve dans `data/logs/`. `npm run dev:debug` détaille la
+console, `STARTUP_REPORT=full` donne le rapport complet de démarrage, `DEBUG_VITE_PROXY=true`
+trace les appels relayés par Vite.

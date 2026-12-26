@@ -43,7 +43,8 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   // Limiter le parallélisme local : une seule instance Uvicorn sous charge (16 workers → ECONNRESET / proxy Vite).
   workers: process.env.CI ? 1 : LOCAL_WORKERS,
-  reporter: 'html',
+  // `github` nomme dans les annotations une spec verte au deuxième essai : sans lui, elle passe inaperçue.
+  reporter: process.env.CI ? [['github'], ['line'], ['html', { open: 'never' }]] : 'html',
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'on-first-retry',

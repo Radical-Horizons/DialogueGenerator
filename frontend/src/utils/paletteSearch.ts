@@ -1,7 +1,7 @@
 /**
  * Recherche de la palette CTRL+K (story 20.25, lot C ; board `Palette`) : comparaison sans
  * accents ni casse, segments à surligner et extrait centré sur la correspondance.
- * Miroir de `fold_search_text` / `search_excerpt` (`services/gdd_fiches_service.py`).
+ * Miroir de `fold_search_text` / `search_excerpt` (`services/text_folding.py`, `services/gdd_fiches_service.py`).
  */
 
 export interface HighlightSegment {

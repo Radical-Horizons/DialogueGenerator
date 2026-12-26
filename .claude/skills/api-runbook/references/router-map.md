@@ -9,7 +9,7 @@ Enregistrement dans [`api/main.py`](../../../api/main.py). OpenAPI live : `GET /
 | `/api/v1/unity-dialogues` | `unity_dialogues.py` | `unityDialogues.ts` | `test_unity_dialogues*.py` |
 | `/api/v1/unity-dialogues/graph` | `graph_*.py` | `graph.ts` | `test_graph_*.py` |
 | `/api/v1/documents` | `documents.py` | `documents.ts` | `test_documents*.py` |
-| `/api/v1/context` | `context_*.py` | `context.ts`, `gddContextStale.ts` | `test_context*.py`, `test_precomputed_entity_tokens.py` |
+| `/api/v1/context` | `context_*.py` | `context.ts`, `gddContextStale.ts` | `test_context*.py` |
 | `/api/v1/config` | `config.py` | `config.ts` | `test_config*.py` |
 | `/api/v1/llm-usage` | `llm_usage.py` | `llmUsage.ts` | `test_llm_usage.py` |
 | `/api/v1/costs` | `costs.py` | `costs.ts` | `test_costs.py` |

@@ -30,8 +30,8 @@ router = APIRouter(
     status_code=status.HTTP_200_OK
 )
 async def sync_narrative_guides(
-    notion_service: Annotated[NotionImportService, Depends(get_notion_import_service)] = None,
-    request_id: Annotated[str, Depends(get_request_id)] = None
+    notion_service: Annotated[NotionImportService, Depends(get_notion_import_service)],
+    request_id: Annotated[str, Depends(get_request_id)]
 ) -> NarrativeGuidesSyncResponse:
     """Synchronise les guides narratifs depuis Notion.
     

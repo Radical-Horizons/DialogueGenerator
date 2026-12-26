@@ -4,7 +4,7 @@ from typing import List, Dict, Any, Optional, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from api.schemas.dialogue import ContextSelection
-from api.schemas.graph_generation_settings import GraphGenerationSettings
+from api.schemas.graph_generation_settings import GraphGenerationSettings, GraphReasoningEffort
 from api.schemas.unity_export import SchemaValidationIssueDetail
 from constants import Defaults, ModelNames
 from services.scene_dramatis import context_has_location
@@ -132,7 +132,7 @@ class PromptPreviewResponse(BaseModel):
     model_id: str
     max_context_tokens: int = Field(..., description="Plafond du bloc contexte appliqué")
     context_budget_auto: bool = Field(..., description="Budget AUTO (plafond serveur)")
-    reasoning_effort: Optional[str] = Field(None, description="Raisonnement envoyé, None = défaut")
+    reasoning_effort: Optional[GraphReasoningEffort] = Field(None, description="Raisonnement envoyé, None = défaut")
     raw_prompt: str = Field(..., description="Prompt complet (system prompt compris)")
     structured_prompt: Optional[Dict[str, Any]] = Field(
         None, description="Structure du prompt pour StructuredPromptView"
@@ -438,17 +438,6 @@ class SimulateFlowResponse(BaseModel):
     )
 
 
-class CalculateLayoutRequest(BaseModel):
-    """Requête pour calculer un layout automatique."""
-    nodes: List[Dict[str, Any]] = Field(..., description="Nœuds ReactFlow")
-    edges: List[Dict[str, Any]] = Field(..., description="Edges ReactFlow")
-    algorithm: str = Field("dagre", description="Algorithme de layout (dagre, manual)")
-    direction: str = Field("TB", description="Direction (TB, LR, BT, RL)")
-
-
-class CalculateLayoutResponse(BaseModel):
-    """Réponse après calcul de layout."""
-    nodes: List[Dict[str, Any]] = Field(..., description="Nœuds avec positions calculées")
 
 
 class AcceptNodeRequest(BaseModel):
@@ -659,7 +648,7 @@ class ExpandTreeRequest(GraphGenerationSettings):
     )
     allow_partial: bool = Field(
         False,
-        description="Si False, échec immédiat sur parent invalide ; si True, statut partial.",
+        description="Si False, la première réponse en échec arrête tout ; si True, statut partial.",
     )
 
     @model_validator(mode="after")

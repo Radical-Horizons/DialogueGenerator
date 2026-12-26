@@ -34,7 +34,6 @@ EXPECTED_CONTEXT_ROUTES: Set[Tuple[str, str]] = {
     ("POST", "/api/v1/context/estimate-tokens"),
     ("POST", "/api/v1/context/gdd-content-fingerprint"),
     ("POST", "/api/v1/context/optimize"),
-    ("POST", "/api/v1/context/precomputed-entity-tokens"),
     ("POST", "/api/v1/context/rules"),
     ("POST", "/api/v1/context/select-context"),
     ("GET", "/api/v1/context/select-context/estimate"),

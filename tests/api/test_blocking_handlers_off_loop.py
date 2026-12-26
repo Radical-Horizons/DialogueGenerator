@@ -1,13 +1,14 @@
-"""Les handlers qui ne font que lire un gros fichier, hacher ou convertir quittent la boucle.
+"""Une route qui n'attend rien quitte la boucle d'événements.
 
-Un seul worker sert tous les auteurs et tous les flux SSE : chacun de ces handlers, déclaré
-``async def`` sans rien attendre, arrêtait tout le monde le temps de son calcul.
+Un seul worker sert tous les auteurs et tous les flux SSE : une route ``async def`` qui lit un
+fichier, hache ou convertit sans rien attendre arrête tout le monde le temps de son calcul.
 """
+import ast
 import inspect
+import textwrap
 import threading
 from typing import Any, Callable
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from slowapi import Limiter
@@ -18,40 +19,51 @@ from api.dependencies import get_auth_service, get_llm_usage_service
 from api.main import app
 from api.middleware.billable_user_context import get_billable_user_id
 from api.middleware.rate_limiter import rate_limit_exception_handler
-from api.routers import auth, dialogues, graph_io, llm_usage, logs
+from api.routers import auth
+from api.utils.route_table import api_routes
 
 
-@pytest.mark.parametrize(
-    "handler",
-    [
-        auth.login,
-        auth.change_own_password,
-        dialogues.batch_download_unity_dialogues,
-        dialogues.batch_export_unity_dialogues,
-        dialogues.batch_preview_unity_dialogue_export,
-        dialogues.download_unity_dialogue,
-        dialogues.preview_unity_dialogue_export,
-        dialogues.validate_document_schema,
-        graph_io.load_graph,
-        llm_usage.export_usage,
-        llm_usage.get_all_dialogues_costs,
-        llm_usage.get_dialogue_context_relevance_history,
-        llm_usage.get_dialogue_costs,
-        llm_usage.get_generation_logs,
-        llm_usage.get_node_context_relevance,
-        llm_usage.get_node_context_section_usage,
-        llm_usage.get_usage_history,
-        llm_usage.get_usage_statistics,
-        llm_usage.mark_node_deleted,
-        logs.get_log_statistics,
-        logs.list_log_files,
-        logs.search_logs,
-    ],
-    ids=lambda handler: f"{handler.__module__.rsplit('.', 1)[-1]}.{handler.__name__}",
-)
-def test_blocking_handler_runs_in_the_threadpool(handler: Callable[..., Any]) -> None:
-    """FastAPI ne sort de la boucle que les handlers déclarés sans ``async``."""
-    assert not inspect.iscoroutinefunction(handler)
+#: Routes ``async`` sans ``await`` : ce qu'elles touchent appartient à la boucle. Une route n'entre
+#: ici que pour cette raison ; lire un fichier, SQLite ou un gros document n'en est pas une.
+LOOP_OWNED_ROUTES: dict[str, str] = {
+    "context_select.cancel_select_context": "annule une tâche asyncio",
+    "dialogues.get_batch_validate_job": "lit l'état en mémoire d'une tâche de la boucle",
+    "gdd_notion_sync.cancel_gdd_full_sync": "débloque un asyncio.Event",
+    "gdd_notion_sync.get_gdd_notion_sync_progress": "lit l'état en mémoire de la synchro",
+    "gdd_notion_sync.pause_gdd_full_sync": "pose un asyncio.Event",
+    "gdd_notion_sync.unpause_gdd_full_sync": "débloque un asyncio.Event",
+    "graph_generation.get_batch_generate_from_nodes_job": "lit l'état en mémoire d'une tâche de la boucle",
+    "graph_generation_stream.stream_generate_node_job": "s'abonne au flux d'une tâche de la boucle",
+    "scene_lots.abandon_scene_lot": "annule la tâche asyncio du lot",
+    "scene_lots.acknowledge_scene_lot_results": "écrit l'état du lot que sa tâche écrit aussi",
+    "scene_lots.cancel_scene_lot": "annule la tâche asyncio du lot",
+    "scene_lots.get_scene_lot": "lit l'état du lot que sa tâche écrit",
+    "scene_lots.get_scene_lot_for_dialogue": "lit l'état du lot que sa tâche écrit",
+    "streaming.stream_job": "s'abonne au flux d'une tâche de la boucle",
+}
+
+
+def _awaits(handler: Callable[..., Any]) -> bool:
+    """La route attend-elle quelque chose, ou garde-t-elle la boucle de bout en bout ?"""
+    tree = ast.parse(textwrap.dedent(inspect.getsource(handler)))
+    return any(isinstance(node, (ast.Await, ast.AsyncFor, ast.AsyncWith)) for node in ast.walk(tree))
+
+
+def test_a_route_that_awaits_nothing_leaves_the_event_loop() -> None:
+    """FastAPI ne joue dans un thread que les routes déclarées sans ``async``."""
+    handlers = {
+        inspect.unwrap(context.original_route.endpoint)
+        for context in api_routes(app)
+        if context.original_route.endpoint.__module__.startswith("api.routers.")
+    }
+    assert len(handlers) > 150, "routes non trouvées : le test ne prouverait rien"
+    holding = {
+        f"{handler.__module__.removeprefix('api.routers.')}.{handler.__name__}"
+        for handler in handlers
+        if inspect.iscoroutinefunction(handler) and not _awaits(handler)
+    }
+
+    assert holding == set(LOOP_OWNED_ROUTES)
 
 
 def test_principal_is_resolved_on_the_loop() -> None:

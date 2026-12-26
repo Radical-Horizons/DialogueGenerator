@@ -23,7 +23,7 @@ router = APIRouter(prefix="/admin")
 
 
 @router.get("/search-stats")
-async def get_search_stats(
+def get_search_stats(
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     index_service: Annotated[
         DialogueIndexService, Depends(get_dialogue_index_service)

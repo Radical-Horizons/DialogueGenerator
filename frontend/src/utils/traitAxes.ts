@@ -8,6 +8,7 @@
  * réponse exige `Loyal ≥ 5`, la base écrit « Loyale ↔ Traîtresse ».
  */
 import type { GddTraitAxis } from '../types/gddFiches'
+import { stripAccents } from './textFolding'
 
 /** Terminaisons féminines → masculines, la plus longue d'abord. */
 const FEMININE_ENDINGS: ReadonlyArray<readonly [string, string]> = [
@@ -24,11 +25,7 @@ const FEMININE_ENDINGS: ReadonlyArray<readonly [string, string]> = [
 
 /** Forme comparable d'un nom de trait : sans casse, sans accents, ramenée au masculin. */
 export function traitKey(name: string): string {
-  let word = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim()
+  let word = stripAccents(name).toLowerCase().trim()
   for (const [ending, replacement] of FEMININE_ENDINGS) {
     if (word.length > ending.length + 2 && word.endsWith(ending)) {
       word = word.slice(0, -ending.length) + replacement

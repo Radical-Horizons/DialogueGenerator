@@ -52,6 +52,20 @@ class CircuitBreaker:
         self.last_failure_time: Optional[float] = None
         self.success_count = 0  # Pour half-open
         
+    def _let_through_or_raise(self) -> None:
+        """Laisse passer si le circuit est fermé, ou pour un essai une fois le délai écoulé."""
+        if self.state != CircuitState.OPEN:
+            return
+        remaining = self.timeout - (time.time() - (self.last_failure_time or 0.0))
+        if self.last_failure_time is None or remaining > 0:
+            raise CircuitBreakerOpenError(
+                f"Circuit breaker '{self.name}' est ouvert. "
+                f"Attendre {max(remaining, 0.0):.1f}s avant retry."
+            )
+        logger.info(f"Circuit breaker '{self.name}' passe en HALF_OPEN pour test")
+        self.state = CircuitState.HALF_OPEN
+        self.success_count = 0
+
     def call(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         """Exécute une fonction avec protection du circuit breaker.
         
@@ -67,19 +81,8 @@ class CircuitBreaker:
             CircuitBreakerOpenError: Si le circuit est ouvert.
             L'exception de la fonction si elle échoue.
         """
-        # Vérifier l'état du circuit
-        if self.state == CircuitState.OPEN:
-            # Vérifier si on peut passer en half-open
-            if self.last_failure_time and (time.time() - self.last_failure_time) >= self.timeout:
-                logger.info(f"Circuit breaker '{self.name}' passe en HALF_OPEN pour test")
-                self.state = CircuitState.HALF_OPEN
-                self.success_count = 0
-            else:
-                raise CircuitBreakerOpenError(
-                    f"Circuit breaker '{self.name}' est ouvert. "
-                    f"Attendre {self.timeout - (time.time() - self.last_failure_time):.1f}s avant retry."
-                )
-        
+        self._let_through_or_raise()
+
         # Exécuter la fonction
         try:
             result = func(*args, **kwargs)
@@ -112,19 +115,8 @@ class CircuitBreaker:
             CircuitBreakerOpenError: Si le circuit est ouvert.
             L'exception de la fonction si elle échoue.
         """
-        # Vérifier l'état du circuit
-        if self.state == CircuitState.OPEN:
-            # Vérifier si on peut passer en half-open
-            if self.last_failure_time and (time.time() - self.last_failure_time) >= self.timeout:
-                logger.info(f"Circuit breaker '{self.name}' passe en HALF_OPEN pour test")
-                self.state = CircuitState.HALF_OPEN
-                self.success_count = 0
-            else:
-                raise CircuitBreakerOpenError(
-                    f"Circuit breaker '{self.name}' est ouvert. "
-                    f"Attendre {self.timeout - (time.time() - self.last_failure_time):.1f}s avant retry."
-                )
-        
+        self._let_through_or_raise()
+
         # Exécuter la fonction
         try:
             result = await func(*args, **kwargs)

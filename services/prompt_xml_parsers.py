@@ -3,6 +3,7 @@
 Ces fonctions sont pures (pas de side-effects, pas de dépendances externes)
 et peuvent être réutilisées par PromptEngine et PromptBuilder.
 """
+from typing import List
 import logging
 import xml.etree.ElementTree as ET
 
@@ -28,7 +29,7 @@ def build_narrative_guides_xml(guides_text: str) -> ET.Element:
     lines = guides_text.split('\n')
     current_section = None
     current_subsection = None
-    current_content = []
+    current_content: List[str] = []
     
     i = 0
     while i < len(lines):

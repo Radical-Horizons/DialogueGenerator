@@ -7,6 +7,7 @@ import type { GraphState } from '../store/types/graphState'
 import type { Choice } from '../types/dialogueNode'
 import { applyLinearNextNodeFromGraphEdges } from './graphConnectionFields'
 import { truncateChoiceLabel } from './graphEdgeBuilders'
+import { sameValue } from './graphNodeDiff'
 import { reprojectDocument } from './reprojectDocument'
 import {
   getParentChoiceForTestNode,
@@ -72,14 +73,12 @@ function updateDialogueNodeInDocumentSoT(
 
   const data = updates.data as Record<string, unknown> | undefined
   if (data) {
-    if (data.title !== undefined) docNode.title = data.title
-    if (data.displayName !== undefined) docNode.displayName = data.displayName
-    if (data.label !== undefined) docNode.label = data.label
-    if (data.line !== undefined) docNode.line = data.line
-    if (data.speaker !== undefined) docNode.speaker = data.speaker
-    if (data.nextNode !== undefined) docNode.nextNode = data.nextNode
-    if (data.choices !== undefined) docNode.choices = data.choices
-    if (data.visibilityConditions !== undefined) docNode.visibilityConditions = data.visibilityConditions
+    const before = (state.nodes.find((n) => n.id === nodeId)?.data ?? {}) as Record<string, unknown>
+    for (const [field, value] of Object.entries(data)) {
+      // `id` : identité du nœud, jamais une donnée ; `undefined` : champ que l'appelant ne porte pas.
+      if (field === 'id' || value === undefined || sameValue(before[field], value)) continue
+      docNode[field] = value
+    }
   }
 
   const docChoices = docNode.choices as unknown[] | undefined

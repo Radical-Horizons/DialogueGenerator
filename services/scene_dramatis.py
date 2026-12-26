@@ -1,11 +1,11 @@
 """Rôles PJ/PNJ et enrichissement du contexte GDD pour la génération de dialogues."""
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from constants import PlayableCharacters
+from services.text_folding import comparable_name
 
 PLAYABLE_CHARACTERS: Tuple[str, ...] = PlayableCharacters.NAMES
 NPC_FORBIDDEN_NAMES: Tuple[str, ...] = (PlayableCharacters.ETHEEREE,)
@@ -13,10 +13,8 @@ DEFAULT_PLAYER_CHARACTER: str = PlayableCharacters.DEFAULT_PLAYER
 
 
 def normalize_character_name(name: str) -> str:
-    """Normalise un nom de personnage pour comparaison (casse, accents)."""
-    folded = unicodedata.normalize("NFKD", name.strip())
-    ascii_name = "".join(c for c in folded if not unicodedata.combining(c))
-    return ascii_name.casefold()
+    """Clé de comparaison d'un nom de personnage ou de lieu."""
+    return comparable_name(name)
 
 
 def is_playable_character(name: Optional[str]) -> bool:
@@ -373,7 +371,7 @@ def place_scene_selections(context_selections: Dict[str, Any], context_builder: 
         Les sélections, inchangées si le lieu n'a rien à ranger.
     """
     place = split_scene_place(context_selections.get("scene_location"), context_builder)
-    if place is context_selections.get("scene_location"):
+    if place is None or place is context_selections.get("scene_location"):
         return context_selections
     return _with_region_excerpt({**context_selections, "scene_location": place}, place["lieu"])
 

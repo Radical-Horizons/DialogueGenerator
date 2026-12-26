@@ -26,9 +26,9 @@ from api.schemas.config import (
     TemplateFilePathsResponse,
 )
 from services.configuration_service import ConfigurationService, CONFIG_DIR
-from services.context_field_detector import ContextFieldDetector, FieldInfo as DetectorFieldInfo
+from services.context_field_detector import ContextFieldDetector
 from services.field_suggestion_service import FieldSuggestionService
-from api.utils.context_field_cache import get_context_field_cache
+from services.context_field_cache import get_context_field_cache
 from core.context.context_builder import ContextBuilder
 from services.llm_pricing_service import LLMPricingService
 
@@ -96,30 +96,12 @@ class LLMModelPatchRequest(BaseModel):
     pricing_description: Optional[str] = None
 
 
-class UnityDialoguesPathRequest(BaseModel):
-    """Requête pour configurer le chemin des dialogues Unity.
-    
-    Attributes:
-        path: Chemin vers le dossier Unity des dialogues.
-    """
-    path: str = Field(..., description="Chemin vers le dossier Unity des dialogues")
-
-
-class UnityDialoguesPathResponse(BaseModel):
-    """Réponse contenant le chemin configuré des dialogues Unity.
-    
-    Attributes:
-        path: Chemin vers le dossier Unity des dialogues.
-    """
-    path: str = Field(..., description="Chemin vers le dossier Unity des dialogues")
-
-
 @router.get(
     "/llm",
     response_model=LLMConfigResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_llm_config(
+def get_llm_config(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -151,7 +133,7 @@ async def get_llm_config(
     response_model=LLMConfigResponse,
     status_code=status.HTTP_200_OK
 )
-async def update_llm_config(
+def update_llm_config(
     config_data: dict,
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -196,7 +178,7 @@ async def update_llm_config(
     response_model=LLMModelsListResponse,
     status_code=status.HTTP_200_OK
 )
-async def list_llm_models(
+def list_llm_models(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -282,7 +264,7 @@ def _model_to_response(model: Dict[str, Any]) -> LLMModelResponse:
     response_model=LLMModelResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_llm_model(
+def create_llm_model(
     body: LLMModelUpsertRequest,
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -371,7 +353,7 @@ async def create_llm_model(
     response_model=LLMModelResponse,
     status_code=status.HTTP_200_OK,
 )
-async def patch_llm_model(
+def patch_llm_model(
     api_identifier: str,
     body: LLMModelPatchRequest,
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
@@ -447,7 +429,7 @@ async def patch_llm_model(
     "/llm/models/{api_identifier:path}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_llm_model(
+def delete_llm_model(
     api_identifier: str,
     _admin: Annotated[dict[str, object], Depends(require_admin_user)],
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
@@ -497,7 +479,7 @@ async def delete_llm_model(
     "/context-fields/invalidate-cache",
     status_code=status.HTTP_200_OK
 )
-async def invalidate_context_fields_cache(
+def invalidate_context_fields_cache(
     request: Request,
     request_id: Annotated[str, Depends(get_request_id)],
     element_type: Optional[str] = None
@@ -532,7 +514,7 @@ async def invalidate_context_fields_cache(
     response_model=DefaultFieldConfigResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_default_field_config(
+def get_default_field_config(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -612,88 +594,36 @@ async def get_default_field_config(
         )
 
 
-@router.get(
-    "/unity-dialogues-path",
-    response_model=UnityDialoguesPathResponse,
-    status_code=status.HTTP_200_OK
-)
-async def get_unity_dialogues_path(
-    request: Request,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> UnityDialoguesPathResponse:
-    """Récupère le chemin configuré des dialogues Unity.
-    
-    Args:
-        request: La requête HTTP.
-        config_service: Service de configuration injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Chemin configuré des dialogues Unity.
-    """
+def _configured_field_paths(
+    detector: ContextFieldDetector, config_service: ConfigurationService, element_type: str
+) -> tuple[set[str], set[str]]:
+    """Champs essentiels et champs cités par ``context_config.json`` ; vides si elle est illisible."""
     try:
-        unity_path = config_service.get_unity_dialogues_path()
-        if unity_path is None:
-            return UnityDialoguesPathResponse(path="")
-        return UnityDialoguesPathResponse(path=str(unity_path))
-    except Exception as e:
-        logger.exception(f"Erreur lors de la récupération du chemin Unity (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de la récupération du chemin Unity",
-            details={"error": str(e)},
-            request_id=request_id
-        )
+        default_config = config_service.get_context_config()
+        essential = set(detector.identify_essential_fields(element_type, default_config))
+        by_priority = default_config.get(element_type, {})
+        configured = {
+            field["path"]
+            for fields in (by_priority.values() if isinstance(by_priority, dict) else ())
+            if isinstance(fields, list)
+            for field in fields
+            if field.get("path")
+        }
+    except Exception as exc:
+        logger.warning("Configuration des champs illisible pour '%s' : %s", element_type, exc, exc_info=True)
+        return set(), set()
+    return essential, configured
 
 
-@router.put(
-    "/unity-dialogues-path",
-    response_model=UnityDialoguesPathResponse,
-    status_code=status.HTTP_200_OK
-)
-async def set_unity_dialogues_path(
-    request_data: UnityDialoguesPathRequest,
-    request: Request,
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    request_id: Annotated[str, Depends(get_request_id)]
-) -> UnityDialoguesPathResponse:
-    """Configure le chemin des dialogues Unity.
-    
-    Args:
-        request_data: Données de la requête (chemin).
-        request: La requête HTTP.
-        config_service: Service de configuration injecté.
-        request_id: ID de la requête.
-        
-    Returns:
-        Chemin configuré des dialogues Unity.
-        
-    Raises:
-        ValidationException: Si le chemin est invalide.
-    """
+def _unique_fields_by_item(detector: ContextFieldDetector, element_type: str) -> Dict[str, Any]:
+    """Champs portés par une seule fiche ; vides si leur détection échoue."""
     try:
-        success = config_service.set_unity_dialogues_path(request_data.path)
-        if not success:
-            from api.exceptions import ValidationException
-            raise ValidationException(
-                message="Le chemin Unity fourni est invalide ou ne peut pas être créé",
-                details={"path": request_data.path},
-                request_id=request_id
-            )
-        
-        unity_path = config_service.get_unity_dialogues_path()
-        if unity_path is None:
-            return UnityDialoguesPathResponse(path="")
-        return UnityDialoguesPathResponse(path=str(unity_path))
-    except ValidationException:
-        raise
-    except Exception as e:
-        logger.exception(f"Erreur lors de la configuration du chemin Unity (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de la configuration du chemin Unity",
-            details={"error": str(e)},
-            request_id=request_id
-        )
+        sample = detector.get_sample_data(element_type)
+        found = detector.detect_unique_fields_by_item(element_type, sample) if sample else {}
+    except Exception as exc:
+        logger.warning("Champs uniques non détectés pour '%s' : %s", element_type, exc, exc_info=True)
+        return {}
+    return found if isinstance(found, dict) else {}
 
 
 @router.get(
@@ -701,7 +631,7 @@ async def set_unity_dialogues_path(
     response_model=ContextFieldsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_context_fields(
+def get_context_fields(
     element_type: str,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -720,163 +650,37 @@ async def get_context_fields(
         Champs disponibles avec leurs métadonnées.
     """
     try:
-        # Vérifier le cache (mais on va toujours re-marquer les champs essentiels)
         cache = get_context_field_cache()
-        cached_fields = cache.get(element_type)
-        
-        # Toujours re-détecter les champs essentiels pour garantir la cohérence
-        # même si on utilise le cache pour les autres infos
-        if cached_fields is not None:
-            # Re-marquer les champs essentiels même depuis le cache (pour garantir la cohérence)
-            try:
-                detector = ContextFieldDetector(context_builder)
-                default_config = config_service.get_context_config()
-                essential_fields = detector.identify_essential_fields(element_type, default_config)
-                logger.info(f"Re-marquage des champs essentiels pour '{element_type}': {len(essential_fields)} champs détectés")
-                for path, field_info in cached_fields.items():
-                    if isinstance(field_info, DetectorFieldInfo):
-                        if path in essential_fields:
-                            field_info.is_essential = True
-                            logger.debug(f"Champ '{path}' marqué comme essentiel")
-            except Exception as e:
-                logger.warning(f"Impossible de re-marquer les champs essentiels depuis le cache: {e}", exc_info=True)
-            
-            # Extraire les chemins de champs depuis context_config.json pour marquer is_in_config
-            config_paths = set()
-            try:
-                default_config = config_service.get_context_config()
-                element_config = default_config.get(element_type, {})
-                if isinstance(element_config, dict):
-                    for priority_level, fields in element_config.items():
-                        if isinstance(fields, list):
-                            for field_config in fields:
-                                path = field_config.get("path", "")
-                                if path:
-                                    config_paths.add(path)
-            except Exception as e:
-                logger.warning(f"Impossible d'extraire les chemins depuis context_config.json: {e}")
-            
-            # Convertir les FieldInfo du cache en schémas API
-            fields_dict = {}
-            for path, field_info in cached_fields.items():
-                if isinstance(field_info, DetectorFieldInfo):
-                    is_in_config = path in config_paths
-                    is_valid = True  # Tous les champs détectés existent par définition
-                    
-                    fields_dict[path] = FieldInfo(
-                        path=field_info.path,
-                        label=field_info.label,
-                        type=field_info.type,
-                        depth=field_info.depth,
-                        frequency=field_info.frequency,
-                        suggested=field_info.suggested,
-                        category=field_info.category,
-                        importance=ContextFieldDetector(None).classify_field_importance(field_info.frequency),
-                        is_metadata=getattr(field_info, 'is_metadata', False),
-                        is_essential=getattr(field_info, 'is_essential', False),
-                        is_unique=getattr(field_info, 'is_unique', False),
-                        is_in_config=is_in_config,
-                        is_valid=is_valid
-                    )
-            
-            # Détecter les champs uniques regroupés par fiche
-            unique_fields_by_item = {}
-            try:
-                sample_data = detector.get_sample_data(element_type)
-                if sample_data:
-                    unique_fields_by_item = detector.detect_unique_fields_by_item(element_type, sample_data)
-            except Exception as e:
-                logger.warning(f"Impossible de détecter les champs uniques: {e}", exc_info=True)
-            
-            return ContextFieldsResponse(
-                element_type=element_type,
-                fields=fields_dict,
-                total=len(fields_dict),
-                unique_fields_by_item=unique_fields_by_item if isinstance(unique_fields_by_item, dict) else {}
-            )
-        
-        # Détecter les champs
         detector = ContextFieldDetector(context_builder)
-        detected_fields = detector.detect_available_fields(element_type)
-        
-        # Marquer les champs essentiels depuis la config par défaut et par analyse
-        try:
-            default_config = config_service.get_context_config()
-            essential_fields = detector.identify_essential_fields(element_type, default_config)
-            logger.info(f"Champs essentiels détectés pour '{element_type}': {len(essential_fields)} champs")
-            
-            essential_count = 0
-            for path, field_info in detected_fields.items():
-                if path in essential_fields:
-                    field_info.is_essential = True
-                    essential_count += 1
-                    logger.debug(f"Champ '{path}' marqué comme essentiel")
-        except Exception as e:
-            logger.warning(f"Impossible de marquer les champs essentiels: {e}", exc_info=True)
-        
-        # Mettre en cache
-        cache.set(element_type, detected_fields)
-        
-        # Détecter les champs uniques regroupés par fiche
-        unique_fields_by_item = {}
-        try:
-            sample_data = detector.get_sample_data(element_type)
-            if sample_data:
-                unique_fields_by_item = detector.detect_unique_fields_by_item(element_type, sample_data)
-        except Exception as e:
-            logger.warning(f"Impossible de détecter les champs uniques: {e}", exc_info=True)
-        
-        # Extraire les chemins de champs depuis context_config.json pour marquer is_in_config
-        config_paths = set()
-        try:
-            default_config = config_service.get_context_config()
-            element_config = default_config.get(element_type, {})
-            if isinstance(element_config, dict):
-                for priority_level, fields in element_config.items():
-                    if isinstance(fields, list):
-                        for field_config in fields:
-                            path = field_config.get("path", "")
-                            if path:
-                                config_paths.add(path)
-        except Exception as e:
-            logger.warning(f"Impossible d'extraire les chemins depuis context_config.json: {e}")
-        
-        # Convertir en schémas API
-        fields_dict = {}
-        essential_in_response = 0
-        metadata_in_response = 0
-        for path, field_info in detected_fields.items():
-            is_essential = field_info.is_essential
-            is_metadata = field_info.is_metadata
-            is_unique = getattr(field_info, 'is_unique', False)
-            is_in_config = path in config_paths
-            is_valid = True  # Tous les champs détectés existent par définition
-            
-            if is_essential:
-                essential_in_response += 1
-            if is_metadata:
-                metadata_in_response += 1
-            fields_dict[path] = FieldInfo(
-                path=field_info.path,
-                label=field_info.label,
-                type=field_info.type,
-                depth=field_info.depth,
-                frequency=field_info.frequency,
-                suggested=field_info.suggested,
-                category=field_info.category,
-                importance=detector.classify_field_importance(field_info.frequency),
-                is_metadata=is_metadata,
-                is_essential=is_essential,
-                is_unique=is_unique,
-                is_in_config=is_in_config,
-                is_valid=is_valid
-            )
-        
+        fields = cache.get(element_type)
+        if fields is None:
+            fields = detector.detect_available_fields(element_type)
+            cache.set(element_type, fields)
+
+        # Relus à chaque appel : la configuration change sans que les champs du GDD bougent.
+        essential_paths, config_paths = _configured_field_paths(detector, config_service, element_type)
         return ContextFieldsResponse(
             element_type=element_type,
-            fields=fields_dict,
-            total=len(fields_dict),
-            unique_fields_by_item=unique_fields_by_item if isinstance(unique_fields_by_item, dict) else {}
+            fields={
+                path: FieldInfo(
+                    path=field.path,
+                    label=field.label,
+                    type=field.type,
+                    depth=field.depth,
+                    frequency=field.frequency,
+                    suggested=field.suggested,
+                    category=field.category,
+                    importance=detector.classify_field_importance(field.frequency),
+                    is_metadata=field.is_metadata,
+                    is_essential=field.is_essential or path in essential_paths,
+                    is_unique=field.is_unique,
+                    is_in_config=path in config_paths,
+                    is_valid=True,
+                )
+                for path, field in fields.items()
+            },
+            total=len(fields),
+            unique_fields_by_item=_unique_fields_by_item(detector, element_type),
         )
     except Exception as e:
         logger.exception(f"Erreur lors de la détection des champs pour '{element_type}' (request_id: {request_id})")
@@ -892,7 +696,7 @@ async def get_context_fields(
     response_model=ContextFieldSuggestionsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_field_suggestions(
+def get_field_suggestions(
     request_data: ContextFieldSuggestionsRequest,
     request: Request,
     context_builder: Annotated[ContextBuilder, Depends(get_context_builder)],
@@ -1011,7 +815,7 @@ async def preview_context(
     "/default-system-prompt",
     status_code=status.HTTP_200_OK
 )
-async def get_default_system_prompt(
+def get_default_system_prompt(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]
@@ -1043,7 +847,7 @@ async def get_default_system_prompt(
     response_model=TemplateFilePathsResponse,
     status_code=status.HTTP_200_OK
 )
-async def get_template_file_paths(
+def get_template_file_paths(
     request: Request,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     request_id: Annotated[str, Depends(get_request_id)]

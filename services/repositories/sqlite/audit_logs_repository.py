@@ -38,7 +38,7 @@ class AuditLogsRepository:
         self._database = database
 
     @staticmethod
-    def _from_row(row: tuple[object, ...] | None) -> AuditLogEntry | None:
+    def _from_row(row: tuple[Any, ...] | None) -> AuditLogEntry | None:
         """Convertit une ligne SQLite en entrée typée."""
         if row is None:
             return None

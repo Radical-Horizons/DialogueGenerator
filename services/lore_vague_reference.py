@@ -8,11 +8,11 @@ contexte (sélection GDD), sans produit cartésien phrases × entités sur tout 
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass
 from typing import Any, Dict, List, Sequence, Set, Tuple
 
 from models.prompt_structure import ContextCategory, ContextItem, PromptStructure
+from services.text_folding import strip_accents
 
 LORE_POTENTIAL_AMBIGUITY_TYPE = "lore_potential_ambiguity"
 
@@ -27,14 +27,9 @@ _VAGUE_AU = re.compile(r"(?i)\bau\s+([a-zàâäéèêëïîôùûç\-]{3,})\b")
 _VAGUE_AUX = re.compile(r"(?i)\baux\s+([a-zàâäéèêëïîôùûç\-]{3,})\b")
 
 
-def _strip_accents(value: str) -> str:
-    nk = unicodedata.normalize("NFKD", value)
-    return "".join(c for c in nk if not unicodedata.combining(c))
-
-
 def normalize_token(value: str) -> str:
     """Normalise un token ou une mention pour comparaison (aligné FR38)."""
-    return _strip_accents(value.strip().lower())
+    return strip_accents(value.strip().lower())
 
 
 @dataclass(frozen=True)

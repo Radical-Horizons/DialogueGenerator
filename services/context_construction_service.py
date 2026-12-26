@@ -290,7 +290,7 @@ class ContextConstructionService:
             if field_configs and element_type in field_configs:
                 fields_to_include = field_configs[element_type]
             
-            items = []
+            items: List[Any] = []
             seen_names: set[str] = set()
             seen_page_ids: set[str] = set()
             for name in names_list:
@@ -343,7 +343,7 @@ class ContextConstructionService:
                 idx = len(items) + 1
                 # Les variantes précompilées sont sans filtre, et compilées avec le type de dialogue.
                 use_precompiled = (
-                    getattr(self, "_context_builder", None) is not None
+                    self._context_builder is not None
                     and not is_filtered
                     and include_dialogue_type
                 )
@@ -390,7 +390,7 @@ class ContextConstructionService:
                         element_mode=element_mode,
                         organizer=organizer,
                     )
-                    if context_item and use_precompiled:
+                    if context_item and use_precompiled and self._context_builder is not None:
                         from services.gdd_context_precompile import persist_context_item_variant
 
                         persist_context_item_variant(

@@ -22,6 +22,7 @@ export const LABEL_FOR_TYPE: Record<string, string> = {
   cul_de_sac_node: 'Cul-de-sacs (nœuds sans sortie non-END)',
   dialogue_flag_undeclared: 'Flags — référencé mais non déclaré pour ce dialogue (FR93)',
   dialogue_flag_unused: 'Flags — déclaré mais non utilisé (avertissement)',
+  dialogue_flag_not_in_unity: 'Flags — inconnu du jeu, catalogue Unity à régénérer (avertissement)',
 }
 
 export function isDocumentIdRepairable(err: ValidationErrorDetail): boolean {

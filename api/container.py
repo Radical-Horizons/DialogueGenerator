@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
-    from services.dialogue_preview_service import DialoguePreviewService
     from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
     from services.gdd_notion_sync_service import GddNotionSyncService
     from services.graph_node_orchestrator import GraphNodeOrchestrator
@@ -62,7 +61,8 @@ from services.ai_conversation_subjects import (
     UiHelpSubjectResolver,
     gdd_fiches_reader,
 )
-from services.gdd_system_pages import GddSystemPagesReader
+from services.flag_catalog_service import FlagCatalogService
+from services.gdd_system_pages import FLAGS, GddSystemPagesReader
 from services.help_guides import default_guides_dir
 from services.cost_governance_service import CostGovernanceService
 from services.dialogue_index_service import DialogueIndexService
@@ -145,9 +145,9 @@ class ServiceContainer:
         self._context_rule_service: Optional[ContextRuleService] = None
         self._cd_rules_service: Optional[ContextDroppingRulesService] = None
         self._gdd_notion_sync_service: Optional["GddNotionSyncService"] = None
-        self._dialogue_preview_service: Optional["DialoguePreviewService"] = None
         self._global_relation_index: Optional[Dict[str, str]] = None
         self._gdd_system_pages: Optional[GddSystemPagesReader] = None
+        self._flag_catalog: Optional[FlagCatalogService] = None
         self._database_connection: Optional[DatabaseConnection] = database_connection
         self._user_repository: Optional[UserRepository] = None
         self._user_settings_repository: Optional[UserSettingsRepository] = None
@@ -496,6 +496,9 @@ class ServiceContainer:
                 self._template_suggestion_service = TemplateSuggestionService(
                     access_service=self.get_item_access_service(),
                     character_loader=lambda name: self.get_context_builder().get_character_details_by_name(name),
+                    flag_names_loader=lambda: [
+                        flag["Nom"].strip() for flag in self.get_gdd_system_pages().load()[FLAGS]
+                    ],
                 )
                 logger.info("TemplateSuggestionService initialisé dans le container.")
             return self._template_suggestion_service
@@ -592,6 +595,13 @@ class ServiceContainer:
         if self._gdd_system_pages is None:
             self._gdd_system_pages = GddSystemPagesReader(self._resolve_gdd_categories_path())
         return self._gdd_system_pages
+
+    @_created_once
+    def get_flag_catalog(self) -> FlagCatalogService:
+        """Retourne le catalogue des flags : fiches du GDD et CSV Unity."""
+        if self._flag_catalog is None:
+            self._flag_catalog = FlagCatalogService(gdd_pages=self.get_gdd_system_pages())
+        return self._flag_catalog
 
     @_created_once
     def get_vocabulary_service(self) -> VocabularyService:
@@ -896,20 +906,6 @@ class ServiceContainer:
         root = Path(__file__).resolve().parent.parent
         return resolve_gdd_categories_path(root)
 
-    @_created_once
-    def get_dialogue_preview_service(self) -> "DialoguePreviewService":
-        """Retourne le service preview document (Story 9.4).
-
-        Returns:
-            Instance singleton de DialoguePreviewService.
-        """
-        if self._dialogue_preview_service is None:
-            from services.dialogue_preview_service import DialoguePreviewService
-
-            self._dialogue_preview_service = DialoguePreviewService()
-            logger.info("DialoguePreviewService initialisé dans le container.")
-        return self._dialogue_preview_service
-    
     def get_unity_dialogue_orchestrator(self, request_id: str):
         """Crée un orchestrateur Unity Dialogue avec toutes les dépendances.
         
@@ -991,8 +987,8 @@ class ServiceContainer:
         self._context_rule_service = None
         self._cd_rules_service = None
         self._gdd_notion_sync_service = None
-        self._dialogue_preview_service = None
         self._gdd_system_pages = None
+        self._flag_catalog = None
         self.close()
         self._database_initialization_failed = False
         logger.info("ServiceContainer réinitialisé (reload détecté).")

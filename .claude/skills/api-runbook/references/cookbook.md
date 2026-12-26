@@ -51,14 +51,6 @@ pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/context/est
 
 Adapter le corps selon [`api/schemas/dialogue.py`](../../../api/schemas/dialogue.py) / contrats API.
 
-### Lookup tokens précompilés (panneau détails)
-
-```powershell
-pwsh -File scripts/Invoke-DialogueApi.ps1 -Method POST -Path /api/v1/context/precomputed-entity-tokens -BodyJson '{ ... }'
-```
-
-Voir `POST /api/v1/context/precomputed-entity-tokens` dans [`api/routers/context_build.py`](../../../../api/routers/context_build.py).
-
 ### Lister / détail personnage
 
 ```powershell
@@ -71,7 +63,6 @@ pwsh -File scripts/Invoke-DialogueApi.ps1 -Method GET -Path '/api/v1/context/cha
 | Tâche | Méthode + chemin |
 |-------|------------------|
 | Lire document | `GET /api/v1/documents/{id}` |
-| Visibilité pour un état simulé | `POST /api/v1/documents/{id}/preview` |
 | Valider graphe | `POST /api/v1/unity-dialogues/graph/validate` |
 | Rendu Unity d'un dialogue et verdict du schéma | `GET /api/v1/dialogues/{id}/preview-export` |
 | Fichier Unity d'un dialogue (422 s'il est refusé) | `GET /api/v1/dialogues/{id}/download` |

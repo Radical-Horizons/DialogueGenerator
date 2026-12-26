@@ -9,7 +9,7 @@
  * `consequences.flag`, `dialogueFlags[].flagId`). Comparaison : casse, accents et espaces ignorés,
  * comme `mechanicsCatalog.ts` ; une valeur déjà égale à la cible n'est pas une occurrence.
  */
-import { normalizeForSearch } from './fuzzyMatch'
+import { comparableText } from './textFolding'
 import { choiceKeyOf } from './stableChoiceId'
 
 export type MechanicKind = 'trait' | 'skill' | 'flag'
@@ -42,7 +42,7 @@ export const EXCERPT_MAX = 80
 
 /** Forme comparable : `compact` de `mechanicsCatalog.ts`. */
 export function foldMechanic(text: string): string {
-  return normalizeForSearch(text).replace(/\s+/g, '')
+  return comparableText(text).replace(/\s+/g, '')
 }
 
 /** Début de la réplique, espaces réduits ; sinon le titre, sinon l'id (en caractères Unicode). */

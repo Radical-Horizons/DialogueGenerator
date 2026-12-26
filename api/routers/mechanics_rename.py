@@ -20,13 +20,13 @@ from api.authz import require_non_guest_user
 from api.dependencies import (
     get_config_service,
     get_document_persistence_service,
+    get_flag_catalog_service,
     get_request_id,
     get_skill_catalog_service,
     get_trait_catalog_service,
 )
 from api.exceptions import ValidationException
 from api.routers.auth import get_current_user
-from api.routers.mechanics_flags import get_flag_catalog_service
 from api.schemas.mechanics_rename import (
     MechanicOccurrenceSchema,
     MechanicRenameApplyRequest,

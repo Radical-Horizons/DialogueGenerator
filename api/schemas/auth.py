@@ -9,10 +9,10 @@ class LoginRequest(BaseModel):
     """Requête de connexion.
     
     Attributes:
-        username: Nom d'utilisateur ou email.
+        username: Nom d'utilisateur, sans distinction de casse.
         password: Mot de passe.
     """
-    username: str = Field(..., min_length=1, description="Nom d'utilisateur ou email")
+    username: str = Field(..., min_length=1, description="Nom d'utilisateur")
     password: str = Field(..., min_length=1, description="Mot de passe")
 
 

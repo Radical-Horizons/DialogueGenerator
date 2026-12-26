@@ -4,6 +4,7 @@
  */
 import type { Node } from 'reactflow'
 import type { Choice } from '../types/dialogueNode'
+import type { UnityDialogueChoiceSnapshot, UnityDialogueNodeSnapshot } from '../types/graph'
 
 export interface DialoguePathStep {
   speaker: string
@@ -11,25 +12,6 @@ export interface DialoguePathStep {
   playerChoiceAfter?: string
   /** Issue du test du choix précédent, ex. « Échec du test Intelligence+Orientation:15 ». */
   testOutcomeAfter?: string
-}
-
-export interface UnityDialogueChoiceSnapshot {
-  text: string
-  targetNode?: string
-  test?: string
-  testSuccessNode?: string
-  testCriticalSuccessNode?: string
-  testFailureNode?: string
-  testCriticalFailureNode?: string
-}
-
-export interface UnityDialogueNodeSnapshot {
-  id: string
-  speaker: string
-  line: string
-  /** Suite directe (« SUITE »), sans réponse du joueur. */
-  nextNode?: string
-  choices: UnityDialogueChoiceSnapshot[]
 }
 
 type TestOutcomeField =

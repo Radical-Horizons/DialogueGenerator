@@ -3,7 +3,6 @@
 Suite de tests pour valider les endpoints graph:
 - POST /api/v1/unity-dialogues/graph/load - Charge un graphe depuis Unity JSON
 - POST /api/v1/unity-dialogues/graph/validate - Valide un graphe
-- POST /api/v1/unity-dialogues/graph/calculate-layout - Calcule un layout
 """
 import pytest
 import json
@@ -392,45 +391,3 @@ class TestGraphValidate:
         msg = err.get("message", "")
         assert "Nœud test [T1]" in msg
         assert "test d'attribut manquant" in msg
-
-
-@pytest.mark.api
-@pytest.mark.p1
-class TestGraphCalculateLayout:
-    """Tests pour POST /api/v1/unity-dialogues/graph/calculate-layout - Calcule layout [P1]."""
-
-    def test_calculate_layout_success(
-        self, client: TestClient, sample_graph_nodes_edges
-    ):
-        """GIVEN un graphe sans positions
-        WHEN je calcule le layout
-        THEN je reçois des nœuds avec positions calculées"""
-        # GIVEN
-        nodes, edges = sample_graph_nodes_edges
-        # Retirer les positions pour forcer le calcul
-        nodes_no_pos = [
-            {**node, "position": None} if "position" in node else node
-            for node in nodes
-        ]
-        
-        request_data = {
-            "nodes": nodes_no_pos,
-            "edges": edges,
-            "algorithm": "cascade",
-            "direction": "LR"
-        }
-        
-        # WHEN
-        response = client.post("/api/v1/unity-dialogues/graph/calculate-layout", json=request_data)
-        
-        # THEN
-        assert response.status_code == 200
-        data = response.json()
-        assert "nodes" in data
-        assert len(data["nodes"]) == 2
-        
-        # Vérifier que les positions sont définies
-        for node in data["nodes"]:
-            assert "position" in node
-            assert "x" in node["position"]
-            assert "y" in node["position"]

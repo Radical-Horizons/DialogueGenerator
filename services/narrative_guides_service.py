@@ -60,7 +60,7 @@ class NarrativeGuidesService:
         Returns:
             Dictionnaire avec les règles extraites par catégorie.
         """
-        rules = {
+        rules: Dict[str, List[str]] = {
             "ton": [],
             "structure": [],
             "interdits": [],
@@ -156,7 +156,7 @@ class NarrativeGuidesService:
         Returns:
             Dictionnaire avec les règles par catégorie.
         """
-        rules = {
+        rules: Dict[str, List[str]] = {
             "ton": [],
             "structure": [],
             "principes": []
@@ -191,7 +191,7 @@ class NarrativeGuidesService:
         Returns:
             Dictionnaire avec les règles par catégorie.
         """
-        rules = {
+        rules: Dict[str, List[str]] = {
             "ton": [],
             "structure": [],
             "interdits": [],

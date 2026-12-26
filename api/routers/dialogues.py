@@ -40,6 +40,7 @@ from api.dependencies import (
     get_request_id,
     get_prompt_engine,
     get_config_service,
+    get_cost_governance_service,
     get_llm_pricing_service,
     get_skill_catalog_service,
     get_trait_catalog_service,
@@ -50,6 +51,7 @@ from api.dependencies import (
     get_batch_validation_service,
     get_batch_validation_job_manager,
     get_llm_usage_service,
+    get_token_estimation_service,
     require_non_guest,
 )
 from api.routers.graph_router_helpers import annotate_opening_nodes
@@ -109,10 +111,13 @@ from api.schemas.unity_export import (
     ExportPreviewResponse,
     ValidateSchemaResponse,
 )
+from api.utils.opening_estimation import raise_if_opening_over_budget
+from services.cost_governance_service import CostGovernanceService
 from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import (
     DEFAULT_COMPLETION_TOKENS_PER_NODE,
+    TokenEstimationService,
     capped_completion_tokens,
 )
 from constants import Defaults
@@ -192,7 +197,7 @@ def _unity_export_errors(request_id: str, subject: str) -> Iterator[None]:
     response_model=DialogueMetadataResponse,
     status_code=status.HTTP_200_OK,
 )
-async def get_dialogue_metadata(
+def get_dialogue_metadata(
     document_id: str,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[
@@ -592,6 +597,9 @@ async def generate_unity_dialogue(
     persistence_service: Annotated[
         DocumentPersistenceService, Depends(get_document_persistence_service)
     ],
+    token_service: Annotated[TokenEstimationService, Depends(get_token_estimation_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+    cost_service: Annotated[CostGovernanceService, Depends(get_cost_governance_service)],
 ) -> GenerateUnityDialogueResponse:
     """Génère un nœud de dialogue au format Unity JSON.
     
@@ -599,6 +607,14 @@ async def generate_unity_dialogue(
     avec le streaming SSE. Avec ``dialogue_id``, le nœud créé est rattaché à son appel.
     """
     require_non_guest(current_user)
+    await raise_if_opening_over_budget(
+        request_data,
+        orchestrator=orchestrator,
+        token_service=token_service,
+        pricing_service=pricing_service,
+        cost_service=cost_service,
+        request_id=request_id,
+    )
     try:
         # Appel simple sans streaming (usage REST)
         with collect_node_provenance() as provenance:
@@ -752,7 +768,7 @@ def _can_access_document(
     response_model=BatchValidateResponse,
     status_code=status.HTTP_200_OK,
 )
-async def batch_validate_dialogues(
+def batch_validate_dialogues(
     request_data: BatchValidateRequest,
     config_service: Annotated[ConfigurationService, Depends(get_config_service)],
     persistence_service: Annotated[

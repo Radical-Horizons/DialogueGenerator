@@ -26,3 +26,5 @@ paths:
 - **Tests (agents)** : après changement Python, **exécuter** pytest ciblé ou `npm test` ; ne pas affirmer le succès sans preuve d’exécution. Détail et frontend : `.claude/rules/workflow.md` (obligation agents).
 
 
+
+- **Comparer deux noms** (personnage, lieu, fiche, flag du GDD) : `services/text_folding.comparable_name`, jamais une normalisation écrite sur place. Une dizaine de copies avaient divergé : « L’Éthérée » (apostrophe typographique) échappait à certaines, et le contrôle de contradictions du lore ne reconnaissait aucun nom accentué dans le texte (2026-12-26). `fold_search_text` garde la longueur du texte, pour les extraits et les positions ; `gdd_fiches_service.normalize_name` garde les accents, qui distinguent deux fiches.

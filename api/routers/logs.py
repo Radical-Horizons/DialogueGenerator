@@ -273,7 +273,7 @@ def list_log_files(
 
 @router.post("/frontend")
 @limit_frontend_logs
-async def receive_frontend_log(
+def receive_frontend_log(
     request: Request,
     log_data: FrontendLogRequest,
     request_id: str = Depends(get_request_id)

@@ -25,12 +25,10 @@ class NotionImportService:
         if api_client is None:
             try:
                 from services.notion_api_client import NotionAPIClient
-                self.api_client = NotionAPIClient()
+                api_client = NotionAPIClient()
             except ValueError as e:
                 logger.warning(f"Client Notion API non disponible: {e}")
-                self.api_client = None
-        else:
-            self.api_client = api_client
+        self.api_client = api_client
         
         logger.info("NotionImportService initialisé")
     

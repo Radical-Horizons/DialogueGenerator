@@ -60,9 +60,6 @@ Le store `graphViewStore.previewGameSystemsState`, d'où part la vue Jouer, port
 
 La réputation simulée est dans l'état d'évaluation (`VisibilityEvalState.reputation`), par clé `axisId::factionId`.
 
-`POST /api/v1/documents/{document_id}/preview` compte les répliques et les réponses masquées par un état
-(`flag_states`, `reputation_states`) ; aucun écran ne l'appelle.
-
 ---
 
 ## Catalogue skill-check (API + éditeur)
@@ -159,7 +156,7 @@ effets (effaçable) et la couverture (réponses accessibles non testées, `listU
 **Tests :** `scenarioPlaythroughEngine.test.ts`, `playthroughReplay.test.ts`, `playStore.test.ts`,
 `PlayView.test.tsx`, `e2e/scene-play.spec.ts`.
 
-Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDITOR.md#vue-jouer-de-la-scène-ancien--preview-scénario-).
+Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDITOR.md#la-vue-jouer).
 
 ---
 
@@ -176,7 +173,6 @@ Guide éditeur : [`docs/architecture/GRAPH_EDITOR.md`](../architecture/GRAPH_EDI
 | API catalogue | `api/routers/mechanics_systems.py`, `services/game_systems_integration_service.py`, `services/skill_catalog_service.py` |
 | Playthrough VN | `frontend/src/components/scene/play/*`, `frontend/src/utils/scenarioPlaythroughEngine.ts` |
 | Éditeur tests | `frontend/src/components/graph/AttributeSkillTestEditor.tsx` |
-| API preview | `api/routers/documents.py`, `api/schemas/dialogue_preview.py` |
 | UI | `GameSystemsIntegrationPanel.tsx`, `scene/play/PlaySimulation.tsx`, `scene/mechanics/MechanicChips.tsx` |
 | Tests | `tests/api/test_mechanics_systems_integration.py`, `tests/api/test_documents_social_diagnostics.py`, `tests/services/test_game_systems_*.py` |
 

@@ -1,8 +1,9 @@
 """Tests pour POST /api/v1/unity-dialogues/graph/expand-tree."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
 from pathlib import Path
+from typing import Optional
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,8 +16,10 @@ from api.dependencies import (
 from api.main import app
 from api.routers.graph_expansion import MAX_TREE_LLM_CALLS
 from api.schemas.graph import ExpandTreeResponse
+from constants import ModelNames
 from services.configuration_service import ConfigurationService
 from services.dialogue_tree_expansion_service import TreeExpansionResult
+from services.llm_pricing_service import LLMPricingService
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 
@@ -78,6 +81,21 @@ def test_expand_tree_dry_run(client: TestClient, sample_body: dict) -> None:
     assert data["llm_calls_estimated"] == 121
     assert data["levels_expanded"] == 0
     assert data["cost_usd"] is not None
+
+
+def test_expand_tree_dry_run_costs_the_replies_at_their_cap(client: TestClient, sample_body: dict) -> None:
+    """Coût annoncé : sept appels au plafond de longueur demandé ; un plafond plus haut n'y ajoute rien."""
+    sample_body |= {"dry_run": True, "max_depth": 2, "max_choices": 2}
+
+    def cost(max_completion_tokens: Optional[int]) -> float:
+        body = sample_body | {"max_completion_tokens": max_completion_tokens}
+        response = client.post("/api/v1/unity-dialogues/graph/expand-tree", json=body)
+        assert response.status_code == 200, response.text
+        return response.json()["cost_usd"]
+
+    rate = LLMPricingService().calculate_cost(ModelNames.ECONOMY, 0, 1_000_000) / 1_000_000
+    assert cost(300) - cost(100) == pytest.approx(7 * 200 * rate)
+    assert cost(32000) == cost(None) > cost(300)
 
 
 def test_expand_tree_dry_run_ignores_existing_persist_target(

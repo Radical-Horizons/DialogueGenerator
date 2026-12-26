@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 from datetime import datetime, timezone
-from typing import Mapping, Protocol, TypedDict
+from typing import Any, Mapping, Protocol, TypedDict
 from uuid import uuid4
 
 from services.repositories.sqlite.connection import DatabaseConnection
@@ -361,7 +361,7 @@ class UserRepository:
             return cursor.rowcount > 0
 
     @staticmethod
-    def _row_to_record(row: tuple[object, ...]) -> UserRecord:
+    def _row_to_record(row: tuple[Any, ...]) -> UserRecord:
         """Convertit une ligne SQLite en enregistrement utilisateur typé."""
         return {
             "id": str(row[0]),
@@ -372,5 +372,5 @@ class UserRepository:
             "is_active": bool(row[5]),
             "created_at": str(row[6]),
             "updated_at": str(row[7]),
-            "token_version": int(row[8]),  # type: ignore[arg-type]
+            "token_version": int(row[8]),
         }
