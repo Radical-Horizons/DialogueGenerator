@@ -50,7 +50,7 @@ DialogueGenerator is an AI-assisted dialogue generation tool for role-playing ga
 
 ### Backend
 - **Framework**: FastAPI 0.104.0+
-- **Language**: Python 3.10+
+- **Language**: Python 3.11+ (reference version: `.python-version`)
 - **ASGI Server**: Uvicorn
 - **Validation**: Pydantic 2.0+
 - **LLM Integration**: OpenAI SDK 1.15+
@@ -82,7 +82,7 @@ DialogueGenerator is an AI-assisted dialogue generation tool for role-playing ga
 ## Getting Started
 
 ### Prerequisites
-- Python 3.10+
+- Python 3.11+ (reference version: `.python-version`)
 - Node.js and npm
 - OpenAI API key
 

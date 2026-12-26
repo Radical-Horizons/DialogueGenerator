@@ -130,8 +130,7 @@ Located in `[deployment/](./deployment/)`
 - [CI (GitHub Actions)](./deployment/CI.md) - Jobs, tiers T2/T3, ESLint, concurrence, relais workflow_dispatch
 
 - **[Production (OVH VPS) — référence](./deployment/PRODUCTION.md)** : hébergement réel du DialogueGenerator (IP, SSH, Nginx, `demo.auto-diffusion.net`). À lire avant les guides génériques.
-- [Gunicorn — exemple](./deployment/gunicorn.conf.example) — modèle à copier vers `gunicorn.conf.py`
-- **Fichier versionné à la racine** : `gunicorn.conf.py` (ex. `workers = 1` pour jobs + SSE en mémoire processus ; voir commentaires dans le fichier)
+- **Gunicorn** : `gunicorn.conf.py`, versionné à la racine (`workers = 1` : générations et SSE en mémoire du processus)
 - [Nginx Configuration](./deployment/nginx.conf.example) - Nginx configuration example
 - [Web Config](./deployment/web.config.example) - Web configuration example
 

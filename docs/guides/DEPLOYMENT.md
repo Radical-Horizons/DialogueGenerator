@@ -221,7 +221,7 @@ python -m api.main
 #### 4. Configuration du serveur
 
 - **Port**: Configurer selon les spécifications SmarterASP.net (généralement automatique)
-- **Worker processes** : pour ce projet, les **jobs de génération** et le **SSE streaming** sont **en mémoire par processus**. Sous **Gunicorn**, utiliser **`workers = 1`** (voir `gunicorn.conf.py` / `docs/deployment/gunicorn.conf.example`) ; plusieurs workers sans sticky sessions peuvent provoquer des **404** sur le flux SSE (`GET .../stream`) si la job est créée sur un autre worker. Si vous devez absolument monter en workers, il faut un équilibreur avec sessions persistantes ou une refonte du stockage des jobs — ce n’est pas le déploiement documenté par défaut.
+- **Worker processes** : pour ce projet, les **jobs de génération** et le **SSE streaming** sont **en mémoire par processus**. Sous **Gunicorn**, utiliser **`workers = 1`** (voir `gunicorn.conf.py`) ; plusieurs workers sans sticky sessions peuvent provoquer des **404** sur le flux SSE (`GET .../stream`) si la job est créée sur un autre worker. Si vous devez absolument monter en workers, il faut un équilibreur avec sessions persistantes ou une refonte du stockage des jobs — ce n’est pas le déploiement documenté par défaut.
 - **Timeout**: Augmenter pour les requêtes LLM longues (300 secondes recommandé)
 
 ### VPS avec Nginx
@@ -255,10 +255,7 @@ uvicorn api.main:app --host 0.0.0.0 --port 4242
 **Option B : Gunicorn (recommandé pour production)**
 
 ```bash
-# Installer Gunicorn
-pip install gunicorn
-
-# Copier et ajuster docs/deployment/gunicorn.conf.example
+# gunicorn et uvicorn-worker sont dans requirements.lock ; autre adresse : --bind 127.0.0.1:8000
 gunicorn -c gunicorn.conf.py api.main:app
 ```
 

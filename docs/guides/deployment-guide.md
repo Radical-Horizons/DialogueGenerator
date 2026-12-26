@@ -21,9 +21,9 @@ Mentions of **SmarterASP** or generic **FTP** in older sections below are **opti
 
 ## Prerequisites
 
-1. **For this project’s OVH setup:** Ubuntu VPS with Python 3.10+, Nginx (see `PRODUCTION.md`). **For other hosts:** a platform with Python support (e.g. SmarterASP.net, another VPS) and adapted configuration.
+1. **For this project’s OVH setup:** Ubuntu VPS with Python 3.11+ (reference version: `.python-version`), Nginx (see `PRODUCTION.md`). **For other hosts:** a platform with Python support (e.g. SmarterASP.net, another VPS) and adapted configuration.
 2. FTP/SFTP access or control panel access
-3. Python 3.10+ installed on server
+3. Python 3.11+ (reference version: `.python-version`) installed on server
 4. Node.js and npm installed (for frontend build)
 5. Access to GDD (Game Design Document) files
 
@@ -135,7 +135,7 @@ See `docs/guides/SECURITY.md` for security best practices.
 
 1. **Upload files** to server
 2. **Install dependencies**: `pip install -r requirements.txt`
-3. **Configure Gunicorn** (see `docs/deployment/gunicorn.conf.example`)
+3. **Start Gunicorn** with the versioned `gunicorn.conf.py` (`gunicorn -c gunicorn.conf.py api.main:app`)
 4. **Configure Nginx** (see `docs/deployment/nginx.conf.example`)
 5. **Set up systemd service** for Gunicorn
 6. **Configure environment variables** in systemd service file

@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-The backend is a **FastAPI** REST API built with **Python 3.10+** that provides endpoints for dialogue generation, context management, and configuration. It uses **Pydantic** for validation, **ServiceContainer** for dependency injection, and integrates with **OpenAI API** for LLM-powered dialogue generation.
+The backend is a **FastAPI** REST API built with **Python 3.11+ (reference version: `.python-version`)** that provides endpoints for dialogue generation, context management, and configuration. It uses **Pydantic** for validation, **ServiceContainer** for dependency injection, and integrates with **OpenAI API** for LLM-powered dialogue generation.
 
 ## Technology Stack
 
@@ -10,7 +10,7 @@ See `technology-stack.md` for detailed technology breakdown.
 
 **Key Technologies:**
 - FastAPI 0.104.0+
-- Python 3.10+
+- Python 3.11+ (reference version: `.python-version`)
 - Pydantic 2.0+
 - Uvicorn (ASGI server)
 - OpenAI SDK 1.15+
