@@ -680,8 +680,8 @@ describe('SceneShell (story 20.5, lot A)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu utilisateur marc' }))
     expect(screen.getByText('Connecté en tant que')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Changer mon mot de passe' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Déconnexion' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Changer mon mot de passe' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Déconnexion' })).toBeInTheDocument()
   })
 
   it('invité : « CONNEXION » au lieu de la pastille, pas de réglages', async () => {

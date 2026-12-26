@@ -30,6 +30,7 @@ import { getErrorMessage } from '../../types/errors'
 import type { TemplateConfiguration } from '../../types/template'
 import { confirmDialogueDeletion, deleteDialogueAndNotify } from '../../utils/dialogueDeletion'
 import { dialogueDocumentId } from '../../utils/formatDialogueTitle'
+import { moveMenuFocus } from '../../utils/menuKeyboard'
 import { speakerKey } from '../../utils/sceneDramatis'
 import { buildSceneTemplateConfiguration, locateGeneratorPlace } from '../../utils/sceneTemplate'
 import { TemplateCreatorModal } from '../generation/TemplateCreatorModal'
@@ -126,11 +127,6 @@ export function SceneSheetMenu({
     triggerRef.current?.focus()
   }
 
-  const items = () => [
-    ...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ??
-      []),
-  ]
-
   useEffect(() => {
     if (!isOpen) return
     menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
@@ -144,7 +140,7 @@ export function SceneSheetMenu({
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [isOpen])
 
-  const onMenuKeyDown = (event: ReactKeyboardEvent) => {
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     // Les raccourcis du graphe ne jouent pas derrière un menu ouvert.
     event.stopPropagation()
     if (event.key === 'Escape') {
@@ -157,17 +153,7 @@ export function SceneSheetMenu({
       close()
       return
     }
-    const list = items()
-    const at = list.indexOf(document.activeElement as HTMLButtonElement)
-    const next = {
-      ArrowDown: (at + 1) % list.length,
-      ArrowUp: (at - 1 + list.length) % list.length,
-      Home: 0,
-      End: list.length - 1,
-    }[event.key]
-    if (next === undefined) return
-    event.preventDefault()
-    list[next]?.focus()
+    moveMenuFocus(event)
   }
 
   const saveAsTemplate = async () => {

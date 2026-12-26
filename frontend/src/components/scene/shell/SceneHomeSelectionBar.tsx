@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEv
 import type { DialogueCollection } from '../../../api/collections'
 import { layer } from '../../../theme/layers'
 import { lastInteractionWasKeyboard } from '../../../utils/inputModality'
+import { moveMenuFocus } from '../../../utils/menuKeyboard'
 import {
   redesignControl,
   redesignFocus,
@@ -275,16 +276,7 @@ export function SceneHomeExportsMenu({
       setOpen(false)
       return
     }
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
-    const index = items.indexOf(document.activeElement as HTMLButtonElement)
-    let next: number | null = null
-    if (event.key === 'ArrowDown') next = (index + 1) % items.length
-    else if (event.key === 'ArrowUp') next = (index - 1 + items.length) % items.length
-    else if (event.key === 'Home') next = 0
-    else if (event.key === 'End') next = items.length - 1
-    if (next === null) return
-    event.preventDefault()
-    items[next].focus()
+    moveMenuFocus(event)
   }
 
   return (
