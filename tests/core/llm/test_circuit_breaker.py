@@ -3,7 +3,7 @@ import os
 import pytest
 import asyncio
 from unittest.mock import patch
-from api.utils.circuit_breaker import (
+from core.llm.circuit_breaker import (
     CircuitBreaker,
     CircuitState,
     CircuitBreakerOpenError,

@@ -191,7 +191,7 @@ class TestContextBuilderGDDLoading:
         self, mock_gdd_project_root: Path, dummy_context_config_file: Path
     ) -> None:
         """Story 3.9 : après mutation disque + invalidation cache, le resolver suit le JSON à jour."""
-        from api.utils.gdd_cache import get_gdd_cache
+        from services.gdd_cache import get_gdd_cache
 
         cb = ContextBuilder(
             config_file_path=dummy_context_config_file,

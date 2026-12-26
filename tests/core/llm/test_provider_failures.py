@@ -18,7 +18,7 @@ from mistralai.models import ChatCompletionResponse, SDKError, UsageInfo
 import pytest
 
 from api.exceptions import AllLLMProvidersUnavailableError
-from api.utils import circuit_breaker
+from core.llm import circuit_breaker
 from core.llm import provider_call
 from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.errors import LLMProviderError, provider_failure
@@ -81,7 +81,7 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> List[float]:
     async def record(delay: float) -> None:
         waited.append(delay)
 
-    monkeypatch.setattr("api.utils.retry.asyncio.sleep", record)
+    monkeypatch.setattr("core.llm.retry.asyncio.sleep", record)
     return waited
 
 
@@ -665,7 +665,7 @@ async def test_call_cancelled_between_two_attempts_costs_nothing(monkeypatch: py
         waiting.set()
         await asyncio.Event().wait()
 
-    monkeypatch.setattr("api.utils.retry.asyncio.sleep", wait_forever)
+    monkeypatch.setattr("core.llm.retry.asyncio.sleep", wait_forever)
     usage = _usage()
     client = _Provider(terra=lambda _: _refuse(503)).client(usage_service=usage)
     task = asyncio.create_task(_collect(client, streaming=False))

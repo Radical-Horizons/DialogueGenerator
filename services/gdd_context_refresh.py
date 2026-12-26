@@ -18,7 +18,7 @@ def clear_gdd_runtime_caches() -> None:
     """
     get_context_field_cache().clear()
     try:
-        from api.utils.gdd_cache import get_gdd_cache
+        from services.gdd_cache import get_gdd_cache
 
         get_gdd_cache().clear()
     except (ImportError, AttributeError, OSError) as exc:

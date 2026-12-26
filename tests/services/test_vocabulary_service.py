@@ -1,7 +1,7 @@
 """Tests pour le service de vocabulaire Alteir."""
 import pytest
 from services.vocabulary_service import VocabularyService
-from api.utils.notion_cache import NotionCache
+from services.notion_cache import NotionCache
 
 
 @pytest.fixture

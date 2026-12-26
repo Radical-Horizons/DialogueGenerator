@@ -774,6 +774,11 @@ nouvelle entrée de `deferred-work.md`.
   evidence: `playthroughReplay.ts` (branche `result.nextNodeId`) contre `resolveScriptPath` ; trancher en ouvrant une scène qui porte un `skillCheck` structuré et en comparant ALT+3 puis ALT+1.
   status: done (dette 2026-12-26) — rien n'écrit `skillCheck`, aucun document suivi n'en porte : lecture retirée, Jouer suit `targetNode` comme le Script (`playthroughReplay.test.ts`, « champ `skillCheck` sans test écrit »).
 
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-infrastructure-setup-brownfield/tickets/story-multi-provider-llm-avec-openrouter-extension-adr-plan.md`
+  summary: Rollback transactionnel complet create/patch/delete entre llm_config et llm_pricing (pricing OSError après delete catalogue).
+  evidence: Edge Case Hunter — états partiels possibles hors chemin create déjà rollbacké ; rare en single-process file I/O.
+  status: done (dette 2026-12-26) — `LLMCatalogService` (services/llm_catalog_service.py) écrit ou remet les deux fichiers ; tests/services/test_llm_catalog_service.py refuse l'écriture de chacun, à la création, au remplacement et au retrait.
+
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reglages-plan.md`
   summary: Le dry-run d'expand-tree n'a pas de test qui vérifie le coût avec `max_completion_tokens` (`_estimate_tree_cost_usd`).
   evidence: expand-tree n'a pas d'appelant front aujourd'hui ; deux assertions dans `tests/api/test_graph_expand_tree.py` suffiraient.

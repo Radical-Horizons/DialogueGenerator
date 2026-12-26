@@ -2,7 +2,7 @@
 import os
 import time
 from unittest.mock import patch
-from api.utils.gdd_cache import (
+from services.gdd_cache import (
     GDDCache,
     GDDCacheEntry,
     gdd_shard_directory_fingerprint,
@@ -211,8 +211,8 @@ class TestGetGDDCache:
         """Test que check_interval est chargé depuis l'environnement."""
         with patch.dict(os.environ, {"GDD_CACHE_CHECK_INTERVAL": "10"}):
             # Réinitialiser le cache global
-            import api.utils.gdd_cache
-            api.utils.gdd_cache._gdd_cache = None
+            import services.gdd_cache
+            services.gdd_cache._gdd_cache = None
             
             cache = get_gdd_cache()
             assert cache.check_interval == 10.0

@@ -7,7 +7,7 @@ import functools
 import logging
 import threading
 from pathlib import Path
-from typing import Callable, Dict, Optional, TYPE_CHECKING, TypeVar
+from typing import Callable, Dict, List, Optional, TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from services.graph_prompt_context import GraphPromptContextFactory
 from core.context.context_builder import ContextBuilder
 from core.prompt.prompt_engine import PromptEngine
+from services.author_data_backup import AuthorData, default_author_data_root
 from services.configuration_service import ConfigurationService
 from services.vocabulary_service import VocabularyService
 from services.narrative_guides_service import NarrativeGuidesService
@@ -47,6 +48,7 @@ from services.repositories.sqlite import (
     UserSettingsRepository,
 )
 from services.audit_log_service import AuditLogService
+from services.scene_backup_heartbeat import SceneBackupHeartbeat
 from services.scene_backup_remote import SceneBackupRemote
 from services.scene_backup_service import SceneBackupService
 from services.scene_version_service import SceneVersionService
@@ -440,19 +442,24 @@ class ServiceContainer:
             return self._document_persistence_service
 
     def get_scene_backup_service(self) -> SceneBackupService:
-        """Retourne les sauvegardes de scènes (story 10.3), réglées par ``SCENE_BACKUP_*``."""
+        """Retourne les sauvegardes (story 10.3), réglées par ``SCENE_BACKUP_*``."""
         with self._creation_lock:
             if self._scene_backup_service is None:
                 config = self.get_config_service()
                 directory = config.get_scene_backup_dir()
                 url = config.get_scene_backup_git_url()
+                heartbeat_url = config.get_scene_backup_heartbeat_url()
                 self._scene_backup_service = SceneBackupService(
                     self.get_document_persistence_service(),
                     config.get_unity_dialogues_path,
+                    AuthorData(
+                        default_author_data_root(), self.get_database_connection().database_path
+                    ),
                     directory,
                     SceneBackupRemote(directory, url, config.get_scene_backup_git_ssh_key())
                     if url
                     else None,
+                    SceneBackupHeartbeat(heartbeat_url) if heartbeat_url else None,
                 )
                 logger.info("SceneBackupService initialisé dans le container.")
             return self._scene_backup_service
@@ -542,17 +549,23 @@ class ServiceContainer:
             from services.context_builder_factory import ContextBuilderFactory
             from core.context.context_builder import CONTEXT_BUILDER_DIR, PROJECT_ROOT_DIR
             
-            self._context_builder = ContextBuilderFactory.create(
+            context_builder = ContextBuilderFactory.create(
                 context_builder_dir=CONTEXT_BUILDER_DIR,
                 project_root_dir=PROJECT_ROOT_DIR
             )
             logger.info("Chargement des fichiers GDD...")
-            self._context_builder.load_gdd_files()
-            self._context_builder.system_pages = self.get_gdd_system_pages()
+            context_builder.load_gdd_files()
+            context_builder.system_pages = self.get_gdd_system_pages()
+            # Gardé une fois chargé seulement : un échec se retente au prochain accès.
+            self._context_builder = context_builder
             logger.info("ContextBuilder initialisé dans le container avec données GDD chargées.")
             self._inject_relation_index_into_context_builder()
         return self._context_builder
     
+    def unreadable_gdd_files(self) -> List[str]:
+        """Fichiers GDD illisibles au dernier chargement ; vide tant que rien n'est chargé."""
+        return self._context_builder.unreadable_gdd_files if self._context_builder is not None else []
+
     @_created_once
     def get_global_relation_index(self) -> Dict[str, str]:
         """Construit et met en cache l'index cross-catégorie UUID → Nom.

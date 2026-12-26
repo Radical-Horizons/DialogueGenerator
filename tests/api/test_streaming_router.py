@@ -360,11 +360,7 @@ def test_stream_job_when_claim_fails_emits_sse_error(client: TestClient, monkeyp
 async def test_stream_generation_with_billable_user_sets_context_during_stream(monkeypatch):
     """Le flux SSE doit pousser l'utilisateur facturable aligné sur le job (sse_token), pas seulement le middleware."""
     from api.routers import streaming as streaming_mod
-    from api.middleware.billable_user_context import (
-        get_billable_user_id,
-        push_billable_user_id,
-        reset_billable_user_id,
-    )
+    from services.billable_user import get_billable_user_id, push_billable_user_id, reset_billable_user_id
 
     seen_during_inner: list[str] = []
 

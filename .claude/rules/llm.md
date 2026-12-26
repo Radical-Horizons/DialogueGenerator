@@ -5,6 +5,11 @@ paths:
   - "factories/**"
   - "constants.py"
   - "config/llm_config.json"
+  - "config/llm_pricing.json"
+  - "services/layered_config.py"
+  - "services/configuration_service.py"
+  - "services/llm_catalog_service.py"
+  - "services/llm_pricing_service.py"
   - "scripts/llm_probes/**"
 ---
 # LLM / OpenAI — invariants
@@ -19,6 +24,8 @@ paths:
 - **`None` ≠ `none`** : effort omis ⇒ défaut API **`medium`** (GPT-5.6, GPT-6 Luna). **GPT-6.2 Sol refuse `none`** : ramené à `low` (`MODELS_WITHOUT_REASONING_NONE`), et l'UI ne le propose pas.
 - **GPT-5.6 et GPT-6.x** : ne jamais envoyer `temperature` ni `top_p` (400 sur 5.6 ; « omit » dans le guide de migration 6.2). Gate : `OpenAIParameterBuilder` + `ModelNames.is_reasoning_family` / `MODELS_WITHOUT_CUSTOM_TEMPERATURE`.
 - **Famille courante (2026-11-19)** : `gpt-6.1-terra` (STANDARD, défaut depuis le 2026-12-23, décision de l'auteur), `gpt-6.2-sol` (PREMIUM, le plus capable proposé), `gpt-6-luna` (ECONOMY, volume / expand-tree) ; chaîne de repli `gpt-6.1-terra` → `gpt-6-luna` (Mistral inutilisable avec l'abonnement actuel : 403/429, 2026-11-19). Le code vise les **rôles** de `ModelNames`, jamais un slug en dur ; les anciens slugs migrent par rôle via `LEGACY_MODEL_ID_MAP`. **`gpt-6.2-astra` retiré du catalogue (2026-11-19, décision utilisateur)** : plus de rôle `FLAGSHIP` ; Astra et les anciens slugs « haut de gamme » (`gpt-5.6-sol`, `gpt-5.4`, `gpt-5.2-pro`…) migrent vers `PREMIUM`. Ne pas le réintroduire sans demande explicite. Garde : `tests/core/llm/test_model_catalog_consistency.py` (rôles configurés, prix, repli sans modèle retiré).
+- **Base versionnée, surcharge locale** (`services/layered_config.py`, 2026-12-26) : `config/llm_config.json` et `config/llm_pricing.json` (comme `data/gdd_notion_sync/settings.json`) ne s'écrivent **que** par une PR. Ce que l'administrateur change va dans `*.local.json` à côté, ignoré par git, qui ne garde que les différences (par modèle, `null` = retiré) : une nouvelle version livre ses modèles sans effacer les siens. Un modèle retiré de la base emporte ses retouches locales ; un défaut ou un repli local devenu inconnu cède à la valeur livrée. Lire par `LayeredConfigFile.load()`, jamais le JSON de base seul ; un nouveau fichier de ce type s'ajoute à `LAYERED_FILES` et à `.gitignore`.
+- **Catalogue et tarifs changent ensemble** (`LLMCatalogService`) : écriture ratée ⇒ les deux fichiers comme avant, et `OSError`. Chaque lecteur de tarifs (budget, suivi d'usage) relit la grille dès qu'elle a changé sur disque.
 - Secrets via env (`OPENAI_API_KEY`) ; tests sans réseau (`DummyLLMClient`).
 - **Cache de prompt (GPT-5.6, GPT-6.x)** : le point de cache implicite tombe en fin du dernier message ; un prompt unique qui change à chaque appel est **écrit** (1,25 × le prix d'entrée) sans jamais être relu. `core/llm/openai/prompt_cache.py` coupe donc le message avant `<scene_instructions>` avec `prompt_cache_breakpoint` : tout ce qui précède doit rester identique d'un nœud à l'autre (pas d'horodatage, pas de tirage aléatoire non seedé, pas de consigne propre au nœud dans le contrat ou le contexte). Usage : `cached_tokens` / `cache_write_tokens` ; tarif : `cached_input_rate` / `cache_write_rate` dans `config/llm_pricing.json`.
 - **Raisonnement d'une génération passée** (mesuré le 2026-11-19, `gpt-6.2-sol`, `scripts/llm_probes/reasoning_replay_probe.py`) : rejouer ses items `reasoning` (`encrypted_content`) ou chaîner par `previous_response_id` ne le réinjecte **que** si instructions, outils et `tool_choice` sont identiques — donc jamais dans une relance qui attend du texte. Un `function_call` rejoué sans son item `reasoning` ⇒ 400. Ce qu'on peut rendre au modèle : contexte, sortie et résumé lisible (`reasoning.summary: "auto"`, envoyé par défaut aux familles 5.6/6.x, revenu 1 fois sur 5). Détail : `docs/architecture/conversations-ia.md`.

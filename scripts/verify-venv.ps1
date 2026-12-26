@@ -45,12 +45,12 @@ try {
     $pythonVersion = & $pythonExe --version 2>&1
     Write-Host "  ✅ $pythonVersion" -ForegroundColor Green
     
-    # Vérifier que c'est Python 3.10+
+    # Plancher des verrous (scripts/lock-python-deps.cjs)
     if ($pythonVersion -match "Python (\d+)\.(\d+)") {
         $major = [int]$matches[1]
         $minor = [int]$matches[2]
-        if ($major -lt 3 -or ($major -eq 3 -and $minor -lt 10)) {
-            Write-Host "  ⚠️  Version Python < 3.10 (recommandé: 3.10+)" -ForegroundColor Yellow
+        if ($major -lt 3 -or ($major -eq 3 -and $minor -lt 11)) {
+            Write-Host "  ⚠️  Version Python < 3.11 (requis: 3.11+)" -ForegroundColor Yellow
         }
     }
 } catch {

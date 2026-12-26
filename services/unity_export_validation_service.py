@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Union
 
-from api.utils.unity_schema_validator import validate_unity_json_structured
+from services.unity_schema_validator import validate_unity_json_structured
 from services.dialogue_flag_thresholds import (
     MAX_CONVERSATIONAL_FLAGS,
     MAX_COUNTERS,

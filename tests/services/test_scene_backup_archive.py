@@ -11,6 +11,7 @@ import zipfile
 
 import pytest
 
+from services.author_data_backup import DATABASE_PATH
 from services.document_persistence_service import SceneFiles
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.scene_backup_archive import (
@@ -65,20 +66,20 @@ def test_archive_holds_every_file_of_each_scene_with_date_title_and_owner(
     assert kinds == {"Dialogue", "Scenes", "Layouts", "Journal", "Versions"}
 
 
-def test_archive_holds_no_account_beyond_the_owner_id(
+def test_archived_scenes_hold_no_account_beyond_the_owner_id(
     tmp_path: Path, isolated_app_database: DatabaseConnection
 ) -> None:
-    """Ni nom de compte, ni mot de passe, ni fiche : seul l'identifiant du propriétaire."""
+    """Les comptes sont dans la base archivée, nulle part ailleurs."""
     library = SceneLibrary(tmp_path, isolated_app_database)
     library.write("forgeron", document("Bonjour."))
     # Dernière écriture par une autre que le propriétaire.
     library.database.execute("UPDATE dialogues_index SET last_modified_by = 'lea-1'")
 
     with zipfile.ZipFile(library.service.create().path) as bundle:
-        assert set(bundle.namelist()) == {MANIFEST_NAME, *library.files()}
-        assert not [name for name in bundle.namelist() if b"lea" in bundle.read(name)]
+        assert set(bundle.namelist()) == {MANIFEST_NAME, DATABASE_PATH, *library.files()}
+        assert [name for name in bundle.namelist() if b"lea" in bundle.read(name)] == [DATABASE_PATH]
         manifest = json.loads(bundle.read(MANIFEST_NAME))
-    assert set(manifest) == {"format", "created_at", "scenes"}
+    assert set(manifest) == {"format", "created_at", "scenes", "author_files"}
     assert set(manifest["scenes"][0]) == {
         "id", "title", "owner_id", "created_at", "updated_at",
         "reply_count", "version_count", "readable", "files",

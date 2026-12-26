@@ -125,7 +125,7 @@ class LLMUsageService:
             Le ``call_id`` du record persisté, ou None si l'enregistrement a échoué.
         """
         try:
-            from api.middleware.billable_user_context import get_billable_user_id
+            from services.billable_user import get_billable_user_id
 
             billable_uid = get_billable_user_id()
             # Coût des tokens facturés, succès ou non. Une erreur API ne rend aucun token :

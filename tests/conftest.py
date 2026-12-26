@@ -145,10 +145,24 @@ def isolated_local_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         "services.template_service.DEFAULT_TEMPLATES_DIR",
         tmp_path / ".pytest-templates" / "custom",
     )
+    # Surcharges locales (modèles, tarifs, synchro) : ni lues ni écrites à côté des vrais fichiers.
+    # Un test qui place sa base sous ``tmp_path`` garde la règle normale.
+    monkeypatch.setattr(
+        "services.layered_config.local_path_of",
+        lambda base: (
+            (base.parent if base.is_relative_to(tmp_path) else tmp_path / ".pytest-local-config")
+            / f"{base.stem}.local.json"
+        ),
+    )
+    # Sauvegardes : ni templates, ni profils, ni images, ni réglages du poste dans une archive.
+    monkeypatch.setattr(
+        "services.author_data_backup._AUTHOR_DATA_ROOT", tmp_path / ".pytest-author-data"
+    )
     # Archives de scènes (story 10.3) : jamais celles du poste, jamais d'envoi réglé sur le poste.
     monkeypatch.setenv("SCENE_BACKUP_DIR", str(tmp_path / ".pytest-scene-backups"))
     monkeypatch.delenv("SCENE_BACKUP_GIT_URL", raising=False)
     monkeypatch.delenv("SCENE_BACKUP_GIT_SSH_KEY", raising=False)
+    monkeypatch.delenv("SCENE_BACKUP_HEARTBEAT_URL", raising=False)
 
 
 @pytest.fixture

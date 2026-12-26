@@ -4,7 +4,7 @@ import pytest
 from unittest.mock import patch, AsyncMock
 from openai import APIConnectionError, APIStatusError, RateLimitError, APITimeoutError
 import httpx
-from api.utils.retry import retry_with_backoff, is_retryable_error, get_retry_config
+from core.llm.retry import retry_with_backoff, is_retryable_error, get_retry_config
 
 
 def test_is_retryable_error_rate_limit():
@@ -99,9 +99,9 @@ async def test_retry_with_backoff_disabled():
     
     with patch.dict(os.environ, {"LLM_RETRY_ENABLED": "false"}, clear=True):
         # Réinitialiser le cache de config
-        import api.utils.retry
-        if hasattr(api.utils.retry, "_retry_config_cache"):
-            del api.utils.retry._retry_config_cache
+        import core.llm.retry
+        if hasattr(core.llm.retry, "_retry_config_cache"):
+            del core.llm.retry._retry_config_cache
         
         with pytest.raises(RateLimitError):
             await retry_with_backoff(func)

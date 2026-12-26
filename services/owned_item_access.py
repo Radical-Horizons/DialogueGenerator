@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any, List, Mapping, Optional, Protocol, Self, TypeVar, runtime_checkable
 
-from api.utils.job_ownership import template_owner_key
+from services.job_ownership import template_owner_key
 
 
 @runtime_checkable

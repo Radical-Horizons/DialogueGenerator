@@ -43,7 +43,7 @@ from api.schemas.template import (
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
 from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
-from api.utils.job_ownership import template_owner_key
+from services.job_ownership import template_owner_key
 from constants import ModelNames
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService

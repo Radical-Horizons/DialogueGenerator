@@ -1,6 +1,6 @@
 """Tests utilitaire job_owner_key (anti-IDOR guest)."""
 
-from api.utils.job_ownership import job_owner_key, template_owner_key
+from services.job_ownership import job_owner_key, template_owner_key
 
 
 def test_writer_uses_username() -> None:

@@ -10,7 +10,7 @@ from typing import Any, Iterable, Mapping, Optional
 from fastapi import status
 
 from api.exceptions import APIException, ValidationException
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from core.context.context_builder import ContextBuilder
 from core.llm.llm_client import ILLMClient
 from factories.llm_factory import UnknownLLMModelError, create_llm_client_with_configured_fallback

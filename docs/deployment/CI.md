@@ -86,7 +86,7 @@ La CI, `npm run setup` et le déploiement installent des versions exactes, véri
 
 ## Health check
 
-Le endpoint `/health` est couvert par les tests API (`tests/api/test_health.py` et `tests/api/test_health_check.py`). Aucune étape dédiée « health » en CI.
+Le endpoint `/health` est couvert par les tests API (`tests/api/test_health.py` et `tests/api/test_health_check.py`). `tests/test_gunicorn_config.py`, joué par le job Backend, lance le vrai gunicorn avec `gunicorn.conf.py` en mode production et attend `healthy`.
 
 ## Checklist PR graphe
 

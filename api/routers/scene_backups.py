@@ -1,16 +1,20 @@
-"""Router — sauvegardes de toutes les scènes (story 10.3, R4).
+"""Router — sauvegardes des scènes et des données d'auteur (story 10.3, R4).
 
-Tout compte non invité liste, crée, télécharge et récupère ; l'invité reçoit 403 partout.
+Tout compte non invité liste, crée, télécharge et récupère ; l'invité reçoit 403 partout. Un
+téléchargement ne porte jamais de compte ni de mot de passe, et les données d'auteur (conversations,
+templates privés) ne vont qu'à l'administrateur : l'archive complète ne quitte pas le serveur.
 Récupérer ne remplace jamais une scène présente : le serveur répond ce qu'il a fait.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import Annotated
+from collections.abc import Iterator
+from typing import IO, Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, status
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 
 from api.authz import require_non_guest_user
 from api.dependencies import get_scene_backup_service
@@ -40,6 +44,8 @@ router = APIRouter(
     dependencies=[Depends(require_non_guest_user)],
 )
 
+_DOWNLOAD_CHUNK_BYTES = 256 * 1024
+
 Service = Annotated[SceneBackupService, Depends(get_scene_backup_service)]
 
 
@@ -54,15 +60,22 @@ def _item(archive: SceneArchive) -> SceneArchiveItem:
         unreadable_scene_count=(
             sum(not scene.readable for scene in manifest.scenes) if manifest is not None else 0
         ),
+        has_author_data=manifest is not None and bool(manifest.author_files),
         kept_as=archive.kept_as,
     )
 
 
-def _unreadable() -> ValidationException:
+def _unreadable(consequence: str = "Aucune scène n'a été modifiée.") -> ValidationException:
     return ValidationException(
-        message="Cette archive est illisible. Aucune scène n'a été modifiée.",
+        message=f"Cette archive est illisible. {consequence}",
         code="SCENE_BACKUP_UNREADABLE",
     )
+
+
+def _chunks(copy: IO[bytes]) -> Iterator[bytes]:
+    with copy:
+        while chunk := copy.read(_DOWNLOAD_CHUNK_BYTES):
+            yield chunk
 
 
 @router.get("", response_model=SceneBackupsResponse)
@@ -125,14 +138,28 @@ async def list_archived_scenes(archive_id: str, service: Service) -> ArchivedSce
     )
 
 
-@router.get("/{archive_id}/download", response_class=FileResponse)
-async def download_scene_backup(archive_id: str, service: Service) -> FileResponse:
-    """Fichier zip d'une archive, même abîmée."""
+@router.get("/{archive_id}/download", response_class=StreamingResponse)
+async def download_scene_backup(
+    archive_id: str,
+    service: Service,
+    current_user: Annotated[dict[str, object], Depends(require_non_guest_user)],
+) -> StreamingResponse:
+    """Zip d'une archive, sans compte ; les données d'auteur, pour l'administrateur seulement."""
     try:
-        archive = await asyncio.to_thread(service.find, archive_id)
+        copy = await asyncio.to_thread(
+            service.outside_copy, archive_id, author_data=current_user.get("role") == "admin"
+        )
     except SceneArchiveNotFoundError as exc:
         raise NotFoundException("Archive") from exc
-    return FileResponse(archive.path, media_type="application/zip", filename=archive.path.name)
+    except SceneArchiveUnreadableError as exc:
+        raise _unreadable("Impossible d'en retirer les mots de passe : elle reste sur le serveur.") from exc
+    return StreamingResponse(
+        _chunks(copy),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(archive_id)}.zip"
+        },
+    )
 
 
 @router.post(

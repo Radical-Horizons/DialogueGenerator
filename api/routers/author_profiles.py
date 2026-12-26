@@ -17,7 +17,7 @@ from api.schemas.author_profile import (
     AuthorProfileUpdate,
     PrebuiltAuthorProfile,
 )
-from api.utils.job_ownership import template_owner_key
+from services.job_ownership import template_owner_key
 from services.author_profile_service import AuthorProfileService
 from services.owned_item_access import (
     ItemAccessForbiddenError,

@@ -1,54 +1,33 @@
 """Tests pour la chaîne de fallback LLM (ConfigurationService.get_llm_fallback_chain)."""
-from unittest.mock import patch
+import json
+from pathlib import Path
+from typing import Any
 
+import pytest
+
+from services import configuration_service
 from services.configuration_service import ConfigurationService
 
+_CHAIN = ["gpt-5.6-terra", "labs-mistral-small-creative"]
 
-class TestGetLlmFallbackChain:
-    """Tests pour get_llm_fallback_chain(): absent/vide → pas de fallback; avec 2 modèles → ordre respecté."""
 
-    def test_fallback_chain_absent_returns_empty_list(self) -> None:
-        """fallback_chain absent dans llm_config → retourne liste vide (pas de fallback)."""
-        base_config = {
-            "api_key_env_var": "OPENAI_API_KEY",
-            "default_model": "gpt-5.6-terra",
-            "available_models": [],
-        }
-        with patch.object(ConfigurationService, "_load_json_file", return_value=base_config):
-            svc = ConfigurationService()
-            assert svc.get_llm_fallback_chain() == []
+@pytest.mark.parametrize(
+    ("shipped", "expected"),
+    [({}, []), ({"fallback_chain": []}, []), ({"fallback_chain": _CHAIN}, _CHAIN)],
+    ids=["absente", "vide", "deux modèles, ordre gardé"],
+)
+def test_fallback_chain_is_read_from_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shipped: dict[str, Any], expected: list[str]
+) -> None:
+    """Absente ou vide : pas de repli. Avec deux modèles : ordre respecté, et exposée telle quelle."""
+    path = tmp_path / "llm_config.json"
+    path.write_text(
+        json.dumps({"api_key_env_var": "OPENAI_API_KEY", "available_models": [], **shipped}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(configuration_service, "LLM_CONFIG_FILE_PATH", path)
 
-    def test_fallback_chain_empty_list_returns_empty(self) -> None:
-        """fallback_chain = [] → retourne liste vide."""
-        base_config = {
-            "api_key_env_var": "OPENAI_API_KEY",
-            "fallback_chain": [],
-            "available_models": [],
-        }
-        with patch.object(ConfigurationService, "_load_json_file", return_value=base_config):
-            svc = ConfigurationService()
-            assert svc.get_llm_fallback_chain() == []
+    service = ConfigurationService()
 
-    def test_fallback_chain_two_models_returns_ordered_list(self) -> None:
-        """fallback_chain avec 2 api_identifier → ordre respecté."""
-        base_config = {
-            "api_key_env_var": "OPENAI_API_KEY",
-            "fallback_chain": ["gpt-5.6-terra", "labs-mistral-small-creative"],
-            "available_models": [],
-        }
-        with patch.object(ConfigurationService, "_load_json_file", return_value=base_config):
-            svc = ConfigurationService()
-            result = svc.get_llm_fallback_chain()
-            assert result == ["gpt-5.6-terra", "labs-mistral-small-creative"]
-
-    def test_fallback_chain_exposed_via_get_llm_config(self) -> None:
-        """get_llm_config() contient fallback_chain quand présent dans le fichier."""
-        base_config = {
-            "api_key_env_var": "OPENAI_API_KEY",
-            "fallback_chain": ["gpt-5.6-terra", "labs-mistral-small-creative"],
-            "available_models": [],
-        }
-        with patch.object(ConfigurationService, "_load_json_file", return_value=base_config):
-            svc = ConfigurationService()
-            llm_config = svc.get_llm_config()
-            assert llm_config.get("fallback_chain") == ["gpt-5.6-terra", "labs-mistral-small-creative"]
+    assert service.get_llm_fallback_chain() == expected
+    assert service.get_llm_config().get("fallback_chain") == shipped.get("fallback_chain")

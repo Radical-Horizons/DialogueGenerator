@@ -56,8 +56,8 @@ traverse les `/`, donc `**/*.md` exclurait tout `.claude/` (agents, commandes, r
 est intégralement en markdown — une PR ne touchant que des prompts ne déclencherait aucun
 run.
 
-De même `docs/**/*.md` et non `docs/**` : l'API charge `docs/resources/dialogue-format.schema.json`,
-un test lit `docs/deployment/gunicorn.conf.example`. Ce que `ci.yml` ignore, hors GDD, `docs.yml` le
+De même `docs/**/*.md` et non `docs/**` : l'API charge
+`docs/resources/dialogue-format.schema.json`. Ce que `ci.yml` ignore, hors GDD, `docs.yml` le
 prend : un motif changé d'un côté se change de l'autre (`tests/test_ci_workflows.py`).
 
 ⚠️ **Corollaire à vérifier en protection de branche** : une PR de documentation seule n'a que le run

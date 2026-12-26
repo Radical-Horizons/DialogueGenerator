@@ -1,12 +1,11 @@
 name: Python et dépendances
-description: Seul endroit de la CI où la version de Python est écrite.
+description: Python de `.python-version`, la version du serveur, et dépendances verrouillées.
 runs:
   using: composite
   steps:
     - uses: actions/setup-python@v6
       with:
-        # Version d'Ubuntu 24.04 et premier choix de `scripts/setup-venv.ps1`.
-        python-version: "3.12"
+        python-version-file: .python-version
         cache: pip
         cache-dependency-path: requirements-dev.lock
 
