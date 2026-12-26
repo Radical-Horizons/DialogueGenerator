@@ -771,19 +771,24 @@ Le layout vit dans `Assets/Layouts/`, à part du dialogue (`Assets/Dialogue/`). 
 `api/routers/documents.py`, `services/document_persistence_service.py`, client
 `frontend/src/api/documents.ts`.
 
-**Erreurs communes aux routes de ce chapitre :** `403` sans le droit de lire ou d'écrire, `404` document
-absent, `409` avec l'état courant du serveur si la révision envoyée est périmée.
+**Erreurs communes aux routes de ce chapitre :** `403` (`dialogue_access_denied`) sans le droit de lire ou
+d'écrire, `404` document absent, `409` avec l'état courant du serveur si la révision envoyée est périmée.
 
 ### GET `/documents/check-migration`
-Vérifie les documents nécessitant une migration de schéma.
+Documents en version 1.1.0 ou plus dont une réponse n'a pas de `choiceId`. Appelé par
+`npm run check:migration`.
 
-**Response:** `CheckMigrationResponse` (liste de documents à migrer).
+**Response:** `CheckMigrationResponse` — `{ "needsMigration": [{ "documentId", "path" }] }`, `path` = première
+réponse en cause (`nodes.0.choices.1`).
 
 ### GET `/documents/{document_id}`
 Charge le document JSON persisté et sa révision.
 
-**Response:** `DocumentGetResponse` — `document`, `revision`, `capabilities`
+**Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `capabilities`
 (`can_read`, `can_edit`, `can_delete`, `is_owner`).
+
+`422` (`missing_choice_id`, `details.path`) : document en version 1.1.0 ou plus dont une réponse n'a pas de
+`choiceId`. Un ancien fichier fait d'une simple liste de nœuds passe.
 
 ### PUT `/documents/{document_id}`
 Met à jour le document avec contrôle de révision optimiste (409 si conflit).
@@ -797,10 +802,16 @@ l'en-tête `X-Validation-Mode` l'emporte sur lui.
 
 Une création (`revision: 1`, fichier absent) attribue le dialogue à l'utilisateur
 courant. `createOnly: true` réserve atomiquement le nom et retourne `409` avec
-l'état canonique si le fichier existe, y compris à révision 1. Codes d'erreur :
-`403` hors propriétaire/admin, `409` en conflit de
-révision, `400/422` en validation ; aucun de ces statuts ne déclenche de voie
-d'écriture legacy.
+l'état canonique si le fichier existe, y compris à révision 1.
+
+Refus propres à cette route ; aucun ne se rattrape par une autre voie d'écriture :
+
+| Statut | Code | Condition |
+|--------|------|-----------|
+| `400` | `GRAPH_PAYLOAD_NOT_ACCEPTED` | Corps `nodes` + `edges` sans `schemaVersion` : c'est un graphe, pas un document |
+| `400` | `INVALID_SCENE_SHEET` | `scene` n'est ni un objet ni `null` |
+| `400` | aucun : corps `{ validationReport, message }` | Validation en échec, en mode `export` |
+| `422` | `VALIDATION_ERROR` (`details.field`) | Flags, conditions ou effets invalides, en mode `export` ; en `draft`, ils passent dans `validationReport` |
 
 Codes diagnostic sociaux possibles dans `validationReport` :
 
@@ -810,7 +821,8 @@ Codes diagnostic sociaux possibles dans `validationReport` :
 | `reputation_palier_runtime_only` | `RepPalier*` stocké dans `dialogueFlags` |
 
 ### DELETE `/documents/{document_id}`
-Supprime le document et ses fichiers associés (`.meta`, layout, journal d'édition, versions de la scène).
+Supprime le document, ses fichiers associés (`.meta`, layout, journal d'édition, versions de la scène) et son
+entrée dans l'index des propriétaires.
 
 **Response:** `204 No Content`
 
@@ -907,7 +919,7 @@ document **enregistré**, pas un corps envoyé.
 }
 ```
 
-`revision` est facultatif : fourni et périmé, il donne `409`. Tailles maximales, au-delà `422`
+`revision` est facultatif : fourni et périmé, il donne `409` (`revision_stale`, avec `expected_revision`). Tailles maximales, au-delà `422`
 (`services/dialogue_preview_limits.py`) : 512 flags, 256 réputations, 64 attributs, 128 compétences,
 256 valeurs de réputation FR94, 64 titres.
 
