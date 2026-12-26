@@ -103,6 +103,21 @@ describe('unreachedFrameNodes', () => {
     expect(b.position).toEqual({ x: -800, y: 2000 })
   })
 
+  it('dit la place libre jusqu’aux cartes voisines du dessus et du dessous', () => {
+    const height = textCardNodeSize(card('x', 0, 0)).height
+    const roomOf = (canvas: Node[]) => {
+      const [frame] = unreachedFrameNodes([['a1', 'a2']], [card('a1', 0, 1000), card('a2', 520, 1000), ...canvas])
+      return [frame.data.roomAbove, frame.data.roomBelow]
+    }
+    expect(roomOf([])).toEqual([Infinity, Infinity])
+    expect(roomOf([card('START', 0, 1000 - height - 48), card('b', 520, 1000 + height + 30)])).toEqual([48, 30])
+    // La plus proche compte ; une carte qui mord déjà sur la boîte ne laisse rien.
+    expect(roomOf([card('START', 0, 0), card('b', 520, 1000 - height - 12)])[0]).toBe(12)
+    expect(roomOf([card('START', 0, 1000 - height + 5)])[0]).toBe(0)
+    // Une carte d'une autre colonne ne borne rien.
+    expect(roomOf([card('START', -600, 1000 - height - 10)])).toEqual([Infinity, Infinity])
+  })
+
   it('paquet sans carte sur le canvas (filtré) : pas de cadre', () => {
     expect(unreachedFrameNodes([['ghost']], [card('START', 0, 0)])).toEqual([])
     expect(unreachedFrameNodes([], [card('START', 0, 0)])).toEqual([])

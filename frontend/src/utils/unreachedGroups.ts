@@ -72,6 +72,27 @@ export function unreachedFrameLabel(count: number): string {
 export interface UnreachedFrameData {
   /** Répliques du paquet. */
   count: number
+  /** Espace libre (px du canvas) jusqu'à la carte voisine du dessus et du dessous ; `Infinity` sans voisine. */
+  roomAbove: number
+  roomBelow: number
+}
+
+interface Box {
+  minX: number
+  minY: number
+  maxX: number
+  maxY: number
+}
+
+/** Espace que les cartes hors du paquet laissent au-dessus et au-dessous de sa boîte. */
+function roomAround(box: Box, others: readonly Box[]): Pick<UnreachedFrameData, 'roomAbove' | 'roomBelow'> {
+  const room = { roomAbove: Infinity, roomBelow: Infinity }
+  for (const other of others) {
+    if (other.maxX <= box.minX || other.minX >= box.maxX) continue
+    if (other.minY < box.minY) room.roomAbove = Math.min(room.roomAbove, Math.max(0, box.minY - other.maxY))
+    if (other.maxY > box.maxY) room.roomBelow = Math.min(room.roomBelow, Math.max(0, other.minY - box.maxY))
+  }
+  return room
 }
 
 /**
@@ -85,16 +106,19 @@ export function unreachedFrameNodes(
   if (groups.length === 0) return []
   const groupOf = new Map<string, number>()
   groups.forEach((group, index) => group.forEach((id) => groupOf.set(id, index)))
-  const boxes = groups.map(() => ({ minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }))
-  for (const node of canvasNodes) {
-    const index = groupOf.get(node.id)
-    if (index === undefined) continue
+  const boxes: Box[] = groups.map(() => ({ minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }))
+  const cards = canvasNodes.map((node) => {
     const size = textCardNodeSize(node)
-    const box = boxes[index]
-    box.minX = Math.min(box.minX, node.position.x)
-    box.minY = Math.min(box.minY, node.position.y)
-    box.maxX = Math.max(box.maxX, node.position.x + size.width)
-    box.maxY = Math.max(box.maxY, node.position.y + size.height)
+    const { x, y } = node.position
+    return { group: groupOf.get(node.id), minX: x, minY: y, maxX: x + size.width, maxY: y + size.height }
+  })
+  for (const card of cards) {
+    if (card.group === undefined) continue
+    const box = boxes[card.group]
+    box.minX = Math.min(box.minX, card.minX)
+    box.minY = Math.min(box.minY, card.minY)
+    box.maxX = Math.max(box.maxX, card.maxX)
+    box.maxY = Math.max(box.maxY, card.maxY)
   }
   const frames: Node<UnreachedFrameData>[] = []
   boxes.forEach((box, index) => {
@@ -105,9 +129,10 @@ export function unreachedFrameNodes(
       id: `${FRAME_ID_PREFIX}${groups[index][0]}`,
       type: UNREACHED_FRAME_NODE_TYPE,
       position: { x: box.minX, y: box.minY },
-      data: { count: groups[index].length },
+      data: { count: groups[index].length, ...roomAround(box, cards.filter((card) => card.group !== index)) },
       style: { width, height, pointerEvents: 'none' },
-      zIndex: -1,
+      // Au-dessus des cartes : à l'étroit, le libellé déborde sur la première carte du paquet.
+      zIndex: 1,
       selectable: false,
       draggable: false,
       connectable: false,
