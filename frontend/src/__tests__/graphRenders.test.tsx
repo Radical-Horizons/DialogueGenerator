@@ -177,8 +177,8 @@ describe('ouverture de la scène (`useOpeningNodeId`)', () => {
     expect(renders).toHaveBeenCalledTimes(1)
     expect(result.current).toBe('a')
 
-    act(() => useGraphStore.setState({ edges: [{ id: 'e2', source: 'b', target: 'a' }] }))
-    expect(result.current).toBe('b')
+    act(() => useGraphStore.setState((state) => ({ nodes: [reply('START', 'Bonsoir'), ...state.nodes] })))
+    expect(result.current).toBe('START')
   })
 
   it('un enregistrement ne relit aucun nœud', () => {
