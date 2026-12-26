@@ -11,20 +11,11 @@ export function choiceKeyOf(choice: unknown, index: number): string {
 }
 
 /**
- * Premier `choice_<nodeId>_<i>` qu'aucune réponse du nœud ne porte ni ne recevra (ajout dans la
- * scène, 18.6) : une réponse sans id prend `stableChoiceId(nodeId, i)` à son index à
- * l'enregistrement, cet id lui est donc réservé.
+ * Id d'une réponse ajoutée dans la scène, jamais son rang : deux auteurs qui en ajoutent une à la
+ * même réplique auraient le même, et la fusion d'un conflit (`sceneMerge`) n'en garderait qu'une.
  */
-export function nextFreeChoiceId(nodeId: string, choices: readonly unknown[]): string {
-  const used = new Set(
-    choices.map((c, i) => {
-      const id = (c as { choiceId?: unknown } | null | undefined)?.choiceId
-      return typeof id === 'string' ? id : stableChoiceId(nodeId, i)
-    })
-  )
-  let index = 0
-  while (used.has(stableChoiceId(nodeId, index))) index += 1
-  return stableChoiceId(nodeId, index)
+export function newChoiceId(nodeId: string): string {
+  return `choice_${nodeId}_${crypto.randomUUID().slice(0, 8)}`
 }
 
 /** Réponses au plus par réplique, schéma Unity v1.1.0 : 8, 4 en mode cutscene. */
