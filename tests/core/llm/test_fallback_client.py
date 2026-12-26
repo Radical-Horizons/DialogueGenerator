@@ -2,7 +2,7 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
-from api.exceptions import AllLLMProvidersUnavailableError
+from core.llm.errors import AllLLMProvidersUnavailableError
 from core.llm.errors import LLMProviderError
 from core.llm.fallback_client import FallbackLLMClient
 from core.llm.llm_client import ILLMClient

@@ -50,6 +50,7 @@ from api.utils.document_paths import (
     resolve_journal_dir,
     resolve_layout_base,
 )
+from core.errors import AuthorFacingError
 from services.configuration_service import ConfigurationService
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_export_validation_service import validate_unity_export_document
@@ -144,11 +145,11 @@ def get_document(
         _raise_access_denied(document_id)
     except (FileNotFoundError, DialogueNotFoundError):
         raise NotFoundException(
-            resource_type="Document",
+            resource_type="Scène",
             resource_id=document_id,
             request_id=request_id,
         )
-    except (ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur GET document {document_id} (request_id: {request_id})")
@@ -181,7 +182,7 @@ def get_layout(
         doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         if not _document_exists(doc_base_dir, doc_id):
             raise NotFoundException(
-                resource_type="Document",
+                resource_type="Scène",
                 resource_id=document_id,
                 request_id=request_id,
             )
@@ -201,11 +202,11 @@ def get_layout(
         _raise_access_denied(document_id)
     except (FileNotFoundError, DialogueNotFoundError):
         raise NotFoundException(
-            resource_type="Layout",
+            resource_type="Disposition de la scène",
             resource_id=document_id,
             request_id=request_id,
         )
-    except (ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur GET layout {document_id} (request_id: {request_id})")
@@ -248,7 +249,7 @@ def put_layout(
         doc_base_dir, doc_id = resolve_document_base(document_id, config_service, request_id)
         if not _document_exists(doc_base_dir, doc_id):
             raise NotFoundException(
-                resource_type="Document",
+                resource_type="Scène",
                 resource_id=document_id,
                 request_id=request_id,
             )
@@ -276,11 +277,11 @@ def put_layout(
         _raise_access_denied(document_id)
     except DialogueNotFoundError:
         raise NotFoundException(
-            resource_type="Document",
+            resource_type="Scène",
             resource_id=document_id,
             request_id=request_id,
         )
-    except (APIException, ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(
@@ -328,7 +329,7 @@ def list_scene_versions(
         _raise_access_denied(document_id)
     except DialogueNotFoundError:
         raise NotFoundException(
-            resource_type="Document", resource_id=document_id, request_id=request_id
+            resource_type="Scène", resource_id=document_id, request_id=request_id
         )
     return SceneVersionListResponse(
         current=SceneVersionStamp(at=current.at, by=current.by) if current else None,
@@ -363,7 +364,7 @@ def get_scene_version(
         _raise_access_denied(document_id)
     except DialogueNotFoundError:
         raise NotFoundException(
-            resource_type="Document", resource_id=document_id, request_id=request_id
+            resource_type="Scène", resource_id=document_id, request_id=request_id
         )
     except SceneVersionNotFoundError:
         raise NotFoundException(
@@ -412,7 +413,7 @@ def name_scene_version(
         _raise_access_denied(document_id)
     except DialogueNotFoundError:
         raise NotFoundException(
-            resource_type="Document", resource_id=document_id, request_id=request_id
+            resource_type="Scène", resource_id=document_id, request_id=request_id
         )
     except SceneVersionNotFoundError:
         raise NotFoundException(
@@ -468,11 +469,11 @@ def get_edit_journal(
         _raise_access_denied(document_id)
     except (FileNotFoundError, DialogueNotFoundError):
         raise NotFoundException(
-            resource_type="Document",
+            resource_type="Scène",
             resource_id=document_id,
             request_id=request_id,
         )
-    except (ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(
@@ -548,11 +549,11 @@ def put_edit_journal(
         _raise_access_denied(document_id)
     except DialogueNotFoundError:
         raise NotFoundException(
-            resource_type="Document",
+            resource_type="Scène",
             resource_id=document_id,
             request_id=request_id,
         )
-    except (APIException, ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(
@@ -748,11 +749,11 @@ def put_document(
         _raise_access_denied(document_id)
     except DialogueNotFoundError:
         raise NotFoundException(
-            resource_type="Document",
+            resource_type="Scène",
             resource_id=document_id,
             request_id=request_id,
         )
-    except (APIException, ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur PUT document {document_id} (request_id: {request_id})")
@@ -808,11 +809,11 @@ def delete_document(
         _raise_access_denied(document_id)
     except DialogueNotFoundError:
         raise NotFoundException(
-            resource_type="Document",
+            resource_type="Scène",
             resource_id=document_id,
             request_id=request_id,
         )
-    except (ValidationException, NotFoundException):
+    except AuthorFacingError:
         raise
     except Exception as e:
         logger.exception(f"Erreur DELETE document {document_id} (request_id: {request_id})")

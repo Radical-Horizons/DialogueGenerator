@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from api.main import app
-from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueRequest
+from models.context_selection import ContextSelection
+from services.opening_request import GenerateUnityDialogueRequest
 
 
 @pytest.fixture

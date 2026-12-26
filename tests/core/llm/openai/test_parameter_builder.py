@@ -6,18 +6,10 @@ from pydantic import BaseModel, Field
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
 
 
-class TestParameterModel(BaseModel):
+class ParameterModel(BaseModel):
     """Modèle de test pour structured output."""
     title: str = Field(description="Titre de l'interaction")
     content: str = Field(description="Contenu")
-    
-    class Config:
-        """Configuration Pydantic."""
-        pass
-    
-    def __init__(self, **data):
-        """Initialise le modèle de test."""
-        super().__init__(**data)
 
 
 class TestOpenAIParameterBuilder:
@@ -25,7 +17,7 @@ class TestOpenAIParameterBuilder:
 
     def test_build_tool_definition_with_model(self):
         """Test construction tool_definition avec response_model."""
-        tool_def = OpenAIParameterBuilder.build_tool_definition(TestParameterModel)
+        tool_def = OpenAIParameterBuilder.build_tool_definition(ParameterModel)
         
         assert tool_def is not None
         assert tool_def["type"] == "function"
@@ -83,7 +75,7 @@ class TestOpenAIParameterBuilder:
         params = OpenAIParameterBuilder.build_responses_params(
             model_name=model_name,
             messages=[{"role": "user", "content": "Test"}],
-            response_model=TestParameterModel,
+            response_model=ParameterModel,
             max_tokens=1500,
             temperature=0.7,
             reasoning_effort=None,
@@ -201,7 +193,7 @@ class TestOpenAIParameterBuilder:
         params = OpenAIParameterBuilder.build_responses_params(
             model_name="gpt-5.6-terra",
             messages=messages,
-            response_model=TestParameterModel,
+            response_model=ParameterModel,
             max_tokens=1500,
             temperature=0.7,
             reasoning_effort=None,

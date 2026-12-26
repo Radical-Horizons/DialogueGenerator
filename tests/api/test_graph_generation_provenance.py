@@ -29,7 +29,7 @@ from api.dependencies import (
 )
 from api.main import app
 from api.routers.auth import get_current_user
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from core.llm.llm_client import DummyLLMClient, ILLMClient
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 from services.configuration_service import ConfigurationService

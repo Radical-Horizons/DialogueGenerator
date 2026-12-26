@@ -8,7 +8,7 @@ from services.context_field_manager import has_section_filters, list_field_paths
 from services.gdd_relation_resolver import looks_like_notion_uuid
 
 if TYPE_CHECKING:
-    from api.schemas.context import SectionFilters
+    from models.context_selection import SectionFilters
     from services.element_resolver import ElementResolver
     from services.context_field_manager import ContextFieldManager
     from services.context_organizer import ContextOrganizer

@@ -206,47 +206,6 @@ class TestItems:
         assert response.status_code == 404
 
 
-class TestEstimateTokens:
-    """Tests pour l'endpoint d'estimation de tokens."""
-    
-    def test_estimate_tokens(self, client, mock_context_builder):
-        """Test d'estimation de tokens."""
-        request_data = {
-            "context_selections": {
-                "characters_full": ["Alice"],
-                "locations_full": ["Forest"]
-            },
-            "user_instructions": "Test scene",
-            "max_context_tokens": 10000,
-        }
-        
-        response = client.post("/api/v1/context/estimate-tokens", json=request_data)
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "context_tokens" in data
-        assert "total_estimated_tokens" in data
-        assert isinstance(data["context_tokens"], int)
-        assert "selection_tokens" in data
-        assert "context_token_breakdown" in data
-        assert isinstance(data["context_token_breakdown"], list)
-    
-    def test_estimate_tokens_empty(self, client, mock_context_builder):
-        """Test d'estimation avec sélection vide."""
-        request_data = {
-            "context_selections": {},
-            "user_instructions": "Test instructions",
-            "max_context_tokens": 10000
-        }
-        
-        response = client.post("/api/v1/context/estimate-tokens", json=request_data)
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert "context_tokens" in data
-        assert isinstance(data["context_tokens"], int)
-
-
 class TestContextSuggestions:
     """Tests pour l'endpoint POST /api/v1/context/suggestions."""
 

@@ -219,3 +219,37 @@ def test_parser_with_custom_dependencies():
     identity = parent.find("identity")
     assert identity is not None
     assert identity.find("name") is not None
+
+
+@pytest.mark.unit
+def test_cut_fiche_lines_keep_their_structure(parser):
+    """Fiche raccourcie par le budget : chaque valeur retrouve sa place, JSON compris.
+
+    Une valeur structurée d'un champ qui a sa propre section (« Relations ») sort des métadonnées ;
+    un titre de section (« Histoire ») n'y entre jamais ; un JSON vide reste du texte.
+    """
+    content = "\n".join(
+        [
+            'Occupation: {"Rang": "Juge", "Liens": ["A", "B"]}',
+            "  Nom : Test : bis ",
+            'Relations: {"Contexte": "Ami"}',
+            'Relations principales: ["Alice"]',
+            "Histoire: ignorée",
+            "Notes libres: []",
+            "Genre: [Extrait] coupé",
+            ": sans nom",
+        ]
+    )
+    parent = ET.Element("character")
+
+    parser.parse(content, parent)
+
+    assert ET.tostring(parent, encoding="unicode") == (
+        "<character>"
+        "<metadata><occupation><rang>Juge</rang><liens>A</liens><liens>B</liens></occupation>"
+        "<notes_libres>[]</notes_libres></metadata>"
+        "<identity><name>Test : bis</name><gender>[Extrait] coupé</gender></identity>"
+        "<background><contexte>Ami</contexte></background>"
+        '<background>["Alice"]</background>'
+        "</character>"
+    )

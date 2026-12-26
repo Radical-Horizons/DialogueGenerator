@@ -89,3 +89,23 @@ export const initialsStyle: CSSProperties = {
   fontFamily: redesignFont.mono,
   fontSize: '10px',
 }
+
+/** Texte sur une ligne, coupé par « … ». */
+export const ellipsis: CSSProperties = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  minWidth: 0,
+}
+
+/** Libellé mono d'une puce du bandeau (« LIEU », « BRIEF », nom de la teinte). */
+export const chipMono = (spacing: string): CSSProperties => ({
+  fontFamily: redesignFont.mono,
+  fontSize: '10px',
+  letterSpacing: spacing,
+  color: redesignText.label,
+  flex: 'none',
+})
+
+/** Marge latérale du bandeau replié (board `Ambiance` : padding 18/40/14). */
+export const SHEET_BAND_PADDING_X = 40

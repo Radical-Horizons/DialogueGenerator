@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from api.schemas.dialogue import ContextSelection
+from models.context_selection import ContextSelection
 from core.llm.answers import Answer, UnusableAnswer, UnusableReason
 from core.llm.llm_client import ILLMClient
 from models.dialogue_structure.unity_dialogue_node import (

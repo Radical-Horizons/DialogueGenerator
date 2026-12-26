@@ -3,6 +3,7 @@
  */
 import { memo, useCallback, useState } from 'react'
 import { theme } from '../../theme'
+import { layer } from '../../theme/layers'
 import { redesignBackdrop, redesignRadius, redesignState } from '../../theme/redesignTokens'
 import { useNarrowInlineSize } from '../../hooks/useNarrowInlineSize'
 import { modalTypography } from '../../theme/responsiveChrome'
@@ -25,7 +26,7 @@ const modalStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  zIndex: 2000,
+  zIndex: layer.modal,
 }
 
 const panelStyle: React.CSSProperties = {

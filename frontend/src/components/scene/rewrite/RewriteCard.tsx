@@ -112,6 +112,7 @@ export function RewriteCard({ rewrite, margin }: { rewrite: ActiveRewrite; margi
           value={rewrite.instruction}
           onChange={(event) => setInstruction(event.target.value)}
           onKeyDown={onKeyDown}
+          className="dg-bare-field"
           style={{
             flex: 1,
             minWidth: 0,
@@ -121,7 +122,6 @@ export function RewriteCard({ rewrite, margin }: { rewrite: ActiveRewrite; margi
             color: redesignText.strong,
             fontFamily: redesignFont.sans,
             fontSize: '13.5px',
-            outline: 'none',
             caretColor: redesignAccent.base,
           }}
         />

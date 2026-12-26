@@ -26,7 +26,7 @@ from api.dependencies import (
 from api.main import app
 from api.middleware.cost_governance import _is_cost_governed_generation_path
 from api.routers.auth import get_current_user
-from api.schemas.graph_rewrite import utf16_offset_to_index
+from utils.utf16 import utf16_offset_to_index
 from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.llm_client import DummyLLMClient, ILLMClient
 from services.configuration_service import ConfigurationService

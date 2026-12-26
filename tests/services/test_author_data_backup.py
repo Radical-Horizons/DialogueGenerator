@@ -45,15 +45,12 @@ NOW = datetime(2026, 12, 26, 9, 30, tzinfo=timezone.utc)
 SENT_AS_IS = {
     "ai_conversation_messages",
     "ai_conversations",
-    "app_settings",
     "collection_dialogues",
     "collections",
     "dialogue_shares",
     "dialogues_index",
     "dialogues_search_meta",
     "schema_migrations",
-    "template_suggestion_context_usage",
-    "template_suggestion_usage",
     "user_settings",
 }
 REDUCED = {"users", "audit_logs", "dialogues_search_fts"}
@@ -105,6 +102,16 @@ def test_nothing_that_leaves_the_server_holds_an_account(library: SceneLibrary) 
     assert _rows(database, "SELECT owner_id, name FROM collections") == [("lea-1", "Acte 1")]
     assert _rows(database, "SELECT content FROM ai_conversation_messages") == [("Réponse payée",)]
     assert _rows(database, "PRAGMA foreign_key_check") == []
+    assert _rows(database, "SELECT COUNT(*) FROM audit_logs") == [(0,)]
+
+
+def test_the_audit_log_stays_append_only_in_what_leaves(library: SceneLibrary) -> None:
+    """Le journal sort vide ; sa table, ses index et ses déclencheurs restent ceux de la base."""
+    fill_database(library.database)
+    schema = "SELECT type, name, sql FROM sqlite_master WHERE tbl_name = 'audit_logs' ORDER BY name"
+    sent = read_outside_tree(library.service.create().path)[DATABASE_PATH]
+    assert _rows(sent, schema) == library.database.execute_fetchall(schema)
+    assert {kind for kind, *_ in _rows(sent, schema)} == {"table", "index", "trigger"}
 
 
 def test_every_table_is_either_reduced_or_known_to_leave(

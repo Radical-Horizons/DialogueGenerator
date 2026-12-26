@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Sequence, Set, Tuple
 
 from models.prompt_structure import ContextCategory, ContextItem, PromptStructure
-from services.text_folding import strip_accents
+from utils.text_folding import strip_accents
 
 LORE_POTENTIAL_AMBIGUITY_TYPE = "lore_potential_ambiguity"
 

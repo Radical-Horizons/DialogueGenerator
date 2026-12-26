@@ -24,12 +24,7 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from api.dependencies import (
-    get_context_builder,
-    get_prompt_engine,
-    get_skill_catalog_service,
-    get_trait_catalog_service,
-)
+from api.dependencies import get_context_builder
 from api.main import app
 from core.context.context_builder import ContextBuilder
 from models.prompt_structure import PromptMetadata, PromptStructure
@@ -82,48 +77,8 @@ def _make_blocking_context_builder(started_event: threading.Event) -> MagicMock:
     return builder
 
 
-def _fake_build_lightweight_prompt_structure(
-    *_args: Any, **kwargs: Any
-) -> tuple[int, PromptStructure]:
-    """Remplace ``_build_lightweight_prompt_structure`` (bypass du vrai PromptEngine).
-
-    Le point sous test est le déport de ``build_context_json``, pas la construction
-    complète du prompt affichable (qui dépend de services réels non pertinents ici).
-
-    Returns:
-        Tuple ``(prompt_overhead_tokens, structured_prompt)`` minimal mais valide.
-    """
-    structured_context = kwargs["structured_context"]
-    return 0, structured_context
-
-
-def _override_light_dependencies() -> None:
-    """Neutralise les dépendances FastAPI non pertinentes pour ces tests.
-
-    Évite qu'une résolution de dépendance encore branchée sur le vrai
-    ``ServiceContainer`` (ex. ``PromptEngine`` construit avec un ``ContextBuilder``
-    interne distinct du mock) déclenche un vrai chargement GDD en coulisses.
-    """
-    app.dependency_overrides[get_prompt_engine] = lambda: MagicMock()
-    app.dependency_overrides[get_skill_catalog_service] = lambda: MagicMock()
-    app.dependency_overrides[get_trait_catalog_service] = lambda: MagicMock()
-
-
-def _clear_dependency_overrides() -> None:
-    """Retire les overrides posés par ces tests (nettoyage garanti en ``finally``)."""
-    for dep in (
-        get_context_builder,
-        get_prompt_engine,
-        get_skill_catalog_service,
-        get_trait_catalog_service,
-    ):
-        app.dependency_overrides.pop(dep, None)
-
-
-async def test_estimate_tokens_does_not_block_health(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """POST /context/estimate-tokens (déporté via to_thread) ne doit pas bloquer /health.
+async def test_optimize_does_not_block_health() -> None:
+    """POST /context/optimize (déporté via to_thread) ne doit pas bloquer /health.
 
     Scénario I/O matrix de la spec : requête légère concurrente à un calcul lourd
     déporté → ``/health`` répond sans attendre le calcul lourd.
@@ -131,11 +86,6 @@ async def test_estimate_tokens_does_not_block_health(
     started_event = threading.Event()
     blocking_builder = _make_blocking_context_builder(started_event)
     app.dependency_overrides[get_context_builder] = lambda: blocking_builder
-    _override_light_dependencies()
-    monkeypatch.setattr(
-        "api.routers.context_build._build_lightweight_prompt_structure",
-        _fake_build_lightweight_prompt_structure,
-    )
 
     payload = {
         "context_selections": {},
@@ -150,7 +100,7 @@ async def test_estimate_tokens_does_not_block_health(
             transport=transport, base_url="http://testserver"
         ) as client:
             heavy_task = asyncio.create_task(
-                client.post("/api/v1/context/estimate-tokens", json=payload)
+                client.post("/api/v1/context/optimize", json=payload)
             )
             # Attend que le thread lourd ait réellement démarré, sans dépendre d'un
             # sleep fixe côté test (source classique de flakiness).
@@ -163,7 +113,7 @@ async def test_estimate_tokens_does_not_block_health(
 
             heavy_response = await heavy_task
     finally:
-        _clear_dependency_overrides()
+        app.dependency_overrides.pop(get_context_builder, None)
 
     assert health_response.status_code == 200
     assert health_elapsed < _SLEEP_SECONDS / 2, (
@@ -171,9 +121,7 @@ async def test_estimate_tokens_does_not_block_health(
         f"{_SLEEP_SECONDS}s dans un thread déporté : la boucle asyncio semble bloquée."
     )
     assert heavy_response.status_code == 200, heavy_response.text
-    body = heavy_response.json()
-    assert body["context_tokens"] == 100
-    assert body["selection_tokens"] == 100
+    assert heavy_response.json()["selection_tokens_before"] == 100
 
 
 async def test_gdd_content_fingerprint_does_not_block_health(

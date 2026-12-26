@@ -132,10 +132,7 @@ class TemplateFilePathsResponse(BaseModel):
     
     Attributes:
         system_prompt_path: Chemin du fichier system prompt par défaut.
-        scene_instructions_dir: Chemin du répertoire des instructions de scène.
-        author_profiles_dir: Chemin du répertoire des profils d'auteur.
+        config_dir: Chemin du répertoire de configuration.
     """
     system_prompt_path: str = Field(..., description="Chemin du fichier system prompt par défaut")
-    scene_instructions_dir: str = Field(..., description="Chemin du répertoire des instructions de scène")
-    author_profiles_dir: str = Field(..., description="Chemin du répertoire des profils d'auteur")
     config_dir: str = Field(..., description="Chemin du répertoire de configuration")

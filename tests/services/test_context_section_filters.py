@@ -9,7 +9,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.schemas.context import SelectionJustification, SectionFilters, SelectedElement, SelectedElements
+from models.context_selection import (
+    SelectionJustification,
+    SectionFilters,
+    SelectedElement,
+    SelectedElements,
+)
 from core.context.context_builder import ContextBuilder
 from services.context_field_manager import list_field_paths
 from services.context_value_cleaner import clean_context_value

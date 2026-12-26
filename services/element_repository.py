@@ -4,7 +4,7 @@ from enum import Enum
 from typing import Dict, List, Optional, Any
 
 from services.gdd_loader import GDDData
-from services.text_folding import comparable_name
+from utils.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 
@@ -115,20 +115,8 @@ class ElementRepository:
         Returns:
             Liste des éléments (peut être vide).
         """
-        attribute_name = category.value
-        element_list = getattr(self._gdd_data, attribute_name, None)
-        
-        if element_list is None:
-            return []
-        
-        # Pour macro_structure et micro_structure qui sont des dict, retourner une liste vide
-        if isinstance(element_list, dict):
-            return []
-        
-        if isinstance(element_list, list):
-            return element_list
-        
-        return []
+        element_list = getattr(self._gdd_data, category.value, None)
+        return element_list if isinstance(element_list, list) else []
     
     def _get_element_details_by_name(
         self,

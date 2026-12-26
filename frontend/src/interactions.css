@@ -1,0 +1,168 @@
+/**
+ * États des contrôles (survol, focus, désactivé), en CSS et une seule fois.
+ *
+ * Un style en ligne l'emporte sur une classe : une propriété posée ici (fond, couleur, bord) ne se
+ * répète pas dans le `style` de l'élément, sinon son survol ne se voit plus. Le `style` garde les
+ * dimensions. Le bouton secondaire (contour, fond transparent) n'a pas de classe : c'est le
+ * `<button>` nu d'`index.css`.
+ */
+
+/** Bouton plein, un seul par écran ; `dg-btn-danger` quand l'action détruit. */
+.dg-btn-primary,
+.dg-btn-danger {
+  font-weight: 600;
+}
+
+.dg-btn-primary,
+.dg-btn-primary:hover:not(:disabled) {
+  border-color: var(--dg-ui-button-primary-background);
+  background-color: var(--dg-ui-button-primary-background);
+  color: var(--dg-ui-button-primary-color);
+}
+
+.dg-btn-primary:hover:not(:disabled) {
+  background-color: var(--dg-ui-button-primary-hover-background);
+}
+
+.dg-btn-danger,
+.dg-btn-danger:hover:not(:disabled) {
+  border-color: var(--dg-ui-button-danger-background);
+  background-color: var(--dg-ui-button-danger-background);
+  color: var(--dg-ui-button-danger-color);
+}
+
+/** Ligne de menu (contextuel, déroulant) ou de liste de choix : le focus se voit comme le survol. */
+.dg-menu-item {
+  display: block;
+  width: 100%;
+  border: none;
+  background-color: transparent;
+  color: var(--dg-ui-text-primary);
+  text-align: left;
+}
+
+.dg-menu-item:hover:not(:disabled),
+.dg-menu-item:focus:not(:disabled) {
+  background-color: var(--dg-ui-state-hover-background);
+}
+
+.dg-menu-item:focus-visible {
+  /* Vers l'intérieur : le cadre du menu coupe ce qui dépasse. */
+  outline-offset: -2px;
+}
+
+.dg-menu-item:disabled {
+  color: var(--dg-ui-text-secondary);
+}
+
+.dg-menu-item[data-tone='danger'] {
+  color: var(--dg-ui-state-error-color);
+}
+
+/** Ligne de liste cliquable, `data-selected` quand elle est retenue. */
+.dg-list-row:hover {
+  background-color: var(--dg-ui-state-hover-background);
+}
+
+.dg-list-row[data-selected='true'] {
+  background-color: var(--dg-ui-state-selected-background);
+}
+
+/** Ligne sur fond teinté (erreurs et avertissements du graphe) qui mène à un nœud. */
+.dg-tinted-row {
+  background-color: var(--dg-hairline-tint);
+  cursor: pointer;
+  transition: background-color var(--dg-motion-base, 160ms);
+}
+
+.dg-tinted-row:hover {
+  background-color: var(--dg-hairline-tint-hover);
+}
+
+/** Libellé cliquable sans cadre : seul le texte s'éclaircit. */
+.dg-label-btn,
+.dg-label-btn:hover:not(:disabled) {
+  background-color: transparent;
+}
+
+.dg-label-btn {
+  color: var(--dg-text-label);
+}
+
+.dg-label-btn:hover {
+  color: var(--dg-ui-text-secondary);
+}
+
+.dg-section-toggle,
+.dg-section-toggle:hover:not(:disabled) {
+  background-color: transparent;
+  transition: color var(--dg-motion-fast, 100ms);
+}
+
+.dg-section-toggle {
+  color: var(--dg-text-row);
+}
+
+.dg-section-toggle:hover {
+  color: var(--dg-ui-text-primary);
+}
+
+/** Onglet d'un rail segmenté. */
+.dg-segment {
+  background-color: transparent;
+  color: var(--dg-ui-text-secondary);
+  font-weight: 500;
+  transition:
+    background-color var(--dg-motion-base, 160ms) ease,
+    color var(--dg-motion-base, 160ms) ease,
+    box-shadow var(--dg-motion-base, 160ms) ease;
+}
+
+.dg-segment:hover:not(:disabled) {
+  background-color: var(--dg-ui-background-secondary);
+  color: var(--dg-ui-text-primary);
+}
+
+.dg-segment[data-active='true'],
+.dg-segment[data-active='true']:hover:not(:disabled) {
+  background-color: var(--dg-ui-state-selected-background);
+  color: var(--dg-ui-text-primary);
+  font-weight: 600;
+  box-shadow:
+    var(--dg-ui-shadow-card),
+    0 0 0 1px var(--dg-ui-border-primary);
+}
+
+/** Pastille de compte de l'en-tête : cerclée à l'accent sous la souris et menu ouvert. */
+.dg-account-trigger {
+  border: 1px solid var(--dg-ui-button-default-border);
+  background-color: transparent;
+  color: var(--dg-accent-base);
+  transition: border-color var(--dg-motion-base, 160ms);
+}
+
+.dg-account-trigger:hover:not(:disabled),
+.dg-account-trigger[aria-expanded='true'] {
+  border-color: var(--dg-accent-base);
+  background-color: transparent;
+}
+
+/**
+ * Focus sans anneau, deux cas seulement ; partout ailleurs, l'anneau d'`index.css` reste.
+ * `dg-focus-panel` : fenêtre, tiroir ou bloc en `tabIndex={-1}` qui reçoit le focus à son ouverture,
+ * sans être un arrêt de TAB. `dg-bare-field` : champ sans cadre, dont la boîte dit le focus.
+ */
+.dg-focus-panel:focus,
+.dg-bare-field:focus {
+  outline: none;
+}
+
+/** Champ de recherche d'une liste : le cadre passe à l'accent. */
+.dg-search-field {
+  border: 1px solid var(--dg-control-input-border);
+}
+
+.dg-search-field:focus {
+  outline: none;
+  border-color: var(--dg-accent-base);
+}

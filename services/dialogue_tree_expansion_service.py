@@ -5,7 +5,8 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
-from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueRequest
+from models.context_selection import ContextSelection
+from services.opening_request import GenerateUnityDialogueRequest
 from core.context.context_builder import ContextBuilder
 from core.llm.llm_client import ILLMClient
 from services.document_choice_id_service import ensure_document_choice_ids

@@ -5,10 +5,10 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, TYPE_CHECKING
 from services.context_serializer.deduplicator import FieldDeduplicator
 from services.context_value_cleaner import clean_context_value
 from services.gdd_passages import keep_record_passages
-from services.gdd_sections_split import extract_gdd_field_value
+from services.gdd_sections_split import VIRTUAL_SECTION_PREFIX, extract_gdd_field_value
 
 if TYPE_CHECKING:
-    from api.schemas.context import SectionFilters
+    from models.context_selection import SectionFilters
     from core.context.context_builder import ContextBuilder
 
 logger = logging.getLogger(__name__)
@@ -30,7 +30,6 @@ _EXCERPT_FALLBACK_PATHS: Dict[str, tuple[str, ...]] = {
 }
 
 _NAME_FIELD = "Nom"
-_VIRTUAL_SECTION_PREFIX = "sections._general."
 
 
 def list_field_paths(data: Mapping[str, Any], prefix: str = "") -> List[str]:
@@ -364,9 +363,9 @@ class ContextFieldManager:
     @staticmethod
     def _real_path(element_data: Dict[str, Any], path: str) -> str:
         """Chemin réel d'une section que le sélecteur de champs nomme ``sections._general.<slug>``."""
-        slug = path.removeprefix(_VIRTUAL_SECTION_PREFIX)
+        slug = path.removeprefix(VIRTUAL_SECTION_PREFIX)
         sections = element_data.get("sections")
-        if slug != path and isinstance(sections, dict) and slug in sections and not sections.get("_general"):
+        if slug != path and isinstance(sections, dict) and slug in sections:
             return f"sections.{slug}"
         return path
 

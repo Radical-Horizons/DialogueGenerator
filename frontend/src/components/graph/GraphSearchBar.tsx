@@ -11,6 +11,7 @@ import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { StyledSelect } from '../shared/StyledSelect'
 import { redesignShadow } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 const SEARCH_DEBOUNCE_MS = 200
 
@@ -113,7 +114,7 @@ export function GraphSearchBar({ onClose }: GraphSearchBarProps) {
         top: 8,
         left: 12,
         right: 12,
-        zIndex: 10,
+        zIndex: layer.canvasControl,
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',

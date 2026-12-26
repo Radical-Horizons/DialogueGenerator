@@ -5,7 +5,7 @@ from typing import Any, Dict
 
 import pytest
 
-from api.schemas.context import SectionFilters
+from models.context_selection import SectionFilters
 from services.gdd_passages import GAP, PASSAGE_CHARS, keep_passages, keep_record_passages, split_passages
 
 LINES = [f"Ligne {rank} : " + f"mot{rank} " * 30 for rank in range(8)]

@@ -312,3 +312,27 @@ def test_unity_listing_contains_cost_and_last_editor(
     app.dependency_overrides[get_current_user] = lambda: _user("invite", role="guest")
     guest_item = client.get("/api/v1/unity-dialogues").json()["dialogues"][0]
     assert guest_item["total_cost_eur"] is None
+
+
+@pytest.mark.parametrize("content", [b"{ pas du JSON", b"\xff\xfe\x00", None])
+def test_an_unreadable_scene_is_not_a_missing_one(
+    metadata_client: tuple[TestClient, MagicMock, MagicMock],
+    content: bytes | None,
+) -> None:
+    """Fichier abîmé : 422 qui le dit ; fichier absent : 404."""
+    client, _, _ = metadata_client
+    app.dependency_overrides.pop(get_dialogue_metadata_service)
+    dialogue_dir = app.dependency_overrides[get_config_service]().get_unity_dialogues_path()
+    app.state.container.get_config_service().get_unity_dialogues_path = lambda: dialogue_dir
+    if content is not None:
+        (dialogue_dir / "scene.json").write_bytes(content)
+
+    response = client.get("/api/v1/dialogues/scene/metadata")
+
+    error = response.json()["error"]
+    if content is None:
+        assert (response.status_code, error["code"]) == (404, "NOT_FOUND")
+    else:
+        assert (response.status_code, error["code"]) == (422, "VALIDATION_ERROR")
+        assert error["message"] == "Le fichier de cette scène est illisible."
+        assert error["details"] == {}, "l'interface recopie les détails sous le message"

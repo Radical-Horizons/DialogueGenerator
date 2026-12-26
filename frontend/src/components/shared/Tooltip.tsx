@@ -9,6 +9,7 @@ import {
   redesignSpacing,
   redesignText,
 } from '../../theme/redesignTokens'
+import { layer } from '../../theme/layers'
 
 const SHOW_DELAY_MS = 300
 
@@ -158,7 +159,7 @@ export function Tooltip({
             padding: `${redesignSpacing.sm}px ${redesignSpacing.md}px`,
             borderRadius: `${redesignRadius.control}px`,
             boxShadow: theme.shadow.card,
-            zIndex: 10000,
+            zIndex: layer.notice,
             maxWidth,
             fontSize: '12px',
             lineHeight: '1.5',

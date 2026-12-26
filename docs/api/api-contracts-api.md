@@ -157,6 +157,9 @@ Invalid range (`start_date` > `end_date`) → `422`.
 
 MVP actions: `user.created`, `user.role_status.updated`, `dialogue.saved`,
 `dialogue.deleted`, `dialogue.share.granted`, `dialogue.share.revoked`.
+Autosave writes `dialogue.saved` once per author, scene and ten-minute window (a creation is always
+logged). Deleting a scene logs one `dialogue.share.revoked` per co-editor, with
+`metadata.reason = "dialogue_deleted"`.
 
 ### GET `/audit-logs/export` (Story 7.8 / FR71)
 Same filters as list. Query `format=json|csv` (default `json`). Returns a
@@ -1117,7 +1120,6 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 |--------|--------|------|
 | `GET` | `/context/locations/scene/regions` | Noms du sélecteur de région d'une scène |
 | `GET` | `/context/narrative-contexts` | Structures narratives, chapitres et scènes du GDD |
-| `POST` | `/context/estimate-tokens` | Tokens d'une sélection de fiches |
 | `POST` | `/context/optimize` | Sélection réduite qui tient dans le budget de tokens |
 | `POST` | `/context/suggestions` | Fiches liées à une fiche, filtrées par les règles |
 | `POST` | `/context/gdd-content-fingerprint` | Empreinte des fiches d'une sélection |
@@ -1131,7 +1133,7 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `GET` | `/dialogues/{document_id}/metadata` | Métadonnées d'un dialogue lisible |
+| `GET` | `/dialogues/{document_id}/metadata` | Métadonnées d'un dialogue accessible ; `404` s'il n'existe pas, `422` si son fichier est illisible |
 | `POST` | `/dialogues/{document_id}/validate-schema` | Valide un document enregistré contre le schéma Unity |
 | `POST` | `/dialogues/batch-validate` | Valide un petit lot (moins de 20), dans la requête |
 | `POST` | `/dialogues/batch-validate/jobs` | Valide un lot de 20 ou plus, en tâche |

@@ -38,7 +38,7 @@ from typing import (
 )
 from uuid import uuid4
 
-from api.exceptions import AllLLMProvidersUnavailableError
+from core.llm.errors import AllLLMProvidersUnavailableError
 from constants import ModelNames
 from core.llm.llm_client import ILLMClient
 from models.llm_usage import AI_CONVERSATION_ENDPOINT

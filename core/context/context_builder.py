@@ -499,34 +499,6 @@ class ContextBuilder:
         return self._gdd_data_accessor.scenes
     
     @property
-    def macro_structure(self) -> Optional[Dict[str, Any]]:
-        """Structure macro du GDD.
-        
-        Propriété de compatibilité qui délègue à GDDDataAccessor.
-        Retourne None si les données GDD ne sont pas chargées.
-        
-        Returns:
-            Dictionnaire représentant la structure macro, ou None.
-        """
-        if self._gdd_data_accessor is None:
-            return None
-        return self._gdd_data_accessor.macro_structure
-    
-    @property
-    def micro_structure(self) -> Optional[Dict[str, Any]]:
-        """Structure micro du GDD.
-        
-        Propriété de compatibilité qui délègue à GDDDataAccessor.
-        Retourne None si les données GDD ne sont pas chargées.
-        
-        Returns:
-            Dictionnaire représentant la structure micro, ou None.
-        """
-        if self._gdd_data_accessor is None:
-            return None
-        return self._gdd_data_accessor.micro_structure
-    
-    @property
     def dialogues_examples(self) -> List[Dict[str, Any]]:
         """Liste des exemples de dialogues du GDD.
         

@@ -60,6 +60,12 @@ def test_saved_legacy_choices_migrate_by_role(legacy: str, current: str) -> None
     assert ModelNames.normalize_model_id(legacy) == current
 
 
+@pytest.mark.parametrize("legacy", ModelNames.LEGACY_MODEL_ID_MAP)
+def test_every_legacy_slug_lands_on_an_offered_model(legacy: str) -> None:
+    """Un remplaçant retiré à son tour laisserait les anciens réglages sur un modèle absent."""
+    assert ModelNames.normalize_model_id(legacy) in CONFIGURED
+
+
 @pytest.mark.parametrize("model", ModelNames.CURRENT_OPENAI_MODELS)
 def test_current_models_never_receive_temperature(model: str) -> None:
     """La température est omise pour toute la famille courante, même avec effort « none »."""
