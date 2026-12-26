@@ -4,7 +4,8 @@
  * écrit le nœud : `node_generation`, faux pour une réécriture de sélection). Un `getDialogueCosts`
  * par scène, relu à chaque arrivée par l'emplacement ou un lot de scène (`writeSlotStore.arrivals`)
  * et, 500 ms après, quand le graphe gagne une réplique sans génération connue (lot de la sélection
- * multiple, anciennes voies de génération) : la réplique arrivée devient discutable sans recharger.
+ * multiple, anciennes voies de génération) ou qu'une réplique écrite à la main garde une option
+ * générée : la réplique devient discutable sans recharger.
  * Une trace introuvable (404) vue pendant la session grise la réplique jusqu'au changement de dialogue.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -15,7 +16,10 @@ import { openDialogueId } from '../store/utils/dialogueOrigin'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { usageDialogueId } from '../utils/usageDialogueId'
 
-/** Délai avant de relire l'historique quand une réplique apparaît : un lot en pose plusieurs d'affilée. */
+/**
+ * Délai avant de relire l'historique : un lot pose plusieurs répliques d'affilée, et « Garder »
+ * referme les options au moment où il inscrit la sienne au suivi d'usage.
+ */
 export const UNKNOWN_NODE_REFRESH_MS = 500
 
 export type DiscussionAvailability = 'available' | 'none' | 'lost'
@@ -63,6 +67,26 @@ export function useDiscussionAvailabilityLoader(enabled: boolean): void {
     const timer = setTimeout(() => setRefresh((n) => n + 1), UNKNOWN_NODE_REFRESH_MS)
     return () => clearTimeout(timer)
   }, [enabled, dialogueId, unknownCount])
+
+  // Une option générée n'écrit la réplique qu'une fois gardée, ce qu'aucune arrivée ne signale.
+  useEffect(() => {
+    if (!enabled || !dialogueId) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const unsubscribe = useWriteSlotStore.subscribe(({ replies }, { replies: before }) => {
+      if (replies === before) return
+      const known = useDiscussionStore.getState().generated
+      const kept = Object.entries(before).some(
+        ([key, { nodeId, options, shown }]) => !replies[key] && options[shown]?.callId && !known?.has(nodeId),
+      )
+      if (!kept) return
+      clearTimeout(timer)
+      timer = setTimeout(() => setRefresh((n) => n + 1), UNKNOWN_NODE_REFRESH_MS)
+    })
+    return () => {
+      unsubscribe()
+      clearTimeout(timer)
+    }
+  }, [enabled, dialogueId])
 
   useEffect(() => {
     if (!enabled || !dialogueId) return
