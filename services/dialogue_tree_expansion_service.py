@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from functools import partial
+from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from models.context_selection import ContextSelection
 from services.opening_request import GenerateUnityDialogueRequest
@@ -16,7 +17,7 @@ from services.graph_choice_slots import (
     count_parent_open_slots,
     split_test_node_id,
 )
-from services.graph_node_orchestrator import GraphNodeOrchestrator
+from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
 from services.scene_dramatis import (
     enrich_context_selections_for_scene,
     place_scene_selections,
@@ -155,6 +156,93 @@ def _apply_connections(
     return next_ids
 
 
+@dataclass
+class _GrowingTree:
+    """Arbre en cours d'écriture : ses répliques, les appels payés, les réponses en échec."""
+
+    write_children: Callable[..., Awaitable[GenerationResult]]
+    allow_partial: bool
+    max_llm_calls: Optional[int]
+    progress_callback: Optional[ProgressCallback]
+    nodes: Dict[str, Dict[str, Any]]
+    llm_calls: int = 1
+    ceiling_reached: bool = False
+    failures: List[TreeExpansionParentFailure] = field(default_factory=list)
+
+    async def grow_level(
+        self, parents: List[Dict[str, Any]], *, round_num: int, max_choices: int, max_concurrency: int
+    ) -> List[str]:
+        """Développe toutes les répliques d'un niveau ; rend les ids du suivant."""
+        next_ids: List[str] = []
+        # File partagée plutôt qu'un sémaphore : la place d'un parent en échec n'est reprise par personne.
+        waiting = enumerate(parents, start=1)
+
+        async def grow_waiting_parents() -> None:
+            for rank, parent in waiting:
+                children = await self._grow_parent(parent, round_num, max_choices)
+                if children is None:
+                    continue
+                next_ids.extend(children)
+                if self.progress_callback:
+                    self.progress_callback(round_num, rank, len(parents), len(self.nodes))
+
+        async with sibling_tasks() as level:
+            for _ in range(min(max(1, max_concurrency), len(parents))):
+                level.create_task(grow_waiting_parents())
+        return next_ids
+
+    async def _grow_parent(
+        self, parent: Dict[str, Any], round_num: int, max_choices: int
+    ) -> Optional[List[str]]:
+        """Écrit la suite de chaque réponse d'une réplique.
+
+        Returns:
+            Ids des nœuds à développer au niveau suivant, ou ``None`` si la réplique est restée
+            telle quelle, en échec ou au-delà du plafond d'appels.
+
+        Raises:
+            TreeExpansionError: La génération a échoué sans ``allow_partial``.
+        """
+        parent_id = parent["id"]
+        parent_calls = count_parent_open_slots(parent)
+        if self.max_llm_calls is not None and self.llm_calls + parent_calls > self.max_llm_calls:
+            self.ceiling_reached = True
+            return None
+        self.llm_calls += parent_calls
+        try:
+            result = await self.write_children(
+                parent_node_id=parent_id,
+                parent_node_content=parent,
+                max_choices=max_choices,
+                dialogue_nodes=list(self.nodes.values()),
+            )
+        except Exception as exc:
+            failure = TreeExpansionParentFailure(
+                parent_id=parent_id, round_num=round_num, error=describe_generation_error(exc)[0]
+            )
+            logger.error(
+                "Échec expansion parent %s (round %s): %s", parent_id, round_num, exc, exc_info=True
+            )
+            if not self.allow_partial:
+                raise TreeExpansionError(
+                    f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
+                    failure=failure,
+                ) from exc
+            self.failures.append(failure)
+            return None
+
+        if result.failed_choices_count:
+            self.failures.append(
+                TreeExpansionParentFailure(
+                    parent_id=parent_id, round_num=round_num, error=" ".join(result.warnings)
+                )
+            )
+        for generated in result.nodes:
+            _truncate_choices(generated, max_choices)
+            validate_enriched_node(generated, max_choices=max_choices, choices_mode="capped")
+        return _apply_connections(self.nodes, parent_id, result.suggested_connections, result.nodes)
+
+
 class DialogueTreeExpansionService:
     """Orchestre la génération récursive BFS d'un dialogue complet."""
 
@@ -268,145 +356,58 @@ class DialogueTreeExpansionService:
             choices_mode="capped",
         )
 
-        node_registry: Dict[str, Dict[str, Any]] = {start_node["id"]: start_node}
-        llm_calls = 1
-        failed_parents: List[str] = []
-        failed_parent_details: List[TreeExpansionParentFailure] = []
+        tree = _GrowingTree(
+            write_children=partial(
+                self._graph_orchestrator.generate,
+                llm_client=llm_client,
+                user_instructions=user_instructions.strip(),
+                context_selections=context_dict,
+                generate_all_choices=True,
+                player_character_id=dramatis.player_character_id,
+                npc_speaker_id=dramatis.npc_speaker_id,
+                max_depth=max_depth,
+                choices_mode=effective_choices_mode,
+                system_prompt_override=system_prompt_override,
+                game_rules=game_rules,
+                max_context_tokens=effective_max_context,
+                allow_partial=allow_partial,
+            ),
+            allow_partial=allow_partial,
+            max_llm_calls=max_llm_calls,
+            progress_callback=progress_callback,
+            nodes={start_node["id"]: start_node},
+        )
         frontier = [start_node["id"]]
         levels_expanded = 0
-        ceiling_reached = False
 
         for round_num in range(1, max_depth + 1):
-            child_max_choices = 0 if round_num == max_depth else max_choices
-            parents_to_expand = [
-                node_registry[pid]
-                for pid in frontier
-                if count_parent_open_slots(node_registry[pid])
+            parents = [
+                tree.nodes[node_id] for node_id in frontier if count_parent_open_slots(tree.nodes[node_id])
             ]
-            if not parents_to_expand:
+            if not parents:
                 logger.info("Round %s : aucun parent à expandre, arrêt anticipé.", round_num)
                 break
-
             levels_expanded = round_num
-            next_frontier: List[str] = []
-            total_parents = len(parents_to_expand)
-
-            async def expand_one_parent(parent: Dict[str, Any], index: int) -> None:
-                nonlocal llm_calls, ceiling_reached
-                parent_id = parent["id"]
-                parent_calls = count_parent_open_slots(parent)
-                if max_llm_calls is not None and llm_calls + parent_calls > max_llm_calls:
-                    ceiling_reached = True
-                    return
-                llm_calls += parent_calls
-                try:
-                    result = await self._graph_orchestrator.generate(
-                        llm_client=llm_client,
-                        parent_node_id=parent_id,
-                        parent_node_content=parent,
-                        user_instructions=user_instructions.strip(),
-                        context_selections=context_dict,
-                        max_choices=child_max_choices,
-                        generate_all_choices=True,
-                        dialogue_nodes=list(node_registry.values()),
-                        player_character_id=dramatis.player_character_id,
-                        npc_speaker_id=dramatis.npc_speaker_id,
-                        max_depth=max_depth,
-                        choices_mode=effective_choices_mode,
-                        system_prompt_override=system_prompt_override,
-                        game_rules=game_rules,
-                        max_context_tokens=effective_max_context,
-                        allow_partial=allow_partial,
-                    )
-                except Exception as exc:
-                    failure = TreeExpansionParentFailure(
-                        parent_id=parent_id,
-                        round_num=round_num,
-                        error=describe_generation_error(exc)[0],
-                    )
-                    logger.error(
-                        "Échec expansion parent %s (round %s): %s",
-                        parent_id,
-                        round_num,
-                        exc,
-                        exc_info=True,
-                    )
-                    if not allow_partial:
-                        raise TreeExpansionError(
-                            f"Expansion interrompue sur parent '{parent_id}': {failure.error}",
-                            failure=failure,
-                        ) from exc
-                    failed_parents.append(parent_id)
-                    failed_parent_details.append(failure)
-                    return
-
-                if result.failed_choices_count:
-                    failed_parents.append(parent_id)
-                    failed_parent_details.append(
-                        TreeExpansionParentFailure(
-                            parent_id=parent_id, round_num=round_num, error=" ".join(result.warnings)
-                        )
-                    )
-
-                for generated in result.nodes:
-                    if child_max_choices > 0:
-                        _truncate_choices(generated, max_choices)
-                        validate_enriched_node(
-                            generated,
-                            max_choices=max_choices,
-                            choices_mode="capped",
-                        )
-                    else:
-                        validate_enriched_node(
-                            generated,
-                            max_choices=0,
-                            choices_mode="capped",
-                        )
-
-                next_ids = _apply_connections(
-                    node_registry,
-                    parent_id,
-                    result.suggested_connections,
-                    result.nodes,
-                )
-                if child_max_choices > 0:
-                    next_frontier.extend(next_ids)
-
-                if progress_callback:
-                    progress_callback(round_num, index + 1, total_parents, len(node_registry))
-
-            # File partagée plutôt qu'un sémaphore : la place d'un parent en échec n'est reprise par personne.
-            waiting = enumerate(parents_to_expand)
-
-            async def expand_waiting_parents() -> None:
-                for index, parent in waiting:
-                    await expand_one_parent(parent, index)
-
-            async with sibling_tasks() as level:
-                for _ in range(min(max(1, max_concurrency), total_parents)):
-                    level.create_task(expand_waiting_parents())
-            frontier = next_frontier
-
-        if ceiling_reached:
-            logger.warning(
-                "Expansion arrêtée à %s appels au modèle (plafond %s).", llm_calls, max_llm_calls
+            frontier = await tree.grow_level(
+                parents,
+                round_num=round_num,
+                max_choices=0 if round_num == max_depth else max_choices,
+                max_concurrency=max_concurrency,
             )
 
+        if tree.ceiling_reached:
+            logger.warning(
+                "Expansion arrêtée à %s appels au modèle (plafond %s).", tree.llm_calls, max_llm_calls
+            )
         document: Dict[str, Any] = ensure_document_choice_ids(
-            {
-                "schemaVersion": UNITY_SCHEMA_VERSION,
-                "nodes": list(node_registry.values()),
-            }
-        )
-        expansion_status: ExpansionStatus = (
-            "partial" if failed_parent_details or ceiling_reached else "complete"
+            {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": list(tree.nodes.values())}
         )
         return TreeExpansionResult(
             document=document,
-            node_count=len(node_registry),
-            llm_calls=llm_calls,
+            node_count=len(tree.nodes),
+            llm_calls=tree.llm_calls,
             levels_expanded=levels_expanded,
-            failed_parents=failed_parents,
-            failed_parent_details=failed_parent_details,
-            expansion_status=expansion_status,
+            failed_parents=[failure.parent_id for failure in tree.failures],
+            failed_parent_details=tree.failures,
+            expansion_status="partial" if tree.failures or tree.ceiling_reached else "complete",
         )
