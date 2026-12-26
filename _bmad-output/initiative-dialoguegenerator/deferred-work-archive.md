@@ -778,3 +778,18 @@ nouvelle entrée de `deferred-work.md`.
   evidence: Revue 20.28 — la clé IndexedDB est le seul `documentId` et la déconnexion ne vide rien ; ajouter l'id utilisateur à l'entrée et vider à la déconnexion.
   status: done (dette 2026-12-26) — Entrée par compte et document (`frontend/src/utils/graphJournal.ts`, IndexedDB v3, entrées v2 reprises) ; rien n'est vidé à la déconnexion, l'auteur retrouve sa saisie en revenant (`journalRecovery.test.ts`, `graphJournal.test.ts`).
 
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-se-connecter-et-se-deconnecter-du-systeme-fr65-plan.md`
+  summary: Rendre `get_current_user_or_none` compatible avec les overrides imbriqués de dépendances FastAPI.
+  evidence: La fonction appelle directement `get_current_user`, ce qui peut ignorer un override de test de cette dépendance; le comportement existait avant la story et n'est pas requis par le flux utilisateur 7.2.
+  status: done (dette 2026-12-26) — sans effet sur l'application : les tests surchargent directement `get_current_user_or_none` (tests/api/test_health_auth_gaps.py).
+
+- source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-collaboration-et-controle-d-acces/tickets/story-preferences-utilisateur-synchronisees-serveur-plan.md`
+  summary: Course TOCTOU multi-onglets sur la migrate localStorage → serveur (GET puis PUT des clés absentes).
+  evidence: Revue 7.9 — un second client peut peupler le serveur entre GET et PUT migrate ; acceptable best-effort MVP.
+  status: done (dette 2026-12-26) — sans correctif : deux onglets d'un même navigateur partagent la même copie locale et envoient donc la même valeur ; deux postes à la même seconde ne se croisent qu'à la première connexion d'un compte.
+
+- source_spec: `_bmad-output/backlog/story-guest-first-auth-entry-plan.md`
+  summary: Exercer le parcours guest-first en Playwright (DISABLE_AUTH=false + storageState) au lieu de forcer true dans webServer.env.
+  evidence: Exception Ask First volontaire ; l'entrée guest + Connexion n'est pas couverte E2E aujourd'hui.
+  status: done (dette 2026-12-26) — `npm run test:e2e:auth` tourne avec DISABLE_AUTH=false : invité en lecture seule, écriture refusée sans jeton, scène créée et relue sous un compte (e2e/auth.spec.ts).
+
