@@ -4,6 +4,8 @@ from typing import List, Dict, Set, Optional, Any
 from collections import defaultdict
 from dataclasses import dataclass
 
+from services.gdd_sections_split import VIRTUAL_SECTION_PREFIX, extract_gdd_field_value
+
 logger = logging.getLogger(__name__)
 
 
@@ -82,7 +84,6 @@ class ContextFieldDetector:
             "count": 0,
             "types": set(),
             "max_depth": 0,
-            "paths": set(),
             "item_names": set(),  # Noms des fiches où le champ apparaît
             "metadata_count": 0
         })
@@ -104,13 +105,12 @@ class ContextFieldDetector:
                 field_stats[path]["count"] += 1
                 field_stats[path]["types"].add(self._get_value_type(value))
                 field_stats[path]["max_depth"] = max(field_stats[path]["max_depth"], depth)
-                field_stats[path]["paths"].add(path)
                 if item_name:
                     field_stats[path]["item_names"].add(item_name)
                 if self._is_metadata_field(path, root_keys_order):
                     field_stats[path]["metadata_count"] += 1
 
-        self._expand_sections_general_subfields(field_stats, sample_data)
+        self._add_section_fields(field_stats, sample_data)
         
         # Convertir en FieldInfo
         fields = {}
@@ -123,11 +123,9 @@ class ContextFieldDetector:
             # Déterminer le type principal (le plus fréquent)
             type_str = self._determine_primary_type(stats["types"])
             
-            # Générer un label lisible (titres markdown découpés sous sections._general)
-            label = self._generate_label(path)
+            # Une section porte le titre lu dans Notion
             display_title = stats.get("display_title")
-            if isinstance(display_title, str) and display_title.strip():
-                label = f"Sections > {display_title.strip()}"
+            label = f"Sections > {display_title}" if display_title else self._generate_label(path)
             
             # Déterminer la catégorie
             category = self._categorize_field(path, element_type)
@@ -152,112 +150,31 @@ class ContextFieldDetector:
         logger.debug(f"Détecté {len(fields)} champs pour '{element_type}' sur {total_items} fiches ({unique_count} champs uniques)")
         return fields
 
-    def _expand_sections_general_subfields(
+    def _add_section_fields(
         self,
         field_stats: Dict[str, Dict[str, Any]],
         sample_data: List[Dict],
     ) -> None:
-        """Ajoute des chemins virtuels ``sections._general.<slug>`` pour le markdown Notion."""
-        from services.gdd_sections_split import split_sections_general_text
-
-        def _raw_is_expandable(raw: str) -> bool:
-            if not isinstance(raw, str) or len(raw.strip()) < 40:
-                return False
-            return len(split_sections_general_text(raw)) >= 2
-
-        items_with_general = 0
-        items_expandable = 0
+        """Ajoute ``sections._general.<slug>``, le nom de chaque section dans le sélecteur de champs."""
         for item in sample_data:
-            if not isinstance(item, dict):
-                continue
-            sections = item.get("sections")
-            if not isinstance(sections, dict):
-                continue
-            raw = sections.get("_general")
-            if not isinstance(raw, str) or not raw.strip():
-                continue
-            items_with_general += 1
-            if _raw_is_expandable(raw):
-                items_expandable += 1
-
-        any_expanded = False
-        for item in sample_data:
-            if not isinstance(item, dict):
+            if not isinstance(item, dict) or not isinstance(item.get("sections"), dict):
                 continue
             item_name = self._get_item_name(item)
-            sections = item.get("sections")
-            if not isinstance(sections, dict):
-                continue
-            raw = sections.get("_general")
-            if not isinstance(raw, str) or len(raw.strip()) < 40:
-                continue
-            chunks = split_sections_general_text(raw)
-            if len(chunks) < 2:
-                continue
-            any_expanded = True
-            for slug, title, body in chunks:
-                if not (body and body.strip()):
+            titles = item.get("section_titles") or {}
+            for slug, body in item["sections"].items():
+                if not isinstance(body, str) or not body.strip():
                     continue
-                path = f"sections._general.{slug}"
-                st = field_stats[path]
-                st["count"] += 1
-                st["types"].add("string")
-                st["max_depth"] = max(st["max_depth"], 3)
-                st["paths"].add(path)
+                stats = field_stats[f"{VIRTUAL_SECTION_PREFIX}{slug}"]
+                stats["count"] += 1
+                stats["types"].add("string")
+                stats["max_depth"] = 3
                 if item_name:
-                    st["item_names"].add(item_name)
-                if "display_title" not in st:
-                    st["display_title"] = title
-
-        drop_monolith = (
-            any_expanded
-            and items_with_general > 0
-            and items_expandable == items_with_general
-            and "sections._general" in field_stats
-        )
-        if drop_monolith:
-            del field_stats["sections._general"]
-
-        self._expand_flat_slug_sections_virtual(field_stats, sample_data)
-
-    def _expand_flat_slug_sections_virtual(
-        self,
-        field_stats: Dict[str, Dict[str, Any]],
-        sample_data: List[Dict],
-    ) -> None:
-        """Ajoute ``sections._general.<slug>`` pour fiches dont le corps est déjà découpé (sync Notion)."""
-        for item in sample_data:
-            if not isinstance(item, dict):
-                continue
-            item_name = self._get_item_name(item)
-            sections = item.get("sections")
-            if not isinstance(sections, dict):
-                continue
-            raw = sections.get("_general")
-            if isinstance(raw, str) and raw.strip():
-                continue
-            titles_raw = item.get("section_titles")
-            titles_map: Dict[str, str] = (
-                {str(k): str(v) for k, v in titles_raw.items()}
-                if isinstance(titles_raw, dict)
-                else {}
-            )
-            for slug, body in sections.items():
-                if slug == "_general" or not isinstance(body, str) or not body.strip():
-                    continue
-                path = f"sections._general.{slug}"
-                st = field_stats[path]
-                st["count"] += 1
-                st["types"].add("string")
-                st["max_depth"] = max(st["max_depth"], 3)
-                st["paths"].add(path)
-                if item_name:
-                    st["item_names"].add(item_name)
-                disp = titles_map.get(slug)
-                if isinstance(disp, str) and disp.strip():
-                    st["display_title"] = disp.strip()
-                elif "display_title" not in st:
-                    st["display_title"] = slug.replace("_", " ").title()
+                    stats["item_names"].add(item_name)
+                title = titles.get(slug, "").strip()
+                if title:
+                    stats["display_title"] = title
+                else:
+                    stats.setdefault("display_title", slug.replace("_", " ").title())
 
     def _get_item_name(self, item: Dict) -> Optional[str]:
         """Extrait le nom d'une fiche pour l'identifier.
@@ -584,6 +501,4 @@ class ContextFieldDetector:
     
     def _extract_field_value(self, data: Dict, path: str) -> Optional[Any]:
         """Extrait la valeur d'un champ depuis un chemin."""
-        from services.gdd_sections_split import extract_gdd_field_value
-
         return extract_gdd_field_value(data, path)

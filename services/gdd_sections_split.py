@@ -1,14 +1,16 @@
-"""Découpage du bloc markdown ``sections._general`` des fiches GDD (export Notion).
+"""Sections d'une fiche GDD : découpage du corps Notion à la synchro, lecture d'un champ ensuite.
 
-Les fiches shard exposent souvent tout le narratif dans une seule chaîne ; ce module
-propose des sous-champs virtuels ``sections._general.<slug>`` alignés sur les titres
-markdown ``#`` / ``##`` / ``###`` pour l’UI et l’extraction de contexte.
+La synchro range chaque bloc sous ``sections.<slug>``, selon les titres markdown ``#`` / ``##`` /
+``###``. Le sélecteur de champs et les réglages enregistrés le nomment ``sections._general.<slug>``.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
+
+# Nom d'une section dans le sélecteur de champs ; sur la fiche, elle est sous ``sections.<slug>``.
+VIRTUAL_SECTION_PREFIX = "sections._general."
 
 # Espace après les # optionnel (exports parfois ``##Titre`` sans espace).
 _HEADING_RE = re.compile(r"^(#{1,3})\s*(.+?)\s*$")
@@ -99,7 +101,7 @@ def split_sections_general_text(text: str) -> List[Tuple[str, str, str]]:
     bloc ``preamble`` s'il est non vide.
 
     Args:
-        text: Contenu typiquement issu de ``data["sections"]["_general"]``.
+        text: Corps de la page, titres normalisés.
 
     Returns:
         Liste ``(slug, titre_affichable_nettoyé, corps)`` ; liste vide si ``text`` vide.
@@ -132,45 +134,8 @@ def split_sections_general_text(text: str) -> List[Tuple[str, str, str]]:
     return chunks
 
 
-def extract_virtual_sections_general_path(data: Dict[str, Any], path: str) -> Optional[str]:
-    """Extrait le corps d'une sous-section si ``path`` est ``sections._general.<slug>``.
-
-    Résolution dans l'ordre :
-
-    1. Monolithe legacy : ``sections._general`` (chaîne) découpée par titres markdown.
-    2. Sync Notion actuel : ``sections[slug]`` (corps déjà découpé à l'export).
-
-    Args:
-        data: Fiche GDD (dict racine).
-        path: Chemin pointé.
-
-    Returns:
-        Texte du bloc correspondant, ou ``None`` si le chemin n'est pas virtuel ou
-        si le slug est introuvable (y compris pour laisser la résolution classique).
-    """
-    prefix = "sections._general."
-    if not path.startswith(prefix) or path == "sections._general":
-        return None
-    slug = path[len(prefix) :]
-    if not slug or "." in slug:
-        return None
-    sections = data.get("sections")
-    if not isinstance(sections, dict):
-        return None
-    raw = sections.get("_general")
-    if isinstance(raw, str) and raw.strip():
-        for s_slug, _title, body in split_sections_general_text(raw):
-            if s_slug == slug:
-                return body
-        return None
-    direct = sections.get(slug)
-    if isinstance(direct, str) and direct.strip():
-        return direct
-    return None
-
-
 def navigate_dict_path(data: Dict[str, Any], path: str) -> Any:
-    """Parcourt ``data`` avec un chemin pointé classique (sans virtual)."""
+    """Parcourt ``data`` avec un chemin pointé classique."""
     keys = path.split(".")
     current: Any = data
     for key in keys:
@@ -182,8 +147,17 @@ def navigate_dict_path(data: Dict[str, Any], path: str) -> Any:
 
 
 def extract_gdd_field_value(data: Dict[str, Any], path: str) -> Any:
-    """Résout une valeur : sous-sections ``sections._general.<slug>`` puis chemin standard."""
-    virtual = extract_virtual_sections_general_path(data, path)
-    if virtual is not None:
-        return virtual
-    return navigate_dict_path(data, path)
+    """Valeur d'un champ : ``sections._general.<slug>`` rend la section de ce nom, sinon le chemin tel quel.
+
+    Args:
+        data: Fiche GDD (dict racine).
+        path: Chemin pointé.
+
+    Returns:
+        Valeur trouvée ; ``None`` si le champ est absent ou la section vide.
+    """
+    slug = path.removeprefix(VIRTUAL_SECTION_PREFIX)
+    if slug == path:
+        return navigate_dict_path(data, path)
+    body = navigate_dict_path(data, f"sections.{slug}")
+    return body if isinstance(body, str) and body.strip() else None
