@@ -46,11 +46,9 @@ from models.llm_usage import AI_CONVERSATION_ENDPOINT
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_id_validation import validate_document_id
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueNotFoundError,
-    DocumentPersistenceService,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import DialogueNotFoundError
 from services.generation_stream import describe_generation_error, unusable_answer_message
 from services.generation_trace import (
     GenerationTrace,
@@ -462,7 +460,7 @@ class DialogueNodeSubjectResolver:
     def _require_access(self, dialogue_id: str, current_user: Mapping[str, object]) -> None:
         """Traduit le refus d'accès au dialogue en erreur de sujet."""
         try:
-            self._persistence.require_access(dialogue_id, current_user)
+            self._persistence.access.require_access(dialogue_id, current_user)
         except DialogueAccessDeniedError as exc:
             raise SubjectAccessDeniedError("dialogue_access_denied", str(exc)) from exc
 
@@ -474,7 +472,7 @@ class DialogueNodeSubjectResolver:
         dialogue partagé n'y a pas accès, comme pour l'annotation des nœuds générés.
         """
         try:
-            self._persistence.require_edit(dialogue_id, current_user)
+            self._persistence.access.require_edit(dialogue_id, current_user)
         except DialogueAccessDeniedError as exc:
             raise SubjectAccessDeniedError("dialogue_access_denied", str(exc)) from exc
 

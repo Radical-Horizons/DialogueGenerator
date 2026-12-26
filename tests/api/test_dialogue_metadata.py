@@ -24,11 +24,8 @@ from services.dialogue_metadata_service import (
     DialogueMetadata,
     DialogueMetadataService,
 )
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueCapabilities,
-    DialogueListingIndexFields,
-)
+from services.dialogue_access import DialogueAccessDeniedError, DialogueCapabilities
+from services.document_persistence_service import DialogueListingIndexFields
 from services.repositories.sqlite.dialogues_index_repository import DialogueIndexEntry
 
 
@@ -68,7 +65,7 @@ def metadata_client(tmp_path: Path) -> Iterator[tuple[TestClient, MagicMock, Mag
     config = MagicMock()
     config.get_unity_dialogues_path.return_value = dialogue_dir
     persistence = MagicMock()
-    persistence.require_access.return_value = DialogueCapabilities(
+    persistence.access.require_access.return_value = DialogueCapabilities(
         can_read=True,
         can_edit=True,
         can_delete=True,
@@ -148,7 +145,7 @@ def test_private_metadata_is_hidden(
 ) -> None:
     """Un refus RBAC est masqué en 404 et le service d'agrégation n'est pas appelé."""
     client, persistence, metadata_service = metadata_client
-    persistence.require_access.side_effect = DialogueAccessDeniedError("privé")
+    persistence.access.require_access.side_effect = DialogueAccessDeniedError("privé")
     response = client.get("/api/v1/dialogues/scene/metadata")
     assert response.status_code == 404
     metadata_service.get_dialogue_metadata.assert_not_called()
@@ -276,12 +273,12 @@ def test_unity_listing_contains_cost_and_last_editor(
     )
     config = app.dependency_overrides[get_config_service]()
     config.get_unity_dialogues_path.return_value = dialogue_dir
-    persistence.can_list.return_value = True
+    persistence.access.can_list.return_value = True
     persistence.get_listing_index_fields.return_value = DialogueListingIndexFields(
         created_at="2026-08-01 10:00:00",
         owner_id="owner-1",
     )
-    persistence.capabilities.return_value = DialogueCapabilities(
+    persistence.access.capabilities.return_value = DialogueCapabilities(
         can_read=True,
         can_edit=True,
         can_delete=True,

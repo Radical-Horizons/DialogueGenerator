@@ -8,7 +8,7 @@ paths:
   - "frontend/src/hooks/useDialogueLoader.ts"
   - "frontend/src/api/{editJournal,sceneVersions,documents}.ts"
   - "frontend/src/components/scene/versions/**"
-  - "services/{scene_version_service,document_persistence_service}.py"
+  - "services/{scene_version_service,document_persistence_service,scene_files,scene_history,edit_journal_service,scene_recovery_service,dialogue_access}.py"
   - "api/routers/documents.py"
   - "e2e/scene-{versions,history,resilience,conflict,states}.spec.ts"
 ---

@@ -458,7 +458,7 @@ Discuter avec l'IA qui a produit un nœud (« pourquoi ce choix ? »). Back-end 
 schémas : `api/schemas/ai_conversations.py`. JWT requis.
 
 **Règles** : une conversation est **privée** à son auteur (celle d'un autre ⇒ `404`).
-L'accès au dialogue (`DocumentPersistenceService.require_access`) est revérifié à la
+L'accès au dialogue (`DialogueAccess.require_access`) est revérifié à la
 création, à chaque lecture et à chaque message. Invité ⇒ `403` sur toute écriture.
 À la création, la génération est **copiée** (instantané) : une régénération du nœud ou la
 rotation des journaux d'usage ne change pas une conversation existante. Le modèle reçoit
@@ -724,7 +724,7 @@ renomme dans son store, en une étape d'undo, frappes non enregistrées comprise
 ```
 
 `scope` : `document` (seul `document_id`) ou `all` (tous les dialogues que l'utilisateur peut lister,
-`DocumentPersistenceService.can_list`). Rien n'est écrit.
+`DialogueAccess.can_list`). Rien n'est écrit.
 
 **Response:** `MechanicRenamePreviewResponse` — `kind`, `source`, `target` (canonique), `total`,
 `documents[]` : `{document_id, title, count, revision, writable, occurrences[]}` ; occurrence =
@@ -757,7 +757,8 @@ non indexé reste administrable mais n'est jamais attribué implicitement.
 `DISABLE_AUTH=true` conserve le bypass administrateur local.
 
 Le layout vit dans `Assets/Layouts/`, à part du dialogue (`Assets/Dialogue/`). Code :
-`api/routers/documents.py`, `services/document_persistence_service.py`, client
+`api/routers/documents.py`, `services/document_persistence_service.py` (droits :
+`services/dialogue_access.py`), client
 `frontend/src/api/documents.ts`.
 
 **Erreurs communes aux routes de ce chapitre :** `403` (`dialogue_access_denied`) sans le droit de lire ou

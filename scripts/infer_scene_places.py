@@ -30,7 +30,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from constants import ModelNames  # noqa: E402
-from services.document_persistence_service import scene_sheet_path  # noqa: E402
+from services.scene_files import scene_sheet_path  # noqa: E402
 from services.scene_place_inference import (  # noqa: E402
     PLACE_SYSTEM_PROMPT,
     PlaceDecision,

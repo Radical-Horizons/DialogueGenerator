@@ -11,11 +11,15 @@ from pathlib import Path
 
 from services.dialogue_metadata_service import DialogueMetadataService
 from services.dialogue_sharing_service import DialogueSharingService
+from services.dialogue_access import DialogueCapabilities
 from services.document_persistence_service import (
-    DialogueCapabilities,
     DialogueListingIndexFields,
     DocumentPersistenceService,
+)
+from services.scene_files import (
     file_creation_time_iso,
+    read_recorded_created_at,
+    read_scene_sheet,
 )
 from services.gdd_paths import resolve_gdd_categories_path
 from services.gdd_speaker_entries import character_index, speaker_entry_ids
@@ -120,7 +124,7 @@ class DialogueListingService:
         items: dict[str, DialogueListingItem] = {}
         for path in paths:
             try:
-                capabilities = self._persistence.capabilities(path.stem, current_user, path)
+                capabilities = self._persistence.access.capabilities(path.stem, current_user, path)
                 if capabilities.can_read:
                     items[path.stem] = self._item(
                         path, capabilities, characters, usernames, share_counts.get(path.stem, 0)
@@ -170,7 +174,7 @@ class DialogueListingService:
         stat = path.stat()
         fields = self._fields(path, stat)
         index = self._index_fields(document_id)
-        sheet = self._persistence.read_scene_sheet(path.parent, document_id)
+        sheet = read_scene_sheet(path.parent, document_id)
         sheet_name = f"{document_id}.scene.json"
         place_name, place_tint, place_entry_id = (
             encodable(value, sheet_name) for value in extract_scene_place(sheet)
@@ -230,7 +234,7 @@ class DialogueListingService:
         self, path: Path, stat: os.stat_result, index: DialogueListingIndexFields
     ) -> str:
         """Date de création : l'index, sinon le document d'accompagnement, sinon le fichier."""
-        recorded = index.created_at or self._persistence.read_recorded_created_at(
+        recorded = index.created_at or read_recorded_created_at(
             path.parent, path.stem
         )
         return _utc_iso(recorded) if recorded else file_creation_time_iso(stat)

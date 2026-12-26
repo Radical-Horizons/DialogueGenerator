@@ -11,10 +11,11 @@ from threading import Event
 
 import pytest
 
-from services import atomic_io
-from services.document_persistence_service import (
+from services import atomic_io, document_persistence_service
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import (
     DialogueRevisionConflictError,
-    DocumentPersistenceService,
+    read_recorded_created_at,
     scene_sheet_path,
 )
 from services.repositories.sqlite.connection import DatabaseConnection
@@ -73,7 +74,7 @@ def test_read_document_cannot_observe_new_blob_with_old_revision(
 
     document_replaced = Event()
     allow_meta_write = Event()
-    original_replace = service._replace_file
+    original_replace = document_persistence_service.replace_file
 
     def delayed_replace(path: Path, content: bytes) -> None:
         """Suspend l'update entre le blob et son sidecar."""
@@ -82,7 +83,7 @@ def test_read_document_cannot_observe_new_blob_with_old_revision(
             document_replaced.set()
             assert allow_meta_write.wait(timeout=2)
 
-    monkeypatch.setattr(service, "_replace_file", delayed_replace)
+    monkeypatch.setattr(document_persistence_service, "replace_file", delayed_replace)
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         writer_future = executor.submit(
@@ -126,7 +127,7 @@ def test_a_second_writer_waits_for_the_whole_read_check_write(
     write("avant")
     first_is_writing = Event()
     allow_first = Event()
-    original_replace = service._replace_file
+    original_replace = document_persistence_service.replace_file
 
     def held_replace(path: Path, content: bytes) -> None:
         """Retient la première écriture avant qu'elle ne touche au disque."""
@@ -134,7 +135,7 @@ def test_a_second_writer_waits_for_the_whole_read_check_write(
         assert allow_first.wait(timeout=5)
         original_replace(path, content)
 
-    monkeypatch.setattr(service, "_replace_file", held_replace)
+    monkeypatch.setattr(document_persistence_service, "replace_file", held_replace)
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         first = executor.submit(write, "première")
@@ -248,15 +249,13 @@ def test_unindexed_document_keeps_its_creation_date_across_writes(
     L'écriture atomique remplace le fichier et remet sa date système à zéro : avec
     l'enregistrement automatique, chaque frappe aurait « recréé » le dialogue.
     """
-    import services.document_persistence_service as persistence_module
-
     (tmp_path / "historique.json").write_text(
         '{"schemaVersion": "1.2.0", "title": "Historique", "nodes": []}',
         encoding="utf-8",
     )
     original_date = "2026-06-24T23:28:00+00:00"
     monkeypatch.setattr(
-        persistence_module, "file_creation_time_iso", lambda _stat: original_date
+        document_persistence_service, "file_creation_time_iso", lambda _stat: original_date
     )
     admin = {"id": "admin-1", "username": "admin", "role": "admin", "is_active": True}
     service = DocumentPersistenceService(
@@ -271,7 +270,7 @@ def test_unindexed_document_keeps_its_creation_date_across_writes(
         admin,
     )
     monkeypatch.setattr(
-        persistence_module,
+        document_persistence_service,
         "file_creation_time_iso",
         lambda _stat: "2026-11-11T16:02:00+00:00",
     )
@@ -283,4 +282,4 @@ def test_unindexed_document_keeps_its_creation_date_across_writes(
         admin,
     )
 
-    assert service.read_recorded_created_at(tmp_path, "historique") == original_date
+    assert read_recorded_created_at(tmp_path, "historique") == original_date

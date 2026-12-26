@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from api.dependencies import get_config_service
 from api.main import app
 from api.routers import unity_dialogues
+from services import document_persistence_service
 from services.configuration_service import ConfigurationService
 
 DOCUMENT: dict[str, Any] = {
@@ -119,7 +120,7 @@ async def test_two_overlapping_saves_at_the_same_revision_give_one_200_and_one_4
     arrivals: list[int] = []
     overlapped: list[bool] = []
     write_document = service.write_document
-    replace_file = service._replace_file
+    replace_file = document_persistence_service.replace_file
 
     def arriving(*args: Any, **kwargs: Any) -> int:
         arrivals.append(1)
@@ -133,7 +134,7 @@ async def test_two_overlapping_saves_at_the_same_revision_give_one_200_and_one_4
         replace_file(path, content)
 
     monkeypatch.setattr(service, "write_document", arriving)
-    monkeypatch.setattr(service, "_replace_file", held_replace)
+    monkeypatch.setattr(document_persistence_service, "replace_file", held_replace)
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

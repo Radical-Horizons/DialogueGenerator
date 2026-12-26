@@ -121,7 +121,7 @@ def _scene(dialogue_dir: Path, scene_id: str, sheet: dict[str, Any], replies: in
 def persistence() -> MagicMock:
     """Droit de lister : tout sauf les dialogues ``prive_*``."""
     service = MagicMock()
-    service.can_list.side_effect = lambda document_id, _user, _path: not document_id.startswith("prive")
+    service.access.can_list.side_effect = lambda document_id, _user, _path: not document_id.startswith("prive")
     return service
 
 
@@ -395,8 +395,8 @@ def test_usage_asks_can_list_with_id_user_and_path(
 
     client.get(f"/api/v1/gdd-fiches/personnages/{NPC_ID}")
 
-    persistence.can_list.assert_any_call("rencontre", as_writer, dialogue_dir / "rencontre.json")
-    document_id, user, path = persistence.can_list.call_args.args
+    persistence.access.can_list.assert_any_call("rencontre", as_writer, dialogue_dir / "rencontre.json")
+    document_id, user, path = persistence.access.can_list.call_args.args
     assert isinstance(path, Path)
     assert user is as_writer
 

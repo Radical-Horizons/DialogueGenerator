@@ -6,9 +6,12 @@ Relevé au plus bas (``os``, ``Path``, dépôt de l'index) : ces tests ne savent
 from __future__ import annotations
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeoutError
 import errno
 import os
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 import pytest
@@ -159,7 +162,7 @@ def _write_layout(library: SceneLibrary) -> None:
 
 
 def _write_journal(library: SceneLibrary) -> None:
-    library.persistence.write_edit_journal(
+    library.persistence.journal.write(
         library.base_dir, library.assets / "Journal", "forgeron", {"entries": {"A": {}}}, 2, MARC
     )
 
@@ -349,3 +352,47 @@ def test_versions_and_search_never_undo_a_save(
 
     assert steps.fail_at is None
     assert _without_versions(steps.seen) == [*undone, *after]
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        lambda library: library.persistence.read_document(library.base_dir, "forgeron", MARC),
+        _write_layout,
+        _write_journal,
+        lambda library: library.persistence.journal.read_option_calls(
+            library.assets / "Journal", "forgeron"
+        ),
+        lambda library: library.persistence.history.list_versions(
+            library.base_dir, "forgeron", MARC
+        ),
+        lambda library: library.persistence.recovery.read_files(library.base_dir, "forgeron"),
+    ],
+    ids=["document", "positions", "journal", "options", "versions", "archive"],
+)
+def test_everything_about_a_scene_waits_for_the_write_in_progress(
+    library: SceneLibrary, steps: Steps, monkeypatch: pytest.MonkeyPatch, other: Act
+) -> None:
+    """Un seul verrou : personne ne lit ni n'écrit la scène entre son texte et sa révision."""
+    _written(library)
+    text_is_written, may_finish = Event(), Event()
+    reach = steps.reach
+
+    def held(label: str) -> None:
+        if label == f"écrit {META}":
+            text_is_written.set()
+            assert may_finish.wait(timeout=5)
+        reach(label)
+
+    monkeypatch.setattr(steps, "reach", held)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        save = executor.submit(_save, library, SHEET)
+        assert text_is_written.wait(timeout=5)
+        waiting = executor.submit(other, library)
+        try:
+            with pytest.raises(FutureTimeoutError):
+                waiting.result(timeout=0.2)
+        finally:
+            may_finish.set()
+        save.result(timeout=5)
+        waiting.result(timeout=5)

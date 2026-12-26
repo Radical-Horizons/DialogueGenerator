@@ -22,7 +22,7 @@ from core.llm.answers import CallUsage
 from core.llm.tool_calling import ToolTurnError
 from services import gdd_catalog
 from services.context_search_stops import ContextSearchStops
-from services.document_persistence_service import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError
 from services.gdd_passage_selector import GddPassageSelector
 from services.llm_call_provenance import BilledCall, report_llm_cost
 from services.llm_pricing_service import LLMPricingService
@@ -308,8 +308,8 @@ def test_reader_of_the_scene_is_refused_before_any_turn(client: TestClient, api:
     """Scène ouverte en lecture seule : 403, ni contrôle du budget ni tour."""
     model = api.play([choose()])
     persistence = MagicMock()
-    persistence.is_registered.return_value = True
-    persistence.require_edit.side_effect = DialogueAccessDeniedError("lecture seule")
+    persistence.access.is_registered.return_value = True
+    persistence.access.require_edit.side_effect = DialogueAccessDeniedError("lecture seule")
     app.dependency_overrides[dependencies.get_document_persistence_service] = lambda: persistence
     try:
         response = client.post(URL, json={"user_instructions": "Une scène", "dialogue_id": "scene-lue"})

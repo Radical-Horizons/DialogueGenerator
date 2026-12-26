@@ -56,7 +56,7 @@ def _build_service(
     return GddFichesService(
         gdd_root=gdd_root,
         dialogues_dir=dialogues_dir,
-        can_list=lambda document_id, path: persistence_service.can_list(
+        can_list=lambda document_id, path: persistence_service.access.can_list(
             document_id, current_user, path
         ),
     )

@@ -14,11 +14,10 @@ from typing import Any, Callable
 
 import pytest
 
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueRevisionConflictError,
-    SceneContentUnreadableError,
-)
+from services import scene_recovery_service
+from services.dialogue_access import DialogueAccessDeniedError
+from services.scene_files import DialogueRevisionConflictError
+from services.scene_recovery_service import SceneContentUnreadableError
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.scene_backup_archive import (
     SceneArchiveUnreadableError,
@@ -206,7 +205,7 @@ def test_simultaneous_requests_share_one_backup(
     library.write("forgeron", document("Bonjour."))
     entered, go = threading.Event(), threading.Event()
     calls: list[str] = []
-    read = library.persistence.read_scene_files
+    read = library.persistence.recovery.read_files
 
     def slow_read(base_dir: Path, document_id: str) -> Any:
         calls.append(document_id)
@@ -214,7 +213,7 @@ def test_simultaneous_requests_share_one_backup(
         assert go.wait(10)
         return read(base_dir, document_id)
 
-    monkeypatch.setattr(library.persistence, "read_scene_files", slow_read)
+    monkeypatch.setattr(library.persistence.recovery, "read_files", slow_read)
     results: list[str] = []
     threads = [
         threading.Thread(target=lambda: results.append(library.service.create().id))
@@ -272,7 +271,7 @@ def test_scene_that_cannot_be_read_from_disk_fails_the_backup(
     def broken(*_: Any) -> None:
         raise OSError(errno.EIO, "Input/output error")
 
-    monkeypatch.setattr(library.persistence, "read_scene_files", broken)
+    monkeypatch.setattr(library.persistence.recovery, "read_files", broken)
     with pytest.raises(SceneBackupError) as caught:
         library.service.create()
     assert caught.value.reason == READ_FAILED
@@ -446,7 +445,7 @@ def test_deleted_scene_comes_back_whole_to_its_owner(library: SceneLibrary) -> N
         }
     assert entry is not None
     assert library.index.find_by_document_id("forgeron") == replace(entry, last_modified_by=None)
-    current, listed = library.persistence.list_scene_versions(library.base_dir, "forgeron", MARC)
+    current, listed = library.persistence.history.list_versions(library.base_dir, "forgeron", MARC)
     assert listed == versions
     assert current is not None and (current.at, current.by) == ("2026-12-20T17:45:12Z", None)
     modified = datetime.fromtimestamp(
@@ -570,9 +569,9 @@ def test_the_recovered_state_goes_to_versions_when_the_tab_keeps_its_scene(
     )
 
     assert library.line() == "Travail du jour, suite."
-    _, versions = library.persistence.list_scene_versions(library.base_dir, "forgeron", MARC)
+    _, versions = library.persistence.history.list_versions(library.base_dir, "forgeron", MARC)
     kept = next(version for version in versions if version.origin == "recovery")
-    _, state = library.persistence.read_scene_version(library.base_dir, "forgeron", kept.id, MARC)
+    _, state = library.persistence.history.read_version(library.base_dir, "forgeron", kept.id, MARC)
     assert state.document["nodes"][0]["line"] == "Veille."
     assert not _keeps_its_scene(_refused(library, "Autre onglet.", tab), tab)
 
@@ -625,16 +624,16 @@ def test_the_edit_journal_says_it_was_recovered_too(library: SceneLibrary) -> No
     archive = library.service.create()
     journals = library.assets / "Journal"
     scene = (library.base_dir, journals, "forgeron")
-    tab = library.persistence.write_edit_journal(*scene, {"entries": {"START": {}}}, 2, MARC)
+    tab = library.persistence.journal.write(*scene, {"entries": {"START": {}}}, 2, MARC)
     library.delete()
     library.service.recover(archive.id, "forgeron", MARC)
 
     for _ in range(3):
         with pytest.raises(DialogueRevisionConflictError) as refused:
-            library.persistence.write_edit_journal(*scene, {"entries": {}}, tab, MARC)
+            library.persistence.journal.write(*scene, {"entries": {}}, tab, MARC)
         assert refused.value.recovered_revision is not None
         assert tab < refused.value.recovered_revision <= refused.value.revision
-        library.persistence.write_edit_journal(
+        library.persistence.journal.write(
             *scene, {"entries": {}}, refused.value.revision, MARC
         )
 
@@ -662,11 +661,10 @@ def _break(library: SceneLibrary, step: str, monkeypatch: pytest.MonkeyPatch) ->
     def fail(*_: Any, **__: Any) -> None:
         raise OSError(errno.EIO, "panne")
 
-    persistence = library.persistence
     if step == "document":
-        monkeypatch.setattr(persistence, "_create_file", fail)
+        monkeypatch.setattr(scene_recovery_service, "create_file", fail)
     elif step == "scene_file":
-        replace_file = persistence._replace_file
+        replace_file = scene_recovery_service.replace_file
 
         def replace(path: Path, content: bytes) -> None:
             # Au dernier compagnon : les autres sont déjà écrits. Une seule fois : la remise en état passe.
@@ -676,9 +674,9 @@ def _break(library: SceneLibrary, step: str, monkeypatch: pytest.MonkeyPatch) ->
             replace_file(path, content)
 
         broken: list[Path] = []
-        monkeypatch.setattr(persistence, "_replace_file", replace)
+        monkeypatch.setattr(scene_recovery_service, "replace_file", replace)
     elif step == "dates":
-        monkeypatch.setattr("services.document_persistence_service.os.utime", fail)
+        monkeypatch.setattr(scene_recovery_service.os, "utime", fail)
     elif step == "versions":
         monkeypatch.setattr(library.versions, "installing", fail)
     elif step == "version_file":
@@ -791,13 +789,13 @@ def test_scene_deleted_then_recreated_under_the_same_id_is_never_overwritten(
     }
 
     # Recréée entre la lecture de l'archive et l'écriture : l'écran la croyait absente.
-    recover_scene = library.persistence.recover_scene
+    recover_scene = library.persistence.recovery.recover
 
     def recreated_meanwhile(*arguments: Any) -> Any:
         library.write("forgeron", document("Toute neuve."), LEA)
         return recover_scene(*arguments)
 
-    monkeypatch.setattr(library.persistence, "recover_scene", recreated_meanwhile)
+    monkeypatch.setattr(library.persistence.recovery, "recover", recreated_meanwhile)
     recovery = library.service.recover(archive.id, "forgeron", MARC)
 
     assert recovery.scene.outcome == "version_added"
@@ -815,13 +813,13 @@ def test_scene_created_by_another_process_at_the_last_moment_is_kept(
     library.write("forgeron", document("Avant."))
     archive = library.service.create()
     library.delete()
-    create_file = library.persistence._create_file
+    create_file = scene_recovery_service.create_file
 
     def beaten(path: Path, content: bytes) -> None:
         path.write_text(json.dumps(document("Toute neuve.")), encoding="utf-8")
         create_file(path, content)
 
-    monkeypatch.setattr(library.persistence, "_create_file", beaten)
+    monkeypatch.setattr(scene_recovery_service, "create_file", beaten)
     assert library.service.recover(archive.id, "forgeron", MARC).scene.outcome == "version_added"
     assert library.line() == "Toute neuve."
 

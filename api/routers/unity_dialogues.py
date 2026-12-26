@@ -18,11 +18,9 @@ from api.exceptions import NotFoundException, ValidationException, InternalServe
 from core.errors import AuthorFacingError
 from services.unity_dialogue_search_fields import extract_document_title
 from services.configuration_service import ConfigurationService
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueNotFoundError,
-    DocumentPersistenceService,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import DialogueNotFoundError
 from services.dialogue_index_service import DialogueIndexService
 from services.dialogue_listing_service import DialogueListingService
 from services.unity_persisted_document_io import resolve_unity_dir
@@ -145,7 +143,7 @@ def search_unity_dialogues(
         result.hits,
         current_user=current_user,
         unity_dir=unity_dir,
-        can_list=persistence_service.can_list,
+        can_list=persistence_service.access.can_list,
     )
     return {
         "query": result.query,

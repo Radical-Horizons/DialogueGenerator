@@ -118,7 +118,7 @@ def test_from_the_private_repository_accounts_are_reopened_then_scenes_recovered
             DocumentPersistenceService(
                 DialoguesIndexRepository(database),
                 scene_versions=SceneVersionService(resolve_username=lambda _: None),
-            ),
+            ).recovery,
             lambda: scenes,
             new_server,
             backups,

@@ -403,15 +403,15 @@ def test_listing_calcule_les_droits_une_fois_par_scene(
     """Le même calcul des droits filtre la scène et remplit sa ligne."""
     for name in ("a", "b"):
         (dialogues_dir / f"{name}.json").write_text(json.dumps(SCENE_DOCUMENT), encoding="utf-8")
-    service = app.state.container.get_document_persistence_service()
+    access = app.state.container.get_document_persistence_service().access
     computed: list[str] = []
-    real_capabilities = service.capabilities
+    real_capabilities = access.capabilities
 
     def counted_capabilities(document_id: str, *args: Any) -> Any:
         computed.append(document_id)
         return real_capabilities(document_id, *args)
 
-    monkeypatch.setattr(service, "capabilities", counted_capabilities)
+    monkeypatch.setattr(access, "capabilities", counted_capabilities)
 
     dialogues = TestClient(app).get("/api/v1/unity-dialogues").json()["dialogues"]
 

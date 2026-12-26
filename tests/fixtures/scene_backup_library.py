@@ -8,10 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from services.author_data_backup import AuthorData
-from services.document_persistence_service import (
-    DocumentPersistenceService,
-    scene_companion_paths,
-)
+from services.document_persistence_service import DocumentPersistenceService
+from services.scene_files import scene_companion_paths
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.dialogues_index_repository import DialoguesIndexRepository
 from services.scene_backup_heartbeat import SceneBackupHeartbeat
@@ -79,7 +77,7 @@ class SceneLibrary:
     ) -> SceneBackupService:
         """Service sans mémoire : ce que voit un serveur redémarré."""
         return SceneBackupService(
-            self.persistence,
+            self.persistence.recovery,
             lambda: self.base_dir,
             self.author_data,
             self.backups,
@@ -106,7 +104,7 @@ class SceneLibrary:
         self.persistence.write_layout(
             self.base_dir, self.assets / "Layouts", scene_id, {"nodesLR": {"START": [0, 0]}}, 1, MARC
         )
-        self.persistence.write_edit_journal(
+        self.persistence.journal.write(
             self.base_dir, self.assets / "Journal", scene_id, {"versions": {}}, 1, MARC
         )
         self.database.execute(

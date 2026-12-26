@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from models.llm_usage import REWRITE_SPAN_ENDPOINT, SELECT_CONTEXT_ENDPOINT, LLMUsageRecord
-from services.document_persistence_service import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError
 from services.repositories.llm_usage_repository import LLMUsageCostLine
 from tests.api.llm_usage_support import NOON, USAGE, Usage, node, option, usage_user
 
@@ -195,8 +195,8 @@ def test_variante_pas_encore_validee(usage: Usage, monkeypatch: pytest.MonkeyPat
     ]
     usage.call(minutes=4, action="variant", dialogue_id="lac", node_id="n1" if attached else "node-ecartee")
     usage.journal("lac", "n1", *(option(call, f"Texte {i}") for i, call in enumerate([first, *pending])), shown=2)
-    read = MagicMock(wraps=usage.persistence.read_option_calls)
-    monkeypatch.setattr(usage.persistence, "read_option_calls", read)
+    read = MagicMock(wraps=usage.persistence.journal.read_option_calls)
+    monkeypatch.setattr(usage.persistence.journal, "read_option_calls", read)
 
     replies = usage.replies()
     assert [r["state"] for r in replies] == ["present", "present", "present", "missing"]

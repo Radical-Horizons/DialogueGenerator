@@ -42,10 +42,8 @@ from api.dependencies import (
 from api.exceptions import InternalServerException, NotFoundException, ValidationException
 from core.errors import AuthorFacingError, public_error_message
 from services.configuration_service import ConfigurationService
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DocumentPersistenceService,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.document_persistence_service import DocumentPersistenceService
 from services.document_id_validation import validate_document_id
 from services.batch_export_service import batch_export_documents
 from services.batch_validation_service import (
@@ -96,7 +94,7 @@ def _require_dialogue_access(
     try:
         resolved_id = validate_document_id(document_id)
         configured_path = config_service.get_unity_dialogues_path()
-        persistence_service.require_access(
+        persistence_service.access.require_access(
             resolved_id,
             current_user,
             (
@@ -168,7 +166,7 @@ def get_dialogue_metadata(
     try:
         resolved_id = validate_document_id(document_id)
         configured_path = config_service.get_unity_dialogues_path()
-        persistence_service.require_access(
+        persistence_service.access.require_access(
             resolved_id,
             current_user,
             (
@@ -313,7 +311,7 @@ def _can_access_document(
         return True
     try:
         configured_path = config_service.get_unity_dialogues_path()
-        persistence_service.require_access(
+        persistence_service.access.require_access(
             resolved_id,
             current_user,
             (

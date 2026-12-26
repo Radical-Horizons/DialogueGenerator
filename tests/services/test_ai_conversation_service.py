@@ -35,10 +35,8 @@ from services.ai_conversation_service import (
     dialogue_node_subject_key,
 )
 from services.configuration_service import ConfigurationService
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueNotFoundError,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.scene_files import DialogueNotFoundError
 from services.generation_stream import TRUNCATED_FIXED_LENGTH_MESSAGE
 from services.generation_trace import GenerationTraceUnavailableError
 from services.llm_pricing_service import LLMPricingService
@@ -57,22 +55,23 @@ NODE_OUTPUT = json.dumps(
 )
 
 
-class FakeDialogueAccess:
-    """Autorité d'accès minimale : lecteurs autorisés et documents enregistrés."""
+class FakePersistence:
+    """Persistance minimale, qui est sa propre autorité d'accès : lecteurs et documents."""
 
     def __init__(self) -> None:
         self.readers: Set[Tuple[str, str]] = set()
         self.read_only: Set[Tuple[str, str]] = set()
         self.documents: Dict[str, Dict[str, Any]] = {}
         self.read_dirs: List[Path] = []
+        self.access = self
 
     def require_access(self, document_id: str, current_user: Mapping[str, object]) -> None:
-        """Lève comme ``DocumentPersistenceService.require_access``."""
+        """Lève comme ``DialogueAccess.require_access``."""
         if (str(current_user.get("id")), document_id) not in self.readers:
             raise DialogueAccessDeniedError(f"Accès refusé au dialogue {document_id}")
 
     def require_edit(self, document_id: str, current_user: Mapping[str, object]) -> None:
-        """Lève comme ``DocumentPersistenceService.require_edit`` : lecteur sans droit d'écriture."""
+        """Lève comme ``DialogueAccess.require_edit`` : lecteur sans droit d'écriture."""
         self.require_access(document_id, current_user)
         if (str(current_user.get("id")), document_id) in self.read_only:
             raise DialogueAccessDeniedError(f"Écriture refusée pour le dialogue {document_id}")
@@ -167,7 +166,7 @@ class Harness:
 
     service: AIConversationService
     usage: LLMUsageService
-    access: FakeDialogueAccess
+    access: FakePersistence
     budget: FakeBudget
     clients: List[FakeConversationClient]
     client_template: Dict[str, Any]
@@ -195,7 +194,7 @@ def _build(
         repository=FileLLMUsageRepository(storage_dir=str(tmp_path / "usage")),
         pricing_service=LLMPricingService(),
     )
-    access = FakeDialogueAccess()
+    access = FakePersistence()
     budget = FakeBudget()
     config = MagicMock(spec=ConfigurationService)
     config.get_available_llm_models.return_value = [

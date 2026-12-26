@@ -445,7 +445,7 @@ class ServiceContainer:
                 url = config.get_scene_backup_git_url()
                 heartbeat_url = config.get_scene_backup_heartbeat_url()
                 self._scene_backup_service = SceneBackupService(
-                    self.get_document_persistence_service(),
+                    self.get_document_persistence_service().recovery,
                     config.get_unity_dialogues_path,
                     AuthorData(
                         default_author_data_root(), self.get_database_connection().database_path
@@ -467,7 +467,7 @@ class ServiceContainer:
                     shares_repository=self.get_dialogue_shares_repository(),
                     dialogues_index_repository=self.get_dialogues_index_repository(),
                     user_repository=self.get_user_repository(),
-                    persistence_service=self.get_document_persistence_service(),
+                    access=self.get_document_persistence_service().access,
                     audit_log_service=self.get_audit_log_service(),
                 )
                 logger.info("DialogueSharingService initialisé dans le container.")

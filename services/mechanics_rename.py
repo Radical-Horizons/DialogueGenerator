@@ -24,11 +24,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List, Literal, Mapping, Optional, Sequence, Tuple
 
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DialogueNotFoundError,
-    DialogueRevisionConflictError,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.scene_files import DialogueNotFoundError, DialogueRevisionConflictError
 from utils.text_folding import comparable_name
 from services.trait_gender_aliases import gender_aliases
 from services.unity_export_normalizer import split_legacy_condition
@@ -523,7 +520,7 @@ def _excluded_id(document_id: Optional[str]) -> Optional[str]:
 class MechanicsRenameService:
     """Liste et renomme une mécanique dans les dialogues de ``Assets/Dialogue``.
 
-    Les droits viennent de ``DocumentPersistenceService`` : un document non listable n'est pas
+    Les droits viennent de ``DialogueAccess`` : un document non listable n'est pas
     lu ; un document listable mais non modifiable est listé et jamais écrit. Le document ouvert
     dans l'éditeur (``exclude_document_id``) n'est jamais écrit ici : le front le renomme dans son
     store, frappes non enregistrées comprises. Les options masquées gardées au journal d'édition de
@@ -563,12 +560,12 @@ class MechanicsRenameService:
             return
         for attempt in range(2):
             try:
-                persisted = self._persistence.read_edit_journal(
+                persisted = self._persistence.journal.read(
                     self._base_dir, self._journal_base_dir, document_id, current_user
                 )
                 journal, count = rename_in_journal(persisted.journal, kind, source, target)
                 if count:
-                    self._persistence.write_edit_journal(
+                    self._persistence.journal.write(
                         self._base_dir,
                         self._journal_base_dir,
                         document_id,
@@ -643,7 +640,7 @@ class MechanicsRenameService:
             if doc_id.casefold() == excluded:
                 continue
             path = self._base_dir / f"{doc_id}.json"
-            if not path.exists() or not self._persistence.can_list(doc_id, current_user, path):
+            if not path.exists() or not self._persistence.access.can_list(doc_id, current_user, path):
                 continue
             try:
                 persisted = self._persistence.read_document(self._base_dir, doc_id, current_user)
@@ -692,7 +689,7 @@ class MechanicsRenameService:
             if doc_id.casefold() == excluded:
                 continue
             path = self._base_dir / f"{doc_id}.json"
-            if not path.exists() or not self._persistence.can_list(doc_id, current_user, path):
+            if not path.exists() or not self._persistence.access.can_list(doc_id, current_user, path):
                 results.append((doc_id, doc_id, "missing", 0, None))
                 continue
             try:

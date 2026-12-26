@@ -25,7 +25,7 @@ from services.batch_validation_service import (
     BatchValidationReport,
     BatchValidationService,
 )
-from services.document_persistence_service import DialogueAccessDeniedError
+from services.dialogue_access import DialogueAccessDeniedError
 
 
 def _user(user_id: str = "writer-1", role: str = "writer") -> dict[str, object]:
@@ -45,7 +45,7 @@ def batch_client(tmp_path: Path) -> Iterator[tuple[TestClient, MagicMock, MagicM
     config = MagicMock()
     config.get_unity_dialogues_path.return_value = dialogue_dir
     persistence = MagicMock()
-    persistence.require_access.return_value = None
+    persistence.access.require_access.return_value = None
     batch_service = MagicMock()
     job_manager = BatchValidationJobManager()
 
@@ -250,7 +250,7 @@ def test_rbac_denied_via_access_callback(
             raise DialogueAccessDeniedError("no")
         return None
 
-    persistence.require_access.side_effect = require_access
+    persistence.access.require_access.side_effect = require_access
     batch_service.validate_batch.side_effect = validate_batch
     response = client.post(
         "/api/v1/dialogues/batch-validate",

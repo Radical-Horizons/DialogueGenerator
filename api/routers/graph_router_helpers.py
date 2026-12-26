@@ -16,10 +16,8 @@ from factories.llm_factory import UnknownLLMModelError, create_llm_client_with_c
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_id_validation import validate_document_id
-from services.document_persistence_service import (
-    DialogueAccessDeniedError,
-    DocumentPersistenceService,
-)
+from services.dialogue_access import DialogueAccessDeniedError
+from services.document_persistence_service import DocumentPersistenceService
 from services.generation_stream import describe_generation_error
 from services.gdd_context_fingerprint import NotedGddContext, note_gdd_context
 from services.llm_usage_service import LLMUsageService
@@ -52,8 +50,8 @@ async def require_generation_rights(
 
     def _check() -> None:
         document_id = validate_document_id(dialogue_id)
-        if persistence_service.is_registered(document_id):
-            persistence_service.require_edit(document_id, current_user)
+        if persistence_service.access.is_registered(document_id):
+            persistence_service.access.require_edit(document_id, current_user)
 
     try:
         await asyncio.to_thread(_check)
@@ -83,7 +81,7 @@ async def require_dialogue_edit(
     """
     try:
         document_id = validate_document_id(dialogue_id)
-        await asyncio.to_thread(persistence_service.require_edit, document_id, current_user)
+        await asyncio.to_thread(persistence_service.access.require_edit, document_id, current_user)
     except (ValueError, DialogueAccessDeniedError) as exc:
         raise APIException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -304,7 +302,7 @@ def annotate_generated_nodes(
     try:
         try:
             document_id = validate_document_id(dialogue_id)
-            persistence_service.require_edit(document_id, current_user)
+            persistence_service.access.require_edit(document_id, current_user)
         except (ValueError, DialogueAccessDeniedError) as exc:
             logger.warning(
                 "Annotation des nœuds générés ignorée pour le dialogue %r : %s",
