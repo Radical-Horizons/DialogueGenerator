@@ -5,10 +5,10 @@
     2. ``GET /generate-node/jobs/{id}/stream`` : flux SSE du journal du job, quelle que soit la demande.
     3. ``POST /generate-node/jobs/{id}/cancel`` : interruption, brouillon et coût engagé rendus.
 
-Événements, chacun avec ``cost_engaged_usd`` et ``received_tokens`` : ``draft`` (instantané complet du nœud en
-cours), ``trace`` (delta du résumé de raisonnement), puis un terminal : ``complete``
-(``result`` a la forme de la réponse de ``POST /generate-node``), ``cancelled`` ou ``error``. Le job tourne
-dans sa propre tâche : fermer le flux ne l'arrête pas, ``Last-Event-ID`` reprend la suite.
+Événements, chacun avec ``cost_engaged_usd`` et ``received_tokens`` : ``sent`` (prompt parti, son coût est
+engagé), ``draft`` (instantané complet du nœud en cours), ``trace`` (delta du résumé de raisonnement), puis un
+terminal : ``complete`` (``result`` a la forme de la réponse de ``POST /generate-node``), ``cancelled`` ou
+``error``. Le job tourne dans sa propre tâche : fermer le flux ne l'arrête pas, ``Last-Event-ID`` reprend la suite.
 
 Seules les demandes à un appel LLM passent ici : « tous les choix » et un choix testé
 sans issue choisie restent sur ``generate-node``.
