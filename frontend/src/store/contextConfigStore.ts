@@ -538,16 +538,6 @@ function persistedContextConfig(state: ContextConfigState): Record<string, unkno
 }
 
 registerContextSettingsAdapter({
-  waitForLocalRehydrate: () => {
-    const api = useContextConfigStore.persist
-    if (api.hasHydrated()) return Promise.resolve()
-    return new Promise((resolve) => {
-      const unsub = api.onFinishHydration(() => {
-        unsub()
-        resolve()
-      })
-    })
-  },
   hydrate: (value) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return
     const incoming = value as Partial<ContextConfigState>

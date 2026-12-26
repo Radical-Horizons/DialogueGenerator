@@ -14,7 +14,6 @@ import {
   attachContextSettingsAdapter,
   forgetPendingContextHydration,
   USER_SETTINGS_REGISTRY,
-  waitForContextRehydrate,
   type ContextSettingsAdapter,
   type UserSettingKey,
 } from './userSettingsRegistry'
@@ -126,8 +125,6 @@ export async function synchronizeUserSettings(user: UserResponse): Promise<void>
   activeAccountId = user.id
   hydrationInProgress = true
   try {
-    await waitForContextRehydrate()
-    if (generation !== syncGeneration || activeAccountId !== user.id) return
     clearForeignAccountLocalCaches(user.id)
     savedDuringRead = []
     const server = await getAllUserSettings()
