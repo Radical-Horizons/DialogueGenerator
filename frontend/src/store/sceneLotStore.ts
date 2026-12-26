@@ -41,7 +41,8 @@ import {
 import { useDrawerStore } from './drawerStore'
 import { useGraphStore } from './graphStore'
 import { useReceivedTextsStore, type UnplacedReason } from './receivedTexts'
-import { busySlotRefs, registerLotSlotGuard, useWriteSlotStore, type SlotIdentity } from './writeSlotStore'
+import { busySlotRefs, registerLotSlotGuard, useWriteSlotStore } from './writeSlotStore'
+import type { SlotIdentity } from './writeSlot/model'
 import { openDialogueId } from './utils/dialogueOrigin'
 import {
   DEFAULT_LOT_SETTINGS,

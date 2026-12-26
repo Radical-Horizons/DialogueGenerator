@@ -10,7 +10,8 @@ import { useAuthStore } from '../store/authStore'
 import { useDiscussionStore } from '../store/discussionStore'
 import { useEditJournalStore } from '../store/editJournalStore'
 import { useGraphStore } from '../store/graphStore'
-import { generatedKey, useWriteSlotStore, type ReplyOption } from '../store/writeSlotStore'
+import { useWriteSlotStore } from '../store/writeSlotStore'
+import { generatedKey, type ReplyOption } from '../store/writeSlot/model'
 
 vi.mock('../api/graph', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graph')>()),

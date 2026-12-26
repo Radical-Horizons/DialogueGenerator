@@ -11,7 +11,8 @@ import { ModalFocusTrap } from '../../shared/ModalFocusTrap'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
-import { useWriteSlotStore, type ReplyOptions } from '../../../store/writeSlotStore'
+import { useWriteSlotStore } from '../../../store/writeSlotStore'
+import type { ReplyOptions } from '../../../store/writeSlot/model'
 import {
   redesignBackdrop,
   redesignControl,

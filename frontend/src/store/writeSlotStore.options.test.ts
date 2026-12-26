@@ -7,15 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { useDetachWarningStore } from './detachWarningStore'
 import { useGraphStore } from './graphStore'
+import { useWriteSlotStore } from './writeSlotStore'
 import {
   generatedKey,
-  TARGET_CHANGED_MESSAGE,
-  MAX_REPLY_OPTIONS,
   openingSlotKey,
-  useWriteSlotStore,
+  TARGET_CHANGED_MESSAGE,
   variantKey,
+  writeSlotKey,
   type WriteSlotTarget,
-} from './writeSlotStore'
+} from './writeSlot/model'
+import { MAX_REPLY_OPTIONS } from '../utils/editJournalModel'
 import { cancelGenerateNodeJob, createGenerateNodeJob, createOpeningJob } from '../api/graphGenerationJobs'
 import { postOptionKept } from '../api/llmUsage'
 import { getBudget } from '../api/costs'
@@ -24,7 +25,7 @@ import { useEditJournalStore } from './editJournalStore'
 import { useReceivedTextsStore } from './receivedTexts'
 import { useLLMStore } from './llmStore'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../utils/sceneSheet'
-import { writeSlotKey } from './writeSlotStore'
+import { FakeEventSource } from '../testFixtures/generationJobs'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -64,27 +65,6 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   readJournalEntry: vi.fn().mockResolvedValue(null),
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
-
-class FakeEventSource {
-  static readonly CONNECTING = 0
-  static readonly OPEN = 1
-  static readonly CLOSED = 2
-  static instances: FakeEventSource[] = []
-  readyState = 1
-  onopen: (() => void) | null = null
-  onmessage: ((event: { data: string }) => void) | null = null
-  onerror: (() => void) | null = null
-  constructor(readonly url: string) {
-    FakeEventSource.instances.push(this)
-  }
-  addEventListener() {}
-  close() {
-    this.readyState = 2
-  }
-  emit(data: Record<string, unknown>) {
-    this.onmessage?.({ data: JSON.stringify(data) })
-  }
-}
 
 const SCENE = 'forge'
 const DOC = {
@@ -1139,6 +1119,7 @@ describe('writeSlotStore — première réplique d’une scène vide (story 20.1
       await useWriteSlotStore.getState().keepWritten(OPENING_KEY)
     })
     expect(node('START')?.data).toMatchObject({ line: 'Qui va là ?', title: 'La porte' })
+    expect(useReceivedTextsStore.getState().texts).toEqual([])
   })
 
   it('Variante d’une ouverture : demande sans parent, deux options, START mis à jour', async () => {
