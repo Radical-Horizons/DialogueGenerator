@@ -14,6 +14,7 @@ from httpx import Response
 from api.dependencies import get_config_service
 from api.main import app
 from services.graph_conversion_service import GraphConversionService
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_export_validation_service import (
     unity_export_schema_validator,
     validate_unity_export_document,
@@ -147,7 +148,7 @@ class TestUnityExportSuccess:
         written = unity_tmp_path / "Export_Test.json"
         assert written.exists()
         content = json.loads(written.read_text(encoding="utf-8"))
-        assert content.get("schemaVersion") == "1.1.0"
+        assert content.get("schemaVersion") == UNITY_SCHEMA_VERSION
         assert len(content["nodes"]) == 2
 
     def test_new_wired_dialogue_two_nodes_passes_schema_and_export(

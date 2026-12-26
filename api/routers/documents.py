@@ -30,9 +30,7 @@ from api.routers.auth import get_current_user
 from api.exceptions import APIException, NotFoundException, ValidationException, InternalServerException
 from api.schemas.dialogue_preview import DialoguePreviewRequest, DialoguePreviewResponse
 from api.schemas.documents import (
-    CheckMigrationResponse,
     DocumentGetResponse,
-    DocumentMigrationItem,
     EDIT_JOURNAL_MAX_BYTES,
     EditJournalGetResponse,
     LayoutGetResponse,
@@ -68,6 +66,7 @@ from services.document_persistence_service import (
     DocumentPersistenceService,
     SCENE_KEY,
 )
+from services.unity_document_format import to_canonical_document
 from services.scene_version_service import (
     SceneVersion,
     SceneVersionNotFoundError,
@@ -106,96 +105,9 @@ def _raise_access_denied(document_id: str) -> None:
     )
 
 
-def _read_document_blob(base_dir: Path, document_id: str) -> tuple[dict, bool]:
-    """Lit le fichier JSON du document. Lève FileNotFoundError si absent.
-    Retourne (document, was_normalized_from_list)."""
-    path = base_dir / f"{document_id}.json"
-    if not path.exists():
-        raise FileNotFoundError(f"Document {document_id} non trouvé")
-    raw = path.read_text(encoding="utf-8")
-    data = json.loads(raw)
-    if isinstance(data, list):
-        return {"schemaVersion": "1.1.0", "nodes": data}, True
-    return data, False
-
-
 def _document_exists(base_dir: Path, document_id: str) -> bool:
     """Indique si le document existe (fichier .json présent)."""
     return (base_dir / f"{document_id}.json").exists()
-
-
-def _first_missing_choice_id_path(document: dict) -> str | None:
-    """Retourne le chemin du premier choice sans choiceId, ou None (Story 16.5, refus GET v1.1.0 sans choiceId)."""
-    if not isinstance(document, dict):
-        return None
-    sv = document.get("schemaVersion")
-    if sv is None:
-        return None
-    try:
-        sv_str = str(sv).strip() if sv is not None else ""
-    except (TypeError, ValueError):
-        return None
-    if not sv_str:
-        return None
-    # Exiger choiceId pour schemaVersion >= 1.1.0 (ou "1.1" comme alias)
-    if sv_str < "1.1.0" and sv_str != "1.1":
-        return None
-    nodes = document.get("nodes") or []
-    for i, node in enumerate(nodes):
-        if not isinstance(node, dict):
-            continue
-        choices = node.get("choices") or []
-        for j, choice in enumerate(choices):
-            if isinstance(choice, dict) and not choice.get("choiceId"):
-                return f"nodes.{i}.choices.{j}"
-    return None
-
-
-@router.get(
-    "/check-migration",
-    response_model=CheckMigrationResponse,
-    status_code=status.HTTP_200_OK,
-)
-def check_migration(
-    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
-    persistence_service: Annotated[
-        DocumentPersistenceService,
-        Depends(get_document_persistence_service),
-    ],
-    current_user: Annotated[dict[str, object], Depends(get_current_user)],
-    request_id: Annotated[str, Depends(get_request_id)],
-) -> CheckMigrationResponse:
-    """Liste les documents v1.1.0 ayant au moins un choice sans choiceId (CI / pre-commit gate)."""
-    try:
-        unity_path = config_service.get_unity_dialogues_path()
-        if not unity_path:
-            return CheckMigrationResponse(needsMigration=[])
-        base_dir = Path(unity_path)
-        if not base_dir.exists():
-            return CheckMigrationResponse(needsMigration=[])
-        needs: list[DocumentMigrationItem] = []
-        for path in base_dir.iterdir():
-            if not path.is_file() or path.suffix.lower() != ".json" or path.name.endswith(".layout.json"):
-                continue
-            document_id = path.stem
-            if not persistence_service.can_list(document_id, current_user, path):
-                continue
-            try:
-                doc, _ = _read_document_blob(base_dir, document_id)
-            except (FileNotFoundError, json.JSONDecodeError):
-                continue
-            missing_path = _first_missing_choice_id_path(doc)
-            if missing_path is not None:
-                needs.append(DocumentMigrationItem(documentId=document_id, path=missing_path))
-        logger.info(f"check-migration: {len(needs)} document(s) à migrer (request_id: {request_id})")
-        return CheckMigrationResponse(needsMigration=needs)
-    except Exception as e:
-        logger.exception(f"Erreur check-migration (request_id: {request_id})")
-        raise InternalServerException(
-            message="Erreur lors de la vérification migration choiceId",
-            details={"error": str(e)},
-            request_id=request_id,
-        )
 
 
 @router.get(
@@ -220,25 +132,12 @@ def get_document(
 
         persisted = persistence_service.read_document(base_dir, doc_id, current_user)
         document = persisted.document
-        was_normalized_from_list = persisted.was_legacy_list
         revision = persisted.revision
-        schema_version = (document.get("schemaVersion") or "1.1.0") if isinstance(document, dict) else "1.1.0"
-
-        # Story 16.5 (AC3) : refus strict document v1.1.0 sans choiceId en flux normal (sauf format legacy tableau)
-        if not was_normalized_from_list:
-            missing_path = _first_missing_choice_id_path(document)
-            if missing_path is not None:
-                raise ValidationException(
-                    message="Ce dialogue doit être migré avec l'outil de migration choiceId.",
-                    details={"path": missing_path},
-                    request_id=request_id,
-                    code="missing_choice_id",
-                )
 
         logger.info(f"GET document {doc_id} revision={revision} (request_id: {request_id})")
         return DocumentGetResponse(
             document=_with_scene(document, persisted.scene),
-            schemaVersion=schema_version,
+            schemaVersion=document["schemaVersion"],
             revision=revision,
             capabilities=_capabilities_response(persisted.capabilities),
         )
@@ -777,6 +676,9 @@ def put_document(
                     request_id=request_id,
                 )
 
+        # Un client ancien ne fait pas redescendre la scène à la version de son époque.
+        doc = to_canonical_document(doc)
+
         # La fiche de scène sort du corps avant la validation d'export, qui la retirerait.
         has_scene = isinstance(doc, dict) and SCENE_KEY in doc
         scene = doc.pop(SCENE_KEY) if has_scene else None
@@ -860,24 +762,6 @@ def put_document(
                 content={"validationReport": validation_report, "message": "Validation export échouée"},
             )
 
-        # Story 16.5 AC3 : refus en draft pour document v1.1.0 sans choiceId (non contournable, ADR-008)
-        has_missing_choice_id = any(e.get("code") == "missing_choice_id" for e in errors_structured)
-        doc_sv = doc.get("schemaVersion") if isinstance(doc, dict) else None
-        doc_sv_str = (str(doc_sv).strip() if doc_sv is not None else "") or ""
-        refuse_draft_v1_1_0 = (
-            not is_valid
-            and has_missing_choice_id
-            and (doc_sv_str >= "1.1.0" or doc_sv_str == "1.1")
-        )
-        if validation_mode == "draft" and refuse_draft_v1_1_0:
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={
-                    "validationReport": validation_report,
-                    "message": "Ce dialogue doit être migré avec l'outil de migration choiceId (document v1.1.0 sans choiceId non accepté en draft).",
-                },
-            )
-
         # Mises au format dans le fichier, sans rien retirer ni réécrire de la saisie de l'auteur.
         normalize_unity_export_document(doc, in_place=True, keep_author_input=True)
 
@@ -900,10 +784,9 @@ def put_document(
             flagThresholdWarnings=flag_warnings,
         )
     except DialogueRevisionConflictError as exc:
-        schema_ver = str(exc.payload.get("schemaVersion") or "1.1.0")
         payload = DocumentGetResponse(
             document=_with_scene(exc.payload, exc.scene),
-            schemaVersion=schema_ver,
+            schemaVersion=str(exc.payload["schemaVersion"]),
             revision=exc.revision,
             capabilities=_capabilities_response(
                 persistence_service.capabilities(

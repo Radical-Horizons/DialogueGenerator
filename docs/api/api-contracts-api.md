@@ -762,13 +762,9 @@ mutations exigent le propriétaire ou un administrateur. Un fichier historique
 non indexé reste administrable mais n'est jamais attribué implicitement.
 `DISABLE_AUTH=true` conserve le bypass administrateur local.
 
-### GET `/documents/check-migration`
-Vérifie les documents nécessitant une migration de schéma.
-
-**Response:** `CheckMigrationResponse` (liste de documents à migrer).
-
 ### GET `/documents/{document_id}`
-Charge le document JSON persisté et sa révision.
+Charge le document JSON persisté et sa révision. Un ancien fichier est rendu à la forme
+canonique (version courante, `choiceId` partout) sans être réécrit.
 
 **Response:** `DocumentGetResponse` — `document`, `revision`, `capabilities`
 (`can_read`, `can_edit`, `can_delete`, `is_owner`).
@@ -1025,19 +1021,13 @@ All routes require JWT (`Authorization: Bearer <token>`). Schémas : `api/schema
 
 Canonical Unity dialogue documents with optimistic locking (`revision` in sidecar `.meta` files). Layout sidecars live under `Assets/Layouts/` (separate from dialogue JSON in `Assets/Dialogue/`). An SQLite index records ownership without replacing the Unity JSON source of truth. Reads and mutations require the owner or an administrator; historical unindexed files remain admin-only and are never claimed implicitly. `DISABLE_AUTH=true` keeps the local administrator bypass. Implementation: `api/routers/documents.py`, `services/document_persistence_service.py`, client `frontend/src/api/documents.ts`.
 
-### GET `/documents/check-migration`
-
-Lists v1.1.0 documents missing `choiceId` on at least one choice (CI / pre-commit gate).
-
-**Response:** `CheckMigrationResponse` — `{ "needsMigration": [{ "documentId", "path" }] }`
-
 ### GET `/documents/{document_id}`
 
-Load persisted document with `schemaVersion` and `revision`.
+Load persisted document with `schemaVersion` and `revision`. Older files (bare node list, earlier `schemaVersion`, choices without `choiceId`) are returned in canonical form; the file on disk is left untouched (`services/unity_document_format.py`).
 
 **Response:** `DocumentGetResponse` — `{ document, schemaVersion, revision, capabilities }`, where `capabilities` contains `can_read`, `can_edit`, `can_delete`, and `is_owner`.
 
-**Errors:** `403` if the caller is neither owner nor administrator; `404` if missing; `400` (`missing_choice_id`) if v1.1.0 document has choices without `choiceId` (except legacy list format normalized on read).
+**Errors:** `403` if the caller is neither owner nor administrator; `404` if missing.
 
 ### PUT `/documents/{document_id}`
 

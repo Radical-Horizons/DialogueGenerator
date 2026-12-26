@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Union
 
 from services.document_choice_id_service import ensure_document_choice_ids
 from services.graph_choice_slots import INTENDED_END_FIELD
+from services.unity_document_format import to_canonical_document
 
 _PLACEHOLDER_CHOICE_ID = re.compile(r"^__idx_\d+$")
 _NULLABLE_INT_FIELDS = ("influenceDelta", "respectDelta")
@@ -213,12 +214,10 @@ def prepare_unity_export_document(
     Raises:
         ValueError: Format JSON Unity non reconnu.
     """
-    if isinstance(json_data, dict) and "nodes" in json_data:
-        base: Dict[str, Any] = json_data
-    elif isinstance(json_data, list):
-        base = {"schemaVersion": "1.1.0", "nodes": json_data}
-    else:
+    if isinstance(json_data, dict) and "nodes" not in json_data:
         raise ValueError(
             "Format document invalide : dict avec nodes ou liste de nœuds"
         )
-    return normalize_unity_export_document(base)
+    return normalize_unity_export_document(
+        to_canonical_document(copy.deepcopy(json_data)), in_place=True
+    )

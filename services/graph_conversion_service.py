@@ -5,6 +5,7 @@ import re
 from typing import List, Dict, Any, Tuple, Optional
 
 from services.graph_choice_slots import TEST_OUTCOMES, choice_has_test
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_export_normalizer import normalize_unity_export_document
 
 logger = logging.getLogger(__name__)
@@ -384,7 +385,7 @@ class GraphConversionService:
 
             # Format canonique : même format que document DialogueGenerator / Unity (schemaVersion + nodes)
             document = normalize_unity_export_document(
-                {"schemaVersion": "1.1.0", "nodes": unity_nodes}
+                {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": unity_nodes}
             )
             json_content = json.dumps(document, indent=2, ensure_ascii=False)
 

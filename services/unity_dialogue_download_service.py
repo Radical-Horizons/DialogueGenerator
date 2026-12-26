@@ -11,9 +11,9 @@ from typing import Literal, Tuple
 from urllib.parse import quote
 
 from services.configuration_service import ConfigurationService
+from services.unity_document_format import to_canonical_document
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_persisted_document_io import (
-    LEGACY_LIST_SCHEMA_VERSION,
     resolve_unity_dir,
     safe_document_id,
 )
@@ -91,11 +91,8 @@ def _render_export_copy(raw_content: str) -> str:
         data = json.loads(raw_content)
     except json.JSONDecodeError as exc:
         raise ValueError(f"Fichier JSON exporté invalide: {exc}") from exc
-    if isinstance(data, list):
-        data = {"schemaVersion": LEGACY_LIST_SCHEMA_VERSION, "nodes": data}
-    if isinstance(data, dict):
-        data = normalize_unity_export_document(data, in_place=True)
-    return json.dumps(data, ensure_ascii=False, indent=2)
+    document = normalize_unity_export_document(to_canonical_document(data), in_place=True)
+    return json.dumps(document, ensure_ascii=False, indent=2)
 
 
 def _slug_entry_name(content: str, fallback: str) -> str:

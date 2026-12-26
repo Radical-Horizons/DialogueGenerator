@@ -63,6 +63,7 @@ from services.llm_usage_action import usage_action
 from services.llm_usage_service import LLMUsageService
 from services.token_estimation_service import TokenEstimationService, capped_completion_tokens
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
+from services.unity_document_format import empty_document
 from services.unity_export_validation_service import validate_unity_export_document
 from services.json_renderer.unity_json_renderer import UnityJsonRenderer
 
@@ -280,7 +281,7 @@ async def expand_tree(
         )
         if request_data.dry_run:
             return ExpandTreeResponse(
-                document={"schemaVersion": "1.2.0", "nodes": []},
+                document=empty_document(),
                 node_count=0,
                 llm_calls_estimated=estimated_calls,
                 levels_expanded=0,

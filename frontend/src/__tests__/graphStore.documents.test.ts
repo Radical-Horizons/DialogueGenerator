@@ -7,6 +7,7 @@ import { useGraphStore } from '../store/graphStore'
 import * as documentsAPI from '../api/documents'
 import * as graphJournal from '../utils/graphJournal'
 import { TEXT_CARD_WIDTH } from '../utils/textCardLayout'
+import { UNITY_SCHEMA_VERSION } from '../utils/unitySchemaVersion'
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
@@ -218,7 +219,7 @@ describe('graphStore - document SoT load/save', () => {
         'test-doc',
         expect.objectContaining({
           document: expect.objectContaining({
-            schemaVersion: '1.1.0',
+            schemaVersion: UNITY_SCHEMA_VERSION,
             nodes: expect.any(Array),
           }),
           revision: 1,
@@ -284,7 +285,7 @@ describe('graphStore - document SoT load/save', () => {
         expect.objectContaining({
           revision: 1,
           document: expect.objectContaining({
-            schemaVersion: '1.1.0',
+            schemaVersion: UNITY_SCHEMA_VERSION,
             nodes: expect.arrayContaining([
               expect.objectContaining({
                 id: 'START',

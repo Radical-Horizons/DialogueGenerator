@@ -11,6 +11,7 @@ import {
   type LayoutPositions,
 } from '../utils/documentToGraph'
 import { normalizeTestBars } from '../utils/graphNormalizers'
+import { UNITY_SCHEMA_VERSION } from '../utils/unitySchemaVersion'
 import { postGenerationReactFlowGraph } from '../testFixtures/rawPostGeneration'
 
 describe('documentToGraph', () => {
@@ -586,6 +587,11 @@ describe('graphToDocument', () => {
     expect(start?.choices?.[0].targetNode).toBe('END')
     expect(start?.choices?.[1].choiceId).toBe('no')
     expect(start?.choices?.[1].targetNode).toBe('END')
+  })
+
+  it.each(['1.1.0', UNITY_SCHEMA_VERSION])('écrit la version courante pour une scène lue en %s', (schemaVersion) => {
+    const { nodes, edges } = documentToGraph({ schemaVersion, nodes: [{ id: 'START', line: 'Bonjour.' }] }, null)
+    expect(graphToDocument(nodes, edges).schemaVersion).toBe(UNITY_SCHEMA_VERSION)
   })
 
   it('persists test*Node from test-node edges so round-trip preserves TestNode result links', () => {

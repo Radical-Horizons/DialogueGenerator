@@ -14,7 +14,7 @@ Le pipeline actuel (Unity ⇄ Backend Python ⇄ Front React Flow) a évolué av
 
 ## Modèle de données
 
-- **Document :** Unity Dialogue JSON v1.1.0 avec `schemaVersion` requis, `choices[].choiceId` requis (format libre, stable). `node.id` reste SCREAMING_SNAKE_CASE. Pseudo-nœud END documenté si référencé.
+- **Document :** Unity Dialogue JSON v1.2.0 (`UNITY_SCHEMA_VERSION`) avec `schemaVersion` requis, `choices[].choiceId` requis (format libre, stable). `node.id` reste SCREAMING_SNAKE_CASE. Pseudo-nœud END documenté si référencé.
 - **Layout :** artefact distinct (ex. `*.layout.json`), même règles de revision/concurrence que le document.
 
 ---
@@ -25,7 +25,7 @@ Le pipeline actuel (Unity ⇄ Backend Python ⇄ Front React Flow) a évolué av
 2. **Layout = partagé par document**, persisté backend, même concurrence.
 3. **`schemaVersion` dans le JSON** ; sémantique partagée frontend/backend/Unity.
 4. **Unity ne perd aucun champ** (même format strict, DTO alignés).
-5. **Refus document sans `choiceId`** conditionné par `schemaVersion >= 1.1.0` ; migration one-shot puis format courant uniquement.
+5. **Ancien document** (liste nue, version antérieure, réponse sans `choiceId`) : amené à la forme canonique à la lecture par `services/unity_document_format.py`, sans réécrire le fichier.
 6. **Cible perf :** plusieurs milliers de nœuds ; tests avec borne confort/stress et règles métier (4 choix cinéma, 8+ hors cinéma).
 
 ---
@@ -63,4 +63,4 @@ Le pipeline actuel (Unity ⇄ Backend Python ⇄ Front React Flow) a évolué av
 - **ADR-008 :** `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md`
 - **Objectifs / contraintes :** `_bmad-output/initiative-dialoguegenerator/archive-v6/epics/objectifs-contraintes-implementation-adr-008.md`
 - **Validation et mise en place :** [validation-et-mise-en-place-decisions.md](validation-et-mise-en-place-decisions.md)
-- **Schéma JSON :** [../resources/dialogue-format.schema.json](../resources/dialogue-format.schema.json) (v1.1.0)
+- **Schéma JSON :** [../resources/dialogue-format.schema.json](../resources/dialogue-format.schema.json) (v1.2.0)

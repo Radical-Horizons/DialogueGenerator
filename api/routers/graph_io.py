@@ -46,6 +46,7 @@ from services.unity_dialogue_export_service import (
 )
 from services.unity_export_preview_service import preview_graph_export
 from services.unity_persisted_document_io import resolve_unity_dir
+from services.unity_document_format import empty_document
 from services.unity_graph_export_serialization import (
     export_filename_from_title,
     graph_to_unity_json_content,
@@ -140,7 +141,7 @@ def save_graph_and_write(
     """
     require_non_guest(current_user)
     try:
-        document: dict[str, object] = {"schemaVersion": "1.2.0", "nodes": []}
+        document: dict[str, object] = empty_document()
         filename = export_filename_from_title(request_data.metadata.title)
         filename_without_ext = filename[:-5] if filename.lower().endswith(".json") else filename
         document_key = (

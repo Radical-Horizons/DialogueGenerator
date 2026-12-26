@@ -1,12 +1,14 @@
 """Tests unity_export_normalizer (Epic 5 retro T1)."""
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 
 import pytest
 
 from api.utils.unity_schema_validator import validate_unity_json_structured
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_export_normalizer import (
     normalize_unity_export_document,
     prepare_unity_export_document,
@@ -79,14 +81,14 @@ class TestUnityExportNormalizer:
         assert "title" not in root
 
     def test_e2e_fixture_valid_after_normalization(self) -> None:
-        result = validate_unity_export_document(_E2E_FIXTURE)
+        result = validate_unity_export_document(copy.deepcopy(_E2E_FIXTURE))
         assert result.is_valid is True
         assert result.error_count == 0
 
     def test_prepare_legacy_list(self) -> None:
         nodes = _E2E_FIXTURE["nodes"]
         prepared = prepare_unity_export_document(nodes)
-        assert prepared["schemaVersion"] == "1.1.0"
+        assert prepared["schemaVersion"] == UNITY_SCHEMA_VERSION
         assert len(prepared["nodes"][0]["choices"]) == 1
 
     def test_on_disk_e2e_mobile_fixture_when_present(self) -> None:
@@ -106,8 +108,7 @@ class TestUnityExportNormalizer:
         """Régression : génération graphe START + choix test sans choiceId/targetNode."""
         from tests.fixtures.unity_post_generation import RAW_POST_GENERATION_DOCUMENT
 
-        doc = dict(RAW_POST_GENERATION_DOCUMENT)
-        doc["nodes"] = [dict(RAW_POST_GENERATION_DOCUMENT["nodes"][0])]
+        doc = copy.deepcopy(RAW_POST_GENERATION_DOCUMENT)
         result = validate_unity_export_document(doc)
         assert result.is_valid is True, result.errors
         choice = doc["nodes"][0]["choices"][0]

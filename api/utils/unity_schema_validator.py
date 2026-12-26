@@ -14,6 +14,7 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_schema_error_formatter import format_test_pattern_error, is_test_field_path
 
 logger = logging.getLogger(__name__)
@@ -84,16 +85,16 @@ def load_unity_schema() -> Optional[Dict[str, Any]]:
 
 
 def _normalize_to_document(data: Union[List[Dict[str, Any]], Dict[str, Any]]) -> Dict[str, Any]:
-    """Normalise l'entrée en document v1.1.0 (objet avec schemaVersion et nodes).
+    """Normalise l'entrée en document (objet avec schemaVersion et nodes).
     
     - Si dict avec clé 'nodes' : retourne tel quel (doit contenir schemaVersion pour être valide).
-    - Si list : enveloppe en { schemaVersion: "1.1.0", nodes: data } pour validation (legacy).
+    - Si list : enveloppe en { schemaVersion, nodes: data } pour validation (legacy).
     - Sinon : lève ValueError (malformed input).
     """
     if isinstance(data, dict) and "nodes" in data:
         return data
     if isinstance(data, list):
-        return {"schemaVersion": "1.1.0", "nodes": data}
+        return {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": data}
     # Dict sans 'nodes' ou type invalide
     logger.warning(f"_normalize_to_document: input malformed (type={type(data).__name__}, keys={data.keys() if isinstance(data, dict) else 'N/A'})")
     raise ValueError("Invalid document format: expected dict with 'nodes' key or list of nodes")

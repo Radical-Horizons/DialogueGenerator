@@ -74,7 +74,6 @@ def calls_on_loop(dialogues_dir: Path) -> Iterator[list[bool]]:
         ("GET", "/unity-dialogues", None),
         ("GET", "/unity-dialogues/search?q=bonjour", None),
         ("GET", "/unity-dialogues/forgeron", None),
-        ("GET", "/documents/check-migration", None),
         ("GET", "/documents/forgeron", None),
         ("PUT", "/documents/forgeron", {"document": DOCUMENT, "revision": 1}),
         ("DELETE", "/documents/forgeron", None),

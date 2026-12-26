@@ -4,6 +4,7 @@
  * au renommage.
  */
 import * as documentsAPI from '../api/documents'
+import { UNITY_SCHEMA_VERSION } from './unitySchemaVersion'
 
 export const NEW_SCENE_TITLE = 'Nouvelle scène'
 
@@ -49,7 +50,7 @@ export async function createScene({
     const documentId = nextId()
     try {
       await documentsAPI.putDocument(documentId, {
-        document: { schemaVersion: '1.2.0', nodes: [], ...document, title },
+        document: { schemaVersion: UNITY_SCHEMA_VERSION, nodes: [], ...document, title },
         revision: 1,
         validationMode: 'draft',
         createOnly: true,

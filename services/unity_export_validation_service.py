@@ -16,6 +16,7 @@ from services.dialogue_flag_thresholds import (
     MAX_NODES_MAINTAINABILITY,
 )
 from services.game_systems_reputation import validate_dialogue_flags_do_not_store_rep_palier
+from services.unity_document_format import to_canonical_document
 from services.unity_persisted_document_io import (
     read_document_blob,
     resolve_unity_dir,
@@ -59,12 +60,10 @@ class UnityExportValidationResult:
 
 
 def _normalize_document(data: Union[List[Dict[str, Any]], Dict[str, Any]]) -> Dict[str, Any]:
-    """Normalise liste legacy ou document canonique."""
-    if isinstance(data, dict) and "nodes" in data:
-        return data
-    if isinstance(data, list):
-        return {"schemaVersion": "1.2.0", "nodes": data}
-    raise ValueError("Format document invalide : dict avec nodes ou liste de nœuds")
+    """Amène liste legacy ou document à la forme canonique."""
+    if isinstance(data, dict) and "nodes" not in data:
+        raise ValueError("Format document invalide : dict avec nodes ou liste de nœuds")
+    return to_canonical_document(data)
 
 
 def _resolve_node_id(document: Dict[str, Any], path: str) -> Optional[str]:

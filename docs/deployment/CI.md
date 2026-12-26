@@ -86,4 +86,4 @@ Le endpoint `/health` est couvert par les tests API (`tests/api/test_health.py` 
 
 ## Checklist PR graphe
 
-Pour les PR touchant l’éditeur de graphe, voir [PR checklist graph](../../pr-checklist-graph.md). En local : `npm run check:migration` (nécessite l’API démarrée) pour lister les documents v1.1.0 sans choiceId.
+Pour les PR touchant l’éditeur de graphe, voir [PR checklist graph](../../pr-checklist-graph.md).

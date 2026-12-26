@@ -19,6 +19,7 @@ from unittest.mock import MagicMock
 from api.main import app
 from api.dependencies import get_config_service
 from api.routers import graph_io
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 
 # IDs conformes schéma Unity v1.2.0 (32 hex) — utilisés par sample_graph_nodes_edges
 _SAMPLE_NODE_A = "node-a1b2c3d4e5f6789012345678abcdef01"
@@ -208,13 +209,13 @@ class TestGraphSaveAndWrite:
         assert "json_content" in data
         parsed = json.loads(data["json_content"])
         assert isinstance(parsed, dict), "Réponse et fichier doivent être au format document (schemaVersion + nodes)"
-        assert parsed.get("schemaVersion") == "1.1.0"
+        assert parsed.get("schemaVersion") == UNITY_SCHEMA_VERSION
         assert "nodes" in parsed
         assert len(parsed["nodes"]) == 2
         written = Path(self._save_and_write_tmp_path) / "Test_Dialogue.json"
         assert written.exists()
         content = json.loads(written.read_text(encoding="utf-8"))
-        assert content.get("schemaVersion") == "1.1.0"
+        assert content.get("schemaVersion") == UNITY_SCHEMA_VERSION
         assert len(content["nodes"]) == 2
 
     def test_save_and_write_losing_the_creation_race_returns_conflict(

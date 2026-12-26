@@ -22,6 +22,7 @@ from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
 
+from services.unity_document_format import empty_document, to_canonical_document
 from services.scene_version_service import (
     RequestedOrigin,
     SceneStamp,
@@ -157,7 +158,6 @@ class PersistedDocument:
 
     document: dict[str, object]
     revision: int
-    was_legacy_list: bool
     capabilities: DialogueCapabilities
     scene: dict[str, object] | None = None
 
@@ -594,19 +594,10 @@ class DocumentPersistenceService:
         path = base_dir / f"{document_id}.json"
         if not path.exists():
             raise DialogueNotFoundError(document_id)
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        was_legacy_list = isinstance(raw, list)
-        document = (
-            {"schemaVersion": "1.1.0", "nodes": raw}
-            if was_legacy_list
-            else raw
-        )
-        if not isinstance(document, dict):
-            raise ValueError("Le document persisté doit être un objet ou une liste")
+        document = to_canonical_document(json.loads(path.read_text(encoding="utf-8")))
         return PersistedDocument(
             document=without_scene(document),
             revision=self._read_revision(base_dir / f"{document_id}.meta"),
-            was_legacy_list=was_legacy_list,
             capabilities=capabilities,
             scene=self._read_scene(scene_sheet_path(base_dir, document_id)),
         )
@@ -665,7 +656,7 @@ class DocumentPersistenceService:
                             scene=current.scene,
                         )
                     raise DialogueRevisionConflictError(
-                        payload={"schemaVersion": "1.1.0", "nodes": []},
+                        payload=empty_document(),
                         revision=1,
                     )
                 if entry is not None and not existed:

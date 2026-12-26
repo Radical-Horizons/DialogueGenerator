@@ -9,6 +9,7 @@ from services.export_log_service import (
     metadata_from_document,
 )
 from services.llm_usage_service import LLMUsageService
+from services.unity_document_format import empty_document
 from services.unity_persisted_document_io import safe_document_id
 
 
@@ -107,7 +108,7 @@ def record_batch_export_item(
 ) -> None:
     """Journalise une entrée batch (succès ou échec par document)."""
     doc_id = safe_document_id(document_id)
-    doc = document if document is not None else {"schemaVersion": "1.2.0", "nodes": []}
+    doc = document if document is not None else empty_document()
     status = "success" if export_status == "success" else "failure"
     entry = metadata_from_document(
         doc,
