@@ -34,7 +34,14 @@ from services.scene_backup_service import (
     backup_version_name,
 )
 from services.scene_version_service import scene_versions_dir
-from tests.fixtures.scene_backup_library import GUEST, LEA, MARC, SceneLibrary, document
+from tests.fixtures.scene_backup_library import (
+    GUEST,
+    LEA,
+    MARC,
+    SceneLibrary,
+    assert_recovered,
+    document,
+)
 
 
 @pytest.fixture
@@ -413,12 +420,6 @@ def test_unknown_archive_or_scene_is_not_found(library: SceneLibrary) -> None:
 # --- Récupérer une scène absente ------------------------------------------------------------------
 
 
-def _split_revisions(files: dict[str, bytes]) -> tuple[dict[str, bytes], dict[str, dict[str, Any]]]:
-    """Contenus d'une scène à l'octet, et ses sidecars de révision relus."""
-    metas = {name: json.loads(content) for name, content in files.items() if name.endswith(".meta")}
-    return {name: content for name, content in files.items() if name not in metas}, metas
-
-
 def test_deleted_scene_comes_back_whole_to_its_owner(library: SceneLibrary) -> None:
     """R4, scène supprimée : contenus à l'octet, propriétaire et dates d'origine, dernier auteur inconnu."""
     library.write_complete_scene()
@@ -432,17 +433,8 @@ def test_deleted_scene_comes_back_whole_to_its_owner(library: SceneLibrary) -> N
     recovery = library.service.recover(archive.id, "forgeron", LEA)
 
     assert (recovery.scene.outcome, recovery.scene.owner_kept) == ("recreated", True)
-    contents, metas = _split_revisions(files)
-    recovered_contents, recovered_metas = _split_revisions(library.files())
-    assert recovered_contents == contents
-    assert len(recovered_metas) == 3
-    for name, meta in recovered_metas.items():
-        assert meta == {
-            **metas[name],
-            "revision": meta["recovered_revision"],
-            "recovered_revision": meta["recovered_revision"],
-            "recovered_from_revision": metas[name]["revision"],
-        }
+    assert len([name for name in files if name.endswith(".meta")]) == 3
+    assert_recovered(files, library.files())
     assert entry is not None
     assert library.index.find_by_document_id("forgeron") == replace(entry, last_modified_by=None)
     current, listed = library.persistence.history.list_versions(library.base_dir, "forgeron", MARC)
@@ -506,7 +498,7 @@ def test_leftovers_of_another_scene_do_not_mix_with_the_recovered_one(
     (orphan_versions / "index.json").write_text("[]", encoding="utf-8")
 
     library.service.recover(archive.id, "forgeron", MARC)
-    assert _split_revisions(library.files())[0] == _split_revisions(files)[0]
+    assert_recovered(files, library.files())
     assert list((library.assets / "Versions").iterdir()) == []
 
 

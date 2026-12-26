@@ -20,8 +20,6 @@ from services.author_data_backup import AuthorData, default_author_data_root
 from services.configuration_service import ConfigurationService
 from services.vocabulary_service import VocabularyService
 from services.narrative_guides_service import NarrativeGuidesService
-from services.prompt_enricher import PromptEnricher
-from services.prompt_builder import PromptBuilder
 from services.skill_catalog_service import SkillCatalogService
 from services.trait_catalog_service import TraitCatalogService
 from services.preset_service import PresetService
@@ -640,29 +638,10 @@ class ServiceContainer:
             Instance de PromptEngine.
         """
         if self._prompt_engine is None:
-            # Injecter ContextBuilder et services pour éviter les instanciations redondantes
-            context_builder = self.get_context_builder()
-            vocab_service = self.get_vocabulary_service()
-            guides_service = self.get_narrative_guides_service()
-            
-            # Créer PromptEnricher avec les services injectés
-            enricher = PromptEnricher(
-                vocab_service=vocab_service,
-                guides_service=guides_service
-            )
-            
-            # Créer PromptBuilder avec les dépendances
-            prompt_builder = PromptBuilder(
-                context_builder=context_builder,
-                enricher=enricher
-            )
-            
             self._prompt_engine = PromptEngine(
-                context_builder=context_builder,
-                vocab_service=vocab_service,
-                guides_service=guides_service,
-                enricher=enricher,
-                prompt_builder=prompt_builder
+                context_builder=self.get_context_builder(),
+                vocab_service=self.get_vocabulary_service(),
+                guides_service=self.get_narrative_guides_service(),
             )
             logger.info("PromptEngine initialisé dans le container avec toutes les dépendances injectées.")
         return self._prompt_engine

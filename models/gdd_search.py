@@ -8,6 +8,12 @@ from models.context_selection import SelectedElements, SelectionMode
 from utils.text_folding import comparable_name
 
 
+SearchFallbackReason = Literal[
+    "token_limit", "time_limit", "tools_unsupported", "llm_error", "no_submission", "cancelled"
+]
+"""Cause d'un repli sur les seules fiches imposées."""
+
+
 class SelectContextRequest(BaseModel):
     """Requête de sélection automatique du contexte GDD.
 
@@ -107,9 +113,7 @@ class SelectionTrace(BaseModel):
     max_tokens_target: int = Field(..., description="Taille visée du contexte")
     context_tokens: int = Field(0, description="Tokens du contexte rendu avec la sélection")
     over_target_tokens: int = Field(0, description="Dépassement de la taille visée par ce contexte (0 = aucun)")
-    fallback_reason: Optional[
-        Literal["token_limit", "time_limit", "tools_unsupported", "llm_error", "no_submission", "cancelled"]
-    ] = Field(None, description="Cause du repli sur les fiches imposées")
+    fallback_reason: Optional[SearchFallbackReason] = Field(None, description="Cause du repli sur les fiches imposées")
     fallback_detail: Optional[str] = Field(None, description="Précision sur le repli")
 
 

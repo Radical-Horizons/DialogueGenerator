@@ -117,6 +117,22 @@ def test_scene_place_brings_its_fiches(
     assert enriched.locations_excerpt == ["Côte des Brisants"]
 
 
+@pytest.mark.parametrize("scene_location", [{"lieu": "PÔRT-GRIS"}, {"lieu": "Côte des Brisants", "sous_lieu": "pôrt-gris"}])
+def test_place_already_excerpted_is_not_sent_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scene_location: Dict[str, str]
+) -> None:
+    """Une fiche de lieu choisie en extrait le reste, même si la scène l'écrit avec d'autres accents."""
+    monkeypatch.setenv("GDD_DISK_CACHE", "false")
+
+    enriched = enrich_context_selections_for_scene(
+        {"scene_location": scene_location, "locations_excerpt": ["Port-gris", "Cote des Brisants"]},
+        SceneDramatis(player_character_id="Uresaïr", npc_speaker_id="Ambre du Quai"),
+        context_builder=build_scene_gdd(tmp_path / "gdd"),
+    )
+
+    assert enriched.locations_full == []
+
+
 @pytest.mark.parametrize(
     ("sous_lieu", "full"), [("Le grenier", ["Le grenier"]), (None, ["Port-Gris"])], ids=["sous-lieu", "lieu"]
 )

@@ -235,7 +235,9 @@ describe('Relire la scène (story 20.14 lot B)', () => {
   })
 
   it('budget atteint : message sous le bouton, aucun groupe', async () => {
-    vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValue({ response: { status: 429 } })
+    vi.mocked(sceneReviewAPI.reviewScene).mockRejectedValue({
+      response: { status: 429, data: { error: { code: 'QUOTA_EXCEEDED', message: 'Quota' } } },
+    })
     renderPopover()
     await act(async () => {
       fireEvent.click(screen.getByTestId('scene-health-review-run'))

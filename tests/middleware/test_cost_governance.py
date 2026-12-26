@@ -62,7 +62,8 @@ def test_middleware_blocks_at_100_percent(temp_budget_file):
     # Configurer le budget à 100€ dépensés sur 100€ (100%)
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
-    repository.update_budget("default_user", current_month, 100.0, 100.0)
+    repository.set_quota("default_user", current_month, 100.0)
+    repository.add_cost("default_user", current_month, 100.0, 100.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()
@@ -138,7 +139,8 @@ def test_middleware_warns_at_90_percent(temp_budget_file):
     # Configurer le budget à 90€ dépensés sur 100€ (90%)
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
-    repository.update_budget("default_user", current_month, 90.0, 100.0)
+    repository.set_quota("default_user", current_month, 100.0)
+    repository.add_cost("default_user", current_month, 90.0, 100.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()
@@ -242,7 +244,8 @@ def test_middleware_concurrent_requests_at_90_percent(temp_budget_file):
     # Configurer le budget à 90€ dépensés sur 100€ (90%)
     repository = FileCostBudgetRepository(storage_file=str(temp_budget_file))
     current_month = datetime.now().strftime("%Y-%m")
-    repository.update_budget("default_user", current_month, 90.0, 100.0)
+    repository.set_quota("default_user", current_month, 100.0)
+    repository.add_cost("default_user", current_month, 90.0, 100.0)
     
     # Créer l'app de test avec le middleware
     test_app = FastAPI()
