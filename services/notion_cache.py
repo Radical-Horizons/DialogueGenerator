@@ -8,7 +8,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 # Chemin par défaut pour le cache Notion
-DEFAULT_CACHE_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "notion_cache"
+DEFAULT_CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "notion_cache"
 
 
 class NotionCache:

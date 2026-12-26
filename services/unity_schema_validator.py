@@ -50,7 +50,7 @@ def _validate_with_renderer_structured(
     ]
 
 # Chemin relatif depuis la racine du projet
-_SCHEMA_PATH = Path(__file__).parent.parent.parent / "docs" / "resources" / "dialogue-format.schema.json"
+_SCHEMA_PATH = Path(__file__).resolve().parents[1] / "docs" / "resources" / "dialogue-format.schema.json"
 
 # Cache du schéma chargé
 _schema_cache: Optional[Dict[str, Any]] = None

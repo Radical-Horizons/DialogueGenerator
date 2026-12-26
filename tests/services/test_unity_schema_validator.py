@@ -17,12 +17,9 @@ from services.unity_schema_validator import (
 class TestUnitySchemaValidator:
     """Tests pour le validateur de schéma Unity."""
     
-    def test_schema_exists_false(self):
-        """Test de vérification d'existence du schéma (peut être False)."""
-        result = schema_exists()
-        
-        # Le schéma peut exister ou non selon l'environnement
-        assert isinstance(result, bool)
+    def test_the_versioned_schema_is_found(self):
+        """Introuvable, la validation retomberait sans bruit sur un contrôle sommaire."""
+        assert schema_exists()
     
     def test_load_unity_schema_not_found(self, tmp_path):
         """Test de chargement avec schéma absent."""
@@ -165,12 +162,10 @@ class TestUnitySchemaV1_1_0:
     @pytest.fixture
     def real_schema_path(self):
         """Chemin réel du schéma (docs/resources)."""
-        return Path(__file__).resolve().parent.parent.parent.parent / "docs" / "resources" / "dialogue-format.schema.json"
+        return Path(__file__).resolve().parents[2] / "docs" / "resources" / "dialogue-format.schema.json"
 
     def test_load_unity_schema_v1_1_0_structure(self, real_schema_path):
         """Schéma chargé doit être v1.1.0 : racine objet, schemaVersion requis, choiceId dans choices."""
-        if not real_schema_path.exists():
-            pytest.skip("Schéma dialogue-format.schema.json absent")
         with patch("services.unity_schema_validator._SCHEMA_PATH", real_schema_path):
             import services.unity_schema_validator
             services.unity_schema_validator._schema_cache = None
@@ -190,8 +185,6 @@ class TestUnitySchemaV1_1_0:
 
     def test_validate_unity_json_v1_1_0_document_valid(self, real_schema_path):
         """Document v1.1.0 avec schemaVersion et choices[].choiceId doit être valide."""
-        if not real_schema_path.exists():
-            pytest.skip("Schéma dialogue-format.schema.json absent")
         document = {
             "schemaVersion": "1.2.0",
             "nodes": [
@@ -215,8 +208,6 @@ class TestUnitySchemaV1_1_0:
 
     def test_validate_unity_json_v1_1_0_document_missing_schema_version(self, real_schema_path):
         """Document sans schemaVersion doit être refusé (v1.1.0)."""
-        if not real_schema_path.exists():
-            pytest.skip("Schéma dialogue-format.schema.json absent")
         document = {
             "nodes": [
                 {"id": "node-start", "line": "Test"},
@@ -232,8 +223,6 @@ class TestUnitySchemaV1_1_0:
 
     def test_validate_unity_json_v1_1_0_document_choices_without_choice_id(self, real_schema_path):
         """Document v1.1.0 avec choice sans choiceId doit être refusé."""
-        if not real_schema_path.exists():
-            pytest.skip("Schéma dialogue-format.schema.json absent")
         document = {
             "schemaVersion": "1.2.0",
             "nodes": [
@@ -256,8 +245,6 @@ class TestUnitySchemaV1_1_0:
 
     def test_validate_unity_json_structured_refuses_document_without_choice_id(self, real_schema_path):
         """Document v1.1.0 avec choice sans choiceId : erreur structurée (code, message, path)."""
-        if not real_schema_path.exists():
-            pytest.skip("Schéma dialogue-format.schema.json absent")
         document = {
             "schemaVersion": "1.2.0",
             "nodes": [
@@ -283,8 +270,6 @@ class TestUnitySchemaV1_1_0:
 
     def test_validate_unity_json_structured_rejects_invalid_choice_test(self, real_schema_path):
         """Test choix avec espace dans compétence : message actionnable, pas de regex."""
-        if not real_schema_path.exists():
-            pytest.skip("Schéma dialogue-format.schema.json absent")
         document = {
             "schemaVersion": "1.2.0",
             "nodes": [
@@ -316,8 +301,6 @@ class TestUnitySchemaV1_1_0:
 
     def test_validate_unity_json_structured_accepts_valid_document(self, real_schema_path):
         """Document v1.1.0 valide avec choiceId : validation structurée réussit (True, [])."""
-        if not real_schema_path.exists():
-            pytest.skip("Schéma dialogue-format.schema.json absent")
         document = {
             "schemaVersion": "1.2.0",
             "nodes": [
@@ -341,8 +324,6 @@ class TestUnitySchemaV1_1_0:
 
     def test_validate_unity_json_v1_2_0_document_with_stable_id_and_title(self, real_schema_path):
         """Document v1.2.0 avec id stable (node-xxx) et title doit être valide."""
-        if not real_schema_path.exists():
-            pytest.skip("Schéma dialogue-format.schema.json absent")
         document = {
             "schemaVersion": "1.2.0",
             "nodes": [
@@ -385,8 +366,6 @@ class TestUnitySchemaV1_1_0:
         ``NODE_…_CHOICE_N`` ; on ne réécrit pas l'id d'un dialogue écrit, le schéma
         l'accepte. Un uuid nu ou un id de nœud de test (dérivé du graphe) reste refusé.
         """
-        if not real_schema_path.exists():
-            pytest.skip("Schéma dialogue-format.schema.json absent")
         document = {
             "schemaVersion": "1.2.0",
             "nodes": [
