@@ -758,3 +758,8 @@ nouvelle entrée de `deferred-work.md`.
   evidence: expand-tree n'a pas d'appelant front aujourd'hui ; deux assertions dans `tests/api/test_graph_expand_tree.py` suffiraient.
   status: done (dette 2026-12-26) — `test_expand_tree_dry_run_costs_the_replies_at_their_cap` : sept appels au plafond demandé, un plafond plus haut que l'estimation n'y change rien.
 
+- source_spec: PR `fix/enregistrement-sans-perte`
+  summary: `test_unity_export_normalizer.py` modifie la fixture partagée `RAW_POST_GENERATION_DOCUMENT`.
+  evidence: Copie en surface puis `choiceId` ajouté en place ; `test_raw_validator_flags_missing_choice_id_and_target_node` échoue s'il passe après (ordre de la suite complète : il passe avant, donc vert).
+  status: done (dette 2026-12-26) — le test travaille sur une copie profonde ; `test_unity_schema_save_contract.py` passe quel que soit l'ordre.
+

@@ -1,6 +1,7 @@
 """Tests unity_export_normalizer (Epic 5 retro T1)."""
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 
@@ -106,8 +107,7 @@ class TestUnityExportNormalizer:
         """Régression : génération graphe START + choix test sans choiceId/targetNode."""
         from tests.fixtures.unity_post_generation import RAW_POST_GENERATION_DOCUMENT
 
-        doc = dict(RAW_POST_GENERATION_DOCUMENT)
-        doc["nodes"] = [dict(RAW_POST_GENERATION_DOCUMENT["nodes"][0])]
+        doc = copy.deepcopy(RAW_POST_GENERATION_DOCUMENT)
         result = validate_unity_export_document(doc)
         assert result.is_valid is True, result.errors
         choice = doc["nodes"][0]["choices"][0]

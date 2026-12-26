@@ -247,7 +247,7 @@ class TestContextBuilderGDDLoading:
         cb.load_gdd_files()
 
         assert cb.species == [] # Should be an empty list
-        assert f"Erreur de décodage JSON pour {malformed_json_path.name}" in caplog.text
+        assert f"Fichier GDD illisible, ses fiches manquent : {malformed_json_path.name}" in caplog.text
          # Ensure other files were loaded
         assert len(cb.characters) == 1
 
@@ -268,7 +268,7 @@ class TestContextBuilderGDDLoading:
         
         # The attribute should remain an empty list as per default or if type check fails
         assert cb.communities == [] 
-        assert f"Type de données inattendu pour communautes dans {communities_file_path.name}" in caplog.text
+        assert f"Fichier GDD illisible, ses fiches manquent : {communities_file_path.name}" in caplog.text
 
     def test_load_gdd_files_structure_macro_micro_as_dict(self, mock_gdd_project_root, dummy_context_config_file, caplog):
         """Tests loading structure_macro.json and structure_micro.json when they are single dictionaries."""

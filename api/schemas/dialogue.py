@@ -838,8 +838,7 @@ class UnitySchemaSectionSummary(BaseModel):
 class UnitySchemaReferenceResponse(BaseModel):
     """Métadonnées schéma Unity de référence (Story 5.3 / FR51)."""
 
-    available: bool = Field(..., description="True si le fichier schéma est présent")
-    version: Optional[str] = Field(None, description="Version du schéma (ex. 1.2.0)")
+    version: str = Field(..., description="Version du schéma (ex. 1.2.0)")
     source_path: str = Field(..., description="Chemin canonique du fichier schéma")
     required_root_fields: List[str] = Field(default_factory=list)
     sections: List[UnitySchemaSectionSummary] = Field(default_factory=list)
