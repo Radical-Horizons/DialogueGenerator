@@ -94,12 +94,10 @@ async def test_generate_nodes_for_all_choices_basic(mock_llm_client, mock_genera
     mock_generation_service.enrich_with_ids.side_effect = mock_enriched_nodes
     
     instructions = "Continue la conversation"
-    context = {}
     
     result = await service.generate_nodes_for_all_choices(
         parent_node=sample_parent_node_with_choices,
         instructions=instructions,
-        context=context,
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None
@@ -162,12 +160,10 @@ async def test_generate_nodes_for_all_choices_filters_connected(mock_llm_client,
     mock_generation_service.generate_dialogue_node = AsyncMock(side_effect=[mock_response, mock_response_2])
     
     instructions = "Continue la conversation"
-    context = {}
     
     result = await service.generate_nodes_for_all_choices(
         parent_node=sample_parent_node_with_connected_choices,
         instructions=instructions,
-        context=context,
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None
@@ -234,7 +230,6 @@ async def test_generate_nodes_for_all_choices_id_format(mock_llm_client, mock_ge
     result = await service.generate_nodes_for_all_choices(
         parent_node=sample_parent_node_with_choices,
         instructions="Test",
-        context={},
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None
@@ -279,7 +274,6 @@ async def test_generate_nodes_for_all_choices_empty_choices(mock_llm_client, moc
     result = await service.generate_nodes_for_all_choices(
         parent_node=parent_node,
         instructions="Test",
-        context={},
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None
@@ -347,7 +341,6 @@ async def test_generate_nodes_for_all_choices_partial_failure(
     result = await service.generate_nodes_for_all_choices(
         parent_node=sample_parent_node_with_choices,
         instructions="Test",
-        context={},
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None,
@@ -434,7 +427,6 @@ async def test_generate_nodes_for_all_choices_expands_test_choices_to_four_nodes
     result = await service.generate_nodes_for_all_choices(
         parent_node=parent_node,
         instructions="Continue",
-        context={},
         llm_client=mock_llm_client,
         system_prompt_override=None,
         max_choices=None,
@@ -474,7 +466,6 @@ async def test_cancelled_batch_stops_its_calls(
         GraphGenerationService(mock_generation_service).generate_nodes_for_all_choices(
             parent_node=sample_parent_node_with_choices,
             instructions="Continue",
-            context={},
             llm_client=mock_llm_client,
         )
     )
