@@ -403,7 +403,7 @@ describe('flags', () => {
     expect(body.document.dialogueFlags).toEqual([
       expect.objectContaining({ flagId: 'forge_ouverte' }),
     ])
-    await waitFor(() => expect(screen.getByText(/^Enregistré · /)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/^ENREGISTRÉ · /)).toBeInTheDocument())
 
     vi.mocked(documentsAPI.getDocument).mockResolvedValueOnce({
       document: body.document,
@@ -429,7 +429,7 @@ describe('flags', () => {
     await waitFor(() => expect(documentsAPI.putDocument).toHaveBeenCalled())
   })
 
-  it('enregistrement en échec : la fenêtre le dit', async () => {
+  it('enregistrement en échec : la fenêtre le dit comme la barre d’état', async () => {
     vi.mocked(documentsAPI.putDocument).mockRejectedValue(new Error('disque plein'))
     render(<Harness />)
     await open()
@@ -439,8 +439,18 @@ describe('flags', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Flags du dialogue' })
     await waitFor(() =>
-      expect(within(dialog).getByText('Non enregistré')).toBeInTheDocument(),
+      expect(within(dialog).getByText("ÉCHEC D'ENREGISTREMENT")).toBeInTheDocument(),
     )
+  })
+
+  it('hors ligne : la fenêtre le dit, comme la barre d’état', async () => {
+    render(<Harness />)
+    await open()
+    choose('Flags du dialogue')
+    const dialog = await screen.findByRole('dialog', { name: 'Flags du dialogue' })
+    act(() => useGraphStore.setState({ syncStatus: 'offline' }))
+
+    expect(within(dialog).getByTestId('graph-save-status-mono')).toHaveTextContent(/^HORS LIGNE/)
   })
 
   it('lecture seule : ni ajout, ni retrait, ni saisie', async () => {
