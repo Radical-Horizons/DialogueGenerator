@@ -317,7 +317,7 @@ export function createPlacement(store: SlotStore, runtime: SlotRuntime, options:
   /** « Garder ce qui est écrit », job arrêté ou fini : la réplique posée, `null` si le texte attend encore. */
   const keepWaiting = async (key: string): Promise<string | null> => {
     const generation = store.getState().generations[key]
-    if (!generation || openDialogueId(useGraphStore.getState()) !== generation.dialogueId) return null
+    if (!generation || !isSceneOpen(useGraphStore.getState(), generation.dialogueId)) return null
     let placed: Placed
     runtime.placing.add(key)
     try {

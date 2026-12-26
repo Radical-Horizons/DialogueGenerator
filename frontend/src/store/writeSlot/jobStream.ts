@@ -73,6 +73,8 @@ export function openJobStream(url: string, handlers: JobStreamHandlers): JobStre
     source.close()
   }
   const lose = () => {
+    // Onglet masqué : aucune image ne passe, le texte déjà reçu attend encore ici.
+    flush()
     close()
     handlers.onLost()
   }

@@ -80,6 +80,14 @@ describe('openJobStream', () => {
     expect(source.readyState).toBe(FakeEventSource.CLOSED)
   })
 
+  it('perdu dans un onglet masqué, sans aucune image : le texte déjà reçu passe avant la perte', () => {
+    const { onProgress, onLost, source } = open()
+    source.emit({ type: 'draft', draft: draft('Je pars.') })
+    source.cut(FakeEventSource.CLOSED)
+    expect(onProgress).toHaveBeenCalledWith({ draft: draft('Je pars.'), trace: '' })
+    expect(onProgress.mock.invocationCallOrder[0]).toBeLessThan(onLost.mock.invocationCallOrder[0])
+  })
+
   it('serveur muet : perdu une seule fois', () => {
     const { onLost } = open()
     vi.advanceTimersByTime(SSE_STALL_TIMEOUT_MS * 3)

@@ -9,6 +9,8 @@ import { useReceivedTextsStore } from './receivedTexts'
 import { WRITE_SLOT_RECONNECT_GRACE_MS, useWriteSlotStore, writeSlotKey, type WriteSlotTarget } from './writeSlotStore'
 import { cancelGenerateNodeJob, createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { FakeEventSource, lastStream } from '../testFixtures/generationJobs'
+import { noteGraphEditorMounted, noteGraphEditorUnmounted } from './utils/dialogueOrigin'
+import { readPersistedResults } from './writeSlot/persistence'
 
 vi.mock('../api/graphGenerationJobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/graphGenerationJobs')>()),
@@ -140,6 +142,55 @@ describe('« Garder ce qui est écrit » pendant l’écriture', () => {
     })
     await flush()
     expect(lines()).toEqual(['Bonjour.', 'Je pars, voilà.'])
+  })
+})
+
+describe('texte partiel qui ne peut pas se poser', () => {
+  const draft = { title: '', line: 'Je pars', choices: [] }
+  const stopped = { success: true, draft, cost_engaged_usd: 0.005 }
+
+  it('scène quittée avant l’arrêt : rien n’enregistrerait la réplique, le texte attend le retour', async () => {
+    await generate()
+    act(() => lastStream().emit({ type: 'draft', draft }))
+    let stop: (response: typeof stopped) => void = () => {}
+    vi.mocked(cancelGenerateNodeJob).mockReturnValue(new Promise((resolve) => (stop = resolve)))
+    let kept: Promise<unknown> = Promise.resolve()
+    act(() => void (kept = slots().keepWritten(KEY)))
+    noteGraphEditorUnmounted(graph())
+    try {
+      await act(async () => {
+        stop(stopped)
+        await kept
+      })
+      expect(lines()).toEqual(['Bonjour.'])
+      expect(slots().generations[KEY]).toMatchObject({ status: 'interrupted', draft: { line: 'Je pars' } })
+      expect(Object.keys(readPersistedResults())).toEqual([KEY])
+    } finally {
+      noteGraphEditorMounted()
+    }
+    await act(async () => void (await slots().keepWritten(KEY)))
+    expect(lines()).toEqual(['Bonjour.', 'Je pars'])
+  })
+
+  it('pose en échec : le texte va aux textes sans place', async () => {
+    await generate()
+    vi.mocked(cancelGenerateNodeJob).mockResolvedValue(stopped)
+    await act(async () => void (await slots().interrupt(KEY)))
+    const { createEmptyNode } = graph()
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    useGraphStore.setState({
+      createEmptyNode: () => {
+        throw new Error('pose refusée')
+      },
+    })
+    try {
+      await act(async () => void (await slots().keepWritten(KEY)))
+    } finally {
+      useGraphStore.setState({ createEmptyNode })
+      logged.mockRestore()
+    }
+    expect(useReceivedTextsStore.getState().texts).toMatchObject([{ reason: 'request', line: 'Je pars', costUsd: 0.005 }])
+    expect(slots().generations).toEqual({})
   })
 })
 
