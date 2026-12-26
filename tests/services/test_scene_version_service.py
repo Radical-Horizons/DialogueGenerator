@@ -218,7 +218,7 @@ def test_deleting_an_empty_card_keeps_nothing(library: Library) -> None:
     assert len(library.list()) == count
 
 
-@pytest.mark.parametrize("origin", ["lot", "rename", "restore", "merge", "conflict"])
+@pytest.mark.parametrize("origin", ["lot", "rename", "restore", "merge", "conflict", "recovery"])
 def test_requested_origin_is_kept_whatever_the_rhythm(library: Library, origin: str) -> None:
     """Le client dit ce qui remplace l'état ; la poursuite, sans origine, n'en garde pas d'autre."""
     library.write(_document(_node("START", "Départ !")))

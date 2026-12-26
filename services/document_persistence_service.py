@@ -10,6 +10,7 @@ import logging
 import os
 from pathlib import Path
 import threading
+import time
 from typing import TYPE_CHECKING, Literal, Mapping
 from uuid import uuid4
 
@@ -138,6 +139,7 @@ class DialogueRevisionConflictError(Exception):
     revision: int
     scene: dict[str, object] | None = None
     save_id: str | None = None
+    recovered_revision: int | None = None
 
 
 class SceneContentUnreadableError(ValueError):
@@ -164,6 +166,8 @@ class PersistedDocument:
     scene: dict[str, object] | None = None
     save_id: str | None = None
     """Enregistrement du client qui a écrit cette révision, s'il s'est nommé."""
+    recovered_revision: int | None = None
+    """Révision posée quand la scène est revenue d'une sauvegarde."""
 
 
 @dataclass(frozen=True)
@@ -180,6 +184,7 @@ class PersistedEditJournal:
 
     journal: dict[str, object]
     revision: int
+    recovered_revision: int | None = None
 
 
 @dataclass(frozen=True)
@@ -227,6 +232,22 @@ def edit_journal_paths(journal_base_dir: Path, document_id: str) -> tuple[Path, 
         journal_base_dir / f"{document_id}.journal.json",
         journal_base_dir / f"{document_id}.journal.meta",
     )
+
+
+def _recovered_meta(archived: bytes | None, defaults: Mapping[str, object]) -> bytes:
+    """Sidecar d'un fichier récupéré, à une révision qu'aucun client n'a pu atteindre.
+
+    La révision archivée est basse : l'onglet resté ouvert sur la scène d'avant l'a dépassée, et une
+    écriture de plus tomberait un jour sur la sienne. L'horloge en millisecondes passe devant toutes.
+    """
+    known = parse_object(archived) or {}
+    archived_revision = known.get("revision")
+    revision = 1 + max(
+        time.time_ns() // 1_000_000,
+        archived_revision if isinstance(archived_revision, int) else 0,
+    )
+    payload = {**defaults, **known, "revision": revision, "recovered_revision": revision}
+    return json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
 
 
 def empty_edit_journal() -> dict[str, object]:
@@ -476,10 +497,20 @@ class DocumentPersistenceService:
             return 1
 
     @staticmethod
+    def _read_recovered_revision(path: Path) -> int | None:
+        """Révision posée à la récupération ; ``None`` pour une scène jamais récupérée."""
+        payload = parse_object(path.read_bytes()) if path.exists() else None
+        value = payload.get("recovered_revision") if payload else None
+        return value if isinstance(value, int) else None
+
+    @staticmethod
     def _meta_bytes(
-        revision: int, created_at: str | None = None, save_id: str | None = None
+        revision: int,
+        created_at: str | None = None,
+        save_id: str | None = None,
+        recovered_revision: int | None = None,
     ) -> bytes:
-        """Sérialise un sidecar de révision, avec date de création et enregistrement si connus."""
+        """Sérialise un sidecar de révision, avec ce qui est connu du reste."""
         payload: dict[str, object] = {
             "revision": revision,
             "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -488,6 +519,8 @@ class DocumentPersistenceService:
             payload["created_at"] = created_at
         if save_id:
             payload["save_id"] = save_id
+        if recovered_revision is not None:
+            payload["recovered_revision"] = recovered_revision
         return json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
 
     @staticmethod
@@ -615,6 +648,7 @@ class DocumentPersistenceService:
             capabilities=capabilities,
             scene=self._read_scene(scene_sheet_path(base_dir, document_id)),
             save_id=self._read_meta_text(base_dir / f"{document_id}.meta", "save_id"),
+            recovered_revision=self._read_recovered_revision(base_dir / f"{document_id}.meta"),
         )
 
     def write_document(
@@ -686,6 +720,12 @@ class DocumentPersistenceService:
                 if existed
                 else datetime.now(timezone.utc).isoformat()
             )
+            # Une scène d'avant la récupération l'a remplacée : les autres onglets fusionnent avec elle.
+            recovered_revision = (
+                None
+                if version_origin == "recovery"
+                else self._read_recovered_revision(meta_path)
+            )
             snapshot = self._snapshot([document_path, meta_path, scene_path])
             recorded = self._recorded_stamp(entry, document_path) if existed else None
             actor_id = self._referenced_actor_id(current_user)
@@ -705,7 +745,8 @@ class DocumentPersistenceService:
                 elif has_scene or not existed:
                     unlink_with_retry(scene_path)
                 self._replace_file(
-                    meta_path, self._meta_bytes(new_revision, created_at, save_id)
+                    meta_path,
+                    self._meta_bytes(new_revision, created_at, save_id, recovered_revision),
                 )
                 if entry is not None:
                     self._repository.update_after_write(document_id, actor_id)
@@ -782,6 +823,7 @@ class DocumentPersistenceService:
             revision=current.revision,
             scene=current.scene,
             save_id=current.save_id,
+            recovered_revision=current.recovered_revision,
         )
 
     def _index_document(self, document_id: str, document: dict[str, object]) -> None:
@@ -1096,7 +1138,11 @@ class DocumentPersistenceService:
             # révision, et la prochaine écriture le remplace.
             logger.warning("Journal d'édition illisible pour %s : repart vide", document_id)
             journal = empty_edit_journal()
-        return PersistedEditJournal(journal=journal, revision=revision)
+        return PersistedEditJournal(
+            journal=journal,
+            revision=revision,
+            recovered_revision=self._read_recovered_revision(meta_path),
+        )
 
     def write_edit_journal(
         self,
@@ -1125,13 +1171,17 @@ class DocumentPersistenceService:
                 raise DialogueRevisionConflictError(
                     payload=current.journal,
                     revision=current.revision,
+                    recovered_revision=current.recovered_revision,
                 )
             new_revision = current.revision + 1
             journal_path, meta_path = edit_journal_paths(journal_base_dir, document_id)
             snapshot = self._snapshot([journal_path, meta_path])
             try:
                 self._replace_file(journal_path, self._document_bytes(journal))
-                self._replace_file(meta_path, self._meta_bytes(new_revision))
+                self._replace_file(
+                    meta_path,
+                    self._meta_bytes(new_revision, recovered_revision=current.recovered_revision),
+                )
             except Exception:
                 self._restore(snapshot)
                 logger.exception(
@@ -1287,8 +1337,19 @@ class DocumentPersistenceService:
             self._scene_file_path(base_dir, relative)
             for relative in scene_companion_paths(document_id)
         )
+        files = dict(archived.files)
+        dialogue, meta, _, _, layout, layout_meta, journal, journal_meta = scene_companion_paths(
+            document_id
+        )
+        for content_path, sidecar, defaults in (
+            (dialogue, meta, {"created_at": archived.created_at}),
+            (layout, layout_meta, {}),
+            (journal, journal_meta, {}),
+        ):
+            if content_path in files:
+                files[sidecar] = _recovered_meta(files.get(sidecar), defaults)
         contents = {
-            self._scene_file_path(base_dir, relative): archived.files.get(relative)
+            self._scene_file_path(base_dir, relative): files.get(relative)
             for relative in scene_companion_paths(document_id)
         }
         prefix = _versions_prefix(document_id)

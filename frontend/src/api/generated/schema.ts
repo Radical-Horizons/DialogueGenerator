@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 4c4368f64e2274ee
+// Schéma : 0b277c5133f3795c
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -868,6 +868,7 @@ export interface components {
             revision: number;
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
             saveId: string | null;
+            recoveredRevision: number | null;
         };
         EditJournalContent: {
             entries?: {
@@ -877,6 +878,7 @@ export interface components {
         EditJournalGetResponse: {
             journal: any;
             revision: number;
+            recoveredRevision: number | null;
         };
         EstimateCostPerNodeBreakdown: {
             choice_index: number | null;
@@ -2159,7 +2161,7 @@ export interface components {
             createOnly?: boolean;
             /** @default false */
             mustExist?: boolean;
-            versionOrigin?: ("lot" | "rename" | "restore" | "merge" | "conflict") | null;
+            versionOrigin?: ("lot" | "rename" | "restore" | "merge" | "conflict" | "recovery") | null;
             saveId?: string | null;
             afterSaveId?: string | null;
         };
@@ -2509,7 +2511,7 @@ export interface components {
             by: string | null;
             id: string;
             /** @enum {string} */
-            origin: "writing" | "deletion" | "lot" | "rename" | "restore" | "merge" | "conflict" | "backup";
+            origin: "writing" | "deletion" | "lot" | "rename" | "restore" | "merge" | "conflict" | "recovery" | "backup";
             name: string | null;
             replyCount: number;
         };

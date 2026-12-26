@@ -99,7 +99,7 @@ def test_deleted_line_is_found_again(scene_client: Storage) -> None:
     assert (content["scene"], content["layout"]) == (None, None)
 
 
-@pytest.mark.parametrize("origin", ["lot", "rename", "restore", "merge", "conflict"])
+@pytest.mark.parametrize("origin", ["lot", "rename", "restore", "merge", "conflict", "recovery"])
 def test_put_carries_the_origin(scene_client: Storage, origin: str) -> None:
     """``versionOrigin`` donne son libellé à l'état remplacé."""
     client, _ = scene_client

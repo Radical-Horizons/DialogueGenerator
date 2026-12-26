@@ -91,7 +91,11 @@ def test_get_absent_journal_is_empty_at_revision_one(journal_client: Storage) ->
     response = client.get("/api/v1/documents/scene/journal")
 
     assert response.status_code == 200
-    assert response.json() == {"journal": {"entries": {}}, "revision": 1}
+    assert response.json() == {
+        "journal": {"entries": {}},
+        "revision": 1,
+        "recoveredRevision": None,
+    }
     assert not journal_dir.exists()
 
 
@@ -108,7 +112,7 @@ def test_unreadable_journal_starts_empty_and_can_be_rewritten(journal_client: St
 
     read = client.get("/api/v1/documents/scene/journal")
     assert read.status_code == 200
-    assert read.json() == {"journal": {"entries": {}}, "revision": 2}
+    assert read.json() == {"journal": {"entries": {}}, "revision": 2, "recoveredRevision": None}
 
     written = client.put(
         "/api/v1/documents/scene/journal",
@@ -183,7 +187,11 @@ def test_stale_revision_is_409_with_server_state(journal_client: Storage) -> Non
     )
 
     assert stale.status_code == 409
-    assert stale.json() == {"journal": _journal("Serveur."), "revision": 2}
+    assert stale.json() == {
+        "journal": _journal("Serveur."),
+        "revision": 2,
+        "recoveredRevision": None,
+    }
     assert client.get("/api/v1/documents/scene/journal").json()["journal"] == _journal(
         "Serveur."
     )
