@@ -33,6 +33,7 @@ vi.mock('../utils/graphJournal', async (importOriginal) => {
 
 const ACCOUNT = { id: 'ana', username: 'ana', role: 'writer', is_active: true } as const
 const INITIAL_AUTH = { ...useAuthStore.getState(), user: ACCOUNT }
+const NETWORK_ERROR = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
 const DOC_ID = 'scene-a'
 const JOURNAL_KEY = { userId: ACCOUNT.id, documentId: DOC_ID }
 const SERVER_LINE = '« Entre. »'
@@ -75,9 +76,7 @@ async function crashWhileSaving() {
   serve(DOCUMENT, 3)
   await open()
   editLine('START', LOST_LINE)
-  vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(
-    Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }),
-  )
+  vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(NETWORK_ERROR())
   await expect(state().saveDialogue()).rejects.toThrow()
   expect(state().syncStatus).toBe('offline')
   state().resetGraph()
@@ -188,14 +187,17 @@ describe('réouverture après plantage', () => {
   })
 
   it('le serveur tient un envoi de cette saisie, arrivé sans réponse : ni conflit, ni autre version', async () => {
-    await crashWhileSaving()
-    const sent = vi.mocked(documentsAPI.putDocument).mock.calls[0][1]
     serve(DOCUMENT, 3)
     await open()
-    await vi.waitFor(() => expect(state().journalRecovery).not.toBeNull())
-    const entry = { ...state().journalRecovery!.entry, seq: 100, sentSaveIds: [sent.saveId!] }
-    ;(entry.document.nodes as Array<{ line: string }>)[0].line = 'Et la suite.'
-    await journal.writeJournalEntry(entry)
+    editLine('START', LOST_LINE)
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(NETWORK_ERROR())
+    await expect(state().saveDialogue()).rejects.toThrow()
+    const sent = vi.mocked(documentsAPI.putDocument).mock.calls[0][1]
+    // La frappe continue, copiée par l'écrivain du journal, puis l'onglet plante.
+    editLine('START', 'Et la suite.')
+    window.dispatchEvent(new Event('pagehide'))
+    await waitForJournalQueue()
+    state().resetGraph()
 
     vi.mocked(documentsAPI.getDocument).mockResolvedValue({
       document: sent.document,
@@ -329,7 +331,6 @@ describe('réouverture après plantage', () => {
   })
 })
 
-const NETWORK_ERROR = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })
 const FLAGS = [{ flagId: 'met_korga', type: 'bool' as const, initialValue: false }]
 const SERVER_FLAGS = [{ flagId: 'srv_flag', type: 'bool' as const, initialValue: true }]
 

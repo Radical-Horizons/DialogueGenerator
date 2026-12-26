@@ -306,6 +306,28 @@ describe('page ou scène quittée pendant l’envoi', () => {
     expect(lines()).toEqual({ A: 'a, ici', B: 'b, ailleurs', C: 'c0' })
   })
 
+  it('dépassé pendant qu’il relit la disposition : il se retire, l’enregistrement de départ réunit seul', async () => {
+    type('A', 'a, i')
+    const elsewhere = [BASE[0], reply('B', 'b, ailleurs', { nextNode: 'C' }), BASE[2]]
+    vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(conflict(elsewhere, 9))
+    let answerLayout!: (layout: { layout: Reply; revision: number }) => void
+    vi.mocked(documentsAPI.getLayout).mockImplementationOnce(() => new Promise((resolve) => { answerLayout = resolve }))
+    const first = state().saveDialogue()
+    await vi.waitFor(() => expect(documentsAPI.getLayout).toHaveBeenCalledTimes(2))
+    type('A', 'a, ici')
+    vi.mocked(documentsAPI.putDocumentKeepalive)
+      .mockRejectedValueOnce(conflict(elsewhere, 9))
+      .mockResolvedValueOnce({ revision: 10 })
+    await state().saveDialogue({ keepalive: true })
+    answerLayout({ layout: { nodesLR: POSITIONS }, revision: 1 })
+    await first
+
+    expect(puts()).toHaveLength(1)
+    expect(state().remoteChanges).toHaveLength(1)
+    expect(state()).toMatchObject({ documentRevision: 10, hasUnsavedChanges: false })
+    expect(lines()).toEqual({ A: 'a, ici', B: 'b, ailleurs', C: 'c0' })
+  })
+
   it('autre scène ouverte : la fusion part, le graphe affiché n’en voit rien', async () => {
     type('A', 'a, ici')
     let refuse!: (error: unknown) => void
