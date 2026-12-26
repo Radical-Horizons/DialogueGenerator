@@ -59,7 +59,7 @@ Les lignes écrites à la main (`PLAYER_KILLED_BOSS`, `CADRAN_EMPORTE`…) sont 
 ## Les scènes
 
 Le dossier `Assets/Dialogue/` est posé par `DEFAULT_UNITY_DIALOGUES_PATH`
-(`services/configuration_service.py`). **Rien ne copie les scènes vers le projet Unity** : les télécharger depuis la bibliothèque, ou copier les fichiers.
+(`services/configuration_service.py`). **Rien ne copie les scènes vers le projet Unity** : les télécharger depuis la bibliothèque. Un fichier copié à la main garde les champs d'éditeur, que la copie téléchargée n'a pas.
 
 ### Fiches de scène
 
@@ -74,12 +74,16 @@ Le serveur garde l'état **d'avant** certains enregistrements (`services/scene_v
 version toutes les dix minutes d'écriture au plus, et une avant chaque suppression de réplique, lot,
 renommage de mécanique ou restauration.
 
+Quand deux personnes ou deux onglets écrivent la même scène, l'état remplacé est gardé aussi : « Avant un
+conflit » à chaque fois, sans délai, si le même champ a été écrit des deux côtés (une frappe qui continue
+ne garde que son dernier état) ; « Avant une fusion » au rythme de l'écriture sinon.
+
 - Un dossier par scène : `index.json` (la liste) et un `{versionId}.json` par version (document, fiche,
   positions).
-- Cinquante versions sans nom par scène ; une version nommée reste tant que la scène existe. Le dossier
-  part avec la scène : ce n'est **pas** une sauvegarde de la bibliothèque. Récupérer depuis une archive
-  une scène encore présente y ajoute une version « Sauvegarde du … », sans effet sur la règle des dix
-  minutes.
+- Cinquante versions sans nom par scène, plus cinquante « Avant un conflit », comptées à part ; une
+  version nommée reste tant que la scène existe. Le dossier part avec la scène : ce n'est **pas** une
+  sauvegarde de la bibliothèque. Récupérer depuis une archive une scène encore présente y ajoute une
+  version « Sauvegarde du … », sans effet sur la règle des dix minutes.
 - Un `index.json` abîmé ou absent se reconstruit depuis les fichiers lisibles. Une version abîmée
   s'affiche « VERSION ILLISIBLE » et ne se restaure pas ; la supprimer à la main est sans effet sur la
   scène.

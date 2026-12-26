@@ -87,6 +87,16 @@ function renewAccessToken(expired: string): Promise<string> {
 }
 
 /**
+ * Un téléchargement (`responseType: 'blob'`) reçoit aussi son refus en blob : relu en JSON, pour que
+ * l'auteur lise les erreurs du serveur et pas seulement le code HTTP.
+ */
+async function readBlobError(error: AxiosError): Promise<void> {
+  const { response } = error
+  if (!(response?.data instanceof Blob) || !response.data.type.includes('json')) return
+  response.data = JSON.parse(await response.data.text())
+}
+
+/**
  * Intercepteur pour gérer les erreurs et le renouvellement du jeton.
  */
 apiClient.interceptors.response.use(
@@ -122,6 +132,7 @@ apiClient.interceptors.response.use(
       }
     }
 
+    await readBlobError(error)
     return Promise.reject(error)
   }
 )

@@ -49,7 +49,6 @@ export interface SceneVersionDiff {
 
 const CHOICE_MECHANICS: ReadonlyArray<[field: string, label: string]> = [
   ['test', 'test'],
-  ['skillCheck', 'test'],
   ['traitRequirements', 'trait requis'],
   ['condition', 'condition'],
   ['visibilityConditions', 'condition'],

@@ -1,0 +1,44 @@
+/** Ce que l'auteur lit quand sa scène avait été modifiée ailleurs et que les deux versions sont réunies. */
+import type { MergedHeaderPart, MergeReport } from './sceneMerge'
+
+const HEADER_LABELS: Record<MergedHeaderPart, string> = { title: 'titre', scene: 'fiche', flags: 'flags' }
+
+function collidedParts({ collided, collidedHeader }: MergeReport): string {
+  const replies = collided.length
+  return [
+    replies > 0 ? `${replies} ${replies > 1 ? 'répliques' : 'réplique'}` : null,
+    ...collidedHeader.map((part) => HEADER_LABELS[part]),
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+/** Rien à relire : ni texte écrit des deux côtés, ni suppression ignorée. */
+export function isQuietMerge({ collided, collidedHeader, restored }: MergeReport): boolean {
+  return collided.length + collidedHeader.length + restored.length === 0
+}
+
+/** Dans la scène : lignes mono, la première en tête. */
+export function sceneMergeNotice(report: MergeReport): string {
+  const parts = collidedParts(report)
+  return [
+    'SCÈNE MODIFIÉE AILLEURS',
+    parts ? `ÉCRIT DES DEUX CÔTÉS : ${parts.toUpperCase()}` : 'LES DEUX VERSIONS SONT RÉUNIES',
+    parts ? 'VOTRE TEXTE RESTE · L’AUTRE EST DANS VERSIONS' : null,
+    report.restored.length > 0 ? 'SUPPRESSION IGNORÉE : LE TEXTE ÉTAIT RÉÉCRIT' : null,
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** Hors de la scène, où il faut la nommer. */
+export function mergeNotice(report: MergeReport, title: string): string {
+  const parts = collidedParts(report)
+  return [
+    `« ${title} » avait été modifiée ailleurs : les deux versions sont réunies.`,
+    parts ? `Écrit des deux côtés : ${parts}. Votre texte reste, l’autre est dans Versions.` : null,
+    report.restored.length > 0 ? 'Une suppression est ignorée : le texte était réécrit de l’autre côté.' : null,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}

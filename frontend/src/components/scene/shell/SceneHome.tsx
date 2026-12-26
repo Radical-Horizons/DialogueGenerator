@@ -20,7 +20,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { listCollections } from '../../../api/collections'
 import { useToast } from '../../shared'
-import { toDocumentId } from '../../../hooks/useBatchUnityExport'
 import { useDialogueBatchActions } from '../../../hooks/useDialogueBatchActions'
 import { BatchExportSummaryBanner } from '../../unityDialogues/BatchExportSummaryBanner'
 import { DialogueBatchDialogs } from '../../unityDialogues/DialogueBatchDialogs'
@@ -34,7 +33,7 @@ import { useNarrowInlineSize } from '../../../hooks/useNarrowInlineSize'
 import { homeWashes, type HomeWashes } from '../../../utils/sceneAmbiance'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { compareDialogueListEntries, type DialogueSizeAccessor } from '../../../utils/dialogueListSort'
-import { getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
+import { dialogueDocumentId, getDialogueDisplayTitle, normalizeDialogueFilenameKey } from '../../../utils/formatDialogueTitle'
 import { readSceneResume, type SceneResume } from '../../../utils/sceneResume'
 import {
   redesignControl,
@@ -225,8 +224,8 @@ export function SceneHome({
     if (patch) setFilters(patch)
   }, [scenes, collections, collectionsSettled, characters, authors, setFilters])
 
-  const visibleIds = useMemo(() => visible.map((scene) => toDocumentId(scene.filename)), [visible])
-  const listedIds = useMemo(() => (scenes ?? []).map((scene) => toDocumentId(scene.filename)), [scenes])
+  const visibleIds = useMemo(() => visible.map((scene) => dialogueDocumentId(scene.filename)), [visible])
+  const listedIds = useMemo(() => (scenes ?? []).map((scene) => dialogueDocumentId(scene.filename)), [scenes])
   const refreshCollections = useCallback(
     () => queryClient.invalidateQueries({ queryKey: SCENE_HOME_COLLECTIONS_QUERY_KEY }),
     [queryClient],
@@ -243,7 +242,7 @@ export function SceneHome({
         onOpenSceneAt(documentId, focusNodeId)
         return
       }
-      const match = scenes?.find((scene) => toDocumentId(scene.filename) === documentId)
+      const match = scenes?.find((scene) => dialogueDocumentId(scene.filename) === documentId)
       if (match) onOpenScene(match)
     },
     [onOpenSceneAt, onOpenScene, scenes],
@@ -461,7 +460,6 @@ export function SceneHome({
               <SceneHomeExportsMenu
                 compact={compact}
                 onOpenLogs={canWrite ? () => batchActions.setShowExportLogsPanel(true) : undefined}
-                onOpenExportOptions={() => batchActions.batch.setShowOptionsPanel(true)}
                 onOpenDownloadOptions={() => batchActions.setShowDownloadOptionsPanel(true)}
               />
             )}
@@ -606,7 +604,7 @@ export function SceneHome({
             }
           >
             {visible.map((scene) => {
-              const documentId = toDocumentId(scene.filename)
+              const documentId = dialogueDocumentId(scene.filename)
               return (
                 <SceneRow
                   key={scene.filename}

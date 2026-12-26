@@ -17,13 +17,13 @@ from services.generation_stream import (
     GenerationStreamSink,
     current_generation_sink,
     describe_generation_error,
-    is_simulated_client,
 )
 from services.graph_choice_slots import TEST_OUTCOMES
 from services.dialogue_path_context import DialoguePathStep, format_path_history_lines
 from services.llm_call_provenance import capture_llm_calls, link_nodes_to_calls
 from services.document_choice_id_service import stable_choice_id
 from services.generated_markup_cleanup import tidy_choice_action_markup
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.sibling_tasks import sibling_tasks
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_node_validation_service import validate_enriched_node
@@ -40,7 +40,7 @@ def native_streaming_method(llm_client: Any) -> Optional[Callable[..., Any]]:
     """``generate_variants_streaming`` du client s'il diffuse vraiment, sinon ``None``.
 
     ``hasattr`` ne suffit pas : un ``MagicMock`` a tous les attributs. Seule une méthode
-    asynchrone (générateur ou coroutine) compte, comme dans ``UnityDialogueOrchestrator``.
+    asynchrone (générateur ou coroutine) compte.
     """
     streaming = getattr(llm_client, "generate_variants_streaming", None)
     if streaming is None or not callable(streaming):
@@ -181,7 +181,7 @@ class UnityDialogueGenerationService:
         sink.begin_call(
             prompt,
             system_prompt_override or llm_client.system_prompt_template,
-            simulated=is_simulated_client(llm_client),
+            simulated=llm_client.simulated,
         )
         result: Any = None
         try:
@@ -218,7 +218,7 @@ class UnityDialogueGenerationService:
     ) -> UnityDialogueGenerationResponse:
         """Valide et normalise une réponse de génération déjà produite.
 
-        Partagée par l'appel d'un bloc et l'appel diffusé (graphe et page Générer) :
+        Partagée par l'appel d'un bloc et l'appel diffusé :
         mêmes invariants de type et de cardinalité des choix.
 
         Args:
@@ -614,8 +614,10 @@ Instructions pour la suite:
         # Le validateur accepte "END" comme référence valide même sans nœud explicite.
         # Cela évite d'afficher un nœud "END" éditable dans l'interface, car ce n'est pas un vrai nœud.
         logger.info("Enrichissement terminé: nœud avec ID")
+        # Cette réplique va à l'auteur, pas au jeu : une réponse rendue sans texte lui revient à écrire.
         normalized = normalize_unity_export_document(
-            {"schemaVersion": "1.2.0", "nodes": [node_dict]},
+            {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [node_dict]},
+            keep_author_input=True,
         )
         return normalized["nodes"]
 

@@ -210,15 +210,15 @@ Veuillez définir une clé secrète sécurisée dans .env ou les variables d'env
 
 ## Export Unity — path traversal
 
-Les routes d'export Unity (graphe `save-and-write`, bibliothèque `batch-export`, téléchargement) valident les identifiants et noms de fichier **avant** toute écriture ou lecture disque :
+Les routes d'export Unity (aperçu, `batch-export`, téléchargement) valident les identifiants et noms de fichier **avant** toute lecture disque ; aucune n'écrit :
 
 | Fonction | Module | Rôle |
 |----------|--------|------|
 | `safe_document_id` | `services/unity_persisted_document_io.py` | Normalise l'id document (pas de `..`, `/`, `\`) |
 | `safe_export_filename` | `services/unity_dialogue_download_service.py` | Basename uniquement, extension `.json` forcée |
-| `validate_document_id` | `services/document_id_validation.py` | Refuse séparateurs, `..`, lettres de lecteur et noms réservés de Windows avant toute écriture (`save-and-write`, `PUT /documents/{id}`) |
+| `validate_document_id` | `services/document_id_validation.py` | Refuse séparateurs, `..`, lettres de lecteur et noms réservés de Windows avant toute écriture (`PUT /documents/{id}`) |
 
-Comportement en cas d'abus : `ValidationException` (422) ou `ValueError` côté service — pas d'écriture hors du dossier Unity. Tests : `tests/services/test_unity_dialogue_download_service.py`, `tests/api/test_unity_export_story_5_1.py`.
+Comportement en cas d'abus : `ValidationException` (422) ou `ValueError` côté service — pas d'écriture hors du dossier Unity. Tests : `tests/services/test_unity_dialogue_download_service.py`, `tests/api/test_dialogue_download_story_5_4.py`, `tests/api/test_dialogue_preview_export_story_5_5.py`.
 
 ## Réponses d'erreur en production
 

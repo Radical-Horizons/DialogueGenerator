@@ -8,9 +8,10 @@ un flux factice dont le ``finally`` doit avoir couru **au retour** de la couche 
 
 from __future__ import annotations
 
+import asyncio
 import os
 from contextlib import aclosing
-from typing import Any, AsyncIterator, Dict, List
+from typing import Any, AsyncIterator, List
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
@@ -18,12 +19,11 @@ import pytest
 from core.llm.openai.stream_parser import StreamChunk
 
 
-def _delta(text: str, sequence: int) -> StreamChunk:
+def _delta(text: str) -> StreamChunk:
     """Delta de texte du fournisseur."""
     return StreamChunk(
         event_type="response.output_text.delta",
         data={"text": text, "type": "text"},
-        sequence=sequence,
     )
 
 
@@ -42,7 +42,7 @@ class _Probe:
             for chunk in self.chunks:
                 self.started = True
                 yield chunk
-            yield _delta("jamais lu", 99)
+            yield _delta("jamais lu")
         finally:
             self.closed = True
 
@@ -53,7 +53,7 @@ async def test_generate_streamed_closes_provider_stream_on_failure() -> None:
     from services.generation_stream import GenerationStreamSink
     from services.unity_dialogue_generation_service import UnityDialogueGenerationService
 
-    probe = _Probe([_delta("Bon", 0)])
+    probe = _Probe([_delta("Bon")])
     sink = Mock(spec=GenerationStreamSink)
     sink.feed.side_effect = RuntimeError("boom")
     service = UnityDialogueGenerationService()
@@ -69,7 +69,7 @@ async def test_fallback_client_closes_inner_stream_when_consumer_leaves() -> Non
     """Fermer la chaîne de repli referme le flux du client qui répondait."""
     from core.llm.fallback_client import FallbackLLMClient
 
-    probe = _Probe([_delta("a", 0), _delta("b", 1)])
+    probe = _Probe([_delta("a"), _delta("b")])
     inner = Mock()
     inner.generate_variants_streaming = probe.stream
     client = FallbackLLMClient(
@@ -121,58 +121,39 @@ async def test_openai_client_closes_sdk_stream_when_consumer_leaves() -> None:
 
 
 @pytest.mark.asyncio
-async def test_orchestrator_closes_provider_stream_when_cancelled() -> None:
-    """Une génération annulée en cours de flux (page Générer) referme le flux du fournisseur."""
+async def test_interrupted_opening_closes_provider_stream() -> None:
+    """Une ouverture interrompue en cours de flux referme celui du fournisseur."""
     from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueRequest
-    from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
+    from services.generation_stream import GenerationStreamSink, stream_generation_to
+    from services.graph_node_orchestrator import GraphNodeOrchestrator
 
-    class _Built:
-        prompt = "Test prompt"
-        raw_prompt = "Test prompt"
-        structured_prompt = None
-        estimated_tokens = 100
-        token_count = 100
-        prompt_hash = "hash"
+    streaming = asyncio.Event()
+    closed: List[bool] = []
 
-    services: Dict[str, Any] = {
-        name: Mock()
-        for name in (
-            "dialogue_service",
-            "prompt_engine",
-            "skill_service",
-            "trait_service",
-            "config_service",
-            "usage_service",
-        )
-    }
-    context_builder = Mock()
-    context_builder.get_characters_names.return_value = ["character_1"]
-    context_builder.build_context_json.return_value = {"test": "context"}
-    context_builder.serialize_context_to_text.return_value = "Context summary"
-    services["dialogue_service"].context_builder = context_builder
-    services["prompt_engine"].build_prompt = Mock(return_value=_Built())
-    orchestrator = UnityDialogueOrchestrator(request_id="req", **services)
+    async def provider_stream(**_: Any) -> AsyncIterator[Any]:
+        try:
+            yield _delta("a")
+            streaming.set()
+            await asyncio.Event().wait()
+        finally:
+            closed.append(True)
 
-    probe = _Probe([_delta("a", 0), _delta("b", 1)])
-    llm_client = Mock()
-    llm_client.model_name = "gpt-5.6-terra"
-    llm_client.max_tokens = 32000
-    llm_client.reasoning_trace = None
-    llm_client.generate_variants_streaming = probe.stream
-
+    factory = Mock()
+    factory.build_opening.return_value.raw_prompt = "prompt"
     request = GenerateUnityDialogueRequest(
-        user_instructions="Test prompt",
+        user_instructions="Ouverture",
         context_selections=ContextSelection(characters_full=["character_1"]),
         llm_model_identifier="gpt-5.6-terra",
     )
-    with patch("services.unity_dialogue_orchestrator.LLMClientFactory") as factory:
-        factory.create_client.return_value = llm_client
-        events = [
-            event
-            async for event in orchestrator.generate_with_events(
-                request, lambda: probe.started
+    with stream_generation_to(GenerationStreamSink(model_name="gpt-5.6-terra")):
+        task = asyncio.create_task(
+            GraphNodeOrchestrator(prompt_context_factory=factory).generate_opening(
+                request, Mock(generate_variants_streaming=provider_stream)
             )
-        ]
+        )
+    await asyncio.wait_for(streaming.wait(), 5)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
 
-    assert any(e.type == "error" and e.data.get("code") == "cancelled" for e in events)
-    assert probe.closed is True
+    assert closed == [True]

@@ -133,7 +133,7 @@ def test_sync_rejects_large_batch(
         "/api/v1/dialogues/batch-validate",
         json={"document_ids": [f"d{i}" for i in range(20)]},
     )
-    assert response.status_code in (400, 422)
+    assert response.status_code == 422
 
 
 def test_job_large_batch_returns_202(
@@ -386,3 +386,31 @@ def test_batch_validate_job_idor_guest_sessions(
         assert status.status_code == 404
     finally:
         app.dependency_overrides[get_current_user] = lambda: _user()
+
+
+def test_service_schema_issues_are_readable_and_point_to_their_node(tmp_path: Path) -> None:
+    """Un avertissement s'affiche en phrase ; deux répliques fautives gardent chacune leur identifiant."""
+    dialogue_dir = tmp_path / "Dialogues"
+    dialogue_dir.mkdir()
+    follow_up = f"node-{'a' * 32}"
+    doc = {
+        "schemaVersion": "1.2.0",
+        "nodes": [
+            {"id": "START", "line": "Bonjour", "speaker": "A", "nextNode": 4},
+            {"id": follow_up, "line": "Oui", "speaker": "A", "nextNode": 4},
+        ],
+        "dialogueFlags": [
+            {"id": f"compteur_{rank}", "type": "compteur", "access": "write"} for rank in range(4)
+        ],
+    }
+    (dialogue_dir / "scene.json").write_text(json.dumps(doc), encoding="utf-8")
+    config = MagicMock()
+    config.get_unity_dialogues_path.return_value = dialogue_dir
+
+    issues = BatchValidationService(config_service=config).validate_one("scene", access_allowed=True).issues
+
+    warnings = [issue.message for issue in issues if issue.type == "schema_warning"]
+    assert warnings == ["Compteurs liés : 4 (repère GDD ≤ 3)."]
+    errors = [issue for issue in issues if issue.type == "schema_error" and "nextNode" in issue.message]
+    assert [issue.node_id for issue in errors] == ["START", follow_up]
+    assert errors[0].message == errors[1].message

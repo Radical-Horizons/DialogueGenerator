@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { ExportPreviewModal } from '../components/unityDialogues/ExportPreviewModal'
+import { CONFORMING, refusal, renderedExport } from '../testFixtures/unityExport'
 
 describe('ExportPreviewModal (Story 5.5)', () => {
   beforeEach(() => {
@@ -25,8 +26,7 @@ describe('ExportPreviewModal (Story 5.5)', () => {
           size_bytes: 45 * 1024,
           node_count: 3,
           filename: 'demo.json',
-          schema_valid: true,
-          errors: [],
+          validation: CONFORMING,
         }}
         onClose={() => undefined}
       />,
@@ -48,8 +48,7 @@ describe('ExportPreviewModal (Story 5.5)', () => {
           size_bytes: 11 * 1024 * 1024,
           node_count: 1,
           filename: 'big.json',
-          schema_valid: true,
-          errors: [],
+          validation: CONFORMING,
         }}
         onClose={() => undefined}
       />,
@@ -77,8 +76,7 @@ describe('ExportPreviewModal (Story 5.5)', () => {
           size_bytes: 100,
           node_count: 1,
           filename: 'demo.json',
-          schema_valid: true,
-          errors: [],
+          validation: CONFORMING,
         }}
         onClose={() => undefined}
       />,
@@ -101,8 +99,7 @@ describe('ExportPreviewModal (Story 5.5)', () => {
           size_bytes: 100,
           node_count: 1,
           filename: 'demo.json',
-          schema_valid: true,
-          errors: [],
+          validation: CONFORMING,
         }}
         onClose={() => undefined}
         onExport={onExport}
@@ -129,6 +126,7 @@ describe('ExportPreviewModal (Story 5.5)', () => {
               node_count: 1,
               json_preview: '{"nodes":[]}',
               json_preview_truncated: false,
+              validation: CONFORMING,
             },
             {
               document_id: 'b',
@@ -137,6 +135,7 @@ describe('ExportPreviewModal (Story 5.5)', () => {
               node_count: 2,
               json_preview: '{"nodes":[]}',
               json_preview_truncated: false,
+              validation: CONFORMING,
             },
           ],
         }}
@@ -147,5 +146,49 @@ describe('ExportPreviewModal (Story 5.5)', () => {
     expect(screen.getByTestId('export-preview-batch-count').textContent).toBe('2')
     expect(screen.getByTestId('export-preview-batch-item-a')).toBeTruthy()
     expect(screen.getByTestId('export-preview-batch-item-b')).toBeTruthy()
+  })
+
+  it('dialogue refusé par le schéma : erreurs dites, « Exporter » éteint', () => {
+    render(
+      <ExportPreviewModal
+        isOpen
+        mode="single"
+        singlePreview={renderedExport({ validation: refusal('id invalide', 'ligne trop longue') })}
+        onClose={() => undefined}
+        onExport={() => undefined}
+      />,
+    )
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Refusé par le schéma Unity : 2 erreurs')
+    expect(alert).toHaveTextContent('id invalide')
+    expect(screen.getByTestId('export-preview-export-button')).toBeDisabled()
+  })
+
+  it('lot : seul le dialogue refusé porte ses erreurs', () => {
+    const item = {
+      size_bytes: 1024,
+      node_count: 1,
+      json_preview: '{"nodes":[]}',
+      json_preview_truncated: false,
+    }
+    render(
+      <ExportPreviewModal
+        isOpen
+        mode="batch"
+        batchPreview={{
+          dialogue_count: 2,
+          total_size_bytes: 2048,
+          items: [
+            { ...item, document_id: 'a', filename: 'a.json', validation: CONFORMING },
+            { ...item, document_id: 'b', filename: 'b.json', validation: refusal('id invalide') },
+          ],
+        }}
+        onClose={() => undefined}
+      />,
+    )
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByTestId('export-preview-batch-item-b')).toHaveTextContent(
+      'Refusé par le schéma Unity : 1 erreurid invalide',
+    )
   })
 })

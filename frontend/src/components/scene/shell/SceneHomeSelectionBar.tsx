@@ -217,14 +217,12 @@ export function SceneHomeSelectionBar({
 export interface SceneHomeExportsMenuProps {
   /** Absent pour un invité : le journal lui est refusé, l'entrée n'est pas proposée. */
   onOpenLogs?: () => void
-  onOpenExportOptions: () => void
   onOpenDownloadOptions: () => void
   compact?: boolean
 }
 
 const EXPORT_MENU_ITEMS = [
   { key: 'logs', label: "Journal d'export", testId: 'scene-home-exports-logs' },
-  { key: 'export', label: "Options d'export", testId: 'scene-home-exports-options' },
   { key: 'download', label: 'Options de téléchargement', testId: 'scene-home-exports-download' },
 ] as const
 
@@ -235,7 +233,6 @@ const EXPORT_MENU_ITEMS = [
  */
 export function SceneHomeExportsMenu({
   onOpenLogs,
-  onOpenExportOptions,
   onOpenDownloadOptions,
   compact = false,
 }: SceneHomeExportsMenuProps) {
@@ -263,7 +260,6 @@ export function SceneHomeExportsMenu({
   const choose = (key: (typeof EXPORT_MENU_ITEMS)[number]['key']) => {
     close()
     if (key === 'logs') onOpenLogs?.()
-    else if (key === 'export') onOpenExportOptions()
     else onOpenDownloadOptions()
   }
 

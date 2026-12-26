@@ -447,7 +447,6 @@ from api.routers import (
     scene_lots,
     templates,
     author_profiles,
-    streaming,
     unity_dialogues,
     user_settings,
     users,
@@ -467,7 +466,6 @@ app.include_router(
     tags=["AI Conversations"],
 )
 app.include_router(dialogue_shares.router, prefix="/api/v1/dialogues", tags=["Dialogue Shares"])
-app.include_router(streaming.router, prefix="/api/v1/dialogues", tags=["Dialogues"])  # SSE streaming (Story 0.2)
 app.include_router(unity_dialogues.router, prefix="/api/v1/unity-dialogues", tags=["Unity Dialogues"])
 app.include_router(documents.router, prefix="/api/v1/documents", tags=["Documents"])
 app.include_router(config.router, prefix="/api/v1/config", tags=["Configuration"])

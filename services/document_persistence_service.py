@@ -22,6 +22,7 @@ from services.repositories.sqlite.dialogues_index_repository import (
     DialoguesIndexRepository,
 )
 
+from services.unity_document_format import empty_document, to_canonical_document
 from services.scene_version_service import (
     RequestedOrigin,
     SceneStamp,
@@ -75,7 +76,8 @@ def without_scene(document: dict[str, object]) -> dict[str, object]:
 def scene_companion_paths(document_id: str) -> tuple[str, ...]:
     """Fichiers d'une scène, relatifs à ``Assets`` : le dialogue d'abord, puis ses compagnons.
 
-    Ses versions n'y sont pas (``is_scene_file``) : leur nombre varie.
+    Ses versions n'y sont pas (``is_scene_file``) : leur nombre varie. Un ``.seq`` ne s'écrit
+    plus, mais d'anciennes scènes en ont un : il suit la leur.
     """
     return (
         f"{DIALOGUE_DIRECTORY}/{document_id}.json",
@@ -135,6 +137,7 @@ class DialogueRevisionConflictError(Exception):
     payload: dict[str, object]
     revision: int
     scene: dict[str, object] | None = None
+    save_id: str | None = None
 
 
 class SceneContentUnreadableError(ValueError):
@@ -157,9 +160,10 @@ class PersistedDocument:
 
     document: dict[str, object]
     revision: int
-    was_legacy_list: bool
     capabilities: DialogueCapabilities
     scene: dict[str, object] | None = None
+    save_id: str | None = None
+    """Enregistrement du client qui a écrit cette révision, s'il s'est nommé."""
 
 
 @dataclass(frozen=True)
@@ -444,15 +448,21 @@ class DocumentPersistenceService:
         Returns:
             Date ISO conservée, ou ``None`` si le sidecar n'en porte pas.
         """
-        meta_path = base_dir / f"{document_id}.meta"
-        if not meta_path.exists():
+        return DocumentPersistenceService._read_meta_text(
+            base_dir / f"{document_id}.meta", "created_at"
+        )
+
+    @staticmethod
+    def _read_meta_text(path: Path, field: str) -> str | None:
+        """Champ texte d'un sidecar ; ``None`` s'il est absent, vide ou illisible."""
+        if not path.exists():
             return None
         try:
-            payload = json.loads(meta_path.read_text(encoding="utf-8"))
+            payload = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             return None
-        created_at = payload.get("created_at") if isinstance(payload, dict) else None
-        return created_at if isinstance(created_at, str) and created_at else None
+        value = payload.get(field) if isinstance(payload, dict) else None
+        return value if isinstance(value, str) and value else None
 
     @staticmethod
     def _read_revision(path: Path) -> int:
@@ -466,14 +476,18 @@ class DocumentPersistenceService:
             return 1
 
     @staticmethod
-    def _meta_bytes(revision: int, created_at: str | None = None) -> bytes:
-        """Sérialise un sidecar de révision, avec la date de création si connue."""
+    def _meta_bytes(
+        revision: int, created_at: str | None = None, save_id: str | None = None
+    ) -> bytes:
+        """Sérialise un sidecar de révision, avec date de création et enregistrement si connus."""
         payload: dict[str, object] = {
             "revision": revision,
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
         if created_at:
             payload["created_at"] = created_at
+        if save_id:
+            payload["save_id"] = save_id
         return json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
 
     @staticmethod
@@ -594,21 +608,13 @@ class DocumentPersistenceService:
         path = base_dir / f"{document_id}.json"
         if not path.exists():
             raise DialogueNotFoundError(document_id)
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        was_legacy_list = isinstance(raw, list)
-        document = (
-            {"schemaVersion": "1.1.0", "nodes": raw}
-            if was_legacy_list
-            else raw
-        )
-        if not isinstance(document, dict):
-            raise ValueError("Le document persisté doit être un objet ou une liste")
+        document = to_canonical_document(json.loads(path.read_text(encoding="utf-8")))
         return PersistedDocument(
             document=without_scene(document),
             revision=self._read_revision(base_dir / f"{document_id}.meta"),
-            was_legacy_list=was_legacy_list,
             capabilities=capabilities,
             scene=self._read_scene(scene_sheet_path(base_dir, document_id)),
+            save_id=self._read_meta_text(base_dir / f"{document_id}.meta", "save_id"),
         )
 
     def write_document(
@@ -618,12 +624,13 @@ class DocumentPersistenceService:
         document: dict[str, object],
         client_revision: int,
         current_user: Mapping[str, object],
-        sequence: int | None = None,
         create_only: bool = False,
         must_exist: bool = False,
         version_origin: RequestedOrigin | None = None,
+        save_id: str | None = None,
+        after_save_id: str | None = None,
     ) -> int:
-        """Écrit document, révision et séquence puis indexe après succès fichier.
+        """Écrit le document et sa révision puis indexe après succès fichier.
 
         L'état remplacé est gardé comme version de la scène si une règle le demande
         (``SceneVersionService``) ; ``version_origin`` dit ce qui le remplace quand le contenu
@@ -631,6 +638,10 @@ class DocumentPersistenceService:
 
         ``must_exist`` : le client édite un document qu'il a lu sur le serveur ; s'il a
         disparu (supprimé), lever ``DialogueNotFoundError`` plutôt que le recréer.
+
+        ``save_id`` nomme cet enregistrement, rendu avec l'état tant que rien ne le remplace.
+        ``after_save_id`` : le client part sans attendre la réponse de l'enregistrement de ce nom et
+        en devine la révision ; si un autre l'a écrite, c'est un conflit comme un autre.
 
         La clé ``scene`` est rangée dans le compagnon ``Scenes/{id}.scene.json`` et
         retirée du fichier du dialogue : absente, la fiche est inchangée ; ``None``,
@@ -647,7 +658,6 @@ class DocumentPersistenceService:
         with self._lock:
             document_path = base_dir / f"{document_id}.json"
             meta_path = base_dir / f"{document_id}.meta"
-            sequence_path = base_dir / f"{document_id}.seq"
             existed = document_path.exists()
             entry = self._repository.find_by_document_id(document_id)
             if existed or entry is not None:
@@ -665,18 +675,22 @@ class DocumentPersistenceService:
                             scene=current.scene,
                         )
                     raise DialogueRevisionConflictError(
-                        payload={"schemaVersion": "1.1.0", "nodes": []},
+                        payload=empty_document(),
                         revision=1,
                     )
                 if entry is not None and not existed:
                     raise DialogueNotFoundError(document_id)
                 current_revision = self._read_revision(meta_path)
-                if client_revision != current_revision:
+                guessed_wrong = after_save_id is not None and after_save_id != self._read_meta_text(
+                    meta_path, "save_id"
+                )
+                if client_revision != current_revision or guessed_wrong:
                     current = self.read_document(base_dir, document_id, current_user)
                     raise DialogueRevisionConflictError(
                         payload=current.document,
                         revision=current.revision,
                         scene=current.scene,
+                        save_id=current.save_id,
                     )
                 new_revision = current_revision + 1
             else:
@@ -698,7 +712,7 @@ class DocumentPersistenceService:
                 )
 
             scene_path = scene_sheet_path(base_dir, document_id)
-            snapshot_paths = [meta_path, sequence_path, scene_path]
+            snapshot_paths = [meta_path, scene_path]
             if not create_only:
                 snapshot_paths.insert(0, document_path)
             snapshot = self._snapshot(snapshot_paths)
@@ -735,9 +749,9 @@ class DocumentPersistenceService:
                     self._replace_file(scene_path, self._document_bytes(scene))
                 elif has_scene or not existed:
                     unlink_with_retry(scene_path)
-                self._replace_file(meta_path, self._meta_bytes(new_revision, created_at))
-                if sequence is not None:
-                    self._replace_file(sequence_path, f"{sequence}\n".encode("utf-8"))
+                self._replace_file(
+                    meta_path, self._meta_bytes(new_revision, created_at, save_id)
+                )
                 if entry is not None:
                     self._repository.update_after_write(document_id, actor_id)
                 elif not existed:

@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { useGraphStore } from '../store/graphStore'
+import { previewUnityDialogueExport } from '../api/dialogues'
+import { renderedExport } from '../testFixtures/unityExport'
 
 const { toastMock } = vi.hoisted(() => ({ toastMock: vi.fn() }))
 
@@ -53,14 +55,12 @@ vi.mock('../api/documents', () => ({
   putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
 }))
 
-const { validateSchemaMock, saveGraphAndWriteMock } = vi.hoisted(() => ({
-  validateSchemaMock: vi.fn(),
-  saveGraphAndWriteMock: vi.fn(),
+vi.mock('../api/dialogues', () => ({
+  previewUnityDialogueExport: vi.fn(),
+  validateDocumentSchema: vi.fn(),
 }))
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: (...args: unknown[]) => saveGraphAndWriteMock(...args),
-  validateSchema: (...args: unknown[]) => validateSchemaMock(...args),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))
@@ -84,8 +84,6 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     toastMock.mockReset()
-    validateSchemaMock.mockReset()
-    saveGraphAndWriteMock.mockReset()
     useGraphStore.getState().resetGraph()
   })
 
@@ -193,12 +191,9 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
       revokeObjectURL: revokeObjectURLMock,
     })
 
-    validateSchemaMock.mockResolvedValue({ is_valid: true, errors: [], error_count: 0 })
-    saveGraphAndWriteMock.mockResolvedValue({
-      success: true,
-      filename: 'quest_arc.json',
-      json_content: '{"schemaVersion":"1.1.0","nodes":[{"id":"START"}]}',
-    })
+    vi.mocked(previewUnityDialogueExport).mockResolvedValue(
+      renderedExport({ filename: 'quest_arc.json' }),
+    )
 
     useGraphStore.setState(
       {
@@ -223,6 +218,8 @@ describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
             data: { line: '' },
           },
         ],
+        documentId: 'quest_arc',
+        hasUnsavedChanges: false,
         dialogueMetadata: {
           title: 'Quest Arc',
           filename: 'quest_arc',

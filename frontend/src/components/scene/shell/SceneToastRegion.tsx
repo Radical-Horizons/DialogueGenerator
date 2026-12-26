@@ -31,7 +31,7 @@ const toastStyle: CSSProperties = {
   overflow: 'hidden',
 }
 
-/** « VERSION PLUS RÉCENTE ADOPTÉE / SAISIE RÉAPPLIQUÉE » : point d'accent, deux lignes mono. */
+/** « SCÈNE MODIFIÉE AILLEURS / LES DEUX VERSIONS SONT RÉUNIES » : point d'accent, lignes mono. */
 function MonoAnnouncement({ toast }: { toast: Toast }) {
   const [first, ...rest] = toast.message.split('\n')
   return (

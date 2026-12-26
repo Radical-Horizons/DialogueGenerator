@@ -27,7 +27,7 @@ def _csv(tmp_path) -> FlagCatalogService:
 def test_validate_bool_effect_wrong_semantic_raises(tmp_path):
     catalog = _csv(tmp_path)
     defs = definitions_by_id_from_catalog(catalog)
-    from api.schemas.choice_effects import SetBoolEffect
+    from models.choice_effects import SetBoolEffect
 
     atom = SetBoolEffect(kind="set_bool", flagId="C", value=True)
     doc = {}

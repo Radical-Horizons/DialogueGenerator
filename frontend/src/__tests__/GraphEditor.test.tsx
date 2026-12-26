@@ -119,12 +119,15 @@ describe('GraphEditor', () => {
   })
 
   it('journal retrouvé pour le dialogue ouvert : le bandeau de reprise est monté sur le graphe (20.28)', () => {
+    useAuthStore.setState({ user: { id: 'ana', username: 'ana', role: 'writer', is_active: true } })
     useGraphStore.setState({
       documentId: 'forgeron',
       journalRecovery: {
         documentId: 'forgeron',
         conflict: false,
+        base: null,
         entry: {
+          userId: 'ana',
           documentId: 'forgeron',
           seq: 4,
           baseRevision: 3,
@@ -133,7 +136,6 @@ describe('GraphEditor', () => {
           scene: null,
           layout: {},
           flagBindings: [],
-          dirty: { scene: false, title: false, flags: false },
         },
       },
     })
@@ -361,10 +363,15 @@ describe('GraphEditor', () => {
       {},
       {
         toolbar: {
-          showSchemaValidationPanel: true,
-          schemaValidationIsValid: false,
-          schemaValidationErrors: ['choices trop long'],
-          schemaValidationErrorCount: 1,
+          schemaValidation: {
+            isOpen: true,
+            isLoading: false,
+            isValid: false,
+            errors: ['choices trop long'],
+            errorCount: 1,
+            warnings: [],
+            structuredErrors: [],
+          },
         },
       },
     )

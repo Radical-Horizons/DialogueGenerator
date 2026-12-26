@@ -9,7 +9,6 @@ import { useGraphStore } from '../store/graphStore'
 import { nodeRemovalMessage, removeNodesWithUndoToast, showUndoToast } from './useNodeRemovalToast'
 
 vi.mock('../api/graph', () => ({
-  saveGraphAndWrite: vi.fn(),
   generateNode: vi.fn(),
   validateGraph: vi.fn(),
 }))

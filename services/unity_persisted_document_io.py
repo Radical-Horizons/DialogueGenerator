@@ -7,8 +7,7 @@ from typing import Optional
 
 from api.exceptions import ValidationException
 from services.configuration_service import ConfigurationService
-
-LEGACY_LIST_SCHEMA_VERSION = "1.2.0"
+from services.unity_document_format import to_canonical_document
 
 
 def safe_document_id(document_id: str) -> str:
@@ -65,17 +64,14 @@ def read_document_blob(base_dir: Path, document_id: str) -> dict:
         document_id: Identifiant sans extension.
 
     Returns:
-        Document canonique ou liste legacy normalisée en dict.
+        Document à la forme canonique, quel que soit l'âge du fichier.
 
     Raises:
         FileNotFoundError: Document absent.
         json.JSONDecodeError: JSON invalide.
+        ValueError: Le JSON n'est ni un objet, ni une liste.
     """
     path = base_dir / f"{document_id}.json"
     if not path.is_file():
         raise FileNotFoundError(f"Document {document_id} non trouvé")
-    raw = path.read_text(encoding="utf-8")
-    data = json.loads(raw)
-    if isinstance(data, list):
-        return {"schemaVersion": LEGACY_LIST_SCHEMA_VERSION, "nodes": data}
-    return data
+    return to_canonical_document(json.loads(path.read_text(encoding="utf-8")))

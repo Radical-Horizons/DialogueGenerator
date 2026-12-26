@@ -1,7 +1,5 @@
 /**
  * Options persistées pour le téléchargement d'exports Unity (Story 5.4 / FR52).
- *
- * Préfixe clés localStorage : ``dg-export-*`` (distinct de batchExportOptions).
  */
 import { buildUnityExportFilename } from './unityExportFile'
 import { dialogueDocumentId } from './formatDialogueTitle'

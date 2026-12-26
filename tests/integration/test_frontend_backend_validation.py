@@ -38,7 +38,7 @@ class TestBackendRejectsInvalidRequests:
         }
         
         # WHEN: Tentative de génération
-        response = client.post("/api/v1/dialogues/generate/unity-dialogue", json=request_data)
+        response = client.post("/api/v1/unity-dialogues/graph/opening/jobs", json=request_data)
         
         # THEN: Backend doit rejeter avec ValidationException (422)
         assert response.status_code == 422
@@ -76,7 +76,7 @@ class TestBackendRejectsInvalidRequests:
         }
         
         # WHEN: Tentative de génération
-        response = client.post("/api/v1/dialogues/generate/unity-dialogue", json=request_data)
+        response = client.post("/api/v1/unity-dialogues/graph/opening/jobs", json=request_data)
         
         # THEN: Backend doit rejeter avec ValidationException (422)
         assert response.status_code == 422
@@ -105,7 +105,7 @@ class TestBackendRejectsInvalidRequests:
         }
         
         # WHEN: Tentative de génération
-        response = client.post("/api/v1/dialogues/generate/unity-dialogue", json=request_data)
+        response = client.post("/api/v1/unity-dialogues/graph/opening/jobs", json=request_data)
         
         # THEN: Backend doit rejeter avec ValidationException (422)
         assert response.status_code == 422
@@ -122,7 +122,7 @@ class TestBackendRejectsInvalidRequests:
         request_data["max_completion_tokens"] = Defaults.MAX_COMPLETION_TOKENS + 1000
         
         # WHEN: Tentative de génération
-        response = client.post("/api/v1/dialogues/generate/unity-dialogue", json=request_data)
+        response = client.post("/api/v1/unity-dialogues/graph/opening/jobs", json=request_data)
         
         # THEN: Backend doit rejeter avec ValidationException (422)
         assert response.status_code == 422
@@ -156,7 +156,7 @@ class TestBackendRejectsInvalidRequests:
         }
         
         # WHEN: Tentative de génération
-        response = client.post("/api/v1/dialogues/generate/unity-dialogue", json=request_data)
+        response = client.post("/api/v1/unity-dialogues/graph/opening/jobs", json=request_data)
         
         # THEN: Message d'erreur doit être clair et actionnable
         assert response.status_code == 422

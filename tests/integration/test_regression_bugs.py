@@ -244,22 +244,3 @@ class TestRegression4TestResults:
         choice = start_node["choices"][0]
         assert choice.get("testFailureNode") == "NODE_F"
         assert choice.get("testSuccessNode") == "NODE_S"
-
-
-class TestRegressionBudgetGovernance:
-    """Tests de non-régression : Cost governance (Story 0.7).
-    
-    Bug potentiel : Régression si cost governance cassé.
-    """
-    
-    def test_budget_validation_integration(self):
-        """REGRESSION TEST : Validation budget avant génération.
-        
-        Feature Story 0.7 : Cost governance bloque génération si budget dépassé.
-        Tests réels : test_cost_governance.py et test_cost_governance_service.py.
-        """
-        # Test documentaire - les tests réels sont dans:
-        # - tests/services/test_cost_governance_service.py (unit)
-        # - tests/middleware/test_cost_governance.py (intégration)
-        # Ce test documente que le comportement doit être maintenu
-        pass

@@ -1072,7 +1072,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       renderStoreCard()
       fireEvent.click(addButton()!)
       expect(storeChoices()).toHaveLength(3)
-      expect(storeChoices()[2]).toEqual({ choiceId: 'choice_START_0', text: '', targetNode: 'END' })
+      expect(storeChoices()[2]).toEqual({ choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: '', targetNode: 'END' })
       const field = screen.getByRole('textbox', { name: 'Réponse 03' })
       expect(field).toHaveFocus()
       expect(screen.getByTestId('text-card-writing')).toHaveTextContent('EN ÉCRITURE')
@@ -1095,7 +1095,7 @@ describe('TextCardNode (stories 20.2, 20.7)', () => {
       renderStoreCard()
       expect(screen.getByText('SUITE →')).toBeInTheDocument()
       fireEvent.click(addButton()!)
-      expect(storeChoices()).toEqual([{ choiceId: 'choice_START_0', text: '', targetNode: 'n2' }])
+      expect(storeChoices()).toEqual([{ choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: '', targetNode: 'n2' }])
       expect(screen.queryByText('SUITE →')).not.toBeInTheDocument()
     })
 

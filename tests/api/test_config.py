@@ -168,13 +168,9 @@ class TestContextFields:
         }
         response = client.post("/api/v1/config/context-fields/preview", json=request_data)
         
-        # L'endpoint peut ne pas exister (405) ou exister (200)
-        assert response.status_code in [200, 405, 500]
-        if response.status_code == 200:
-            data = response.json()
-            assert "preview" in data
-            assert "tokens" in data
-            assert isinstance(data["tokens"], int)
+        assert response.status_code == 200
+        assert response.json()["preview"] == "Test Character\nTest content for preview"
+        assert response.json()["tokens"] == 10
     
     def test_get_context_fields_for_element_type(self, client, mock_config_service, mock_context_builder):
         """Test de récupération des champs pour un type d'élément."""
@@ -189,10 +185,6 @@ class TestContextFields:
 
 class TestTemplates:
     """Tests pour les endpoints de templates."""
-    
-
-
-
 
     def test_get_template_file_paths(self, client, mock_config_service):
         """Test de récupération des chemins des fichiers de templates."""
@@ -205,13 +197,10 @@ class TestTemplates:
         
         response = client.get("/api/v1/config/template-file-paths")
         
-        # L'endpoint peut ne pas exister (405), exister (200), ou avoir une erreur (500)
-        assert response.status_code in [200, 405, 500]
-        if response.status_code == 200:
-            data = response.json()
-            # L'API retourne scene_instructions_dir et author_profiles_dir, pas _path
-            assert "scene_instructions_dir" in data or "scene_instruction_templates_path" in data
-            assert "author_profiles_dir" in data or "author_profile_templates_path" in data
+        assert response.status_code == 200
+        data = response.json()
+        assert data["scene_instructions_dir"].endswith("scene_instructions")
+        assert data["author_profiles_dir"].endswith("author_profiles")
 
 
 class TestDefaultSystemPrompt:
@@ -219,10 +208,9 @@ class TestDefaultSystemPrompt:
     
     def test_get_default_system_prompt(self, client, mock_config_service):
         """Test de récupération du system prompt par défaut."""
+        mock_config_service.get_default_system_prompt.return_value = "Tu écris des dialogues."
+
         response = client.get("/api/v1/config/default-system-prompt")
-        
-        # L'endpoint peut retourner 200 ou 500 selon l'implémentation
-        assert response.status_code in [200, 500]
-        if response.status_code == 200:
-            data = response.json()
-            assert "system_prompt" in data or "prompt" in data
+
+        assert response.status_code == 200
+        assert response.json() == {"prompt": "Tu écris des dialogues."}

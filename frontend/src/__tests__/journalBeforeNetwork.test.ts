@@ -26,8 +26,10 @@ vi.mock('../api/graph', () => ({
   validateGraph: vi.fn(),
 }))
 
-const INITIAL_AUTH = useAuthStore.getState()
+const ACCOUNT = { id: 'ana', username: 'ana', role: 'writer', is_active: true } as const
+const INITIAL_AUTH = { ...useAuthStore.getState(), user: ACCOUNT }
 const DOC_ID = 'scene-journal'
+const JOURNAL_KEY = { userId: ACCOUNT.id, documentId: DOC_ID }
 const SERVER_LINE = '« Entre. »'
 const SENT_LINE = '« Entre, vite. »'
 const LOST_LINE = '« Entre, et ferme derrière toi. »'
@@ -62,7 +64,7 @@ function journaledLine(entry: journal.JournalEntry | null): string | undefined {
 
 async function settle(ms = JOURNAL_WRITE_DELAY_MS + 100) {
   await new Promise((resolve) => setTimeout(resolve, ms))
-  await journal.readJournalEntry('__flush__')
+  await journal.readJournalEntry({ ...JOURNAL_KEY, documentId: '__flush__' })
 }
 
 const hungPuts: Array<(error: Error) => void> = []
@@ -106,21 +108,21 @@ describe('journal local : la frappe est gardée avant le réseau', () => {
     editLine('START', SENT_LINE)
     void state().saveDialogue().catch(() => undefined)
     await settle(0)
-    expect(journaledLine(await journal.readJournalEntry(DOC_ID))).toBe(SENT_LINE)
+    expect(journaledLine(await journal.readJournalEntry(JOURNAL_KEY))).toBe(SENT_LINE)
 
     editLine('START', LOST_LINE)
     await settle()
 
-    expect(journaledLine(await journal.readJournalEntry(DOC_ID))).toBe(LOST_LINE)
+    expect(journaledLine(await journal.readJournalEntry(JOURNAL_KEY))).toBe(LOST_LINE)
   })
 
   it('une frappe jamais envoyée est dans le journal dès que l’onglet passe en arrière-plan', async () => {
     await open()
     editLine('START', LOST_LINE)
     hideTab()
-    await journal.readJournalEntry('__flush__')
+    await journal.readJournalEntry({ ...JOURNAL_KEY, documentId: '__flush__' })
 
-    expect(journaledLine(await journal.readJournalEntry(DOC_ID))).toBe(LOST_LINE)
+    expect(journaledLine(await journal.readJournalEntry(JOURNAL_KEY))).toBe(LOST_LINE)
   })
 
   it('après le plantage, la réouverture propose la frappe perdue', async () => {
@@ -137,7 +139,7 @@ describe('journal local : la frappe est gardée avant le réseau', () => {
     await settle(0)
 
     expect(state().journalRecovery?.documentId).toBe(DOC_ID)
-    expect(journaledLine(await journal.readJournalEntry(DOC_ID))).toBe(LOST_LINE)
+    expect(journaledLine(await journal.readJournalEntry(JOURNAL_KEY))).toBe(LOST_LINE)
   })
 
   it('un PUT acquitté efface le journal même si la frappe a été journalisée avant lui', async () => {
@@ -148,6 +150,6 @@ describe('journal local : la frappe est gardée avant le réseau', () => {
     await state().saveDialogue()
     await settle(0)
 
-    expect(await journal.readJournalEntry(DOC_ID)).toBeNull()
+    expect(await journal.readJournalEntry(JOURNAL_KEY)).toBeNull()
   })
 })

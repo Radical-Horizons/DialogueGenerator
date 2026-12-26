@@ -84,7 +84,7 @@ class ValidationException(APIException):
             message: Message d'erreur.
             details: Détails des erreurs de validation (champs, messages).
             request_id: ID de la requête.
-            code: Code d'erreur (ex. "missing_choice_id" pour document v1.1.0 sans choiceId).
+            code: Code d'erreur.
         """
         super().__init__(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

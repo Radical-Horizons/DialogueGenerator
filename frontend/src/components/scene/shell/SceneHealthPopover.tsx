@@ -3,7 +3,7 @@
  * diagnostics continus du front (`sceneDiagnosticsStore`), une ligne par erreur avec « aller à »
  * et sa correction (« écrire » ouvre le champ, « délier » vide la cible), une ligne par sorte
  * d'avertissement avec « suivante » qui les parcourt. Pied : « Vérifier l'export Unity »
- * (`validate-schema`, seule validation qui bloque l'export) et les autres vérifications existantes.
+ * (verdict du schéma sur le fichier livré, seul à bloquer l'export) et les autres vérifications.
  *
  * Lot B : « Relire la scène · ≈ x € » lance une passe de relecture (un appel LLM, estimation du
  * serveur en euros) ; ses notes forment le groupe RELECTURE, daté, jamais compté dans le résumé ni
@@ -13,14 +13,13 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import * as graphAPI from '../../../api/graph'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore, type SceneCheckKind } from '../../../store/graphViewStore'
 import { flushSceneDiagnostics, useSceneDiagnosticsStore } from '../../../store/sceneDiagnosticsStore'
 import { readScriptPath, useScriptPathStore } from '../../../store/scriptPathStore'
+import { validateSavedDialogue } from '../../../store/utils/savedDialogueRender'
 import { redesignControl, redesignFont, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { getErrorMessage } from '../../../types/errors'
-import { buildGraphSchemaApiPayload } from '../../../utils/buildGraphApiPayload'
 import { resolveScriptPath } from '../../../utils/scriptPath'
 import { DIAGNOSTIC_LABELS, sceneHealthStatus, type SceneDiagnostic } from '../../../utils/sceneDiagnostics'
 import { SceneFlagsWindow } from '../SceneFlagsWindow'
@@ -246,12 +245,10 @@ function SceneHealthContent({ onClose, compact, view, cursor, setCursor, onOpenF
 
   const checkExport = async () => {
     const { setExportCheck } = useSceneDiagnosticsStore.getState()
-    const graph = useGraphStore.getState()
-    const documentId = graph.documentId
+    const { documentId } = useGraphStore.getState()
     setExportCheck({ status: 'running' })
     try {
-      const payload = buildGraphSchemaApiPayload(graph.nodes, graph.edges, graph.dialogueFlagBindings)
-      const result = await graphAPI.validateSchema(payload)
+      const result = await validateSavedDialogue()
       if (useGraphStore.getState().documentId !== documentId) return
       const at = new Date().toISOString()
       setExportCheck(result.is_valid ? { status: 'valid', at } : { status: 'invalid', at, errors: result.errors ?? [] })

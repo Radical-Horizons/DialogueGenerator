@@ -648,25 +648,15 @@ class TestReadUnityDialogue:
         assert "error" in data
         assert data["error"]["code"] == "NOT_FOUND"
     
-    def test_read_unity_dialogue_path_traversal(self, client, mock_config_service):
-        """Test de sécurité contre path traversal."""
-        test_dir = Path("/tmp") if Path("/tmp").exists() else Path("C:/tmp")
-        test_dir.mkdir(exist_ok=True)
-        
-        mock_config_service.get_unity_dialogues_path.return_value = str(test_dir)
-        
-        response = client.get("/api/v1/unity-dialogues/../../../etc/passwd")
-        
-        # Le path traversal devrait être détecté et retourner 422
-        # Mais FastAPI peut aussi retourner 404 si la route n'existe pas
-        assert response.status_code in [404, 422]
-        data = response.json()
-        if response.status_code == 404:
-            assert "detail" in data
-        else:
-            assert "error" in data
-            assert data["error"]["code"] == "VALIDATION_ERROR"
-    
+    def test_read_unity_dialogue_path_traversal(self, client, mock_config_service, tmp_path):
+        """Un nom qui remonte les dossiers est refusé par la route, pas seulement par le routage."""
+        mock_config_service.get_unity_dialogues_path.return_value = str(tmp_path)
+
+        response = client.get("/api/v1/unity-dialogues/..%5C..%5Cetc%5Cpasswd")
+
+        assert response.status_code == 422
+        assert "caractères interdits" in response.json()["error"]["message"]
+
     def test_read_unity_dialogue_invalid_json(self, client, mock_config_service, tmp_path):
         """Test de lecture d'un fichier JSON invalide."""
         test_dir = tmp_path / "test_dialogues4"

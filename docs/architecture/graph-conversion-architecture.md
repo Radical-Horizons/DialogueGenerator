@@ -46,8 +46,10 @@ endroits, qui doivent rester alignés :
 | | Interface | Serveur |
 |---|---|---|
 | Document → graphe | `documentToGraph` | `GraphConversionService.unity_json_to_graph` |
-| Graphe → document | `graphToDocument` | `GraphConversionService.graph_to_unity_document` |
-| Sert à | afficher et enregistrer sans aller-retour | valider, évaluer ou exporter un graphe reçu par l'API |
+| Graphe → document | `graphToDocument` | `GraphConversionService.graph_to_unity_json` |
+| Sert à | afficher et enregistrer sans aller-retour | contrôler un lot de scènes, rendre en graphe un JSON reçu par l'API, faire juger le graphe affiché par l'IA |
+
+Ni l'une ni l'autre ne sert à l'export : il part du document enregistré (plus bas).
 
 Une réponse testée y gagne un **nœud de test** (`testNode`), intermédiaire entre la réponse et
 ses quatre issues : c'est un artefact de projection, jamais écrit dans le document. Le canvas des
@@ -68,13 +70,12 @@ seul. Un export PNG ou SVG photographie donc l'état du store.
 
 - **Enregistrer** : `PUT /api/v1/documents/{id}`, au fil de la saisie. `graphToDocument` ne
   normalise ni ne valide rien : son résultat s'enregistre, il ne se télécharge pas.
-- **Exporter** : validation bloquante, enregistrement, puis
-  `GET /api/v1/dialogues/{id}/preview-export` sert le fichier normalisé et validé par le serveur.
-  Un graphe jamais enregistré passe par `POST /api/v1/unity-dialogues/graph/save-and-write`.
+- **Exporter** : enregistrement de ce qui attend, puis `GET /api/v1/dialogues/{id}/preview-export`
+  rend le fichier normalisé et le verdict du schéma sur ce texte ; refusé, il ne se télécharge pas.
 
-Le fichier destiné à Unity vient donc toujours du serveur : une seule normalisation
-(`services/unity_export_normalizer.py`), quelle que soit la porte de sortie. Les golden de
-`tests/fixtures/unity_dialogues/` figent les chemins un par un.
+Le fichier destiné à Unity vient donc toujours du document enregistré, par un seul rendu
+(`services/unity_export_rendering.py`), qui en retire les champs d'éditeur. Les golden de
+`tests/fixtures/unity_dialogues/` le figent.
 
 ## Références
 

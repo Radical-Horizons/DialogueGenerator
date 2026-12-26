@@ -2,7 +2,7 @@
 from typing import Optional, List, Dict, Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 from constants import Defaults, ModelNames
-from api.schemas.context_selection import GddSearch
+from models.context_selection import GddSearch
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 from core.llm.unity_allowed_models import get_unity_structured_output_allowed_models
@@ -390,7 +390,7 @@ class PreviewPromptResponse(BaseModel):
 
 
 class GenerateUnityDialogueRequest(BasePromptRequest):
-    """Requête pour générer un nœud de dialogue au format Unity JSON."""
+    """Demande de la première réplique d'une scène (sans parent)."""
     reasoning_effort: Optional[
         Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
     ] = Field(
@@ -400,7 +400,6 @@ class GenerateUnityDialogueRequest(BasePromptRequest):
             "« minimal » reste accepté pour compatibilité UI."
         ),
     )
-    reasoning_summary: Optional[Literal["auto"]] = Field(None, description="Format du résumé de reasoning (thinking summary). Uniquement 'auto' disponible (les résumés 'detailed' nécessitent une organisation OpenAI vérifiée Tier 2/3, non disponible actuellement). Si None, 'auto' est utilisé par défaut.")
     dialogue_id: Optional[str] = Field(
         None,
         description=(
@@ -434,22 +433,6 @@ class GenerateUnityDialogueRequest(BasePromptRequest):
                 f"Reçu: {v}"
             )
         return normalized
-    
-    @field_validator('reasoning_summary', mode='before')
-    @classmethod
-    def validate_reasoning_summary(cls, v: Optional[str]) -> Optional[str]:
-        """Valide que reasoning_summary est uniquement 'auto' (detailed nécessite organisation vérifiée).
-        
-        Note: Les résumés 'detailed' nécessitent une organisation OpenAI vérifiée (Tier 2/3).
-        Notre organisation n'étant pas vérifiée, nous nous limitons à 'auto' pour éviter
-        les échecs silencieux où l'API ignore la demande de résumé détaillé.
-        """
-        if v is not None and v != "auto":
-            raise ValueError(
-                f"reasoning_summary='{v}' non supporté. "
-                f"Uniquement 'auto' disponible (les résumés 'detailed' nécessitent une organisation OpenAI vérifiée Tier 2/3)."
-            )
-        return v or "auto"  # Par défaut, utiliser "auto"
     
     @field_validator('context_selections', mode='after')
     @classmethod
@@ -487,27 +470,6 @@ class GenerateUnityDialogueRequest(BasePromptRequest):
                 )
         return v
 
-class GenerateUnityDialogueResponse(BaseModel):
-    """Réponse pour la génération d'un nœud de dialogue Unity JSON.
-    
-    Attributes:
-        json_content: Contenu JSON du dialogue au format Unity.
-        title: Titre descriptif du dialogue généré par l'IA.
-        raw_prompt: Le prompt brut réel utilisé pour la génération (RawPrompt).
-        prompt_hash: Hash SHA-256 du prompt pour validation.
-        estimated_tokens: Nombre estimé de tokens utilisés.
-        structured_prompt: Structure JSON du prompt (optionnel).
-        reasoning_trace: Trace de raisonnement du modèle (optionnel, uniquement pour GPT-5.2 avec reasoning effort).
-    """
-    json_content: str = Field(..., description="Contenu JSON du dialogue au format Unity")
-    title: Optional[str] = Field(None, description="Titre descriptif du dialogue généré par l'IA")
-    raw_prompt: str = Field(..., description="Le prompt brut réel utilisé pour la génération")
-    prompt_hash: str = Field(..., description="Hash SHA-256 du prompt")
-    estimated_tokens: int = Field(..., description="Nombre estimé de tokens")
-    structured_prompt: Optional[Dict[str, Any]] = Field(None, description="Structure JSON du prompt pour affichage structuré")
-    reasoning_trace: Optional[Dict[str, Any]] = Field(None, description="Trace de raisonnement du modèle (effort, summary, items)")
-
-
 
 class BatchExportFailedItemResponse(BaseModel):
     """Échec d'export pour un document du batch (Story 5.2)."""
@@ -524,10 +486,6 @@ class BatchExportRequest(BaseModel):
         min_length=1,
         max_length=Defaults.UNITY_EXPORT_BATCH_MAX_ITEMS,
         description="IDs document à exporter",
-    )
-    skip_validation: bool = Field(
-        False,
-        description="Si True, n'applique pas la validation schéma Unity (opt-in)",
     )
 
 
@@ -573,28 +531,6 @@ class BatchExportPreviewRequest(BaseModel):
         max_length=Defaults.UNITY_EXPORT_BATCH_MAX_ITEMS,
         description="IDs document sans extension",
     )
-
-
-class BatchExportPreviewItemResponse(BaseModel):
-    """Item preview batch."""
-
-    document_id: str = Field(..., description="Identifiant document")
-    filename: str = Field(..., description="Nom fichier export")
-    size_bytes: int = Field(..., description="Taille UTF-8 octets")
-    node_count: int = Field(..., description="Nombre de nœuds")
-    json_preview: str = Field(..., description="Aperçu JSON (éventuellement tronqué)")
-    json_preview_truncated: bool = Field(
-        False,
-        description="True si l'aperçu est tronqué pour perf",
-    )
-
-
-class BatchExportPreviewResponse(BaseModel):
-    """Réponse preview export batch."""
-
-    items: List[BatchExportPreviewItemResponse] = Field(default_factory=list)
-    total_size_bytes: int = Field(..., description="Taille totale estimée")
-    dialogue_count: int = Field(..., description="Nombre de dialogues")
 
 
 # Schemas pour la bibliothèque Unity Dialogues

@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from api.schemas.preset import PresetConfiguration, PresetMetadata
+from models.preset import PresetConfiguration, PresetMetadata
 
 
 TEMPLATE_NAME_MAX_LENGTH = 120

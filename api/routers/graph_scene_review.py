@@ -49,10 +49,9 @@ from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
-from services.generation_stream import is_simulated_client
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.llm_call_provenance import capture_llm_calls
-from services.llm_cost_estimation import as_float, usd_to_eur
+from services.llm_cost_estimation import usd_to_eur
 from services.llm_pricing_service import LLMPricingService
 from services.llm_usage_service import LLMUsageService
 from services.scene_review import (
@@ -278,7 +277,7 @@ async def review_scene(
     heuristic: List[SceneReviewNote] = await asyncio.to_thread(slop_notes, body.dialogue_nodes)
     seen = {note.id for note in llm_notes}
     notes = llm_notes + [note for note in heuristic if note.id not in seen]
-    cost_usd = 0.0 if is_simulated_client(llm_client) else as_float(llm_client.last_call_cost)
+    cost_usd = 0.0 if llm_client.simulated else llm_client.last_call_cost
     logger.info(
         "scene-review : %d note(s) du modèle, %d relevée(s) par l'heuristique, dialogue %s (request_id=%s)",
         len(llm_notes),

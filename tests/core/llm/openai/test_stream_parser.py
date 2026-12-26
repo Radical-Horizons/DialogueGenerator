@@ -1,288 +1,172 @@
-"""Tests unitaires pour OpenAIStreamParser."""
+"""Lecture du flux Responses, avec les événements du SDK OpenAI."""
+
+from types import SimpleNamespace
+from typing import Any, AsyncIterator
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock
-from core.llm.openai.stream_parser import OpenAIStreamParser, StreamEventType
+from openai.types.responses import (
+    ResponseErrorEvent,
+    ResponseFunctionCallArgumentsDeltaEvent,
+    ResponseFunctionCallArgumentsDoneEvent,
+    ResponseReasoningSummaryPartAddedEvent,
+    ResponseReasoningSummaryTextDeltaEvent,
+    ResponseReasoningSummaryTextDoneEvent,
+    ResponseReasoningTextDeltaEvent,
+    ResponseTextDeltaEvent,
+)
+from openai.types.responses.response_reasoning_summary_part_added_event import Part
+
+from core.llm.openai.stream_parser import OpenAIStreamParser, StreamChunk
 
 
-class TestOpenAIStreamParser:
-    """Tests pour OpenAIStreamParser."""
-    
-    @pytest.fixture
-    def parser(self):
-        """Fixture pour créer un parser."""
-        return OpenAIStreamParser()
-    
-    @pytest.fixture
-    def parser_with_callback(self):
-        """Fixture pour créer un parser avec callback."""
-        callback = AsyncMock()
-        return OpenAIStreamParser(reasoning_callback=callback)
-    
-    @pytest.mark.asyncio
-    async def test_parse_output_text_delta(self, parser):
-        """Test parsing d'un chunk output_text.delta."""
-        # Mock d'un événement streaming
-        mock_event = MagicMock()
-        mock_event.type = "response.output_text.delta"
-        mock_event.delta = "Hello"
-        mock_event.sequence_number = 1
-        
-        # Mock du stream
-        async def mock_stream():
-            yield mock_event
-        
-        chunks = []
-        async for chunk in parser.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        assert len(chunks) == 1
-        assert chunks[0].event_type == "response.output_text.delta"
-        assert chunks[0].data["text"] == "Hello"
-        assert chunks[0].sequence == 1
-    
-    @pytest.mark.asyncio
-    async def test_parse_function_call_arguments_delta(self, parser):
-        """Test parsing d'un chunk function_call_arguments.delta avec accumulation."""
-        # Mock de plusieurs événements pour accumuler les arguments
-        mock_event1 = MagicMock()
-        mock_event1.type = "response.function_call_arguments.delta"
-        mock_event1.item_id = "item_123"
-        mock_event1.delta = '{"title": "'
-        mock_event1.sequence_number = 1
-        
-        mock_event2 = MagicMock()
-        mock_event2.type = "response.function_call_arguments.delta"
-        mock_event2.item_id = "item_123"
-        mock_event2.delta = 'Test"}'
-        mock_event2.sequence_number = 2
-        
-        done_event = MagicMock()
-        done_event.type = "response.function_call_arguments.done"
-        done_event.item_id = "item_123"
-        done_event.arguments = ""
-        done_event.sequence_number = 3
-        
-        async def mock_stream():
-            yield mock_event1
-            yield mock_event2
-            yield done_event
-        
-        chunks = []
-        async for chunk in parser.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        assert len(chunks) == 3
-        assert chunks[0].data["delta"] == '{"title": "'
-        assert chunks[0].data["accumulated"] == '{"title": "'
-        assert chunks[1].data["delta"] == 'Test"}'
-        assert chunks[1].data["accumulated"] == '{"title": "Test"}'
-        
-        # Le client lit les arguments sur le morceau « done », même quand l'événement ne les répète pas.
-        assert chunks[2].data["arguments"] == '{"title": "Test"}'
-    
-    @pytest.mark.asyncio
-    async def test_parse_function_call_arguments_done(self, parser):
-        """Test parsing d'un événement function_call_arguments.done."""
-        # Mock d'un événement done avec arguments complets
-        mock_event = MagicMock()
-        mock_event.type = "response.function_call_arguments.done"
-        mock_event.item_id = "item_123"
-        mock_event.arguments = '{"title": "Test", "content": "Hello"}'
-        mock_event.sequence_number = 1
-        
-        async def mock_stream():
-            yield mock_event
-        
-        chunks = []
-        async for chunk in parser.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        assert len(chunks) == 1
-        assert chunks[0].event_type == "response.function_call_arguments.done"
-        assert chunks[0].data["arguments"] == '{"title": "Test", "content": "Hello"}'
-    
-    @pytest.mark.asyncio
-    async def test_parse_reasoning_text_delta_with_callback(self, parser_with_callback):
-        """Test parsing d'un chunk reasoning_text.delta avec callback."""
-        mock_event = MagicMock()
-        mock_event.type = "response.reasoning_text.delta"
-        mock_event.item_id = "reasoning_123"
-        mock_event.delta = "The user wants"
-        mock_event.sequence_number = 1
-        
-        async def mock_stream():
-            yield mock_event
-        
-        chunks = []
-        async for chunk in parser_with_callback.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        assert len(chunks) == 1
-        assert chunks[0].data["delta"] == "The user wants"
-        
-        # Vérifier que le callback a été appelé
-        parser_with_callback.reasoning_callback.assert_called_once()
-        call_args = parser_with_callback.reasoning_callback.call_args[0][0]
-        assert call_args["item_id"] == "reasoning_123"
-        assert call_args["delta"] == "The user wants"
-    
-    @pytest.mark.asyncio
-    async def test_parse_reasoning_summary_text_delta(self, parser_with_callback):
-        """Test parsing d'un chunk reasoning_summary_text.delta."""
-        mock_event = MagicMock()
-        mock_event.type = "response.reasoning_summary_text.delta"
-        mock_event.item_id = "reasoning_123"
-        mock_event.delta = "Summary: "
-        mock_event.sequence_number = 1
-        
-        async def mock_stream():
-            yield mock_event
-        
-        chunks = []
-        async for chunk in parser_with_callback.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        assert len(chunks) == 1
-        assert chunks[0].event_type == "response.reasoning_summary_text.delta"
-        assert chunks[0].data["delta"] == "Summary: "
-        
-        # Vérifier que le callback a été appelé avec type="summary"
-        parser_with_callback.reasoning_callback.assert_called_once()
-        call_args = parser_with_callback.reasoning_callback.call_args[0][0]
-        assert call_args["type"] == "summary"
-    
-    @pytest.mark.asyncio
-    async def test_parse_response_completed(self, parser):
-        """Test parsing d'un événement response.completed."""
-        mock_response = MagicMock()
-        mock_response.id = "resp_123"
-        mock_response.status = "completed"
-        
-        mock_event = MagicMock()
-        mock_event.type = "response.completed"
-        mock_event.response = mock_response
-        mock_event.sequence_number = 1
-        
-        async def mock_stream():
-            yield mock_event
-        
-        chunks = []
-        async for chunk in parser.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        assert len(chunks) == 1
-        assert chunks[0].event_type == "response.completed"
-        assert chunks[0].data == {"response": mock_response}
-    
-    @pytest.mark.asyncio
-    async def test_parse_response_failed(self, parser):
-        """La raison d'un échec et son usage sont dans ``response``, pas sur l'événement."""
-        mock_error = MagicMock(code="server_error", message="API error")
-        
-        mock_event = MagicMock()
-        mock_event.type = "response.failed"
-        mock_event.response.error = mock_error
-        mock_event.sequence_number = 1
-        
-        async def mock_stream():
-            yield mock_event
-        
-        chunks = []
-        async for chunk in parser.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        assert len(chunks) == 1
-        assert chunks[0].event_type == "response.failed"
-        assert chunks[0].data["error"] == mock_error
-        assert chunks[0].data["response"] is mock_event.response
-    
-    @pytest.mark.asyncio
-    async def test_parse_multiple_events(self, parser):
-        """Test parsing de plusieurs événements dans le stream."""
-        mock_events = [
-            MagicMock(type="response.output_text.delta", delta="Hello", sequence_number=1),
-            MagicMock(type="response.output_text.delta", delta=" World", sequence_number=2),
-            MagicMock(type="response.completed", response=MagicMock(id="resp_123"), sequence_number=3),
-        ]
-        
-        async def mock_stream():
-            for event in mock_events:
-                yield event
-        
-        chunks = []
-        async for chunk in parser.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        assert len(chunks) == 3
-        assert chunks[0].data["text"] == "Hello"
-        assert chunks[1].data["text"] == " World"
-        assert chunks[2].event_type == "response.completed"
-    
-    @pytest.mark.asyncio
-    async def test_parse_unknown_event(self, parser):
-        """Test parsing d'un événement inconnu (doit être ignoré mais loggé)."""
-        mock_event = MagicMock()
-        mock_event.type = "response.unknown_event"
-        mock_event.sequence_number = 1
-        
-        async def mock_stream():
-            yield mock_event
-        
-        chunks = []
-        async for chunk in parser.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        # Les événements inconnus ne sont pas yieldés
-        assert len(chunks) == 0
-    
-    @pytest.mark.asyncio
-    async def test_parse_event_without_type(self, parser):
-        """Test parsing d'un événement sans type (doit être ignoré)."""
-        mock_event = MagicMock()
-        del mock_event.type  # Pas de type
-        
-        async def mock_stream():
-            yield mock_event
-        
-        chunks = []
-        async for chunk in parser.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        # Les événements sans type sont ignorés
-        assert len(chunks) == 0
-    
-    @pytest.mark.asyncio
-    async def test_parse_error_handling(self, parser):
-        """Test gestion d'erreur lors du parsing."""
-        # Mock d'un événement qui lève une exception lors du parsing des données
-        # On simule une erreur lors de l'extraction des données (dans le bloc try/except)
-        mock_event = MagicMock()
-        mock_event.type = "response.output_text.delta"
-        # Simuler une erreur lors de l'accès à event_data.get("delta")
-        # En faisant en sorte que event_data.get lève une exception
-        mock_event.delta = None  # Pas de delta pour déclencher l'erreur dans le parsing
-        
-        # Créer un mock qui lève une exception lors de l'accès à certaines méthodes
-        class ErrorEvent:
-            def __init__(self):
-                self.type = "response.output_text.delta"
-            
-            def __getattr__(self, name):
-                if name == "delta":
-                    raise ValueError("Stream error")
-                return None
-        
-        error_event = ErrorEvent()
-        
-        async def mock_stream():
-            yield error_event
-        
-        chunks = []
-        async for chunk in parser.parse_stream(mock_stream()):
-            chunks.append(chunk)
-        
-        # Une erreur doit générer un chunk d'erreur
-        assert len(chunks) == 1
-        assert chunks[0].event_type == StreamEventType.ERROR
-        assert "error" in chunks[0].data
+async def _read(parser: OpenAIStreamParser, *events: Any) -> list[StreamChunk]:
+    async def stream() -> AsyncIterator[Any]:
+        for event in events:
+            yield event
+
+    return [chunk async for chunk in parser.parse_stream(stream())]
+
+
+def _text(delta: str) -> ResponseTextDeltaEvent:
+    return ResponseTextDeltaEvent(
+        type="response.output_text.delta",
+        item_id="msg",
+        output_index=0,
+        content_index=0,
+        delta=delta,
+        logprobs=[],
+        sequence_number=1,
+    )
+
+
+def _arguments(delta: str) -> ResponseFunctionCallArgumentsDeltaEvent:
+    return ResponseFunctionCallArgumentsDeltaEvent(
+        type="response.function_call_arguments.delta",
+        item_id="call",
+        output_index=0,
+        delta=delta,
+        sequence_number=1,
+    )
+
+
+def _summary(delta: str) -> ResponseReasoningSummaryTextDeltaEvent:
+    return ResponseReasoningSummaryTextDeltaEvent(
+        type="response.reasoning_summary_text.delta",
+        item_id="rs",
+        output_index=0,
+        summary_index=0,
+        delta=delta,
+        sequence_number=1,
+    )
+
+
+def _arguments_done(arguments: str) -> ResponseFunctionCallArgumentsDoneEvent:
+    return ResponseFunctionCallArgumentsDoneEvent(
+        type="response.function_call_arguments.done",
+        item_id="call",
+        name="generate_interaction",
+        output_index=0,
+        arguments=arguments,
+        sequence_number=9,
+    )
+
+
+@pytest.mark.asyncio
+async def test_text_arrives_piece_by_piece() -> None:
+    """Chaque morceau de texte est rendu tel qu'il arrive."""
+    chunks = await _read(OpenAIStreamParser(), _text("Bon"), _text("jour"))
+    assert chunks == [
+        StreamChunk("response.output_text.delta", {"text": "Bon"}),
+        StreamChunk("response.output_text.delta", {"text": "jour"}),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("repeated", ['{"line": "Test"}', ""], ids=["répétés", "absents"])
+async def test_structured_answer_ends_with_its_whole_arguments(repeated: str) -> None:
+    """Le client lit la réponse sur l'événement de fin, même quand il ne la répète pas."""
+    chunks = await _read(
+        OpenAIStreamParser(), _arguments('{"line": '), _arguments('"Test"}'), _arguments_done(repeated)
+    )
+    assert [chunk.data.get("delta") for chunk in chunks[:2]] == ['{"line": ', '"Test"}']
+    assert chunks[2].data == {"item_id": "call", "arguments": '{"line": "Test"}'}
+
+
+@pytest.mark.asyncio
+async def test_reasoning_summary_is_streamed_part_by_part() -> None:
+    """Le résumé de réflexion passe ; l'annonce d'une partie n'apporte rien et n'est pas une erreur."""
+    chunks = await _read(
+        OpenAIStreamParser(),
+        ResponseReasoningSummaryPartAddedEvent(
+            type="response.reasoning_summary_part.added",
+            item_id="rs",
+            output_index=0,
+            summary_index=0,
+            part=Part(text="", type="summary_text"),
+            sequence_number=0,
+        ),
+        _summary("Je cherche"),
+        ResponseReasoningSummaryTextDoneEvent(
+            type="response.reasoning_summary_text.done",
+            item_id="rs",
+            output_index=0,
+            summary_index=0,
+            text="Je cherche",
+            sequence_number=2,
+        ),
+    )
+    assert [chunk.event_type for chunk in chunks] == [
+        "response.reasoning_summary_text.delta",
+        "response.reasoning_summary_text.done",
+    ]
+    assert chunks[0].data["delta"] == "Je cherche"
+
+
+@pytest.mark.asyncio
+async def test_received_text_keeps_everything_the_model_wrote() -> None:
+    """Un appel coupé s'estime sur tout ce qui a été reçu, raisonnement non diffusé compris."""
+    parser = OpenAIStreamParser()
+    hidden = ResponseReasoningTextDeltaEvent(
+        type="response.reasoning_text.delta",
+        item_id="rs",
+        output_index=0,
+        content_index=0,
+        delta="brut ",
+        sequence_number=1,
+    )
+    chunks = await _read(parser, _summary("résumé "), hidden, _arguments("{}"))
+    assert parser.received_text == "résumé brut {}"
+    assert len(chunks) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("event_type", ["response.completed", "response.incomplete"])
+async def test_final_response_is_handed_over(event_type: str) -> None:
+    """La réponse finale, coupée ou non, porte l'usage facturé."""
+    response = object()
+    chunks = await _read(OpenAIStreamParser(), SimpleNamespace(type=event_type, response=response))
+    assert chunks == [StreamChunk(event_type, {"response": response})]
+
+
+@pytest.mark.asyncio
+async def test_failure_reason_comes_from_the_response() -> None:
+    """La raison d'un échec et son usage sont dans ``response``, pas sur l'événement."""
+    response = SimpleNamespace(error="panne")
+    chunks = await _read(OpenAIStreamParser(), SimpleNamespace(type="response.failed", response=response))
+    assert chunks == [StreamChunk("response.failed", {"error": "panne", "response": response})]
+
+
+@pytest.mark.asyncio
+async def test_service_error_outside_a_response_is_a_failure() -> None:
+    """Une erreur du service avant toute réponse se lit comme un échec sans usage."""
+    event = ResponseErrorEvent(
+        type="error", code="server_error", message="panne", param=None, sequence_number=1
+    )
+    chunks = await _read(OpenAIStreamParser(), event)
+    assert chunks == [StreamChunk("response.failed", {"error": event, "response": None})]
+
+
+@pytest.mark.asyncio
+async def test_other_events_are_ignored() -> None:
+    """Un événement inconnu ou sans type ne rend rien."""
+    assert await _read(OpenAIStreamParser(), SimpleNamespace(type="response.created"), SimpleNamespace()) == []

@@ -977,7 +977,7 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     renderScript()
     fireEvent.click(within(opening()).getByRole('button', { name: '+ Réponse' }))
     expect(docChoices()).toHaveLength(4)
-    expect(docChoices()![3]).toEqual({ choiceId: 'choice_START_0', text: '', targetNode: 'END' })
+    expect(docChoices()![3]).toEqual({ choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: '', targetNode: 'END' })
     const field = within(opening()).getByRole('textbox', { name: 'Réponse 04' })
     expect(field).toHaveFocus()
     expect(blockIds()).toEqual(['START', 'node-a'])
@@ -1052,7 +1052,7 @@ describe('ScriptView — ajouter et supprimer une réponse dans le bloc (story 1
     })
     renderScript()
     fireEvent.click(within(opening()).getByRole('button', { name: '+ Réponse' }))
-    expect(docChoices()).toEqual([{ choiceId: 'choice_START_0', text: '', targetNode: 'node-b' }])
+    expect(docChoices()).toEqual([{ choiceId: expect.stringMatching(/^choice_START_[0-9a-f]{8}$/), text: '', targetNode: 'node-b' }])
     expect(docNodes().find((n) => n.id === 'START')!.nextNode).toBeUndefined()
   })
 

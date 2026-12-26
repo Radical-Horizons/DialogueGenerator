@@ -4,7 +4,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 logger = logging.getLogger(__name__)
 
@@ -235,19 +235,9 @@ class GDDLoader:
             Chemin absolu logique ou None si absent.
         """
         if self._import_path.is_file() and self._import_path.name.lower() == "vision.json":
-            vision_file_path = self._import_path
-        elif self._import_path.is_dir() and self._import_path.name == "Bible_Narrative":
-            vision_file_path = self._find_file_case_insensitive(self._import_path, "Vision.json")
-            if vision_file_path is None:
-                vision_file_path = self._import_path / "Vision.json"
-        else:
-            vision_file_path = self._find_file_case_insensitive(self._import_path, "Vision.json")
-            if vision_file_path is None:
-                vision_file_path = self._import_path / "Vision.json"
-        
-        if vision_file_path is None or not vision_file_path.exists() or not vision_file_path.is_file():
-            return None
-        return vision_file_path
+            return self._import_path
+        found = self._find_file_case_insensitive(self._import_path, "Vision.json")
+        return found if found is not None and found.is_file() else None
 
     def _resolve_category_json_path(self, category_name: str) -> Optional[Path]:
         """Résout le fichier JSON utilisé pour une catégorie (_full prioritaire), ou None."""
@@ -317,14 +307,12 @@ class GDDLoader:
         """
         if category_name not in self.CATEGORIES_CONFIG:
             logger.warning(f"Catégorie '{category_name}' non reconnue.")
-            config = {"type": list}  # Type par défaut
-            default_value = [] if config.get("type") == list else {}
-            return default_value
+            return []
         
         config = self.CATEGORIES_CONFIG[category_name]
         json_main_key = config["key"]
         expected_type = config["type"]
-        default_value = [] if expected_type == list else {}
+        default_value: Union[List[Any], Dict[str, Any]] = [] if expected_type == list else {}
 
         gdd_cache = self._get_gdd_cache()
 

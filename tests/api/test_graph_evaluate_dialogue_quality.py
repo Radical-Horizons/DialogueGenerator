@@ -8,7 +8,7 @@ from api.dependencies import get_llm_quality_judge_service
 from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.llm_client import ILLMClient
 from services.llm_quality_judge_service import LLMQualityJudgeService
-from api.schemas.dialogue_quality import EvaluateDialogueQualityResponse
+from models.dialogue_quality import EvaluateDialogueQualityResponse
 
 
 @pytest.fixture

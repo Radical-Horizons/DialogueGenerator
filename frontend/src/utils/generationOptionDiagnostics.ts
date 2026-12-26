@@ -54,12 +54,10 @@ interface UnityNodeLike {
 /**
  * Extrait le premier nœud d'un JSON Unity, quelle que soit sa forme.
  *
- * ⚠️ La génération renvoie un **tableau nu** de nœuds : `render_unity_nodes` fait
- * `json.dumps(nodes)` sans enveloppe (`services/json_renderer/unity_json_renderer.py`).
- * Les documents persistés, eux, portent `{schemaVersion, nodes: [...]}`. Les deux
- * formes circulent — d'où les trois cas ci-dessous.
+ * ⚠️ Une option se lit en **tableau nu** de nœuds (`optionsModel.ts`) ; les documents
+ * persistés, eux, portent `{schemaVersion, nodes: [...]}`.
  */
-export function firstUnityNode(jsonContent: string): UnityNodeLike | null {
+function firstUnityNode(jsonContent: string): UnityNodeLike | null {
   try {
     const parsed = JSON.parse(jsonContent) as
       | UnityNodeLike[]

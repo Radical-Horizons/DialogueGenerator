@@ -357,43 +357,32 @@ Preview the full prompt that would be sent to LLM.
 
 **Response:** `PreviewPromptResponse`
 
-### POST `/dialogues/generate/unity-dialogue`
-Generate Unity dialogue nodes using LLM.
-
-Le job d'ouverture d'une scène (`POST /dialogues/generate/jobs`) prend le même corps ; `variant: true` y inscrit
-l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique ».
-
-Les deux routes estiment le prompt qu'elles enverront et répondent 429 `QUOTA_EXCEEDED`, avant tout job et tout
-appel, si son coût dépasse le budget mensuel.
-
-**Request Body:** `GenerateUnityDialogueRequest` — les champs communs de `BasePromptRequest`, plus `reasoning_effort`, `reasoning_summary`, `dialogue_id` et `variant`.
-
-**Response:** `GenerateUnityDialogueResponse` — `json_content`, `title`, `raw_prompt`, `prompt_hash`, `estimated_tokens`, `structured_prompt`, `reasoning_trace`.
-
 ### POST `/dialogues/batch-export`
-Validate persisted documents before download (FR50). Writes nothing: the dialogue files keep everything the author created.
+Validate persisted documents before download (FR50); validation cannot be skipped. Writes nothing: the dialogue files keep everything the author created.
 
-**Request Body:** `BatchExportRequest` — `document_ids[]`, `skip_validation`.
+**Request Body:** `BatchExportRequest` — `document_ids[]`.
 
 **Response:** `BatchExportResponse` — `exported[]`, `failed[]`, `cancelled`, `success`.
 
 ### GET `/dialogues/{document_id}/preview-export`
-Preview export for a persisted document without download (FR53).
+Unity render of a persisted document and the schema verdict on that very text (FR53). Used by the editor to export, preview and validate; a refused document is still shown, with its errors.
 
-**Response:** `ExportPreviewResponse` — `json_content`, `size_bytes`, `node_count`, `filename`, `schema_valid`, `errors[]`.
+**Response:** `ExportPreviewResponse` — `json_content`, `size_bytes`, `node_count`, `filename`, `validation` (`ValidateSchemaResponse`).
 
 ### POST `/dialogues/batch-preview-export`
 Batch preview for library selection (FR53).
 
 **Request Body:** `BatchExportPreviewRequest` — `document_ids[]`.
 
-**Response:** `BatchExportPreviewResponse`.
+**Response:** `BatchExportPreviewResponse` — each item carries its own `validation`.
 
 ### GET `/dialogues/{document_id}/download`
 Download the Unity export copy of a dialogue, normalized on the fly (FR52). `Content-Disposition: attachment`.
 
+**Errors:** `422` with `details.validation_errors[]` when the schema refuses the document: nothing is delivered.
+
 ### POST `/dialogues/batch-download`
-Download multiple export copies as ZIP.
+Download multiple export copies as ZIP. One refused document refuses the whole archive (`422`), each error prefixed by its dialogue id.
 
 **Request Body:** `BatchDownloadRequest` — `filenames[]`, `compression`, `filename_strategy` (`preserve` | `slug`, entry names).
 
@@ -414,7 +403,7 @@ Storage: `data/logs/exports/YYYY-MM-DD.json` via `ExportLogService`.
 
 ## Graph Editor Endpoints (`/api/v1/unity-dialogues/graph`)
 
-JWT exigé partout. Schémas : `api/schemas/graph.py`, `api/schemas/dialogue_quality.py`. Les routes sont
+JWT exigé partout. Schémas : `api/schemas/graph.py`, `models/dialogue_quality.py`. Les routes sont
 réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.py`, `graph_validation.py`,
 `graph_quality.py`, `graph_flow.py`, `graph_node_history.py`. Client : `frontend/src/api/graph.ts`.
 
@@ -423,15 +412,12 @@ réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.p
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/load` | Convertir un JSON Unity en graphe |
-| `POST` | `/unity-dialogues/graph/save-and-write` | Exporter le graphe dans le dossier Unity |
-| `POST` | `/unity-dialogues/graph/preview-export` | Voir l'export sans l'écrire (FR53) |
 
 ### Validation et flux
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/validate` | Structure : orphelins, références cassées, cycles (`GraphValidationService.validate_graph`) |
-| `POST` | `/unity-dialogues/graph/validate-schema` | Conformité au schéma JSON Unity (FR48) ; `nodes` vide ⇒ `is_valid: true` |
 | `POST` | `/unity-dialogues/graph/validate-lore-explicit` | Contradictions explicites entre le texte et les fiches du GDD |
 | `POST` | `/unity-dialogues/graph/simulate-flow` | Répliques hors de portée, culs-de-sac, couverture |
 
@@ -449,6 +435,12 @@ réparties entre `api/routers/graph_io.py`, `graph_generation.py`, `graph_cost.p
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/estimate-cost` | Coût et tokens estimés |
 | `POST` | `/unity-dialogues/graph/generate-node` | Générer une réplique |
+
+**Première réplique d'une scène** : `POST /unity-dialogues/graph/opening/jobs` prend `GenerateUnityDialogueRequest`
+(les champs communs de `BasePromptRequest`, plus `reasoning_effort`, `max_completion_tokens`, `dialogue_id` et
+`variant` ; `variant: true` inscrit l'appel en « Variante » au suivi d'usage, au lieu de « Première réplique »). Il
+estime le prompt qu'il enverra et répond 429 `QUOTA_EXCEEDED`, avant tout job et tout appel, si son coût dépasse le
+budget mensuel. Son `complete` porte la réponse de `generate-node`, `parent_node_id` vide.
 
 **Notes d'intention (story 20.23)** : `GenerateNodeRequest.intent_notes` (booléen facultatif ; absent = défaut
 serveur `intent_notes_default` de `config/llm_config.json`, `false`, décision de l'auteur du 2026-12-19) demande au modèle une intention par nœud. Champ de `GraphGenerationSettings` ; le front l'envoie toujours, depuis la case « Notes d'intention » de Réglages › Modèles et budget.
@@ -594,7 +586,7 @@ Persistance des **règles** utilisées par défaut lors d’un `POST .../detect-
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
 | `GET` | `/validation/rules/context-dropping` | Lire les règles (défauts si fichier absent). JSON corrompu → `422` avec message explicite |
-| `PUT` | `/validation/rules/context-dropping` | Remplacer les règles (`ContextDroppingRulesSchema` dans `api/schemas/validation_rules.py`) |
+| `PUT` | `/validation/rules/context-dropping` | Remplacer les règles (`ContextDroppingRulesSchema` dans `models/validation_rules.py`) |
 
 **Corps `PUT` (champs principaux)** : `rules_profile` (`strict` \| `light`), `tolerance` optionnelle `[0,1]`, `mandatory_info` (liste de labels obligatoires dans le graphe), `dialogue_type_overrides`, `schema_version`.
 
@@ -779,29 +771,25 @@ Le layout vit dans `Assets/Layouts/`, à part du dialogue (`Assets/Dialogue/`). 
 **Erreurs communes aux routes de ce chapitre :** `403` (`dialogue_access_denied`) sans le droit de lire ou
 d'écrire, `404` document absent, `409` avec l'état courant du serveur si la révision envoyée est périmée.
 
-### GET `/documents/check-migration`
-Documents en version 1.1.0 ou plus dont une réponse n'a pas de `choiceId`. Appelé par
-`npm run check:migration`.
-
-**Response:** `CheckMigrationResponse` — `{ "needsMigration": [{ "documentId", "path" }] }`, `path` = première
-réponse en cause (`nodes.0.choices.1`).
-
 ### GET `/documents/{document_id}`
-Charge le document JSON persisté et sa révision.
+Charge le document JSON persisté et sa révision. Un ancien fichier est rendu à la forme
+canonique (version courante, `choiceId` partout) sans être réécrit.
 
-**Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `capabilities`
+**Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `saveId` (nom donné par le
+client à l'enregistrement qui a écrit cette révision, `null` sinon), `capabilities`
 (`can_read`, `can_edit`, `can_delete`, `is_owner`).
-
-`422` (`missing_choice_id`, `details.path`) : document en version 1.1.0 ou plus dont une réponse n'a pas de
-`choiceId`. Un ancien fichier fait d'une simple liste de nœuds passe.
 
 ### PUT `/documents/{document_id}`
 Met à jour le document avec contrôle de révision optimiste (409 si conflit).
 
 **Request Body:** `PutDocumentRequest` — `revision`, `document`, `validationMode?`, `createOnly?`,
-`mustExist?` (refuse de créer un document absent), `versionOrigin?` (voir les versions, plus bas).
+`mustExist?` (refuse de créer un document absent), `versionOrigin?` (voir les versions, plus bas),
+`saveId?`, `afterSaveId?`.
 `validationMode` vaut `draft` (défaut, la validation n'empêche pas d'écrire) ou `export` (elle bloque) ;
 l'en-tête `X-Validation-Mode` l'emporte sur lui.
+`saveId` nomme l'enregistrement : au `409`, le client reconnaît un de ses envois dont la réponse s'est
+perdue. `afterSaveId` accompagne une révision devinée (page quittée pendant un envoi) : `409` si la
+révision en place n'a pas été écrite par l'enregistrement de ce nom.
 
 **Response:** `PutDocumentResponse` — `revision`, `validationReport` (schéma Unity, flags, effets, **diagnostics sociaux FR94**), `flagThresholdWarnings?`.
 
@@ -864,11 +852,14 @@ serveur si la révision est périmée (le front fusionne par id de version et re
 ### GET `/documents/{document_id}/versions`
 Versions de la scène entière (story 10.5), de la plus récente à la plus ancienne. Le serveur les garde
 lui-même pendant `PUT /documents/{document_id}` : aucune route n'en crée, n'en supprime ni n'en restaure.
-Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, facultatif) : l'état qu'il remplace est alors
-gardé sous cette origine. Jamais lu par l'export Unity.
+Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, `merge`, `conflict`, facultatif) : l'état qu'il
+remplace est alors gardé sous cette origine. `conflict` (même champ écrit des deux côtés) se garde à chaque
+fois, à la place d'un conflit récent du même auteur dont il porte tout le texte, 50 sans nom au plus ;
+`merge` (versions réunies sans collision) garde la première puis une par 10 minutes. Jamais lu par
+l'export Unity.
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
-name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|backup`
+name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|merge|conflict|backup`
 (`backup` : ajoutée depuis une archive). Lecture ouverte à qui peut lire
 le document. `404` si le document n'existe pas.
 
@@ -1032,12 +1023,9 @@ Façade de lecture compatible, protégée par la même autorité owner/admin.
 
 **Response:** Dialogue file content
 
-Les anciennes écritures sans révision (`graph/save-and-write`, export et
-expansion persistée) peuvent créer un nouveau document indexé mais répondent
-`409 canonical_revision_required` si le fichier existe déjà. Toute mise à jour
-passe par `PUT /documents/{document_id}`. Un `seq` déjà reconnu retourne
-`409 SEQUENCE_CONFLICT` avec `ack_seq` et `last_seq` dans `error.details`; aucun
-payload rejeté n'est annoncé comme sauvegardé.
+L'expansion persistée (`graph/expand-tree`) peut créer un nouveau document
+indexé mais répond `409 canonical_revision_required` si le fichier existe déjà.
+Toute mise à jour passe par `PUT /documents/{document_id}`.
 
 ---
 
@@ -1151,8 +1139,6 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 | `POST` | `/dialogues/batch-validate/jobs` | Valide un lot de 20 ou plus, en tâche |
 | `GET` | `/dialogues/batch-validate/jobs/{job_id}` | État et rapport de la tâche |
 | `POST` | `/dialogues/batch-validate/jobs/{job_id}/cancel` | Annule la tâche |
-| `GET` | `/dialogues/generate/jobs/{job_id}/stream` | Flux SSE du job d'ouverture d'une scène |
-| `POST` | `/dialogues/generate/jobs/{job_id}/cancel` | Annule ce job |
 | `GET` | `/unity-dialogues/search` | Recherche plein texte dans les dialogues visibles |
 | `GET` | `/unity-dialogues/schema` | Métadonnées du schéma Unity de référence |
 | `GET` | `/collections` | Collections de l'appelant |
@@ -1167,6 +1153,7 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 |--------|--------|------|
 | `POST` | `/unity-dialogues/graph/prompt-preview` | Prompt de la prochaine suite, par section, sans appel au modèle |
 | `POST` | `/unity-dialogues/graph/generate-node/jobs` | Lance la génération diffusée d'un nœud (un seul appel) |
+| `POST` | `/unity-dialogues/graph/opening/jobs` | Lance celle de la première réplique d'une scène (`START`, sans parent) ; même flux, même annulation |
 | `GET` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/stream` | Flux SSE : brouillon, trace, coût engagé, résultat |
 | `POST` | `/unity-dialogues/graph/generate-node/jobs/{job_id}/cancel` | Interrompt la génération |
 | `POST` | `/unity-dialogues/graph/scene-lots/preview` | Portées, emplacements et coût d'un lot, sans appel au modèle |

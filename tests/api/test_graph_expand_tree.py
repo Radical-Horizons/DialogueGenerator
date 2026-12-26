@@ -1,6 +1,7 @@
 """Tests pour POST /api/v1/unity-dialogues/graph/expand-tree."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Optional
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -11,7 +12,6 @@ from fastapi.testclient import TestClient
 from api.dependencies import (
     get_config_service,
     get_dialogue_tree_expansion_service,
-    get_unity_dialogue_orchestrator,
 )
 from api.main import app
 from api.routers.graph_expansion import MAX_TREE_LLM_CALLS
@@ -20,7 +20,6 @@ from constants import ModelNames
 from services.configuration_service import ConfigurationService
 from services.dialogue_tree_expansion_service import TreeExpansionResult
 from services.llm_pricing_service import LLMPricingService
-from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
 
 @pytest.fixture
@@ -180,14 +179,11 @@ async def test_expand_tree_depth_1_with_mock_service(
             failed_parents=[],
             failed_parent_details=[],
             expansion_status="complete",
-            title="Test expand",
         )
     )
-    mock_unity = MagicMock(spec=UnityDialogueOrchestrator)
 
     app.dependency_overrides[get_config_service] = lambda: mock_config_service
     app.dependency_overrides[get_dialogue_tree_expansion_service] = lambda: mock_expansion
-    app.dependency_overrides[get_unity_dialogue_orchestrator] = lambda: mock_unity
 
     with patch("api.routers.graph_expansion.create_llm_client_for_router") as mock_llm_factory:
         mock_llm_factory.return_value = MagicMock()
@@ -217,7 +213,7 @@ def test_expand_tree_returns_the_paid_tree_when_its_name_was_taken_meanwhile(
         rival.write_text("{}", encoding="utf-8")
         return TreeExpansionResult(
             document=tree, node_count=1, llm_calls=1, levels_expanded=0, failed_parents=[],
-            failed_parent_details=[], expansion_status="complete", title="Course",
+            failed_parent_details=[], expansion_status="complete",
         )
 
     app.dependency_overrides[get_dialogue_tree_expansion_service] = lambda: MagicMock(
@@ -230,6 +226,35 @@ def test_expand_tree_returns_the_paid_tree_when_its_name_was_taken_meanwhile(
     assert response.status_code == 409, response.text
     assert "Bonjour." in response.text
     assert rival.read_text(encoding="utf-8") == "{}"
+
+
+def test_expand_tree_saves_a_reply_answered_without_text(
+    client: TestClient, sample_body: dict, mock_config_service: MagicMock, tmp_path: Path
+) -> None:
+    """Le contrôle d'export retire ce qui ne part pas au jeu ; l'arbre enregistré, lui, reste entier."""
+    mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+    choices = [
+        {"choiceId": "choice_START_0", "text": "Partir.", "targetNode": "END"},
+        {"choiceId": "choice_START_1", "text": "", "targetNode": "END"},
+    ]
+    tree = {
+        "schemaVersion": "1.2.0",
+        "nodes": [{"id": "START", "line": "Bonjour.", "choices": choices}],
+    }
+    app.dependency_overrides[get_dialogue_tree_expansion_service] = lambda: MagicMock(
+        expand=AsyncMock(
+            return_value=TreeExpansionResult(
+                document=tree, node_count=1, llm_calls=1, levels_expanded=0, title="Course"
+            )
+        )
+    )
+    sample_body.update({"persist": True, "document_id": "course"})
+    with patch("api.routers.graph_expansion.create_llm_client_for_router"):
+        response = client.post("/api/v1/unity-dialogues/graph/expand-tree", json=sample_body)
+
+    assert response.status_code == 200, response.text
+    saved = json.loads((tmp_path / "course.json").read_text(encoding="utf-8"))
+    assert [c["choiceId"] for c in saved["nodes"][0]["choices"]] == ["choice_START_0", "choice_START_1"]
 
 
 def test_expand_tree_invalid_document_returns_422(
@@ -259,14 +284,11 @@ def test_expand_tree_invalid_document_returns_422(
             node_count=1,
             llm_calls=1,
             levels_expanded=0,
-            title="Invalid",
         )
     )
-    mock_unity = MagicMock(spec=UnityDialogueOrchestrator)
 
     app.dependency_overrides[get_config_service] = lambda: mock_config_service
     app.dependency_overrides[get_dialogue_tree_expansion_service] = lambda: mock_expansion
-    app.dependency_overrides[get_unity_dialogue_orchestrator] = lambda: mock_unity
 
     with patch("api.routers.graph_expansion.create_llm_client_for_router") as mock_llm_factory:
         mock_llm_factory.return_value = MagicMock()
