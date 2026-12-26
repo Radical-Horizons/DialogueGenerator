@@ -100,12 +100,48 @@ class TestGetDocument:
         response = client.get("/api/v1/documents/nonexistent-id")
 
         assert response.status_code == 404
+        assert response.json()["error"]["message"] == "Scène introuvable (ID : nonexistent-id)"
 
-    def test_get_document_path_traversal_rejected(self, client, mock_config_service):
-        """Id contenant '..' → 422 (validation)."""
+    def test_get_document_accepts_the_file_name(self, client, mock_config_service, tmp_path):
+        """L'extension de fichier d'une ancienne adresse ne change pas la scène ouverte."""
+        (tmp_path / "A #1.json").write_text(json.dumps(_canonical_doc()), encoding="utf-8")
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+
+        by_id = client.get("/api/v1/documents/A%20%231")
+        by_file = client.get("/api/v1/documents/A%20%231.json")
+
+        assert by_id.status_code == 200
+        assert by_file.json() == by_id.json()
+
+    @pytest.mark.parametrize("content", ["not valid json", "{ invalid json }", '"une réplique"', "null"])
+    def test_get_document_unreadable_file_is_a_422_that_says_so(
+        self, client, mock_config_service, tmp_path, content
+    ):
+        """Fichier abîmé ou qui n'est pas un dialogue : refus lisible, pas une erreur interne."""
+        (tmp_path / "abimee.json").write_text(content, encoding="utf-8")
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+
+        response = client.get("/api/v1/documents/abimee")
+
+        assert response.status_code == 422
+        error = response.json()["error"]
+        assert error["code"] == "VALIDATION_ERROR"
+        assert error["message"].startswith("Scène illisible (ID : abimee)")
+
+    def test_get_document_without_unity_path_is_refused(self, client, mock_config_service):
+        """Dossier Unity non configuré : 422, pas d'erreur serveur."""
+        mock_config_service.get_unity_dialogues_path.return_value = None
+
+        response = client.get("/api/v1/documents/scene")
+
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    @pytest.mark.parametrize("document_id", ["%2e%2e", "..%5C..%5Cetc%5Cpasswd"])
+    def test_get_document_path_traversal_rejected(self, client, mock_config_service, document_id):
+        """Id contenant '..' → 422 (validation). Encodé, pour que l'adresse ne soit pas normalisée."""
         mock_config_service.get_unity_dialogues_path.return_value = Path("/any")
-        # Encoder ".." pour que le path ne soit pas normalisé (document_id reçu = "..")
-        response = client.get("/api/v1/documents/%2e%2e")
+        response = client.get(f"/api/v1/documents/{document_id}")
         assert response.status_code == 422
 
     def test_get_document_empty_id_returns_422(self, client, mock_config_service):

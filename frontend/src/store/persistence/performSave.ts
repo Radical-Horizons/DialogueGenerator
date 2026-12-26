@@ -113,7 +113,6 @@ export async function performSave(
       ...settledHeader(getState(), save.snap),
       document: savedDocument(getState().document, save),
       documentRevision: revision,
-      documentPersisted: true,
     })
     const layoutRes =
       earlyLayout || !isLayoutAcknowledged(store, save) ? await (earlyLayout ?? saveLayout(store, save)) : null

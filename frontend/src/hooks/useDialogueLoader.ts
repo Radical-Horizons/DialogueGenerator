@@ -8,7 +8,6 @@ import { useAuthStore } from '../store/authStore'
 import { useGraphStore, type GraphState } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
-import * as unityDialoguesAPI from '../api/unityDialogues'
 import { getErrorMessage } from '../types/errors'
 import { API_TIMEOUTS } from '../constants'
 import type { SaveOutcome } from '../types/graph'
@@ -20,11 +19,6 @@ import { saveGraphBeforeLeaving, saveGraphOnUnmount } from '../store/utils/saveG
 import { noteGraphEditorMounted, noteGraphEditorUnmounted } from '../store/utils/dialogueOrigin'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../utils/documentSaveErrors'
 import { useJournalAvailability } from '../utils/graphJournal'
-
-interface RouteTarget {
-  normalizedDialogueId: string
-  decodedDialogueId: string
-}
 
 /** Délai avant de relancer une sauvegarde après une erreur passagère (réseau, 5xx, 409). */
 const AUTOSAVE_TRANSIENT_RETRY_MS = 3000
@@ -45,10 +39,6 @@ const TITLE_LIST_REFRESH_MS = 1000
 
 type ApiErrorShape = {
   response?: { status?: number }
-}
-
-function isNotFoundError(error: unknown): boolean {
-  return (error as ApiErrorShape)?.response?.status === 404
 }
 
 /**
@@ -81,30 +71,6 @@ function autosaveInputs(s: GraphState) {
   }
 }
 
-/** Lecture du fichier brut : le graphe quitté reste « en chargement », aucune arrivée ne s'y pose. */
-async function readRawDialogue(filename: string) {
-  const loadSeq = useGraphStore.getState().activeLoadSeq
-  useGraphStore.setState({ isLoading: true })
-  try {
-    return await unityDialoguesAPI.getUnityDialogue(filename)
-  } catch (error) {
-    if (useGraphStore.getState().activeLoadSeq === loadSeq) useGraphStore.setState({ isLoading: false })
-    throw error
-  }
-}
-
-async function tryLoadCanonicalDocuments(docIdsToTry: string[]): Promise<boolean> {
-  for (const documentId of docIdsToTry) {
-    try {
-      await useGraphStore.getState().loadDialogueByDocumentId(documentId)
-      return true
-    } catch (error) {
-      if (!isNotFoundError(error)) throw error
-    }
-  }
-  return false
-}
-
 export interface UseDialogueLoaderReturn {
   isLoadingDialogue: boolean
   activeDialogueFilename: string | null
@@ -120,7 +86,7 @@ export interface DialogueLoaderEvents {
 
 export function useDialogueLoader(
   toast: UseToastFn,
-  routeTarget: RouteTarget | null,
+  routeDialogueId: string | null,
   events: DialogueLoaderEvents = {},
 ): UseDialogueLoaderReturn {
   const [isLoadingDialogue, setIsLoadingDialogue] = useState(false)
@@ -255,15 +221,14 @@ export function useDialogueLoader(
   // Invité : pas de relecture à la déconnexion, le compte retrouvera sa saisie s'il revient.
   const accountId = useAuthStore((s) => (s.user && s.user.role !== 'guest' ? s.user.id : null))
   useEffect(() => {
-    if (!routeTarget) return
+    if (!routeDialogueId) return
     const { loadedByUserId } = useGraphStore.getState()
     // Lue par un invité ou un autre compte : ses droits sont les siens, et sa saisie non enregistrée
     // aussi, que son journal local lui rendra.
     const isForeign = accountId !== null && loadedByUserId !== null && loadedByUserId !== accountId
     if (
       !isForeign &&
-      activeDialogueFilenameRef.current?.replace(/\.json$/i, '') ===
-        routeTarget.normalizedDialogueId
+      activeDialogueFilenameRef.current?.replace(/\.json$/i, '') === routeDialogueId
     ) {
       return
     }
@@ -301,30 +266,7 @@ export function useDialogueLoader(
       const loadSeq = useGraphStore.getState().incrementLoadSeq()
 
       try {
-        const docIdsToTry = /\.json$/i.test(routeTarget.decodedDialogueId)
-          ? [routeTarget.normalizedDialogueId, routeTarget.decodedDialogueId]
-          : [routeTarget.normalizedDialogueId, `${routeTarget.normalizedDialogueId}.json`]
-        const loaded = await tryLoadCanonicalDocuments(docIdsToTry)
-
-        if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-          setIsLoadingDialogue(false)
-          return
-        }
-
-        if (!loaded) {
-          const filename = /\.json$/i.test(routeTarget.decodedDialogueId)
-            ? routeTarget.decodedDialogueId
-            : `${routeTarget.normalizedDialogueId}.json`
-          const response = await readRawDialogue(filename)
-
-          if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
-            setIsLoadingDialogue(false)
-            return
-          }
-
-          const stem = filename.replace(/\.json$/i, '') || filename
-          await useGraphStore.getState().loadDialogueFromRawJson(response.json_content, stem)
-        }
+        await useGraphStore.getState().loadDialogueByDocumentId(routeDialogueId)
 
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
           setIsLoadingDialogue(false)
@@ -343,7 +285,7 @@ export function useDialogueLoader(
     }
 
     void loadFromRoute()
-  }, [routeTarget, accountId, saveBeforeLeaving, toast])
+  }, [routeDialogueId, accountId, saveBeforeLeaving, toast])
 
   // Micro-batch de 50 ms (ADR-006), très fréquent pour ne pas perdre d’éditions au changement
   // d’onglet. Abonné au store hors du rendu : `clientSeq` change à chaque frappe.

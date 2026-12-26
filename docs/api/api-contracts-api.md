@@ -765,7 +765,8 @@ d'écrire, `404` document absent, `409` avec l'état courant du serveur si la r�
 
 ### GET `/documents/{document_id}`
 Charge le document JSON persisté et sa révision. Un ancien fichier est rendu à la forme
-canonique (version courante, `choiceId` partout) sans être réécrit.
+canonique (version courante, `choiceId` partout) sans être réécrit. Fichier absent : `404` ;
+fichier abîmé ou qui n'est pas un dialogue : `422`.
 
 **Response:** `DocumentGetResponse` — `document`, `schemaVersion`, `revision`, `saveId` (nom donné par le
 client à l'enregistrement qui a écrit cette révision, `null` sinon), `capabilities`
@@ -1010,10 +1011,7 @@ agrégé en une requête batch.
 
 **Response:** Dialogue file list
 
-### GET `/unity-dialogues/{filename}`
-Façade de lecture compatible, protégée par la même autorité owner/admin.
-
-**Response:** Dialogue file content
+Le contenu d'un dialogue se lit par `GET /documents/{document_id}`.
 
 L'expansion persistée (`graph/expand-tree`) peut créer un nouveau document
 indexé mais répond `409 canonical_revision_required` si le fichier existe déjà.

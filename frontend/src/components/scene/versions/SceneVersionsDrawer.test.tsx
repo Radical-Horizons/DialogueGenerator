@@ -49,7 +49,6 @@ const CONTENT = {
 function setup(canEdit = true) {
   useGraphStore.setState({
     documentId: 'dette',
-    documentPersisted: true,
     canEditDocument: canEdit,
     nodes: [{ id: 'START', type: 'dialogueNode', position: { x: 0, y: 0 }, data: START }],
     edges: [],

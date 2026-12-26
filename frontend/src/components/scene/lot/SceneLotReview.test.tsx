@@ -16,6 +16,7 @@ import { postOptionKept } from '../../../api/llmUsage'
 import { useRewriteStore } from '../../../store/rewriteStore'
 import { rewriteSpan } from '../../../api/graphRewrite'
 import { REWRITE_LABELS } from '../rewrite/rewriteLabels'
+import { loadScene } from '../../../testFixtures/loadScene'
 
 const media = vi.hoisted(() => ({ tablet: false }))
 vi.mock('../../../hooks/useMediaQuery', () => ({ useMediaQuery: () => media.tablet }))
@@ -50,7 +51,7 @@ vi.mock('../../../api/llmUsage', async (importOriginal) => ({
 }))
 vi.mock('../../../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
   putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
@@ -159,9 +160,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   useSceneLotStore.getState().reset()
   useWriteSlotStore.getState().reset()
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(DOC), SCENE)
-  })
+  await loadScene(DOC, SCENE)
   vi.mocked(getSceneLotForDialogue).mockResolvedValue(JOB)
   await act(async () => {
     await useSceneLotStore.getState().resumeForDialogue(SCENE)

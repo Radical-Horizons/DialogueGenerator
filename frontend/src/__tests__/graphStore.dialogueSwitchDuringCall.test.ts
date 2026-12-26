@@ -77,6 +77,12 @@ function openDialogue(documentId: string, prefix: string): void {
     documentId,
     documentRevision: 1,
     layoutRevision: 1,
+    acknowledgedLayout: null,
+    acknowledgedScene: null,
+    scene: null,
+    canEditDocument: true,
+    canDeleteDocument: false,
+    isDocumentOwner: false,
     loadSeq,
   })
 }

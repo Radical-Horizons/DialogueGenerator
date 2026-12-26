@@ -2,7 +2,7 @@
  * Golden de l'export Unity, chemin front (Story 20.1, risque R-01).
  *
  * Chaque dialogue de `tests/fixtures/unity_dialogues/inputs/` est chargé comme le fait l'éditeur
- * (`loadDialogueFromRawJson`), et `front-canonique` fige le document que l'enregistrement en
+ * (`loadDialogueByDocumentId`), et `front-canonique` fige le document que l'enregistrement en
  * envoie (`buildSavePayload`). C'est l'entrée du chemin `export-apres-edition` du pytest, qui
  * l'enregistre puis l'exporte : régénérer ici d'abord.
  *
@@ -27,12 +27,12 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-vi.mock('../api/documents', () => ({
-  getLayout: vi.fn().mockRejectedValue({ response: { status: 404 } }),
-}))
+vi.mock('../api/documents')
 
 import { useGraphStore } from '../store/graphStore'
+import { loadScene } from '../testFixtures/loadScene'
 import { buildSavePayload } from '../utils/graphSavePayload'
+import { UNITY_SCHEMA_VERSION } from '../utils/unitySchemaVersion'
 
 /** Vitest tourne depuis `frontend/` (CI et scripts npm), comme les tests PWA. */
 const GOLDEN_ROOT = resolve(process.cwd(), '..', 'tests', 'fixtures', 'unity_dialogues')
@@ -54,12 +54,11 @@ const DOCUMENT_FIXTURES = FIXTURES.filter(
   (name) => !Array.isArray(JSON.parse(readFileSync(join(INPUTS_DIR, `${name}.json`), 'utf-8'))),
 )
 
+/** Une liste nue de répliques arrive du serveur sous sa forme canonique (`to_canonical_document`). */
 async function loadFixture(fixture: string): Promise<void> {
-  let raw = readFileSync(join(INPUTS_DIR, `${fixture}.json`), 'utf-8')
-  if (injectedScene) {
-    raw = JSON.stringify({ ...(JSON.parse(raw) as object), scene: injectedScene })
-  }
-  await useGraphStore.getState().loadDialogueFromRawJson(raw, fixture)
+  const stored = JSON.parse(readFileSync(join(INPUTS_DIR, `${fixture}.json`), 'utf-8')) as object
+  const document = Array.isArray(stored) ? { schemaVersion: UNITY_SCHEMA_VERSION, nodes: stored } : stored
+  await loadScene(injectedScene ? { ...document, scene: injectedScene } : document, fixture)
 }
 
 async function renderSaved(fixture: string): Promise<string> {

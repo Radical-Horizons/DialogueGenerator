@@ -476,15 +476,6 @@ export interface UnityDialogueListResponse {
   total_pages?: number | null
 }
 
-export interface UnityDialogueReadResponse {
-  filename: string
-  json_content: string
-  title?: string | null
-  size_bytes: number
-  modified_time: string
-  capabilities?: UnityDialogueMetadata['capabilities'] | null
-}
-
 // FR42 — types juge qualité (canoniques dans graph.ts).
 export type {
   DialogueQualityCriterionDetail,

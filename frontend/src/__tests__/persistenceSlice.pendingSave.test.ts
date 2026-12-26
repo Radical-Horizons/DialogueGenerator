@@ -226,16 +226,6 @@ describe('disposition en échec après l’accord du document', () => {
   })
 })
 
-describe('scène ouverte depuis son fichier, jamais enregistrée', () => {
-  it('une fois créée au serveur, elle ne se recrée plus : supprimée ailleurs, l’envoi est refusé', async () => {
-    state().incrementLoadSeq()
-    await state().loadDialogueFromRawJson(JSON.stringify(documentOf('Assieds-toi.')), DOC_ID)
-    await state().saveDialogue()
-    await state().saveDialogue()
-    expect(puts().map(({ mustExist }) => mustExist)).toEqual([undefined, true])
-  })
-})
-
 describe('envois sans réponse', () => {
   it('sans réponse ou en panne, un envoi a pu arriver : il est retenu ; un refus net, non', async () => {
     vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(new Error('réseau')).mockRejectedValueOnce(refusal(422))

@@ -24,6 +24,7 @@ import { createGenerateNodeJob } from '../api/graphGenerationJobs'
 import { getBudget } from '../api/costs'
 import { putDocument } from '../api/documents'
 import { DOC, job, PREVIEW, SCENE, SLOTS } from '../testFixtures/sceneLot'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/sceneLots', () => ({
   previewSceneLot: vi.fn(),
@@ -68,7 +69,7 @@ vi.mock('./sceneProfileStore', async (importOriginal) => ({
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
   putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
@@ -83,11 +84,7 @@ vi.mock('../utils/graphJournal', async (importOriginal) => ({
   discardJournal: vi.fn().mockResolvedValue(undefined),
 }))
 
-async function load(id = SCENE) {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(DOC), id)
-  })
-}
+const load = (id = SCENE) => loadScene(DOC, id)
 
 const node = (id: string) => useGraphStore.getState().nodes.find((n) => n.id === id)
 const startChoices = () => node('START')?.data?.choices as Array<{ choiceId: string; targetNode?: string }>

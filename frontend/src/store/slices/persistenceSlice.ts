@@ -12,7 +12,6 @@ import type { GraphState } from '../types/graphState'
 export type PersistenceSlice = Pick<
   GraphState,
   | 'loadDialogueByDocumentId'
-  | 'loadDialogueFromRawJson'
   | 'saveDialogue'
   | 'incrementLoadSeq'
   | 'applyLoadResult'

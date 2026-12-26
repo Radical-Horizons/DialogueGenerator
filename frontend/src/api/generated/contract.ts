@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : acdcaa783ebad08b
+// Schéma : 8a4eb02c78f5334a
 
 import type { components } from './schema'
 import type * as M0 from '@/types/template'
@@ -229,7 +229,6 @@ export type Contract = [
   Received<M1.UiHelpSubject, Api['UiHelpSubject-Output'], Unknown<M1.UiHelpSubject, Api['UiHelpSubject-Output']>>,
   Received<M4.UnityDialogueListResponse, Api['UnityDialogueListResponse'], Unknown<M4.UnityDialogueListResponse, Api['UnityDialogueListResponse']>>,
   Received<M4.UnityDialogueMetadata, Api['UnityDialogueMetadata'], Unknown<M4.UnityDialogueMetadata, Api['UnityDialogueMetadata']>>,
-  Received<M4.UnityDialogueReadResponse, Api['UnityDialogueReadResponse'], Unknown<M4.UnityDialogueReadResponse, Api['UnityDialogueReadResponse']>>,
   Received<M2.UnitySchemaReferenceResponse, Api['UnitySchemaReferenceResponse'], Unknown<M2.UnitySchemaReferenceResponse, Api['UnitySchemaReferenceResponse']>>,
   Received<M2.UnitySchemaSectionSummary, Api['UnitySchemaSectionSummary'], Unknown<M2.UnitySchemaSectionSummary, Api['UnitySchemaSectionSummary']>>,
   Sent<M4.UpdateRuleRequest, Api['UpdateRuleRequest'], Unknown<M4.UpdateRuleRequest, Api['UpdateRuleRequest']>>,

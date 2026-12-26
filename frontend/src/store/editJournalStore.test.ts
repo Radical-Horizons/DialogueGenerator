@@ -18,6 +18,7 @@ import { generatedKey } from './writeSlot/model'
 import { getEditJournal, putEditJournal, putEditJournalKeepalive } from '../api/editJournal'
 import { commitNodeText } from './utils/nodeTextField'
 import type { EditJournal } from '../types/editJournal'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../api/editJournal', () => ({
   getEditJournal: vi.fn(),
@@ -27,7 +28,7 @@ vi.mock('../api/editJournal', () => ({
 
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn(),
   putLayout: vi.fn(),
   putDocumentKeepalive: vi.fn(),
@@ -51,11 +52,7 @@ const DOC = {
 const getMock = vi.mocked(getEditJournal)
 const putMock = vi.mocked(putEditJournal)
 
-async function loadGraph() {
-  await act(async () => {
-    await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(DOC), SCENE)
-  })
-}
+const loadGraph = () => loadScene(DOC, SCENE)
 
 async function loadJournal(journal: EditJournal = { entries: {} }, canWrite = true, revision = 1) {
   getMock.mockResolvedValueOnce({ journal, revision })
@@ -340,10 +337,7 @@ describe('retouche et restauration', () => {
     await loadJournal()
     beginLineEdit('START')
     act(() => commitNodeText('START', 'line', 'Tapé dans la forge.'))
-    await act(async () => {
-      const elsewhere = { ...DOC, nodes: [{ ...DOC.nodes[0], line: 'Dit dans l’autre scène.' }] }
-      await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(elsewhere), 'autre-scene')
-    })
+    await loadScene({ ...DOC, nodes: [{ ...DOC.nodes[0], line: 'Dit dans l’autre scène.' }] }, 'autre-scene')
     expect(lineEditStartText('START')).toBeNull()
     getMock.mockResolvedValueOnce({ journal: { entries: {} }, revision: 1 })
     await act(async () => {

@@ -26,6 +26,7 @@ import { useCommandPaletteStore } from '../store/commandPaletteStore'
 import { useSceneLotStore } from '../store/sceneLotStore'
 import { useWriteSlotStore } from '../store/writeSlotStore'
 import { getSceneLotForDialogue, type SceneLotJob } from '../api/sceneLots'
+import { loadScene } from '../testFixtures/loadScene'
 
 vi.mock('../hooks/useMediaQuery', () => ({ useMediaQuery: () => false }))
 // Enveloppe de la scène (« ? », L) : même préparation que `SceneShell.test.tsx`, graphe remplacé par un témoin.
@@ -71,7 +72,7 @@ vi.mock('../api/llmUsage', async (importOriginal) => ({
 }))
 vi.mock('../api/documents', () => ({
   getDocument: vi.fn(),
-  getLayout: vi.fn().mockRejectedValue(new Error('pas de layout')),
+  getLayout: vi.fn(),
   putDocument: vi.fn().mockResolvedValue({ revision: 2 }),
   putLayout: vi.fn().mockResolvedValue({ revision: 2 }),
   putDocumentKeepalive: vi.fn(),
@@ -271,9 +272,7 @@ const reviewScreen: Screen = {
   mount: async () => {
     useSceneLotStore.getState().reset()
     useWriteSlotStore.getState().reset()
-    await act(async () => {
-      await useGraphStore.getState().loadDialogueFromRawJson(JSON.stringify(REVIEW_DOC), 'forge')
-    })
+    await loadScene(REVIEW_DOC, 'forge')
     vi.mocked(getSceneLotForDialogue).mockResolvedValue(JOB)
     await act(async () => {
       await useSceneLotStore.getState().resumeForDialogue('forge')

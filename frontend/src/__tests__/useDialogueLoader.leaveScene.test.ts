@@ -10,10 +10,6 @@ import { useGraphStore } from '../store/graphStore'
 import { IN_FLIGHT_SAVE_WAIT_MS } from '../store/utils/saveGraphBeforeLeaving'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 
-vi.mock('../api/unityDialogues', () => ({
-  getUnityDialogue: vi.fn(),
-}))
-
 type SaveDialogue = ReturnType<typeof useGraphStore.getState>['saveDialogue']
 
 function dirtyScene(saveDialogue: unknown, extra: Partial<ReturnType<typeof useGraphStore.getState>> = {}) {
