@@ -1,3 +1,5 @@
+import { randomHex } from './randomId'
+
 /**
  * choiceId stable déterministe (miroir backend ``stable_choice_id`` / ADR-008).
  */
@@ -15,7 +17,7 @@ export function choiceKeyOf(choice: unknown, index: number): string {
  * même réplique auraient le même, et la fusion d'un conflit (`sceneMerge`) n'en garderait qu'une.
  */
 export function newChoiceId(nodeId: string): string {
-  return `choice_${nodeId}_${crypto.randomUUID().slice(0, 8)}`
+  return `choice_${nodeId}_${randomHex(4)}`
 }
 
 /** Réponses au plus par réplique, schéma Unity v1.1.0 : 8, 4 en mode cutscene. */

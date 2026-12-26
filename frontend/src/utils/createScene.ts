@@ -4,17 +4,12 @@
  * au renommage.
  */
 import * as documentsAPI from '../api/documents'
+import { randomHex } from './randomId'
 
 export const NEW_SCENE_TITLE = 'Nouvelle scène'
 
 export const SCENE_ID_COLLISION_MESSAGE =
   'Deux identifiants de scène tirés au hasard étaient déjà pris. Réessayez.'
-
-function randomHex(bytes: number): string {
-  const values = new Uint8Array(bytes)
-  crypto.getRandomValues(values)
-  return Array.from(values, (v) => v.toString(16).padStart(2, '0')).join('')
-}
 
 /** `scene_` suivi de 8 chiffres hexadécimaux aléatoires. */
 export function newSceneId(): string {

@@ -16,6 +16,7 @@ import type {
   SelectContextResponse,
   SelectedElement,
 } from '../types/sceneSearch'
+import { randomUuid } from '../utils/randomId'
 import { lostFiches, withNewSearch, withoutSearch } from '../utils/sceneFicheChoices'
 import { buildSceneSearchRequest, hasSearchMatter, searchStartOf } from '../utils/sceneSearchRequest'
 import { useAuthStore } from './authStore'
@@ -148,7 +149,7 @@ export const useSceneSearchStore = create<SceneSearchState>((set, get) => {
       const sheet = effectiveSceneSheet(graph)
       const nodes = graph.document?.nodes
       if (!hasSearchMatter(sheet, nodes)) return
-      const searchId = crypto.randomUUID()
+      const searchId = randomUuid()
       const start: SceneSearchStart = searchStartOf(sheet)
       const { missing } = sceneFicheStatusOf(useSceneFicheStatusStore.getState().statuses[dialogueId], sheet)
       const lostIds = lostFiches(sheet, missing).map(({ element }) => element.id)

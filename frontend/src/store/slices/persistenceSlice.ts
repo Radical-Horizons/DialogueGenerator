@@ -36,6 +36,7 @@ import {
 import { useAuthStore } from '../authStore'
 import { parseSceneSheet } from '../../utils/sceneSheet'
 import { cloneJson } from '../../utils/cloneJson'
+import { randomUuid } from '../../utils/randomId'
 import { sameJson } from '../../utils/sameJson'
 import { mergeScene, remoteChanges, type RemoteChanges } from '../../utils/sceneMerge'
 import {
@@ -752,7 +753,7 @@ export const createPersistenceSlice: StateCreator<GraphState, [], [], Persistenc
       })
 
       const putDocument = async () => {
-        const saveId = crypto.randomUUID()
+        const saveId = randomUuid()
         const sent: SentSave = {
           saveId,
           document: payload.document,

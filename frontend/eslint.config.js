@@ -16,6 +16,14 @@ export default tseslint.config(
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'crypto',
+          property: 'randomUUID',
+          message: 'Absent sur une page ouverte en http par adresse IP : `randomUuid` (`utils/randomId.ts`).',
+        },
+      ],
     },
   },
   {

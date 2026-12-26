@@ -2,7 +2,7 @@
  * 409 de révision : la scène ouverte et la version du serveur sont réunies (`sceneMerge`), dans le
  * graphe comme dans l'envoi, sans perdre une frappe ni fausser l'annulation.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import * as documentsAPI from '../api/documents'
 import { useGraphStore } from '../store/graphStore'
@@ -248,6 +248,24 @@ describe('ce qui n’est pas une autre version', () => {
     expect(puts()[2]).toMatchObject({ revision: 4 })
     expect(puts()[2].versionOrigin).toBeUndefined()
     expect(sentLines(puts()[2]).A).toBe('a, ici, et la suite')
+  })
+})
+
+describe('page ouverte en http par une adresse IP', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sans `crypto.randomUUID`, la scène s’écrit et s’enregistre', async () => {
+    const { crypto } = globalThis
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
+    const added = state().createEmptyNode(at(1500))
+    state().addNode(added)
+    expect(state().addChoice(added.id)).not.toBeNull()
+    type('A', 'a, au téléphone')
+
+    await state().saveDialogue()
+
+    expect(sentLines(puts()[0])).toMatchObject({ A: 'a, au téléphone', [added.id]: '' })
+    expect(state()).toMatchObject({ syncStatus: 'synced', hasUnsavedChanges: false })
   })
 })
 
