@@ -1,7 +1,7 @@
 """Parser pour les événements streaming de l'API OpenAI Responses."""
 
 import logging
-from typing import Dict, Any, Optional, Callable, Coroutine, AsyncIterator
+from typing import Dict, Any, Optional, AsyncIterator
 from enum import Enum
 
 logger = logging.getLogger(__name__)
@@ -63,16 +63,7 @@ class OpenAIStreamParser:
     et yielder les chunks au fur et à mesure pour un feedback temps réel.
     """
     
-    def __init__(
-        self,
-        reasoning_callback: Optional[Callable[[Dict[str, Any]], Coroutine[Any, Any, None]]] = None,
-    ):
-        """Initialise le parser de streaming.
-        
-        Args:
-            reasoning_callback: Callback optionnel pour notifier les chunks de reasoning.
-        """
-        self.reasoning_callback = reasoning_callback
+    def __init__(self) -> None:
         self.received_text = ""  # tout ce que le modèle a écrit : texte, arguments, raisonnement
         self.function_call_buffer: Dict[str, str] = {}  # call_id -> accumulated arguments
         self.reasoning_buffer: Dict[str, str] = {}  # item_id -> accumulated content
@@ -179,17 +170,6 @@ class OpenAIStreamParser:
                             self.reasoning_buffer[item_id] = ""
                         self.reasoning_buffer[item_id] += delta
                         
-                        # Notifier le callback si disponible
-                        if self.reasoning_callback:
-                            try:
-                                await self.reasoning_callback({
-                                    "item_id": item_id,
-                                    "delta": delta,
-                                    "accumulated": self.reasoning_buffer[item_id],
-                                })
-                            except Exception as e:
-                                logger.warning(f"Erreur dans reasoning_callback: {e}")
-                        
                         # Yielder le delta pour feedback temps réel
                         yield StreamChunk(
                             event_type=event_type,
@@ -224,18 +204,6 @@ class OpenAIStreamParser:
                             self.reasoning_buffer[summary_key] = ""
                         self.reasoning_buffer[summary_key] += delta
                         
-                        # Notifier le callback si disponible
-                        if self.reasoning_callback:
-                            try:
-                                await self.reasoning_callback({
-                                    "item_id": item_id,
-                                    "type": "summary",
-                                    "delta": delta,
-                                    "accumulated": self.reasoning_buffer[summary_key],
-                                })
-                            except Exception as e:
-                                logger.warning(f"Erreur dans reasoning_callback (summary): {e}")
-                        
                         # Yielder le delta pour feedback temps réel
                         yield StreamChunk(
                             event_type=event_type,
@@ -269,18 +237,6 @@ class OpenAIStreamParser:
                         if summary_key not in self.reasoning_buffer:
                             self.reasoning_buffer[summary_key] = ""
                         self.reasoning_buffer[summary_key] += part
-                        
-                        # Notifier le callback si disponible
-                        if self.reasoning_callback:
-                            try:
-                                await self.reasoning_callback({
-                                    "item_id": item_id,
-                                    "type": "summary",
-                                    "part": part,
-                                    "accumulated": self.reasoning_buffer[summary_key],
-                                })
-                            except Exception as e:
-                                logger.warning(f"Erreur dans reasoning_callback (summary part): {e}")
                         
                         yield StreamChunk(
                             event_type=event_type,

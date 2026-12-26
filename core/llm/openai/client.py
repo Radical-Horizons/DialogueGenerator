@@ -37,7 +37,6 @@ from core.llm.usage_recording import (
 from core.llm.openai.parameter_builder import OpenAIParameterBuilder
 from core.llm.openai.prompt_cache import build_user_message
 from core.llm.openai.response_parser import OpenAIResponseParser
-from core.llm.openai.reasoning_extractor import OpenAIReasoningExtractor
 from core.llm.openai.usage_tracker import OpenAIUsageTracker
 from core.llm.openai.stream_parser import OpenAIStreamParser, StreamChunk, StreamEventType
 from core.llm.tool_calling import ToolCall, ToolTurn, ToolTurnError
@@ -60,8 +59,7 @@ class OpenAIClient(ILLMClient):
     """Client OpenAI utilisant Responses API uniquement (Chat Completions dépréciée pour GPT-5).
     
     Cette classe orchestre les appels à l'API OpenAI en utilisant des classes dédiées
-    pour la construction des paramètres, le parsing des réponses, l'extraction du reasoning,
-    et le tracking des métriques.
+    pour la construction des paramètres, le parsing des réponses et le tracking des métriques.
     """
 
     def __init__(
@@ -71,7 +69,6 @@ class OpenAIClient(ILLMClient):
         usage_service: Optional[Any] = None,
         request_id: Optional[str] = None,
         endpoint: Optional[str] = None,
-        reasoning_callback: Optional[Callable[[Dict[str, Any]], Coroutine[Any, Any, None]]] = None,
     ):
         """Initialise le client OpenAI.
         
@@ -81,7 +78,6 @@ class OpenAIClient(ILLMClient):
             usage_service: Service de tracking d'utilisation (optionnel).
             request_id: ID de requête pour le tracking (optionnel).
             endpoint: Endpoint pour le tracking (optionnel).
-            reasoning_callback: Callback pour streaming du reasoning trace (optionnel).
         """
         if api_key is None:
             api_key = os.getenv("OPENAI_API_KEY")
@@ -111,9 +107,6 @@ class OpenAIClient(ILLMClient):
         self.usage_service = usage_service
         self.request_id = request_id or "unknown"
         self.endpoint = endpoint or "unknown"
-        
-        # Callback pour streaming du reasoning trace (optionnel)
-        self.reasoning_callback = reasoning_callback
         
         logger.info(
             f"OpenAIClient initialisé avec le modèle: {self.model_name}, "
@@ -194,9 +187,6 @@ class OpenAIClient(ILLMClient):
             response = await self._make_api_call_with_protection(params)
             if response.status == "failed":
                 raise failed_response_error(response.error, billed=bool(response.usage))
-            self.reasoning_trace = await OpenAIReasoningExtractor.extract_and_notify_reasoning(
-                response, rank, self.reasoning_callback, self.model_name
-            )
             answer = self._with_usage(OpenAIResponseParser.parse_response(response, response_model), response)
             failure = str(answer) if isinstance(answer, UnusableAnswer) else None
             return answer
@@ -348,7 +338,7 @@ class OpenAIClient(ILLMClient):
             arguments: Optional[str] = None
             stream: Optional[Any] = None
             chunks: Optional[AsyncGenerator[StreamChunk, None]] = None
-            stream_parser = OpenAIStreamParser(reasoning_callback=self.reasoning_callback)
+            stream_parser = OpenAIStreamParser()
 
             try:
                 deadline = call_deadline()
@@ -385,9 +375,6 @@ class OpenAIClient(ILLMClient):
                 elif final_response is None:
                     answer = UnusableAnswer(UnusableReason.EMPTY, "Flux terminé sans réponse finale")
                 else:
-                    self.reasoning_trace = await OpenAIReasoningExtractor.extract_and_notify_reasoning(
-                        final_response, rank, self.reasoning_callback, self.model_name
-                    )
                     if arguments and response_model:
                         answer = read_structured_answer(arguments, response_model)
                     else:

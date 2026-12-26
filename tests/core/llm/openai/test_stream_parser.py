@@ -1,7 +1,7 @@
 """Tests unitaires pour OpenAIStreamParser."""
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 from core.llm.openai.stream_parser import OpenAIStreamParser, StreamEventType
 
 
@@ -12,12 +12,6 @@ class TestOpenAIStreamParser:
     def parser(self):
         """Fixture pour créer un parser."""
         return OpenAIStreamParser()
-    
-    @pytest.fixture
-    def parser_with_callback(self):
-        """Fixture pour créer un parser avec callback."""
-        callback = AsyncMock()
-        return OpenAIStreamParser(reasoning_callback=callback)
     
     @pytest.mark.asyncio
     async def test_parse_output_text_delta(self, parser):
@@ -103,8 +97,8 @@ class TestOpenAIStreamParser:
         assert chunks[0].data["arguments"] == '{"title": "Test", "content": "Hello"}'
     
     @pytest.mark.asyncio
-    async def test_parse_reasoning_text_delta_with_callback(self, parser_with_callback):
-        """Test parsing d'un chunk reasoning_text.delta avec callback."""
+    async def test_parse_reasoning_text_delta(self, parser):
+        """Test parsing d'un chunk reasoning_text.delta."""
         mock_event = MagicMock()
         mock_event.type = "response.reasoning_text.delta"
         mock_event.item_id = "reasoning_123"
@@ -115,20 +109,14 @@ class TestOpenAIStreamParser:
             yield mock_event
         
         chunks = []
-        async for chunk in parser_with_callback.parse_stream(mock_stream()):
+        async for chunk in parser.parse_stream(mock_stream()):
             chunks.append(chunk)
         
         assert len(chunks) == 1
         assert chunks[0].data["delta"] == "The user wants"
-        
-        # Vérifier que le callback a été appelé
-        parser_with_callback.reasoning_callback.assert_called_once()
-        call_args = parser_with_callback.reasoning_callback.call_args[0][0]
-        assert call_args["item_id"] == "reasoning_123"
-        assert call_args["delta"] == "The user wants"
     
     @pytest.mark.asyncio
-    async def test_parse_reasoning_summary_text_delta(self, parser_with_callback):
+    async def test_parse_reasoning_summary_text_delta(self, parser):
         """Test parsing d'un chunk reasoning_summary_text.delta."""
         mock_event = MagicMock()
         mock_event.type = "response.reasoning_summary_text.delta"
@@ -140,17 +128,12 @@ class TestOpenAIStreamParser:
             yield mock_event
         
         chunks = []
-        async for chunk in parser_with_callback.parse_stream(mock_stream()):
+        async for chunk in parser.parse_stream(mock_stream()):
             chunks.append(chunk)
         
         assert len(chunks) == 1
         assert chunks[0].event_type == "response.reasoning_summary_text.delta"
         assert chunks[0].data["delta"] == "Summary: "
-        
-        # Vérifier que le callback a été appelé avec type="summary"
-        parser_with_callback.reasoning_callback.assert_called_once()
-        call_args = parser_with_callback.reasoning_callback.call_args[0][0]
-        assert call_args["type"] == "summary"
     
     @pytest.mark.asyncio
     async def test_parse_response_completed(self, parser):
