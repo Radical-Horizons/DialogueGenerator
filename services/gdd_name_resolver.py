@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import logging
 import re
-import unicodedata
 from typing import Dict, List, Optional, Tuple
 
 from services.edit_distance import levenshtein_bounded
 from services.element_repository import ElementCategory, ElementRepository
 from services.gdd_loader import GDDData
+from services.text_folding import comparable_name
 
 logger = logging.getLogger(__name__)
 
@@ -34,11 +34,7 @@ class GddNameResolver:
         """Normalise un libellé pour comparaison (casse, accents, apostrophes)."""
         if not text:
             return ""
-        normalized = text.replace("\u2019", "'").replace("\u2018", "'")
-        normalized = normalized.replace("\u201C", '"').replace("\u201D", '"')
-        normalized = normalized.replace("\u00A0", " ")
-        normalized = unicodedata.normalize("NFKD", normalized.lower().strip())
-        normalized = "".join(c for c in normalized if not unicodedata.combining(c))
+        normalized = comparable_name(text)
         normalized = re.sub(r"[^a-z0-9' ]+", " ", normalized)
         normalized = re.sub(r"\s+", " ", normalized).strip()
         return normalized

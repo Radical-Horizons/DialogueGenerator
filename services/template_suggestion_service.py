@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, List, Mapping, Optional, Sequence
 
@@ -35,32 +36,23 @@ FlagNamesLoader = Callable[[], Sequence[str]]
 CharacterLoader = Callable[[str], Optional[dict[str, Any]]]
 
 
-_FLAG_NOMS_CACHE: list[str] | None = None
-
-
-def load_gdd_flag_noms(path: Path | None = None) -> list[str]:
+def load_gdd_flag_noms(path: Path = _GDD_FLAGS_PATH) -> Sequence[str]:
     """Lit les ``Nom`` de ``Flags.json`` (catalogue GDD, pas le CSV Unity)."""
-    global _FLAG_NOMS_CACHE
-    if path is None and _FLAG_NOMS_CACHE is not None:
-        return _FLAG_NOMS_CACHE
-    flags_path = path or _GDD_FLAGS_PATH
     try:
-        payload = json.loads(flags_path.read_text(encoding="utf-8"))
+        return _read_flag_noms(path, path.stat().st_mtime_ns)
     except (OSError, json.JSONDecodeError) as exc:
-        logger.warning("Flags.json illisible (%s): %s", flags_path, exc)
-        return []
+        logger.warning("Flags.json illisible (%s): %s", path, exc)
+        return ()
+
+
+@lru_cache(maxsize=1)
+def _read_flag_noms(path: Path, _mtime_ns: int) -> tuple[str, ...]:
+    """Relu dès que la date du fichier change : une synchro Notion le réécrit en marche."""
+    payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, list):
-        return []
-    names: list[str] = []
-    for item in payload:
-        if not isinstance(item, dict):
-            continue
-        nom = item.get("Nom")
-        if isinstance(nom, str) and nom.strip():
-            names.append(nom.strip())
-    if path is None:
-        _FLAG_NOMS_CACHE = names
-    return names
+        return ()
+    names = (item.get("Nom") for item in payload if isinstance(item, dict))
+    return tuple(name.strip() for name in names if isinstance(name, str) and name.strip())
 
 
 def _normalize_scene_type(scene_type: str) -> str:

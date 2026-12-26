@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import logging
 import re
-import unicodedata
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional, Sequence, Tuple
 
@@ -27,6 +26,7 @@ if TYPE_CHECKING:
 from services.graph_dialogue_text import build_node_id_to_lore_text, iter_dialogue_like_nodes
 from services.scene_dramatis import enrich_context_selections_for_scene, resolve_scene_dramatis
 from services.scene_search_context import build_scene_context, merge_scene_search
+from services.text_folding import comparable_name, fold_search_text
 from services.lore_vague_reference import (
     LoreGddEntityCandidate,
     extract_ambiguity_scope_entities_from_prompt_structure,
@@ -41,15 +41,9 @@ LORE_POTENTIAL_TYPE = "lore_contradiction_potential"
 Vitality = Literal["alive", "dead"]
 
 
-def _strip_accents(value: str) -> str:
-    """Normalise Unicode NFKD et retire les marques combinantes."""
-    nk = unicodedata.normalize("NFKD", value)
-    return "".join(c for c in nk if not unicodedata.combining(c))
-
-
 def normalize_entity_name(name: str) -> str:
-    """Clé de comparaison insensible à la casse et aux accents."""
-    return _strip_accents(name.strip().lower())
+    """Clé de comparaison d'une entité du GDD ou d'une ligne de texte."""
+    return comparable_name(name)
 
 
 @dataclass(frozen=True)
@@ -211,14 +205,18 @@ _PROXIMITY_RADIUS = 120
 def _entity_in_proximity_pattern(
     text_lower: str, entity_norm: str, pattern: re.Pattern[str]
 ) -> bool:
-    """Vrai si une occurrence du nom (mots entiers) a le motif dans un voisinage court."""
+    """Vrai si une occurrence du nom (mots entiers) a le motif dans un voisinage court.
+
+    Le nom se cherche dans le texte replié, de même longueur que l'original ; le motif, qui porte
+    ses accents (« décédé »), se cherche dans le texte d'origine aux mêmes positions.
+    """
     if not entity_norm:
         return False
     try:
         escaped = re.escape(entity_norm)
     except re.error:
         return False
-    for m in re.finditer(rf"\b{escaped}\b", text_lower):
+    for m in re.finditer(rf"\b{escaped}\b", fold_search_text(text_lower)):
         start = max(0, m.start() - _PROXIMITY_RADIUS)
         end = min(len(text_lower), m.end() + _PROXIMITY_RADIUS)
         window = text_lower[start:end]
@@ -235,7 +233,7 @@ def _entity_name_word_boundary(text_lower: str, entity_norm: str) -> bool:
         escaped = re.escape(entity_norm)
     except re.error:
         return False
-    return re.search(rf"\b{escaped}\b", text_lower) is not None
+    return re.search(rf"\b{escaped}\b", fold_search_text(text_lower)) is not None
 
 
 def find_potential_lore_warnings(

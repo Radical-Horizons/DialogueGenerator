@@ -28,7 +28,7 @@ from api.schemas.config import (
 from services.configuration_service import ConfigurationService, CONFIG_DIR
 from services.context_field_detector import ContextFieldDetector, FieldInfo as DetectorFieldInfo
 from services.field_suggestion_service import FieldSuggestionService
-from api.utils.context_field_cache import get_context_field_cache
+from services.context_field_cache import get_context_field_cache
 from core.context.context_builder import ContextBuilder
 from services.llm_pricing_service import LLMPricingService
 

@@ -463,7 +463,7 @@ def test_guest_searches_fiches(client: TestClient, search_root: Path, as_guest: 
 )
 def test_fold_search_text_drops_accents_and_keeps_length(text: str, folded: str) -> None:
     """Le surligneur du front réutilise les positions : la longueur ne bouge jamais."""
-    from services.gdd_fiches_service import fold_search_text
+    from services.text_folding import fold_search_text
 
     assert fold_search_text(text) == folded
     assert len(fold_search_text(text)) == len(text)
@@ -471,7 +471,8 @@ def test_fold_search_text_drops_accents_and_keeps_length(text: str, folded: str)
 
 def test_search_excerpt_cuts_at_a_word_with_ellipses() -> None:
     """L'extrait commence sur un mot entier et porte « … » à chaque coupe."""
-    from services.gdd_fiches_service import fold_search_text, search_excerpt
+    from services.gdd_fiches_service import search_excerpt
+    from services.text_folding import fold_search_text
 
     text = (
         "Un très long préambule qui ne sert à rien du tout avant le mot Zéphyrite, "
@@ -485,7 +486,8 @@ def test_search_excerpt_cuts_at_a_word_with_ellipses() -> None:
 
 
 def test_search_excerpt_keeps_short_text_whole() -> None:
-    from services.gdd_fiches_service import fold_search_text, search_excerpt
+    from services.gdd_fiches_service import search_excerpt
+    from services.text_folding import fold_search_text
 
     assert search_excerpt("Une lame d’Éther", fold_search_text("Une lame d’Éther"), "d'ether") == "Une lame d’Éther"
 

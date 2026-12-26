@@ -4,14 +4,19 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from services.context_field_cache import get_context_field_cache
+
 logger = logging.getLogger(__name__)
 
 
 def clear_gdd_runtime_caches() -> None:
-    """Vide le cache fichier GDD de l'API si le module est chargé.
+    """Vide ce que l'application a gardé du GDD, fichiers et champs détectés.
 
-    Utilisé après sync Notion réussie ; ne lève pas si l'import échoue.
+    Utilisé après sync Notion réussie ; ne lève pas si l'import échoue. Un nouveau cache tiré du
+    GDD s'ajoute ici ou suit la date de son fichier, sinon il sert les anciennes fiches jusqu'au
+    redémarrage.
     """
+    get_context_field_cache().clear()
     try:
         from api.utils.gdd_cache import get_gdd_cache
 

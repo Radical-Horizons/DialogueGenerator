@@ -13,10 +13,10 @@ import re
 import threading
 import time
 from typing import Any, Collection, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
-import unicodedata
 
 from services.element_repository import ElementCategory, ElementRepository
-from services.gdd_fiches_service import clean_notion_markup, fold_search_text, normalize_id
+from services.gdd_fiches_service import clean_notion_markup, normalize_id
+from services.text_folding import comparable_name
 from services.gdd_loader import GDDLoader
 from services.gdd_notion_sync_utils import normalize_notion_id
 from services.gdd_relation_resolver import (
@@ -50,22 +50,17 @@ TYPE_LABELS: Dict[str, str] = {
 SYSTEM_TYPES: frozenset[str] = frozenset(spec.key for spec in SYSTEM_PAGE_SPECS)
 
 
-def fold_key(text: str) -> str:
-    """Nom comparable : espaces réduits, sans accents ni casse, apostrophes unifiées."""
-    return fold_search_text(unicodedata.normalize("NFC", " ".join(text.split())))
-
-
 def _type_aliases() -> Dict[str, str]:
     """Écritures admises d'un type (clé, libellé, dossier ou fichier du GDD) → clé."""
     aliases: Dict[str, str] = {}
     for key, label in TYPE_LABELS.items():
-        aliases[fold_key(key)] = key
-        aliases[fold_key(label)] = key
+        aliases[comparable_name(key)] = key
+        aliases[comparable_name(label)] = key
     for folder, config in GDDLoader.CATEGORIES_CONFIG.items():
         if config["attr"] in TYPE_LABELS:
-            aliases[fold_key(folder)] = config["attr"]
+            aliases[comparable_name(folder)] = config["attr"]
     for spec in SYSTEM_PAGE_SPECS:
-        aliases[fold_key(spec.stem)] = spec.key
+        aliases[comparable_name(spec.stem)] = spec.key
     return aliases
 
 
@@ -74,7 +69,7 @@ _TYPE_ALIASES = _type_aliases()
 
 def resolve_type(raw: str) -> Optional[str]:
     """Clé de type pour ``characters``, ``Personnages``, ``Flags``, ``Game_Design``… ; sinon ``None``."""
-    return _TYPE_ALIASES.get(fold_key(raw))
+    return _TYPE_ALIASES.get(comparable_name(raw))
 
 
 class UnknownFicheError(ValueError):
@@ -155,10 +150,10 @@ def _build_entry(entry_type: str, name: str, record: Mapping[str, Any], names: M
         if isinstance(titles, dict) and titles.get(slug):
             shown_titles[path] = str(titles[slug]).strip()
 
-    folded_name = fold_key(name)
+    folded_name = comparable_name(name)
     aliases: List[str] = []
     for alias in fields.get("values.Alias", "").split(","):
-        token = fold_key(alias)
+        token = comparable_name(alias)
         if token:
             aliases += [token, f"{token} {folded_name}", f"{folded_name}, {token}"]
     return GddEntry(
@@ -187,7 +182,7 @@ class _Corpus:
                     entry = _build_entry(entry_type, name, record, names)
                     found.setdefault(entry.id, entry)
         order = {entry_type: rank for rank, entry_type in enumerate(sources)}
-        ranked = sorted(found.values(), key=lambda e: (order[e.type], fold_key(e.name), e.id))
+        ranked = sorted(found.values(), key=lambda e: (order[e.type], comparable_name(e.name), e.id))
         self.entries: Dict[str, GddEntry] = {entry.id: entry for entry in ranked}
         self.name_counts = Counter((e.type, e.name) for e in ranked)
         self.index = Bm25Index((e.id, e.name, self._indexed_text(e)) for e in ranked)
@@ -299,8 +294,8 @@ class GddCatalog:
         candidates = list(entries)
         entry_id = normalize_notion_id(ref) if looks_like_notion_uuid(ref) else ref
         by_id = [e for e in candidates if e.id == entry_id]
-        folded = fold_key(ref)
+        folded = comparable_name(ref)
         if by_id or not folded:
             return by_id
-        by_name = [e for e in candidates if fold_key(e.name) == folded]
+        by_name = [e for e in candidates if comparable_name(e.name) == folded]
         return by_name or [e for e in candidates if folded in e.aliases]

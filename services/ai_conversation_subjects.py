@@ -25,7 +25,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Sequence
 
 from services.ai_conversation_service import ConversationSeed, InvalidSubjectError
-from services.gdd_fiches_service import GddFichesService, fold_search_text, question_words
+from services.gdd_fiches_service import GddFichesService, question_words
+from services.text_folding import fold_search_text
 from services.help_guides import (
     SCREEN_SECTIONS,
     SCREENS_GUIDE_ID,

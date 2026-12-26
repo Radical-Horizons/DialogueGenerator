@@ -29,7 +29,7 @@ from models.prompt_structure import (
 )
 from services.context_serializer.deduplicator import _is_admin_value_path
 from services.context_token_reconciler import reconcile_prompt_structure_token_counts
-from services.gdd_fiches_service import fold_search_text
+from services.text_folding import fold_search_text
 from services.gdd_system_pages import FLAGS, SYSTEM_PAGE_SPECS, GddSystemPagesReader
 from services.gdd_catalog import SYSTEM_TYPES, GddCatalog, GddEntry, UnknownFicheError
 from services.gdd_passage_selector import GddPassageSelector, context_build_selection, section_title

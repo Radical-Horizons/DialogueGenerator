@@ -209,7 +209,7 @@ Kind `faction_title` : `flagId` (flag one-way `Flag_faction_titre_{faction}`, se
 | `social_system_confusion` | `Influence` ou `Respect` utilisés comme axe de Réputation — ils appartiennent au système **Influence & Respect (PJ possédés)** |
 | `reputation_palier_runtime_only` | Tentative de stocker un palier (`RepPalier*`) dans `dialogueFlags` |
 
-**Code :** `services/game_systems_social_diagnostics.py`, `services/game_systems_reputation.py`, `frontend/src/utils/socialDiagnostics.ts`.
+**Code :** `services/game_systems_social_diagnostics.py`, `services/game_systems_reputation.py`.
 
 ---
 

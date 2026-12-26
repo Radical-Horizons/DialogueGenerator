@@ -1,7 +1,7 @@
 """Tests pour le cache des champs de contexte."""
 from datetime import datetime, timedelta
-from api.utils import context_field_cache as cfc_mod
-from api.utils.context_field_cache import ContextFieldCache, get_context_field_cache
+from services import context_field_cache as cfc_mod
+from services.context_field_cache import ContextFieldCache, get_context_field_cache
 
 
 class TestContextFieldCache:

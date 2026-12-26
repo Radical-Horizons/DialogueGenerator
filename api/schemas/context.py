@@ -1,5 +1,4 @@
 """Schémas Pydantic pour le contexte GDD."""
-import unicodedata
 from typing import List, Literal, Optional, Dict, Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 from api.schemas.context_selection import (
@@ -21,6 +20,7 @@ if str(_root_dir) not in sys.path:
     sys.path.insert(0, str(_root_dir))
 
 from constants import Defaults
+from services.text_folding import comparable_name
 
 
 class CharacterResponse(BaseModel):
@@ -294,9 +294,9 @@ class SelectContextRequest(BaseModel):
     @model_validator(mode="after")
     def _hints_not_excluded(self) -> "SelectContextRequest":
         """Refuse une fiche à la fois imposée et exclue (casse et accents ignorés)."""
-        excluded = {_comparable_name(name) for name in self.exclude}
+        excluded = {comparable_name(name) for name in self.exclude}
         both = sorted(
-            {name for names in self.hints.values() for name in names if _comparable_name(name) in excluded}
+            {name for names in self.hints.values() for name in names if comparable_name(name) in excluded}
         )
         if both:
             raise ValueError(imposed_and_excluded_message(both))
@@ -306,12 +306,6 @@ class SelectContextRequest(BaseModel):
 def imposed_and_excluded_message(names: List[str]) -> str:
     """Message de refus de fiches à la fois imposées et exclues."""
     return f"Fiches à la fois imposées et exclues : {', '.join(names)}"
-
-
-def _comparable_name(name: str) -> str:
-    """Nom sans accents, casse ni espaces superflus."""
-    folded = unicodedata.normalize("NFKD", " ".join(name.replace("’", "'").split()))
-    return "".join(c for c in folded if not unicodedata.combining(c)).casefold()
 
 
 class SelectionDecision(BaseModel):
