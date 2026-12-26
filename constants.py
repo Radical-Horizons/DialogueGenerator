@@ -136,7 +136,7 @@ class ModelNames:
         *CURRENT_OPENAI_MODELS, GPT_5_6_SOL, GPT_5_6_TERRA, GPT_5_6_LUNA, GPT_5_6,
     ]
 
-    # temperature / top_p jamais envoyés : rejetés par GPT-5.6 (400, preuve runtime 2026-07-17),
+    # temperature jamais envoyée : rejetée par GPT-5.6 (400, preuve runtime 2026-07-17),
     # à omettre pour GPT-6.x (guide latest-model, migration). Omettre l'effort → défaut medium.
     MODELS_WITHOUT_CUSTOM_TEMPERATURE = [
         *CURRENT_OPENAI_MODELS, GPT_5_6_SOL, GPT_5_6_TERRA, GPT_5_6_LUNA, GPT_5_6,

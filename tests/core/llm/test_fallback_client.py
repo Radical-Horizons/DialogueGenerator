@@ -13,7 +13,6 @@ def mock_primary_client():
     """Client principal mocké."""
     c = MagicMock(spec=ILLMClient)
     c.generate_variants = AsyncMock(return_value=["result-primary"])
-    c.get_max_tokens = MagicMock(return_value=32000)
     return c
 
 
@@ -22,7 +21,6 @@ def mock_fallback_client():
     """Client fallback mocké."""
     c = MagicMock(spec=ILLMClient)
     c.generate_variants = AsyncMock(return_value=["result-fallback"])
-    c.get_max_tokens = MagicMock(return_value=32000)
     return c
 
 
@@ -114,18 +112,6 @@ def test_fallback_client_requires_at_least_two_models():
         )
 
 
-def test_get_max_tokens_returns_primary_max_tokens(create_client_fn, mock_primary_client):
-    """get_max_tokens retourne celui du premier client."""
-    mock_primary_client.get_max_tokens.return_value = 16000
-    client = FallbackLLMClient(
-        model_ids=["gpt-5.6-terra", "labs-mistral-small-creative"],
-        create_client_fn=create_client_fn,
-        create_client_kwargs={"config": {}, "available_models": []},
-        usage_service=MagicMock(),
-    )
-    assert client.get_max_tokens() == 16000
-
-
 @pytest.mark.asyncio
 async def test_fallback_success_calls_track_usage_with_fallback_from_reason():
     """Quand le fallback réussit, track_usage est appelé avec fallback_from et fallback_reason (Story 1.16)."""
@@ -134,7 +120,6 @@ async def test_fallback_success_calls_track_usage_with_fallback_from_reason():
     primary_client.generate_variants = AsyncMock(
         side_effect=LLMProviderError(503, provider_detail="Overloaded")
     )
-    primary_client.get_max_tokens = MagicMock(return_value=32000)
 
     async def fallback_gen_var(*args: object, **kwargs: object) -> list:
         # Simule le client fallback qui appelle usage_service.track_usage (comme MistralClient)
@@ -162,7 +147,6 @@ async def test_fallback_success_calls_track_usage_with_fallback_from_reason():
             captured_usage_service = kwargs.get("usage_service")
             fallback_client = MagicMock(spec=ILLMClient)
             fallback_client.generate_variants = fallback_gen_var
-            fallback_client.get_max_tokens = MagicMock(return_value=32000)
             return fallback_client
         return MagicMock(spec=ILLMClient)
 

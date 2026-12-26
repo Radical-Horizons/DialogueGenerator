@@ -86,7 +86,6 @@ Cette section documente tous les paramètres possibles envoyés à l'API OpenAI 
   "max_output_tokens": "integer (requis)",
   "reasoning": "object (optionnel)",
   "temperature": "float (optionnel, conditionnel)",
-  "top_p": "float (optionnel)",
   "stream": "boolean (optionnel, défaut: false)"
 }
 ```
@@ -238,13 +237,6 @@ Cette section documente tous les paramètres possibles envoyés à l'API OpenAI 
 - **Exemple**: `0.7`
 - **Note**: Ignoré par l'API si `reasoning.effort` est défini avec une valeur autre que `"none"`
 
-#### `top_p` (optionnel)
-- **Type**: `float`
-- **Description**: Nucleus sampling (0.0-1.0). Alternative/complément à `temperature`. 0.0=focalisé, 1.0=diversifié
-- **Valeurs courantes**: `null` (non défini par défaut), `0.0` à `1.0`
-- **Exemple**: `0.9`
-- **Note**: Peut coexister avec `temperature` (contrairement à Chat Completions)
-
 #### `stream` (optionnel)
 - **Type**: `boolean`
 - **Description**: Active le streaming natif (tokens en temps réel)
@@ -315,7 +307,6 @@ Cette section documente tous les paramètres possibles envoyés à l'API OpenAI 
     "effort": "medium",
     "summary": "auto"
   },
-  "top_p": 0.9,
   "stream": true
 }
 ```
@@ -344,20 +335,19 @@ Cette section documente tous les paramètres possibles envoyés à l'API OpenAI 
 
 ### Matrice de compatibilité des paramètres
 
-| Modèle | `reasoning.effort` | `temperature` | `top_p` | `stream` |
-|--------|-------------------|---------------|---------|----------|
-| GPT-5.2 | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` | ✅ (si `effort=none`) | ✅ | ✅ |
-| GPT-5.2-pro | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` | ✅ (si `effort=none`) | ✅ | ✅ |
-| GPT-5-mini | `minimal`, `low`, `medium`, `high` | ❌ | ✅ | ✅ |
-| GPT-5-nano | `minimal`, `low`, `medium`, `high` | ❌ | ✅ | ✅ |
+| Modèle | `reasoning.effort` | `temperature` | `stream` |
+|--------|-------------------|---------------|----------|
+| GPT-5.2 | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` | ✅ (si `effort=none`) | ✅ |
+| GPT-5.2-pro | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` | ✅ (si `effort=none`) | ✅ |
+| GPT-5-mini | `minimal`, `low`, `medium`, `high` | ❌ | ✅ |
+| GPT-5-nano | `minimal`, `low`, `medium`, `high` | ❌ | ✅ |
 
 ### Notes importantes
 
 1. **`instructions` vs `input` avec system**: Pour GPT-5.2+, préférer `instructions` séparé plutôt qu'un message system dans `input`
 2. **`reasoning.summary`**: Uniquement `"auto"` supporté actuellement (les résumés `"detailed"` nécessitent une organisation OpenAI vérifiée Tier 2/3)
 3. **`temperature`**: Ignoré si `reasoning.effort` est défini (sauf si `effort="none"`)
-4. **`top_p`**: Peut coexister avec `temperature` (contrairement à Chat Completions)
-5. **`stream`**: Active le streaming natif (pas de simulation côté client)
+4. **`stream`**: Active le streaming natif (pas de simulation côté client)
 
 ### Référence du code
 
@@ -433,7 +423,7 @@ for item in output_items:
 
 **GPT-5.6 (Sol / Terra / Luna)** : ne **jamais** envoyer `temperature` ni `top_p` — l'API répond `400 Unsupported parameter: 'temperature' is not supported with this model` (preuve runtime 2026-07-17). Contrôler via `reasoning.effort` (défaut si omis : `medium`).
 
-Implémentation : `OpenAIParameterBuilder.should_include_temperature` / `should_include_top_p` + `ModelNames.MODELS_WITHOUT_CUSTOM_TEMPERATURE`. Voir `.cursor/rules/llm.mdc`.
+Implémentation : `OpenAIParameterBuilder.should_include_temperature` + `ModelNames.MODELS_WITHOUT_CUSTOM_TEMPERATURE` ; l'application n'a aucun réglage `top_p`. Voir `.claude/rules/llm.md`.
 
 ## Parsing de réponse
 
@@ -466,7 +456,7 @@ for item in output_items:
 **Types d'items dans `output`**:
 - `"reasoning"`: Phase réflexive (contenu)
 - `"function_call"` / `"tool_call"` / `"function"`: Appel de fonction (structured output)
-- `"text"`: Réponse texte simple
+- `"message"`: Réponse texte ; ses parts sont `output_text` (ou `refusal`), jamais `text`
 
 
 ## Gestion des tokens

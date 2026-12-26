@@ -37,7 +37,7 @@ from api.utils.sse_stream import SSEStreamAuth, authenticate_sse_stream
 from api.services.generation_job_manager import get_graph_job_manager
 from api.services.scene_lot_job_manager import SceneLotJobManager
 from core.llm.errors import LLMProviderError
-from core.llm.llm_client import DummyLLMClient
+from core.llm.llm_client import DummyLLMClient, ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 from services.configuration_service import ConfigurationService
@@ -54,7 +54,7 @@ MODEL = "gpt-6.2-sol"
 LINE = "*Il se penche.* Vous cherchez quelque chose, voyageur ?"
 
 
-class StreamingNodeClient:
+class StreamingNodeClient(ILLMClient):
     """Client diffusant facturé (non factice) : trace, JSON en morceaux, usage à la fin.
 
     Comme le client OpenAI, il n'inscrit l'usage qu'une fois la réponse complète : un flux
@@ -141,10 +141,6 @@ class StreamingNodeClient:
     async def generate_variants(self, **_: Any) -> List[Any]:
         """La voie diffusée doit être prise sous puits."""
         raise AssertionError("appel d'un bloc inattendu")
-
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
 
 
 def _parent(choices: List[Dict[str, Any]]) -> Dict[str, Any]:

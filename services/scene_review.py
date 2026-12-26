@@ -278,14 +278,14 @@ def notes_of_response(result: Any, fields: Sequence[ReviewField]) -> List[SceneR
     """Notes d'une réponse du client LLM.
 
     Raises:
-        SceneReviewUnusableError: Réponse non structurée.
+        SceneReviewUnusableError: Réponse inutilisable.
     """
     if isinstance(result, SceneReviewLLMResponse):
         raw: Sequence[Any] = result.notes
     elif isinstance(result, dict) and isinstance(result.get("notes"), list):
         raw = result["notes"]
     else:
-        raise SceneReviewUnusableError("Réponse du modèle non structurée")
+        raise SceneReviewUnusableError(f"Réponse du modèle inutilisable : {result}")
     return anchor_llm_notes(raw, fields)
 
 

@@ -1,7 +1,7 @@
 """Erreur typée d'un appel au fournisseur LLM.
 
 Les clients la lèvent quand l'appel n'a pas rendu de réponse. Une réponse rendue, donc
-facturée, mais inutilisable (tronquée, hors schéma) reste un texte ``Erreur: …``.
+facturée, mais inutilisable (tronquée, hors schéma) est une ``UnusableAnswer`` (``core/llm/answers.py``).
 """
 from __future__ import annotations
 

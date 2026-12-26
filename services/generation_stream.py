@@ -438,13 +438,13 @@ class GenerationStreamSink:
             # Réponse coupée par l'API : le client inscrit son usage réel s'il est donné.
             self.completed = True
 
-    def end_call(self, succeeded: bool) -> None:
-        """Le flux est allé au bout ; s'il a rendu un résultat, le client a inscrit l'usage réel.
+    def end_call(self, answered: bool) -> None:
+        """Le flux est allé au bout ; s'il a rendu une réponse, même inutilisable, le client l'a inscrite.
 
         Args:
-            succeeded: Le flux a rendu une réponse exploitable.
+            answered: Le flux a rendu une réponse.
         """
-        if succeeded:
+        if answered:
             self.completed = True
 
     def fail_call(self, error: BaseException) -> None:

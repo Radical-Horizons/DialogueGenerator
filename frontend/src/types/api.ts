@@ -393,7 +393,6 @@ export interface GenerateUnityDialogueRequest extends BasePromptRequest {
   llm_model_identifier: string
   max_completion_tokens?: number | null
   reasoning_effort?: ReasoningEffort | null
-  top_p?: number | null
   field_configs?: Record<string, string[]>
   organization_mode?: string
   /** Aligné Pydantic ``reasoning_summary`` (ex. ``"auto"``). */
@@ -418,7 +417,6 @@ export interface GenerateUnityDialogueResponse {
   raw_prompt: RawPrompt
   prompt_hash: string
   estimated_tokens: number
-  warning?: string
   structured_prompt?: import('./prompt').PromptStructure | null
 }
 

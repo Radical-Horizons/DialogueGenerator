@@ -32,7 +32,7 @@ from api.main import app
 from api.routers import streaming as streaming_mod
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import ContextSelection, GenerateUnityDialogueResponse
-from core.llm.llm_client import DummyLLMClient
+from core.llm.llm_client import DummyLLMClient, ILLMClient
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 from services.configuration_service import ConfigurationService
 from services.dialogue_tree_expansion_service import DialogueTreeExpansionService
@@ -47,7 +47,7 @@ from services.unity_dialogue_generation_service import UnityDialogueGenerationSe
 GRAPH = "/api/v1/unity-dialogues/graph"
 
 
-class TrackingNodeClient:
+class TrackingNodeClient(ILLMClient):
     """Faux client : un nœud par appel, usage tracké au format OpenAI Responses.
 
     Les premiers appels attendent plus longtemps que les suivants : les appels concurrents
@@ -104,10 +104,6 @@ class TrackingNodeClient:
             ),
         )
         return [content]
-
-    def get_max_tokens(self) -> int:
-        """Plafond factice."""
-        return 1000
 
 
 def _line_of_record(entry: Dict[str, Any]) -> str:
@@ -684,7 +680,7 @@ def test_expand_tree_route_annotates_every_node(
     assert [record.action for record in usage.repository.get_all()] == ["lot"] * 3
 
 
-class StreamingStartClient:
+class StreamingStartClient(ILLMClient):
     """Faux client diffusant de la page Générer : JSON en morceaux, usage tracké à la fin."""
 
     model_name = "gpt-6.2-sol"
@@ -693,12 +689,14 @@ class StreamingStartClient:
         self.usage = usage
         self.request_id = request_id
         self.reasoning_summary: Optional[str] = None
-        self.reasoning_trace = None
-        self.warning = None
         self.last_call_cost = 0.0
         self.last_usage_prompt_tokens = 0
         self.last_usage_completion_tokens = 0
         self.calls = 0
+
+    async def generate_variants(self, prompt: str, **_: Any) -> List[Any]:
+        """Jamais appelé : la page Générer prend la branche diffusée."""
+        raise AssertionError("la branche diffusée doit être prise")
 
     async def generate_variants_streaming(
         self,

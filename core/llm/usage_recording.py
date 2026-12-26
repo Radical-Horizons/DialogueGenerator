@@ -7,14 +7,30 @@ from typing import Callable, Final, Optional
 
 
 _RECORDED_MARK = "_call_already_recorded"
+_IN_FLIGHT_MARK = "_call_in_flight"
 
 CALL_CANCELLED_MESSAGE: Final = "Appel interrompu avant la fin."
 """Raison inscrite d'un appel annulé en vol (arrêt du serveur, requête abandonnée)."""
 
 
 def cancelled_after_recording(exc: BaseException) -> bool:
-    """Annulation reçue pendant l'inscription d'un appel : il est déjà compté, ne pas l'estimer."""
+    """L'appel coupé par cette annulation est déjà compté par le client : ne pas l'estimer."""
     return bool(getattr(exc, _RECORDED_MARK, False))
+
+
+def mark_recorded(exc: asyncio.CancelledError) -> None:
+    """Dit à l'appelant que le client inscrit lui-même l'appel que cette annulation coupe."""
+    setattr(exc, _RECORDED_MARK, True)
+
+
+def mark_in_flight(exc: asyncio.CancelledError) -> None:
+    """Dit au client que l'annulation a coupé un appel parti : son entrée est facturée."""
+    setattr(exc, _IN_FLIGHT_MARK, True)
+
+
+def cancelled_in_flight(exc: BaseException) -> bool:
+    """Annulation d'un appel parti, pas de l'attente entre deux tentatives, qui ne coûte rien."""
+    return bool(getattr(exc, _IN_FLIGHT_MARK, False))
 
 
 async def record_off_loop(record: Callable[[], object]) -> None:
@@ -44,6 +60,6 @@ async def record_off_loop(record: Callable[[], object]) -> None:
         except asyncio.CancelledError as exc:
             cancellation = exc
     if cancellation is not None:
-        setattr(cancellation, _RECORDED_MARK, True)
+        mark_recorded(cancellation)
         raise cancellation from writing.exception()
     writing.result()

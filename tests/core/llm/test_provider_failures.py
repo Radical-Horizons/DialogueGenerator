@@ -10,19 +10,20 @@ from collections import Counter
 from contextlib import aclosing
 import json
 import threading
-from types import SimpleNamespace
 from typing import Any, AsyncIterator, Callable, Dict, Iterator, List, Optional
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
+from mistralai.models import ChatCompletionResponse, SDKError, UsageInfo
 import pytest
 
 from api.exceptions import AllLLMProvidersUnavailableError
 from api.utils import circuit_breaker
 from core.llm import provider_call
+from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.errors import LLMProviderError, provider_failure
 from core.llm.fallback_client import FallbackLLMClient
-from core.llm.mistral_client import MistralClient, SDKError
+from core.llm.mistral_client import MistralClient
 from core.llm.openai.client import OpenAIClient
 from core.llm.openai.stream_parser import StreamChunk
 from core.llm.openrouter_client import OpenRouterClient
@@ -538,6 +539,43 @@ async def test_timed_out_call_stays_counted(monkeypatch: pytest.MonkeyPatch) -> 
     assert row["success"] is False and row["prompt_tokens"] > 0
 
 
+async def test_stream_without_final_answer_is_counted_once() -> None:
+    """Flux fini sans ``response.completed`` : le client inscrit ce qu'il a reçu, le job n'y ajoute rien."""
+    usage = _usage()
+    client = _Provider(terra=lambda _: _sse(TEXT_DELTA)).client(usage_service=usage)
+
+    await _run_streamed_job(client, usage)
+
+    (row,) = _rows(usage)
+    assert (row["success"], row["endpoint"], row["response"]) == (False, "test", "Bonsoir")
+    assert row["prompt_tokens"] > 0 and row["completion_tokens"] > 0
+
+
+async def test_provider_failure_keeps_the_paid_variants() -> None:
+    """Deuxième variante refusée : la première, payée, est rendue ; la troisième n'est pas demandée."""
+    usage = _usage()
+    replies = iter([_answer, lambda _: _refuse(400)])
+    provider = _Provider(terra=lambda body: next(replies)(body))
+
+    answers = await provider.client(usage_service=usage).generate_variants("prompt", k=3)
+
+    assert answers == [f"Réponse de {TERRA}"]
+    assert [row["success"] for row in _rows(usage)] == [True, False]
+
+
+async def test_unusable_answer_keeps_its_cost() -> None:
+    """Réponse coupée d'un bloc : raison et tokens rendus, coût réel lisible sur le client."""
+    body = _response_body(TERRA, status="incomplete", incomplete_details={"reason": "max_output_tokens"})
+    client = _Provider(terra=lambda _: httpx.Response(200, json=body)).client(usage_service=_usage())
+
+    (answer,) = await client.generate_variants("prompt")
+
+    assert isinstance(answer, UnusableAnswer)
+    assert answer.reason is UnusableReason.OUTPUT_LIMIT
+    assert answer.usage.total_tokens == 18000
+    assert client.last_call_cost == pytest.approx(0.018)
+
+
 def _silent_openrouter(usage_service: Any) -> OpenRouterClient:
     """Client OpenRouter dont le fournisseur ne répond jamais."""
     client = OpenRouterClient(api_key="test", usage_service=usage_service)
@@ -587,7 +625,7 @@ async def test_timed_out_chain_is_counted_once_per_model(
     ids=["openai", "openrouter", "mistral"],
 )
 async def test_call_cancelled_in_flight_says_why(client: Callable[[Any], Any]) -> None:
-    """Arrêt du serveur pendant l'appel : échec inscrit avec sa raison, aux mêmes tokens (aucun)."""
+    """Arrêt du serveur pendant l'appel : échec inscrit avec sa raison et son entrée, qui est facturée."""
     usage = _usage()
     task = asyncio.create_task(_collect(client(usage), streaming=False))
     await asyncio.wait({task}, timeout=0.05)
@@ -597,7 +635,57 @@ async def test_call_cancelled_in_flight_says_why(client: Callable[[Any], Any]) -
         await task
 
     (row,) = _rows(usage)
-    assert (row["success"], row["error_message"], row["total_tokens"]) == (False, CALL_CANCELLED_MESSAGE, 0)
+    assert (row["success"], row["error_message"], row["completion_tokens"]) == (False, CALL_CANCELLED_MESSAGE, 0)
+    assert row["total_tokens"] == row["prompt_tokens"] > 0
+
+
+async def test_call_cancelled_between_two_attempts_costs_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Annulé pendant l'attente avant une relance : rien n'est en vol, aucune entrée n'est comptée."""
+    waiting = asyncio.Event()
+
+    async def wait_forever(_: float) -> None:
+        waiting.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr("api.utils.retry.asyncio.sleep", wait_forever)
+    usage = _usage()
+    client = _Provider(terra=lambda _: _refuse(503)).client(usage_service=usage)
+    task = asyncio.create_task(_collect(client, streaming=False))
+    await waiting.wait()
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    (row,) = _rows(usage)
+    assert (row["success"], row["total_tokens"]) == (False, 0)
+
+
+async def test_cancelled_client_without_stream_is_counted_once() -> None:
+    """Client sans diffusion interrompu en vol : il inscrit son entrée, le job n'y ajoute rien."""
+    usage = _usage()
+    chain = _chain_without_stream(usage)
+    chain._get_client(0).client.chat.complete_async = _silent_call
+    task = asyncio.create_task(_cancelled_job(chain, usage))
+    await asyncio.wait({task}, timeout=0.05)
+
+    task.cancel()
+    await task
+
+    (row,) = _rows(usage)
+    assert row["request_id"] != "job" and row["prompt_tokens"] > 0
+
+
+async def test_unusable_answer_without_stream_is_counted_once() -> None:
+    """Client sans diffusion, réponse inutilisable : inscrite par le client, pas estimée en plus par le job."""
+    usage = _usage()
+    sink = GenerationStreamSink(model_name=TERRA, pricing_service=usage.pricing_service)
+    with pytest.raises(ValueError):
+        with stream_generation_to(sink):
+            await UnityDialogueGenerationService().generate_dialogue_node(_chain_without_stream(usage), "prompt")
+    record_interrupted_usage(sink, usage, request_id="job", endpoint="job", error_message="inutilisable")
+
+    assert [row["total_tokens"] for row in _rows(usage)] == [15]
 
 
 def _threads(usage: MagicMock) -> List[int]:
@@ -663,8 +751,13 @@ def _chain_without_stream(usage: MagicMock) -> FallbackLLMClient:
     """Chaîne dont le premier client répond d'un bloc : le puits ne reçoit aucun morceau."""
     mistral = _silent_mistral(usage)
     mistral.client.chat.complete_async = AsyncMock(
-        return_value=SimpleNamespace(
-            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15), choices=[]
+        return_value=ChatCompletionResponse(
+            id="cmpl",
+            object="chat.completion",
+            model="mistral",
+            usage=UsageInfo(prompt_tokens=10, completion_tokens=5, total_tokens=15),
+            created=0,
+            choices=[],
         )
     )
     return FallbackLLMClient(

@@ -5,6 +5,7 @@ from unittest.mock import Mock, AsyncMock, patch, MagicMock
 from services.unity_dialogue_generation_service import TRUNCATED_ANSWER_MESSAGE, UNUSABLE_ANSWER_MESSAGE
 from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 from api.schemas.dialogue import GenerateUnityDialogueRequest, ContextSelection
+from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.openai.stream_parser import StreamChunk
 
 
@@ -77,9 +78,7 @@ def mock_llm_client_with_streaming():
     mock_client.temperature = 0.7
     mock_client.reasoning_effort = None
     mock_client.reasoning_summary = None
-    mock_client.top_p = None
     mock_client.reasoning_trace = None
-    mock_client.warning = None
     
     # Ajouter la méthode generate_variants_streaming
     async def mock_streaming(prompt, k=1, response_model=None, **kwargs):
@@ -161,7 +160,6 @@ async def test_orchestrator_uses_native_streaming_when_available(orchestrator, s
     mock_llm_client.temperature = 0.7
     mock_llm_client.reasoning_effort = None
     mock_llm_client.reasoning_summary = None
-    mock_llm_client.top_p = None
     mock_llm_client.reasoning_trace = None
     
     # Ajouter generate_variants_streaming
@@ -202,7 +200,6 @@ async def test_orchestrator_uses_native_streaming_when_available(orchestrator, s
                 mock_renderer.render_unity_nodes.return_value = '{"nodes": []}'
                 
                 # Mock les valeurs nécessaires pour GenerateUnityDialogueResponse
-                mock_llm_client.warning = None
                 
                 # Collecter les événements
                 events = []
@@ -244,9 +241,7 @@ async def test_orchestrator_fallback_to_non_streaming(orchestrator, sample_reque
     mock_llm_client.temperature = 0.7
     mock_llm_client.reasoning_effort = None
     mock_llm_client.reasoning_summary = None
-    mock_llm_client.top_p = None
     mock_llm_client.reasoning_trace = None
-    mock_llm_client.warning = None
     # Vérifier que hasattr retourne False pour generate_variants_streaming
     # En utilisant delattr ou en ne définissant pas l'attribut
     if hasattr(mock_llm_client, 'generate_variants_streaming'):
@@ -311,7 +306,6 @@ async def test_orchestrator_streaming_with_function_call_chunks(orchestrator, sa
     mock_llm_client.temperature = 0.7
     mock_llm_client.reasoning_effort = None
     mock_llm_client.reasoning_summary = None
-    mock_llm_client.top_p = None
     mock_llm_client.reasoning_trace = None
     
     async def mock_streaming(prompt, k=1, response_model=None, **kwargs):
@@ -402,7 +396,6 @@ async def test_orchestrator_streaming_cancellation(orchestrator, sample_request_
     mock_llm_client.temperature = 0.7
     mock_llm_client.reasoning_effort = None
     mock_llm_client.reasoning_summary = None
-    mock_llm_client.top_p = None
     
     async def mock_streaming(prompt, k=1, response_model=None, **kwargs):
         yield StreamChunk(
@@ -458,8 +451,8 @@ async def test_orchestrator_streaming_cancellation(orchestrator, sample_request_
 @pytest.mark.parametrize(
     ("answer", "message"),
     [
-        ("Erreur: Réponse tronquée par l'API (variante 1, max_output_tokens)", TRUNCATED_ANSWER_MESSAGE),
-        ("Erreur: Validation error: https://errors.pydantic.dev/x", UNUSABLE_ANSWER_MESSAGE),
+        (UnusableAnswer(UnusableReason.OUTPUT_LIMIT, "Réponse coupée (max_output_tokens)"), TRUNCATED_ANSWER_MESSAGE),
+        (UnusableAnswer(UnusableReason.INVALID, "https://errors.pydantic.dev/x"), UNUSABLE_ANSWER_MESSAGE),
     ],
     ids=["tronquée", "hors schéma"],
 )

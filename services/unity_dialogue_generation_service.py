@@ -10,6 +10,7 @@ from models.dialogue_structure.unity_dialogue_node import (
     UnityDialogueGenerationResponse,
     UnityDialogueChoiceContent
 )
+from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.llm_client import ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
 from services.generation_intention import generation_response_model, record_node_intention
@@ -82,14 +83,9 @@ def resolve_generated_display_name(
     return start_id
 
 
-def unusable_answer_message(answer: str) -> str:
-    """Phrase pour l'auteur quand le modèle a répondu sans rendre de nœud.
-
-    Args:
-        answer: Texte rendu par le client (``Erreur: …`` ou texte libre), pour le journal seulement.
-    """
-    # Raison d'une réponse ``incomplete`` (``OpenAIResponseParser.truncation_message``).
-    return TRUNCATED_ANSWER_MESSAGE if "max_output_tokens" in answer else UNUSABLE_ANSWER_MESSAGE
+def unusable_answer_message(answer: UnusableAnswer) -> str:
+    """Phrase pour l'auteur quand le modèle a répondu sans rendre de nœud."""
+    return TRUNCATED_ANSWER_MESSAGE if answer.reason is UnusableReason.OUTPUT_LIMIT else UNUSABLE_ANSWER_MESSAGE
 
 
 def unwritten_outcomes_message(failed_outcomes: List[Dict[str, str]]) -> str:
@@ -138,7 +134,6 @@ class UnityDialogueGenerationService:
             Réponse contenant les nœuds générés par l'IA (sans IDs techniques).
         """
         logger.info("Génération d'un nœud de dialogue Unity via Structured Output")
-        model_name = getattr(llm_client, 'model_name', 'unknown')
         sink = current_generation_sink()
         streaming = native_streaming_method(llm_client) if sink is not None else None
         # Schéma d'aujourd'hui, sauf si la requête a ouvert les notes d'intention (20.23).
@@ -162,7 +157,7 @@ class UnityDialogueGenerationService:
         result = self.normalize_generation_response(
             result,
             max_choices=max_choices,
-            model_name=str(model_name),
+            model_name=llm_client.model_name,
             response_model=response_model,
         )
         logger.info("Nœud généré avec succès")
@@ -183,10 +178,9 @@ class UnityDialogueGenerationService:
             LLMProviderError: Le fournisseur n'a pas répondu, ou échoue en cours de flux.
             ValueError: Le flux finit sans résultat.
         """
-        system_prompt = system_prompt_override or getattr(llm_client, "system_prompt_template", None)
         sink.begin_call(
             prompt,
-            system_prompt if isinstance(system_prompt, str) else None,
+            system_prompt_override or llm_client.system_prompt_template,
             simulated=is_simulated_client(llm_client),
         )
         result: Any = None
@@ -210,7 +204,7 @@ class UnityDialogueGenerationService:
             raise
         finally:
             sink.flush()
-        sink.end_call(result is not None and not isinstance(result, str))
+        sink.end_call(result is not None)
         if result is None:
             raise ValueError("Aucune variante générée par le LLM")
         return result
@@ -239,8 +233,8 @@ class UnityDialogueGenerationService:
         Raises:
             ValueError: Si la réponse n'est pas un structured output valide (phrase pour l'auteur).
         """
-        if isinstance(result, str):
-            logger.error("Réponse inutilisable du modèle %s : %s", model_name, result[:500])
+        if isinstance(result, UnusableAnswer):
+            logger.error("Réponse inutilisable du modèle %s, %s", model_name, result)
             raise ValueError(unusable_answer_message(result))
 
         if isinstance(result, dict):
@@ -254,7 +248,7 @@ class UnityDialogueGenerationService:
                 raise ValueError(UNUSABLE_ANSWER_MESSAGE) from exc
 
         if not isinstance(result, UnityDialogueGenerationResponse):
-            logger.error("Type de réponse inattendu du modèle %s : %s", model_name, type(result))
+            logger.error("Réponse inattendue du modèle %s (%s) : %.500s", model_name, type(result).__name__, result)
             raise ValueError(UNUSABLE_ANSWER_MESSAGE)
 
         node = result.node

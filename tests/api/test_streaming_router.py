@@ -10,6 +10,7 @@ from api.main import app
 from api.routers.auth import get_current_user
 from api.schemas.dialogue import ContextSelection
 from core.llm.errors import LLMProviderError
+from core.llm.llm_client import ILLMClient
 from services.generation_stream import INTERNAL_ERROR_MESSAGE
 
 @pytest.fixture
@@ -577,8 +578,11 @@ async def test_unexpected_error_text_stays_in_the_log(
     from services.repositories.llm_usage_repository import FileLLMUsageRepository
     from services.unity_dialogue_orchestrator import UnityDialogueOrchestrator
 
-    class BrokenClient:
+    class BrokenClient(ILLMClient):
         """Client diffusé qui échoue après un premier morceau."""
+
+        async def generate_variants(self, prompt, **_kwargs):
+            raise AssertionError("la branche diffusée doit être prise")
 
         async def generate_variants_streaming(self, **_kwargs):
             yield StreamChunk(event_type="response.function_call_arguments.delta", data={"delta": '{"title":"T"'})

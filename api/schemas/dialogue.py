@@ -471,7 +471,6 @@ class GenerateUnityDialogueRequest(BasePromptRequest):
         ),
     )
     reasoning_summary: Optional[Literal["auto"]] = Field(None, description="Format du résumé de reasoning (thinking summary). Uniquement 'auto' disponible (les résumés 'detailed' nécessitent une organisation OpenAI vérifiée Tier 2/3, non disponible actuellement). Si None, 'auto' est utilisé par défaut.")
-    top_p: Optional[float] = Field(None, ge=0.0, le=1.0, description="Nucleus sampling (0.0-1.0). Alternative/complément à temperature. 0.0=focalisé, 1.0=diversifié.")
     dialogue_id: Optional[str] = Field(
         None,
         description=(
@@ -567,7 +566,6 @@ class GenerateUnityDialogueResponse(BaseModel):
         raw_prompt: Le prompt brut réel utilisé pour la génération (RawPrompt).
         prompt_hash: Hash SHA-256 du prompt pour validation.
         estimated_tokens: Nombre estimé de tokens utilisés.
-        warning: Avertissement éventuel.
         structured_prompt: Structure JSON du prompt (optionnel).
         reasoning_trace: Trace de raisonnement du modèle (optionnel, uniquement pour GPT-5.2 avec reasoning effort).
     """
@@ -576,7 +574,6 @@ class GenerateUnityDialogueResponse(BaseModel):
     raw_prompt: str = Field(..., description="Le prompt brut réel utilisé pour la génération")
     prompt_hash: str = Field(..., description="Hash SHA-256 du prompt")
     estimated_tokens: int = Field(..., description="Nombre estimé de tokens")
-    warning: Optional[str] = Field(None, description="Avertissement (ex: DummyLLMClient utilisé)")
     structured_prompt: Optional[Dict[str, Any]] = Field(None, description="Structure JSON du prompt pour affichage structuré")
     reasoning_trace: Optional[Dict[str, Any]] = Field(None, description="Trace de raisonnement du modèle (effort, summary, items)")
 

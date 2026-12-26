@@ -13,12 +13,6 @@ from core.llm.llm_client import ILLMClient
 class _StubPrimary(ILLMClient):
     """Client principal qui échoue toujours."""
 
-    def __init__(self) -> None:
-        super().__init__()
-        self.last_call_cost = 0.0
-        self.last_usage_prompt_tokens = 0
-        self.last_usage_completion_tokens = 0
-
     async def generate_variants(
         self,
         prompt: str,
@@ -29,9 +23,6 @@ class _StubPrimary(ILLMClient):
     ) -> List[Union[str, BaseModel]]:
         raise LLMProviderError(503)
 
-    def get_max_tokens(self) -> int:
-        return 8000
-
 
 class _StubFallback(ILLMClient):
     """Client de secours avec métadonnées usage."""
@@ -41,6 +32,7 @@ class _StubFallback(ILLMClient):
         self.last_call_cost = 0.042
         self.last_usage_prompt_tokens = 100
         self.last_usage_completion_tokens = 200
+        self.reasoning_trace = {"summary": "Je réfléchis."}
 
     async def generate_variants(
         self,
@@ -51,9 +43,6 @@ class _StubFallback(ILLMClient):
         user_system_prompt_override: Optional[str] = None,
     ) -> List[Union[str, BaseModel]]:
         return ["ok"]
-
-    def get_max_tokens(self) -> int:
-        return 8000
 
 
 @pytest.mark.asyncio
@@ -80,3 +69,4 @@ async def test_fallback_mirrors_last_usage_after_success() -> None:
     assert fb.last_call_cost == pytest.approx(0.042)
     assert fb.last_usage_prompt_tokens == 100
     assert fb.last_usage_completion_tokens == 200
+    assert fb.reasoning_trace == {"summary": "Je réfléchis."}

@@ -207,14 +207,14 @@ def variants_of_response(result: Any, original: str) -> List[str]:
     """Propositions d'une réponse du client LLM.
 
     Raises:
-        RewriteSpanUnusableError: Réponse non structurée ou sans proposition utilisable.
+        RewriteSpanUnusableError: Réponse inutilisable ou sans proposition.
     """
     if isinstance(result, RewriteSpanLLMResponse):
         raw: Sequence[Any] = result.variants
     elif isinstance(result, dict) and isinstance(result.get("variants"), list):
         raw = result["variants"]
     else:
-        raise RewriteSpanUnusableError("Réponse du modèle non structurée")
+        raise RewriteSpanUnusableError(f"Réponse du modèle inutilisable : {result}")
     variants = clean_variants(raw, original)
     if not variants:
         raise RewriteSpanUnusableError("Aucune proposition utilisable")

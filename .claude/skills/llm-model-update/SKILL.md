@@ -95,7 +95,7 @@ Si `temperature_supported` est inconnu ou douteux → **ne pas envoyer** tant qu
 | `constants.py` `ModelNames` | slugs, `LEGACY_MODEL_ID_MAP`, `UNITY_*`, `MODELS_WITHOUT_CUSTOM_TEMPERATURE`, `Defaults.MODEL_ID` |
 | `frontend/src/constants.ts` | miroir `MODEL_NAMES`, `REASONING_*`, `DEFAULT_MODEL` |
 | `factories/llm_factory.py` | `normalize_model_id` déjà via `ModelNames` |
-| `core/llm/openai/parameter_builder.py` | gates temperature / top_p / effort |
+| `core/llm/openai/parameter_builder.py` | gates temperature / effort |
 | `api/schemas/dialogue.py` | whitelist Unity + Literal effort |
 | `api/schemas/graph.py` | expand-tree (slug cheap imposé) |
 | `frontend/src/components/scene/shell/SceneContextDrawer.tsx` | options effort ; pas d'hypothèses mini/nano périmées |
@@ -104,11 +104,11 @@ Si `temperature_supported` est inconnu ou douteux → **ne pas envoyer** tant qu
 
 ### 4 — Gate sampling (CRITIQUE)
 
-Avant d'inclure `temperature` ou `top_p` dans Responses API :
+Avant d'inclure `temperature` dans Responses API (l'application n'a pas de réglage `top_p`, retiré le 2026-12-26) :
 
 1. Vérifier la fiche capacités (étape 2)
 2. **`None` ≠ `none`** : effort omis peut valoir un défaut API (ex. GPT-5.6 → `medium`)
-3. Implémenter dans `should_include_temperature` / `should_include_top_p` — ne pas brancher « effort absent ⇒ temperature OK »
+3. Implémenter dans `should_include_temperature` — ne pas brancher « effort absent ⇒ temperature OK »
 4. Famille actuelle GPT-5.6 : **jamais** envoyer temperature/top_p (preuve 400 runtime)
 
 ### 5 — Migration legacy

@@ -14,7 +14,6 @@ from services.dialogue_generation_service import DialogueGenerationService
 from services.unity_dialogue_generation_service import (
     UnityDialogueGenerationService,
     native_streaming_method,
-    unusable_answer_message,
 )
 from services.generation_stream import (
     current_generation_sink,
@@ -331,14 +330,10 @@ class UnityDialogueOrchestrator:
             # Configurer le reasoning summary si fourni (uniquement "auto" supporté)
             if request_data.reasoning_summary is not None:
                 llm_client.reasoning_summary = request_data.reasoning_summary
-            elif current_generation_sink() is not None and hasattr(llm_client, "reasoning_summary"):
+            elif current_generation_sink() is not None:
                 # Flux diffusé : la trace est demandée au modèle pour être montrée en direct.
                 llm_client.reasoning_summary = "auto"
 
-            # Configurer top_p si fourni
-            if request_data.top_p is not None:
-                llm_client.top_p = request_data.top_p
-            
             # 7. Générer via Structured Output avec streaming natif
             unity_service = self._unity_generation_service or UnityDialogueGenerationService()
             streaming_method = native_streaming_method(llm_client)
@@ -353,12 +348,9 @@ class UnityDialogueOrchestrator:
                     generation_response = None
                     sequence_counter = 0
                     if sink is not None:
-                        system_prompt = request_data.system_prompt_override or getattr(
-                            llm_client, "system_prompt_template", None
-                        )
                         sink.begin_call(
                             prompt,
-                            system_prompt if isinstance(system_prompt, str) else None,
+                            request_data.system_prompt_override or llm_client.system_prompt_template,
                             simulated=is_simulated_client(llm_client),
                         )
 
@@ -400,19 +392,9 @@ class UnityDialogueOrchestrator:
                                             )
                                             sequence_counter += 1
 
-                                elif isinstance(item, (UnityDialogueGenerationResponse, dict)):
-                                    # Un dict (repli du client factice) passe par la normalisation.
+                                else:
+                                    # Inutilisable comprise : la normalisation la refuse avec sa raison.
                                     generation_response = item
-                                elif isinstance(item, str):
-                                    # Réponse rendue mais inutilisable (tronquée, hors schéma).
-                                    if item.startswith("Erreur:") or item.startswith("Erreur "):
-                                        logger.error(f"Erreur dans la génération: {item}")
-                                        yield GenerationEvent(
-                                            type='error',
-                                            data={'message': unusable_answer_message(item), 'code': 'validation'},
-                                        )
-                                        return
-                                    logger.warning(f"Chaîne inattendue reçue du stream: {item[:200]}")
                     except Exception as exc:
                         if sink is not None:
                             sink.fail_call(exc)
@@ -423,7 +405,7 @@ class UnityDialogueOrchestrator:
                     if sink is not None:
                         sink.end_call(generation_response is not None)
 
-                    if not generation_response:
+                    if generation_response is None:
                         logger.error("Aucune réponse générée après le stream complet")
                         yield GenerationEvent(type='error', data={'message': 'Aucune réponse générée', 'code': 'validation'})
                         return
@@ -479,11 +461,11 @@ class UnityDialogueOrchestrator:
                     logger.warning(f"Erreur lors de la conversion du structured_prompt en dict: {e}")
             
             # Extraire le reasoning trace du client LLM si disponible
-            reasoning_trace = getattr(llm_client, 'reasoning_trace', None)
+            reasoning_trace = llm_client.reasoning_trace
             
-            cost = _safe_float_cost(getattr(llm_client, "last_call_cost", 0.0), 0.0)
-            usage_pt = _safe_int_usage(getattr(llm_client, "last_usage_prompt_tokens", 0), 0)
-            usage_ct = _safe_int_usage(getattr(llm_client, "last_usage_completion_tokens", 0), 0)
+            cost = _safe_float_cost(llm_client.last_call_cost, 0.0)
+            usage_pt = _safe_int_usage(llm_client.last_usage_prompt_tokens, 0)
+            usage_ct = _safe_int_usage(llm_client.last_usage_completion_tokens, 0)
             
             # Metadata (Story 1.16: fallback si utilisé)
             metadata_data: Dict[str, Any] = {
@@ -508,7 +490,6 @@ class UnityDialogueOrchestrator:
                 raw_prompt=prompt,
                 prompt_hash=prompt_hash,
                 estimated_tokens=estimated_tokens,
-                warning=getattr(llm_client, 'warning', None),
                 structured_prompt=structured_prompt_dict,
                 reasoning_trace=reasoning_trace
             )

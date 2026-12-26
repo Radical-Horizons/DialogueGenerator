@@ -18,7 +18,8 @@ from api.routers import context_select
 from api.routers.auth import get_current_user
 from constants import ModelNames
 from core.llm.llm_client import DummyLLMClient
-from core.llm.tool_calling import ToolTurnError, ToolTurnUsage
+from core.llm.answers import CallUsage
+from core.llm.tool_calling import ToolTurnError
 from services import gdd_catalog
 from services.context_search_stops import ContextSearchStops
 from services.document_persistence_service import DialogueAccessDeniedError
@@ -111,7 +112,7 @@ def test_success_returns_selection_context_and_trace(client: TestClient, api: Si
     [
         pytest.param([RuntimeError("panne")], 60.0, "llm_error", id="erreur-du-modele"),
         pytest.param(
-            [ToolTurnError("Coupée", ToolTurnUsage(900, 100, 1000), output_limit_reached=True)], 60.0, "token_limit",
+            [ToolTurnError("Coupée", CallUsage(900, 100, 1000), output_limit_reached=True)], 60.0, "token_limit",
             id="reponse-coupee",
         ),
         pytest.param([30.0], 0.02, "time_limit", id="limite-de-duree"),

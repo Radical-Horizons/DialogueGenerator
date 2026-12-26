@@ -246,8 +246,7 @@ async def run_graph_generation_job(
     def ask_for_trace(llm_client: Any) -> None:
         """Garde le client (coût réel à la fin) et lui demande le résumé de raisonnement."""
         clients.append(llm_client)
-        if hasattr(llm_client, "reasoning_summary"):
-            llm_client.reasoning_summary = "auto"
+        llm_client.reasoning_summary = "auto"
 
     provenance: Dict[str, str] = {}
     billable_token = push_billable_user_id(billable_user_id)
@@ -266,16 +265,16 @@ async def run_graph_generation_job(
                 provenance_out=provenance,
             )
         llm_client = clients[0] if clients else None
-        cost_usd = 0.0 if sink.simulated else as_float(getattr(llm_client, "last_call_cost", 0.0))
+        cost_usd = 0.0 if sink.simulated else as_float(llm_client.last_call_cost)
         result = response.model_dump(mode="json")
-        completion_tokens = _as_int(getattr(llm_client, "last_usage_completion_tokens", 0))
+        completion_tokens = _as_int(llm_client.last_usage_completion_tokens)
         manager.append_event(
             job_id,
             {
                 "type": "complete",
                 "result": result,
                 "cost_usd": cost_usd,
-                "prompt_tokens": _as_int(getattr(llm_client, "last_usage_prompt_tokens", 0)),
+                "prompt_tokens": _as_int(llm_client.last_usage_prompt_tokens),
                 "completion_tokens": completion_tokens,
                 "trace": sink.trace,
                 "cost_engaged_usd": cost_usd,
