@@ -5,7 +5,7 @@ La CI est déclenchée sur **pull request** vers `main`, sur **push** vers `main
 ## Workflow
 
 - **Fichier** : `.github/workflows/ci.yml`
-- **Jobs** (Node 24 et Python 3.11, dépendances verrouillées) :
+- **Jobs** (dépendances verrouillées ; versions de Python et de Node dans le workflow) :
   - **Frontend lint** : ESLint à zéro erreur, `tsc`, vulnérabilités des paquets livrés
   - **Backend** : `ruff check` (bloquant), vulnérabilités (informatif), pytest
   - **Frontend** : Vitest, en deux parts
@@ -88,4 +88,4 @@ Le endpoint `/health` est couvert par les tests API (`tests/api/test_health.py` 
 
 ## Checklist PR graphe
 
-Pour les PR touchant l’éditeur de graphe, voir [PR checklist graph](../pr-checklist-graph.md). En local : `npm run check:migration` (nécessite l’API démarrée) pour lister les documents v1.1.0 sans choiceId.
+Pour les PR touchant l’éditeur de graphe, voir [PR checklist graph](../pr-checklist-graph.md).

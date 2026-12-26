@@ -34,14 +34,13 @@ Le compte `admin` naît au premier démarrage si `ADMIN_PASSWORD` est défini. R
 | Action | Route | Écrit sur le disque | Contrôle du schéma |
 |---|---|---|---|
 | Voir l'export d'une scène | `POST /api/v1/unity-dialogues/graph/preview-export` | non | oui |
-| Exporter une scène | `POST /api/v1/unity-dialogues/graph/save-and-write` | oui, dans le dossier Unity configuré | oui, avant d'écrire |
+| Exporter une scène | `POST /api/v1/unity-dialogues/graph/save-and-write` | oui, dans le dossier des dialogues | oui, avant d'écrire |
 | Voir l'export d'un dialogue de la bibliothèque | `GET /api/v1/dialogues/{document_id}/preview-export` | non | oui |
 | Télécharger | `GET /api/v1/dialogues/{document_id}/download`, `POST /api/v1/dialogues/batch-download` | non | non |
 | Contrôler un lot | `POST /api/v1/dialogues/batch-preview-export`, `POST /api/v1/dialogues/batch-export` | non : le dialogue n'est jamais réécrit | oui, par fichier |
 | Journal des exports | `GET /api/v1/exports/logs` | | |
 
-Le dossier se lit et se change par `GET` et `PUT /api/v1/config/unity-dialogues-path`. Avant le
-contrôle, `services/unity_export_normalizer.py` retire les réponses vides et les champs nuls.
+Avant le contrôle, `services/unity_export_normalizer.py` retire les réponses vides et les champs nuls.
 
 ## Système de logs
 

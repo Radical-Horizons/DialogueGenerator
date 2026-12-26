@@ -5,8 +5,7 @@ du code aussi ([architecture.md](../architecture/architecture.md)).
 
 ## Installer
 
-Il faut Python 3.10 ou plus (la CI et les verrous de dépendances sont en 3.11), Node.js et npm
-(la CI est en Node 24), Git.
+Il faut Git, Python et Node.js, de préférence aux versions de la CI (`.github/`).
 
 ```bash
 npm install              # scripts de la racine et Playwright

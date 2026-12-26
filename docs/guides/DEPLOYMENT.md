@@ -2,16 +2,18 @@
 
 La production de ce projet est un VPS OVH : adresses, déploiement, sauvegardes et retour arrière
 sont dans **[PRODUCTION.md](../deployment/PRODUCTION.md)**. Ce guide sert seulement à monter une
-autre instance, sur un serveur Linux.
+autre instance, sur un serveur Linux. Sur un Ubuntu neuf, une
+fois le dépôt cloné, `scripts/deploy-production.sh` enchaîne ces étapes ; changer d'abord les valeurs
+en tête du script.
 
-Il faut Python 3.11 (les verrous de dépendances sont faits pour lui), Nginx, un nom de domaine et
-un certificat : hors HTTPS, le cookie de session n'est pas renvoyé.
+Il faut Python à la version de la CI (`.github/`), pour laquelle les dépendances sont verrouillées,
+Nginx, un nom de domaine et un certificat : hors HTTPS, le cookie de session n'est pas renvoyé.
 
 ## 1. Le code et ses dépendances
 
 ```bash
 git clone <dépôt> /opt/DialogueGenerator && cd /opt/DialogueGenerator
-python3.11 -m venv .venv
+python3 -m venv .venv
 .venv/bin/pip install -r requirements.lock
 ```
 

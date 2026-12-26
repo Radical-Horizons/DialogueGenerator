@@ -53,8 +53,7 @@ que les deux concordent.
 ## Les scènes
 
 Le dossier `Assets/Dialogue/` est posé par `DEFAULT_UNITY_DIALOGUES_PATH`
-(`services/configuration_service.py`) et se change dans l'application. **Rien ne copie les scènes vers
-le projet Unity** : les télécharger depuis la bibliothèque, ou copier les fichiers.
+(`services/configuration_service.py`). **Rien ne copie les scènes vers le projet Unity** : les télécharger depuis la bibliothèque, ou copier les fichiers.
 
 ### Fiches de scène
 

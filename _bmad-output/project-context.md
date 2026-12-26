@@ -17,7 +17,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 ## Technology Stack & Versions
 
 - **Versions :** jamais recopiées ici. Font foi `requirements.txt` et ses verrous (`requirements.lock`, `requirements-dev.lock`), `package.json`, `frontend/package.json`.
-- **Backend:** Python (CI en 3.11), FastAPI, Pydantic 2, SQLite pour l'état de l'application (`.claude/rules/storage.md`), pytest.
+- **Backend:** Python, FastAPI, Pydantic 2, SQLite pour l'état de l'application (`.claude/rules/storage.md`), pytest.
 - **Frontend:** React 18, TypeScript, Vite, Zustand 4, `reactflow` 11 (pas `@xyflow/react`), Vitest, Playwright.
 - **Contraintes:** Pas de pyproject.toml (requirements.txt). Frontend en ESM (`"type": "module"`). Pas de secret en dur : `.env` + `config/*.json`.
 
