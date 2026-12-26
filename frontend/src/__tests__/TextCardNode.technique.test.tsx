@@ -4,6 +4,7 @@
  * puces « Cond. » et « Effets », pied ENTRÉE / POSE ; le flag posé s'écrit au fil de la saisie.
  */
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
@@ -69,13 +70,15 @@ function StoreCard({ selected = true }: { selected?: boolean }) {
 
 const renderStoreCard = (hidden = false, selected = true) =>
   render(
-    <ReactFlowProvider>
-      <TextCardCanvasHiddenContext.Provider value={hidden}>
-        <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
-          <StoreCard selected={selected} />
-        </div>
-      </TextCardCanvasHiddenContext.Provider>
-    </ReactFlowProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <ReactFlowProvider>
+        <TextCardCanvasHiddenContext.Provider value={hidden}>
+          <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
+            <StoreCard selected={selected} />
+          </div>
+        </TextCardCanvasHiddenContext.Provider>
+      </ReactFlowProvider>
+    </QueryClientProvider>
   )
 
 const setData = (data: Record<string, unknown>) =>

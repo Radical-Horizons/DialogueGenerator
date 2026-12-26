@@ -199,6 +199,7 @@ Ne jamais supprimer une entrée à la main, ni réécrire une entrée ouverte po
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9b-lentille-technique.md`
   summary: `useGddStaleIndicator` envoie un POST d'empreinte à chaque montage de carte en lentille Technique (déplacement, passage de palier, bascule de lentille), sans cache.
   evidence: le hook n'a aucune mémoïsation (déjà vrai pour `DialogueNode`) ; avec `onlyRenderVisibleElements`, les cartes se remontent souvent. Piste : cache module par instantané sérialisé, à courte durée de vie.
+  status: done (dette 2026-12-26) — une requête par sélection de fiches, partagée entre cartes et gardée une minute par React Query (`useGddStaleIndicator.test.tsx` : trois montages, un POST).
 - source_spec: `_bmad-output/initiative-dialoguegenerator/archive-v6/implementation-artifacts/spec-20-9b-lentille-technique.md`
   summary: Non vérifié — une carte en lentille Technique (rangée d'id + pied ENTRÉE/POSE, ~84 px de plus ; réplique bornée à 2 lignes) peut dépasser la hauteur estimée en vue texte et chevaucher la carte suivante de sa colonne, la redisposition étant exclue.
   evidence: gravité medium si avéré ; à trancher en mesurant le pire cas (réplique courte, plusieurs réponses) sur la scène de démonstration au palier « écrire », lentille Technique.

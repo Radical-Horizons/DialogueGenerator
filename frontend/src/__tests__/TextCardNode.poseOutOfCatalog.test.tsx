@@ -5,6 +5,7 @@
  * par le dialogue (`dialogueFlags`) compte comme connu.
  */
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 import { ReactFlowProvider } from 'reactflow'
@@ -50,13 +51,15 @@ function StoreCard() {
 
 const renderCard = () =>
   render(
-    <ReactFlowProvider>
-      <TextCardCanvasHiddenContext.Provider value={false}>
-        <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
-          <StoreCard />
-        </div>
-      </TextCardCanvasHiddenContext.Provider>
-    </ReactFlowProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <ReactFlowProvider>
+        <TextCardCanvasHiddenContext.Provider value={false}>
+          <div className="react-flow__node dg-text-card" tabIndex={0} data-id="START">
+            <StoreCard />
+          </div>
+        </TextCardCanvasHiddenContext.Provider>
+      </ReactFlowProvider>
+    </QueryClientProvider>,
   )
 
 const withFlag = (flag: string) =>

@@ -36,8 +36,7 @@ export function TechnicalIdRow({
   condition: string
   controls: LineMechanicsControls
 }) {
-  const { stale, checking } = useGddStaleIndicator({
-    id: nodeId,
+  const stale = useGddStaleIndicator({
     contextGddContentFingerprint: data.contextGddContentFingerprint,
     gddContextSelectionsSnapshot: data.gddContextSelectionsSnapshot,
   })
@@ -56,7 +55,7 @@ export function TechnicalIdRow({
           {tag}
         </span>
       )}
-      {stale && !checking && (
+      {stale && (
         <span
           data-testid="gdd-stale-badge"
           role="status"
