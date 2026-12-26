@@ -8,19 +8,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Union
 
-from api.utils.unity_schema_validator import validate_unity_json_structured
-from services.configuration_service import ConfigurationService
+from services.unity_schema_validator import validate_unity_json_structured
 from services.dialogue_flag_thresholds import (
     MAX_CONVERSATIONAL_FLAGS,
     MAX_COUNTERS,
     MAX_NODES_MAINTAINABILITY,
 )
 from services.game_systems_reputation import validate_dialogue_flags_do_not_store_rep_palier
-from services.unity_persisted_document_io import (
-    read_document_blob,
-    resolve_unity_dir,
-    safe_document_id,
-)
+from services.unity_document_format import to_canonical_document
 from services.unity_export_normalizer import normalize_unity_export_document
 from services.unity_schema_error_formatter import format_structured_error_to_french
 
@@ -59,12 +54,10 @@ class UnityExportValidationResult:
 
 
 def _normalize_document(data: Union[List[Dict[str, Any]], Dict[str, Any]]) -> Dict[str, Any]:
-    """Normalise liste legacy ou document canonique."""
-    if isinstance(data, dict) and "nodes" in data:
-        return data
-    if isinstance(data, list):
-        return {"schemaVersion": "1.2.0", "nodes": data}
-    raise ValueError("Format document invalide : dict avec nodes ou liste de nœuds")
+    """Amène liste legacy ou document à la forme canonique."""
+    if isinstance(data, dict) and "nodes" not in data:
+        raise ValueError("Format document invalide : dict avec nodes ou liste de nœuds")
+    return to_canonical_document(data)
 
 
 def _resolve_node_id(document: Dict[str, Any], path: str) -> Optional[str]:
@@ -199,57 +192,3 @@ def validate_unity_export_document(
         warnings=[w.to_dict() for w in warnings],
         error_count=len(user_messages),
     )
-
-
-def unity_export_schema_validator(
-    document: Dict[str, Any],
-) -> tuple[bool, List[str]]:
-    """Verdict et messages seuls, pour les routes qui n'ont pas besoin du détail.
-
-    Args:
-        document: Document Unity complet (schemaVersion, nodes, …).
-
-    Returns:
-        Tuple (is_valid, messages d'erreur utilisateur).
-    """
-    result = validate_unity_export_document(document)
-    return result.is_valid, result.errors
-
-
-def validate_persisted_document(
-    config_service: ConfigurationService,
-    document_id: str,
-    request_id: Optional[str] = None,
-) -> UnityExportValidationResult:
-    """Valide un document persisté sur disque via le pipeline export unifié.
-
-    Args:
-        config_service: Service de configuration (chemin Unity).
-        document_id: Identifiant sans extension ``.json``.
-        request_id: ID requête pour exceptions de configuration.
-
-    Returns:
-        Résultat validation enrichi (erreurs + avertissements).
-
-    Raises:
-        ValidationException: Chemin Unity non configuré.
-        FileNotFoundError: Document absent.
-        ValueError: document_id invalide.
-    """
-    doc_id = safe_document_id(document_id)
-    unity_dir = resolve_unity_dir(config_service, request_id)
-    document = read_document_blob(unity_dir, doc_id)
-    return validate_unity_export_document(document)
-
-
-def validation_result_to_api_payload(
-    result: UnityExportValidationResult,
-) -> Dict[str, Any]:
-    """Convertit un résultat validation en payload API ValidateSchemaResponse."""
-    return {
-        "is_valid": result.is_valid,
-        "errors": result.errors,
-        "error_count": result.error_count,
-        "warnings": result.warnings,
-        "structured_errors": result.errors_structured,
-    }

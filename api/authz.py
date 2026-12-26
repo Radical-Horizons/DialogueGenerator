@@ -34,8 +34,6 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("POST", "/api/v1/auth/logout"),
         ("POST", "/api/v1/logs/frontend"),
         ("POST", f"{_GRAPH}/load"),
-        ("POST", f"{_GRAPH}/validate-schema"),
-        ("POST", f"{_GRAPH}/preview-export"),
         ("POST", f"{_GRAPH}/validate"),
         ("POST", f"{_GRAPH}/validate-lore-explicit"),
         ("POST", f"{_GRAPH}/simulate-flow"),
@@ -46,7 +44,6 @@ GUEST_ALLOWED_WRITES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("POST", "/api/v1/context/suggestions"),
         # État des fiches déjà choisies : aucune recherche lancée.
         ("POST", "/api/v1/context/select-context/status"),
-        ("POST", "/api/v1/documents/{document_id}/preview"),
         ("POST", "/api/v1/dialogues/{document_id}/validate-schema"),
         ("POST", "/api/v1/dialogues/batch-preview-export"),
         ("POST", "/api/v1/dialogues/batch-download"),

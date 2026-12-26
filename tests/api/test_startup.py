@@ -1,0 +1,166 @@
+"""Démarrage de l'API : ce qui l'arrête, et ce qu'il signale sans s'arrêter."""
+from __future__ import annotations
+
+import logging
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.config.security_config import SecurityConfig
+from api.main import app
+from api.services.batch_validation_job_manager import BatchValidationJobManager
+from core.context.context_builder import ContextBuilder
+from services import config_manager
+from services.context_field_validator import ContextFieldValidator
+from services.gdd_loader import GDDLoader
+
+INCOMPLETE = "Démarrage incomplet : voir le journal du serveur"
+GDD_BROKEN = "GDD incomplet : fichiers illisibles ou absents"
+
+
+@pytest.fixture(autouse=True)
+def boot_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Base neuve et GDD minuscule : le démarrage réel, sans les données du dépôt."""
+    monkeypatch.setenv("APP_DATABASE", str(tmp_path / "boot" / "app.db"))
+    monkeypatch.setenv("ADMIN_PASSWORD", "test12345")
+    monkeypatch.delenv("SKIP_STARTUP_CONTEXT_VALIDATION", raising=False)
+    species = tmp_path / "gdd" / "GDD_categories" / "especes"
+    species.mkdir(parents=True)
+    (species / "avili.json").write_text('{"Nom": "Avili"}', encoding="utf-8")
+    (tmp_path / "gdd" / "Vision.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("GDD_CATEGORIES_PATH", str(species.parent))
+    monkeypatch.setenv("GDD_IMPORT_PATH", str(tmp_path / "gdd"))
+    # Les chemins sont lus une fois par processus : ce test a les siens.
+    monkeypatch.setattr(config_manager, "_config_manager", None)
+    monkeypatch.setattr(config_manager.ConfigManager, "_instance", None)
+
+
+def test_healthy_startup_gives_no_reason() -> None:
+    """Toutes les étapes réussies : rien à signaler."""
+    with TestClient(app) as client:
+        body = client.get("/health").json()
+        # L'index de recherche se construit après l'ouverture.
+        assert app.state.startup_failures == []
+
+    assert (body["status"], body["reasons"]) == ("healthy", [])
+
+
+def test_startup_goes_on_after_unknown_context_fields(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Un champ absent du GDD est signalé au journal, et l'API reste saine."""
+    result = SimpleNamespace(invalid_fields=["Dialogue Type", "Voix"])
+    monkeypatch.setattr(
+        ContextFieldValidator, "validate_all_configs", lambda self, config: {"character": result}
+    )
+
+    with caplog.at_level(logging.WARNING), TestClient(app) as client:
+        assert client.get("/health").json()["status"] == "healthy"
+
+    assert any("2 champ(s) de context_config" in record.getMessage() for record in caplog.records)
+
+
+def test_unexpected_failure_of_an_optional_step_is_said_by_health(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Avant, l'erreur restait au journal et ``/health`` disait que tout allait bien."""
+
+    def broken_load(self: ContextBuilder) -> None:
+        raise RuntimeError("disque /srv/gdd perdu")
+
+    monkeypatch.setattr(ContextBuilder, "load_gdd_files", broken_load)
+
+    with TestClient(app) as client:
+        public = client.get("/health")
+        detailed = client.get("/health/detailed").json()
+
+    assert public.status_code == 200
+    assert (public.json()["status"], public.json()["reasons"]) == ("degraded", [INCOMPLETE])
+    assert "/srv/gdd" not in public.text
+    failed = next(check for check in detailed["checks"] if check["name"] == "startup")
+    assert failed["details"]["failed_steps"][0] == "lecture du GDD"
+    assert "disque /srv/gdd perdu" in caplog.text
+
+
+def test_one_broken_step_leaves_the_others_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un suivi de générations qui ne démarre pas ne prive pas les autres du leur."""
+
+    async def broken_start(self: BatchValidationJobManager) -> None:
+        raise OSError("état illisible")
+
+    monkeypatch.setattr(BatchValidationJobManager, "start_cleanup_task", broken_start)
+
+    with TestClient(app):
+        container = app.state.container
+        assert container.get_scene_lot_job_manager()._cleanup_task is not None
+        assert app.state.startup_failures == [
+            "suivi des générations (get_batch_validation_job_manager)"
+        ]
+
+
+def test_background_index_failure_is_said_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """L'index se construit après l'ouverture : son échec rejoint les raisons de ``/health``."""
+
+    def broken_rebuild(self: object, root: Path) -> None:
+        raise OSError("index")
+
+    monkeypatch.setattr(
+        "services.dialogue_index_service.DialogueIndexService.rebuild_if_needed", broken_rebuild
+    )
+
+    with TestClient(app) as client:
+        deadline = time.monotonic() + 5
+        while not client.get("/health").json()["reasons"] and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert client.get("/health").json()["reasons"] == [INCOMPLETE]
+        assert app.state.startup_failures == ["index de recherche des scènes"]
+
+
+def test_invalid_security_configuration_stops_the_startup(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Une étape indispensable arrête tout, raison au journal."""
+
+    def refuse(self: SecurityConfig) -> None:
+        raise ValueError("JWT_SECRET_KEY absent")
+
+    monkeypatch.setattr(SecurityConfig, "validate_config", refuse)
+
+    with pytest.raises(ValueError, match="JWT_SECRET_KEY absent"), TestClient(app):
+        pass
+
+    critical = [record for record in caplog.records if record.levelno == logging.CRITICAL]
+    assert [record.getMessage() for record in critical] == ["L'API ne peut pas démarrer."]
+
+
+def test_unreadable_gdd_file_is_said_until_it_is_repaired(tmp_path: Path) -> None:
+    """Une fiche corrompue manquait au contexte sans que rien d'autre que le journal le dise."""
+    broken = tmp_path / "gdd" / "GDD_categories" / "especes" / "uthiens.json"
+    broken.write_text('{"Nom": "Uthie', encoding="utf-8")
+
+    with TestClient(app) as client:
+        public = client.get("/health").json()
+        detailed = client.get("/health/detailed").json()
+        assert (public["status"], public["reasons"]) == ("degraded", [GDD_BROKEN])
+        issues = next(c for c in detailed["checks"] if c["name"] == "gdd_files")["details"]["issues"]
+        assert issues == ["Fichier illisible : especes/uthiens.json"]
+
+        broken.write_text('{"Nom": "Uthiens"}', encoding="utf-8")
+        builder = app.state.container.get_context_builder()
+        builder.load_gdd_files()
+
+        assert client.get("/health").json()["status"] == "healthy"
+        assert {entry["Nom"] for entry in builder.species} == {"Avili", "Uthiens"}
+
+
+def test_missing_gdd_folder_is_said(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Un dossier GDD absent ne passe plus pour un GDD vide."""
+    monkeypatch.setenv("GDD_CATEGORIES_PATH", str(tmp_path / "absent"))
+
+    with TestClient(app) as client:
+        assert client.get("/health").json()["reasons"] == [GDD_BROKEN]
+
+    assert GDDLoader().missing_sources() == [f"Dossier des catégories absent : {tmp_path / 'absent'}"]

@@ -79,7 +79,7 @@ Mobile, tiroirs et PWA : [responsive-ui.md](responsive-ui.md).
 - Dans l'interface, `graphStore` tient le document ; nœuds et liens du canvas en sont une
   projection. React Flow est en mode contrôlé : aucun état du graphe ne vit dans le canvas, sauf
   le cadrage de la vue (ADR-007).
-- Tout ce que l'auteur écrit s'enregistre seul. Un journal local (IndexedDB) garde les
+- Tout ce que l'auteur écrit s'enregistre seul. Un journal local (IndexedDB, par compte) garde les
   modifications que le serveur n'a pas encore acquittées (ADR-006).
 - L'export vers Unity part toujours du fichier enregistré, normalisé et validé par le serveur.
 

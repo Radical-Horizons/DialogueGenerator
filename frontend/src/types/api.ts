@@ -2,6 +2,7 @@
  * Types TypeScript pour l'API.
  */
 
+import type { ValidateSchemaResponse } from './graph'
 import type { GddSearchSelection } from './sceneSearch'
 
 // WARNING: Types distincts pour éviter les faux amis
@@ -407,7 +408,6 @@ export interface BatchExportFailedItem {
 
 export interface BatchExportRequest {
   document_ids: string[]
-  skip_validation?: boolean
 }
 
 export interface BatchExportResponse {
@@ -428,6 +428,7 @@ export interface BatchExportPreviewItem {
   node_count: number
   json_preview: string
   json_preview_truncated: boolean
+  validation: ValidateSchemaResponse
 }
 
 export interface BatchExportPreviewResponse {

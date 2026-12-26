@@ -8,7 +8,7 @@ import os
 import time
 from dataclasses import replace
 from functools import partial
-from typing import Any, AsyncGenerator, AsyncIterator, Callable, Coroutine, Dict, List, Optional, Tuple, Type, Union
+from typing import Any, AsyncGenerator, AsyncIterator, Callable, Dict, List, Optional, Tuple, Type, Union
 from pydantic import BaseModel
 from openai import AsyncOpenAI
 
@@ -94,11 +94,11 @@ class OpenAIClient(ILLMClient):
         self.temperature = self.llm_config.get("temperature", 0.7)
         # Recommandation OpenAI: 25000 tokens minimum pour reasoning summary
         # Utiliser 32000 par défaut pour avoir une marge de sécurité
-        self.max_tokens = self.llm_config.get("max_tokens", 32000)
+        self.max_tokens: int = self.llm_config.get("max_tokens", 32000)
         self.reasoning_effort = self.llm_config.get("reasoning_effort", None)
         self.reasoning_summary = self.llm_config.get("reasoning_summary", None)
         
-        self.system_prompt_template = self.llm_config.get(
+        self.system_prompt_template: str = self.llm_config.get(
             "system_prompt_template",
             "Tu es un assistant expert en écriture de dialogues pour jeux de rôle (RPG)."
         )
@@ -304,7 +304,6 @@ class OpenAIClient(ILLMClient):
         response_model: Optional[Type[BaseModel]] = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-        chunk_callback: Optional[Callable[[StreamChunk], Coroutine[Any, Any, None]]] = None,
     ) -> AsyncIterator[Union[StreamChunk, Answer]]:
         """Demande ``k`` variantes et rend leurs morceaux à mesure qu'ils arrivent.
 
@@ -314,7 +313,6 @@ class OpenAIClient(ILLMClient):
             response_model: Schéma demandé, ``None`` pour un texte libre.
             previous_dialogue_context: Messages précédents de la conversation.
             user_system_prompt_override: Remplace les instructions système du client.
-            chunk_callback: Appelé pour chaque morceau (déprécié : lire les morceaux rendus).
 
         Yields:
             Les ``StreamChunk`` d'une variante, puis sa réponse (inutilisable, elle est déjà inscrite à l'usage).
@@ -348,26 +346,20 @@ class OpenAIClient(ILLMClient):
                 )
                 async for chunk in chunks:
                     # Avant le ``yield`` : l'appelant peut s'arrêter sur ce morceau.
-                    if chunk.event_type == StreamEventType.RESPONSE_COMPLETED.value:
+                    if chunk.event_type == StreamEventType.RESPONSE_COMPLETED:
                         final_response = chunk.data.get("response")
-                    elif chunk.event_type == StreamEventType.RESPONSE_INCOMPLETE.value:
+                    elif chunk.event_type == StreamEventType.RESPONSE_INCOMPLETE:
                         final_response = _billed(chunk.data.get("response"))
                         cut_off = OpenAIResponseParser.cut_off_answer(chunk.data.get("response"))
                         failure = str(cut_off)
-                    elif chunk.event_type == StreamEventType.RESPONSE_FAILED.value:
+                    elif chunk.event_type == StreamEventType.RESPONSE_FAILED:
                         final_response = _billed(chunk.data.get("response"))
                         raise failed_response_error(chunk.data.get("error"), billed=final_response is not None)
-                    elif chunk.event_type == StreamEventType.FUNCTION_CALL_ARGUMENTS_DONE.value:
+                    elif chunk.event_type == StreamEventType.FUNCTION_CALL_ARGUMENTS_DONE:
                         arguments = chunk.data.get("arguments")
 
                     emitted = True
                     yield chunk
-
-                    if chunk_callback:
-                        try:
-                            await chunk_callback(chunk)
-                        except Exception as e:
-                            logger.warning(f"Erreur dans chunk_callback: {e}")
 
                 answer: Answer
                 if cut_off is not None:

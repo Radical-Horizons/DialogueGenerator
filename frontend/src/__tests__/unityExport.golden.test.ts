@@ -1,21 +1,19 @@
 /**
- * Golden de l'export Unity, chemins front (Story 20.1, risque R-01).
+ * Golden de l'export Unity, chemin front (Story 20.1, risque R-01).
  *
- * Chaque dialogue de `tests/fixtures/unity_dialogues/inputs/` est chargé comme le
- * fait l'éditeur (`loadDialogueFromRawJson`) puis passé par deux chemins :
- * - `front-canonique` : `graphToDocument`, la projection que l'enregistrement persiste (sans
- *   le statut de validation, qui ne part jamais à Unity) ;
- * - `front-payload` : le corps que `useUnityExport` envoie à `save-and-write`, capturé
- *   sur `saveGraphAndWrite` pour un dialogue sans `documentId`, positions mises à zéro.
- *   Il sert aussi d'entrée au chemin `python-graphe` du pytest : régénérer ici d'abord.
+ * Chaque dialogue de `tests/fixtures/unity_dialogues/inputs/` est chargé comme le fait l'éditeur
+ * (`loadDialogueFromRawJson`), et `front-canonique` fige le document que l'enregistrement en
+ * envoie (`buildSavePayload`). C'est l'entrée du chemin `export-apres-edition` du pytest, qui
+ * l'enregistre puis l'exporte : régénérer ici d'abord.
  *
- * La sortie est comparée au texte de `expected/<chemin>/<fixture>.json` (ou
- * `.error.txt` quand le chemin rejette l'entrée). Les attendus figent le
- * comportement actuel, défauts compris ; `UPDATE_GOLDEN=1` les régénère.
- * Pendant Python : `tests/services/test_unity_export_golden.py`.
+ * La sortie est comparée au texte de `expected/front-canonique/<fixture>.json` (ou `.error.txt`
+ * quand l'éditeur rejette l'entrée). Les attendus figent le comportement actuel, défauts compris ;
+ * `UPDATE_GOLDEN=1` les régénère. Pendant serveur : `tests/services/test_unity_export_golden.py`.
+ *
+ * `scripts/golden-export-local.py` rejoue ce fichier sur les dialogues de l'auteur, dossiers donnés
+ * par `GOLDEN_INPUTS_DIR` et `GOLDEN_EXPECTED_DIR`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, act } from '@testing-library/react'
 import {
   existsSync,
   mkdirSync,
@@ -32,23 +30,15 @@ import { join, resolve } from 'node:path'
 vi.mock('../api/documents', () => ({
   getLayout: vi.fn().mockRejectedValue({ response: { status: 404 } }),
 }))
-vi.mock('../api/graph', () => ({
-  validateSchema: vi.fn(),
-  saveGraphAndWrite: vi.fn(),
-}))
-vi.mock('../utils/unityExportFile', () => ({
-  downloadUnityExport: vi.fn(),
-}))
 
-import * as graphAPI from '../api/graph'
 import { useGraphStore } from '../store/graphStore'
-import { useUnityExport, type UnityExportSchemaState } from '../hooks/useUnityExport'
-import { graphToDocument } from '../utils/documentToGraph'
+import { buildSavePayload } from '../utils/graphSavePayload'
 
 /** Vitest tourne depuis `frontend/` (CI et scripts npm), comme les tests PWA. */
 const GOLDEN_ROOT = resolve(process.cwd(), '..', 'tests', 'fixtures', 'unity_dialogues')
-const INPUTS_DIR = join(GOLDEN_ROOT, 'inputs')
-const EXPECTED_DIR = join(GOLDEN_ROOT, 'expected')
+const INPUTS_DIR = process.env.GOLDEN_INPUTS_DIR ?? join(GOLDEN_ROOT, 'inputs')
+const EXPECTED_DIR = process.env.GOLDEN_EXPECTED_DIR ?? join(GOLDEN_ROOT, 'expected')
+const PATH_NAME = 'front-canonique'
 const UPDATE = process.env.UPDATE_GOLDEN === '1'
 
 const FIXTURES = readdirSync(INPUTS_DIR)
@@ -56,22 +46,7 @@ const FIXTURES = readdirSync(INPUTS_DIR)
   .map((name) => name.slice(0, -'.json'.length))
   .sort()
 
-/** Défaillance du banc (mocks, validation bloquée) : le test échoue, rien n'est figé. */
-class GoldenHarnessError extends Error {
-  name = 'GoldenHarnessError'
-}
-
-const schemaState: UnityExportSchemaState = {
-  setShowSchemaValidationPanel: vi.fn(),
-  setSchemaValidationLoading: vi.fn(),
-  setSchemaValidationIsValid: vi.fn(),
-  setSchemaValidationErrors: vi.fn(),
-  setSchemaValidationErrorCount: vi.fn(),
-  setSchemaValidationWarnings: vi.fn(),
-  setSchemaValidationStructuredErrors: vi.fn(),
-}
-
-/** Fiche de scène ajoutée à l'entrée pour vérifier qu'aucun chemin ne l'exporte. */
+/** Fiche de scène ajoutée à l'entrée pour vérifier qu'elle reste à part du document. */
 let injectedScene: Record<string, unknown> | null = null
 
 /** Fixtures au format document : seules elles peuvent porter `scene`. */
@@ -87,39 +62,9 @@ async function loadFixture(fixture: string): Promise<void> {
   await useGraphStore.getState().loadDialogueFromRawJson(raw, fixture)
 }
 
-async function renderCanonical(fixture: string): Promise<string> {
+async function renderSaved(fixture: string): Promise<string> {
   await loadFixture(fixture)
-  const { nodes, edges } = useGraphStore.getState()
-  const document = graphToDocument(nodes, edges)
-  for (const node of document.nodes as Array<Record<string, unknown>>) delete node.status
-  return JSON.stringify(document, null, 2)
-}
-
-/** Corps que `useUnityExport` envoie vraiment à `saveGraphAndWrite` (dialogue sans `documentId`). */
-async function renderPayload(fixture: string): Promise<string> {
-  await loadFixture(fixture)
-  useGraphStore.setState({ documentId: null })
-  vi.mocked(graphAPI.saveGraphAndWrite).mockResolvedValue({ json_content: '', filename: 'x' } as never)
-  const toast = vi.fn()
-  const { result } = renderHook(() =>
-    useUnityExport(toast, schemaState, { registerSuccessfulExport: vi.fn() }),
-  )
-  await act(() => result.current.handleExportUnity())
-  const call = vi.mocked(graphAPI.saveGraphAndWrite).mock.calls[0]
-  if (!call) {
-    // Le hook avale ses erreurs en toast : sans appel, c'est le banc qui est en cause.
-    const reason = toast.mock.calls.map((args) => String(args[0])).join(' | ')
-    throw new GoldenHarnessError(`save-and-write non appelé : ${reason || 'aucun message'}`)
-  }
-  const payload = call[0]
-  // Le rendu Python ne lit pas les positions ; la redisposition ne doit pas faire tomber le golden.
-  const nodes = payload.nodes.map((node) => ({ ...node, position: { x: 0, y: 0 } }))
-  return JSON.stringify({ ...payload, nodes }, null, 2)
-}
-
-const PATHS: Record<string, (fixture: string) => Promise<string>> = {
-  'front-canonique': renderCanonical,
-  'front-payload': renderPayload,
+  return JSON.stringify(buildSavePayload(useGraphStore.getState()).document, null, 2)
 }
 
 function describeError(err: unknown): string {
@@ -133,15 +78,10 @@ function describeError(err: unknown): string {
   return `${typeof err}: ${detail ?? String(err)}\n`
 }
 
-async function render(
-  pathName: string,
-  fixture: string,
-): Promise<{ extension: string; text: string }> {
+async function render(fixture: string): Promise<{ extension: string; text: string }> {
   try {
-    const text = await PATHS[pathName](fixture)
-    return { extension: '.json', text: text.replace(/\r\n/g, '\n') }
+    return { extension: '.json', text: await renderSaved(fixture) }
   } catch (err) {
-    if (err instanceof GoldenHarnessError) throw err
     return { extension: '.error.txt', text: describeError(err) }
   }
 }
@@ -197,58 +137,35 @@ function compareWithGolden(
   return `${label} (${fixture}${extension}) : ${firstDifference(expected, actual)}`
 }
 
-describe('p0 — golden export Unity (chemins front)', () => {
+describe('p0 — golden export Unity (chemin front)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useGraphStore.getState().resetGraph()
-    vi.mocked(graphAPI.validateSchema).mockResolvedValue({
-      is_valid: true,
-      errors: [],
-      error_count: 0,
-      warnings: [],
-      structured_errors: [],
-    } as never)
   })
 
   it('trouve les fixtures d’entrée', () => {
     expect(FIXTURES.length).toBeGreaterThan(0)
   })
 
-  for (const pathName of Object.keys(PATHS).sort()) {
-    it.each(FIXTURES)(`%s / ${pathName}`, async (fixture) => {
-      const { extension, text } = await render(pathName, fixture)
-      expect(compareWithGolden(EXPECTED_DIR, pathName, fixture, extension, text, UPDATE)).toBeNull()
-    })
-  }
+  it.each(FIXTURES)(`%s / ${PATH_NAME}`, async (fixture) => {
+    const { extension, text } = await render(fixture)
+    expect(compareWithGolden(EXPECTED_DIR, PATH_NAME, fixture, extension, text, UPDATE)).toBeNull()
+  })
 
-  describe('document portant une fiche de scène : sorties identiques', () => {
+  describe('document portant une fiche de scène : sortie identique', () => {
     afterEach(() => {
       injectedScene = null
     })
 
-    for (const pathName of Object.keys(PATHS).sort()) {
-      it.each(DOCUMENT_FIXTURES)(`%s / ${pathName} sans scene`, async (fixture) => {
-        injectedScene = { brief: 'Jamais exporté', npcs: [{ name: 'X', entryId: null }] }
+    it.each(DOCUMENT_FIXTURES)(`%s / ${PATH_NAME} sans scene`, async (fixture) => {
+      injectedScene = { brief: 'Jamais exporté', npcs: [{ name: 'X', entryId: null }] }
 
-        const { extension, text } = await render(pathName, fixture)
+      const { extension, text } = await render(fixture)
 
-        expect(useGraphStore.getState().scene?.brief).toBe('Jamais exporté')
-        expect(text).not.toContain('Jamais exporté')
-        expect(compareWithGolden(EXPECTED_DIR, pathName, fixture, extension, text)).toBeNull()
-      })
-    }
-  })
-
-  it('fait échouer un export bloqué par la validation au lieu de le figer', async () => {
-    vi.mocked(graphAPI.validateSchema).mockResolvedValue({
-      is_valid: false,
-      errors: ['refusé'],
-      error_count: 1,
-      warnings: [],
-      structured_errors: [],
-    } as never)
-
-    await expect(render('front-payload', FIXTURES[0])).rejects.toBeInstanceOf(GoldenHarnessError)
+      expect(useGraphStore.getState().scene?.brief).toBe('Jamais exporté')
+      expect(text).not.toContain('Jamais exporté')
+      expect(compareWithGolden(EXPECTED_DIR, PATH_NAME, fixture, extension, text)).toBeNull()
+    })
   })
 })
 
@@ -281,14 +198,14 @@ describe('compareWithGolden', () => {
   })
 
   it('en mise à jour, réécrit l’attendu et retire l’autre forme', () => {
-    mkdirSync(join(dir, 'front-payload'))
-    writeFileSync(join(dir, 'front-payload', 'demo.error.txt'), 'Error: ancien\n', 'utf-8')
+    mkdirSync(join(dir, 'front-canonique'))
+    writeFileSync(join(dir, 'front-canonique', 'demo.error.txt'), 'Error: ancien\n', 'utf-8')
 
-    expect(compareWithGolden(dir, 'front-payload', 'demo', '.json', '{}', true)).toBeNull()
+    expect(compareWithGolden(dir, 'front-canonique', 'demo', '.json', '{}', true)).toBeNull()
 
-    expect(readFileSync(join(dir, 'front-payload', 'demo.json'), 'utf-8')).toBe('{}')
-    expect(existsSync(join(dir, 'front-payload', 'demo.error.txt'))).toBe(false)
-    expect(compareWithGolden(dir, 'front-payload', 'demo', '.json', '{}')).toBeNull()
+    expect(readFileSync(join(dir, 'front-canonique', 'demo.json'), 'utf-8')).toBe('{}')
+    expect(existsSync(join(dir, 'front-canonique', 'demo.error.txt'))).toBe(false)
+    expect(compareWithGolden(dir, 'front-canonique', 'demo', '.json', '{}')).toBeNull()
   })
 
   it('signale une sortie .json quand l’attendu est un .error.txt', () => {

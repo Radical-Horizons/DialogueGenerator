@@ -147,8 +147,8 @@ class TestContextFieldValidator:
         assert "character" in results
         assert isinstance(results["character"], ValidationResult)
     
-    def test_validation_result_has_errors(self, mock_context_builder):
-        """Chemins absents du GDD : warnings uniquement (pas d'erreur bloquante)."""
+    def test_unknown_path_is_reported(self, mock_context_builder):
+        """Un chemin absent du GDD est signalé, un chemin connu non."""
         validator = ContextFieldValidator(mock_context_builder)
         
         fields = [
@@ -157,9 +157,8 @@ class TestContextFieldValidator:
         ]
         result = validator.validate_config_for_element_type("character", fields)
         
-        assert result.has_warnings()
-        assert not result.has_errors()
-        assert all(i.severity == "warning" for i in result.invalid_fields)
+        assert [issue.field_path for issue in result.invalid_fields] == ["InvalidField"]
+        assert result.valid_fields == ["Nom"]
     
     def test_get_validation_report(self, mock_context_builder, sample_config):
         """Test de génération du rapport de validation."""

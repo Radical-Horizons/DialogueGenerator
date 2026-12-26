@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : 0977c5f23362c2d8
+// Schéma : 419ade100e83259d
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -257,6 +257,7 @@ export interface components {
             json_preview: string;
             /** @default false */
             json_preview_truncated: boolean;
+            validation: components["schemas"]["ValidateSchemaResponse"];
         };
         BatchExportPreviewRequest: {
             document_ids: string[];
@@ -268,8 +269,6 @@ export interface components {
         };
         BatchExportRequest: {
             document_ids: string[];
-            /** @default false */
-            skip_validation?: boolean;
         };
         BatchExportResponse: {
             exported: string[];
@@ -435,9 +434,6 @@ export interface components {
         CharacterResponse: {
             name: string;
             data: any;
-        };
-        CheckMigrationResponse: {
-            needsMigration: components["schemas"]["DocumentMigrationItem"][];
         };
         ChosenFichesStatusResponse: {
             missing: {
@@ -870,10 +866,7 @@ export interface components {
             schemaVersion: string;
             revision: number;
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
-        };
-        DocumentMigrationItem: {
-            documentId: string;
-            path: string;
+            saveId: string | null;
         };
         EditJournalContent: {
             entries?: {
@@ -1080,9 +1073,7 @@ export interface components {
             size_bytes: number;
             node_count: number;
             filename: string;
-            /** @default true */
-            schema_valid: boolean;
-            errors: string[];
+            validation: components["schemas"]["ValidateSchemaResponse"];
         };
         FieldInfo: {
             path: string;
@@ -1650,13 +1641,7 @@ export interface components {
             total_count: number;
             total_cost_eur: number;
         };
-        "GraphMetadata-Input": {
-            title: string;
-            node_count: number;
-            edge_count: number;
-            filename?: string | null;
-        };
-        "GraphMetadata-Output": {
+        GraphMetadata: {
             title: string;
             node_count: number;
             edge_count: number;
@@ -1790,7 +1775,7 @@ export interface components {
         LoadGraphResponse: {
             nodes: any[];
             edges: any[];
-            metadata: components["schemas"]["GraphMetadata-Output"];
+            metadata: components["schemas"]["GraphMetadata"];
         };
         LocationListResponse: {
             locations: components["schemas"]["LocationResponse"][];
@@ -1855,7 +1840,7 @@ export interface components {
             choice_index: number | null;
             choice_key: string | null;
             /** @enum {string} */
-            field: "trait" | "test" | "condition" | "effect" | "pose" | "declaration";
+            field: "trait" | "test" | "condition" | "legacy_condition" | "effect" | "pose" | "declaration";
             path: string;
             value: string;
         };
@@ -2170,7 +2155,9 @@ export interface components {
             createOnly?: boolean;
             /** @default false */
             mustExist?: boolean;
-            versionOrigin?: ("lot" | "rename" | "restore") | null;
+            versionOrigin?: ("lot" | "rename" | "restore" | "merge" | "conflict") | null;
+            saveId?: string | null;
+            afterSaveId?: string | null;
         };
         PutDocumentResponse: {
             revision: number;
@@ -2257,21 +2244,6 @@ export interface components {
             editing_blocked: boolean;
             message: string;
         };
-        SaveGraphRequest: {
-            nodes: any[];
-            edges: any[];
-            metadata: components["schemas"]["GraphMetadata-Input"];
-            seq?: number | null;
-            document_id?: string | null;
-            dialogue_flags?: any[] | null;
-        };
-        SaveGraphResponse: {
-            success: boolean;
-            filename: string;
-            json_content: string;
-            ack_seq: number | null;
-            last_seq: number | null;
-        };
         SceneArchiveItem: {
             id: string;
             /** Format: date-time */
@@ -2281,6 +2253,7 @@ export interface components {
             scene_count: number | null;
             /** @default 0 */
             unreadable_scene_count: number;
+            has_author_data: boolean;
             kept_as: ("daily" | "monthly") | null;
         };
         SceneBackupRemoteStatus: {
@@ -2528,7 +2501,7 @@ export interface components {
             by: string | null;
             id: string;
             /** @enum {string} */
-            origin: "writing" | "deletion" | "lot" | "rename" | "restore" | "backup";
+            origin: "writing" | "deletion" | "lot" | "rename" | "restore" | "merge" | "conflict" | "backup";
             name: string | null;
             replyCount: number;
         };
@@ -2984,8 +2957,7 @@ export interface components {
             capabilities: components["schemas"]["DialogueCapabilitiesResponse"] | null;
         };
         UnitySchemaReferenceResponse: {
-            available: boolean;
-            version: string | null;
+            version: string;
             source_path: string;
             required_root_fields: string[];
             sections: components["schemas"]["UnitySchemaSectionSummary"][];
@@ -3096,11 +3068,6 @@ export interface components {
             nodes_with_ambiguity_warnings_count: number;
             summary: string;
             summary_explicit_only: string;
-        };
-        ValidateSchemaRequest: {
-            nodes: any[];
-            edges: any[];
-            dialogue_flags?: any[] | null;
         };
         ValidateSchemaResponse: {
             is_valid: boolean;

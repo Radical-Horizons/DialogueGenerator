@@ -161,6 +161,22 @@ describe('user settings synchronization', () => {
     expect(localStorage.getItem(USER_SETTING_STORAGE_KEYS.sceneGeneration)).toContain('Règle du compte')
   })
 
+  it('réglages des scènes : enregistrés pendant la lecture du compte, ils ne sont pas écrasés', async () => {
+    let answer: (settings: Awaited<ReturnType<typeof getAllUserSettings>>) => void = () => {}
+    vi.mocked(getAllUserSettings).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    const reading = synchronizeUserSettings(writer)
+    await vi.waitFor(() => expect(getAllUserSettings).toHaveBeenCalled())
+
+    await useSceneGenerationSettingsStore
+      .getState()
+      .save({ ...defaultSceneGenerationSettings(), gameRules: 'Règle nouvelle' })
+    answer({ generation: { scene_generation: { game_rules: 'Règle d’avant' } } })
+    await reading
+
+    expect(useSceneGenerationSettingsStore.getState().settings.gameRules).toBe('Règle nouvelle')
+    expect(localStorage.getItem(USER_SETTING_STORAGE_KEYS.sceneGeneration)).toContain('Règle nouvelle')
+  })
+
   it('réglages des scènes : un autre compte sans préférence ne reprend pas ceux du précédent', async () => {
     localStorage.setItem(SETTINGS_OWNER_STORAGE_KEY, 'autre-compte')
     localStorage.setItem(

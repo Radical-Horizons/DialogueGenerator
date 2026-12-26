@@ -114,12 +114,12 @@ class FallbackLLMClient(ILLMClient):
         self.model_name = self._model_ids[0]
 
     @property
-    def simulated(self) -> bool:
+    def simulated(self) -> bool:  # type: ignore[override]
         """Vrai si le client principal de la chaîne est factice (sans clé API)."""
         return self._get_client(0).simulated
 
     @property
-    def system_prompt_template(self) -> Optional[str]:
+    def system_prompt_template(self) -> Optional[str]:  # type: ignore[override]
         """Instructions système du premier client de la chaîne (comptées dans le coût engagé)."""
         return self._get_client(0).system_prompt_template
 
@@ -275,7 +275,6 @@ class FallbackLLMClient(ILLMClient):
         response_model: Optional[Type[BaseModel]] = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-        chunk_callback: Optional[Callable[..., Any]] = None,
     ) -> AsyncIterator[Any]:
         """Streaming: premier modèle qui répond, diffusé ou non.
 
@@ -295,16 +294,11 @@ class FallbackLLMClient(ILLMClient):
             if self._stands_in_for_real_model(i, client):
                 continue
             streaming_attr = getattr(client, "generate_variants_streaming", None)
-            has_streaming = (
-                streaming_attr is not None
-                and callable(streaming_attr)
-                and (
-                    inspect.isasyncgenfunction(streaming_attr)
-                    or inspect.iscoroutinefunction(streaming_attr)
-                )
+            has_streaming = inspect.isasyncgenfunction(streaming_attr) or inspect.iscoroutinefunction(
+                streaming_attr
             )
             try:
-                if has_streaming:
+                if streaming_attr is not None and has_streaming:
                     if i > 0:
                         logger.info(
                             "Fallback (streaming): %s → %s (reason: %s)",
@@ -314,13 +308,12 @@ class FallbackLLMClient(ILLMClient):
                         )
                     # Refermé dans la tâche de l'appelant s'il quitte avant la fin.
                     async with aclosing(
-                        client.generate_variants_streaming(
+                        streaming_attr(
                             prompt=prompt,
                             k=k,
                             response_model=response_model,
                             previous_dialogue_context=previous_dialogue_context,
                             user_system_prompt_override=user_system_prompt_override,
-                            chunk_callback=chunk_callback,
                         )
                     ) as items:
                         async for item in items:

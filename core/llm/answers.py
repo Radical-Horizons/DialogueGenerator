@@ -106,7 +106,9 @@ def _unwrap_consequences(payload: Any) -> bool:
     Vu chez Mistral et chez OpenAI malgré le schéma : jeter la réponse la ferait payer deux fois.
     """
     node = payload.get("node") if isinstance(payload, dict) else None
-    consequences = node.get("consequences") if isinstance(node, dict) else None
+    if not isinstance(node, dict):
+        return False
+    consequences = node.get("consequences")
     if not isinstance(consequences, list) or not consequences:
         return False
     node["consequences"] = consequences[0]

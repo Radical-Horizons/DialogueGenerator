@@ -15,7 +15,7 @@ relançant seule :
 1. **Style et types** : `npm run lint:python`, `npm --prefix frontend run lint`, `npm --prefix frontend run typecheck`
 2. **Backend** : `npm run test:backend:full`
 3. **Frontend** : `npm run test:frontend:vitest:full`
-4. **Auth E2E** : `npm run test:e2e:auth` (`e2e/auth.spec.ts` — cold `/login`, login admin ; gate guest-first)
+4. **Auth E2E** : `npm run test:e2e:auth` (`e2e/auth.spec.ts` sur un serveur qui exige un vrai jeton : cold `/login`, login admin, invité en lecture seule, scène écrite sous un compte)
 5. **PWA** : `npm run test:e2e:pwa`, qui construit l'interface, puis `npm run check:bundle`, qui pèse ce build
 6. **Scène E2E** : `npm run test:e2e:scene` (modèle factice ; la CI le joue en quatre parts, en local il passe d'un bloc)
 

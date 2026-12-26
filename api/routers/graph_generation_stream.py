@@ -41,11 +41,7 @@ from api.dependencies import (
     get_token_estimation_service,
 )
 from api.exceptions import NotFoundException, ValidationException
-from api.middleware.billable_user_context import (
-    get_billable_user_id,
-    push_billable_user_id,
-    reset_billable_user_id,
-)
+from services.billable_user import get_billable_user_id, push_billable_user_id, reset_billable_user_id
 from api.routers.graph_generation import (
     GenerationRequest,
     execute_generate_node,
@@ -63,7 +59,7 @@ from api.schemas.graph import (
 from api.services.auth_service import AuthService
 from api.services.generation_job_manager import get_job_manager
 from api.utils.graph_estimation import raise_if_opening_over_budget, raise_if_requests_over_budget
-from api.utils.job_ownership import job_owner_key
+from services.job_ownership import job_owner_key
 from api.utils.sse_job_token import create_sse_job_token
 from api.utils.sse_stream import (
     CANCEL_TIMEOUT_SECONDS,

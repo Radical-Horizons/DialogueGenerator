@@ -51,11 +51,7 @@ from api.exceptions import (
     NotFoundException,
     ValidationException,
 )
-from api.middleware.billable_user_context import (
-    get_billable_user_id,
-    push_billable_user_id,
-    reset_billable_user_id,
-)
+from services.billable_user import get_billable_user_id, push_billable_user_id, reset_billable_user_id
 from api.routers.auth import get_current_user
 from api.routers.graph_generation import execute_generate_node
 from api.routers.graph_router_helpers import raise_if_over_budget, require_generation_rights
@@ -77,7 +73,7 @@ from api.schemas.scene_lot import (
 from api.services.scene_lot_job_manager import BLOCKING_STATUSES, SceneLotJobManager
 from api.services.in_memory_batch_job_manager import ACTIVE_STATUSES
 from api.utils.graph_estimation import estimate_tokens_per_node, resolve_model_and_provider
-from api.utils.job_ownership import job_owner_key
+from services.job_ownership import job_owner_key
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
@@ -786,9 +782,9 @@ async def start_scene_lot(
         )
     )
     job_manager.register_task(job_id, task)
-    job = job_manager.get_job(job_id)
-    assert job is not None
-    return _job_response(job, busy=job_manager.has_live_task(job_id))
+    started = job_manager.get_job(job_id)
+    assert started is not None
+    return _job_response(started, busy=job_manager.has_live_task(job_id))
 
 
 @router.get("", response_model=SceneLotListResponse)

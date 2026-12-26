@@ -24,7 +24,7 @@ from api.exceptions import (
     NotFoundException,
     ValidationException,
 )
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from api.schemas.llm_usage import (
     AllDialoguesCostResponse,
     ContextRelevanceHistoryEntry,

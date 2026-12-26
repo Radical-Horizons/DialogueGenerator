@@ -134,8 +134,8 @@ const validation = (isValidating: boolean): Win => (onClose) => (
     onOpenDialogue={noop}
   />
 )
-const exportPreview = (isExporting: boolean): Win => (onClose) => (
-  <ExportPreviewModal isOpen mode="single" isExporting={isExporting} onClose={onClose} onExport={noop} />
+const exportPreview: Win = (onClose) => (
+  <ExportPreviewModal isOpen mode="single" onClose={onClose} onExport={noop} />
 )
 
 const WINDOWS: [string, Win][] = [
@@ -143,7 +143,7 @@ const WINDOWS: [string, Win][] = [
   ['Test Notion', preview(false)],
   ['Restaurer cette sauvegarde', restore(false)],
   ['Rapport de validation', validation(false)],
-  ['Aperçu de l’export', exportPreview(false)],
+  ['Aperçu de l’export', exportPreview],
   [
     'Section d’une fiche',
     (onClose) => (
@@ -197,7 +197,6 @@ const WORKING: [string, Win][] = [
   ['Test Notion, lecture en cours', preview(true)],
   ['Restauration en cours', restore(true)],
   ['Validation en cours', validation(true)],
-  ['Export en cours', exportPreview(true)],
 ]
 
 function Host({ win, onClosed }: { win: Win; onClosed: () => void }) {

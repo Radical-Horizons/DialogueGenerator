@@ -9,7 +9,7 @@ from typing import Any, List, Mapping, MutableMapping
 
 from pydantic import TypeAdapter
 
-from api.schemas.choice_effects import (
+from models.choice_effects import (
     AdjustCounterEffect,
     ChoiceEffectAtom,
     ReputationDeltaEffect,

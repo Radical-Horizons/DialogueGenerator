@@ -13,11 +13,13 @@ import { API_TIMEOUTS } from '../constants'
 import type { SaveOutcome } from '../types/graph'
 import type { UseToastFn } from '../store/toastStore'
 import { toastManager } from '../store/toastStore'
-import { normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
+import { dialogueDocumentId, normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
+import { isQuietMerge, mergeNotice, sceneMergeNotice } from '../utils/mergeNotice'
+import type { MergeReport } from '../utils/sceneMerge'
 import { consumePendingValidationFocus } from '../utils/pendingValidationFocus'
 import { isNetworkSaveError } from '../utils/graphSaveStatus'
 import { saveGraphBeforeLeaving, saveGraphOnUnmount } from '../store/utils/saveGraphBeforeLeaving'
-import { noteGraphEditorMounted, noteGraphEditorUnmounted } from '../store/utils/dialogueOrigin'
+import { noteGraphEditorMounted, noteGraphEditorUnmounted, openDialogueId } from '../store/utils/dialogueOrigin'
 import { DELETED_DIALOGUE_MESSAGE, isDeletedDocumentError } from '../utils/documentSaveErrors'
 import { useJournalAvailability } from '../utils/graphJournal'
 
@@ -43,30 +45,15 @@ export function resetJournalUnavailableWarningForTests(): void {
 /** Pause de saisie avant de relire la bibliothèque après un renommage. */
 const TITLE_LIST_REFRESH_MS = 1000
 
-const MISSING_CHOICE_ID_INFO =
-  'Choix sans identifiant stable — ouvert quand même. La prochaine sauvegarde les écrira.'
-
-export const REPLACED_NEWER_VERSION_INFO =
-  "Ce dialogue avait été modifié ailleurs (autre onglet ou autre poste) : ces modifications ont été remplacées par celles du graphe, seuls le titre et la fiche de scène que vous n'avez pas modifiés ici ont été conservés"
-
-/** Même adoption dans une scène (board `Etats` 04, story 20.10) : deux lignes mono, en bas de la surface d'écriture. */
-export const SCENE_NEWER_VERSION_ADOPTED = 'VERSION PLUS RÉCENTE ADOPTÉE\nSAISIE RÉAPPLIQUÉE'
+/** Écrire à deux réunit les versions à chaque pause de frappe : sans rien à relire, une annonce suffit. */
+const QUIET_MERGE_NOTICE_MS = 60_000
 
 type ApiErrorShape = {
-  response?: { status?: number; data?: { error?: { code?: string } } }
+  response?: { status?: number }
 }
 
 function isNotFoundError(error: unknown): boolean {
   return (error as ApiErrorShape)?.response?.status === 404
-}
-
-function isMissingChoiceIdError(error: unknown): boolean {
-  const response = (error as ApiErrorShape)?.response
-  const status = response?.status
-  return (
-    (status === 422 || status === 400) &&
-    response?.data?.error?.code === 'missing_choice_id'
-  )
 }
 
 /**
@@ -79,10 +66,6 @@ function isTransientSaveError(error: unknown): boolean {
     return status >= 500 || status === 409 || status === 408 || status === 429
   }
   return error instanceof TypeError || isNetworkSaveError(error)
-}
-
-function shouldFallbackToUnityRaw(error: unknown): boolean {
-  return isNotFoundError(error) || isMissingChoiceIdError(error)
 }
 
 /** Ce qui arme ou retient l'autosave ; un `set()` qui n'y touche pas ne repousse pas l'envoi. */
@@ -115,21 +98,34 @@ async function readRawDialogue(filename: string) {
   }
 }
 
-async function tryLoadCanonicalDocuments(docIdsToTry: string[]): Promise<{ loaded: boolean; missingChoiceId: boolean }> {
-  let missingChoiceId = false
+async function tryLoadCanonicalDocuments(docIdsToTry: string[]): Promise<boolean> {
   for (const documentId of docIdsToTry) {
     try {
       await useGraphStore.getState().loadDialogueByDocumentId(documentId)
-      return { loaded: true, missingChoiceId: false }
+      return true
     } catch (error) {
-      if (isMissingChoiceIdError(error)) {
-        missingChoiceId = true
-        continue
-      }
-      if (!shouldFallbackToUnityRaw(error)) throw error
+      if (!isNotFoundError(error)) throw error
     }
   }
-  return { loaded: false, missingChoiceId }
+  return false
+}
+
+function announceMerge(
+  merge: MergeReport,
+  { filename, title }: SaveOutcome,
+  toast: UseToastFn,
+  quietAnnouncedAt: { current: number },
+): void {
+  if (isQuietMerge(merge)) {
+    if (Date.now() - quietAnnouncedAt.current < QUIET_MERGE_NOTICE_MS) return
+    quietAnnouncedAt.current = Date.now()
+  }
+  // Enregistrement résolu une fois la scène quittée : elle se nomme, dans un toast ordinaire.
+  if (toastManager.hasSceneRegion() && openDialogueId(useGraphStore.getState()) === filename) {
+    toast(sceneMergeNotice(merge), 'info', undefined, undefined, { placement: 'scene', mono: true })
+  } else {
+    toast(mergeNotice(merge, title ?? dialogueDocumentId(filename)), 'info')
+  }
 }
 
 export interface UseDialogueLoaderReturn {
@@ -159,6 +155,7 @@ export function useDialogueLoader(
   const eventsRef = useRef(events)
   eventsRef.current = events
   const titleRefreshTimerRef = useRef<number | null>(null)
+  const quietMergeAnnouncedAtRef = useRef(-Infinity)
   const lastNetworkErrorRef = useRef<{ message: string; timestamp: number } | null>(null)
   const saveRetryBlockedUntilRef = useRef<number>(0)
   /** Échec non passager : pas de relance avant une nouvelle modification de ce dialogue. */
@@ -175,14 +172,7 @@ export function useDialogueLoader(
 
   const notifySaveOutcome = useCallback(
     (response: SaveOutcome | undefined) => {
-      if (response?.replacedNewerVersion) {
-        // Sans région montée (enregistrement résolu après la sortie de la scène), un toast ordinaire.
-        if (toastManager.hasSceneRegion()) {
-          toast(SCENE_NEWER_VERSION_ADOPTED, 'info', undefined, undefined, { placement: 'scene', mono: true })
-        } else {
-          toast(REPLACED_NEWER_VERSION_INFO, 'info')
-        }
-      }
+      if (response?.merge) announceMerge(response.merge, response, toast, quietMergeAnnouncedAtRef)
       if (response?.titleChanged) {
         if (titleRefreshTimerRef.current !== null) window.clearTimeout(titleRefreshTimerRef.current)
         titleRefreshTimerRef.current = window.setTimeout(() => {
@@ -268,9 +258,12 @@ export function useDialogueLoader(
     const persistWithKeepalive = () => {
       const state = useGraphStore.getState()
       if (state.hasUnsavedChanges && !state.isLoading && !state.isGenerating) {
-        void state.saveDialogue({ keepalive: true }).catch((error) => {
-          console.error('Sauvegarde automatique de cycle de vie:', error)
-        })
+        void state
+          .saveDialogue({ keepalive: true })
+          .then((response) => notifySaveOutcomeRef.current(response))
+          .catch((error) => {
+            console.error('Sauvegarde automatique de cycle de vie:', error)
+          })
       }
     }
     const handleVisibilityChange = () => {
@@ -329,7 +322,7 @@ export function useDialogueLoader(
         const docIdsToTry = /\.json$/i.test(routeTarget.decodedDialogueId)
           ? [routeTarget.normalizedDialogueId, routeTarget.decodedDialogueId]
           : [routeTarget.normalizedDialogueId, `${routeTarget.normalizedDialogueId}.json`]
-        const { loaded, missingChoiceId } = await tryLoadCanonicalDocuments(docIdsToTry)
+        const loaded = await tryLoadCanonicalDocuments(docIdsToTry)
 
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {
           setIsLoadingDialogue(false)
@@ -356,9 +349,6 @@ export function useDialogueLoader(
           return
         }
         useTemplateSessionStore.getState().clearTemplateSession()
-        if (missingChoiceId && !loaded) {
-          toast(MISSING_CHOICE_ID_INFO, 'info')
-        }
         await finalizeLoad(loadSeq)
       } catch (err) {
         if (useGraphStore.getState().activeLoadSeq !== loadSeq) {

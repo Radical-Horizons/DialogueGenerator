@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test'
 
 import { E2E_MS } from './timeouts'
 
+const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
+const documentUrl = (id: string) => `${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`
+
 test.describe('Authentification', { tag: '@smoke' }, () => {
   test('cold /login : bouton Se connecter actif (pas coincé sur Connexion...)', async ({ page }) => {
     await page.goto('/login')
@@ -54,5 +57,55 @@ test.describe('Authentification', { tag: '@smoke' }, () => {
     await expect(
       page.getByText(/nom d'utilisateur ou mot de passe incorrect|401|incorrect/i)
     ).toBeVisible({ timeout: E2E_MS.ui })
+  })
+})
+
+test.describe('Authentification, jetons exigés comme en production', () => {
+  test.skip(process.env.E2E_STRICT_AUTH !== '1', 'Serveur sans contrôle de jeton : jouer `npm run test:e2e:auth`.')
+
+  test('sans compte : l’Accueil s’ouvre en invité, l’API refuse d’écrire', async ({ page, request }) => {
+    await page.goto('/')
+    const home = page.getByTestId('scene-home')
+    await expect(home).toBeVisible({ timeout: E2E_MS.graphLoad })
+    await expect(page.getByTestId('header-login-button')).toBeVisible()
+    await expect(home.getByRole('button', { name: 'Nouvelle scène' })).toHaveCount(0)
+
+    const body = { document: { schemaVersion: '1.2.0', nodes: [] }, revision: 1 }
+    expect((await request.put(documentUrl('e2e-sans-jeton'), { data: body })).status()).toBe(401)
+    const guest = await page.evaluate(() => localStorage.getItem('access_token'))
+    const asGuest = await request.put(documentUrl('e2e-invite'), {
+      data: body,
+      headers: { Authorization: `Bearer ${guest}` },
+    })
+    expect(asGuest.status()).toBe(403)
+  })
+
+  test('avec un compte : une scène créée et écrite est toujours là après rechargement', async ({ page, request }) => {
+    await page.goto('/login')
+    await expect(page.getByRole('button', { name: /se connecter/i })).toBeEnabled({ timeout: E2E_MS.ui })
+    await page.getByLabel(/nom d'utilisateur/i).fill('admin')
+    await page.getByLabel(/mot de passe/i).fill('admin123')
+    await page.getByRole('button', { name: /se connecter/i }).click()
+
+    await page.getByTestId('scene-home').getByRole('button', { name: 'Nouvelle scène' }).click()
+    await expect(page).toHaveURL(/\/scene\?scene=scene_[0-9a-f]{8}/, { timeout: E2E_MS.ui })
+    const id = new URL(page.url()).searchParams.get('scene') as string
+    const authorized = async () => ({
+      Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('access_token'))}`,
+    })
+    try {
+      await page.getByRole('textbox', { name: 'Titre de la scène' }).fill('Sous vrai jeton')
+      const storedTitle = async () => {
+        const stored = await request.get(documentUrl(id), { headers: await authorized() })
+        return stored.ok() ? (await stored.json()).document.title : null
+      }
+      await expect.poll(storedTitle, { timeout: E2E_MS.graphLoad }).toBe('Sous vrai jeton')
+      expect((await request.get(documentUrl(id))).status()).toBe(401)
+
+      await page.reload()
+      await expect(page.getByText('Sous vrai jeton').first()).toBeVisible({ timeout: E2E_MS.graphLoad })
+    } finally {
+      await request.delete(documentUrl(id), { headers: await authorized() })
+    }
   })
 })

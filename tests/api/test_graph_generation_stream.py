@@ -31,7 +31,7 @@ from api.dependencies import (
 )
 from api.exceptions import AllLLMProvidersUnavailableError, ValidationException
 from api.main import app
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from api.routers.auth import get_current_user
 from api.routers import graph_generation_stream as stream_module
 from api.routers.graph_generation_stream import stream_graph_generation
@@ -108,7 +108,6 @@ class StreamingNodeClient(ILLMClient):
         response_model: Any = None,
         previous_dialogue_context: Optional[List[Dict[str, Any]]] = None,
         user_system_prompt_override: Optional[str] = None,
-        chunk_callback: Any = None,
     ) -> AsyncIterator[Any]:
         """Diffuse un nœud à deux réponses, puis le rend."""
         self.calls += 1

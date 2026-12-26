@@ -22,7 +22,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import AbstractSet, Any, Deque, Dict, Iterable, List, Literal, Mapping, Optional, Sequence, Set, Tuple
 
-from services.graph_choice_slots import TEST_OUTCOMES, choice_has_test, is_intended_end
+from services.graph_choice_slots import TEST_OUTCOMES, choice_has_test, choice_is_empty, is_intended_end
 
 OPENING_NODE_ID = "START"
 
@@ -170,12 +170,6 @@ def _is_tested(choice: Mapping[str, Any]) -> bool:
     return choice_has_test(choice) and _is_open_target(choice.get("targetNode"))
 
 
-def _is_empty_response(choice: Mapping[str, Any]) -> bool:
-    """Réponse sans texte (``choiceIsEmpty``, ``_choice_is_empty`` du listing)."""
-    text = choice.get("text")
-    return not (isinstance(text, str) and text.strip())
-
-
 def parent_levels(nodes: Sequence[Any]) -> Dict[str, int]:
     """Niveau de chaque réplique atteinte : longueur du plus court chemin depuis l'ouverture.
 
@@ -246,7 +240,7 @@ def enumerate_scene_slots(nodes: Sequence[Any]) -> List[SceneSlot]:
         node_id: str = node["id"]
         level = levels.get(node_id)
         for index, choice in _choices(node):
-            empty = _is_empty_response(choice)
+            empty = choice_is_empty(choice)
             key = choice_key_of(choice, index)
             if _is_tested(choice):
                 for rank, field in enumerate(_OUTCOME_FIELDS):

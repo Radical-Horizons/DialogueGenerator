@@ -14,8 +14,10 @@ from fastapi.testclient import TestClient
 
 from api.main import app
 from api.routers.auth import get_current_user
+from services.author_data_backup import DATABASE_PATH, AuthorData, default_author_data_root
 from services.configuration_service import ConfigurationService
 from services.repositories.sqlite.connection import DatabaseConnection
+from tests.fixtures.author_data_library import FILES, USERNAME, fill_database, write_author_files
 from tests.fixtures.scene_backup_library import GUEST, LEA, MARC, SceneLibrary, document
 
 BASE = "/api/v1/scene-backups"
@@ -38,6 +40,7 @@ def library(
     config.get_scene_backup_dir.return_value = scenes.backups
     config.get_scene_backup_git_url.return_value = None
     config.get_scene_backup_git_ssh_key.return_value = None
+    config.get_scene_backup_heartbeat_url.return_value = None
     monkeypatch.setattr(app.state.container, "_config_service", config)
     _as(MARC)
     yield scenes
@@ -59,6 +62,7 @@ def test_empty_then_first_archive(client: TestClient, library: SceneLibrary) -> 
     library.write("forgeron", document("Bonjour."))
     created = _create(client)
     assert (created["scene_count"], created["readable"], created["kept_as"]) == (1, True, "daily")
+    assert created["has_author_data"] is True
 
     listed = client.get(BASE).json()
     assert listed["archives"] == [created]
@@ -102,16 +106,36 @@ def test_deleted_scene_is_listed_absent_then_recovered(
     assert [entry["filename"] for entry in listed] == ["forgeron.json"]
 
 
-def test_download_gives_the_archive(client: TestClient, library: SceneLibrary) -> None:
-    """Le fichier zip, tel quel."""
-    library.write("forgeron", document("Bonjour."))
-    archive_id = _create(client)["id"]
+def _downloaded(client: TestClient, archive_id: str) -> bytes:
     response = client.get(f"{BASE}/{archive_id}/download")
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/zip"
     assert f"{archive_id}.zip" in response.headers["content-disposition"]
-    with zipfile.ZipFile(io.BytesIO(response.content)) as bundle:
-        assert "Dialogue/forgeron.json" in bundle.namelist()
+    return response.content
+
+
+def test_download_never_gives_an_account(client: TestClient, library: SceneLibrary) -> None:
+    """Un écrivain a les scènes ; l'administrateur, aussi les données d'auteur, sans les comptes."""
+    library.write("forgeron", document("Bonjour."))
+    hashed = fill_database(library.database)
+    write_author_files(AuthorData(default_author_data_root(), library.database.database_path))
+    archive_id = _create(client)["id"]
+
+    with zipfile.ZipFile(io.BytesIO(_downloaded(client, archive_id))) as bundle:
+        assert set(bundle.namelist()) == {"manifest.json", *library.files()}
+
+    _as({**MARC, "role": "admin"})
+    content = _downloaded(client, archive_id)
+    with zipfile.ZipFile(io.BytesIO(content)) as bundle:
+        assert {DATABASE_PATH, *FILES} <= set(bundle.namelist())
+        for secret in (hashed, USERNAME):
+            assert not [name for name in bundle.namelist() if secret.encode() in bundle.read(name)]
+    # Remise dans le dossier des sauvegardes, elle se lit comme une autre ; rien d'autre n'y traîne.
+    (library.backups / "telechargee.zip").write_bytes(content)
+    assert {archive["readable"] for archive in client.get(BASE).json()["archives"]} == {True}
+    assert sorted(path.name for path in library.backups.iterdir()) == [
+        f"{archive_id}.zip", "state.json", "telechargee.zip",
+    ]
 
 
 def test_guest_is_refused_everywhere(client: TestClient, library: SceneLibrary) -> None:
@@ -146,7 +170,7 @@ def test_unknown_archive_is_not_found(client: TestClient, library: SceneLibrary)
 def test_damaged_archive_answers_422_and_changes_nothing(
     client: TestClient, library: SceneLibrary
 ) -> None:
-    """R4, archive abîmée : 422 partout, sauf le téléchargement."""
+    """R4, archive abîmée : 422 partout ; en retirer les comptes est impossible, donc rien ne sort."""
     library.write_complete_scene()
     archive_id = _create(client)["id"]
     path = library.backups / f"{archive_id}.zip"
@@ -158,10 +182,11 @@ def test_damaged_archive_answers_422_and_changes_nothing(
     assert client.get(BASE).json()["archives"][0]["readable"] is False
     scenes = client.get(f"{BASE}/{archive_id}/scenes")
     recover = client.post(f"{BASE}/{archive_id}/scenes/forgeron/recover")
-    for response in (scenes, recover):
+    download = client.get(f"{BASE}/{archive_id}/download")
+    for response in (scenes, recover, download):
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "SCENE_BACKUP_UNREADABLE"
-    assert client.get(f"{BASE}/{archive_id}/download").content == bytes(content)
+    assert path.read_bytes() == bytes(content)
     assert library.tree() == before
 
 

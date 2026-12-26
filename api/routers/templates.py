@@ -26,7 +26,7 @@ from api.dependencies import (
 from api.exceptions import public_error_message
 from api.routers.auth import get_current_user
 from api.routers.graph_router_helpers import create_llm_client_for_router, raise_if_over_budget
-from api.schemas.preset import PresetValidationResult
+from models.preset import PresetValidationResult
 from api.schemas.template import (
     ABTestCreateRequest,
     ABTestCreateResponse,
@@ -42,7 +42,7 @@ from api.schemas.template import (
 )
 from api.services.template_ab_test_job_manager import TemplateABTestJobManager
 from api.utils.graph_estimation import REPRESENTATIVE_PARENT, representative_prompt_for_estimate
-from api.utils.job_ownership import template_owner_key
+from services.job_ownership import template_owner_key
 from constants import ModelNames
 from core.context.context_builder import ContextBuilder
 from services.configuration_service import ConfigurationService

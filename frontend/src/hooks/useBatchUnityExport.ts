@@ -12,14 +12,7 @@ import {
   UNITY_PATH_UNAVAILABLE_MESSAGE,
   isUnityPathUnavailableError,
 } from '../utils/graphApiErrors'
-import {
-  type BatchExportOptions,
-  formatBatchExportProgress,
-  formatBatchExportSummary,
-  loadBatchExportOptions,
-  saveBatchExportOptions,
-} from '../utils/batchExportOptions'
-import { dialogueDocumentId } from '../utils/formatDialogueTitle'
+import { formatBatchExportSummary } from '../utils/batchExportLabels'
 
 export interface BatchExportProgress {
   current: number
@@ -44,38 +37,21 @@ export interface UseBatchUnityExportResult {
   batchProgress: BatchExportProgress | null
   batchSummary: BatchExportSummaryState | null
   dismissSummary: () => void
-  batchOptions: BatchExportOptions
-  setBatchOptions: (options: BatchExportOptions) => void
-  showOptionsPanel: boolean
-  setShowOptionsPanel: (open: boolean) => void
   startBatchExport: (documentIds: string[]) => Promise<void>
   cancelBatchExport: () => void
   retryFailedExports: () => Promise<void>
 }
 
-function toDocumentId(filename: string): string {
-  return dialogueDocumentId(filename)
-}
-
 /**
- * Hook batch export Unity — sélection, progression, annulation, options persistées.
+ * Hook batch export Unity — sélection, progression, annulation.
  */
 export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResult {
   const [checkedDocumentIds, setCheckedDocumentIdsState] = useState<Set<string>>(new Set())
   const [isBatchExporting, setIsBatchExporting] = useState(false)
   const [batchProgress, setBatchProgress] = useState<BatchExportProgress | null>(null)
   const [batchSummary, setBatchSummary] = useState<BatchExportSummaryState | null>(null)
-  const [batchOptions, setBatchOptionsState] = useState<BatchExportOptions>(() =>
-    loadBatchExportOptions(),
-  )
-  const [showOptionsPanel, setShowOptionsPanel] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const lastFailedRef = useRef<BatchExportFailedItem[]>([])
-
-  const setBatchOptions = useCallback((options: BatchExportOptions) => {
-    setBatchOptionsState(options)
-    saveBatchExportOptions(options)
-  }, [])
 
   const toggleDocumentCheck = useCallback((documentId: string) => {
     setCheckedDocumentIdsState((prev) => {
@@ -133,10 +109,7 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
 
           try {
             const response = await batchExportUnityDialogues(
-              {
-                document_ids: [docId],
-                skip_validation: !batchOptions.validateBeforeExport,
-              },
+              { document_ids: [docId] },
               abortRef.current.signal,
             )
             exported.push(...response.exported)
@@ -175,7 +148,7 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
       setBatchSummary(summary)
       toast(formatBatchExportSummary(summary.exportedCount, summary.failedCount, cancelled), cancelled ? 'warning' : 'success', 5000)
     },
-    [batchOptions, toast],
+    [toast],
   )
 
   const startBatchExport = useCallback(
@@ -208,14 +181,8 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
     batchProgress,
     batchSummary,
     dismissSummary,
-    batchOptions,
-    setBatchOptions,
-    showOptionsPanel,
-    setShowOptionsPanel,
     startBatchExport,
     cancelBatchExport,
     retryFailedExports,
   }
 }
-
-export { toDocumentId, formatBatchExportProgress }

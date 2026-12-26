@@ -24,7 +24,6 @@ const DEFAULT_PROPS = {
 describe('SchemaValidationPanel (FR48 / FR51)', () => {
   beforeEach(() => {
     vi.mocked(unityDialoguesApi.getUnitySchemaReference).mockResolvedValue({
-      available: true,
       version: '1.2.0',
       source_path: 'docs/resources/dialogue-format.schema.json',
       required_root_fields: ['schemaVersion', 'nodes'],

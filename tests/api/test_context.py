@@ -86,16 +86,11 @@ def test_list_species(client):
 
 def test_get_species(client):
     """Test de récupération d'une espèce."""
-    # Utiliser une espèce qui existe réellement dans les données GDD
-    # ou tester que l'endpoint fonctionne structurellement
-    response = client.get("/api/v1/context/species/NonExistentSpecies")
-    # Si l'espèce n'existe pas, on doit avoir 404
-    # Si elle existe, on doit avoir 200
-    assert response.status_code in [200, 404]
-    if response.status_code == 200:
-        data = response.json()
-        assert "name" in data
-        assert "data" in data
+    response = client.get("/api/v1/context/species/Elf")
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Elf"
+    assert response.json()["data"]["Description"] == "Race elfique"
 
 
 def test_get_species_not_found(mock_context_builder, monkeypatch):
@@ -121,16 +116,11 @@ def test_list_communities(client):
 
 def test_get_community(client):
     """Test de récupération d'une communauté."""
-    # Utiliser une communauté qui existe réellement dans les données GDD
-    # ou tester que l'endpoint fonctionne structurellement
-    response = client.get("/api/v1/context/communities/NonExistentCommunity")
-    # Si la communauté n'existe pas, on doit avoir 404
-    # Si elle existe, on doit avoir 200
-    assert response.status_code in [200, 404]
-    if response.status_code == 200:
-        data = response.json()
-        assert "name" in data
-        assert "data" in data
+    response = client.get("/api/v1/context/communities/Thieves Guild")
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Thieves Guild"
+    assert response.json()["data"]["Description"] == "Guilde des voleurs"
 
 
 def test_get_community_not_found(mock_context_builder, monkeypatch):
@@ -171,12 +161,10 @@ class TestLocations:
     def test_get_location(self, client):
         """Test de récupération d'un lieu."""
         response = client.get("/api/v1/context/locations/Forest")
-        
-        assert response.status_code in [200, 404]
-        if response.status_code == 200:
-            data = response.json()
-            assert "name" in data
-            assert "data" in data
+
+        assert response.status_code == 200
+        assert response.json()["name"] == "Forest"
+        assert response.json()["data"]["Description"] == "Forêt mystérieuse"
     
     def test_get_location_not_found(self, client, mock_context_builder):
         """Test de récupération d'un lieu inexistant."""
@@ -204,12 +192,10 @@ class TestItems:
     def test_get_item(self, client):
         """Test de récupération d'un objet."""
         response = client.get("/api/v1/context/items/Sword")
-        
-        assert response.status_code in [200, 404]
-        if response.status_code == 200:
-            data = response.json()
-            assert "name" in data
-            assert "data" in data
+
+        assert response.status_code == 200
+        assert response.json()["name"] == "Sword"
+        assert response.json()["data"]["Description"] == "Épée légendaire"
     
     def test_get_item_not_found(self, client, mock_context_builder):
         """Test de récupération d'un objet inexistant."""
@@ -236,16 +222,14 @@ class TestEstimateTokens:
         
         response = client.post("/api/v1/context/estimate-tokens", json=request_data)
         
-        # Peut être 200 si tout fonctionne, ou 500 si erreur dans le mock
-        assert response.status_code in [200, 500]
-        if response.status_code == 200:
-            data = response.json()
-            assert "context_tokens" in data
-            assert "total_estimated_tokens" in data
-            assert isinstance(data["context_tokens"], int)
-            assert "selection_tokens" in data
-            assert "context_token_breakdown" in data
-            assert isinstance(data["context_token_breakdown"], list)
+        assert response.status_code == 200
+        data = response.json()
+        assert "context_tokens" in data
+        assert "total_estimated_tokens" in data
+        assert isinstance(data["context_tokens"], int)
+        assert "selection_tokens" in data
+        assert "context_token_breakdown" in data
+        assert isinstance(data["context_token_breakdown"], list)
     
     def test_estimate_tokens_empty(self, client, mock_context_builder):
         """Test d'estimation avec sélection vide."""

@@ -165,8 +165,7 @@ def test_api_endpoint_uses_correct_llm_client(client_with_real_config):
             }
         )
         
-        # L'endpoint d'estimation ne crée pas de client LLM, donc on vérifie juste que ça fonctionne
-        assert response.status_code in [200, 422]  # 422 si validation échoue, mais pas d'erreur serveur
+        assert response.status_code == 200
     finally:
         # Nettoyer
         if get_dialogue_generation_service in app.dependency_overrides:

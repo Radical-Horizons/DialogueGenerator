@@ -50,7 +50,7 @@ Ces pages s'affichent aussi dans l'aide de l'application (`/aide`).
 
 - [Production](deployment/PRODUCTION.md) : le serveur, le déploiement, le retour arrière
 - [Installer un autre serveur](guides/DEPLOYMENT.md), avec les modèles
-  [Gunicorn](deployment/gunicorn.conf.example), [Nginx](deployment/nginx.conf.example) et
+  [Nginx](deployment/nginx.conf.example) et
   [en-têtes](deployment/nginx-headers.conf.example)
 - [Sauvegardes des scènes](deployment/SAUVEGARDES.md)
 - [Données : GDD, catalogues, scènes](deployment/DATA_MAINTENANCE.md)

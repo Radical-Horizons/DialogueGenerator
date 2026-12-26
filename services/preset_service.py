@@ -4,7 +4,7 @@ import logging
 from pathlib import Path
 from typing import List, Dict, Optional
 
-from api.schemas.preset import Preset, PresetValidationResult
+from models.preset import Preset, PresetValidationResult
 from services.configuration_service import ConfigurationService
 from core.context.context_builder import ContextBuilder
 from services.gdd_name_resolver import GddNameResolver

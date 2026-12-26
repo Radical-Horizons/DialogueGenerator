@@ -2,7 +2,7 @@
 from typing import Optional, List, Dict, Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 from constants import Defaults, ModelNames
-from api.schemas.context_selection import GddSearch
+from models.context_selection import GddSearch
 from api.schemas.dialogue_access import DialogueCapabilitiesResponse
 from services.token_estimation_service import DEFAULT_COMPLETION_TOKENS_PER_NODE
 from core.llm.unity_allowed_models import get_unity_structured_output_allowed_models
@@ -487,10 +487,6 @@ class BatchExportRequest(BaseModel):
         max_length=Defaults.UNITY_EXPORT_BATCH_MAX_ITEMS,
         description="IDs document à exporter",
     )
-    skip_validation: bool = Field(
-        False,
-        description="Si True, n'applique pas la validation schéma Unity (opt-in)",
-    )
 
 
 class BatchExportResponse(BaseModel):
@@ -535,28 +531,6 @@ class BatchExportPreviewRequest(BaseModel):
         max_length=Defaults.UNITY_EXPORT_BATCH_MAX_ITEMS,
         description="IDs document sans extension",
     )
-
-
-class BatchExportPreviewItemResponse(BaseModel):
-    """Item preview batch."""
-
-    document_id: str = Field(..., description="Identifiant document")
-    filename: str = Field(..., description="Nom fichier export")
-    size_bytes: int = Field(..., description="Taille UTF-8 octets")
-    node_count: int = Field(..., description="Nombre de nœuds")
-    json_preview: str = Field(..., description="Aperçu JSON (éventuellement tronqué)")
-    json_preview_truncated: bool = Field(
-        False,
-        description="True si l'aperçu est tronqué pour perf",
-    )
-
-
-class BatchExportPreviewResponse(BaseModel):
-    """Réponse preview export batch."""
-
-    items: List[BatchExportPreviewItemResponse] = Field(default_factory=list)
-    total_size_bytes: int = Field(..., description="Taille totale estimée")
-    dialogue_count: int = Field(..., description="Nombre de dialogues")
 
 
 # Schemas pour la bibliothèque Unity Dialogues
@@ -800,8 +774,7 @@ class UnitySchemaSectionSummary(BaseModel):
 class UnitySchemaReferenceResponse(BaseModel):
     """Métadonnées schéma Unity de référence (Story 5.3 / FR51)."""
 
-    available: bool = Field(..., description="True si le fichier schéma est présent")
-    version: Optional[str] = Field(None, description="Version du schéma (ex. 1.2.0)")
+    version: str = Field(..., description="Version du schéma (ex. 1.2.0)")
     source_path: str = Field(..., description="Chemin canonique du fichier schéma")
     required_root_fields: List[str] = Field(default_factory=list)
     sections: List[UnitySchemaSectionSummary] = Field(default_factory=list)

@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Query, status
 
 from api.dependencies import get_ai_conversation_service, get_request_id, require_non_guest
 from api.exceptions import APIException, NotFoundException, ValidationException
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from api.routers.auth import get_current_user
 from api.schemas.ai_conversations import (
     AIConversationCreateRequest,

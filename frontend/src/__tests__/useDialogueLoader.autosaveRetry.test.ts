@@ -4,11 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
-import {
-  REPLACED_NEWER_VERSION_INFO,
-  SCENE_NEWER_VERSION_ADOPTED,
-  useDialogueLoader,
-} from '../hooks/useDialogueLoader'
+import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { toastManager } from '../store/toastStore'
 import { useGraphStore } from '../store/graphStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
@@ -167,38 +163,74 @@ describe('useDialogueLoader — autosave fiable', () => {
     unmount()
   })
 
-  it('409 adopté dans une scène : annonce mono du board `Etats` dans la région de la scène (20.10)', async () => {
-    vi.useFakeTimers()
-    const saveDialogueMock = vi.fn().mockResolvedValue({ success: true, filename: 'dial', replacedNewerVersion: true })
-    dirtyDialogueState(saveDialogueMock)
-    const unregister = toastManager.registerSceneRegion()
+  const QUIET = { collided: [], collidedHeader: [], restored: [] }
+  const COLLISION = { ...QUIET, collided: ['n1'] }
 
+  /** Un enregistrement par réponse, une minute au plus de l'un à l'autre. */
+  async function saveMerging(merges: object[], everyMs = 1000) {
+    vi.useFakeTimers()
+    const saveDialogueMock = vi.fn()
+    for (const merge of merges) {
+      saveDialogueMock.mockResolvedValueOnce({ success: true, filename: 'dial.json', title: 'Atelier', merge })
+    }
+    dirtyDialogueState(saveDialogueMock)
     renderHook(() => useDialogueLoader(toastMock, null))
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100)
-    })
+    for (let sent = 0; sent < merges.length; sent += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(everyMs)
+        useGraphStore.setState((s) => ({ clientSeq: s.clientSeq + 1 }))
+      })
+    }
+    expect(saveDialogueMock).toHaveBeenCalledTimes(merges.length)
+  }
+
+  it('versions réunies dans la scène : annonce mono dans sa région, qui dit s’il y a un texte à relire', async () => {
+    const unregister = toastManager.registerSceneRegion()
+    await saveMerging([QUIET, COLLISION])
     unregister()
 
-    expect(SCENE_NEWER_VERSION_ADOPTED).toBe('VERSION PLUS RÉCENTE ADOPTÉE\nSAISIE RÉAPPLIQUÉE')
-    expect(toastMock).toHaveBeenCalledWith(SCENE_NEWER_VERSION_ADOPTED, 'info', undefined, undefined, {
-      placement: 'scene',
-      mono: true,
-    })
-    expect(toastMock).not.toHaveBeenCalledWith(REPLACED_NEWER_VERSION_INFO, 'info')
+    const inScene = ['info', undefined, undefined, { placement: 'scene', mono: true }]
+    expect(toastMock.mock.calls).toEqual([
+      ['SCÈNE MODIFIÉE AILLEURS\nLES DEUX VERSIONS SONT RÉUNIES', ...inScene],
+      [
+        'SCÈNE MODIFIÉE AILLEURS\nÉCRIT DES DEUX CÔTÉS : 1 RÉPLIQUE\nVOTRE TEXTE RESTE · L’AUTRE EST DANS VERSIONS',
+        ...inScene,
+      ],
+    ])
   })
 
-  it('409 adopté sans région de scène montée (scène quittée) : toast ordinaire', async () => {
-    vi.useFakeTimers()
-    const saveDialogueMock = vi.fn().mockResolvedValue({ success: true, filename: 'dial', replacedNewerVersion: true })
-    dirtyDialogueState(saveDialogueMock)
-    expect(toastManager.hasSceneRegion()).toBe(false)
+  it('écrire à deux ne répète pas l’annonce d’une fusion sans rien à relire', async () => {
+    await saveMerging([QUIET, QUIET, QUIET])
+    expect(toastMock).toHaveBeenCalledTimes(1)
+  })
 
+  it('scène quittée avant la réponse : toast ordinaire, qui la nomme', async () => {
+    expect(toastManager.hasSceneRegion()).toBe(false)
+    await saveMerging([COLLISION])
+    expect(toastMock).toHaveBeenCalledWith(
+      '« Atelier » avait été modifiée ailleurs : les deux versions sont réunies. Écrit des deux côtés : 1 réplique. Votre texte reste, l’autre est dans Versions.',
+      'info',
+    )
+  })
+
+  it('autre scène ouverte avant la réponse : l’annonce ne va pas dans la sienne', async () => {
+    const unregister = toastManager.registerSceneRegion()
+    vi.useFakeTimers()
+    let answer!: (response: unknown) => void
+    dirtyDialogueState(vi.fn(() => new Promise((resolve) => { answer = resolve })))
     renderHook(() => useDialogueLoader(toastMock, null))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100)
+      useGraphStore.setState({
+        documentId: 'autre',
+        dialogueMetadata: { filename: 'autre', title: 'A', node_count: 1, edge_count: 0 },
+      })
+      answer({ success: true, filename: 'dial.json', title: 'Atelier', merge: QUIET })
     })
-
-    expect(toastMock).toHaveBeenCalledWith(REPLACED_NEWER_VERSION_INFO, 'info')
-    expect(toastMock).not.toHaveBeenCalledWith(SCENE_NEWER_VERSION_ADOPTED, 'info', undefined, undefined, expect.anything())
+    unregister()
+    expect(toastMock).toHaveBeenCalledWith(
+      '« Atelier » avait été modifiée ailleurs : les deux versions sont réunies.',
+      'info',
+    )
   })
 })

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from api.main import app
 from api.dependencies import get_config_service
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 
 
 @pytest.fixture
@@ -28,10 +29,10 @@ def client(mock_config_service):
     app.dependency_overrides.clear()
 
 
-def _doc_v1_1_0():
-    """Document canonique v1.1.0 (schemaVersion, nodes)."""
+def _canonical_doc():
+    """Document canonique (schemaVersion, nodes)."""
     return {
-        "schemaVersion": "1.1.0",
+        "schemaVersion": UNITY_SCHEMA_VERSION,
         "nodes": [
             {"id": "START", "speaker": "NPC", "line": "Hello", "nextNode": "END"},
         ],
@@ -46,7 +47,7 @@ class TestGetDocument:
     ):
         """GET retourne document, schemaVersion, revision (AC1)."""
         doc_id = "my-dialogue"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         (tmp_path / f"{doc_id}.meta").write_text(
             json.dumps({"revision": 3, "updated_at": "2026-01-30T12:00:00Z"}),
@@ -60,7 +61,7 @@ class TestGetDocument:
         data = response.json()
         assert "document" in data
         assert data["document"] == doc
-        assert data["schemaVersion"] == "1.1.0"
+        assert data["schemaVersion"] == UNITY_SCHEMA_VERSION
         assert data["revision"] == 3
 
     def test_get_document_serves_persisted_blob_only(
@@ -68,7 +69,7 @@ class TestGetDocument:
     ):
         """Backend ne reconstruit pas le document ; sert le blob persisté (AC1)."""
         doc_id = "blob-only"
-        doc = {"schemaVersion": "1.1.0", "nodes": [{"id": "A", "line": "Only node"}]}
+        doc = {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [{"id": "A", "line": "Only node"}]}
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
 
@@ -82,7 +83,7 @@ class TestGetDocument:
     ):
         """Sans .meta, revision vaut 1."""
         doc_id = "no-meta"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
 
@@ -114,29 +115,42 @@ class TestGetDocument:
         response = client.get("/api/v1/documents/%20%20%20")
         assert response.status_code == 422
 
-    def test_get_document_v1_1_0_without_choice_id_returns_422(self, client, mock_config_service, tmp_path):
-        """GET document v1.1.0 avec au moins un choice sans choiceId → 422, corps missing_choice_id (Story 16.5, AC3)."""
-        doc_id = "needs-migration"
-        doc = {
+    def test_get_old_document_is_served_in_canonical_form_and_left_on_disk(
+        self, client, mock_config_service, tmp_path
+    ):
+        """Version antérieure et réponse sans choiceId : servies à la forme d'aujourd'hui, fichier intact."""
+        old = {
             "schemaVersion": "1.1.0",
+            "title": "Ancienne scène",
             "nodes": [
                 {
                     "id": "START",
                     "line": "Hello",
+                    "champInconnu": {"garde": True},
                     "choices": [{"text": "OK", "targetNode": "END"}],
                 },
             ],
         }
-        (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
+        path = tmp_path / "ancienne.json"
+        path.write_text(json.dumps(old), encoding="utf-8")
+        before = path.read_bytes()
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
 
-        response = client.get(f"/api/v1/documents/{doc_id}")
+        response = client.get("/api/v1/documents/ancienne")
 
-        assert response.status_code == 422
-        data = response.json()
-        assert "error" in data
-        assert data["error"].get("code") == "missing_choice_id"
-        assert "path" in data["error"].get("details", {})
+        assert response.status_code == 200
+        assert response.json()["schemaVersion"] == UNITY_SCHEMA_VERSION
+        assert response.json()["document"] == {
+            **old,
+            "schemaVersion": UNITY_SCHEMA_VERSION,
+            "nodes": [
+                {
+                    **old["nodes"][0],
+                    "choices": [{"text": "OK", "targetNode": "END", "choiceId": "choice_START_0"}],
+                }
+            ],
+        }
+        assert path.read_bytes() == before
 
     def test_get_document_raw_array_normalized_and_returned_200(
         self, client, mock_config_service, tmp_path
@@ -158,66 +172,14 @@ class TestGetDocument:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["document"]["schemaVersion"] == "1.1.0"
-        assert data["document"]["nodes"] == raw_array
-        assert data["schemaVersion"] == "1.1.0"
-
-
-class TestCheckMigration:
-    """Tests GET /api/v1/documents/check-migration (CI / pre-commit gate)."""
-
-    def test_check_migration_no_path_returns_empty(self, client, mock_config_service):
-        """Sans chemin Unity configuré, retourne needsMigration vide."""
-        mock_config_service.get_unity_dialogues_path.return_value = None
-
-        response = client.get("/api/v1/documents/check-migration")
-
-        assert response.status_code == 200
-        assert response.json()["needsMigration"] == []
-
-    def test_check_migration_lists_docs_without_choice_id(
-        self, client, mock_config_service, tmp_path
-    ):
-        """Liste les documents v1.1.0 ayant au moins un choice sans choiceId."""
-        (tmp_path / "ok-doc.json").write_text(
-            json.dumps(
-                {
-                    "schemaVersion": "1.1.0",
-                    "nodes": [
-                        {
-                            "id": "START",
-                            "line": "Hi",
-                            "choices": [{"choiceId": "yes", "text": "Yes", "targetNode": "END"}],
-                        },
-                    ],
-                }
-            ),
-            encoding="utf-8",
-        )
-        (tmp_path / "needs-migration.json").write_text(
-            json.dumps(
-                {
-                    "schemaVersion": "1.1.0",
-                    "nodes": [
-                        {
-                            "id": "START",
-                            "line": "Hi",
-                            "choices": [{"text": "OK", "targetNode": "END"}],
-                        },
-                    ],
-                }
-            ),
-            encoding="utf-8",
-        )
-        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
-
-        response = client.get("/api/v1/documents/check-migration")
-
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data["needsMigration"]) == 1
-        assert data["needsMigration"][0]["documentId"] == "needs-migration"
-        assert "nodes" in data["needsMigration"][0]["path"] and "choices" in data["needsMigration"][0]["path"]
+        assert data["document"]["schemaVersion"] == UNITY_SCHEMA_VERSION
+        assert data["document"]["nodes"] == [
+            {
+                **raw_array[0],
+                "choices": [{"text": "OK", "targetNode": "END", "choiceId": "choice_START_0"}],
+            }
+        ]
+        assert data["schemaVersion"] == UNITY_SCHEMA_VERSION
 
 
 class TestPutDocument:
@@ -228,7 +190,7 @@ class TestPutDocument:
     ):
         """PUT document valide + revision à jour → 200, revision, validationReport."""
         doc_id = "my-doc"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         (tmp_path / f"{doc_id}.meta").write_text(
             json.dumps({"revision": 2, "updated_at": "2026-01-30T12:00:00Z"}),
@@ -236,7 +198,7 @@ class TestPutDocument:
         )
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
 
-        updated = {"schemaVersion": "1.1.0", "nodes": [{"id": "START", "line": "Updated", "nextNode": "END"}]}
+        updated = {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [{"id": "START", "line": "Updated", "nextNode": "END"}]}
         response = client.put(
             f"/api/v1/documents/{doc_id}",
             json={"document": updated, "revision": 2},
@@ -258,7 +220,7 @@ class TestPutDocument:
     ):
         """PUT avec revision obsolète → 409 + dernier état (document, schemaVersion, revision)."""
         doc_id = "conflict-doc"
-        current_doc = _doc_v1_1_0()
+        current_doc = _canonical_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(current_doc), encoding="utf-8")
         (tmp_path / f"{doc_id}.meta").write_text(
             json.dumps({"revision": 5, "updated_at": "2026-01-30T12:00:00Z"}),
@@ -268,13 +230,13 @@ class TestPutDocument:
 
         response = client.put(
             f"/api/v1/documents/{doc_id}",
-            json={"document": {"schemaVersion": "1.1.0", "nodes": []}, "revision": 3},
+            json={"document": {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": []}, "revision": 3},
         )
 
         assert response.status_code == 409
         data = response.json()
         assert data["document"] == current_doc
-        assert data["schemaVersion"] == "1.1.0"
+        assert data["schemaVersion"] == UNITY_SCHEMA_VERSION
         assert data["revision"] == 5
         # Document inchangé sur disque
         with open(tmp_path / f"{doc_id}.json", encoding="utf-8") as f:
@@ -285,7 +247,7 @@ class TestPutDocument:
     ):
         """Story 16.6 AC3: deux PUT même revision → premier 200, second 409 + dernier état (document, revision)."""
         doc_id = "concurrent-doc"
-        doc_v1 = _doc_v1_1_0()
+        doc_v1 = _canonical_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc_v1), encoding="utf-8")
         (tmp_path / f"{doc_id}.meta").write_text(
             json.dumps({"revision": 2, "updated_at": "2026-01-30T12:00:00Z"}),
@@ -293,8 +255,8 @@ class TestPutDocument:
         )
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
 
-        doc_a = {"schemaVersion": "1.1.0", "nodes": [{"id": "START", "line": "Client A", "nextNode": "END"}]}
-        doc_b = {"schemaVersion": "1.1.0", "nodes": [{"id": "START", "line": "Client B", "nextNode": "END"}]}
+        doc_a = {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [{"id": "START", "line": "Client A", "nextNode": "END"}]}
+        doc_b = {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [{"id": "START", "line": "Client B", "nextNode": "END"}]}
 
         r1 = client.put(f"/api/v1/documents/{doc_id}", json={"document": doc_a, "revision": 2})
         assert r1.status_code == 200
@@ -306,14 +268,14 @@ class TestPutDocument:
         assert data2["revision"] == 3
         assert "document" in data2
         assert data2["document"]["nodes"][0]["line"] == "Client A"
-        assert data2["schemaVersion"] == "1.1.0"
+        assert data2["schemaVersion"] == UNITY_SCHEMA_VERSION
 
     def test_put_document_after_409_client_can_reload_and_retry(
         self, client, mock_config_service, tmp_path
     ):
         """Story 16.6 AC3: client en 409 peut GET document + GET layout puis PUT avec revision reçue → 200."""
         doc_id = "retry-doc"
-        current = {"schemaVersion": "1.1.0", "nodes": [{"id": "START", "line": "Current", "nextNode": "END"}]}
+        current = {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [{"id": "START", "line": "Current", "nextNode": "END"}]}
         layout = {"nodes": {"START": {"x": 10, "y": 20}}}
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(current), encoding="utf-8")
         (tmp_path / f"{doc_id}.meta").write_text(
@@ -332,7 +294,7 @@ class TestPutDocument:
 
         stale_put = client.put(
             f"/api/v1/documents/{doc_id}",
-            json={"document": {"schemaVersion": "1.1.0", "nodes": [{"id": "START", "line": "Stale", "nextNode": "END"}]}, "revision": 2},
+            json={"document": {"schemaVersion": UNITY_SCHEMA_VERSION, "nodes": [{"id": "START", "line": "Stale", "nextNode": "END"}]}, "revision": 2},
         )
         assert stale_put.status_code == 409
         conflict_body = stale_put.json()
@@ -359,7 +321,7 @@ class TestPutDocument:
         """PUT sur document inexistant crée avec revision 1."""
         tmp_path.mkdir(parents=True, exist_ok=True)
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
 
         response = client.put(
             "/api/v1/documents/new-doc",
@@ -378,7 +340,7 @@ class TestPutDocument:
         """Document absent mais révision > 1 : il a été supprimé. 404, jamais une invitation à le recréer."""
         tmp_path.mkdir(parents=True, exist_ok=True)
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
 
         response = client.put(
             "/api/v1/documents/brand-new-id",
@@ -394,7 +356,7 @@ class TestPutDocument:
         """Autosave du graphe après suppression du dialogue : 404, le fichier n'est pas recréé."""
         tmp_path.mkdir(parents=True, exist_ok=True)
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         assert client.put("/api/v1/documents/gone", json={"document": doc, "revision": 1}).status_code == 200
         assert client.put("/api/v1/documents/gone", json={"document": doc, "revision": 1}).status_code == 200
         assert client.delete("/api/v1/documents/gone").status_code == 204
@@ -410,7 +372,7 @@ class TestPutDocument:
         """Supprimé encore en révision 1 : avec mustExist, l'autosave ne le recrée pas."""
         tmp_path.mkdir(parents=True, exist_ok=True)
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         assert client.put("/api/v1/documents/gone1", json={"document": doc, "revision": 1}).status_code == 200
         assert client.delete("/api/v1/documents/gone1").status_code == 204
 
@@ -429,7 +391,7 @@ class TestPutDocument:
         tmp_path.mkdir(parents=True, exist_ok=True)
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
 
-        response = client.put("/api/v1/documents/fresh", json={"document": _doc_v1_1_0(), "revision": 1})
+        response = client.put("/api/v1/documents/fresh", json={"document": _canonical_doc(), "revision": 1})
 
         assert response.status_code == 200
         assert (tmp_path / "fresh.json").exists()
@@ -462,9 +424,9 @@ class TestPutDocumentDraftVsExport:
     """Tests PUT modes draft vs export (AC4)."""
 
     def _doc_with_missing_choice_id(self):
-        """Document v1.1.0 avec un choice sans choiceId (auto-healé à la persistance)."""
+        """Document avec un choice sans choiceId (auto-healé à la persistance)."""
         return {
-            "schemaVersion": "1.1.0",
+            "schemaVersion": UNITY_SCHEMA_VERSION,
             "nodes": [
                 {
                     "id": "START",
@@ -588,7 +550,7 @@ class TestGetLayout:
     ):
         """GET layout existant → 200, layout + revision."""
         doc_id = "my-dialogue"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         layout = {"viewport": {"x": 0, "y": 0, "zoom": 1}, "nodes": []}
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         layout_dir = tmp_path / "Layouts"
@@ -626,7 +588,7 @@ class TestGetLayout:
     ):
         """GET layout pour document existant mais layout inexistant → 404."""
         doc_id = "doc-no-layout"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         layout_dir = tmp_path / "Layouts"
         layout_dir.mkdir(parents=True, exist_ok=True)
@@ -642,7 +604,7 @@ class TestGetLayout:
     ):
         """Layout sans .layout.meta → revision 1."""
         doc_id = "layout-no-meta"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         layout = {}
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         layout_dir = tmp_path / "Layouts"
@@ -668,7 +630,7 @@ class TestPutLayout:
     ):
         """PUT layout valide + revision à jour → 200, revision."""
         doc_id = "my-dialogue"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         layout = {"viewport": {"x": 0, "y": 0, "zoom": 1}}
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         layout_dir = tmp_path / "Layouts"
@@ -706,7 +668,7 @@ class TestPutLayout:
     ):
         """PUT layout avec revision obsolète → 409 + dernier état (layout, revision)."""
         doc_id = "conflict-layout"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         current_layout = {"viewport": {"x": 0, "y": 0, "zoom": 1}}
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         layout_dir = tmp_path / "Layouts"
@@ -757,7 +719,7 @@ class TestPutLayout:
     ):
         """PUT layout sur document existant sans layout crée avec revision 1."""
         doc_id = "doc-no-layout"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         layout_dir = tmp_path / "Layouts"
         layout_dir.mkdir(parents=True, exist_ok=True)
@@ -784,7 +746,7 @@ class TestPutLayout:
     ):
         """PUT layout pour document existant sans layout, revision != 1 → 409 + {layout: {}, revision: 1}."""
         doc_id = "doc-no-layout-yet"
-        doc = _doc_v1_1_0()
+        doc = _canonical_doc()
         (tmp_path / f"{doc_id}.json").write_text(json.dumps(doc), encoding="utf-8")
         layout_dir = tmp_path / "Layouts"
         layout_dir.mkdir(parents=True, exist_ok=True)
@@ -822,7 +784,7 @@ class TestPutDocumentKeepsAuthoredChoices:
     def _document(self) -> dict[str, object]:
         """Nœud à quatre réponses à test sans texte, dont une reliée à une issue écrite."""
         return {
-            "schemaVersion": "1.1.0",
+            "schemaVersion": UNITY_SCHEMA_VERSION,
             "nodes": [
                 {
                     "id": "START",
@@ -859,8 +821,12 @@ class TestPutDocumentKeepsAuthoredChoices:
         persisted = json.loads(
             (tmp_path / f"authored-{mode}.json").read_text(encoding="utf-8")
         )
-        # Telles quelles : un targetNode « END » ajouté les ferait passer à l'export.
-        assert persisted["nodes"][0]["choices"] == document["nodes"][0]["choices"]
+        # Seuls les champs sans valeur s'en vont ; aucune cible inventée, un test se suit par ses issues.
+        blank = {"condition", "influenceDelta", "respectDelta"}
+        assert persisted["nodes"][0]["choices"] == [
+            {key: value for key, value in choice.items() if key not in blank}
+            for choice in document["nodes"][0]["choices"]
+        ]
 
     @pytest.mark.parametrize("condition", ["startState==1", "flag_rencontre"])
     def test_put_keeps_the_condition_as_typed(
@@ -869,7 +835,7 @@ class TestPutDocumentKeepsAuthoredChoices:
         """Le fichier enregistré garde la saisie ; une comparaison n'y devient pas un flag."""
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
         document = {
-            "schemaVersion": "1.1.0",
+            "schemaVersion": UNITY_SCHEMA_VERSION,
             "nodes": [
                 {
                     "id": "START",
@@ -897,6 +863,33 @@ class TestPutDocumentKeepsAuthoredChoices:
         )
         assert persisted["nodes"][0]["choices"][0]["condition"] == condition
 
+    def test_put_does_not_add_a_target_to_a_tested_choice(
+        self, client, mock_config_service, tmp_path
+    ) -> None:
+        """Le graphe n'écrit pas de ``targetNode`` sur une réponse testée : le fichier non plus."""
+        mock_config_service.get_unity_dialogues_path.return_value = tmp_path
+        choice = {
+            "choiceId": "convaincre",
+            "text": "Convaincre",
+            "test": "Raison+Rhétorique:12",
+            "testSuccessNode": "END",
+        }
+
+        response = client.put(
+            "/api/v1/documents/tested-choice",
+            json={
+                "document": {
+                    "schemaVersion": UNITY_SCHEMA_VERSION,
+                    "nodes": [{"id": "START", "line": "Hello", "choices": [choice]}],
+                },
+                "revision": 1,
+            },
+        )
+
+        assert response.status_code == 200
+        persisted = json.loads((tmp_path / "tested-choice.json").read_text(encoding="utf-8"))
+        assert persisted["nodes"][0]["choices"] == [choice]
+
     @pytest.mark.parametrize("condition", ["startState == 1", "startState==1"])
     def test_draft_saves_a_comparison_that_only_the_export_refuses(
         self, client, mock_config_service, tmp_path, condition: str
@@ -904,7 +897,7 @@ class TestPutDocumentKeepsAuthoredChoices:
         """Autosave (graphe et Éditer) : enregistrée et signalée ; l'export la refuse."""
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
         document = {
-            "schemaVersion": "1.1.0",
+            "schemaVersion": UNITY_SCHEMA_VERSION,
             "nodes": [
                 {
                     "id": "START",
@@ -940,10 +933,13 @@ class TestPutDocumentKeepsAuthoredChoices:
         assert persisted["nodes"][0]["choices"][0]["condition"] == condition
         assert [item["id"] for item in exported.json()["failed"]] == ["condition-draft"]
 
-    def test_exported_copy_still_drops_empty_tested_choices(
+    def test_exported_copy_still_drops_the_choices_nobody_wrote(
         self, client, mock_config_service, tmp_path
     ) -> None:
-        """Ce qui est nettoyé pour Unity l'est sur la copie exportée, pas sur le fichier."""
+        """Ce qui est nettoyé pour Unity l'est sur la copie exportée, pas sur le fichier.
+
+        La réponse sans texte dont une issue est écrite part : la retirer couperait cette issue.
+        """
         mock_config_service.get_unity_dialogues_path.return_value = tmp_path
         client.put(
             "/api/v1/documents/authored-export-copy",
@@ -955,10 +951,12 @@ class TestPutDocumentKeepsAuthoredChoices:
 
         assert response.status_code == 200
         exported = json.loads(response.json()["json_content"])
-        assert "choices" not in exported["nodes"][0]
+        assert [
+            (c["choiceId"], c["testSuccessNode"]) for c in exported["nodes"][0]["choices"]
+        ] == [("__idx_0", "node-suite")]
         assert (tmp_path / "authored-export-copy.json").read_bytes() == stored
 
-    def test_downloads_do_not_ship_empty_tested_choices(
+    def test_downloads_do_not_ship_the_choices_nobody_wrote(
         self, client, mock_config_service, tmp_path
     ) -> None:
         """« Télécharger » (fichier ou zip) livre une copie nettoyée, le fichier reste entier."""
@@ -984,7 +982,7 @@ class TestPutDocumentKeepsAuthoredChoices:
         with zipfile.ZipFile(io.BytesIO(bundle.content)) as archive:
             zipped = json.loads(archive.read("authored-download.json"))
         for downloaded in (single.json(), zipped):
-            assert [c["text"] for c in downloaded["nodes"][0]["choices"]] == ["Partir"]
+            assert [c["choiceId"] for c in downloaded["nodes"][0]["choices"]] == ["__idx_0", "__idx_4"]
         assert (tmp_path / "authored-download.json").read_bytes() == stored
 
 
@@ -1000,7 +998,7 @@ def test_put_document_refuses_an_unsafe_name(
     mock_config_service.get_unity_dialogues_path.return_value = unity_dir
 
     response = client.put(
-        f"/api/v1/documents/{document_id}", json={"document": _doc_v1_1_0(), "revision": 1}
+        f"/api/v1/documents/{document_id}", json={"document": _canonical_doc(), "revision": 1}
     )
 
     assert response.status_code == 422
@@ -1018,7 +1016,7 @@ def test_delete_document_removes_every_sidecar(
     layout_dir.mkdir()
     mock_config_service.get_unity_dialogues_path.return_value = dialogue_dir
     mock_config_service.get_unity_layouts_path.return_value = layout_dir
-    (dialogue_dir / "gone.json").write_text(json.dumps(_doc_v1_1_0()), encoding="utf-8")
+    (dialogue_dir / "gone.json").write_text(json.dumps(_canonical_doc()), encoding="utf-8")
     (dialogue_dir / "gone.meta").write_text(json.dumps({"revision": 1}), encoding="utf-8")
     (dialogue_dir / "gone.seq").write_text("1", encoding="utf-8")
     (layout_dir / "gone.layout.json").write_text(json.dumps({"nodes": {}}), encoding="utf-8")

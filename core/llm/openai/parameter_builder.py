@@ -72,18 +72,15 @@ class OpenAIParameterBuilder:
         return schema
 
     @staticmethod
-    def build_tool_definition(response_model: Type[BaseModel]) -> Optional[Dict[str, Any]]:
+    def build_tool_definition(response_model: Type[BaseModel]) -> Dict[str, Any]:
         """Construit la définition du tool pour Responses API.
         
         Args:
             response_model: Modèle Pydantic pour le structured output.
             
         Returns:
-            Dictionnaire avec la définition du tool pour Responses API, ou None si pas de response_model.
+            Dictionnaire avec la définition du tool pour Responses API.
         """
-        if not response_model:
-            return None
-        
         model_schema_for_tool = response_model.model_json_schema()
 
         # Normaliser le schéma pour le mode strict OpenAI (additionalProperties + required)
@@ -306,9 +303,8 @@ class OpenAIParameterBuilder:
             logger.debug(f"Utilisation du paramètre 'instructions' séparé pour {model_name}")
         
         # Tool definition pour structured output
-        tool_definition = OpenAIParameterBuilder.build_tool_definition(response_model)
-        if tool_definition:
-            responses_params["tools"] = [tool_definition]
+        if response_model is not None:
+            responses_params["tools"] = [OpenAIParameterBuilder.build_tool_definition(response_model)]
             responses_params["tool_choice"] = OpenAIParameterBuilder.build_tool_choice()
             logger.info(f"Utilisation du structured output avec le modèle: {response_model.__name__}")
             logger.info(

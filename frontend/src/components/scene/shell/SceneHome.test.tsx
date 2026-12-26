@@ -776,10 +776,10 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     } as never)
     renderHome({ canWrite: true })
     validateFromMenu()
-    expect(dialoguesAPI.validateDocumentSchema).toHaveBeenCalledExactlyOnceWith('forgeron')
     await waitFor(() =>
       expect(screen.getByTestId('schema-validation-panel')).toHaveTextContent('line manquant sur START'),
     )
+    expect(dialoguesAPI.validateDocumentSchema).toHaveBeenCalledExactlyOnceWith('forgeron')
   })
 
   it('validation du schéma en échec : le panneau dit pourquoi', async () => {

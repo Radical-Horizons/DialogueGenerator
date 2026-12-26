@@ -24,6 +24,7 @@ from services.batch_validation_service import BatchValidationService
 from services.repositories.cost_budget_repository import FileCostBudgetRepository
 from services.llm_usage_service import LLMUsageService
 from services.export_log_service import ExportLogService
+from services.llm_catalog_service import LLMCatalogService
 from services.llm_pricing_service import LLMPricingService
 from services.token_estimation_service import TokenEstimationService
 from services.cost_governance_service import CostGovernanceService
@@ -497,6 +498,22 @@ def get_llm_pricing_service(request: Request) -> LLMPricingService:
         Instance de LLMPricingService.
     """
     return LLMPricingService()
+
+
+def get_llm_catalog_service(
+    config_service: Annotated[ConfigurationService, Depends(get_config_service)],
+    pricing_service: Annotated[LLMPricingService, Depends(get_llm_pricing_service)],
+) -> LLMCatalogService:
+    """Retourne le service qui modifie ensemble le catalogue des modèles et leurs tarifs.
+
+    Args:
+        config_service: Catalogue des modèles.
+        pricing_service: Grille de tarifs.
+
+    Returns:
+        Instance de LLMCatalogService.
+    """
+    return LLMCatalogService(config_service, pricing_service)
 
 
 # Variables globales _vocab_service et _guides_service supprimées - utilisez ServiceContainer

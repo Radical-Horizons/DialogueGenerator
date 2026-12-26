@@ -22,6 +22,7 @@ from services.scene_dramatis import (
     resolve_scene_dramatis,
 )
 from services.sibling_tasks import sibling_tasks
+from services.unity_document_format import UNITY_SCHEMA_VERSION
 from services.unity_node_validation_service import (
     ChoicesMode,
     infer_choices_mode,
@@ -392,7 +393,7 @@ class DialogueTreeExpansionService:
 
         document: Dict[str, Any] = ensure_document_choice_ids(
             {
-                "schemaVersion": "1.2.0",
+                "schemaVersion": UNITY_SCHEMA_VERSION,
                 "nodes": list(node_registry.values()),
             }
         )

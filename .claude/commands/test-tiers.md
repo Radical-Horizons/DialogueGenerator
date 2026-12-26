@@ -29,7 +29,7 @@ Source de vérité détaillée : **`.claude/rules/workflow.md`** (obligations ag
 | `npm run test:smoke` | Pytest T0 + Vitest bail 1 |
 | `npm run test:premerge` | Ruff + T2 backend + ESLint + Vitest défaut |
 | `npm run test:e2e:smoke` | E2E tag `@smoke` (fichiers au 2026-12-12 : `e2e/auth.spec.ts`, `e2e/author-profiles.spec.ts`, `e2e/gdd-fiches.spec.ts`, `e2e/graph-authoring-journey.spec.ts`, `e2e/graph-load-display-nodes.spec.ts`, `e2e/scene-palette.spec.ts`, `e2e/scene-play.spec.ts`, `e2e/scene-script.spec.ts`, `e2e/settings.spec.ts`, `e2e/templates-ab-test.spec.ts`, `e2e/templates-suggestions.spec.ts`, `e2e/unity-dialogues-crud.spec.ts` ; liste à jour : `grep -l @smoke e2e/*.ts`) |
-| `npm run test:e2e:auth` | Smoke auth seul (`chromium-auth-spec`) — **gate T3 / push main** (cold `/login`) |
+| `npm run test:e2e:auth` | Smoke auth seul (`chromium-auth-spec`) — **gate T3 / push main** (cold `/login`, invité, écriture sous un compte ; serveur à vrais jetons, ports 4344/3301) |
 | `npm run test:ci:local` | **T3 entière**, comme la CI sur `main` : `.claude/rules/ci_before_push.md` |
 | `npm run test:all` | Version + pytest complet + script frontend (build + lint + unit) |
 

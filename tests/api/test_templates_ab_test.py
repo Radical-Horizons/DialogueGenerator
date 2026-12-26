@@ -23,7 +23,7 @@ from api.dependencies import (
 from api.exceptions import INTERNAL_ERROR_MESSAGE
 from api.main import app
 from api.routers.auth import get_current_user
-from api.schemas.dialogue_quality import (
+from models.dialogue_quality import (
     DialogueQualityCriterionDetail,
     EvaluateDialogueQualityResponse,
 )

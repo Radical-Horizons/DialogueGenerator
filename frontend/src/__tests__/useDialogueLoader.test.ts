@@ -99,14 +99,9 @@ describe('useDialogueLoader', () => {
     expect(toastMock).toHaveBeenCalledWith(expect.any(String), 'error')
   })
 
-  it('falls back to Unity raw JSON on missing_choice_id and toasts info', async () => {
-    const missingChoiceIdError = {
-      response: {
-        status: 422,
-        data: { error: { code: 'missing_choice_id', message: 'migrez' } },
-      },
-    }
-    const loadDialogueByDocumentIdMock = vi.fn().mockRejectedValue(missingChoiceIdError)
+  it('document introuvable : repli sur le fichier brut, sans message', async () => {
+    const notFoundError = { response: { status: 404 } }
+    const loadDialogueByDocumentIdMock = vi.fn().mockRejectedValue(notFoundError)
     const loadDialogueFromRawJsonMock = vi.fn().mockResolvedValue(undefined)
     const validateGraphMock = vi.fn().mockResolvedValue(undefined)
     getUnityDialogueMock.mockResolvedValue({
@@ -131,11 +126,10 @@ describe('useDialogueLoader', () => {
 
     expect(getUnityDialogueMock).toHaveBeenCalledWith('legacy.json')
     expect(loadDialogueFromRawJsonMock).toHaveBeenCalled()
-    expect(toastMock).toHaveBeenCalledWith(expect.stringMatching(/identifiant stable/i), 'info')
-    expect(toastMock.mock.calls.some((call) => call[1] === 'error')).toBe(false)
+    expect(toastMock).not.toHaveBeenCalled()
   })
 
-  it('keeps the previous graph when load fails after missing_choice_id fallback', async () => {
+  it('garde le graphe d’avant quand le repli échoue aussi', async () => {
     const keepNode = {
       id: 'KEEP',
       type: 'dialogueNode',
@@ -148,14 +142,9 @@ describe('useDialogueLoader', () => {
       dialogueMetadata: { filename: 'prev.json', title: 'Prev', node_count: 1, edge_count: 0 },
     })
 
-    const missingChoiceIdError = {
-      response: {
-        status: 422,
-        data: { error: { code: 'missing_choice_id' } },
-      },
-    }
+    const notFoundError = { response: { status: 404 } }
     useGraphStore.setState({
-      loadDialogueByDocumentId: vi.fn().mockRejectedValue(missingChoiceIdError),
+      loadDialogueByDocumentId: vi.fn().mockRejectedValue(notFoundError),
       validateGraph: vi.fn().mockResolvedValue(undefined),
     })
     getUnityDialogueMock.mockRejectedValue(new Error('unity down'))

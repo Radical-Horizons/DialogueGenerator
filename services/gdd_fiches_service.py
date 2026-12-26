@@ -544,12 +544,12 @@ class GddFichesService:
             title = _scene_title(document, document_id)
             replies = count_replies(_document_nodes(document))
             for ref in refs:
-                fiche = by_id.get(normalize_id(ref.entry_id)) if ref.entry_id else None
-                if fiche is None or fiche.category.key != ref.category:
-                    fiche = by_name.get((ref.category, normalize_name(ref.name)))
-                if fiche is None:
+                used = by_id.get(normalize_id(ref.entry_id)) if ref.entry_id else None
+                if used is None or used.category.key != ref.category:
+                    used = by_name.get((ref.category, normalize_name(ref.name)))
+                if used is None:
                     continue
-                key = normalize_id(fiche.id)
+                key = normalize_id(used.id)
                 per_scene = uses.setdefault(key, {})
                 current = per_scene.get(document_id)
                 if current is None or _ROLE_RANK[ref.role] < _ROLE_RANK[current.role]:

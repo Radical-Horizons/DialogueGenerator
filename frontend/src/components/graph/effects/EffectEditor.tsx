@@ -6,7 +6,7 @@ import { useFieldArray, useFormContext } from 'react-hook-form'
 import * as contextAPI from '../../../api/context'
 import { theme } from '../../../theme'
 import type { DialogueNodeData } from '../../../types/dialogueNode'
-import type { ChoiceEffectAtom } from '../../../types/choiceEffects'
+import type { ChoiceEffect } from '../../../types/choiceEffects'
 import type { CommunityResponse } from '../../../types/api'
 import {
   applyChoiceEffectsToEvalState,
@@ -22,7 +22,7 @@ export interface EffectEditorProps {
 
 const REPUTATION_AXES = ['Admiration', 'Prestige', 'Crainte'] as const
 
-function defaultEffect(kind: ChoiceEffectAtom['kind']): ChoiceEffectAtom {
+function defaultEffect(kind: ChoiceEffect['kind']): ChoiceEffect {
   switch (kind) {
     case 'set_bool':
       return { kind: 'set_bool', flagId: '', value: true }
@@ -46,7 +46,7 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
     name: base,
   })
 
-  const watchEffects = watch(base) as ChoiceEffectAtom[] | undefined
+  const watchEffects = watch(base) as ChoiceEffect[] | undefined
   const summary = useMemo(() => formatChoiceEffectsSummary(watchEffects), [watchEffects])
 
   const flagChoices = useFlagChoices()
@@ -96,7 +96,7 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
           aria-label="Ajouter un effet"
           defaultValue=""
           onChange={(e) => {
-            const k = e.target.value as ChoiceEffectAtom['kind'] | ''
+            const k = e.target.value as ChoiceEffect['kind'] | ''
             e.target.value = ''
             if (!k) return
             append(defaultEffect(k))
@@ -202,7 +202,7 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
                     onChange={(e) =>
                       update(idx, {
                         ...eff,
-                        operator: e.target.value as (ChoiceEffectAtom & { kind: 'adjust_counter' })['operator'],
+                        operator: e.target.value as (ChoiceEffect & { kind: 'adjust_counter' })['operator'],
                       })
                     }
                   >

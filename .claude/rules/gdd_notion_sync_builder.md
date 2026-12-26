@@ -10,6 +10,8 @@ paths:
   (`.env` avec `NOTION_API_KEY`).
 - Si l’appel réseau est impossible ou refusé par l’utilisateur, l’indiquer clairement plutôt que de laisser un `settings.json` supposé à jour.
 
+- `settings.json` est la base **versionnée** : seul ce script l'écrit. Ce que l'administrateur règle dans l'application va dans `settings.local.json`, ignoré par git, source par source (clé `category_file`) : `services/layered_config.py`. `status.json` n'est plus suivi par git (2026-12-26).
+
 ## Où vit quoi
 
 `GddNotionSyncService` (`gdd_notion_sync_service.py`) enchaîne les phases d'un run et tient le verrou ; chaque phase a son module (préfixe `gdd_notion` omis ci-après), qui reçoit ce dont il a besoin : périmètre `_sync_scope`, préparation et checkpoint `_sync_run_state`, une source `_sync_source`, promotion du staging `_sync_promotion`, lecture Notion `_sync_reader`, une fiche seule `gdd_notion_entity_sync.py`. Dossiers, empreintes et rechargement du contexte : `GddSyncWorkspace` (`_sync_workspace`) ; pause et annulation : `service.progress` (`_sync_progress`). Un test remplace un nom **dans le module qui l'utilise** (`gdd_notion_sync_source.write_gdd_shard_atomic`), jamais dans le service.

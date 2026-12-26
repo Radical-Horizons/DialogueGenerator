@@ -11,8 +11,7 @@ on:
     # déclenche dès qu'un seul fichier sort de cette liste : une PR mixte code+GDD lance
     # bien la CI.
     #
-    # `docs/**/*.md` et NON `docs/**` : le schéma des dialogues (`docs/resources/`) et la
-    # configuration Gunicorn (`docs/deployment/`) sont lus par le code ou par des tests.
+    # `docs/**/*.md` et NON `docs/**` : le schéma des dialogues (`docs/resources/`) est lu par le code.
     #
     # `*.md` et NON `**/*.md` : dans les filtres GitHub, `**` traverse les `/`,
     # donc `**/*.md` matcherait tout le harnais `.claude/` (agents, commandes,

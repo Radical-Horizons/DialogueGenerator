@@ -14,6 +14,7 @@ import { TEST_RESULT_EDGE_CONFIG } from './graphEdgeBuilders'
 import { choiceHasNonemptyTest } from './graphChoiceLabels'
 import { testBarPosition } from './graphNodeLayout'
 import { stableChoiceId } from './stableChoiceId'
+import { UNITY_SCHEMA_VERSION } from './unitySchemaVersion'
 
 /** Résout l’identité stable d’un choix (choiceId ou fallback index). */
 function choiceStableId(choice: UnityChoice, choiceIndex: number): string {
@@ -86,7 +87,7 @@ function determineNodeType(unityNode: UnityNode): string {
 }
 
 /**
- * Projection : document (v1.1.0 ou tableau legacy) + layout → { nodes, edges }.
+ * Projection : document (ou tableau legacy) + layout → { nodes, edges }.
  * Règle : si un choice a un test, il a FORCÉMENT un TestNode — le TestNode est la représentation
  * graphique de l'information du test (barre + 4 handles). On ne crée le TestNode qu'à partir de
  * choice.test ; la réapparition après suppression est gérée côté sauvegarde (graphToDocument).
@@ -381,5 +382,5 @@ export function graphToDocument(nodes: Node[], edges: Edge[]): UnityDocument {
     }
   }
 
-  return { schemaVersion: '1.1.0', nodes: unityNodes as UnityNode[] }
+  return { schemaVersion: UNITY_SCHEMA_VERSION, nodes: unityNodes as UnityNode[] }
 }

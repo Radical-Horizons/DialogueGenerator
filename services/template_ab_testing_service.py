@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 from api.exceptions import public_error_message
 from api.schemas.dialogue import ContextSelection
-from api.schemas.dialogue_quality import EvaluateDialogueQualityResponse
+from models.dialogue_quality import EvaluateDialogueQualityResponse
 from api.schemas.template import TemplateConfiguration
 from constants import ModelNames
 from models.llm_usage import TEMPLATE_TEST_ENDPOINT

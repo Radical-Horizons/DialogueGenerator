@@ -1,5 +1,5 @@
 /**
- * Story 18.6 (lot B) : `addChoice` et `removeChoice`. Ids libres sans doublon, 2a (la première
+ * Story 18.6 (lot B) : `addChoice` et `removeChoice`. Ids neufs, 2a (la première
  * réponse prend la suite écrite), 3a (la dernière se retire), barres de test et issues qui
  * suivent, une étape d'undo chacun, jamais fondue avec une frappe.
  */
@@ -8,10 +8,9 @@ import { useGraphStore } from '../store/graphStore'
 import { documentToGraph } from '../utils/documentToGraph'
 import { normalizeTestBars } from '../utils/graphNormalizers'
 import { toTextCardsWorkingLayout } from '../utils/syncDocLayout'
-import { maxChoicesOf, nextFreeChoiceId } from '../utils/stableChoiceId'
+import { maxChoicesOf, newChoiceId } from '../utils/stableChoiceId'
 
-vi.mock('../api/graph', () => ({
-}))
+vi.mock('../api/graph', () => ({}))
 
 function makeDocument() {
   return {
@@ -74,13 +73,13 @@ const choiceEdgesOf = (id: string) =>
     (e) => e.source === id && (e.data as { edgeType?: string } | undefined)?.edgeType === 'choice'
   )
 
+/** Jamais un rang (`choice_n_3`) : il est réservé aux réponses enregistrées sans id. */
+const NEW_ID = (nodeId: string) => new RegExp(`^choice_${nodeId}_[0-9a-f]{8}$`)
+
 describe('utils stableChoiceId (story 18.6, lot B)', () => {
-  it('nextFreeChoiceId : premier index libre, aucun doublon', () => {
-    expect(nextFreeChoiceId('n', [])).toBe('choice_n_0')
-    expect(nextFreeChoiceId('n', [{ choiceId: 'choice_n_0' }, { choiceId: 'choice_n_2' }])).toBe('choice_n_1')
-    // Une réponse sans id recevra `choice_n_1` à l'enregistrement : cet id lui est réservé.
-    expect(nextFreeChoiceId('n', [{ choiceId: 'choice_n_0' }, { text: 'sans id' }])).toBe('choice_n_2')
-    expect(nextFreeChoiceId('n', [{ text: 'sans id' }])).toBe('choice_n_1')
+  it('newChoiceId : deux auteurs qui ajoutent une réponse à la même réplique ont deux ids', () => {
+    expect(newChoiceId('n')).toMatch(NEW_ID('n'))
+    expect(newChoiceId('n')).not.toBe(newChoiceId('n'))
   })
 
   it('maxChoicesOf : 8, 4 en mode cutscene', () => {
@@ -100,12 +99,12 @@ describe('graphStore addChoice / removeChoice', () => {
     vi.restoreAllMocks()
   })
 
-  it('ajoute une réponse vide vers END, au premier id libre, en une étape d’undo', () => {
+  it('ajoute une réponse vide vers END, d’id neuf, en une étape d’undo', () => {
     const key = state().addChoice('d1')
-    expect(key).toBe('choice_d1_3')
+    expect(key).toMatch(NEW_ID('d1'))
     const choices = choicesOf('d1')
     expect(choices).toHaveLength(4)
-    expect(choices[3]).toMatchObject({ choiceId: 'choice_d1_3', text: '', targetNode: 'END' })
+    expect(choices[3]).toMatchObject({ choiceId: key, text: '', targetNode: 'END' })
     expect(docNodeOf('d1').choices).toHaveLength(4)
     expect(state().undoStack).toHaveLength(1)
     expect(state().hasUnsavedChanges).toBe(true)
@@ -114,21 +113,20 @@ describe('graphStore addChoice / removeChoice', () => {
     expect(choicesOf('d1')).toHaveLength(3)
   })
 
-  it('après une suppression, l’ajout reprend l’id libéré, sans doublon', () => {
+  it('après une suppression, l’ajout ne reprend pas l’id libéré : c’est une autre réponse', () => {
     expect(state().removeChoice('d1', 'choice_d1_1')).toBe(true)
     expect(choicesOf('d1').map((c) => c.choiceId)).toEqual(['choice_d1_0', 'choice_d1_2'])
-    expect(state().addChoice('d1')).toBe('choice_d1_1')
-    const ids = choicesOf('d1').map((c) => c.choiceId)
-    expect(ids).toEqual(['choice_d1_0', 'choice_d1_2', 'choice_d1_1'])
-    expect(new Set(ids).size).toBe(ids.length)
+    const key = state().addChoice('d1')
+    expect(key).toMatch(NEW_ID('d1'))
+    expect(choicesOf('d1').map((c) => c.choiceId)).toEqual(['choice_d1_0', 'choice_d1_2', key])
   })
 
   it('2a : la première réponse d’une réplique prend sa suite écrite, le lien reste', () => {
     expect(nodeOf('d2')!.data.nextNode).toBe('d7')
     const key = state().addChoice('d2')
-    expect(key).toBe('choice_d2_0')
+    expect(key).toMatch(NEW_ID('d2'))
     expect(choicesOf('d2')).toEqual([
-      expect.objectContaining({ choiceId: 'choice_d2_0', text: '', targetNode: 'd7' }),
+      expect.objectContaining({ choiceId: key, text: '', targetNode: 'd7' }),
     ])
     expect(nodeOf('d2')!.data.nextNode).toBeUndefined()
     expect(docNodeOf('d2').nextNode).toBeUndefined()
@@ -222,13 +220,13 @@ describe('graphStore addChoice / removeChoice', () => {
 
     state().undo()
     expect(choicesOf('d1')[0].text).toBe('Partir v')
-    expect(choicesOf('d1').map((c) => c.choiceId)).toEqual(['choice_d1_0', 'choice_d1_1', 'choice_d1_3'])
+    expect(choicesOf('d1').map((c) => c.choiceId)).toEqual(['choice_d1_0', 'choice_d1_1', key])
     state().undo()
     expect(choicesOf('d1').map((c) => c.choiceId)).toEqual([
       'choice_d1_0',
       'choice_d1_1',
       'choice_d1_2',
-      'choice_d1_3',
+      key,
     ])
     state().undo()
     expect(choicesOf('d1')[3].text).toBe('')

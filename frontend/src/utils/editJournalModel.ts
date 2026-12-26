@@ -11,22 +11,14 @@ import type {
   JournalVersion,
   JournalVersionKind,
 } from '../types/editJournal'
+import { randomUuid } from './randomId'
 import { countWords } from './sceneWordCount'
 
 /** Versions gardées entières par réplique ; les plus anciennes ne gardent que `{at, text}`. */
 export const MAX_JOURNAL_VERSIONS = 20
 
-let idSeq = 0
-
 /** Identifiant de version unique entre deux onglets (fusion par `id` au 409). */
-export function newVersionId(): string {
-  idSeq += 1
-  const random =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-  return `v-${random}-${idSeq}`
-}
+const newVersionId = () => `v-${randomUuid()}`
 
 /** Version à ajouter : `id` et `at` posés par {@link appendVersion} s'ils manquent. */
 export type NewJournalVersion = Omit<JournalVersion, 'id' | 'at'> & Partial<Pick<JournalVersion, 'id' | 'at'>>

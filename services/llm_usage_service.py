@@ -125,7 +125,7 @@ class LLMUsageService:
             Le ``call_id`` du record persisté, ou None si l'enregistrement a échoué.
         """
         try:
-            from api.middleware.billable_user_context import get_billable_user_id
+            from services.billable_user import get_billable_user_id
 
             billable_uid = get_billable_user_id()
             # Coût des tokens facturés, succès ou non. Une erreur API ne rend aucun token :
@@ -207,7 +207,7 @@ class LLMUsageService:
         self,
         call_id: str,
         dialogue_id: str,
-        node_id: str,
+        node_id: Optional[str],
         template_id: Optional[str] = None,
         template_name: Optional[str] = None,
     ) -> None:
@@ -219,7 +219,7 @@ class LLMUsageService:
         Args:
             call_id: Identifiant de l'appel LLM déjà tracké.
             dialogue_id: ID du dialogue à associer.
-            node_id: ID du nœud généré à associer.
+            node_id: ID du nœud généré à associer ; ``None`` : l'appel n'a pas produit de nœud.
             template_id: Template appliqué (UUID ou slug), optionnel.
             template_name: Nom snapshoté du template, optionnel.
         """
@@ -269,7 +269,7 @@ class LLMUsageService:
 
     def annotate_calls(
         self,
-        annotations: Sequence[Tuple[str, str]],
+        annotations: Sequence[Tuple[str, Optional[str]]],
         dialogue_id: str,
         template_id: Optional[str] = None,
         template_name: Optional[str] = None,

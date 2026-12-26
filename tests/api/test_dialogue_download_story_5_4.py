@@ -70,8 +70,8 @@ class TestGetDocumentDownload:
         assert response.status_code == 404
 
     def test_download_rejects_path_traversal_document_id(self, unity_tmp_path: Path):
-        response = client.get("/api/v1/dialogues/../etc/passwd/download")
-        assert response.status_code in (404, 422, 400)
+        response = client.get("/api/v1/dialogues/..%5C..%5Cetc%5Cpasswd/download")
+        assert response.status_code == 403
 
     def test_download_without_unity_path_returns_422(self, unity_path_unconfigured):
         response = client.get("/api/v1/dialogues/any_doc/download")

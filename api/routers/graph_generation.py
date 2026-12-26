@@ -61,7 +61,7 @@ from api.schemas.graph import (
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager
 from api.utils.batch_job_resume import resolve_resume_job_id
 from api.utils.graph_estimation import raise_if_requests_over_budget
-from api.utils.job_ownership import job_owner_key
+from services.job_ownership import job_owner_key
 from core.context.context_builder import ContextBuilder
 from core.llm.llm_client import ILLMClient
 from models.llm_usage import OPENING_ENDPOINT

@@ -17,7 +17,7 @@ from slowapi.util import get_remote_address
 
 from api.dependencies import get_auth_service, get_llm_usage_service
 from api.main import app
-from api.middleware.billable_user_context import get_billable_user_id
+from services.billable_user import get_billable_user_id
 from api.middleware.rate_limiter import rate_limit_exception_handler
 from api.routers import auth
 from api.utils.route_table import api_routes

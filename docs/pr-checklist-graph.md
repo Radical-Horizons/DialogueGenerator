@@ -15,6 +15,6 @@
 - [ ] E2E smoke : `e2e/graph-load-display-nodes.spec.ts` (chargement + drag, pas d’erreurs console en boucle).
 - [ ] E2E liens (si le PR touche une connexion ou l'autosave au chargement) : `e2e/graph-suite-link.spec.ts`, `e2e/scene-links.spec.ts`.
 
-## Migration choiceId
+## Format du document
 
-- [ ] Si le PR modifie le schéma ou l’API documents : `npm run check:migration` (ou GET `/api/v1/documents/check-migration`) ne doit pas lister de documents à migrer, ou la migration est prévue.
+- [ ] Si le PR modifie le schéma ou l’API documents : la version et la forme canonique ne changent que dans `services/unity_document_format.py` et `frontend/src/utils/unitySchemaVersion.ts` (`tests/services/test_unity_document_format.py`).

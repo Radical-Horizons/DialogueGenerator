@@ -5,15 +5,37 @@ export function isDeletedDocumentError(error: unknown): boolean {
   return (error as { response?: { status?: number } })?.response?.status === 404
 }
 
-export function revisionConflictOf(error: unknown): number | null {
-  const response = (error as { response?: { status?: number; data?: { revision?: unknown } } })
-    ?.response
-  const revision = response?.data?.revision
-  return response?.status === 409 && typeof revision === 'number' ? revision : null
+interface HttpError {
+  response?: { status?: number; data?: Record<string, unknown> }
 }
 
-export function conflictDocumentOf(error: unknown): Record<string, unknown> | undefined {
-  const document = (error as { response?: { data?: { document?: unknown } } })?.response?.data
-    ?.document
-  return document && typeof document === 'object' ? (document as Record<string, unknown>) : undefined
+/** Refus net : le serveur a répondu et n'a rien écrit. Sans réponse, ou en 5xx, on ne sait pas. */
+export function isRefusedSave(error: unknown): boolean {
+  const status = (error as HttpError)?.response?.status
+  return status !== undefined && status < 500
+}
+
+/** Corps d'un 409 de révision : l'état que tient le serveur. */
+export interface DocumentConflict {
+  document: Record<string, unknown>
+  revision: number
+  saveId?: string | null
+}
+
+export interface LayoutConflict {
+  layout: Record<string, unknown>
+  revision: number
+}
+
+function conflictBodyOf(error: unknown): Record<string, unknown> | null {
+  const response = (error as HttpError)?.response
+  return response?.status === 409 && typeof response.data?.revision === 'number' ? response.data : null
+}
+
+export function documentConflictOf(error: unknown): DocumentConflict | null {
+  return conflictBodyOf(error) as DocumentConflict | null
+}
+
+export function layoutConflictOf(error: unknown): LayoutConflict | null {
+  return conflictBodyOf(error) as LayoutConflict | null
 }

@@ -10,8 +10,8 @@ from functools import partial
 import logging
 from typing import AsyncIterator, Awaitable, Callable, List, Optional, TypeVar
 
-from api.utils.circuit_breaker import CircuitBreakerOpenError, get_llm_circuit_breaker
-from api.utils.retry import retry_with_backoff
+from core.llm.circuit_breaker import CircuitBreakerOpenError, get_llm_circuit_breaker
+from core.llm.retry import retry_with_backoff
 from core.llm.errors import LLMProviderError, provider_error_from
 from core.llm.usage_recording import mark_in_flight
 

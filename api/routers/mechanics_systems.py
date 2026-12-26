@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, status
 from api.dependencies import get_request_id, get_skill_catalog_service, get_trait_catalog_service
 from api.exceptions import InternalServerException
 from api.routers.auth import get_current_user
-from api.schemas.game_systems import (
+from models.game_systems import (
     GameSystemsIntegrationCatalogResponse,
     SkillCheckCatalogEntrySchema,
     SkillCheckCatalogResponse,

@@ -16,7 +16,7 @@ Le nom du fichier date de GPT-5 : le contenu vaut pour toutes les familles OpenA
 | `parameter_builder.py` | paramètres de la requête, schéma strict |
 | `prompt_cache.py` | coupure du prompt pour le cache |
 | `response_parser.py`, `stream_parser.py` | lecture d'une réponse entière, d'un flux |
-| `usage_tracker.py` | tokens facturés |
+| `usage_tracker.py` | tokens d'une réponse |
 
 Mistral et OpenRouter passent par leurs propres clients (`core/llm/`).
 
