@@ -25,7 +25,7 @@ Manages graph editor state.
 - Layout calculations
 
 **Graph save/sync (ADR-006):**  
-Le store est la source de vérité du document (pas de mode draft/save). À chaque modification : mutation dans le store, journal local IndexedDB (par documentId), envoi vers le serveur en micro-batch 100 ms max avec **seq** monotone. UI statut : "Synced (seq …)" / "Offline, N changes queued" / "Error" ; pas de bouton "Sauvegarder". Détails : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` (ADR-006).
+Le store est la source de vérité du document (pas de mode draft/save). À chaque modification : mutation dans le store, journal local IndexedDB (par compte et documentId), envoi vers le serveur en micro-batch 100 ms max avec **seq** monotone. UI statut : "Synced (seq …)" / "Offline, N changes queued" / "Error" ; pas de bouton "Sauvegarder". Détails : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` (ADR-006).
 
 **React Flow controlled (ADR-007):**  
 Le canvas graphe utilise React Flow en **mode controlled** : les `nodes` et `edges` affichés proviennent uniquement du store (aucun `useNodesState` / `useEdgesState`). Les handlers `onNodesChange` / `onEdgesChange` ne font qu’appeler des actions du store. Le viewport (zoom/pan) reste en état local à React Flow. Une seule source de vérité pour le document affiché → cohérence autosave, undo/redo, synchro. Undo/redo (zundo) restaure l'état du store ; avec le canvas en controlled, l'affichage suit automatiquement. Détails : `_bmad-output/initiative-dialoguegenerator/architecture/v10-architectural-decisions-adrs.md` (ADR-007).

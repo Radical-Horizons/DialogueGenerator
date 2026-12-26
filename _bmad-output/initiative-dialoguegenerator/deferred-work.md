@@ -583,6 +583,7 @@
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reprise-du-journal-apres-plantage-plan.md`
   summary: Le journal local de reprise n'est pas lié à l'utilisateur ; sur un poste partagé, un autre compte peut se voir proposer la saisie non enregistrée du précédent.
   evidence: Revue 20.28 — la clé IndexedDB est le seul `documentId` et la déconnexion ne vide rien ; ajouter l'id utilisateur à l'entrée et vider à la déconnexion.
+  status: done (dette 2026-12-26) — Entrée par compte et document (`frontend/src/utils/graphJournal.ts`, IndexedDB v3, entrées v2 reprises) ; rien n'est vidé à la déconnexion, l'auteur retrouve sa saisie en revenant (`journalRecovery.test.ts`, `graphJournal.test.ts`).
 
 - source_spec: `_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/tickets/story-reprise-du-journal-apres-plantage-plan.md`
   summary: ADR-006 décrit encore l'ancien journal snapshot/pending écrit à chaque frappe.

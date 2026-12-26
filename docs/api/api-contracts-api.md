@@ -770,13 +770,17 @@ Vérifie les documents nécessitant une migration de schéma.
 ### GET `/documents/{document_id}`
 Charge le document JSON persisté et sa révision.
 
-**Response:** `DocumentGetResponse` — `document`, `revision`, `capabilities`
+**Response:** `DocumentGetResponse` — `document`, `revision`, `saveId` (nom donné par le client à
+l'enregistrement qui a écrit cette révision, `null` sinon), `capabilities`
 (`can_read`, `can_edit`, `can_delete`, `is_owner`).
 
 ### PUT `/documents/{document_id}`
 Met à jour le document avec contrôle de révision optimiste (409 si conflit).
 
-**Request Body:** `PutDocumentRequest` — `revision`, `document`, `createOnly?`.
+**Request Body:** `PutDocumentRequest` — `revision`, `document`, `createOnly?`, `versionOrigin?`,
+`saveId?`, `afterSaveId?`. `saveId` nomme l'enregistrement : au `409`, le client reconnaît un de ses
+envois dont la réponse s'est perdue. `afterSaveId` accompagne une révision devinée (page quittée pendant
+un envoi) : `409` si la révision en place n'a pas été écrite par l'enregistrement de ce nom.
 
 **Response:** `PutDocumentResponse` — inclut `validationReport` (schéma Unity, flags, effets, **diagnostics sociaux FR94**).
 
@@ -832,11 +836,13 @@ serveur si la révision est périmée (le front fusionne par id de version et re
 ### GET `/documents/{document_id}/versions`
 Versions de la scène entière (story 10.5), de la plus récente à la plus ancienne. Le serveur les garde
 lui-même pendant `PUT /documents/{document_id}` : aucune route n'en crée, n'en supprime ni n'en restaure.
-Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, facultatif) : l'état qu'il remplace est alors
-gardé sous cette origine. Jamais lu par l'export Unity.
+Le PUT accepte `versionOrigin` (`lot`, `rename`, `restore`, `merge`, `conflict`, facultatif) : l'état qu'il
+remplace est alors gardé sous cette origine. `conflict` (même champ écrit des deux côtés) se garde à chaque
+fois, 20 sans nom au plus ; `merge` (versions réunies sans collision) garde la première puis une par
+10 minutes. Jamais lu par l'export Unity.
 
 **Response:** `SceneVersionListResponse` — `{ current: { at, by } | null, versions: [{ id, at, by, origin,
-name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|backup`
+name, replyCount }] }`, `origin` ∈ `writing|deletion|lot|rename|restore|merge|conflict|backup`
 (`backup` : ajoutée depuis une archive). Lecture ouverte à qui peut lire
 le document. `404` si le document n'existe pas.
 
@@ -1035,7 +1041,7 @@ Lists v1.1.0 documents missing `choiceId` on at least one choice (CI / pre-commi
 
 Load persisted document with `schemaVersion` and `revision`.
 
-**Response:** `DocumentGetResponse` — `{ document, schemaVersion, revision, capabilities }`, where `capabilities` contains `can_read`, `can_edit`, `can_delete`, and `is_owner`.
+**Response:** `DocumentGetResponse` — `{ document, schemaVersion, revision, saveId, capabilities }`, where `capabilities` contains `can_read`, `can_edit`, `can_delete`, and `is_owner`.
 
 **Errors:** `403` if the caller is neither owner nor administrator; `404` if missing; `400` (`missing_choice_id`) if v1.1.0 document has choices without `choiceId` (except legacy list format normalized on read).
 
@@ -1043,7 +1049,7 @@ Load persisted document with `schemaVersion` and `revision`.
 
 Validate and persist document. Optimistic locking via `revision` in body.
 
-**Request Body:** `PutDocumentRequest` — `{ document, revision, validationMode?, createOnly? }` where `validationMode` is `draft` (default, non-blocking validation) or `export` (blocking). `createOnly: true` atomically rejects an existing ID, including an owner-owned revision-1 document.
+**Request Body:** `PutDocumentRequest` — `{ document, revision, validationMode?, createOnly?, versionOrigin?, saveId?, afterSaveId? }` where `validationMode` is `draft` (default, non-blocking validation) or `export` (blocking). `createOnly: true` atomically rejects an existing ID, including an owner-owned revision-1 document.
 
 **Headers (optional):** `X-Validation-Mode` overrides body `validationMode`.
 
