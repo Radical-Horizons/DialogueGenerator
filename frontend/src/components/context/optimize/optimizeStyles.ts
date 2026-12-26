@@ -20,15 +20,8 @@ export const ruleField: CSSProperties = {
   color: theme.text.primary,
 }
 
-export const primaryButton: CSSProperties = {
-  padding: '0.35rem 0.65rem',
-  borderRadius: 6,
-  border: 'none',
-  backgroundColor: theme.button.primary.background,
-  color: theme.button.primary.color,
-  fontWeight: 600,
-  cursor: 'pointer',
-}
+/** Dimensions du bouton plein, à côté de `dg-btn-primary`. */
+export const primaryButton: CSSProperties = { padding: '0.35rem 0.65rem', borderRadius: 6 }
 
 export const secondaryButton: CSSProperties = {
   padding: '0.35rem 0.65rem',

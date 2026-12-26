@@ -141,15 +141,8 @@ export function TemplateCreatorModal({ snapshot, onClose }: TemplateCreatorModal
             data-testid="template-modal-create-btn"
             onClick={() => void create()}
             disabled={!canCreate}
-            style={{
-              ...buttonStyle,
-              backgroundColor: theme.button.primary.background,
-              border: 'none',
-              color: theme.button.primary.color,
-              fontWeight: 600,
-              cursor: canCreate ? 'pointer' : 'not-allowed',
-              opacity: canCreate ? 1 : 0.6,
-            }}
+            className="dg-btn-primary"
+            style={buttonStyle}
           >
             {isCreating ? 'Sauvegarde…' : 'Créer'}
           </button>

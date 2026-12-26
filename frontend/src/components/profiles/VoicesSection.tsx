@@ -19,6 +19,7 @@ import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import {
   redesignAccent,
   redesignFont,
+  redesignRadius,
   redesignState,
   redesignText,
 } from '../../theme/redesignTokens'
@@ -26,7 +27,6 @@ import type { SettingsSaveState } from '../../utils/settingsModel'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from '../settings/settingsStyles'
 import { VoiceEditor } from './VoiceEditor'
 import { duplicatedVoiceName, groupVoices, type VoiceSelection } from './profilesModel'
-import { theme } from '../../theme'
 
 export const NEW_VOICE_NAME = 'Nouvelle voix'
 export const VOICES_EMPTY_TEXT = 'Choisissez une voix pour la lire ou la modifier.'
@@ -181,15 +181,14 @@ export function VoicesSection({ readOnly, stacked, onSaveStateChange }: VoicesSe
             onClick={() => void handleCreate()}
             disabled={busy}
             aria-busy={busy || undefined}
+            className="dg-btn-primary"
             style={{
-              ...settingsOutlineButton,
               minHeight: touch ? TOUCH_TARGET_MIN_PX : 32,
               width: '100%',
-              border: 'none',
-              background: redesignAccent.fill,
-              color: theme.button.primary.color,
-              fontWeight: 500,
-              cursor: busy ? 'progress' : 'pointer',
+              padding: '0 14px',
+              borderRadius: redesignRadius.control,
+              fontSize: '13px',
+              cursor: busy ? 'progress' : undefined,
             }}
           >
             Nouvelle voix

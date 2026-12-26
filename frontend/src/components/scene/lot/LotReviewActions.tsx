@@ -1,14 +1,10 @@
 /** Bas de la revue : garder, rejeter, réécrire, et le parcours de la file. */
-import type { CSSProperties } from 'react'
-import { theme } from '../../../theme'
-import { redesignAccent, redesignDim, redesignHairline, redesignState, redesignText } from '../../../theme/redesignTokens'
+import { redesignDim, redesignHairline, redesignState, redesignText } from '../../../theme/redesignTokens'
 import { LOT_LABELS, type LotReviewRow } from '../../../utils/sceneLotModel'
 import { REWRITE_LABELS } from '../rewrite/rewriteLabels'
 import { monoText } from '../script/scriptModel'
-import { keyHint, outlineButton } from './lotReviewStyles'
+import { buttonBox, keyHint, outlineButton } from './lotReviewStyles'
 import type { LotReview } from './useLotReview'
-
-const dimmed = (off: boolean): CSSProperties => ({ opacity: off ? 0.55 : 1, cursor: off ? 'not-allowed' : 'pointer' })
 
 export function LotReviewActions({
   current,
@@ -40,16 +36,8 @@ export function LotReviewActions({
           aria-keyshortcuts="G"
           disabled={decided}
           onClick={() => void keep()}
-          style={{
-            ...outlineButton,
-            border: 'none',
-            padding: '0 14px',
-            background: redesignAccent.fill,
-            color: theme.button.primary.color,
-            fontSize: '13px',
-            fontWeight: 600,
-            ...dimmed(decided),
-          }}
+          className="dg-btn-primary"
+          style={{ ...buttonBox, padding: '0 14px', fontSize: '13px' }}
         >
           {LOT_LABELS.keep}
           <span style={{ ...monoText(10, '0.05em'), fontWeight: 400, opacity: redesignDim.onFill }}>G</span>
@@ -60,7 +48,7 @@ export function LotReviewActions({
           aria-keyshortcuts="R"
           disabled={decided}
           onClick={() => void reject()}
-          style={{ ...outlineButton, ...dimmed(decided) }}
+          style={outlineButton}
         >
           {LOT_LABELS.reject}
           <span style={keyHint}>R</span>
@@ -74,7 +62,7 @@ export function LotReviewActions({
             // Garder la sélection du texte : sans elle, la réécriture prend toute la réplique.
             onMouseDown={(event) => event.preventDefault()}
             onClick={onRewrite}
-            style={{ ...outlineButton, ...dimmed(rewriteOff) }}
+            style={outlineButton}
           >
             {REWRITE_LABELS.reviewButton}
             <span style={keyHint}>CTRL+K</span>

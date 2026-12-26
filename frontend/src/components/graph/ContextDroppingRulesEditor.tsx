@@ -230,16 +230,8 @@ export function ContextDroppingRulesEditor({
           onClick={handleSave}
           disabled={fieldsDisabled || saving}
           aria-describedby={readOnly ? GUEST_NOTE_ID : undefined}
-          style={{
-            fontSize: 12,
-            padding: '4px 12px',
-            cursor: readOnly ? 'not-allowed' : 'pointer',
-            opacity: readOnly ? 0.5 : 1,
-            background: theme.button.primary.background,
-            color: theme.button.primary.color,
-            border: 'none',
-            borderRadius: 4,
-          }}
+          className="dg-btn-primary"
+          style={{ fontSize: 12, padding: '4px 12px', borderRadius: 4 }}
         >
           {saving ? 'Sauvegarde…' : 'Sauvegarder'}
         </button>

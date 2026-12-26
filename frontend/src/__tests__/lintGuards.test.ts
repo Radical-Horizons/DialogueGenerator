@@ -51,3 +51,27 @@ describe('survol', () => {
     expect(await refusals(inHover(body))).toContainEqual(expect.stringContaining('dg-menu-item'))
   })
 })
+
+describe('bouton plein', () => {
+  const inButton = (style: string) =>
+    `export const LintCase = ({ off }: { off: boolean }) => <button type="button" style={{ ${style} }}>{String(off)}</button>`
+
+  it.each([
+    ['fond du bouton principal', inButton('background: theme.button.primary.background')],
+    ['derrière une garde morte', inButton('backgroundColor: theme.button.primary?.background || theme.button.default.background')],
+    ['sous condition', inButton("background: off ? 'transparent' : redesignAccent.fill")],
+    ['fond de danger', inButton('background: theme.button.danger.background')],
+    ['dans un style nommé', 'export const keepButton = { height: 30, background: redesignAccent.fill }'],
+    ['dans une fonction de style', 'export const applyStyle = (off: boolean) => ({ opacity: off ? 0.5 : 1, background: redesignAccent.fill })'],
+  ])('%s : refusé', async (_name, code) => {
+    expect(await refusals(code)).toEqual([expect.stringContaining('dg-btn-primary')])
+  })
+
+  it.each([
+    ['la classe et ses dimensions', '<button type="button" className="dg-btn-primary" style={{ height: 34 }}>Garder</button>'],
+    ['une case cochée', "<span style={{ background: on ? redesignAccent.fill : 'transparent' }} />"],
+    ['une marque dans un bouton', '<button type="button"><span style={{ background: redesignAccent.base }} />Lire</button>'],
+  ])('%s : accepté', async (_name, jsx) => {
+    expect(await refusals(`export const LintCase = ({ on }: { on: boolean }) => <>{on}${jsx}</>`)).toEqual([])
+  })
+})

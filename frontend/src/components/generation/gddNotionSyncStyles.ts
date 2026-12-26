@@ -60,20 +60,21 @@ export const inputStyle: CSSProperties = {
   color: theme.text.primary,
 }
 
+/** Dimensions d'un bouton de la sync ; le bouton plein d'une modale (« Restaurer ») y ajoute `dg-btn-primary`. */
+export const buttonBox: CSSProperties = { padding: '0.5rem 1rem', borderRadius: `${redesignRadius.control}px` }
+
 /**
- * `primary` : réservé aux modales de sync (ex. « Restaurer »). Le panneau vit dans la
- * modale Options, dont le seul bouton plein est « Appliquer » : ses actions restent
- * secondaires — contour, fond transparent.
+ * Le panneau vit dans la modale Options, dont le seul bouton plein est « Appliquer » : ses
+ * actions restent secondaires — contour, fond transparent.
  */
-export function buttonStyle(disabled: boolean, primary = false): CSSProperties {
+export function buttonStyle(disabled: boolean): CSSProperties {
   return {
-    padding: '0.5rem 1rem',
-    border: primary ? `1px solid ${theme.button.primary.background}` : `1px solid ${theme.button.default.border}`,
-    borderRadius: `${redesignRadius.control}px`,
-    backgroundColor: primary ? theme.button.primary.background : theme.button.default.background,
-    color: primary ? theme.button.primary.color : redesignText.body,
+    ...buttonBox,
+    border: `1px solid ${theme.button.default.border}`,
+    backgroundColor: theme.button.default.background,
+    color: redesignText.body,
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.6 : 1,
-    fontWeight: primary ? 600 : 500,
+    fontWeight: 500,
   }
 }

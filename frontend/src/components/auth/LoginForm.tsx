@@ -118,17 +118,11 @@ export function LoginForm() {
           />
         </label>
       </div>
-      <button 
-        type="submit" 
-        disabled={isLoading} 
-        style={{ 
-          width: '100%', 
-          padding: '0.75rem',
-          backgroundColor: theme.button.primary.background,
-          color: theme.button.primary.color,
-          border: 'none',
-          fontWeight: 600,
-          }}
+      <button
+        type="submit"
+        disabled={isLoading}
+        className="dg-btn-primary"
+        style={{ width: '100%', padding: '0.75rem' }}
       >
         {isLoading ? 'Connexion...' : 'Se connecter'}
       </button>

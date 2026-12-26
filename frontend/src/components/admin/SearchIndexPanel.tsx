@@ -114,19 +114,8 @@ export function SearchIndexPanel() {
         onClick={() => {
           void handleReindex()
         }}
-        style={{
-          marginTop: '1rem',
-          padding: '0.45rem 0.8rem',
-          border: 'none',
-          borderRadius: '6px',
-          backgroundColor: theme.button.primary.background,
-          color: theme.button.primary.color,
-          fontWeight: 600,
-          cursor:
-            isReindexing || stats?.rebuild_status === 'running'
-              ? 'not-allowed'
-              : 'pointer',
-        }}
+        className="dg-btn-primary"
+        style={{ marginTop: '1rem', padding: '0.45rem 0.8rem', borderRadius: '6px' }}
       >
         {stats?.rebuild_status === 'running' || isReindexing
           ? 'Réindexation…'

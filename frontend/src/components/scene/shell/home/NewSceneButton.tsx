@@ -1,5 +1,4 @@
-import { theme } from '../../../../theme'
-import { redesignAccent, redesignFont } from '../../../../theme/redesignTokens'
+import { redesignFont } from '../../../../theme/redesignTokens'
 
 /** À la place du bouton, pour l'invité. */
 export const SCENE_HOME_READ_ONLY = 'Lecture seule : la création de scènes demande un compte.'
@@ -13,6 +12,7 @@ export function NewSceneButton({ onClick, creating }: { onClick: () => void; cre
       disabled={creating}
       aria-busy={creating || undefined}
       aria-keyshortcuts="Alt+N"
+      className="dg-btn-primary"
       style={{
         height: 34,
         flex: 'none',
@@ -21,15 +21,9 @@ export function NewSceneButton({ onClick, creating }: { onClick: () => void; cre
         alignItems: 'center',
         gap: 9,
         padding: '0 14px',
-        border: 'none',
         borderRadius: 6,
-        background: redesignAccent.fill,
-        color: theme.button.primary.color,
-        fontFamily: 'inherit',
         fontSize: '13px',
-        fontWeight: 600,
-        cursor: creating ? 'progress' : 'pointer',
-        opacity: creating ? 0.7 : 1,
+        cursor: creating ? 'progress' : undefined,
       }}
     >
       Nouvelle scène

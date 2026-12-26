@@ -97,17 +97,8 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
         disabled={evaluateDisabled}
         aria-describedby={isGuest ? GUEST_NOTE_ID : undefined}
         onClick={() => void runEvaluate()}
-        style={{
-          padding: '0.5rem 1rem',
-          borderRadius: 6,
-          border: `1px solid ${theme.border.primary}`,
-          backgroundColor: evaluateDisabled
-            ? theme.state.hover.background
-            : theme.button.primary.background,
-          color: evaluateDisabled ? theme.text.secondary : theme.button.primary.color,
-          cursor: evaluateDisabled ? 'not-allowed' : 'pointer',
-          marginBottom: '0.75rem',
-        }}
+        className="dg-btn-primary"
+        style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
       >
         {loading ? 'Évaluation…' : 'Évaluer la qualité'}
       </button>

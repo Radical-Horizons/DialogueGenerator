@@ -91,7 +91,7 @@ export function ContextOptimizeModal({ onClose, onApplied, source }: ContextOpti
               <strong>{proposal.changes.length}</strong>
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button type="button" onClick={onClose} style={primaryButton}>
+              <button type="button" onClick={onClose} className="dg-btn-primary" style={primaryButton}>
                 Fermer
               </button>
               <button

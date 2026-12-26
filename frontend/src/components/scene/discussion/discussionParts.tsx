@@ -16,10 +16,10 @@ import {
   redesignText,
 } from '../../../theme/redesignTokens'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
+import { closedPrimaryStyle } from '../sceneStyles'
 import { monoCaps } from '../shell/contextDrawerStyles'
 import { DISCUSSION_LABELS as L, RAISED, dollarsLabel, messageTimeLabel } from './discussionLabels'
 import { useModelLabel } from './useModelLabel'
-import { theme } from '../../../theme'
 
 export { DrawerFrame } from '../shell/DrawerFrame'
 
@@ -505,6 +505,7 @@ export function QuestionComposer({
           onClick={() => {
             if (canSend) onSend()
           }}
+          className="dg-btn-primary"
           style={{
             height: 32,
             flex: 'none',
@@ -512,14 +513,10 @@ export function QuestionComposer({
             alignItems: 'center',
             gap: 9,
             padding: '0 14px',
-            border: 'none',
             borderRadius: 6,
-            background: fieldLocked ? redesignSurface.nodeHeader : redesignAccent.fill,
-            color: fieldLocked ? redesignText.muted : theme.button.primary.color,
-            fontFamily: 'inherit',
             fontSize: '13px',
-            fontWeight: 600,
-            cursor: canSend ? 'pointer' : 'not-allowed',
+            cursor: canSend ? undefined : 'not-allowed',
+            ...(fieldLocked ? closedPrimaryStyle : null),
           }}
         >
           {retry ? L.retry : L.send}
@@ -529,7 +526,7 @@ export function QuestionComposer({
               fontSize: '10px',
               fontWeight: 400,
               letterSpacing: '0.05em',
-              color: fieldLocked ? redesignText.label : theme.button.primary.color,
+              color: fieldLocked ? redesignText.label : undefined,
             }}
           >
             {L.shortcut}
