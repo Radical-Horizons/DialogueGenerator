@@ -147,7 +147,7 @@ vides) se dérivent du document en une passe.
 | Réplique d'ouverture d'une scène vide (premier emplacement, board `Fiche`) | `POST /api/v1/unity-dialogues/graph/opening/jobs` | oui : même job diffusé que `generate-node`, sans `parent_node_id` (story 20.11, chaîne unique depuis le 2026-12-26) |
 
 Toutes passent par l'estimation (`…/graph/estimate-cost`) avant l'appel et affichent le coût engagé pendant. La connexion
-parent → nouveau nœud reste faite par le front (`connectNodes` dans `generationSlice`), jamais déléguée à l'API.
+parent → nouveau nœud reste faite par le front (`placeReplies`, `utils/receivedReplies.ts`), jamais déléguée à l'API.
 
 Ajouts décidés le 2026-11-28 : dans l'emplacement, le texte tapé est la réplique et la consigne a un champ distinct ;
 `generate-node` sait n'écrire qu'une issue d'une réponse à test (20.8 lot B) ; le graphe diffuse texte et trace en direct,

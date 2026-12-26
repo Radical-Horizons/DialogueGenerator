@@ -11,6 +11,7 @@ import {
   lotReviewQueue,
   nextPending,
   nodeStatusMap,
+  parentsWithOpenSlots,
   type LotReviewRow,
 } from './sceneLotModel'
 
@@ -109,5 +110,28 @@ describe('heure d’interruption', () => {
     expect(interruptionReason(job({ status: 'cancelled' }))).toBe("Interrompu par l'auteur.")
     expect(interruptionReason(job({ status: 'interrupted', stopped_at: null }))).toBe(LOT_LABELS.byRestart(''))
     expect(clockOf('pas une date')).toBe('')
+  })
+})
+
+describe('parentsWithOpenSlots', () => {
+  const FULL = { testCriticalFailureNode: 'b', testFailureNode: 'b', testSuccessNode: 'b', testCriticalSuccessNode: 'b' }
+  const parents = (choices: Record<string, unknown>[]) =>
+    parentsWithOpenSlots([
+      { id: 'a', choices },
+      { id: 'b', choices: [] },
+    ] as never)
+
+  it.each<[string, Record<string, unknown>[], boolean]>([
+    ['réponse sans suite', [{ text: 'x' }], true],
+    ['réponse qui finit sans que l’auteur l’ait voulu', [{ text: 'x', targetNode: 'END' }], true],
+    ['réponse vers une carte absente', [{ text: 'x', targetNode: 'partie' }], true],
+    ['fin voulue', [{ text: 'x', targetNode: 'END', intendedEnd: true }], false],
+    ['réponse reliée', [{ text: 'x', targetNode: 'b' }], false],
+    ['test aux quatre issues reliées', [{ text: 'x', test: 'Force:12', ...FULL }], false],
+    ['test dont une issue manque', [{ text: 'x', test: 'Force:12', ...FULL, testFailureNode: undefined }], true],
+    ['test vide : la suite de la réponse compte', [{ text: 'x', test: ' ', targetNode: 'b' }], false],
+    ['aucune réponse', [], false],
+  ])('%s', (_name, choices, open) => {
+    expect(parents(choices)).toEqual(open ? ['a'] : [])
   })
 })

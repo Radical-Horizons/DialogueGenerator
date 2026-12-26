@@ -18,6 +18,7 @@ import { createEdgeSlice } from './slices/edgeSlice'
 import { createUndoSlice } from './slices/undoSlice'
 import { createPersistenceSlice } from './slices/persistenceSlice'
 import { createGenerationSlice } from './slices/generationSlice'
+import { createPendingReplySlice } from './slices/pendingReplySlice'
 import { createLayoutSlice } from './slices/layoutSlice'
 import { createUISlice } from './slices/uiSlice'
 import { createDialogueFlagsSlice } from './slices/dialogueFlagsSlice'
@@ -32,6 +33,7 @@ export const useGraphStore = create<GraphState>()((...args) => ({
   ...createUndoSlice(...args),
   ...createPersistenceSlice(...args),
   ...createGenerationSlice(...args),
+  ...createPendingReplySlice(...args),
   ...createLayoutSlice(...args),
   ...createDialogueFlagsSlice(...args),
   ...createSceneSlice(...args),

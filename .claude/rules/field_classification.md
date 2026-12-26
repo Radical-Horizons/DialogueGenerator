@@ -8,6 +8,10 @@ paths:
   - "core/context/**"
   - "services/context_*.py"
   - "frontend/src/components/context/**"
+  - "frontend/src/components/generation/ContextField*.tsx"
+  - "frontend/src/store/contextConfigStore.ts"
+  - "frontend/src/store/utils/contextConfigSettings.ts"
+  - "frontend/src/utils/contextFields.ts"
 ---
 # Classification des champs GDD
 
@@ -33,6 +37,7 @@ Une section vit sur la fiche sous `sections.<slug>` ; le sélecteur de champs et
 
 - `is_metadata` : Filtrage onglets (Métadonnées vs Contexte)
 - `is_essential` : Indicateur "champ essentiel" (★) et boutons de sélection
+- Front : `utils/contextFields.ts` dit quels champs sont essentiels et lesquels partent (`sentFieldConfigs`, les choisis plus les essentiels) ; `store/contextConfigStore.ts` porte la sélection, `store/utils/contextConfigSettings.ts` ce que le compte en garde, ses défauts et la reprise d'une copie locale.
 
 ## Ce qui n'entre jamais dans le prompt
 

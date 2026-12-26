@@ -115,11 +115,7 @@ export default tseslint.config(
   // Stores encore au-dessus, plafonnés à leur taille de décembre 2026 : le plafond baisse, puis la ligne part.
   ...Object.entries({
     'src/store/slices/persistenceSlice.ts': 787,
-    'src/store/slices/generationSlice.ts': 770,
-    'src/store/sceneLotStore.ts': 546,
     'src/store/editJournalStore.ts': 463,
-    'src/store/contextConfigStore.ts': 484,
-    'src/store/slices/edgeSlice.ts': 407,
     'src/store/rewriteStore.ts': 403,
   }).map(([file, max]) => ({ files: [file], rules: storeSize(max) })),
 )

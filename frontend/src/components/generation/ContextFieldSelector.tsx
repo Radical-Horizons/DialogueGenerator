@@ -4,9 +4,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import { theme } from '../../theme'
+import { isEnabledFlag } from '../../utils/contextFields'
 import { InfoIcon } from '../shared/Tooltip'
 import { ContextFieldLegend, ContextFieldRow } from './ContextFieldRow'
-import { buildFieldTree, fieldsOfTab, filterFieldTree, isEnabledFlag } from './contextFieldTree'
+import { buildFieldTree, fieldsOfTab, filterFieldTree } from './contextFieldTree'
 import { ContextUniqueFields } from './ContextUniqueFields'
 
 export interface ContextFieldSelectorProps {

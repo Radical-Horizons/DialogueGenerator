@@ -196,5 +196,14 @@ describe('user settings synchronization', () => {
       expect.objectContaining({ scene_generation: expect.anything() }),
     )
   })
-})
 
+  it('une copie illisible des réglages de contexte n’arrête pas la lecture du compte', async () => {
+    localStorage.setItem(USER_SETTING_STORAGE_KEYS.context, '{ coupé')
+    vi.mocked(getAllUserSettings).mockResolvedValue({ context: { config: { organization: 'minimal' } } })
+    const { useContextConfigStore } = await import('../store/contextConfigStore')
+
+    await synchronizeUserSettings(writer)
+
+    expect(useContextConfigStore.getState().organization).toBe('minimal')
+  })
+})

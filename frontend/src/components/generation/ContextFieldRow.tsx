@@ -1,6 +1,7 @@
-import type { FieldInfo } from '../../store/contextConfigStore'
 import { theme } from '../../theme'
-import { isEnabledFlag, type FieldNode } from './contextFieldTree'
+import type { FieldInfo } from '../../types/contextFields'
+import { isEnabledFlag } from '../../utils/contextFields'
+import type { FieldNode } from './contextFieldTree'
 
 function fieldIndicator(fieldInfo: FieldInfo, suggestedFields: readonly string[]) {
   const isSuggested = fieldInfo.suggested || suggestedFields.includes(fieldInfo.path)

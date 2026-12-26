@@ -1,6 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
 import { useContextConfigStore } from './contextConfigStore'
 import * as configAPI from '../api/config'
+import { safeStorage } from '../utils/safeStorage'
+import { USER_SETTING_STORAGE_KEYS, USER_SETTINGS_REGISTRY } from '../utils/userSettingsRegistry'
+import * as settingsSync from '../utils/userSettingsSync'
 
 vi.mock('../api/config', () => ({
   getContextFields: vi.fn(),
@@ -185,5 +188,301 @@ describe('contextConfigStore', () => {
     expect(useContextConfigStore.getState().contextOptimizationProxyThreshold).toBe(1)
     useContextConfigStore.getState().setContextOptimizationProxyThreshold(200)
     expect(useContextConfigStore.getState().contextOptimizationProxyThreshold).toBe(100)
+  })
+})
+
+const state = () => useContextConfigStore.getState()
+
+const field = (path: string, flags: { is_essential?: boolean | string; is_metadata?: boolean | string } = {}) => ({
+  path,
+  label: path,
+  type: 'string',
+  depth: 0,
+  frequency: 1,
+  suggested: false,
+  ...flags,
+})
+
+/** Drapeaux en chaîne ou en booléen, comme l'API les rend. */
+const CHARACTER_FIELDS = {
+  Nom: field('Nom', { is_essential: true, is_metadata: 'true' }),
+  Alignement: field('Alignement', { is_metadata: true }),
+  Résumé: field('Résumé', { is_essential: 'true', is_metadata: false }),
+  Voix: field('Voix'),
+}
+
+const detected = (fields: Record<string, ReturnType<typeof field>>, elementType = 'character') => ({
+  element_type: elementType,
+  total: Object.keys(fields).length,
+  fields,
+})
+
+const INITIAL = useContextConfigStore.getInitialState()
+
+describe('champs cochés', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useContextConfigStore.setState(
+      { ...INITIAL, availableFields: { character: CHARACTER_FIELDS }, essentialFields: { character: ['Repli'] } },
+      true,
+    )
+  })
+
+  it('un champ essentiel du contexte ne se décoche pas, une métadonnée essentielle oui', () => {
+    state().selectAllFields('character')
+    const before = state().fieldConfigs
+    state().toggleField('character', 'Résumé')
+    expect(state().fieldConfigs).toBe(before)
+    state().toggleField('character', 'Nom')
+    expect(state().fieldConfigs.character).toEqual(['Repli', 'Alignement', 'Résumé', 'Voix'])
+  })
+
+  it.each([
+    ['selectAllFields', ['Repli', 'Nom', 'Alignement', 'Résumé', 'Voix']],
+    ['selectEssentialFields', ['Résumé']],
+    ['selectEssentialMetadataFields', ['Nom']],
+  ] as const)('%s : ce type seul, noté comme choisi', (action, paths) => {
+    state()[action]('character')
+    expect(state().fieldConfigs).toEqual({ ...INITIAL.fieldConfigs, character: paths })
+    expect(state().fieldDefaultsInitialized).toEqual({ character: true })
+  })
+
+  it('sans champ détecté, les essentiels viennent de la configuration du serveur', () => {
+    useContextConfigStore.setState({ availableFields: {} })
+    state().selectEssentialFields('character')
+    expect(state().fieldConfigs.character).toEqual(['Repli'])
+    state().selectEssentialMetadataFields('character')
+    expect(state().fieldConfigs.character).toEqual([])
+  })
+
+  it('remettre les défauts : réglages compris, un type sans champ connu reste à remplir', () => {
+    useContextConfigStore.setState({
+      essentialFields: { character: ['Résumé'], item: ['Usage'] },
+      organization: 'minimal',
+      contextOptimizationPinnedKeys: ['characters:X'],
+      contextOptimizationStrategy: 'aggressive',
+      contextOptimizationProxyThreshold: 12,
+    })
+    state().resetToDefault()
+    expect(state()).toMatchObject({
+      fieldConfigs: {
+        character: ['Résumé', 'Nom', 'Alignement', 'Voix'],
+        location: [],
+        item: ['Usage'],
+        species: [],
+        community: [],
+      },
+      fieldDefaultsInitialized: { character: true, location: false, item: true, species: false, community: false },
+      organization: 'default',
+      contextOptimizationPinnedKeys: [],
+      contextOptimizationStrategy: 'conservative',
+      contextOptimizationProxyThreshold: 50,
+    })
+  })
+
+  it('règles d’optimisation : seuil illisible au défaut, 200 clés au plus, espaces retirés', () => {
+    state().setContextOptimizationProxyThreshold(Number.NaN)
+    expect(state().contextOptimizationProxyThreshold).toBe(50)
+    state().setContextOptimizationProxyThreshold(33.6)
+    expect(state().contextOptimizationProxyThreshold).toBe(34)
+    state().setContextOptimizationPinnedKeys([' a ', '', ...Array.from({ length: 300 }, (_, i) => `k${i}`)])
+    expect(state().contextOptimizationPinnedKeys).toHaveLength(200)
+    expect(state().contextOptimizationPinnedKeys[0]).toBe('a')
+  })
+})
+
+describe('lectures du serveur', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockConfigAPI.invalidateContextFieldsCache.mockResolvedValue(undefined)
+    useContextConfigStore.setState(INITIAL, true)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('détecter garde les champs déjà choisis, et range les champs propres à une fiche', async () => {
+    useContextConfigStore.setState({ fieldConfigs: { ...INITIAL.fieldConfigs, character: ['Voix'] } })
+    mockConfigAPI.getContextFields.mockResolvedValue({
+      ...detected(CHARACTER_FIELDS),
+      unique_fields_by_item: { Akthar: { Tic: 'Tic' } },
+    })
+    const detection = state().detectFields('character')
+    expect(state().isLoading).toBe(true)
+    await detection
+    expect(state()).toMatchObject({
+      isLoading: false,
+      fieldConfigs: { character: ['Voix'] },
+      fieldDefaultsInitialized: {},
+      availableFields: { character: CHARACTER_FIELDS },
+      uniqueFieldsByItem: { character: { Akthar: { Tic: 'Tic' } } },
+    })
+  })
+
+  it('détecter aboutit même si le cache ne s’invalide pas', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mockConfigAPI.invalidateContextFieldsCache.mockRejectedValue(new Error('cache'))
+    mockConfigAPI.getContextFields.mockResolvedValue(detected(CHARACTER_FIELDS))
+    await state().detectFields('character')
+    expect(Object.keys(state().availableFields.character)).toHaveLength(4)
+    expect(warn).toHaveBeenCalledOnce()
+  })
+
+  it('une détection refusée se dit et remonte', async () => {
+    mockConfigAPI.getContextFields.mockRejectedValue(new Error('GDD absent'))
+    await expect(state().detectFields('character')).rejects.toThrow('GDD absent')
+    expect(state()).toMatchObject({ isLoading: false, error: 'GDD absent' })
+  })
+
+  it('suggestions : rangées par type, un échec ne bloque rien', async () => {
+    mockConfigAPI.getFieldSuggestions.mockResolvedValueOnce({ element_type: 'item', suggested_fields: ['Usage'] })
+    await state().loadSuggestions('item', 'marchandage')
+    expect(mockConfigAPI.getFieldSuggestions).toHaveBeenCalledWith('item', 'marchandage')
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockConfigAPI.getFieldSuggestions.mockRejectedValueOnce(new Error('non'))
+    await state().loadSuggestions('character')
+    expect(state().suggestions).toEqual({ item: ['Usage'] })
+    expect(error).toHaveBeenCalledOnce()
+  })
+
+  it('défauts du serveur : seuls les types jamais réglés prennent tous leurs champs', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    useContextConfigStore.setState({
+      fieldConfigs: { ...INITIAL.fieldConfigs, location: ['Climat'] },
+      fieldDefaultsInitialized: { species: true },
+    })
+    mockConfigAPI.getDefaultFieldConfig.mockResolvedValue({
+      essential_fields: { character: ['Résumé'], item: ['Usage'] },
+      default_fields: { community: ['Rites'] },
+    })
+    mockConfigAPI.getContextFields.mockImplementation(async (elementType) => {
+      if (elementType === 'community') throw new Error('illisible')
+      return elementType === 'character'
+        ? detected(CHARACTER_FIELDS)
+        : detected({ Poids: field('Poids') }, elementType)
+    })
+    await state().loadDefaultConfig()
+
+    expect(mockConfigAPI.getContextFields.mock.calls.map(([type]) => type)).toEqual(['character', 'item', 'community'])
+    expect(state()).toMatchObject({
+      essentialFields: { character: ['Résumé'], item: ['Usage'] },
+      fieldConfigs: {
+        character: ['Résumé', 'Nom', 'Alignement', 'Voix'],
+        location: ['Climat'],
+        item: ['Usage', 'Poids'],
+        species: [],
+        community: ['Rites'],
+      },
+      fieldDefaultsInitialized: { character: true, item: true, species: true, community: true },
+    })
+    expect(Object.keys(state().availableFields)).toEqual(['character', 'item'])
+    expect(warn).toHaveBeenCalledOnce()
+  })
+
+  it('défauts du serveur illisibles : rien ne change', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockConfigAPI.getDefaultFieldConfig.mockRejectedValue(new Error('hors ligne'))
+    await state().loadDefaultConfig()
+    expect(state().fieldConfigs).toBe(INITIAL.fieldConfigs)
+    expect(error).toHaveBeenCalledOnce()
+  })
+
+  it('aperçu : essentiels d’abord, budget par défaut, échec dit et remonté', async () => {
+    useContextConfigStore.setState({
+      fieldConfigs: { character: ['Voix', 'Résumé'] },
+      essentialFields: { character: ['Résumé'] },
+      organization: 'narrative',
+    })
+    mockConfigAPI.previewContext.mockResolvedValueOnce({ preview: 'texte', tokens: 3 })
+    await expect(state().getPreview({ characters: ['Akthar'] }, 'Une forge')).resolves.toEqual({
+      preview: 'texte',
+      tokens: 3,
+    })
+    expect(mockConfigAPI.previewContext).toHaveBeenCalledWith({
+      selected_elements: { characters: ['Akthar'] },
+      field_configs: { character: ['Résumé', 'Voix'] },
+      organization_mode: 'narrative',
+      scene_instruction: 'Une forge',
+      max_tokens: 70000,
+    })
+    mockConfigAPI.previewContext.mockRejectedValueOnce(new Error('trop long'))
+    await expect(state().getPreview({}, '', 10)).rejects.toThrow('trop long')
+    expect(state().error).toBe('trop long')
+  })
+})
+
+describe('copie du poste et du compte', () => {
+  const rehydrate = async (persisted: Record<string, unknown>) => {
+    safeStorage.setItem(USER_SETTING_STORAGE_KEYS.context, JSON.stringify({ state: persisted, version: 0 }))
+    await useContextConfigStore.persist.rehydrate()
+  }
+
+  beforeEach(() => useContextConfigStore.setState(INITIAL, true))
+  afterEach(() => vi.restoreAllMocks())
+
+  it('même version : les choix reviennent, les règles hors bornes sont ramenées', async () => {
+    await rehydrate({
+      fieldConfigs: { character: ['Voix'] },
+      fieldDefaultsInitialized: { item: true },
+      fieldDefaultsVersion: 2,
+      organization: 'narrative',
+      contextOptimizationPinnedKeys: ['a', 'a'],
+      contextOptimizationStrategy: 'aggressive',
+      contextOptimizationProxyThreshold: 900,
+    })
+    expect(state()).toMatchObject({
+      fieldConfigs: { character: ['Voix'], location: [], item: [], species: [], community: [] },
+      fieldDefaultsInitialized: { character: true, item: true },
+      organization: 'narrative',
+      contextOptimizationPinnedKeys: ['a'],
+      contextOptimizationStrategy: 'aggressive',
+      contextOptimizationProxyThreshold: 100,
+    })
+  })
+
+  it('version précédente des défauts : les champs repartent de zéro, les autres réglages restent', async () => {
+    await rehydrate({
+      fieldConfigs: { character: ['Voix'] },
+      fieldDefaultsInitialized: { character: true },
+      organization: 'minimal',
+      contextOptimizationStrategy: 'inconnue',
+    })
+    expect(state()).toMatchObject({
+      fieldConfigs: INITIAL.fieldConfigs,
+      fieldDefaultsInitialized: {},
+      fieldDefaultsVersion: 2,
+      organization: 'minimal',
+      contextOptimizationPinnedKeys: [],
+      contextOptimizationStrategy: 'conservative',
+      contextOptimizationProxyThreshold: 50,
+    })
+  })
+
+  it('valeur du compte : ses clés remplacent celles du poste, une forme inattendue est ignorée', () => {
+    const entry = USER_SETTINGS_REGISTRY.find(({ namespace }) => namespace === 'context')!
+    state().setContextOptimizationPinnedKeys(['a'])
+    entry.write({ fieldConfigs: { character: ['Nom'] }, organization: null })
+    entry.write(['pas', 'un', 'objet'])
+    expect(state()).toMatchObject({
+      fieldConfigs: { character: ['Nom'] },
+      organization: 'default',
+      contextOptimizationPinnedKeys: ['a'],
+    })
+  })
+
+  it('seul un réglage gardé part au compte, avec tous les autres', () => {
+    const queued = vi.spyOn(settingsSync, 'queueUserSettingUpdate').mockImplementation(() => {})
+    useContextConfigStore.setState({ isLoading: true, suggestions: { item: ['x'] } })
+    expect(queued).not.toHaveBeenCalled()
+    state().setOrganization('narrative')
+    expect(queued).toHaveBeenCalledExactlyOnceWith('context', 'config', {
+      fieldConfigs: INITIAL.fieldConfigs,
+      fieldDefaultsInitialized: {},
+      fieldDefaultsVersion: 2,
+      organization: 'narrative',
+      contextOptimizationPinnedKeys: [],
+      contextOptimizationStrategy: 'conservative',
+      contextOptimizationProxyThreshold: 50,
+    })
+    const stored = JSON.parse(safeStorage.getItem(USER_SETTING_STORAGE_KEYS.context)!) as { state: unknown }
+    expect(stored.state).toEqual(queued.mock.calls[0][2])
   })
 })
