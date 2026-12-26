@@ -153,7 +153,7 @@ function readPathNodes(raw: unknown): ScriptNode[] {
   const nodes = readNodes(raw)
   const ids = new Set(nodes.map((node) => node.id))
   const keepsAbsentTarget = (choice: ScriptChoice | null): boolean =>
-    Boolean(choice?.targetNode) && choiceHasNonemptyTest(choice) && !ids.has(choice?.targetNode as string)
+    choice !== null && !!choice.targetNode && choiceHasNonemptyTest(choice) && !ids.has(choice.targetNode)
   return nodes.map((node) =>
     Array.isArray(node.choices) && node.choices.some(keepsAbsentTarget)
       ? {
