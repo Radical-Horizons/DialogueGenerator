@@ -299,7 +299,7 @@ export function SceneSheetMenu({
       {snapshot ? (
         // La fenêtre de création garde ÉCHAP : elle l'ignore pendant l'enregistrement.
         <SceneWindowFocus trigger={triggerRef}>
-          <TemplateCreatorModal isOpen snapshot={snapshot} onClose={() => setSnapshot(null)} />
+          <TemplateCreatorModal snapshot={snapshot} onClose={() => setSnapshot(null)} />
         </SceneWindowFocus>
       ) : null}
     </>
