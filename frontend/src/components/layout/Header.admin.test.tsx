@@ -7,9 +7,6 @@ import { Header } from './Header'
 import { useAuthStore } from '../../store/authStore'
 
 vi.mock('../../store/authStore', () => ({ useAuthStore: vi.fn() }))
-vi.mock('../../hooks/useCommandPalette', () => ({
-  useCommandPalette: () => ({ open: vi.fn() }),
-}))
 vi.mock('../../hooks/useKeyboardShortcuts', () => ({
   useKeyboardShortcuts: vi.fn(),
 }))

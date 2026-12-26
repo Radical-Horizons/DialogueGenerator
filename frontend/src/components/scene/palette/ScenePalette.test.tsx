@@ -391,6 +391,23 @@ describe('ScenePalette (story 20.25, lot C)', () => {
     expect(useCommandPaletteStore.getState().isOpen).toBe(false)
   })
 
+  it('clavier logiciel ouvert (story 17.4) : la fenêtre s’arrête au-dessus de lui', () => {
+    const originalHeight = window.innerHeight
+    try {
+      Object.defineProperty(window, 'innerHeight', { value: 640, configurable: true, writable: true })
+      Object.defineProperty(window, 'visualViewport', {
+        value: Object.assign(new EventTarget(), { offsetTop: 0, height: 340 }),
+        configurable: true,
+      })
+      renderPalette()
+      openWithFocusOn('avant')
+      expect(screen.getByRole('dialog').style.maxHeight).toBe('calc(100vh - 372px)')
+    } finally {
+      Reflect.deleteProperty(window, 'visualViewport')
+      Object.defineProperty(window, 'innerHeight', { value: originalHeight, configurable: true, writable: true })
+    }
+  })
+
   it('rangées de 44 px sous 1024 px, hauteurs du board au-dessus', () => {
     const original = window.matchMedia
     const stubWidth = (wide: boolean) => {

@@ -149,7 +149,7 @@ Chaque board dit en pied ce qui est un exemple (coûts, heures, textes généré
 | **Tiroir temporaire** | 380 px, ÉCHAP ferme : Contexte, Versions, Lot, Discussion. | colonne droite, `ContextDetail` |
 | **Tiroir Discussion** | Discuter avec l'IA d'une réplique (« Pourquoi ? ») ou poser une question depuis la palette : génération d'origine en diff, résumé de réflexion, limite affichée, messages avec leur coût. Depuis 20.23, première section « INTENTION DÉCLARÉE À LA GÉNÉRATION », avant « CE QUI A ÉTÉ GÉNÉRÉ » et seulement si la génération en porte une (sinon rien) : libellé en mono capitales 10 px (`letter-spacing` 0,1em, texte secondaire), intention en 13,5 px (interligne 1,55, texte courant), section au même cadre que les autres (14 px × 20 px, filet bas) ; absente du board `Discussion`, qui précède la story. | nouveau ; back-end PR #103 (architecture A15) |
 | **Ambiance** | Teinte de lieu sur les fonds, portraits en puce (28 px) et en marge (44 px), couvertures à l'accueil. | nouveau (architecture A16) |
-| **Palette** | Recherche + commandes avec raccourcis. | `CommandPalette` (étendue) |
+| **Palette** | Recherche + commandes avec raccourcis. | `ScenePalette` (seule palette de l'app) |
 | **Note de marge** | Relecture à la demande (qualité, slop, langue). | `GraphQualityLlmPanel`, `GraphAiSlopPanel` |
 
 ## 8. Interactions et raccourcis

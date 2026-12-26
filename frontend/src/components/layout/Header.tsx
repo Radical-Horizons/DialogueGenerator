@@ -4,10 +4,11 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
-import { useCommandPalette } from '../../hooks/useCommandPalette'
+import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { settingsHref } from '../../utils/settingsModel'
 import { useOpenSettings } from '../../hooks/useOpenSettings'
+import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
 import { AccountMenu } from './AccountMenu'
 import { theme } from '../../theme'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
@@ -41,7 +42,7 @@ const headerMonoLinkStyle: CSSProperties = {
 
 export function Header() {
   const { user, isAuthenticated } = useAuthStore()
-  const commandPalette = useCommandPalette()
+  const openPalette = useCommandPaletteStore((s) => s.open)
   const { openSettings } = useOpenSettings()
   // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
   const canOpenSettings = Boolean(isAuthenticated && user && user.role !== 'guest')
@@ -49,7 +50,7 @@ export function Header() {
     [
       {
         key: 'ctrl+k',
-        handler: () => commandPalette.open(),
+        handler: openScenePaletteUnlessSelection,
         description: 'Ouvrir la palette de commandes',
         enabled: isAuthenticated,
       },
@@ -60,7 +61,7 @@ export function Header() {
         enabled: canOpenSettings,
       },
     ],
-    [canOpenSettings, openSettings, isAuthenticated, commandPalette]
+    [canOpenSettings, openSettings, isAuthenticated]
   )
 
   return (
@@ -152,7 +153,7 @@ export function Header() {
           {/* Écran 1c : la recherche est un libellé mono, pas un champ. */}
           <button
             type="button"
-            onClick={() => commandPalette.open()}
+            onClick={openPalette}
             aria-label="Rechercher une action, un personnage, un lieu"
             style={{
               display: 'flex',
