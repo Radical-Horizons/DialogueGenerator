@@ -280,7 +280,7 @@ class GenerationStreamSink:
 
     Args:
         model_name: Modèle facturé (prix de ``LLMPricingService``).
-        publish: Reçoit chaque événement ``draft`` / ``trace`` (``None`` : rien n'est publié).
+        publish: Reçoit chaque événement ``sent`` / ``draft`` / ``trace`` (``None`` : rien n'est publié).
         stopped_by_author: Dit si l'auteur a demandé l'arrêt (sinon : panne, délai, arrêt du serveur).
         pricing_service: Service de prix (``calculate_cost``) ; absent = coût 0.
         draft_interval_seconds: Écart minimal entre deux brouillons publiés.
@@ -380,7 +380,10 @@ class GenerationStreamSink:
         *,
         simulated: bool = False,
     ) -> None:
-        """Le prompt part : ses tokens sont engagés dès maintenant.
+        """Le prompt part : ses tokens sont engagés dès maintenant, et l'auteur le voit.
+
+        Le premier morceau peut tarder (raisonnement muet) ou ne jamais venir (modèle qui rend sa
+        réponse d'un bloc) : sans cet événement, le coût affiché resterait à 0 jusqu'à la fin.
 
         Args:
             prompt: Prompt utilisateur envoyé.
@@ -392,6 +395,7 @@ class GenerationStreamSink:
         if self._started_at is None:
             self._started_at = self._clock()
         self.prompt_tokens += self._count(prompt or "") + self._count(system_prompt or "")
+        self._emit({"type": "sent"})
 
     def feed(self, chunk: StreamChunk) -> None:
         """Reçoit un morceau du flux et publie ce qui a changé.

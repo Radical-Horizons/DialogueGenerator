@@ -15,6 +15,8 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 
 import httpx
 import pytest
+from openai import APIStatusError
+from openai.types.chat import ChatCompletion
 from unittest.mock import MagicMock
 
 from api.dependencies import (
@@ -44,9 +46,11 @@ from api.utils.sse_stream import (
 from api.services.generation_job_manager import get_job_manager
 from api.services.scene_lot_job_manager import SceneLotJobManager
 from core.llm.answers import UnusableAnswer, UnusableReason
+from core.llm.chat_tools_client import ChatToolsClient
 from core.llm.errors import LLMProviderError
 from core.llm.llm_client import DummyLLMClient, ILLMClient
 from core.llm.openai.stream_parser import StreamChunk
+from core.llm.tracking_format import STRUCTURED_TOOL_NAME
 from core.llm.usage_recording import INTERRUPTED_MESSAGE
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 from services.configuration_service import ConfigurationService
@@ -156,6 +160,40 @@ class StreamingNodeClient(ILLMClient):
     async def generate_variants(self, **_: Any) -> List[Any]:
         """La voie diffusée doit être prise sous puits."""
         raise AssertionError("appel d'un bloc inattendu")
+
+
+class OneBlockClient(ChatToolsClient):
+    """Modèle qui ne diffuse pas : client commun de Mistral et d'OpenRouter, fournisseur simulé.
+
+    La réponse, ou ``failure`` à sa place, attend ``gate``.
+    """
+
+    default_model = MODEL
+    tool_choice = "any"
+
+    def __init__(self, usage: LLMUsageService, request_id: str, failure: Optional[Exception] = None) -> None:
+        super().__init__(None, usage_service=usage, request_id=request_id, endpoint="graph/generate-node")
+        self.gate = asyncio.Event()
+        self.failure = failure
+
+    async def _complete(self, params: Dict[str, Any]) -> ChatCompletion:
+        """Une réplique à deux réponses, 900 + 120 tokens."""
+        await self.gate.wait()
+        if self.failure is not None:
+            raise self.failure
+        choices = [{"text": "Une chambre"}, {"text": "Rien du tout"}]
+        arguments = json.dumps(
+            {"title": "Scène", "node": {"displayName": "Accueil", "line": LINE, "choices": choices}}
+        )
+        call = {"id": "c", "type": "function", "function": {"name": STRUCTURED_TOOL_NAME, "arguments": arguments}}
+        return ChatCompletion.model_validate({
+            "id": "r", "object": "chat.completion", "created": 0, "model": MODEL,
+            "choices": [{
+                "index": 0, "finish_reason": "stop",
+                "message": {"role": "assistant", "content": None, "tool_calls": [call]},
+            }],
+            "usage": {"prompt_tokens": 900, "completion_tokens": 120, "total_tokens": 1020},
+        })
 
 
 def _parent(choices: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -294,20 +332,20 @@ async def _start(http: httpx.AsyncClient, body: Dict[str, Any]) -> str:
 async def test_continuation_streams_trace_drafts_then_complete(
     api: Dict[str, Any], usage: LLMUsageService
 ) -> None:
-    """Suite diffusée : trace puis brouillons croissants, `complete` avec nœud et coût réel."""
+    """Suite diffusée : départ, trace puis brouillons croissants, `complete` avec nœud et coût réel."""
     api["state"]["make"] = lambda request_id: StreamingNodeClient(usage, request_id)
     job_id = await _start(api["http"], _continuation_body())
     events = await _drain(job_id)
     types = [event["type"] for event in events]
 
-    assert types[0] == "trace" and "draft" in types and types[-1] == "complete"
+    assert types[:2] == ["sent", "trace"] and "draft" in types and types[-1] == "complete"
     assert all("cost_engaged_usd" in event for event in events)
     assert all(isinstance(event.get("received_tokens"), int) for event in events)
     drafts = [event["draft"] for event in events if event["type"] == "draft"]
     assert all(LINE.startswith(draft["line"]) for draft in drafts)
     assert drafts[-1] == {"title": "L'aubergiste", "line": LINE, "choices": ["Une chambre", "Rien du tout"]}
     engaged = [event["cost_engaged_usd"] for event in events if event["type"] != "complete"]
-    assert engaged == sorted(engaged) and engaged[-1] > 0
+    assert engaged == sorted(engaged) and engaged[0] > 0
 
     complete = events[-1]
     assert complete["cost_usd"] == pytest.approx(0.0123)
@@ -324,6 +362,58 @@ async def test_continuation_streams_trace_drafts_then_complete(
     assert result["suggested_connections"][0]["via_choice_index"] == 0
     assert api["state"]["clients"][0].reasoning_summary == "auto"
     assert [event["_id"] for event in events] == list(range(len(events)))
+
+
+async def _first_event(job_id: str) -> Dict[str, Any]:
+    """Premier événement du job, avant toute réponse du modèle."""
+    job = get_job_manager().get_job(job_id)
+    for _ in range(200):
+        if job["events"]:
+            return dict(job["events"][0])
+        await asyncio.sleep(0.01)
+    raise AssertionError("aucun événement publié")
+
+
+@both
+async def test_one_block_model_shows_its_cost_from_the_start(
+    api: Dict[str, Any], make_body: Any, usage: LLMUsageService
+) -> None:
+    """Modèle sans diffusion : le prompt compte dès son départ, le coût réel remplace l'estimation."""
+    api["state"]["make"] = lambda request_id: OneBlockClient(usage, request_id)
+    job_id = await _start(api["http"], make_body())
+
+    sent = await _first_event(job_id)
+    assert (sent["type"], sent["received_tokens"]) == ("sent", 0)
+    assert sent["cost_engaged_usd"] > 0
+
+    api["state"]["clients"][0].gate.set()
+    events = await _drain(job_id)
+    [record] = usage.repository.get_all()
+    assert [event["type"] for event in events] == ["sent", "complete"]
+    assert events[-1]["cost_engaged_usd"] == pytest.approx(record.estimated_cost)
+    assert (record.success, record.prompt_tokens, record.completion_tokens) == (True, 900, 120)
+
+
+@pytest.mark.parametrize("stopped", [True, False], ids=["interrompu", "refusé"])
+async def test_one_block_call_is_recorded_once(
+    api: Dict[str, Any], usage: LLMUsageService, stopped: bool
+) -> None:
+    """Interrompu ou refusé, l'appel d'un modèle sans diffusion n'a que la ligne écrite par son client."""
+    refused = httpx.Response(400, request=httpx.Request("POST", "https://fournisseur.test"))
+    refusal = APIStatusError("refus", response=refused, body=None)
+    api["state"]["make"] = lambda request_id: OneBlockClient(usage, request_id, failure=refusal)
+    job_id = await _start(api["http"], _continuation_body())
+    await _first_event(job_id)
+
+    if stopped:
+        await api["http"].post(f"{JOBS}/{job_id}/cancel")
+    else:
+        api["state"]["clients"][0].gate.set()
+    last = (await _drain(job_id))[-1]
+
+    [record] = usage.repository.get_all()
+    assert (last["type"], record.interrupted) == (("cancelled", True) if stopped else ("error", False))
+    assert (last["cost_engaged_usd"] > 0) is (record.estimated_cost > 0) is stopped
 
 
 @both
@@ -891,6 +981,7 @@ async def test_idle_stream_sends_heartbeat(
     job_id = await _start(api["http"], _opening_body())
     follower = stream_graph_generation(job_id)
 
+    assert '"type": "sent"' in await asyncio.wait_for(follower.__anext__(), timeout=5)
     assert await asyncio.wait_for(follower.__anext__(), timeout=5) == SSE_HEARTBEAT
     await follower.aclose()
     await api["http"].post(f"{JOBS}/{job_id}/cancel")
