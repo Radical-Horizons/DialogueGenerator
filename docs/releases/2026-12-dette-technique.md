@@ -72,19 +72,16 @@ Routes retirées, sans appelant dans l'interface : `GET /unity-dialogues/{filena
 
 | Sujet | Pourquoi |
 |---|---|
-| 26 flags portés par deux pages Notion | À trancher dans Notion : deux pages, un seul nom |
+| Flags en double dans Notion | Réunion dans une page par flag engagée le 2026-12-27. Reste à mettre les pages en trop à la corbeille, à renommer les deux flags mal nommés, puis à relancer la synchro des Flags |
 | Catalogue CSV de Unity | Non régénéré : `python -m scripts.generate_unity_catalogs_from_gdd --flags` |
 | Fluidité du glisser à 500 répliques | Demande une machine avec carte graphique : `PERF_STRICT=1 npm run test:perf:graph` |
 | openai 3, mistralai 3, sentry-sdk 3 | Versions majeures écartées, sans gain pour l'application |
 | Trois entrées de `deferred-work.md` | Fonctions à décider, pas des défauts : extrait surligné dans la recherche, lignes de diagnostic qualitatives, forçage par influence dans Jouer |
 
-Noms des 26 flags : `Flag_faction_dragovitsa_{acces_profondeurs,schisme,siege_symbolique,statut,vote_critique}`,
-`Flag_perso_enlumineur_{oeuvres_examinees,reaction_art,situation_eonunde}`,
-`Flag_perso_glossaire_{connaissance,effacement,indexeurs}`, `Flag_perso_ilyena_{archives_acces,revele}`,
-`Flag_perso_premier_arc_outcome`, `Flag_perso_rhylos_{arc_lettre,sept_voix}`,
-`Flag_perso_veth_kadur_{archives_etat,temoignage}`, `Flag_perso_vokh_taleth_{connaissance,outils,projet_secret}`,
-`Flag_quete_autre_soeur_issue`, `Flag_quete_cendoei_{noeud_justice,sanctio_expo,vengeance_arc}`,
-`Flag_quete_glossaire_arc_outcome`.
+31 noms étaient portés par plusieurs pages. Deux d'entre eux désignent des flags différents, à renommer :
+l'issue de l'arc de Laios porte le nom `Flag_perso_premier_arc_outcome`, et celle des Textes Effacés le nom
+`Flag_quete_glossaire_arc_outcome`. Jusqu'à la synchro, l'application garde la fiche « Défini » au plus grand
+numéro.
 
 Limites connues, sans correctif prévu :
 
