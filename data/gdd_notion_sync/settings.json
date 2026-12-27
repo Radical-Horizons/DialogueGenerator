@@ -60,10 +60,10 @@
     },
     {
       "kind": "database",
-      "notion_id": "1886e4d2-1b45-81df-8b05-fcdd43604be5",
+      "notion_id": "959f9c1b-e07d-47c2-a7f0-92da346e39af",
       "category_file": "Dialogues.json",
       "notion_data_source_ids": [
-        "1886e4d2-1b45-815b-b768-000bd34750ab"
+        "0b5b24ac-6a07-4de0-965a-6227a86f0f55"
       ]
     },
     {
@@ -205,11 +205,6 @@
       "kind": "database",
       "notion_id": "75ab57dc-e48c-4172-8cab-d48f45bda04e",
       "category_file": "Inventaires_PNJ.json"
-    },
-    {
-      "kind": "database",
-      "notion_id": "09204171-5d4d-40e8-9237-d7bac6a5c1a0",
-      "category_file": "Valeurs_de_Flag.json"
     },
     {
       "kind": "page",
@@ -637,7 +632,6 @@
     "Structure_Narrative.json",
     "Systèmes_de_jeu.json",
     "Table_des_patterns.json",
-    "Valeurs_de_Flag.json",
     "Vocabulaire_Alteir.json"
   ],
   "mirror_rebuild_on_full_sync": false,
