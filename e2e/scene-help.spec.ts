@@ -259,7 +259,7 @@ test.describe('Aide', () => {
     await page.goto(`/scene?scene=${id}&vue=graphe`)
     await capture(page, 'issues-test', await showCardAtFullZoom(page, 'START'), 6)
 
-    await page.setViewportSize({ width: 880, height: 900 })
+    await page.setViewportSize({ width: 880, height: 1024 })
     await page.keyboard.press('Alt+3')
     const play = page.getByTestId('play-view')
     await play.getByLabel('Attribut Intelligence').fill('5')
@@ -268,7 +268,7 @@ test.describe('Aide', () => {
     await play.getByRole('button', { name: new RegExp(SECOND_REPLY) }).click()
     await expect(play).toContainText('Personne ne pêche')
     await page.waitForTimeout(800)
-    await capture(page, 'jouer-test', play, 0, 45)
+    await capture(page, 'jouer-test', play, 0, 107)
   })
 
   /** Page entière, pour la comparer au board `Aide`. */

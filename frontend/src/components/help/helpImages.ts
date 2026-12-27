@@ -22,7 +22,7 @@ export interface HelpImage {
 export const HELP_IMAGES: Readonly<Record<string, HelpImage>> = {
   emplacement: { width: 664, height: 263, src: { nuit: emplacementNuit, papier: emplacementPapier } },
   'issues-test': { width: 512, height: 329, src: { nuit: issuesTestNuit, papier: issuesTestPapier } },
-  'jouer-test': { width: 880, height: 594, src: { nuit: jouerTestNuit, papier: jouerTestPapier } },
+  'jouer-test': { width: 880, height: 656, src: { nuit: jouerTestNuit, papier: jouerTestPapier } },
   reponses: { width: 728, height: 370, src: { nuit: reponsesNuit, papier: reponsesPapier } },
 }
 
