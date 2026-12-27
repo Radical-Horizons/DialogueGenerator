@@ -4,7 +4,7 @@
     "Actes prévus": "2e0acee9-5107-4256-9e41-3c36344d59b6",
     "Créé par (personne)": "1ae6e4d2-1b45-8082-b0ba-fdf7878ef03c",
     "Date de création": "2026-04-21T17:59:00.000Z",
-    "Dernière modification": "2026-05-26T19:10:00.000Z",
+    "Dernière modification": "2026-08-15T16:21:00.000Z",
     "Lieux de présence": "1b36e4d2-1b45-80ce-9d1b-f71e60cb8e53",
     "Maps": "4c18b2c7-d3e9-4a09-b21a-fc936998d2bf",
     "Poids": "Lourd",
@@ -13,13 +13,13 @@
     "Stackable": "non",
     "Taille": "Grand",
     "Type": "Élément de décor",
-    "État": "Pas commencé"
+    "État": "Brouillon IA"
   },
   "sections": {
     "re_sume": "*Nom de l'objet + fonction principale + contexte d'usage. 2 à 4 lignes maximum. Dire immédiatement ce que l'objet apporte à la zone ou au jeu.*",
     "apparence___nature": "- **Description visuelle :** *Forme, matériaux, état, singularité lisible au premier regard.*\n\t- **Type exact :** *Élément de décor / sous-type éventuel.*\n\t- **Échelle :** *Petit / moyen / grand ; fixe ou déplaçable.*",
     "origine___ancrage": "- **Origine :** *Naturelle, artisanale, rituelle, industrielle...*\n\t- **Créé par / communauté liée :** *Qui l'a fabriqué, placé ou reconnu ?*\n\t- **Lieu(x) de présence :** *Zone(s) ou sous-zone(s) concernée(s).*",
-    "interaction_principale": "- **Niveau d'interaction :** *N0 ambiance / N1 examen / N2 test / N3 déclencheur* — cf. <mention-page url=\"https://app.notion.com/p/ed986ac336004d29b4fb8fac7d61857c\"/> pour la définition complète de chaque niveau (volumes, coûts, structure de nœuds).\n\t- **Action joueuse :** *Examiner, activer, sonder, déplacer...*\n\t- **Effet produit :** *Texte, flag, test, objet, ouverture, info, quête...*",
+    "interaction_principale": "- **Niveau d'interaction :** *N0 ambiance / N1 examen / N2 test / N3 déclencheur* — cf. <mention-page url=\"https://app.notion.com/p/ed986ac336004d29b4fb8fac7d61857c\">Objets Interactifs</mention-page> pour la définition complète de chaque niveau (volumes, coûts, structure de nœuds).\n\t- **Action joueuse :** *Examiner, activer, sonder, déplacer...*\n\t- **Effet produit :** *Texte, flag, test, objet, ouverture, info, quête...*",
     "conditions___limites": "- **Signal de discoverabilité :** *Reflet, pulsation, son, commentaire d'hôte...*\n\t- **Compétence / coût :** *Null si aucun ; sinon test et Effort lié.*\n\t- **État persistant :** *Intact, activé, vidé, détruit, déplacé...*",
     "inventaires_pnj": "*Créer une ligne si un PNJ possède, équipe, stocke ou peut donner cet objet. Remplir surtout Personnage, Type d'accès, Quantité et Contexte narratif.*\n\t<database url=\"https://app.notion.com/p/3496e4d21b4581cc8f28e3227e09a58f\" inline=\"true\">Données liées</database>",
     "flags_lie_s": "*Créer une ligne si l'objet a un état suivi par le jeu. Remplir surtout Identifiant, Type de valeur, Portée = **`Objet`** et Objets liés.*\n\t<database url=\"https://app.notion.com/p/3496e4d21b45815d9085ce0cf01e95b7\" inline=\"true\">Flags liés</database>",

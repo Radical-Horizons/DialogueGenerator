@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator
 from unittest.mock import AsyncMock, MagicMock, Mock
@@ -32,6 +33,7 @@ from api.services.template_ab_test_job_manager import TemplateABTestJobManager
 from constants import ModelNames
 from core.llm.answers import UnusableAnswer, UnusableReason
 from core.llm.llm_client import ILLMClient
+from models.llm_usage import LLMUsageRecord
 from models.dialogue_structure.unity_dialogue_node import UnityDialogueGenerationResponse
 from services.dialogue_tree_expansion_service import (
     DialogueTreeExpansionService,
@@ -833,6 +835,29 @@ async def test_ab_test_cost_counts_the_start(
     assert len(records) == nodes == 6
     spent = sum(record.estimated_cost for record in records) * USD_TO_EUR_RATE
     assert sum(row["costEur"] for row in result["generations"]) == pytest.approx(spent, rel=1e-3)
+
+
+def test_ab_test_cost_spans_midnight_utc(template_service: TemplateService, tmp_path: Path) -> None:
+    """Les appels sont rangés au jour UTC : un essai à cheval sur minuit garde tout son coût."""
+    usage = LLMUsageService(
+        repository=FileLLMUsageRepository(storage_dir=str(tmp_path / "usage")),
+        pricing_service=LLMPricingService(),
+    )
+    midnight = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    for minutes in (-20, -5, 0):
+        usage.repository.save(
+            LLMUsageRecord(
+                request_id="ab", timestamp=midnight + timedelta(minutes=minutes), model_name="gpt-6-luna",
+                prompt_tokens=1000, completion_tokens=100, total_tokens=1100, estimated_cost=0.01,
+                duration_ms=1, success=True, endpoint=AB_TEST_USAGE_ENDPOINT,
+            )
+        )
+    ab_service = TemplateABTestingService(
+        template_service=template_service, storage_dir=tmp_path / "ab-tests"
+    )
+
+    started = midnight - timedelta(minutes=10)
+    assert ab_service._usage_usd(usage, started) == pytest.approx(0.02)
 
 
 @pytest.mark.asyncio

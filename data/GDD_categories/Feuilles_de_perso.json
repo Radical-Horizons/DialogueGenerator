@@ -1,5 +1,31 @@
 [
   {
+    "Nom": "Silouf (Acte 1)",
+    "values": {
+      "Agilité": "3",
+      "Build": "Acte 1",
+      "Créativité": "4",
+      "Intelligence": "5",
+      "Notes d’équilibrage": "PNJ soignante non-combattante : sa valeur est diagnostique et sociale, jamais martiale. Perception portée par l’olfaction hyperacuisée (400M récepteurs, lecture des phéromones de mensonge) ; malus contextuel en environnement saturé d’odeurs artificielles. Endurance de marche élevée, sprint faible (biologie Umcut). Aucun investissement en combat.",
+      "Perception": "6",
+      "Personnage": "067560c9-7893-40b4-9e46-c9311cacc1fd",
+      "Puissance": "1",
+      "Rôle / Archétype": "Support",
+      "Sociabilité": "4",
+      "Technique": "5",
+      "Total Caracs": "33",
+      "Volonté": "5",
+      "id": "STAT68"
+    },
+    "sections": {
+      "notes_d_e_quilibrage": "PNJ soignante non-combattante : sa valeur est diagnostique et sociale, jamais martiale. Perception portée par l’olfaction hyperacuisée (400M récepteurs, lecture des phéromones de mensonge) ; malus contextuel en environnement saturé d’odeurs artificielles. Endurance de marche élevée, sprint faible (biologie Umcut). Aucun investissement en combat."
+    },
+    "section_titles": {
+      "notes_d_e_quilibrage": "Notes d’équilibrage"
+    },
+    "notion_page_id": "a50e03da-62bc-4fbd-9035-b5fc4816f6ec"
+  },
+  {
     "Nom": "Ivelhn — Acte 4",
     "values": {
       "Agilité": "3",
@@ -1225,15 +1251,15 @@
       "Personnage": "1996e4d2-1b45-80a5-a7ae-e9d43372323f",
       "Puissance": "2",
       "Rôle / Archétype": "Contrôle",
-      "Sociabilité": "5",
+      "Sociabilité": "7",
       "Technique": "2",
-      "Total Caracs": "35",
+      "Total Caracs": "37",
       "Volonté": "4",
       "id": "STAT19",
       "🧩 Compétences de perso": "3e9b5a2a-5f5f-41f7-b274-9b9beb50c7a3, abe7179e-19b0-4838-858c-44f9c9c7cf13, 0bd92e0b-c72c-4aa2-88d8-7a9b20a28259, b97eb1a7-a210-4f6e-affe-91b5e9ce7293, b92c7a7e-90ef-4896-bb6e-f237907d028e, ed6d4f94-411a-4322-82bd-7a3d8486b323, f5a77d95-3496-4b6a-8b87-4faf52328c8a, 71783f11-8f4e-4719-8fac-bd0a50198a27, aa944390-da81-4bc5-96e6-6488d04cca86, 87c5c768-effc-4149-b9d8-38cf8ad3322d, a3b2fe0d-edbd-4898-ac53-9e50f8235a87, b50ccc6a-ac67-4ad4-a943-cad9325e5edd"
     },
     "sections": {
-      "pre_tire__de_table___vethraak__la_sortie_du_le_viathan": "*Feuille joueuse, prête à distribuer. Tout ce qui suit est connu de Vethraak en 3390 AG. Statut : non canon tant que la partie n’est pas arbitrée.* {color=\"gray\"}",
+      "pre_tire__de_table___vethraak__la_sortie_du_le_viathan": "*Archive du prétiré utilisé pour le one-shot. Arbitrage du 7 septembre 2026 : l’ouverture de Vethraak dans les sanctuaires intérieurs est abandonnée. Le texte ci-dessous conserve l’hypothèse jouée ; pour le jeu, Vethraak reste au Narthex et rejoint Uresaïr et l’Éthérée au départ, en caravane ou à bord du titan mobile après le Dernier Rituel. Les caractéristiques et compétences sont conservées.* {color=\"gray\"}",
       "ce_que_les_autres_voient": "Un Umcut — espèce à cycles de réincarnation, dont la trompe lit les émotions — à la petite silhouette décharnée absorbée par ses vêtements. Un dandy : manteau ocre et bleu sarcelle aux plis géométriques, broche dorée. Quatre yeux jaunes dissociés aux iris striés de motifs géométriques ; les deux yeux supérieurs balayent la salle pendant que les inférieurs te fixent. Une voix basse et veloutée, aux harmoniques doubles, toujours un demi-temps plus lente que la tienne — les gens se penchent vers ellui sans savoir pourquoi.",
       "ce_que_tu_veux": "Un accès exploitable aux structures anti-entropiques du Léviathan — relevés, gardiens, protocoles — pour ton **Équation de Préservation** : le moyen de garder tes souvenirs à travers ton prochain cycle de réincarnation. Ceux d’Esthir sont ton seul contrepoids aux années de la cour d’Errazel ; perdre les uns en gardant les autres serait ta pire issue. La caravane qui repart bientôt du Narthex emporte ton associé Murmöl Taroûn — et quatre évadées de la Prison des Registres dont le cahier touche tes réseaux.",
       "compe_tences": "<database url=\"https://app.notion.com/p/e8e6be5003614bd6a08bd735ddd6e3ca\" inline=\"true\">Compétences de Vethraak</database>",

@@ -1,5 +1,25 @@
 [
   {
+    "Nom": "Exsonans Leimma",
+    "values": {
+      "Catégorie": "Nom personnel",
+      "Notes": "Nom de Frémissant. Suit la structure de Xenopercepto Anamnesis : composé participial latin + substantif grec. Désigne le fragment terminal du réseau neurocristallin des Frémissants dont l'écho résiduel fut détecté par Uresaïr dans les contreforts nord du Léviathan (~910 AG). Entité jamais rencontrée par Uresaïr de son vivant, seulement perçue comme signature quantique résiduelle.",
+      "Signification": "Résonance mourante qui est le résidu : du latin exsonans (participe de exsonare, sonner vers l'extinction) et du grec leimma (λεῖμμα : ce qui reste ; intervalle résiduel de la théorie musicale pythagoricienne)."
+    },
+    "sections": {},
+    "notion_page_id": "d7d30dcb-5ac0-4f34-8d71-bb93403bde2d"
+  },
+  {
+    "Nom": "Velthar",
+    "values": {
+      "Catégorie": "Nom personnel",
+      "Notes": "Prénom du nom complet Velthar d'Iodan-liaqar. Convention Magocratie d'Iodan-liaqar : prénom + d'[institution] (cf. Teyvan d'Iodan-liaqar). Chronographe de la 4e génération après l'exode du Cadran, actif ~1100-1180 AG dans les Plaines de l'Exuvie. Première présence consciente acceptée par Uresaïr depuis plus de deux cents Nuées.",
+      "Signification": "Prénom sans sens transparent ; phonétique Iodan-liaqar (consonnes dures, structure bisyllabique)."
+    },
+    "sections": {},
+    "notion_page_id": "2d460964-ed59-4ec5-9c35-6ce807bd966a"
+  },
+  {
     "Nom": "Lardre",
     "values": {
       "Catégorie": "Autre",
