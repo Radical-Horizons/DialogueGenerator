@@ -11,6 +11,8 @@ paths:
   - "frontend/src/api/sceneBackups.ts"
   - "docs/deployment/SAUVEGARDES.md"
   - "e2e/scene-backup.spec.ts"
+  - "frontend/src/components/scene/shell/home/HomeBackupAlert.tsx"
+  - "frontend/src/components/settings/backupsModel.ts"
 ---
 # Sauvegardes
 

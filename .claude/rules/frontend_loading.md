@@ -8,6 +8,7 @@ paths:
   - "frontend/src/components/shared/{ErrorBoundary,AppErrorBoundary,NewVersionBanner}.tsx"
   - "frontend/vite.config.ts"
   - "e2e/pwa-installability.spec.ts"
+  - "frontend/src/index.css"
 ---
 # Chargement différé
 

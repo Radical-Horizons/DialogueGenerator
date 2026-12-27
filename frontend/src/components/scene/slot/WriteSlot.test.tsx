@@ -10,7 +10,7 @@ import { ESTIMATE_OVER_BUDGET_MESSAGE, WriteSlot } from './WriteSlot'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useWriteSlotStore } from '../../../store/writeSlotStore'
-import { writeSlotKey, type WriteSlotGeneration, type WriteSlotTarget } from '../../../store/writeSlot/model'
+import { LOT_READING_MESSAGE, writeSlotKey, type WriteSlotGeneration, type WriteSlotTarget } from '../../../store/writeSlot/model'
 import { EMPTY_GENERATION_DRAFT } from '../../../api/graphGenerationJobs'
 import { estimateCost } from '../../../api/graph'
 import { getBudget } from '../../../api/costs'
@@ -208,6 +208,23 @@ describe('WriteSlot (story 20.11 lot B)', () => {
     act(() => useWriteSlotStore.setState({ blocked: { [KEY]: 'Le coût estimé dépasse le budget.' } }))
     renderSlot()
     expect(screen.getByTestId('write-slot-blocked')).toHaveTextContent('Le coût estimé dépasse le budget.')
+  })
+
+  it('retenue pendant la lecture du lot : dit en place, la consigne reste ; ÉCHAP ou « Annuler » y renonce', () => {
+    const { onClose } = renderSlot({ variant: 'card' })
+    const hold = () => act(() => useWriteSlotStore.setState({ held: { [KEY]: true } }))
+    fireEvent.change(consigne(), { target: { value: 'Il refuse.' } })
+    hold()
+    expect(screen.getByTestId('write-slot-blocked')).toHaveTextContent(LOT_READING_MESSAGE)
+    expect(screen.getByTestId('card-write-slot')).toHaveAttribute('data-slot-status', 'held')
+    fireEvent.keyDown(consigne(), { key: 'Escape' })
+    expect(useWriteSlotStore.getState().held).toEqual({})
+    expect(onClose).not.toHaveBeenCalled()
+    expect(consigne()).toHaveValue('Il refuse.')
+    hold()
+    fireEvent.click(screen.getByTestId('write-slot-cancel-held'))
+    expect(useWriteSlotStore.getState().held).toEqual({})
+    expect(screen.queryByTestId('write-slot-blocked')).toBeNull()
   })
 
   it('EN ÉCRITURE : réplique reçue et curseur, reçus et coût engagé, pas de TRACE avant la trace', () => {

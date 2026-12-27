@@ -7,6 +7,8 @@ description: >-
 paths:
   - "scripts/deploy*"
   - "docs/deployment/**"
+  - "gunicorn.conf.py"
+  - "api/{startup,app_version}.py"
 ---
 - **Référence longue** : `docs/deployment/PRODUCTION.md` (serveur, systemd, nginx, logs, `.env` prod). URL publique de référence : `demo.auto-diffusion.net`.
 - **Release prod (semver + canvas)** : **`.claude/rules/app_versioning.md`** · skill `/prod-release` · deploy `npm run deploy`.

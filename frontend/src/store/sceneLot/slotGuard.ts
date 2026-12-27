@@ -10,8 +10,6 @@ import type { LotSlot } from './state'
 export const LOT_WILL_WRITE_MESSAGE =
   'Le lot en cours doit encore écrire cette suite : la générer ici la paierait deux fois. Vous pouvez toujours la taper.'
 
-export const LOT_READING_MESSAGE = 'Le lot de cette scène est en cours de lecture : réessayez dans un instant.'
-
 /** Un résultat du lot, distinct d'un lot à l'autre. */
 export const resultId = (job: SceneLotJob, slotKey: string): string => `${job.job_id}|${slotKey}`
 
@@ -41,7 +39,6 @@ function lotWillWrite({ claims, handled }: LotRuntime, job: SceneLotJob | null, 
 
 /** Raison de refuser une génération isolée de cette suite. */
 export function slotRefusal(runtime: LotRuntime, job: SceneLotJob | null, slot: SlotIdentity): string | null {
-  if (runtime.readingLotOf === slot.dialogueId) return LOT_READING_MESSAGE
   return lotWillWrite(runtime, job, slot) ? LOT_WILL_WRITE_MESSAGE : null
 }
 

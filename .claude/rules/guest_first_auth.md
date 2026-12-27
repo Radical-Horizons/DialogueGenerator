@@ -10,6 +10,10 @@ paths:
   - "api/authz.py"
   - "services/{dialogue_access,guest_scene}.py"
   - "tests/api/test_guest_*.py"
+  - "frontend/src/api/{auth,client}.ts"
+  - "frontend/src/store/authSelectors.ts"
+  - "frontend/src/components/layout/Header.tsx"
+  - "api/routers/graph_router_helpers.py"
 ---
 # Auth guest-first (frontend)
 

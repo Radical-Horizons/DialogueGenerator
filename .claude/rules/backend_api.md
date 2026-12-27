@@ -2,6 +2,8 @@
 description: Backend API REST FastAPI — architecture, SOLID, RESTful, sécurité
 paths:
   - "api/**/*.py"
+  - "core/errors.py"
+  - "services/{atomic_io,document_id_validation}.py"
 ---
 - **Architecture**: API REST FastAPI dans `api/`. La logique métier reste dans `services/` (réutilisable pour l'API web + tests). ⚠️ L'UI desktop PySide6 est dépréciée, utiliser l'interface web React.
 - **Structure**: `api/routers/` (routes HTTP), `api/schemas/` (DTOs Pydantic), `api/services/` (adaptateurs), `api/dependencies.py` (injection).

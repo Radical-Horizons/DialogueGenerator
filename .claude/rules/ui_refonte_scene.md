@@ -5,12 +5,6 @@ paths:
   - "docs/architecture/refonte-scene-architecture.md"
   - "_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/**"
   - "_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-20.md"
-  - "frontend/src/components/layout/**"
-  - "frontend/src/components/graph/**"
-  - "frontend/src/components/generation/**"
-  - "frontend/src/theme/**"
-  - "frontend/src/utils/**"
-  - "frontend/src/store/**"
 ---
 # Refonte « Scène »
 
@@ -72,16 +66,10 @@ Ouvrir les prototypes : configuration `design-refonte-scene` de `.claude/launch.
   points : largeur de carte (360 px au lieu de 280), D3 (texte lisible hors sélection par paliers de zoom) et la
   hauteur maximale de carte (réplique bornée à 12 lignes, réponses jamais coupées) — écarts au § 14 du README,
   tranchés par la story 20.2 (preuve de perf) ; si elle échoue, **plan B** : 280 px et D3 inchangée.
-- **Raccourcis en CTRL**, jamais ⌘ (utilisateur sous Windows). Le README du design system écrit encore ⌘ : traduire.
-  Ni ALT seul (menus du navigateur sous Windows : la lentille est sur L), ni CTRL+1–9 (onglets : les vues sont sur
-  ALT+1/2/3), ni CTRL+N (nouvelle fenêtre : nouvelle scène sur ALT+N).
 - **Aucun chiffre inventé** dans une maquette : les chiffres réels de la scène de démonstration sont dans le README § 5 ;
   ce qui est un exemple est dit en pied de board.
-- **Le modèle de dialogue est un arbre exponentiel** (réponses uniques, test = 4 issues, pas de « continuer ») ; ne
-  jamais généraliser à partir de `voknir_latelier_du_cartographe.json`, import Notion hors modèle.
-- **Un arbre qui n'est pas une scène ne passe pas par le store du graphe** : celui d'un essai A/B se lit dans sa
-  fenêtre (`ABTreeReading`, chemin en état local) et ne devient éditable que par « Garder comme scène »
-  (`createScene({ document, title })`). Les fiches d'une scène viennent de sa fiche seule : la palette ouvre `/fiches`, l'aperçu des Réglages lit `openSceneContext`.
+
+Raccourcis, modèle de dialogue et arbre hors d'une scène : `.claude/rules/ui_charter.md`.
 
 ## Pièges des prototypes `.dc.html` (runtime `support.js`)
 

@@ -7,6 +7,11 @@ paths:
   - "frontend/src/components/usage/**"
   - "frontend/src/api/{llmUsage,costs}.ts"
   - "e2e/usage-*.spec.ts"
+  - "services/repositories/llm_usage_repository.py"
+  - "services/{cost_governance_service,csv_cells}.py"
+  - "core/llm/answers.py"
+  - "models/llm_usage.py"
+  - "api/schemas/*usage*.py"
 ---
 # Usage des appels LLM
 

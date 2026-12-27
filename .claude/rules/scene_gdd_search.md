@@ -13,6 +13,10 @@ paths:
   - "e2e/scene-context-*.spec.ts"
   - "e2e/scene-search-journey.spec.ts"
   - "e2e/helpers/gddSearch.ts"
+  - "frontend/src/components/scene/SceneEntryPreview.tsx"
+  - "services/{gdd_context_fingerprint,context_field_manager}.py"
+  - "models/gdd_search.py"
+  - "frontend/src/utils/gddContextNote.ts"
 ---
 # Fiches du GDD d'une scène
 

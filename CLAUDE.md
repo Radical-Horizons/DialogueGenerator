@@ -29,17 +29,27 @@ correspondant est lu — c'est le mécanisme natif de `.claude/rules/`. Le table
 index de lecture pour l'humain, et un moyen d'aller chercher une règle **avant** d'ouvrir le
 premier fichier. Voir `.claude/rules/claude_harness_authoring.md`.
 
+⚠️ Seul l'outil **Read** charge à coup sûr une règle : Grep, Glob et une commande enchaînée ou avec un pipe n'en
+chargent aucune, et un fichier créé la reçoit après l'écriture. **Avant de modifier ou de créer un fichier, lire
+avec Read un fichier voisin du même thème.**
+
 | Tu touches à… | Règle chargée |
 |---|---|
 | `api/**/*.py` (routers, schemas) | `.claude/rules/backend_api.md` |
 | `services/repositories/**`, base SQLite, migration, nouvel état enregistré | `.claude/rules/storage.md` |
 | `api/schemas/**`, validation Unity, erreurs inline graphe | `.claude/rules/api_validation_errors.md` |
 | `frontend/**` (général) | `.claude/rules/frontend.md` |
-| **Refonte UI 2026** — tout écran de la maquette (1c, 2a–2e), branche `refonte-ui-2026` | `.claude/rules/ui_redesign_2026.md` — ⚠️ **lire le HTML de `docs/design/refonte-ui-2026/` avant de coder** |
+| Tout composant ou style : bouton plein, chiffres, espacements, tokens, raccourcis, arbre exponentiel | `.claude/rules/ui_charter.md` |
+| **Refonte UI 2026**, remplacée par la refonte Scène ; seul l'écran 2b sert encore | `.claude/rules/ui_redesign_2026.md` — ⚠️ **lire le HTML de `docs/design/refonte-ui-2026/` avant de coder** |
 | **Refonte « Scène »** (validée 2026-11-20, **Epic 20 close le 2026-12-23**) — scène, vue Script, graphe à texte, barre d'état, ambiance, discussion avec l'IA | `.claude/rules/ui_refonte_scene.md` — remplace la maquette 2026 écran par écran ; lire `docs/design/refonte-scene/README.md` avant de coder |
 | `frontend/**/*.{ts,tsx,css}` — layout, mobile, tactile | `.claude/rules/responsive_frontend.md` + skill `dialogue-frontend` |
-| `frontend/src/components/graph/**`, `graphStore.ts`, `*Slice.ts` | `.claude/rules/graph_editor.md` |
-| Autosave, journal local, journal d'édition, versions d'une réplique ou de la scène | `.claude/rules/scene_saving.md` |
+| `frontend/src/components/graph/**` : canvas, vue, sélection, panneaux | `.claude/rules/graph_editor.md` |
+| `graphStore.ts`, `*Slice.ts`, document ↔ graphe, undo, nouveau champ d'une réplique | `.claude/rules/graph_store.md` |
+| Positions des cartes, « Disposer ▾ », glisser, tracé des fils | `.claude/rules/graph_layout.md` |
+| Réponses, issues d'un test, relier et délier, fin voulue | `.claude/rules/graph_links.md` |
+| Puces et popovers de mécaniques, lentille Technique | `.claude/rules/scene_mechanics.md` |
+| Ouvrir et enregistrer une scène : autosave, conflit et fusion, journal local | `.claude/rules/scene_saving.md` |
+| Journal d'édition, versions d'une réplique ou de la scène | `.claude/rules/scene_versions.md` |
 | `services/scene_backup_*.py`, Réglages › Sauvegardes | `.claude/rules/scene_backups.md` |
 | Cartes de texte, vue Script, champs écrits sur place, clavier, suppression | `.claude/rules/scene_cards.md` |
 | Vue Jouer (`components/scene/play/**`, `playStore.ts`) | `.claude/rules/scene_play.md` |
@@ -121,7 +131,7 @@ Pour **sync GDD**, **contexte**, **documents**, **graphe** ou toute action backe
 
 1. **Cookbook d'abord** : `.claude/skills/api-runbook/references/cookbook.md` — si la tâche y figure, **exécute immédiatement** (pas de recherche de code, pas de curl).
 2. Invocation unique : `npm run api:invoke -- -Method … -Path …`
-3. Sync personnages (Uresaïr, Valkazer…) : health → `POST /api/v1/gdd-notion-sync/sync?category_file=Personnages.json` → `GET …/status` — **3 commandes max**.
+3. Sync d'une fiche (Uresaïr, Valkazer…) : `npm run api:invoke -- -Method POST -Path /api/v1/gdd-notion-sync/sync-entity -BodyJson '{"name":"Uresaïr"}'`, une commande par fiche, sans `status`. Jamais `sync?category_file=…` pour une fiche : c'est la base entière.
 4. Commande `/api-runbook` · subagent **`api-operator`**.
 
 ## Subagents
@@ -209,7 +219,7 @@ Chaque fait appris vit dans la règle de son thème (tableau de routage ci-dessu
 | un appel LLM | contexte d'action, inscription par `record_off_loop`, provenance s'il crée des nœuds | `llm_usage.md`, `graph_generation.md` |
 | une génération dans une scène | `openSceneGeneration` / `useSceneGeneration`, réglages par `currentGraphGenerationSettings`, droits par `require_generation_rights` | `graph_generation.md`, `settings_profiles_templates.md` |
 | une route qui reçoit `context_selections` | contexte par `build_scene_context`, ligne dans `tests/api/test_scene_search_inventory.py` | `scene_gdd_search.md` |
-| un champ enregistré avec la scène | `buildSavePayload`, seule source du PUT et du journal local | `scene_saving.md` |
+| un champ enregistré avec la scène | `buildSavePayload`, seule source du PUT et du journal local ; champ d'éditeur : `EDITOR_ONLY_*_FIELDS`, sinon l'export Unity est refusé ; champ de tête : `MergeableScene`, sinon la fusion le perd | `scene_saving.md`, `unity_export.md`, `graph_store.md` |
 | une table, une colonne, un fichier d'état dans `data/` | migration neuve (jamais une ancienne modifiée), écriture par `write_text_atomic`, `.gitignore` | `storage.md` |
 | un fichier à côté d'une scène | `scene_companion_paths`, sinon ni archivé ni récupéré | `scene_backups.md` |
 | un résultat payé gardé en mémoire | `wouldLoseText()`, sinon un rechargement le perd | `frontend_loading.md` |

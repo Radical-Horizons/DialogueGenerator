@@ -14,6 +14,10 @@ paths:
   - "frontend/src/store/utils/renameMechanic.ts"
   - "tests/fixtures/mechanics_occurrences.json"
   - "e2e/scene-rename-mechanic.spec.ts"
+  - "services/dialogue_flag_reference_validation*.py"
+  - "frontend/src/utils/{dialogueFlagBindings,graphMechanicPatches}.ts"
+  - "frontend/src/store/slices/{nodeMechanicsSlice,dialogueFlagsSlice}.ts"
+  - "frontend/src/types/{dialogueFlags,combobox}.ts"
 ---
 # Mécaniques et catalogues
 
