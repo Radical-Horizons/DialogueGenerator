@@ -6,8 +6,8 @@ La vue Graphe est l'une des trois vues d'une scène, avec Script et Jouer
 
 Ce document donne la carte des lieux. Ce qui se passe quand on s'en sert est dans les guides
 d'auteur ([scène et vues](../guides/auteur/scene-et-vues.md), [jouer](../guides/auteur/jouer.md)) ; les pièges et les règles à
-tenir en le modifiant sont dans `.claude/rules/graph_editor.md`, `scene_cards.md` et
-`scene_play.md`.
+tenir en le modifiant sont dans `.claude/rules/graph_editor.md`, `scene_cards.md`,
+`scene_fields.md`, `scene_keyboard.md`, `scene_script.md` et `scene_play.md`.
 
 ## Ce qu'on voit
 

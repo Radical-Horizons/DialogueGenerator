@@ -13,7 +13,7 @@ paths:
 **Validée le 2026-11-20 ; l'epic 20 est prioritaire et passe devant les autres.** Pour chaque écran qu'elle couvre,
 la refonte Scène remplace la maquette 2026 (`docs/design/refonte-ui-2026/`, règle `ui_redesign_2026.md`), dont la
 charte (couleurs, polices, filets, un seul bouton bleu) reste valable. Un écran pas encore repris par une story livrée
-garde son code actuel. Ne pas implémenter un écran Scène hors d'une story Epic 20 menée par `bmad-build`
+garde son code actuel. Ne pas implémenter un écran Scène hors d'une story Epic 20 menée par `bmad-agent-dev`
 (voir « Coder une story » ci-dessous).
 Epic 18 est intégrée à l'epic 20 (18.4, 18.8, 18.5a en tranche 1 bis ; 18.5b, 18.6, 18.7, 18.9, 18.11 en
 tranche 2) ; Epic 19 est remplacée. Seuils de mesure : section « Seuils de mesure » d'`epic-20.md` (ADR-008).
@@ -27,9 +27,10 @@ les deux versions. Un écart se cherche **avant** d'écrire la spec.
 
 ## Coder une story
 
-- **Une session par story, un seul skill** : `bmad-build` (BMAD 7, plugin `bmad-method`) reçoit la référence du
-  ticket (`20.12`), le lit par `tickets.py find`, écrit son plan à côté de l'entrée (`story-<slug>-plan.md` de l'epic),
-  le fait approuver, implémente et relit ; le passage du plan de `built` à `done` (`tickets.py mark`) reste à la
+- **Une session par story, un seul skill** : `bmad-agent-dev` (BMAD 7.3, plugin `bmad-method`) reçoit la référence du
+  ticket (`20.12`), le lit par `tickets.py find`, code, teste, fait relire et écrit la preuve de chaque critère dans
+  `story-<slug>-result.md`, à côté de l'entrée (les stories d'avant ont un `-plan.md`). Il code sans faire approuver de
+  plan : l'approche se propose à l'auteur avant, sauf s'il en a dispensé ; le passage de `built` à `done` (`tickets.py mark`) reste à la
   charge de la session (brief de `/loop-stories`). `sprint-status.yaml` est archivé depuis la migration v7. Il n'y a plus de fichier de story préparé à part : `bmad-create-story` et `bmad-dev-story` sont
   retirés. Détail : section BMAD de `CLAUDE.md`.
 - **La spec UX de `_bmad-output/initiative-dialoguegenerator/ux-design-specification/` est remplacée** pour l'epic 20 et les
@@ -38,8 +39,8 @@ les deux versions. Un écart se cherche **avant** d'écrire la spec.
 - **Avant d'écrire la spec** : vérifier dans le code ce qui est déjà livré (ex. 18.4 : regroupement des frappes,
   commit `61462f0a8`, `frontend/src/__tests__/graphStore.updateNodeUndo.test.ts`) et partir du plan de test
   `_bmad-output/test-artifacts/test-design-epic-20.md` (couverture existante, risques, P0).
-- Ces consignes sont injectées dans `bmad-build` et `bmad-build-auto` par `_bmad/custom/<skill>.toml`
-  (`persistent_facts`, qui chargent ce fichier).
+- `_bmad/custom/bmad-agent-dev.toml` (`[agent] persistent_facts`) fait lire ce fichier au skill quand le travail touche
+  la scène ; `bmad-build-auto.toml` fait de même pour `bmad-loop`.
 
 ## Sources de vérité
 

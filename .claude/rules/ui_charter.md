@@ -3,7 +3,9 @@ description: "Charte de l'interface — bouton, chiffres, espacements, tokens, r
 paths:
   - "frontend/src/**/*.{tsx,css}"
   - "frontend/src/theme/**"
-  - "frontend/src/hooks/{useKeyboardShortcuts,useNarrowInlineSize}.ts"
+  - "frontend/src/hooks/{useKeyboardShortcuts,useNarrowInlineSize,useModalDrawer}.ts"
+  - "frontend/src/utils/menuKeyboard.ts"
+  - "frontend/src/components/scene/sceneStyles.ts"
 ---
 # Charte de l'interface
 
@@ -29,6 +31,14 @@ Un écran repris d'une maquette : ouvrir son HTML et relever les valeurs, `docs/
 - **Un arbre qui n'est pas une scène ne passe pas par le store du graphe** : celui d'un essai A/B se lit dans sa
   fenêtre (`ABTreeReading`, chemin en état local) et ne devient éditable que par « Garder comme scène »
   (`createScene({ document, title })`). Les fiches d'une scène viennent de sa fiche seule : la palette ouvre `/fiches`, l'aperçu des Réglages lit `openSceneContext`.
+
+## Composants
+
+- **Fenêtre ou tiroir modal** : l'élément `aria-modal` va dans `ModalFocusTrap` (`components/shared/`), monté seulement fenêtre ouverte : ÉCHAP ferme sans atteindre ce qui est dessous, TAB reste dedans, le focus revient au bouton. Travail en cours : pas d'`onClose`. Un tiroir appelle `hooks/useModalDrawer.ts`. Jamais d'écouteur ÉCHAP maison. Nouvelle fenêtre : une ligne dans `src/__tests__/modalKeyboard.test.tsx`.
+- **Menu** (`role="menu"`, entrées `menuitem`) : flèches, Début et Fin par `moveMenuFocus` (`utils/menuKeyboard.ts`) ; à l'ouverture le focus va sur la première entrée, ÉCHAP et TAB ferment et le rendent au bouton. Le menu écoute la page seulement ouvert.
+- **Survol, focus, désactivé** : en CSS, par les classes de `src/interactions.css` (`dg-menu-item`, `dg-list-row`, `dg-tinted-row`, `dg-label-btn`, `dg-segment`, `dg-btn-primary`, `dg-btn-danger` ; le bouton secondaire est le `<button>` nu). Jamais `element.style` dans un gestionnaire (ESLint, `lintGuards.test.ts`) : la valeur reste collée après un rendu. Une propriété tenue par la classe ne se répète pas dans `style`, qui garde les dimensions. Le bouton plein est `dg-btn-primary` (ou `dg-btn-danger`), jamais un fond `theme.button.primary` ou `redesignAccent.fill` en ligne, qui efface le survol (ESLint) ; désactivé, il pâlit comme tout `button:disabled`, sauf fermé par l'état de la scène (budget atteint, fil occupé) : `closedPrimaryStyle` (`scene/sceneStyles.ts`), gris des boards. L'anneau de focus ne se retire que par `dg-focus-panel` (panneau en `tabIndex={-1}`), `dg-bare-field` (champ dont la boîte dit le focus) ou `dg-search-field`.
+- **Couches** : un `zIndex` de 10 ou plus est un nom de `theme/layers.ts` (ESLint, `layers.test.ts` pour le CSS). Une couche nouvelle se range par ce qu'elle doit couvrir. En dessous de 10, un ordre local à un bloc.
+- **Taille d'un composant** : 300 lignes de code par fonction dans un `.tsx` (ESLint `max-lines-per-function`, commentaires et lignes vides hors compte). Au-delà : sortir d'abord l'état et les gestes dans un hook voisin, puis les blocs JSX qui ont un sens. Aucune exception depuis le 2026-12-26 : un composant qui dépasse se découpe, il ne reçoit pas de dérogation.
 
 ## Pièges de rendu
 
