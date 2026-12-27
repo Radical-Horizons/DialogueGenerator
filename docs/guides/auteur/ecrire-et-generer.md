@@ -65,6 +65,8 @@ Une réplique générée arrive « À VALIDER ».
 - ‹ › : option précédente ou suivante. Retouches gardées dans chaque option.
 - **comparer les 4 côte à côte ›** : options en colonnes, dès deux options (Script).
 
+Réplique déjà suivie : **Variante**, **Réessayer** et **Régénérer** (clic droit sur la carte) détachent ses suites, après confirmation. Avec Variante et Régénérer, revenir à l'ancienne option rétablit les liens.
+
 CTRL+Z juste après l'arrivée : réplique et options retirées.
 
 ## Versions d'une réplique

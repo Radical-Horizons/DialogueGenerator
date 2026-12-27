@@ -11,6 +11,7 @@ Sans compte : Apparence (gardée dans ce navigateur) et Raccourcis seulement.
 ## Apparence
 
 - **Thème** : Nuit, Papier, Suivre le système.
+- **Contraste** : Normal, Élevé (textes et bords plus marqués), Suivre le système.
 - **Ambiance** : Pleine, Réduite, Aucune.
 - **Taille des répliques** : 16 à 24 px (aussi A− et A+ dans le Script).
 - **Mesure de lecture** : 64, 72 ou 80 caractères par ligne.
@@ -50,7 +51,7 @@ Raisonnement : [tiroir Contexte](fiches-et-contexte.md#ce-que-le-modele-saura-le
 
 ## Notion et GDD
 
-- Connexion à Notion et synchronisation des fiches.
+- Connexion à Notion et synchronisation des fiches (token Notion requis).
 - **CONTEXTE** et **MÉTADONNÉES** : champs des fiches envoyés à l'IA.
 - Vocabulaire et guides.
 - Réinitialisation de ces choix.

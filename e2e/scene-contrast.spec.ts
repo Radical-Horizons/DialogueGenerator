@@ -213,6 +213,13 @@ test.describe('Contraste', () => {
           await page.goto('/profils?section=templates')
           await expect(page.getByRole('combobox').or(page.getByRole('searchbox')).first()).toBeVisible({ timeout: E2E_MS.ui })
           await check('templates')
+
+          await page.goto('/aide#ajouter-les-reponses')
+          await expect(page.getByTestId('help-guide')).toBeVisible({ timeout: E2E_MS.ui })
+          await check('aide')
+          await page.goto('/aide?q=issue')
+          await expect(page.getByTestId('help-results')).toBeVisible({ timeout: E2E_MS.ui })
+          await check('aide-recherche')
         }
       })
     }
