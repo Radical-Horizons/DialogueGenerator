@@ -133,7 +133,7 @@ describe('HelpPage', () => {
     expect(screen.getByTestId('help-section-en-bref')).toHaveTextContent('Huit étapes.')
     const summary = screen.getByRole('navigation', { name: 'Dans ce guide' })
     expect(within(summary).getAllByRole('link').map((a) => a.textContent)).toEqual(['1Ajouter les réponses'])
-    expect(within(summary).getByRole('link')).toHaveAttribute('aria-current', 'location')
+    await waitFor(() => expect(within(summary).getByRole('link')).toHaveAttribute('aria-current', 'location'))
     expect(screen.getByRole('heading', { name: 'Ajouter les réponses', level: 2 })).toBeInTheDocument()
   })
 
