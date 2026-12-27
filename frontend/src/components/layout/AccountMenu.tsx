@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 import { LOGIN_PATH, useLoginReturn } from '../auth/loginReturn'
@@ -137,7 +138,7 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
   }
 
   const entries = [
-    ...(user.role === 'admin' && user.is_active
+    ...(selectIsActiveAdmin({ user })
       ? [{ label: 'Administration', onSelect: () => navigate('/admin') }]
       : []),
     { label: 'Changer mon mot de passe', onSelect: () => setIsChangePasswordOpen(true) },

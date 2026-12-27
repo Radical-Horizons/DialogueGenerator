@@ -1,10 +1,13 @@
 import { theme } from '../../theme'
 import { CreateUserForm } from './CreateUserForm'
 import { UserAccountRow } from './UserAccountRow'
+import { useAccountBudgets } from './useAccountBudgets'
 import { useUserAccounts } from './useUserAccounts'
 
 export function UserManagementPanel() {
   const { users, isLoading, error, updatingIds, createUser, updateUser } = useUserAccounts()
+  const activeUsernames = users.filter((user) => user.is_active).map((user) => user.username).join('\n')
+  const { budgets, failed: budgetsFailed, setBudget } = useAccountBudgets(activeUsernames)
 
   return (
     <section aria-labelledby="user-management-title" style={{ boxSizing: 'border-box', color: theme.text.primary }}>
@@ -29,6 +32,8 @@ export function UserManagementPanel() {
         </div>
       )}
 
+      {budgetsFailed && <p role="status">Les quotas des comptes n’ont pas pu être lus. Rechargez la page.</p>}
+
       {isLoading ? (
         <p role="status">Chargement des utilisateurs…</p>
       ) : users.length === 0 ? (
@@ -39,8 +44,10 @@ export function UserManagementPanel() {
             <UserAccountRow
               key={user.id}
               user={user}
+              budget={budgets[user.username]}
               updating={updatingIds.has(user.id)}
               onUpdate={(patch) => void updateUser(user.id, patch)}
+              onBudgetChanged={(budget) => setBudget(user.username, budget)}
             />
           ))}
         </div>

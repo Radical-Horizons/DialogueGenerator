@@ -214,6 +214,8 @@ describe('SettingsPage — coque et sections (story 20.27)', () => {
 })
 
 describe('SettingsPage — Modèles et budget', () => {
+  beforeEach(() => setUser('admin'))
+
   it('modèle par défaut : celui du store (MODÈLE de la barre d’état), gardé', async () => {
     renderPage()
     const select = await screen.findByLabelText('Modèle par défaut')

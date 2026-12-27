@@ -1215,8 +1215,9 @@ Routes non détaillées ci-dessus. Corps et réponses : `/api/docs`, généré d
 
 | Méthode | Chemin | Rôle |
 |--------|--------|------|
-| `GET` | `/costs/budget` | Quota et dépense du mois |
-| `PUT` | `/costs/budget` | Change le quota |
+| `GET` | `/costs/budget` | Quota et dépense du mois du compte connecté |
+| `GET` | `/costs/budgets` | Budget du mois de chaque compte actif ; administrateur seulement |
+| `PUT` | `/costs/budget` | Change le quota du compte `username`, ou de l'administrateur si absent ; administrateur seulement |
 | `GET` | `/llm-usage/dialogues/costs` | Coût de chaque dialogue que le compte peut ouvrir |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/costs` | Coûts d'un dialogue, par nœud |
 | `GET` | `/llm-usage/dialogue/{dialogue_id}/context-relevance-history` | Pertinence du contexte, dans le temps |

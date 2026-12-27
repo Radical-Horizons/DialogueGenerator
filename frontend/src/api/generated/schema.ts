@@ -1,5 +1,5 @@
 // Généré par `npm run api:contract` ; ne pas éditer.
-// Schéma : bd7c0f4509c11c0c
+// Schéma : c0019a35ef9a1203
 
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
@@ -122,6 +122,13 @@ export interface components {
             completion_tokens: number;
             estimated_cost_usd: number;
             estimated_cost_eur: number;
+        };
+        AccountBudgetResponse: {
+            quota: number;
+            amount: number;
+            percentage: number;
+            remaining: number;
+            username: string;
         };
         AiSlopDetectionOptions: {
             /** @default true */
@@ -2862,6 +2869,7 @@ export interface components {
         };
         UpdateBudgetRequest: {
             quota: number;
+            username?: string | null;
         };
         UpdateRuleRequest: {
             name?: string | null;

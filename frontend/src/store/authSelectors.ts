@@ -8,3 +8,8 @@ import type { AuthState } from './authStore'
 export function selectIsGuest(state: Pick<AuthState, 'isAuthenticated' | 'user'>): boolean {
   return !(state.isAuthenticated && state.user && state.user.role !== 'guest')
 }
+
+/** Les routes réservées à l'administrateur refusent aussi un administrateur désactivé. */
+export function selectIsActiveAdmin({ user }: Pick<AuthState, 'user'>): boolean {
+  return user?.role === 'admin' && user.is_active
+}

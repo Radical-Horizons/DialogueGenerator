@@ -13,7 +13,7 @@ import { buildSceneHref } from './utils/sceneRoute'
 import { SETTINGS_PATH } from './utils/settingsModel'
 import { HELP_PATH } from './components/help/helpModel'
 import { PROFILES_PATH } from './components/profiles/profilesModel'
-import { selectIsGuest } from './store/authSelectors'
+import { selectIsActiveAdmin, selectIsGuest } from './store/authSelectors'
 import { useAuthStore } from './store/authStore'
 import { useGddImageStore } from './store/gddImageStore'
 import { useSceneHomeStore } from './store/sceneHomeStore'
@@ -110,7 +110,7 @@ export function AdminRoute({ children }: { children: React.ReactNode }) {
   if (!hasResolvedAuth) {
     return <div role="status">Chargement de la session…</div>
   }
-  if (user?.role === 'admin' && user.is_active) {
+  if (selectIsActiveAdmin({ user })) {
     return (
       <>
         <NewSceneShortcut />

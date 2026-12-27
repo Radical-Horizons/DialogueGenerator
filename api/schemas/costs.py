@@ -12,8 +12,16 @@ class BudgetResponse(BaseModel):
     model_config = ConfigDict()
 
 
+class AccountBudgetResponse(BudgetResponse):
+    """Budget du mois d'un compte, pour l'administrateur."""
+    username: str = Field(..., description="Compte à qui ce budget appartient")
+
+
 class UpdateBudgetRequest(BaseModel):
     """Schéma de requête pour mettre à jour le quota budget."""
     quota: float = Field(..., ge=0.0, description="Nouveau quota mensuel en USD")
+    username: str | None = Field(
+        default=None, description="Compte visé ; celui de l'administrateur si absent"
+    )
     
     model_config = ConfigDict()

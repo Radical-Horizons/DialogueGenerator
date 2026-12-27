@@ -34,6 +34,8 @@ Vérifier aussi Réglages › Sauvegardes : « Hors du serveur » doit afficher 
 - **Invité** : il lit les scènes ouvertes par leur propriétaire ou l'administrateur, en Script, Graphe et Jouer. Tout le
   reste demande un compte. Une scène fermée lui répond comme une scène absente.
 - **Archives** : seul l'administrateur les télécharge ; un auteur récupère toujours une scène à la fois.
+- **Quota de budget** : seul l'administrateur le change, pour lui dans Réglages › Modèles et budget, pour chaque auteur dans
+  Administration › Utilisateurs. Un auteur lit le sien. Les quotas déjà réglés restent ; un compte sans quota a 10 $ par mois.
 - **Entre auteurs** : prompts, réponses, coûts, messages d'échec, journal d'export et essais A/B d'une scène ne se lisent
   plus sans pouvoir ouvrir la scène. Le lot arrêté d'un co-éditeur ne bloque plus la scène.
 
@@ -68,7 +70,7 @@ Routes retirées, sans appelant dans l'interface : `GET /unity-dialogues/{filena
 | 26 flags portés par deux pages Notion | À trancher dans Notion : deux pages, un seul nom |
 | Catalogue CSV de Unity | Non régénéré : `python -m scripts.generate_unity_catalogs_from_gdd --flags` |
 | Fluidité du glisser à 500 répliques | Demande une machine avec carte graphique : `PERF_STRICT=1 npm run test:perf:graph` |
-| Réglages communs (règles de contexte, validation, synchro Notion) et quota de budget | Tout auteur peut les changer ; choix de produit |
+| Réglages communs (règles de contexte, validation, synchro Notion) | Tout auteur peut les changer ; choix de produit |
 | openai 3, mistralai 3, sentry-sdk 3 | Versions majeures écartées, sans gain pour l'application |
 | Trois entrées de `deferred-work.md` | Fonctions à décider, pas des défauts : extrait surligné dans la recherche, lignes de diagnostic qualitatives, forçage par influence dans Jouer |
 

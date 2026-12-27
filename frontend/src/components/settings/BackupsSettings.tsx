@@ -18,6 +18,7 @@ import {
   type SceneArchive,
 } from '../../api/sceneBackups'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
+import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import {
   redesignAccent,
@@ -244,7 +245,7 @@ function ArchiveRow({ archive, open, onToggle, stacked }: ArchiveRowProps) {
   const tag = archiveTag(archive)
   const button = buttonStyle(stacked)
   // Une archive porte les scènes de tous les auteurs : le serveur ne la donne qu'à l'administrateur.
-  const canDownload = useAuthStore(({ user }) => user?.role === 'admin' && user.is_active)
+  const canDownload = useAuthStore(selectIsActiveAdmin)
   const download = useMutation({
     mutationFn: () => downloadSceneArchive(archive.id),
     onSuccess: (blob) => triggerBlobDownload({ blob, filename: `${archive.id}.zip` }),

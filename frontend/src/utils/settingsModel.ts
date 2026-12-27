@@ -86,7 +86,7 @@ export function validateQuota(quotaValue: number): string | null {
   }
   const MAX_QUOTA = 10000.0
   if (quotaValue > MAX_QUOTA) {
-    return `Le quota maximum est ${formatCurrency(MAX_QUOTA, 'USD')} par mois. Contactez l'administrateur pour un quota supérieur.`
+    return `Le quota maximum est ${formatCurrency(MAX_QUOTA, 'USD')} par mois`
   }
   return null
 }

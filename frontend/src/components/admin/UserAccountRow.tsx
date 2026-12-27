@@ -1,16 +1,23 @@
 import { theme } from '../../theme'
+import type { BudgetResponse } from '../../api/costs'
 import type { UserResponse } from '../../types/api'
+import { AccountQuota } from './AccountQuota'
 import { accountField } from './userAccountStyles'
 
-/** Un compte : rôle et activation. Promouvoir et désactiver demandent confirmation. */
+/** Un compte : rôle, activation et plafond du mois. Promouvoir et désactiver demandent confirmation. */
 export function UserAccountRow({
   user,
+  budget,
   updating,
   onUpdate,
+  onBudgetChanged,
 }: {
   user: UserResponse
+  /** Absent pour un compte inactif, ou tant que les budgets ne sont pas lus. */
+  budget: BudgetResponse | undefined
   updating: boolean
   onUpdate: (patch: { role?: 'admin' | 'writer'; is_active?: boolean }) => void
+  onBudgetChanged: (budget: BudgetResponse) => void
 }) {
   const changeRole = (role: 'admin' | 'writer') => {
     if (role === 'admin' && !window.confirm(`Promouvoir ${user.username} administrateur ?`)) return
@@ -61,6 +68,9 @@ export function UserAccountRow({
       >
         {user.is_active ? 'Désactiver' : 'Réactiver'}
       </button>
+      {user.is_active && budget && (
+        <AccountQuota username={user.username} budget={budget} onChanged={onBudgetChanged} />
+      )}
     </article>
   )
 }
