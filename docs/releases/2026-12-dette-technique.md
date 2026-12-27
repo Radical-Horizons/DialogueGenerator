@@ -72,16 +72,16 @@ Routes retirées, sans appelant dans l'interface : `GET /unity-dialogues/{filena
 
 | Sujet | Pourquoi |
 |---|---|
-| Flags en double dans Notion | Réunion dans une page par flag engagée le 2026-12-27. Reste à mettre les pages en trop à la corbeille, à renommer les deux flags mal nommés, puis à relancer la synchro des Flags |
+| Synchro des Flags | Notion n'a plus qu'une page par flag depuis le 2026-12-27, mais `Flags.json` porte encore les doublons : relancer la synchro de cette base depuis Réglages › Notion et GDD |
 | Catalogue CSV de Unity | Non régénéré : `python -m scripts.generate_unity_catalogs_from_gdd --flags` |
 | Fluidité du glisser à 500 répliques | Demande une machine avec carte graphique : `PERF_STRICT=1 npm run test:perf:graph` |
 | openai 3, mistralai 3, sentry-sdk 3 | Versions majeures écartées, sans gain pour l'application |
 | Trois entrées de `deferred-work.md` | Fonctions à décider, pas des défauts : extrait surligné dans la recherche, lignes de diagnostic qualitatives, forçage par influence dans Jouer |
 
-31 noms étaient portés par plusieurs pages. Deux d'entre eux désignent des flags différents, à renommer :
-l'issue de l'arc de Laios porte le nom `Flag_perso_premier_arc_outcome`, et celle des Textes Effacés le nom
-`Flag_quete_glossaire_arc_outcome`. Jusqu'à la synchro, l'application garde la fiche « Défini » au plus grand
-numéro.
+Dans Notion, 30 pages en double sont à la corbeille, leur contenu réuni dans la page gardée. Deux flags mal nommés
+ont repris leur nom : `Flag_perso_laios_arc_outcome` (il portait celui du Premier) et
+`Flag_quete_textes_effaces_arc_outcome` (celui du Glossaire). Jusqu'à la synchro, l'application garde, pour chaque
+nom en double, la fiche « Défini » au plus grand numéro.
 
 Limites connues, sans correctif prévu :
 
