@@ -203,8 +203,8 @@ test.describe('Aucun texte payé perdu', () => {
     await expect(unplaced(page)).toBeVisible()
     await page.setViewportSize({ width: 375, height: 812 })
     const dismiss = unplaced(page).getByTestId('unplaced-dismiss')
-    await expect(dismiss).toBeVisible()
-    expect((await dismiss.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    // Déjà visible avant le changement de largeur : le rendu téléphone, lui, se fait attendre.
+    await expect.poll(async () => (await dismiss.boundingBox())?.height, { timeout: E2E_MS.ui }).toBeGreaterThanOrEqual(44)
     if (CAPTURES_DIR) await page.screenshot({ path: `${CAPTURES_DIR}/sans-place-telephone.png` })
     await dismiss.click()
     await expect(unplaced(page)).toHaveCount(0)

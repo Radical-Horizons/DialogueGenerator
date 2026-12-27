@@ -43,6 +43,8 @@ Vérifier aussi Réglages › Sauvegardes : « Hors du serveur » doit afficher 
 
 - **Conflit d'enregistrement** : les deux versions se réunissent. Sur un même champ, le texte local reste et l'autre va
   dans Versions (« Avant un conflit », « Avant une fusion »).
+- **Onglet fermé sans réseau** : la fin de la dernière phrase tapée est retrouvée à la réouverture. Fermer juste après
+  la frappe pouvait en couper les dernières lettres.
 - **CTRL+Z** annule aussi les changements de la fiche de scène, titre exclu. Une fiche repliée change sans signe visible.
 - **Export Unity** : un dialogue non conforme est refusé avec ses erreurs ; une archive ZIP qui en contient un est
   refusée entière. « Options d'export » disparaît.

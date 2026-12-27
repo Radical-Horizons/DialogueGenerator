@@ -1,7 +1,7 @@
 /**
  * Journal IndexedDB (ADR-006, story 20.28) sur une vraie implémentation d'IndexedDB.
  */
-import { IDBFactory } from 'fake-indexeddb'
+import { IDBDatabase, IDBFactory, IDBTransaction } from 'fake-indexeddb'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   acknowledgeJournal,
@@ -59,6 +59,18 @@ describe('graphJournal', () => {
     expect(await readJournalEntry(DOC)).toEqual(entry(7, 'Plus tard'))
     await acknowledgeJournal(DOC, 7)
     expect(await readJournalEntry(DOC)).toBeNull()
+  })
+
+  it('onglet fermé sur la dernière frappe : sa copie est déjà partie, même derrière une écriture en cours', async () => {
+    await writeJournalEntry(entry(1))
+    const begun = vi.spyOn(IDBDatabase.prototype, 'transaction')
+    const committed = vi.spyOn(IDBTransaction.prototype, 'commit')
+    const writes = [writeJournalEntry(entry(4, 'Pas une de mo')), writeJournalEntry(entry(7, 'Pas une de moins.'))]
+    // Aucun `await` avant ces lignes : une page qui disparaît n'exécute plus rien.
+    expect(begun).toHaveBeenCalledTimes(2)
+    expect(committed).toHaveBeenCalledTimes(2)
+    await Promise.all(writes)
+    expect(await readJournalEntry(DOC)).toEqual(entry(7, 'Pas une de moins.'))
   })
 
   it('écarter efface l’entrée', async () => {

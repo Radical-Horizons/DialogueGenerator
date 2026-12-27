@@ -56,10 +56,9 @@ interface JournalAvailabilityState {
 export const useJournalAvailability = create<JournalAvailabilityState>(() => ({ available: true }))
 
 let dbPromise: Promise<IDBDatabase> | null = null
-/** File unique : écritures, acquittements et suppressions s'appliquent dans l'ordre d'appel. */
-let queue: Promise<unknown> = Promise.resolve()
-const lastWrittenSeq = new Map<string, number>()
-/** Dernière écriture demandée par compte et document, connue dès l'appel (la file, elle, est asynchrone). */
+/** Connexion ouverte : une écriture part alors dans l'appel même, sans attendre un tour de boucle. */
+let openedDb: IDBDatabase | null = null
+/** Dernière écriture demandée par compte et document, connue dès l'appel. */
 const requested = new Map<string, { seq: number; baseRevision: number }>()
 
 const mapKey = ({ userId, documentId }: JournalKey) => JSON.stringify([userId, documentId])
@@ -99,7 +98,9 @@ function openDb(): Promise<IDBDatabase> {
       db.onversionchange = () => {
         db.close()
         dbPromise = null
+        openedDb = null
       }
+      openedDb = db
       resolve(db)
     }
   })
@@ -111,30 +112,34 @@ function openDb(): Promise<IDBDatabase> {
   return opening
 }
 
-function run<T>(
-  mode: IDBTransactionMode,
-  operation: (store: IDBObjectStore) => IDBRequest<T>,
-): Promise<T> {
-  return openDb().then(
-    (db) =>
-      new Promise<T>((resolve, reject) => {
-        const transaction = db.transaction(STORE_NAME, mode)
-        const request = operation(transaction.objectStore(STORE_NAME))
-        let result: T
-        request.onsuccess = () => {
-          result = request.result
-        }
-        transaction.oncomplete = () => resolve(result)
-        transaction.onabort = () => reject(transaction.error ?? request.error)
-        transaction.onerror = () => reject(transaction.error ?? request.error)
-      }),
-  )
+/**
+ * Une transaction sur le journal. IndexedDB exécute dans l'ordre de leur création celles qui écrivent :
+ * écritures, acquittements et suppressions s'appliquent donc dans l'ordre d'appel, sans file d'attente.
+ * Une file retiendrait la dernière frappe derrière l'écriture en cours, et l'onglet fermé la perdrait.
+ */
+function transact<T>(
+  work: (store: IDBObjectStore, settle: (result: T) => void) => void,
+): Promise<T | undefined> {
+  const start = (db: IDBDatabase) =>
+    new Promise<T | undefined>((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readwrite')
+      let result: T | undefined
+      transaction.oncomplete = () => resolve(result)
+      transaction.onabort = () => reject(transaction.error)
+      transaction.onerror = () => reject(transaction.error)
+      work(transaction.objectStore(STORE_NAME), (value) => {
+        result = value
+      })
+    })
+  return openedDb ? start(openedDb) : openDb().then(start)
 }
 
-function enqueue<T>(work: () => Promise<T>): Promise<T> {
-  const next = queue.then(work)
-  queue = next.catch(() => undefined)
-  return next
+/** Une seule écriture, validée sans attendre sa réponse : la page peut disparaître aussitôt. */
+function writeOnce(operation: (store: IDBObjectStore) => void): Promise<void> {
+  return transact<void>((store) => {
+    operation(store)
+    store.transaction.commit()
+  })
 }
 
 /**
@@ -149,11 +154,7 @@ function atCurrentFormat(entry: JournalEntry): JournalEntry {
 export function writeJournalEntry(entry: JournalEntry): Promise<void> {
   if (!useJournalAvailability.getState().available) return Promise.resolve()
   requested.set(mapKey(entry), { seq: entry.seq, baseRevision: entry.baseRevision })
-  return enqueue(async () => {
-    if (!useJournalAvailability.getState().available) return
-    lastWrittenSeq.set(mapKey(entry), entry.seq)
-    await run('readwrite', (store) => store.put(entry))
-  }).catch(markUnavailable)
+  return writeOnce((store) => store.put(entry)).catch(markUnavailable)
 }
 
 /**
@@ -163,44 +164,39 @@ export function writeJournalEntry(entry: JournalEntry): Promise<void> {
 export function acknowledgeJournal(key: JournalKey, seq: number): Promise<void> {
   if (!useJournalAvailability.getState().available) return Promise.resolve()
   const id = mapKey(key)
-  if ((requested.get(id)?.seq ?? -1) <= seq) requested.delete(id)
-  return enqueue(async () => {
-    const written = lastWrittenSeq.get(id)
-    if (written !== undefined && written > seq) return
-    lastWrittenSeq.delete(id)
-    await run('readwrite', (store) => store.delete(storeKey(key)))
-  }).catch(markUnavailable)
+  if ((requested.get(id)?.seq ?? -1) > seq) return Promise.resolve()
+  requested.delete(id)
+  return writeOnce((store) => store.delete(storeKey(key))).catch(markUnavailable)
 }
 
 export function readJournalEntry(key: JournalKey): Promise<JournalEntry | null> {
   if (!useJournalAvailability.getState().available) return Promise.resolve(null)
-  return enqueue(async () => {
-    const readAt = (at: JournalKey) =>
-      run<JournalEntry | undefined>('readonly', (store) => store.get(storeKey(at)))
-    const own = await readAt(key)
-    if (own) return own
-    const unownedKey = { ...key, userId: UNOWNED }
-    const unowned = await readAt(unownedKey)
-    if (!unowned) return null
-    const adopted = { ...unowned, userId: key.userId }
-    await run('readwrite', (store) => {
-      store.put(adopted)
-      return store.delete(storeKey(unownedKey))
-    })
-    return adopted
+  return transact<JournalEntry>((store, settle) => {
+    const own = store.get(storeKey(key))
+    own.onsuccess = () => {
+      if (own.result) {
+        settle(own.result)
+        return
+      }
+      const unownedKey = storeKey({ ...key, userId: UNOWNED })
+      const unowned = store.get(unownedKey)
+      unowned.onsuccess = () => {
+        if (!unowned.result) return
+        const adopted = { ...unowned.result, userId: key.userId }
+        store.put(adopted)
+        store.delete(unownedKey)
+        settle(adopted)
+      }
+    }
   }).catch((error: unknown) => {
     markUnavailable(error)
-    return null
-  }).then((entry) => entry && atCurrentFormat(entry))
+  }).then((entry) => (entry ? atCurrentFormat(entry) : null))
 }
 
 export function discardJournal(key: JournalKey): Promise<void> {
   if (!useJournalAvailability.getState().available) return Promise.resolve()
   requested.delete(mapKey(key))
-  return enqueue(async () => {
-    lastWrittenSeq.delete(mapKey(key))
-    await run('readwrite', (store) => store.delete(storeKey(key)))
-  }).catch(markUnavailable)
+  return writeOnce((store) => store.delete(storeKey(key))).catch(markUnavailable)
 }
 
 /** Vrai si l'instantané `seq`, posé sur `baseRevision`, a déjà été demandé au journal. */
@@ -211,11 +207,9 @@ export function isJournaled(key: JournalKey, seq: number, baseRevision: number):
 
 /** Tests : ferme la connexion et repart d'un journal disponible. */
 export async function resetGraphJournalForTests(): Promise<void> {
-  await queue
   const pending = dbPromise
   dbPromise = null
-  queue = Promise.resolve()
-  lastWrittenSeq.clear()
+  openedDb = null
   requested.clear()
   useJournalAvailability.setState({ available: true })
   try {
