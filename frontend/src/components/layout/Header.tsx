@@ -3,6 +3,7 @@
  */
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
+import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { useCommandPaletteStore } from '../../store/commandPaletteStore'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
@@ -38,9 +39,11 @@ const headerMonoLinkStyle: CSSProperties = {
 }
 
 export function Header() {
-  const { isAuthenticated } = useAuthStore()
+  const { user, isAuthenticated } = useAuthStore()
   const openPalette = useCommandPaletteStore((s) => s.open)
   const { openSettings } = useOpenSettings()
+  // `/login` garde cet en-tête pour l'invité, à qui les Réglages sont fermés.
+  const canOpenSettings = !selectIsGuest({ user, isAuthenticated })
   useKeyboardShortcuts(
     [
       {
@@ -53,10 +56,10 @@ export function Header() {
         key: 'ctrl+,',
         handler: openSettings,
         description: 'Ouvrir les réglages',
-        enabled: isAuthenticated,
+        enabled: canOpenSettings,
       },
     ],
-    [openSettings, isAuthenticated]
+    [canOpenSettings, openSettings, isAuthenticated]
   )
 
   return (
@@ -160,7 +163,7 @@ export function Header() {
       {/* Section droite : Reglages, Utilisateur. Base `auto`, sinon le contenu deborde par-dessus
           le titre en dessous de ~400 px. */}
       <div style={{ flex: '1 1 auto', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
-        {isAuthenticated && (
+        {canOpenSettings && (
           <Link
             to={settingsHref()}
             data-testid="header-settings-link"

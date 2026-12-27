@@ -600,6 +600,17 @@ describe('SceneHome — barre « Filtrer et trier » (20.26 lot B)', () => {
     expect(lastShown(onShownChange)).toBe('TOUTES LES SCÈNES AFFICHÉES')
   })
 
+  it('aucun résultat pour un invité : rien ne l’invite à créer une scène', async () => {
+    renderHome({ scenes: LIST, ...AS_GUEST })
+    fireEvent.change(screen.getByTestId('scene-home-search'), { target: { value: 'introuvable' } })
+
+    const empty = await screen.findByTestId('scene-home-no-match', {}, { timeout: 2000 })
+    expect(empty).toHaveTextContent("Les scènes qui répondent à la recherche et aux filtres s'affichent ici.")
+    expect(empty).not.toHaveTextContent('nouvelle scène')
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer les filtres' }))
+    expect(screen.getAllByTestId('scene-home-item')).toHaveLength(4)
+  })
+
   it('puces cumulées : À VALIDER + SUITES À ÉCRIRE = les scènes qui ont les deux', () => {
     renderHome({ scenes: LIST })
     fireEvent.click(screen.getByTestId('scene-home-chip-pending'))

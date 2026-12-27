@@ -69,6 +69,27 @@ describe('Header admin navigation', () => {
     expect(screen.getByRole('menuitem', { name: 'Changer mon mot de passe' })).toBeInTheDocument()
   })
 
+  it('affiche Connexion pour un invité', () => {
+    mockedUseAuthStore.mockReturnValue({
+      user: {
+        id: 'guest-id',
+        username: 'guest',
+        role: 'guest',
+        is_active: true,
+      },
+      isAuthenticated: true,
+      logout: vi.fn(),
+    } as ReturnType<typeof useAuthStore>)
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('header-login-button')).toHaveTextContent('Connexion')
+    expect(screen.queryByRole('button', { name: /Menu utilisateur/ })).not.toBeInTheDocument()
+  })
+
   it('lie le titre DialogueGenerator vers la page d’accueil', () => {
     mockedUseAuthStore.mockReturnValue({
       user: null,

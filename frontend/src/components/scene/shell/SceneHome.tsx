@@ -255,7 +255,9 @@ export function SceneHome({
             Les scènes n'ont pas pu être lues.
           </p>
         )}
-        {hasList && shown.length === 0 && <NoSceneMatches searchPending={searchPending} compact={compact} />}
+        {hasList && shown.length === 0 && (
+          <NoSceneMatches searchPending={searchPending} canCreate={Boolean(onCreateScene)} compact={compact} />
+        )}
         {shown.length > 0 && (
           <SceneGrid view={view} compact={compact}>
             {shown.map((scene) => {

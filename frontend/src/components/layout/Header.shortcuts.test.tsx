@@ -1,5 +1,5 @@
 /**
- * En-tête des pages hors scène (Usage, Admin) : le lien « Réglages » et les raccourcis
+ * En-tête des pages hors scène (Usage, Admin, connexion) : le lien « Réglages » et les raccourcis
  * que l'en-tête annonce, CTRL+, et CTRL+K.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -14,7 +14,7 @@ vi.mock('../auth/ChangePasswordModal', () => ({
   ChangePasswordModal: () => null,
 }))
 
-function signInAs(role: 'writer' | null) {
+function signInAs(role: 'writer' | 'guest' | null) {
   vi.mocked(useAuthStore).mockReturnValue({
     user: role ? { id: 2, username: role, role, email: null } : null,
     isAuthenticated: role !== null,
@@ -27,11 +27,11 @@ function LocationProbe() {
   return <output data-testid="location">{`${location.pathname}${location.search}`}</output>
 }
 
-function renderHeader() {
+function renderHeader(path = '/usage') {
   return render(
-    <MemoryRouter initialEntries={['/usage']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/usage" element={<Header />} />
+        <Route path={path} element={<Header />} />
         <Route path="/reglages" element={<div>Écran Réglages</div>} />
       </Routes>
       <LocationProbe />
@@ -51,6 +51,16 @@ describe('Header — raccourcis annoncés', () => {
 
     fireEvent.keyDown(window, { key: ',', ctrlKey: true })
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/reglages?section=modeles'))
+  })
+
+  it('sur /login, un invité : ni lien Réglages ni CTRL+,', async () => {
+    signInAs('guest')
+    renderHeader('/login')
+    expect(screen.queryByTestId('header-settings-link')).toBeNull()
+
+    fireEvent.keyDown(window, { key: ',', ctrlKey: true })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/login$/)
   })
 
   it('CTRL+K ouvre la palette que l’en-tête annonce', () => {

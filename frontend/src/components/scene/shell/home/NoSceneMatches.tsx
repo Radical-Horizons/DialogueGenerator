@@ -3,7 +3,15 @@ import { redesignControl, redesignFont, redesignText } from '../../../../theme/r
 import { secondaryText } from './homeStyles'
 
 /** Aucune scène sous les filtres : la recherche du serveur peut encore en trouver, sinon « Retirer les filtres ». */
-export function NoSceneMatches({ searchPending, compact }: { searchPending: boolean; compact: boolean }) {
+export function NoSceneMatches({
+  searchPending,
+  canCreate,
+  compact,
+}: {
+  searchPending: boolean
+  canCreate: boolean
+  compact: boolean
+}) {
   const clearFilters = useSceneHomeStore((s) => s.clearFilters)
   if (searchPending) {
     return (
@@ -21,8 +29,8 @@ export function NoSceneMatches({ searchPending, compact }: { searchPending: bool
         Aucune scène ne correspond.
       </span>
       <p style={secondaryText}>
-        Les scènes qui répondent à la recherche et aux filtres s'affichent ici. Retirer un filtre, ou créer une nouvelle
-        scène.
+        Les scènes qui répondent à la recherche et aux filtres s'affichent ici.
+        {canCreate && ' Retirer un filtre, ou créer une nouvelle scène.'}
       </p>
       <button
         type="button"
