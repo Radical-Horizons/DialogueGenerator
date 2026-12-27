@@ -1,5 +1,57 @@
 [
   {
+    "Nom": "inventory_flacon_resine_incrustations",
+    "values": {
+      "Contexte narratif": "Flacon d’étanchéité médical contenant les fragments d’incrustations de sa tour Spirale, décolorés depuis 3377 AG. Sans valeur marchande ; sent encore la Mer Boueuse à l’ouverture. Ce que Silouf emporterait si elle devait partir en urgence.",
+      "ID": "INV131",
+      "Personnage": "067560c9-7893-40b4-9e46-c9311cacc1fd",
+      "Quantité": "1",
+      "Type d'accès": "Possédé",
+      "État": "En cours"
+    },
+    "sections": {},
+    "notion_page_id": "d2e55d1f-0633-4777-9d89-fa3059d10806"
+  },
+  {
+    "Nom": "inventory_registre_guerisons",
+    "values": {
+      "Contexte narratif": "Le Registre des guérisons non miraculeuses : 430 entrées, sans noms, assez détaillées pour que chaque soigné puisse se reconnaître. Preuve autonome de l’activité de Silouf et de la série des retraites pathologiques ; objet que Khair-gul ne peut ni lire ni effacer sans se dévoiler.",
+      "ID": "INV130",
+      "Personnage": "067560c9-7893-40b4-9e46-c9311cacc1fd",
+      "Quantité": "1",
+      "Type d'accès": "Possédé",
+      "État": "En cours"
+    },
+    "sections": {},
+    "notion_page_id": "17446040-4d1f-40b2-9a72-e0400ca8c23f"
+  },
+  {
+    "Nom": "inventory_sacoche_odeur_neutre",
+    "values": {
+      "Contexte narratif": "Bandoulière de cuir traité aux huiles antimicrobiennes, conçue pour ne pas diffuser les odeurs à l’extérieur. Contient le Cahier des Corridors et le flacon de résine ; Khair-gul l’a dédaignée comme ses « notes d’épicerie ». Jamais déposée, même au sommeil.",
+      "ID": "INV129",
+      "Personnage": "067560c9-7893-40b4-9e46-c9311cacc1fd",
+      "Quantité": "1",
+      "Type d'accès": "Équipé",
+      "État": "En cours"
+    },
+    "sections": {},
+    "notion_page_id": "66f547ab-d67d-4f88-9485-5c1adce6fa77"
+  },
+  {
+    "Nom": "inventory_cahier_des_corridors",
+    "values": {
+      "Contexte narratif": "Atlas médical du Léviathan en langue Spirale : 400 corrélations olfactives-médicales, illisible par quiconque au Culte. Sa confiscation priverait Silouf de sa mémoire de travail ; sa destruction rendrait sa pratique irreproductible.",
+      "ID": "INV128",
+      "Personnage": "067560c9-7893-40b4-9e46-c9311cacc1fd",
+      "Quantité": "1",
+      "Type d'accès": "Possédé",
+      "État": "En cours"
+    },
+    "sections": {},
+    "notion_page_id": "3114c590-72cd-4587-83b2-9d2ea0d11227"
+  },
+  {
     "Nom": "inventory_spheres_muettes",
     "values": {
       "Contexte narratif": "Treize sphères de bronze gravées, héritées d’un Passeur mort avant leur transmission. Elles restent en garde chez Silence-de-Bronze et ne deviennent accessibles à la joueuse qu’au cours d’une lecture sous témoin.",
@@ -265,7 +317,7 @@
   {
     "Nom": "inventory_eau_pure_pleuroirs_khair_gul",
     "values": {
-      "Contexte narratif": "Khair-gul Kethur stocke de l'eau pure des Pleuroirs pour ses procédures médicales sur les Parfaits. Peut en donner à Uresaïr si la relation est favorable (Réputation Admiration ≥ 30) ou en échange d'une information sur des cas médicaux observés en dehors du Léviathan.",
+      "Contexte narratif": "Khair-gul Kethur stocke de l'eau pure des Pleuroirs pour ses procédures médicales sur les Parfaits. Peut en donner à Uresaïr si la relation est favorable (Réputation Adoration ≥ 30) ou en échange d'une information sur des cas médicaux observés en dehors du Léviathan.",
       "ID": "INV106",
       "Objet": "b3fd5f66-a832-4856-ba17-9de6187e41d3",
       "Personnage": "1ae6e4d2-1b45-805b-9dc2-e851e5fc3be1",
@@ -293,7 +345,7 @@
   {
     "Nom": "inventory_nectar_stygien",
     "values": {
-      "Contexte narratif": "En 3390 AG, Nahastra la Saigneuse contrôle exclusivement la récolte et la standardisation technique du Nectar Stygien dans les Bains Parkourétiques, à partir de protocoles plus anciens transmis par les officiants. Elle stocke les trois variantes chromatiques (rouge profond, violet électrique, jaune ambré) dans des contenants en verre scellés à salive de Gedroth. Le joueur peut en obtenir après avoir gagné sa confiance (Réputation Prestige ≥ 30 avec Nahastra) ou en échange d'un service rendu dans les Bains.",
+      "Contexte narratif": "En 3390 AG, Nahastra la Saigneuse contrôle exclusivement la récolte et la standardisation technique du Nectar Stygien dans les Bains Parkourétiques, à partir de protocoles plus anciens transmis par les officiants. Elle stocke les trois variantes chromatiques (rouge profond, violet électrique, jaune ambré) dans des contenants en verre scellés à salive de Gedroth. Le joueur peut en obtenir après avoir gagné sa confiance (Réputation Respect ≥ 30 avec Nahastra) ou en échange d'un service rendu dans les Bains.",
       "ID": "INV105",
       "Objet": "1c26e4d2-1b45-80c6-b1cf-c2fea8b389d3",
       "Personnage": "ec7da632-19b5-4d59-bd18-20a5bd5805d9",
@@ -475,7 +527,7 @@
   {
     "Nom": "inventory_carnet_empreintes_maculaires",
     "values": {
-      "Contexte narratif": "Carnet de fibres de Gedroth où Ossian consigne chaque empreinte après gravure. Contient la preuve géométrique de la dérive des Conducteurs d'Incorporation. Obtainable si Flag_perso_ossian_carnets_acces = TRANSMIS — Ossian le remet volontairement après un dialogue de confiance (Sociabilité + Diplomatie DD 9 ou Admiration ≥ +30). Objet clé pour déclencher la piste des Vrais Sodoirs sans passer par les tests de l'atelier.",
+      "Contexte narratif": "Carnet de fibres de Gedroth où Ossian consigne chaque empreinte après gravure. Contient la preuve géométrique de la dérive des Conducteurs d'Incorporation. Obtainable si Flag_perso_ossian_carnets_acces = TRANSMIS — Ossian le remet volontairement après un dialogue de confiance (Sociabilité + Diplomatie DD 9 ou Adoration ≥ +30). Objet clé pour déclencher la piste des Vrais Sodoirs sans passer par les tests de l'atelier.",
       "ID": "INV91",
       "Personnage": "6e0e1e82-f6af-4065-8025-fcd1b99318fe",
       "Quantité": "1",
@@ -815,7 +867,7 @@
   {
     "Nom": "inventory_noeud_de_convergence",
     "values": {
-      "Contexte narratif": "Offert à Voknir par Uresaïr lors d'une tempête en 3 374 AG (date corrigée — cf. Notes de conception), en remerciement tacite de ses offrandes passées. Voknir conserve la fiole hermétiquement dans son atelier et ne s'en sépare qu'à contrecœur. La joueuse peut l'obtenir dans le cadre de la quête de recrutement (donné volontairement si Admiration ≥ Émergence, +10) ou en persuadant Voknir de lui confier l'objet (Sociabilité + Diplomatie vs DD 9, second essai possible après échange approfondi, DD 11).",
+      "Contexte narratif": "Offert à Voknir par Uresaïr lors d'une tempête en 3 374 AG (date corrigée — cf. Notes de conception), en remerciement tacite de ses offrandes passées. Voknir conserve la fiole hermétiquement dans son atelier et ne s'en sépare qu'à contrecœur. La joueuse peut l'obtenir dans le cadre de la quête de recrutement (donné volontairement si Adoration ≥ Émergence, +10) ou en persuadant Voknir de lui confier l'objet (Sociabilité + Diplomatie vs DD 9, second essai possible après échange approfondi, DD 11).",
       "ID": "INV65",
       "Objet": "26f6e4d2-1b45-809a-b346-d20068dae6bd",
       "Personnage": "1c36e4d2-1b45-80f2-8124-e9ddf8d9359e",
@@ -1092,7 +1144,7 @@
   {
     "Nom": "inventory_gourde_sanctio_dilue",
     "values": {
-      "Contexte narratif": "Consommable utilisé lors des patrouilles lointaines pour maintenir l'acuité des yeux-miroirs et la résistance thermique. Préparation personnelle ; peut être obtenu via GH si la confiance est établie (Admiration ≥ Sympathie).",
+      "Contexte narratif": "Consommable utilisé lors des patrouilles lointaines pour maintenir l'acuité des yeux-miroirs et la résistance thermique. Préparation personnelle ; peut être obtenu via GH si la confiance est établie (Adoration ≥ Sympathie).",
       "ID": "INV42",
       "Personnage": "2286e4d2-1b45-8094-94b7-c021f47fc005",
       "Quantité": "1",
@@ -1340,7 +1392,7 @@
   {
     "Nom": "inventory_fragments_os_polis",
     "values": {
-      "Contexte narratif": "Fragments d'os polis conservés dans les poches de Voknir pour des parties de Tangram d'urgence. Objet de confort et de stimulation mentale. Peut être offert comme marque de confiance profonde si l'Admiration atteint le palier Sympathie (+10).",
+      "Contexte narratif": "Fragments d'os polis conservés dans les poches de Voknir pour des parties de Tangram d'urgence. Objet de confort et de stimulation mentale. Peut être offert comme marque de confiance profonde si l'Adoration atteint le palier Sympathie (+10).",
       "ID": "INV22",
       "Personnage": "1c36e4d2-1b45-80f2-8124-e9ddf8d9359e",
       "Quantité": "7",
