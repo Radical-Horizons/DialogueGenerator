@@ -22,7 +22,7 @@ Filtres :
 
 - Réponses vides exclues (par défaut).
 - Répliques jamais atteintes exclues (par défaut).
-- **Profondeur maximale** (optionnel) : 0, 1 ou 2, pour Niveau 1 et Scène entière.
+- **Profondeur maximale** (optionnel) : 0, 1 ou 2, pour Niveau 1 et Scène entière. Limite aux suites des répliques jusqu'à ce niveau. 0 : l'ouverture ; 1 : les répliques qui la suivent.
 
 ## Estimation et lancement
 

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { useGddStaleIndicator } from '../../../../hooks/useGddStaleIndicator'
 import { redesignHairline, redesignState, redesignText } from '../../../../theme/redesignTokens'
+import { InactiveAction } from '../../../shared/InactiveAction'
 import { LINE_MECHANICS_ANCHOR } from '../../../scene/mechanics/lineMechanicsModel'
 import { lineConditionChipStyle, type LineMechanicsControls } from '../../../scene/mechanics/useLineMechanics'
 import type { TextCardData } from './cardModel'
@@ -16,6 +17,20 @@ const technicalIdRowStyle: CSSProperties = {
   borderBottom: `1px solid ${redesignHairline.standard}`,
   color: redesignText.muted,
   whiteSpace: 'nowrap',
+}
+
+const GDD_STALE_REASON = 'GDD modifié depuis la génération : régénérer la réplique pour en tenir compte.'
+
+/** Sans geste : un bouton seulement pour se lire au clavier et au doigt. */
+const staleBadgeStyle: CSSProperties = {
+  flex: 'none',
+  padding: 0,
+  border: 'none',
+  background: 'transparent',
+  font: 'inherit',
+  color: redesignState.pending,
+  cursor: 'help',
+  opacity: 1,
 }
 
 const ellipsisStyle: CSSProperties = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }
@@ -56,14 +71,11 @@ export function TechnicalIdRow({
         </span>
       )}
       {stale && (
-        <span
-          data-testid="gdd-stale-badge"
-          role="status"
-          title="GDD mis à jour depuis la génération — régénérer le nœud pour utiliser le lore à jour."
-          style={{ flex: 'none', color: redesignState.pending }}
-        >
-          GDD↑
-        </span>
+        <InactiveAction reason={GDD_STALE_REASON}>
+          <button type="button" data-testid="gdd-stale-badge" className="nodrag nopan" style={staleBadgeStyle}>
+            GDD↑
+          </button>
+        </InactiveAction>
       )}
       <span aria-hidden style={{ flex: 1 }} />
       {condition &&

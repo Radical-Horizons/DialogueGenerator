@@ -4,7 +4,7 @@ import { theme } from '../../../theme'
 import { remSize } from '../../../theme/uiTypography'
 import type { ContextSelection } from '../../../types/api'
 import { StyledSelect } from '../../shared/StyledSelect'
-import { InfoIcon } from '../../shared/Tooltip'
+import { FieldHelp } from '../../help/FieldHelp'
 import { ENTITY_LABELS, ruleField } from './optimizeStyles'
 
 interface PinOption {
@@ -39,21 +39,11 @@ export function PinnedFiches({ selections }: { selections: ContextSelection }) {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 4 }}>
-        <label style={{ color: theme.text.secondary }}>Épingler une fiche sélectionnée</label>
-        <InfoIcon
-          content={
-            <div style={{ fontSize: remSize('body'), maxWidth: '18rem' }}>
-              Protège une fiche active contre la réduction automatique : elle reste en mode{' '}
-              <strong>Complet</strong> pendant l&apos;optimisation sous budget tokens. Les autres
-              fiches pourront passer en <strong>Extrait</strong> selon la stratégie choisie.
-            </div>
-          }
-          position="right"
-        />
-      </div>
+      <FieldHelp help="pinnedFiche" style={{ marginBottom: 4 }}>
+        <label htmlFor="optimize-pin" style={{ color: theme.text.secondary }}>Épingler une fiche sélectionnée</label>
+      </FieldHelp>
       <div style={{ display: 'flex', gap: 6 }}>
-        <StyledSelect value={chosenKey} onChange={(e) => setChosenKey(e.target.value)} style={{ flex: 1, ...ruleField }}>
+        <StyledSelect id="optimize-pin" value={chosenKey} onChange={(e) => setChosenKey(e.target.value)} style={{ flex: 1, ...ruleField }}>
           <option value="">Choisir une fiche active…</option>
           {options.map((option) => (
             <option key={option.key} value={option.key} disabled={pinnedKeys.includes(option.key)}>

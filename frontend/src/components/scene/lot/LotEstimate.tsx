@@ -6,6 +6,7 @@ import { redesignControl, redesignDim, redesignFont, redesignState, redesignText
 import { formatLotEuros, LOT_LABELS } from '../../../utils/sceneLotModel'
 import { groupThousands } from '../../../utils/scriptPath'
 import { BudgetReachedNotice } from '../../graph/BudgetReachedNotice'
+import { RetryNotice } from '../../shared/RetryNotice'
 import { drawerSelectStyle, monoCaps } from '../shell/contextDrawerStyles'
 import { ddStyle, dtStyle, figuresStyle, fillButton, footerStyle } from './lotDrawerStyles'
 
@@ -85,9 +86,12 @@ export function LotEstimate() {
         </dd>
       </dl>
       {previewError && (
-        <p role="alert" data-testid="lot-preview-error" style={{ margin: 0, fontSize: '12px', lineHeight: 1.5, color: redesignState.error }}>
-          {LOT_LABELS.previewFailed} : {previewError}
-        </p>
+        <RetryNotice
+          testId="lot-preview-error"
+          message={previewError}
+          onRetry={() => void useSceneLotStore.getState().refreshPreview()}
+          busy={previewLoading}
+        />
       )}
       <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.5, color: redesignText.secondary }}>
         {LOT_LABELS.note}{' '}

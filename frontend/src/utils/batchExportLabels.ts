@@ -11,7 +11,7 @@ export function formatBatchExportSummary(
   }
   const failurePart =
     failedCount > 0
-      ? `, ${failedCount} échec${failedCount !== 1 ? 's' : ''}`
+      ? `. ${failedCount} scène${failedCount !== 1 ? 's' : ''} refusée${failedCount !== 1 ? 's' : ''} : voir la liste.`
       : ''
   return `Export batch terminé : ${exportedCount} dialogue${exportedCount !== 1 ? 's' : ''} prêt${exportedCount !== 1 ? 's' : ''} à télécharger${failurePart}`
 }

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { TemplateSuggestionsModal } from '../components/generation/TemplateSuggestionsModal'
 import type { TemplateSuggestion } from '../types/template'
+import { networkFailure } from '../testFixtures/apiErrors'
 
 const mockSuggest = vi.fn()
 
@@ -72,6 +73,15 @@ describe('TemplateSuggestionsModal', () => {
       'Correspond aux mots-clés du brief',
     )
     expect(screen.queryByRole('button', { name: /charger/i })).not.toBeInTheDocument()
+  })
+
+  it('suggestions illisibles : cause dite, « Réessayer » les relit', async () => {
+    mockSuggest.mockRejectedValueOnce(networkFailure()).mockResolvedValue([item()])
+    render(<TemplateSuggestionsModal onClose={vi.fn()} request={emptyRequest} />)
+    expect(await screen.findByTestId('suggestions-error')).toHaveTextContent('Suggestions illisibles : serveur injoignable.')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('suggestion-item')).toBeInTheDocument()
+    expect(screen.queryByTestId('suggestions-error')).toBeNull()
   })
 
   it('ferme avec Escape et libelle un custom partagé', async () => {

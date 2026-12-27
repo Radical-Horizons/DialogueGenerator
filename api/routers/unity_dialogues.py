@@ -62,7 +62,7 @@ def list_unity_dialogues(
     la réponse contient la liste complète.
 
     Raises:
-        ValidationException: Si le chemin Unity n'est pas configuré.
+        ScenesFolderUnavailableError: Dossier des scènes inaccessible.
         InternalServerException: Si la lecture du dossier échoue.
     """
     unity_dir = resolve_unity_dir(config_service, request_id)

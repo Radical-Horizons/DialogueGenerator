@@ -105,7 +105,7 @@ describe('useTemplateStore', () => {
       await result.current.loadTemplates()
     })
 
-    expect(result.current.error).toContain('Échec du chargement des templates')
+    expect(result.current.error).toBe('Templates illisibles : le serveur a rencontré une erreur.')
     expect(result.current.isLoading).toBe(false)
   })
 
@@ -233,22 +233,18 @@ describe('useTemplateStore', () => {
     expect(result.current.templates[0].name).toBe('Nom live')
   })
 
-  it('pose une erreur si la création échoue', async () => {
-    vi.mocked(templatesApi.createTemplateApi).mockRejectedValueOnce(axiosHttpError(500))
+  it('création refusée : l’erreur remonte telle quelle, la liste ne se dit pas illisible', async () => {
+    const refused = axiosHttpError(500)
+    vi.mocked(templatesApi.createTemplateApi).mockRejectedValueOnce(refused)
     const { result } = renderHook(() => useTemplateStore())
 
     await act(async () => {
-      try {
-        await result.current.createTemplate({
-          name: 'X',
-          configuration: sampleTemplate.configuration,
-        })
-      } catch {
-        // attendu
-      }
+      await expect(
+        result.current.createTemplate({ name: 'X', configuration: sampleTemplate.configuration }),
+      ).rejects.toBe(refused)
     })
 
-    expect(result.current.error).toContain('Échec de la création du template')
+    expect(result.current).toMatchObject({ error: null, isLoading: false })
   })
 
   it('met à jour un template en place (même id)', async () => {
@@ -340,7 +336,7 @@ describe('useTemplateStore', () => {
       await result.current.loadPrebuiltTemplates()
     })
 
-    expect(result.current.prebuiltError).toContain('Échec du chargement des templates pré-built')
+    expect(result.current.prebuiltError).toBe('Templates fournis illisibles : le serveur a rencontré une erreur.')
     expect(result.current.prebuiltTemplates).toEqual([])
     expect(result.current.prebuiltLoading).toBe(false)
   })

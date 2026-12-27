@@ -107,7 +107,7 @@ export interface PlayEntry {
   warning?: string
 }
 
-/** Somme des deltas joués envers un locuteur. */
+/** Somme des deltas joués, tous PNJ confondus : deux jauges entre l'Éthérée et le PJ possédé. */
 export interface PlayRelation {
   respect: number
   influence: number
@@ -189,8 +189,7 @@ export interface PlaythroughReplay {
   crumbs: string[]
   /** Entrée de la réplique courante (choix, continuer, fin sur la réplique) ; `null` sinon. */
   currentEntry: PlayEntry | null
-  /** Deltas joués, par locuteur de la réplique où la réponse a été jouée. */
-  relations: Record<string, PlayRelation>
+  relation: PlayRelation
   /** Flag → id de la réplique qui l'a posé (absent si la case du rail l'a retiré depuis). */
   flagSources: Record<string, string>
   /** La partie part d'ailleurs que l'ouverture (départ de J). */
@@ -310,7 +309,7 @@ export function replayPlaythrough(
   let gameSystemsState = initial.gameSystemsState
   const replayed: ReplayedStep[] = []
   const validSteps: PlayStep[] = []
-  const relations: Record<string, PlayRelation> = {}
+  const relation: PlayRelation = { respect: 0, influence: 0 }
   const flagSources: Record<string, string> = {}
   const effects: PlayEffectLines[] = []
   const reachedNodeIds: string[] = []
@@ -360,7 +359,7 @@ export function replayPlaythrough(
     scriptSteps: projectScriptSteps(validSteps),
     crumbs: start ? buildCrumbs(start.id, validSteps) : [],
     currentEntry,
-    relations,
+    relation,
     flagSources,
     startOverridden,
     effects,
@@ -489,13 +488,8 @@ export function replayPlaythrough(
     }
     gameSystemsState = result.nextGameSystemsState
     currentEntry = null
-    const speaker = nodeView(node).speaker
-    const respect = finiteDelta(choice.respectDelta)
-    const influence = finiteDelta(choice.influenceDelta)
-    if (speaker && (respect || influence)) {
-      const previous = relations[speaker] ?? { respect: 0, influence: 0 }
-      relations[speaker] = { respect: previous.respect + respect, influence: previous.influence + influence }
-    }
+    relation.respect += finiteDelta(choice.respectDelta)
+    relation.influence += finiteDelta(choice.influenceDelta)
 
     let target: Node | null
     if (resolution) {

@@ -8,9 +8,11 @@ import * as dialoguesAPI from '../api/dialogues'
 import { useGraphStore } from '../store/graphStore'
 import type { UnityDialogueMetadata } from '../types/api'
 import { triggerBlobDownloadAsync } from '../utils/downloadBlob'
-import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
+import { networkFailure } from '../testFixtures/apiErrors'
+import { exportRefusedMessage } from '../utils/graphApiErrors'
 import { renderedExport } from '../testFixtures/unityExport'
 import { useDialogueBatchActions, type UseDialogueBatchActionsOptions } from './useDialogueBatchActions'
+import { apiRefusal } from '../testFixtures/apiErrors'
 
 vi.mock('../api/collections', () => ({
   createCollection: vi.fn(),
@@ -139,7 +141,7 @@ describe('useDialogueBatchActions — export', () => {
 
   it('son enregistrement échoue : l’erreur est dite, aucun fichier périmé ne part', async () => {
     openWithPendingText()
-    saveDialogue.mockRejectedValue(new Error('Révision périmée'))
+    saveDialogue.mockRejectedValue(apiRefusal('Révision périmée'))
     const { result } = setup()
     act(() => result.current.setChecked('b', true))
     await act(() => result.current.startExport())
@@ -160,9 +162,9 @@ describe('useDialogueBatchActions — export', () => {
     await act(() => result.current.startPreview())
     expect(result.current.batchPreview).toMatchObject({ isOpen: true, isLoading: false, error: null, preview: lot })
 
-    vi.mocked(dialoguesAPI.batchPreviewUnityDialogues).mockRejectedValueOnce(new Error('Serveur occupé'))
+    vi.mocked(dialoguesAPI.batchPreviewUnityDialogues).mockRejectedValueOnce(apiRefusal('Serveur occupé'))
     await act(() => result.current.startPreview())
-    expect(result.current.batchPreview).toMatchObject({ isOpen: true, error: 'Serveur occupé', preview: null })
+    expect(result.current.batchPreview).toMatchObject({ isOpen: true, error: { message: 'Aperçu impossible : serveur occupé.' }, preview: null })
     act(() => result.current.batchPreview.close())
     expect(result.current.batchPreview.isOpen).toBe(false)
   })
@@ -230,20 +232,23 @@ describe('useDialogueBatchActions — téléchargement', () => {
     const { result } = setup()
     await act(() => result.current.downloadDialogue({ filename: 'a.json' } as UnityDialogueMetadata))
     expect(triggerBlobDownloadAsync).not.toHaveBeenCalled()
-    expect(toast).toHaveBeenCalledExactlyOnceWith(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+    expect(toast).toHaveBeenCalledExactlyOnceWith(exportRefusedMessage(2), 'error')
     expect(result.current.schemaPanel).toMatchObject({
       isOpen: true,
       isValid: false,
-      errors: ['id invalide', 'ligne trop longue'],
+      issues: [{ message: 'id invalide' }, { message: 'ligne trop longue' }],
     })
   })
 
-  it('échec : dit en clair, et le téléchargement n’est plus en cours', async () => {
-    vi.mocked(dialoguesAPI.downloadUnityDialogue).mockRejectedValue(new Error('coupé'))
+  it('panne : dite avec « Réessayer », et le téléchargement n’est plus en cours', async () => {
+    vi.mocked(dialoguesAPI.downloadUnityDialogue).mockRejectedValueOnce(networkFailure()).mockResolvedValueOnce(new Blob(['{}']))
     const { result } = setup()
     await act(() => result.current.downloadDialogue({ filename: 'a.json' } as UnityDialogueMetadata))
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Erreur téléchargement : /), 'error')
+    expect(result.current.schemaPanel.failure?.message).toBe('Téléchargement impossible : serveur injoignable.')
     expect(result.current.isBatchDownloading).toBe(false)
+    await act(async () => result.current.schemaPanel.failure!.onRetry())
+    expect(result.current.schemaPanel.isOpen).toBe(false)
+    expect(triggerBlobDownloadAsync).toHaveBeenCalledOnce()
   })
 })
 

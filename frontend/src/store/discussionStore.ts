@@ -28,7 +28,8 @@ import {
 import { usageDialogueId } from '../utils/usageDialogueId'
 import { drawerNodeId, useDrawerStore } from './drawerStore'
 import { useGraphStore } from './graphStore'
-import { classifyTurnFailure, modelRequestError, serverError } from './utils/conversationErrors'
+import { readApiError } from '../types/errors'
+import { classifyTurnFailure, modelRequestError } from './utils/conversationErrors'
 import { openDialogueId } from './utils/dialogueOrigin'
 
 export const DISCUSSION_ESTIMATE_DELAY_MS = 400
@@ -196,7 +197,7 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
       })
     } catch (error) {
       if (!stillOn(seq, dialogueId, nodeId)) return
-      const info = serverError(error)
+      const info = readApiError(error)
       if (info.status === 403) {
         set({ lock: 'reader', previewState: 'idle' })
         return
@@ -223,7 +224,7 @@ export const useDiscussionStore = create<DiscussionState>((set, get) => {
       void get().refreshEstimate()
     } catch (error) {
       if (!stillOn(seq, dialogueId, nodeId)) return
-      if (serverError(error).status === 403) {
+      if (readApiError(error).status === 403) {
         set({ lock: 'reader', conversationState: 'idle' })
         return
       }

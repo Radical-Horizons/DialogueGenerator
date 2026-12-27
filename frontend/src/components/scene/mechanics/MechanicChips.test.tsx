@@ -3,6 +3,8 @@
  * Une puce ou « + » ouvre le même popover, un seul dans l'app ; ÉCHAP le ferme et rend le focus à
  * la puce ; un clic dehors le ferme ; chaque saisie s'écrit dans le store.
  */
+import { MemoryRouter } from 'react-router-dom'
+import { HELP_TERMS } from '../../../utils/helpTerms'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -174,6 +176,31 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     expect(chip).toHaveFocus()
   })
 
+  it('« ? » : définition sous le champ, saisie hors catalogue gardée ; ÉCHAP ferme l’aide, puis le popover', () => {
+    render(
+      <MemoryRouter>
+        <Row choiceKey="c1" num="02" />
+      </MemoryRouter>
+    )
+    fireEvent.click(row('c1').getByRole('button', { name: 'Ajouter une mécanique' }))
+    const dialog = popover()!
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ajouter : Trait requis' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ajouter un trait requis' }))
+    fireEvent.change(within(dialog).getByLabelText('Trait'), { target: { value: 'INCONNU_DU_CATALOGUE' } })
+    const help = within(dialog).getByRole('button', { name: `Aide : ${HELP_TERMS.trait.name}` })
+    help.focus()
+    fireEvent.click(help)
+    expect(within(dialog).getByRole('note')).toHaveTextContent(HELP_TERMS.trait.definition)
+    expect(within(dialog).getByLabelText('Trait')).toHaveValue('INCONNU_DU_CATALOGUE')
+    fireEvent.keyDown(help, { key: 'Escape' })
+    expect(within(dialog).queryByRole('note')).toBeNull()
+    expect(popover()).toBe(dialog)
+    expect(help).toHaveFocus()
+    expect(within(dialog).getByLabelText('Trait')).toHaveValue('INCONNU_DU_CATALOGUE')
+    fireEvent.keyDown(help, { key: 'Escape' })
+    expect(popover()).toBeNull()
+  })
+
   it('bouton « ÉCHAP » : fermé, focus rendu ; clic dehors : fermé, focus laissé', () => {
     render(
       <>
@@ -309,6 +336,33 @@ describe('MechanicChips — puces et popover de la réponse (story 20.9 lot A)',
     expect(items[1].title).toMatch(/^Condition : .*A/)
     expect(items[2]).toEqual({ anchor: 'effects', label: 'Effets B = false', title: 'Effets : B = false' })
     expect(mechanicChipItems({ text: 'x', visibilityConditions: { items: [] } }, { technical: true })).toEqual([])
+  })
+
+  it('story 11.3 : flag du catalogue en minuscules posé par un effet, écrit au document sous sa forme du catalogue', async () => {
+    vi.mocked(flagsAPI.listFlags).mockResolvedValueOnce({
+      total: 1,
+      flags: [{ id: 'Flag_porte_ouverte', label: 'Porte ouverte', type: 'bool', semanticType: 'bool', category: 'Item', defaultValue: 'false', tags: [], isFavorite: false }],
+    })
+    flagCatalogResource.reset()
+    await act(async () => {
+      await flagCatalogResource.ensureLoaded()
+    })
+    try {
+      render(<Row choiceKey="c1" num="02" />)
+      fireEvent.click(row('c1').getByRole('button', { name: 'Ajouter une mécanique' }))
+      fireEvent.click(within(popover()!).getByRole('button', { name: 'Ajouter : Effets' }))
+      fireEvent.change(within(popover()!).getByLabelText('Ajouter un effet'), { target: { value: 'set_bool' } })
+      fireEvent.change(await within(popover()!).findByLabelText("Flag de l'effet"), { target: { value: 'flag_porte_ouverte' } })
+      await waitFor(() =>
+        expect(docChoice('c1').choiceEffects).toEqual([{ kind: 'set_bool', flagId: 'Flag_porte_ouverte', value: true }]),
+      )
+      expect(footer()).toHaveTextContent('ENREGISTRÉ AU FIL DE LA SAISIE')
+    } finally {
+      flagCatalogResource.reset()
+      await act(async () => {
+        await flagCatalogResource.ensureLoaded()
+      })
+    }
   })
 
   it('test incomplet : rien n’est écrit, le pied le dit ; « annuler » replie l’éditeur ouvert par « + ajouter »', () => {

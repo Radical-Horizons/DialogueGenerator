@@ -44,17 +44,18 @@ def test_a_domain_error_crosses_a_route_unchanged(
     assert response.json()["error"]["message"] == str(error) == public_error_message(error)
 
 
-def test_a_missing_unity_folder_names_its_setting(
+def test_an_unreachable_scenes_folder_has_its_own_code(
     raising_client: tuple[TestClient, MagicMock],
 ) -> None:
-    """Le refus d'un service garde le champ que l'interface montre."""
+    """Panne du serveur : 503 et un code que l'interface reconnaît, sans nom de réglage."""
     client, config_service = raising_client
     config_service.get_unity_dialogues_path.return_value = None
 
     response = client.get("/api/v1/documents/scene-test")
 
-    assert response.status_code == 422
-    assert response.json()["error"]["details"] == {"field": "unity_dialogues_path"}
+    assert response.status_code == 503
+    error = response.json()["error"]
+    assert (error["code"], error["details"]) == ("SCENES_FOLDER_UNAVAILABLE", {})
 
 
 def test_other_exceptions_stay_in_the_logs_in_production(monkeypatch: pytest.MonkeyPatch) -> None:

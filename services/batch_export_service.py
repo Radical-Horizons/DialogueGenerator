@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from services.configuration_service import ConfigurationService
 from services.export_log_service import ExportLogService, build_export_log_metadata
 from services.llm_usage_service import LLMUsageService
 from services.unity_export_rendering import UnityExport, render_persisted_export
-from services.unity_persisted_document_io import resolve_unity_dir
+from services.unity_persisted_document_io import UNREADABLE_SCENE_MESSAGE, resolve_unity_dir
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,7 @@ class BatchExportFailedItem:
 
     id: str
     errors: List[str] = field(default_factory=list)
+    structured_errors: List[Dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -43,10 +44,10 @@ def _render_item(
     try:
         export = render_persisted_export(config_service, document_id, request_id)
     except FileNotFoundError:
-        return None, [f"Scène {document_id} introuvable"]
+        return None, ["Scène introuvable : elle a été supprimée."]
     except OSError as exc:
         logger.warning("Batch export lecture disque échouée pour %s: %s", document_id, exc)
-        return None, [f"Erreur de lecture disque: {exc}"]
+        return None, [UNREADABLE_SCENE_MESSAGE]
     except ValueError as exc:
         return None, [str(exc)]
     return export, export.validation.errors
@@ -73,7 +74,7 @@ def batch_export_documents(
         Résultat agrégé : fichiers à télécharger / échecs.
 
     Raises:
-        AuthorFacingError: Si le chemin Unity n'est pas configuré (avant boucle).
+        ScenesFolderUnavailableError: Dossier des scènes inaccessible, avant ou pendant le lot.
     """
     resolve_unity_dir(config_service, request_id)
     result = BatchExportResult()
@@ -83,7 +84,13 @@ def batch_export_documents(
         if export is not None and not errors:
             result.exported.append(export.filename)
         else:
-            result.failed.append(BatchExportFailedItem(id=document_id, errors=errors))
+            result.failed.append(
+                BatchExportFailedItem(
+                    id=document_id,
+                    errors=errors,
+                    structured_errors=export.structured_errors if export is not None else [],
+                )
+            )
         if export_log_service is not None:
             export_log_service.log_export(
                 build_export_log_metadata(

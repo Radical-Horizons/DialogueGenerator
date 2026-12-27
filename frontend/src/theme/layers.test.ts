@@ -17,7 +17,9 @@ describe('couches', () => {
     expect(layer.modal).toBeLessThan(layer.notice)
     expect(layer.notice).toBeLessThan(layer.dialog)
     // La liste d'un champ sort de toute fenêtre qui la contient.
-    expect(Math.max(...Object.values(layer))).toBe(layer.top)
+    expect(layer.top).toBeGreaterThan(layer.toolDialog)
+    // La raison d'une action inactive se lit par-dessus la liste où l'action se trouve.
+    expect(Math.max(...Object.values(layer))).toBe(layer.reason)
   })
 
   it('ne sont pas doublées par une feuille de style', () => {

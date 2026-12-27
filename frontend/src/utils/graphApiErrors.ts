@@ -1,60 +1,45 @@
-/**
- * Extraction d'erreurs API graphe / export Unity (Story 5.1).
- */
-import type { APIError } from '../types/errors'
+/** Refus et pannes de l'export Unity : mêmes phrases depuis Santé, Actions et l'Accueil. */
+import { failureMessage, readApiError } from '../types/errors'
+import type { SchemaValidationIssue, ValidateSchemaResponse } from '../types/graph'
+import { SCENES_FOLDER_UNAVAILABLE, hasErrorCode } from './errorCodes'
 
-export const EXPORT_VALIDATION_BLOCKED_MESSAGE =
-  'Erreurs de validation détectées — corriger avant export'
+export const EMPTY_SCENE_EXPORT_MESSAGE = "Scène vide : écrire au moins une réplique avant d'exporter."
 
-export const UNITY_PATH_UNAVAILABLE_MESSAGE =
-  'Le chemin Unity n’est pas disponible (unity_dialogues_path). Vérifiez la configuration du projet.'
-
-/** Extrait validation_errors depuis une ValidationException backend. */
-export function extractValidationErrors(error: unknown): string[] | null {
-  if (!error || typeof error !== 'object' || !('response' in error)) {
-    return null
-  }
-  const axiosError = error as APIError
-  const details = axiosError.response?.data?.error?.details as
-    | { validation_errors?: unknown }
-    | undefined
-  const raw = details?.validation_errors
-  if (!Array.isArray(raw)) {
-    return null
-  }
-  const messages = raw.filter((e): e is string => typeof e === 'string' && e.length > 0)
-  return messages.length > 0 ? messages : null
+/** Le schéma refuse la scène : ses erreurs sont listées à côté. */
+export function exportRefusedMessage(errorCount: number): string {
+  return `Export refusé : ${errorCount} erreur${errorCount > 1 ? 's' : ''} à corriger, listée${errorCount > 1 ? 's' : ''} dans le panneau.`
 }
 
-/** Détecte une erreur de chemin Unity non configuré (AC #4). */
-export function isUnityPathUnavailableError(error: unknown): boolean {
-  if (!error || typeof error !== 'object' || !('response' in error)) {
-    return false
-  }
-  const axiosError = error as APIError
-  const details = axiosError.response?.data?.error?.details as
-    | { field?: unknown }
-    | undefined
-  if (details?.field === 'unity_dialogues_path') {
-    return true
-  }
-  const message = axiosError.response?.data?.error?.message ?? ''
-  return typeof message === 'string' && message.toLowerCase().includes('chemin unity')
+/** Panne d'un export ou d'une vérification (« Export impossible : … ») : le geste est « Réessayer », à côté. */
+export function exportFailureMessage(what: string, error: unknown): string {
+  return isScenesFolderUnavailable(error)
+    ? `${what} : le serveur n'accède plus au dossier des scènes. Si l'erreur revient, prévenir l'administrateur.`
+    : failureMessage(what, error)
 }
 
-/** Formate les erreurs validation batch pour affichage liste (Story 5.2). */
-export function formatBatchExportFailureLabel(documentId: string, errors: string[]): string {
-  const first = errors[0] ?? 'Erreur inconnue'
-  return `${documentId} : ${first}`
+/** Aucune scène ne s'exportera : inutile de continuer un lot. */
+export function isScenesFolderUnavailable(error: unknown): boolean {
+  return hasErrorCode(error, SCENES_FOLDER_UNAVAILABLE)
 }
 
-/** Liste d'échecs batch pour toast / panneau (Story 5.2 AC #2). */
-export function formatBatchFailuresSummary(
-  failed: Array<{ id: string; errors: string[] }>,
-): string {
-  if (failed.length === 0) {
-    return ''
-  }
-  const labels = failed.map((item) => formatBatchExportFailureLabel(item.id, item.errors))
-  return `${failed.length} dialogue${failed.length !== 1 ? 's' : ''} non exporté${failed.length !== 1 ? 's' : ''} : ${labels.join('; ')}`
+/** Erreurs d'un verdict, avec leur réplique quand le serveur la donne. */
+export function schemaIssues(
+  { errors, structured_errors }: Pick<ValidateSchemaResponse, 'errors' | 'structured_errors'>,
+  documentId?: string,
+): SchemaValidationIssue[] {
+  const issues = structured_errors?.length
+    ? structured_errors
+    : errors.map((message) => ({ code: 'validation_error', message }))
+  return documentId ? issues.map((issue) => ({ ...issue, document_id: documentId })) : issues
+}
+
+/** Erreurs de schéma d'un export refusé par le serveur ; `null` : panne, ou autre refus. */
+export function refusedExportIssues(error: unknown): SchemaValidationIssue[] | null {
+  const { validation_errors, structured_errors } = readApiError(error).details ?? {}
+  const messages = Array.isArray(validation_errors)
+    ? validation_errors.filter((e): e is string => typeof e === 'string' && e.length > 0)
+    : []
+  const structured = Array.isArray(structured_errors) ? (structured_errors as SchemaValidationIssue[]) : []
+  const issues = schemaIssues({ errors: messages, structured_errors: structured })
+  return issues.length > 0 ? issues : null
 }

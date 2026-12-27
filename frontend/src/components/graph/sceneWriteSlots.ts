@@ -17,7 +17,7 @@ import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { getParentChoiceForTestNode } from '../../utils/testNodeSync'
 import { normalizeDialogueFilenameKey } from '../../utils/formatDialogueTitle'
 import { isScenePhoneNow } from '../../hooks/useSceneBinderLayout'
-import { NOTHING_TO_WRITE_MESSAGE, openCardWriteSlot, openFirstOpenSlot } from '../scene/slot/slotModel'
+import { nothingToWriteMessage, openCardWriteSlot, openFirstOpenSlot } from '../scene/slot/slotModel'
 import type { UseToastFn } from '../../store/toastStore'
 
 type SlotRequest = Pick<WriteSlotRequest, 'nodeId'> & Partial<Pick<WriteSlotRequest, 'choiceIndex' | 'outcome'>>
@@ -36,7 +36,7 @@ function normalized(request: SlotRequest): WriteSlotRequest {
 /**
  * Ouvre l'emplacement demandé dans le Graphe de la scène ; faux s'il n'y a rien à écrire. Au
  * téléphone, le graphe se lit (story 20.18 lot A) : aucun emplacement de carte ni bascule vers lui,
- * l'appelant dit qu'il n'y a rien à écrire ici et le Script garde ses propres emplacements.
+ * l'appelant le dit (`refusedSlotMessage`) et le Script garde ses propres emplacements.
  */
 export function serveWriteSlotRequest(request: SlotRequest): boolean {
   if (isScenePhoneNow()) return false
@@ -54,6 +54,12 @@ export function serveWriteSlotRequest(request: SlotRequest): boolean {
   const opened = choiceIndex === null ? openFirstOpenSlot(nodeId) : (openCardWriteSlot(nodeId, choiceIndex, outcome), true)
   if (opened) useGraphViewStore.getState().requestRevealGraph()
   return opened
+}
+
+function refusedSlotMessage(request: SlotRequest): string {
+  if (isScenePhoneNow()) return 'Le graphe se lit seulement sur téléphone. Écrire depuis le Script.'
+  const { nodeId, choiceIndex } = normalized(request)
+  return nothingToWriteMessage(nodeId, choiceIndex)
 }
 
 /** Même dialogue, que l'un soit nommé par son fichier (`x.json`) et l'autre par son id. */
@@ -82,7 +88,7 @@ export function useSceneWriteSlots({
     if (!request) return
     useGraphViewStore.getState().clearWriteSlotRequest()
     if (readOnly) return
-    if (!serveWriteSlotRequest(request)) toast(NOTHING_TO_WRITE_MESSAGE, 'info')
+    if (!serveWriteSlotRequest(request)) toast(refusedSlotMessage(request), 'info')
   }, [request, readOnly, toast])
 
   const isGuest = useAuthStore(selectIsGuest)

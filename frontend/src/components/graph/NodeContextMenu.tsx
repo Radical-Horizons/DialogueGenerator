@@ -12,6 +12,7 @@ import { redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 import { VERSIONS_LABELS } from '../scene/versions/versionsLabels'
 import { COMPARISON_LABELS } from '../scene/compare/comparisonLabels'
+import { InactiveAction } from '../shared/InactiveAction'
 
 const MENU_ITEM_SIZE = { padding: '8px 12px', fontSize: '0.9rem' } as const
 
@@ -176,38 +177,38 @@ export function NodeContextMenu({
               <span>{COMPARISON_LABELS.compareWith}</span>
             </button>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!promptAvailable}
-            title={promptAvailable ? undefined : NO_PROMPT_REASON}
-            onClick={(e) => {
-              e.stopPropagation()
-              useGraphViewStore.getState().openPromptViewer(id)
-              onClose()
-            }}
-            className="dg-menu-item"
-            style={MENU_ITEM_SIZE}
-          >
-            <span>Voir le prompt</span>
-          </button>
+          <InactiveAction reason={promptAvailable ? null : NO_PROMPT_REASON}>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation()
+                useGraphViewStore.getState().openPromptViewer(id)
+                onClose()
+              }}
+              className="dg-menu-item"
+              style={MENU_ITEM_SIZE}
+            >
+              <span>Voir le prompt</span>
+            </button>
+          </InactiveAction>
         </>
       )}
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={(e) => {
-          e.stopPropagation()
-          handleDuplicate()
-        }}
-        disabled={!isDialogueNode}
-        title={!isDialogueNode ? 'Disponible uniquement pour les nœuds de dialogue' : undefined}
-        className="dg-menu-item"
-        style={MENU_ITEM_SIZE}
-      >
-        <span>Dupliquer</span>
-      </button>
+      <InactiveAction reason={isDialogueNode ? null : 'Disponible uniquement pour les nœuds de dialogue'}>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={(e) => {
+            e.stopPropagation()
+            handleDuplicate()
+          }}
+          className="dg-menu-item"
+          style={MENU_ITEM_SIZE}
+        >
+          <span>Dupliquer</span>
+        </button>
+      </InactiveAction>
 
       <button
         type="button"

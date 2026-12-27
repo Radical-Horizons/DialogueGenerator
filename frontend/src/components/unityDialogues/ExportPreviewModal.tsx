@@ -2,6 +2,7 @@
  * Modal preview export Unity single ou batch (Story 5.5 / FR53).
  */
 import { memo, useCallback, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { theme } from '../../theme'
 import { layer } from '../../theme/layers'
 import { redesignBackdrop, redesignRadius, redesignState } from '../../theme/redesignTokens'
@@ -12,6 +13,9 @@ import { LARGE_DOWNLOAD_THRESHOLD_BYTES } from '../../utils/downloadBlob'
 import type { ExportPreviewModalMode, ExportPreviewResponse, ValidateSchemaResponse } from '../../types/graph'
 import type { BatchExportPreviewResponse } from '../../types/api'
 import * as dialoguesAPI from '../../api/dialogues'
+import { dialogueDocumentId } from '../../utils/formatDialogueTitle'
+import { schemaIssues } from '../../utils/graphApiErrors'
+import { RetryNotice } from '../shared/RetryNotice'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
 import { SchemaValidationIssueList } from '../graph/SchemaValidationIssueList'
 import { ExportPreviewJsonTree } from './ExportPreviewJsonTree'
@@ -46,22 +50,33 @@ export interface ExportPreviewModalProps {
   isOpen: boolean
   mode: ExportPreviewModalMode
   isLoading?: boolean
-  error?: string | null
+  error?: { message: string; retry: () => void } | null
   singlePreview?: ExportPreviewResponse | null
   batchPreview?: BatchExportPreviewResponse | null
   onClose: () => void
   onExport?: () => void
+  /** « aller à » d'une erreur : ouvre la scène sur la réplique. */
+  onOpenDialogue?: (documentId: string, focusNodeId?: string) => void
 }
 
 /** Pourquoi le schéma refuse ce fichier : rien ne se télécharge tant que ces erreurs sont là. */
-function SchemaRefusal({ validation, testIdPrefix }: { validation: ValidateSchemaResponse; testIdPrefix: string }) {
+function SchemaRefusal({
+  validation,
+  testIdPrefix,
+  onReveal,
+}: {
+  validation: ValidateSchemaResponse
+  testIdPrefix: string
+  onReveal?: (nodeId: string) => void
+}) {
   if (validation.is_valid) return null
   const count = validation.error_count
   return (
     <div role="alert" style={{ marginBottom: '0.75rem' }}>
       <SchemaValidationIssueList
         title={`Refusé par le schéma Unity : ${count} erreur${count > 1 ? 's' : ''}`}
-        issues={validation.errors.map((message) => ({ code: 'schema', message }))}
+        issues={schemaIssues(validation)}
+        onReveal={onReveal && ((issue) => issue.node_id && onReveal(issue.node_id))}
         variant="error"
         testIdPrefix={testIdPrefix}
       />
@@ -78,6 +93,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
   batchPreview = null,
   onClose,
   onExport,
+  onOpenDialogue,
 }: ExportPreviewModalProps) {
   const { ref: panelRef, isNarrow } = useNarrowInlineSize(520)
   const typo = isNarrow ? modalTypography.narrow : modalTypography.comfortable
@@ -140,7 +156,8 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
       : batchPreview?.total_size_bytes ?? 0
   const showLargeWarning = sizeBytes >= LARGE_DOWNLOAD_THRESHOLD_BYTES
 
-  return (
+  // Dans `body` : le volet du graphe, qui l'ouvre depuis « Actions ▾ », est masqué en Script et en Jouer.
+  return createPortal(
     <ModalFocusTrap onClose={onClose}>
       <div
         role="dialog"
@@ -181,9 +198,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
           )}
 
           {error && (
-            <p role="alert" data-testid="export-preview-error" style={{ color: theme.state.error.color }}>
-              {error}
-            </p>
+            <RetryNotice testId="export-preview-error" message={error.message} onRetry={error.retry} />
           )}
 
           {showLargeWarning && (
@@ -211,7 +226,11 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
                 <span data-testid="export-preview-size">{formatBytes(singlePreview.size_bytes)}</span> ·{' '}
                 {singlePreview.filename}
               </p>
-              <SchemaRefusal validation={singlePreview.validation} testIdPrefix="export-preview-refusal" />
+              <SchemaRefusal
+                validation={singlePreview.validation}
+                testIdPrefix="export-preview-refusal"
+                onReveal={onOpenDialogue && ((nodeId) => onOpenDialogue(dialogueDocumentId(singlePreview.filename), nodeId))}
+              />
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
                 <button
                   type="button"
@@ -274,6 +293,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
                       <SchemaRefusal
                         validation={item.validation}
                         testIdPrefix={`export-preview-refusal-${item.document_id}`}
+                        onReveal={onOpenDialogue && ((nodeId) => onOpenDialogue(item.document_id, nodeId))}
                       />
                       {expanded && (
                         <div style={{ marginTop: '0.5rem' }}>
@@ -350,6 +370,7 @@ export const ExportPreviewModal = memo(function ExportPreviewModal({
           </div>
         </div>
       </div>
-    </ModalFocusTrap>
+    </ModalFocusTrap>,
+    document.body,
   )
 })

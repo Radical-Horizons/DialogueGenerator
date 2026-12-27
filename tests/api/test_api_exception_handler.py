@@ -14,7 +14,13 @@ from fastapi.responses import JSONResponse
 from api.exceptions import InternalServerException, NotFoundException, ValidationException
 from core.errors import INTERNAL_ERROR_MESSAGE
 from core.llm.errors import AllLLMProvidersUnavailableError
-from api.main import api_exception_handler, app, http_exception_handler, unreadable_budget_handler
+from api.main import (
+    REFUSED_VALUE_MESSAGE,
+    api_exception_handler,
+    app,
+    http_exception_handler,
+    unreadable_budget_handler,
+)
 from services.repositories.cost_budget_repository import CostBudgetUnreadableError
 
 
@@ -71,7 +77,7 @@ def test_a_missing_resource_is_named_once_and_in_french() -> None:
 
     error = _error(asyncio.run(api_exception_handler(_request(), exc)))
 
-    assert (error["message"], error["details"]) == ("Scène introuvable (ID : port_brumeux)", {})
+    assert (error["message"], error["details"]) == ("Scène introuvable.", {})
 
 
 def _request(request_id: str = "req-9") -> MagicMock:
@@ -159,7 +165,7 @@ def test_plain_http_500_text_is_hidden_in_production(
         ("Texte simple", {"code": "CONFLICT", "message": "Texte simple", "details": {}}),
         (
             [{"msg": "champ requis"}],
-            {"code": "CONFLICT", "message": "Erreur de validation", "details": {"detail": [{"msg": "champ requis"}]}},
+            {"code": "CONFLICT", "message": REFUSED_VALUE_MESSAGE, "details": {"detail": [{"msg": "champ requis"}]}},
         ),
     ],
 )
@@ -184,7 +190,7 @@ def test_unreadable_budget_says_why_the_call_is_blocked(monkeypatch: pytest.Monk
     error = json.loads(response.body.decode("utf-8"))["error"]
     assert response.status_code == 500
     assert error["code"] == "BUDGET_CHECK_ERROR"
-    assert "budget" in error["message"]
+    assert error["message"].startswith("Budget illisible")
     assert error["details"] == {}
     assert error["request_id"] == "req-9"
     assert app.exception_handlers[CostBudgetUnreadableError] is unreadable_budget_handler

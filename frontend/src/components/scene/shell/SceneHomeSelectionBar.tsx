@@ -18,6 +18,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../../theme/redesignTokens'
+import { InactiveAction } from '../../shared/InactiveAction'
 import { homeGutter } from './home/homeStyles'
 import { selectedScenesLabel } from './sceneHomeModel'
 
@@ -65,6 +66,11 @@ export interface SceneHomeSelectionBarProps {
   onClear: () => void
 }
 
+function noCollectionReason(collections: readonly DialogueCollection[] | null): string | null {
+  if (!collections) return 'Collections illisibles : recharger la page.'
+  return collections.length === 0 ? 'Aucune collection : en créer une depuis le filtre Collection.' : null
+}
+
 export function SceneHomeSelectionBar({
   count,
   allSelected,
@@ -81,7 +87,9 @@ export function SceneHomeSelectionBar({
 }: SceneHomeSelectionBarProps) {
   const [selectFocus, setSelectFocus] = useState(false)
   const gutter = homeGutter(compact)
-  const addDisabled = addingToCollection || !collections || collections.length === 0
+  const busyReason = busy ? 'Une validation ou un export est en cours.' : null
+  const addReason = addingToCollection ? null : noCollectionReason(collections)
+  const addDisabled = addingToCollection || addReason !== null
   return (
     <div
       role="group"
@@ -125,33 +133,36 @@ export function SceneHomeSelectionBar({
       >
         Tout sélectionner
       </button>
-      <button
-        type="button"
-        data-testid="scene-home-batch-validate"
-        disabled={busy}
-        onClick={onValidate}
-        style={outlineButton(compact, busy)}
-      >
-        Valider
-      </button>
-      <button
-        type="button"
-        data-testid="scene-home-batch-preview"
-        disabled={busy}
-        onClick={onPreview}
-        style={outlineButton(compact, busy)}
-      >
-        Aperçu de l'export
-      </button>
-      <button
-        type="button"
-        data-testid="scene-home-batch-export"
-        disabled={busy}
-        onClick={onExport}
-        style={outlineButton(compact, busy)}
-      >
-        Exporter
-      </button>
+      <InactiveAction reason={busyReason}>
+        <button
+          type="button"
+          data-testid="scene-home-batch-validate"
+          onClick={onValidate}
+          style={outlineButton(compact, busy)}
+        >
+          Valider
+        </button>
+      </InactiveAction>
+      <InactiveAction reason={busyReason}>
+        <button
+          type="button"
+          data-testid="scene-home-batch-preview"
+          onClick={onPreview}
+          style={outlineButton(compact, busy)}
+        >
+          Aperçu de l'export
+        </button>
+      </InactiveAction>
+      <InactiveAction reason={busyReason}>
+        <button
+          type="button"
+          data-testid="scene-home-batch-export"
+          onClick={onExport}
+          style={outlineButton(compact, busy)}
+        >
+          Exporter
+        </button>
+      </InactiveAction>
       <span style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}>
         <span
           aria-hidden="true"
@@ -163,46 +174,48 @@ export function SceneHomeSelectionBar({
           {addingToCollection ? 'Ajout…' : SCENE_HOME_ADD_TO_COLLECTION}
           <span style={{ fontSize: '10px', color: redesignText.label }}>▾</span>
         </span>
-        <select
-          aria-label={SCENE_HOME_ADD_TO_COLLECTION}
-          data-testid="scene-home-add-to-collection"
-          value=""
-          disabled={addDisabled}
-          onChange={(event) => {
-            if (event.target.value) onAddToCollection(event.target.value)
-          }}
-          onKeyDown={(event) => {
-            // Select fermé : sous Windows, ces touches changent la valeur et écriraient sur le serveur.
-            // ALT+↓, F4 et ESPACE ouvrent la liste comme d'habitude.
-            if (!event.altKey && CLOSED_SELECT_CHANGE_KEYS.has(event.key)) event.preventDefault()
-          }}
-          onFocus={() => setSelectFocus(lastInteractionWasKeyboard())}
-          onBlur={() => setSelectFocus(false)}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            margin: 0,
-            opacity: 0,
-            cursor: addDisabled ? 'not-allowed' : 'pointer',
-            fontSize: '16px',
-          }}
-        >
-          <option value="" disabled>
-            {SCENE_HOME_ADD_TO_COLLECTION}…
-          </option>
-          {collections && collections.length === 0 && (
-            <option value="__none" disabled>
-              {SCENE_HOME_NO_COLLECTION_TO_ADD}
+        <InactiveAction reason={addReason}>
+          <select
+            aria-label={SCENE_HOME_ADD_TO_COLLECTION}
+            data-testid="scene-home-add-to-collection"
+            value=""
+            disabled={addingToCollection}
+            onChange={(event) => {
+              if (event.target.value) onAddToCollection(event.target.value)
+            }}
+            onKeyDown={(event) => {
+              // Select fermé : sous Windows, ces touches changent la valeur et écriraient sur le serveur.
+              // ALT+↓, F4 et ESPACE ouvrent la liste comme d'habitude.
+              if (!event.altKey && CLOSED_SELECT_CHANGE_KEYS.has(event.key)) event.preventDefault()
+            }}
+            onFocus={() => setSelectFocus(lastInteractionWasKeyboard())}
+            onBlur={() => setSelectFocus(false)}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              margin: 0,
+              opacity: 0,
+              cursor: addDisabled ? 'not-allowed' : 'pointer',
+              fontSize: '16px',
+            }}
+          >
+            <option value="" disabled>
+              {SCENE_HOME_ADD_TO_COLLECTION}…
             </option>
-          )}
-          {(collections ?? []).map((collection) => (
-            <option key={collection.id} value={collection.id}>
-              {collection.name}
-            </option>
-          ))}
-        </select>
+            {collections && collections.length === 0 && (
+              <option value="__none" disabled>
+                {SCENE_HOME_NO_COLLECTION_TO_ADD}
+              </option>
+            )}
+            {(collections ?? []).map((collection) => (
+              <option key={collection.id} value={collection.id}>
+                {collection.name}
+              </option>
+            ))}
+          </select>
+        </InactiveAction>
       </span>
       <span style={{ flex: 1 }} />
       <button

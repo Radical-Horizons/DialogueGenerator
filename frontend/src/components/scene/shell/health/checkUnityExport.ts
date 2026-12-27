@@ -1,7 +1,7 @@
 import { useGraphStore } from '../../../../store/graphStore'
 import { useSceneDiagnosticsStore } from '../../../../store/sceneDiagnosticsStore'
 import { validateSavedDialogue } from '../../../../store/utils/savedDialogueRender'
-import { getErrorMessage } from '../../../../types/errors'
+import { exportFailureMessage, schemaIssues } from '../../../../utils/graphApiErrors'
 
 /** « Vérifier l'export Unity » : verdict du schéma sur le fichier livré, perdu si la scène a changé entre-temps. */
 export async function checkUnityExport(): Promise<void> {
@@ -13,8 +13,8 @@ export async function checkUnityExport(): Promise<void> {
     const result = await validateSavedDialogue()
     if (!stillOpen()) return
     const at = new Date().toISOString()
-    setExportCheck(result.is_valid ? { status: 'valid', at } : { status: 'invalid', at, errors: result.errors ?? [] })
+    setExportCheck(result.is_valid ? { status: 'valid', at } : { status: 'invalid', at, issues: schemaIssues(result) })
   } catch (error) {
-    if (stillOpen()) setExportCheck({ status: 'failed', message: getErrorMessage(error) })
+    if (stillOpen()) setExportCheck({ status: 'failed', message: exportFailureMessage('Vérification impossible', error) })
   }
 }

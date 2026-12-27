@@ -12,6 +12,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useReplyOptions, useWriteSlotStore } from '../../../store/writeSlotStore'
 import { generatedKey, variantKey, type ReplyOption } from '../../../store/writeSlot/model'
+import { expectInactive } from '../../../testFixtures/inactiveAction'
 import { GRAPH_DEFAULT_REPLY_INSTRUCTION } from '../../../utils/sceneSheet'
 
 vi.mock('../../../api/costs', () => ({
@@ -198,6 +199,24 @@ describe('OptionsActions — consigne de la régénération', () => {
     expect(screen.queryByTestId('redo-instructions')).toBeNull()
     expect(toggle()).toBeDisabled()
     expect(useWriteSlotStore.getState().instructions[VK]).toBe('Plus sec.')
+  })
+
+  it('variante en écriture : Réessayer et Variante disent pourquoi elles attendent', () => {
+    renderBar()
+    act(() => useWriteSlotStore.setState({ generations: { [VK]: streaming } }))
+    expectInactive(screen.getByTestId('reply-option-retry'), "Une variante s'écrit déjà.")
+    expectInactive(screen.getByTestId('reply-option-variant'), "Une variante s'écrit déjà.")
+    expect(retryOption).not.toHaveBeenCalled()
+    expect(variant).not.toHaveBeenCalled()
+  })
+
+  it('budget atteint : Réessayer dit pourquoi ; la raison de Variante se lit déjà dessous', () => {
+    act(() => useWriteSlotStore.setState({ reachedBudget: { quota: 20 } as never }))
+    renderBar()
+    expectInactive(screen.getByTestId('reply-option-retry'), 'Budget mensuel atteint.')
+    expect(retryOption).not.toHaveBeenCalled()
+    expect(screen.getByTestId('reply-option-variant')).toBeDisabled()
+    expect(screen.getByTestId('reply-option-variant')).toHaveAccessibleDescription('PLAFOND ATTEINT')
   })
 
   it('Script, CTRL+↵ : le champ parti avec le job rend le focus au bloc, où ÉCHAP interrompt', async () => {

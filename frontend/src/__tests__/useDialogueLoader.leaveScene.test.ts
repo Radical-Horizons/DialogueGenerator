@@ -9,6 +9,7 @@ import { useDialogueLoader } from '../hooks/useDialogueLoader'
 import { useGraphStore } from '../store/graphStore'
 import { IN_FLIGHT_SAVE_WAIT_MS } from '../store/utils/saveGraphBeforeLeaving'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
+import { apiRefusal } from '../testFixtures/apiErrors'
 
 type SaveDialogue = ReturnType<typeof useGraphStore.getState>['saveDialogue']
 
@@ -149,7 +150,7 @@ describe('useDialogueLoader — quitter la scène enregistre ce qui reste', () =
   it('échec en partant : dit par un toast (l’indicateur de la scène est démonté)', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const toast = vi.fn()
-    const saveDialogueMock = vi.fn().mockRejectedValue(new Error('Serveur indisponible'))
+    const saveDialogueMock = vi.fn().mockRejectedValue(apiRefusal('Révision périmée.'))
     dirtyScene(saveDialogueMock, { isSaving: true })
     const { unmount } = renderHook(() => useDialogueLoader(toast, null))
     unmount()
@@ -158,6 +159,6 @@ describe('useDialogueLoader — quitter la scène enregistre ce qui reste', () =
     })
     await flushTicks()
     expect(saveDialogueMock).toHaveBeenCalledTimes(1)
-    expect(toast).toHaveBeenCalledWith('Sauvegarde automatique échouée: Serveur indisponible', 'error')
+    expect(toast).toHaveBeenCalledWith('Scène non enregistrée : révision périmée.', 'error')
   })
 })

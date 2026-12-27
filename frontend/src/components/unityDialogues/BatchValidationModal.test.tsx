@@ -42,12 +42,14 @@ describe('BatchValidationModal', () => {
         onCancel={() => {}}
         onClose={() => {}}
         onOpenDialogue={onOpen}
+        titleOf={() => 'Le forgeron'}
       />
     )
     expect(screen.getByTestId('batch-validation-modal')).toBeInTheDocument()
     expect(screen.getByText(/Nœud orphelin/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /scene — invalid/i }))
-    expect(onOpen).toHaveBeenCalledWith('scene', 'N2')
+    await user.click(screen.getByRole('button', { name: 'Le forgeron — à corriger' }))
+    await user.click(screen.getByRole('button', { name: 'aller à la réplique — Nœud orphelin' }))
+    expect(onOpen.mock.calls).toEqual([['scene', 'N2'], ['scene', 'N2']])
   })
 
   it('expose les boutons d’export CSV/JSON', () => {
@@ -60,6 +62,7 @@ describe('BatchValidationModal', () => {
         onCancel={() => {}}
         onClose={() => {}}
         onOpenDialogue={() => {}}
+        titleOf={(id) => id}
       />
     )
     expect(screen.getByTestId('batch-validation-export-json')).toBeInTheDocument()

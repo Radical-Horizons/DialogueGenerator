@@ -1,6 +1,8 @@
 import { useShallow } from 'zustand/react/shallow'
 import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
 import { useGraphStore } from '../../store/graphStore'
+import { exportIssueWhere, revealExportIssue } from '../../store/utils/exportIssuePlace'
+import type { SceneView } from '../../utils/sceneRoute'
 import { DialogueCostModal } from './DialogueCostModal'
 import { FlowSimulationPanel } from './FlowSimulationPanel'
 import { GraphAiSlopPanel } from './GraphAiSlopPanel'
@@ -14,9 +16,12 @@ import { GameSystemsIntegrationPanel } from './systems/GameSystemsIntegrationPan
 export function GraphToolPanels({
   toolbar,
   activeDialogueFilename,
+  view,
 }: {
   toolbar: UseGraphToolbarReturn
   activeDialogueFilename: string | null
+  /** Vue où l'auteur se trouve : les panneaux flottent au-dessus de toutes. */
+  view: SceneView | undefined
 }) {
   const { validationErrors, loreExplicitSummary, documentId } = useGraphStore(
     useShallow((s) => ({
@@ -54,7 +59,8 @@ export function GraphToolPanels({
       <SchemaValidationPanel
         {...toolbar.schemaValidation}
         onClose={toolbar.handleToggleSchemaValidation}
-        onIssueClick={toolbar.handleSchemaIssueClick}
+        onReveal={(issue) => revealExportIssue(issue, view)}
+        whereOf={exportIssueWhere}
       />
       {toolbar.showCostBreakdown && activeDialogueFilename && (
         <DialogueCostModal

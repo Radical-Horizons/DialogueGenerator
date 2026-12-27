@@ -5,6 +5,7 @@ Couche pure + service injectable ; aligné sur ``visibility_condition_validation
 
 from __future__ import annotations
 
+import logging
 from typing import Any, List, Mapping, MutableMapping
 
 from pydantic import TypeAdapter
@@ -16,16 +17,24 @@ from models.choice_effects import (
     SetBoolEffect,
     SetEnumEffect,
 )
+from services.dialogue_flag_validation import bounds_text
 from services.flag_catalog_index import (
+    CatalogRefusalError,
     counter_bounds,
     definitions_by_id_from_catalog,
     require_enum_value,
     usable_definition,
+    wrong_flag_type,
 )
 from services.flag_catalog_service import FlagCatalogService
 from services.reputation_effect_bounds import reputation_delta_bounds_for_axis
 
+logger = logging.getLogger(__name__)
+
 _atom_adapter = TypeAdapter(ChoiceEffectAtom)
+
+INCOMPLETE_EFFECT_MESSAGE = "Un effet de réponse est incomplet : le refaire dans Mécaniques."
+
 
 def _parse_catalog_default_numeric(meta: Mapping[str, Any]) -> float | None:
     """Lit une valeur par défaut numérique depuis une ligne catalogue."""
@@ -87,14 +96,13 @@ def validate_effect_atom_against_catalog(
     """Valide un effet typé contre le catalogue et les bornes GDD.
 
     Raises:
-        ValueError: incohérence type, hors bornes, ou ID inconnu.
+        CatalogRefusalError: incohérence type, hors bornes, ou ID inconnu.
     """
     if isinstance(atom, ReputationDeltaEffect):
         lo, hi = reputation_delta_bounds_for_axis(atom.axisId)
         if atom.delta < lo or atom.delta > hi:
-            raise ValueError(
-                f"{path}: delta réputation hors bornes pour l'axe « {atom.axisId} » "
-                f"([{lo}, {hi}], GDD)."
+            raise CatalogRefusalError(
+                f"Réputation « {atom.axisId} » : variation hors bornes ({bounds_text(lo, hi)}).", path
             )
         return
 
@@ -104,39 +112,33 @@ def validate_effect_atom_against_catalog(
 
     if isinstance(atom, SetBoolEffect):
         if semantic != "bool":
-            raise ValueError(
-                f"{path}: effet set_bool incompatible avec le type catalogue de {flag_id} "
-                f"(« {semantic} », attendu bool)."
-            )
+            raise wrong_flag_type(flag_id, "bool", semantic, path)
         return
 
     if isinstance(atom, SetEnumEffect):
         if semantic != "enum":
-            raise ValueError(
-                f"{path}: effet set_enum incompatible avec le type catalogue de {flag_id} "
-                f"(« {semantic} », attendu enum)."
-            )
+            raise wrong_flag_type(flag_id, "enum", semantic, path)
         require_enum_value(meta, flag_id, atom.value, path)
         return
 
     if isinstance(atom, AdjustCounterEffect):
         if semantic != "compteur":
-            raise ValueError(
-                f"{path}: effet adjust_counter incompatible avec le type catalogue de {flag_id} "
-                f"(« {semantic} », attendu compteur)."
-            )
+            raise wrong_flag_type(flag_id, "compteur", semantic, path)
         lo_f, hi_f = counter_bounds(meta)
 
         current = _initial_counter_value(document, flag_id, meta)
         try:
             result = _apply_counter_operator(float(current), atom.operator, float(atom.value))
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"{path}: valeurs compteur invalides pour {flag_id}.") from exc
+            raise CatalogRefusalError(
+                f"Compteur « {flag_id} » : valeur de l'effet non reconnue. La refaire dans Mécaniques.", path
+            ) from exc
 
         if result < lo_f or result > hi_f:
-            raise ValueError(
-                f"{path}: après application ({atom.operator} {atom.value}), "
-                f"le compteur {flag_id} sortirait des bornes [{lo_f}, {hi_f}] (simulation)."
+            raise CatalogRefusalError(
+                f"Compteur « {flag_id} » : cet effet le ferait sortir de ses bornes "
+                f"({bounds_text(lo_f, hi_f)}).",
+                path,
             )
         return
 
@@ -151,14 +153,15 @@ def parse_and_validate_choice_effects(
     if raw is None:
         return []
     if not isinstance(raw, list):
-        raise ValueError(f"{path}: choiceEffects doit être une liste ou être omis.")
+        raise CatalogRefusalError(INCOMPLETE_EFFECT_MESSAGE, path)
     items: List[ChoiceEffectAtom] = []
     for i, entry in enumerate(raw):
         sub = f"{path}[{i}]"
         try:
             atom = _atom_adapter.validate_python(entry)
         except Exception as exc:
-            raise ValueError(f"{sub}: effet invalide: {exc}") from exc
+            logger.warning("Effet de réponse illisible (%s) : %s", sub, exc)
+            raise CatalogRefusalError(INCOMPLETE_EFFECT_MESSAGE, sub) from exc
         validate_effect_atom_against_catalog(atom, definitions_by_id, document, sub)
         items.append(atom)
     return items
@@ -204,6 +207,6 @@ class ChoiceEffectValidationService:
         self._catalog = catalog
 
     def validate_document(self, document: MutableMapping[str, Any]) -> None:
-        """Valide tous les effets du document ; lève ``ValueError`` si erreur bloquante."""
+        """Valide tous les effets du document ; lève ``CatalogRefusalError`` si erreur bloquante."""
         definitions_by_id = definitions_by_id_from_catalog(self._catalog)
         validate_document_choice_effects(document, definitions_by_id)

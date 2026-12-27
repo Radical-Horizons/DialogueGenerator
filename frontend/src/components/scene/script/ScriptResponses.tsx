@@ -388,7 +388,6 @@ export function ScriptResponses({
                     data-testid="script-remove-choice"
                     {...chainStopProps}
                     aria-label={`Supprimer la réponse ${num}`}
-                    title={`Supprimer la réponse ${num}`}
                     onClick={(event) => {
                       event.stopPropagation()
                       onRemove(key)

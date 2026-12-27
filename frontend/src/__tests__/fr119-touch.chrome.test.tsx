@@ -81,6 +81,6 @@ describe('FR119 touch targets — chrome', () => {
     expectInlineMinTouch(screen.getByTestId('btn-actions-dropdown'), 'graph toolbar Actions')
     expectInlineMinTouch(screen.getByTestId('btn-search-graph'), 'graph toolbar Rechercher')
     expectInlineMinTouch(screen.getByTestId('btn-quality-dropdown'), 'graph toolbar Qualités')
-    expectInlineMinTouch(screen.getByTitle('Raccourcis du graphe'), 'graph toolbar ?')
+    expectInlineMinTouch(screen.getByRole('button', { name: 'Raccourcis du graphe' }), 'graph toolbar ?')
   })
 })

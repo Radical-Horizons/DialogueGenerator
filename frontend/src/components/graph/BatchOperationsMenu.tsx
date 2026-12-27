@@ -9,6 +9,7 @@ import {
   GRAPH_TOOLBAR_DROPDOWN_MAX_HEIGHT,
 } from './graphToolbarConstants'
 import { Badge } from '../shared'
+import { InactiveAction } from '../shared/InactiveAction'
 import { redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 import { useGraphStore } from '../../store/graphStore'
@@ -19,7 +20,8 @@ const PRESET_TAGS = ['À réviser', 'Validé', 'Brouillon', 'À relire'] as cons
 
 export interface BatchOperationsMenuProps {
   selectedNodeIds: string[]
-  canEditGraph: boolean
+  /** Pourquoi le graphe ne s'écrit pas ; `null` : il s'écrit. */
+  blockedReason: string | null
   onBatchDeleteClick: () => void
   onBatchTagApply: (tag: string) => void
   onBatchValidateClick: () => void
@@ -29,7 +31,7 @@ export interface BatchOperationsMenuProps {
 
 export function BatchOperationsMenu({
   selectedNodeIds,
-  canEditGraph,
+  blockedReason,
   onBatchDeleteClick,
   onBatchTagApply,
   onBatchValidateClick,
@@ -103,24 +105,23 @@ export function BatchOperationsMenu({
           </button>
         )}
         <div ref={tagDropdownRef} style={{ position: 'relative' }}>
-          <button
-            type="button"
-            onClick={() => canEditGraph && setTagDropdownOpen((v) => !v)}
-            disabled={!canEditGraph}
-            style={{
-              padding: '0.35rem 0.7rem',
-              border: `1px solid ${theme.border.primary}`,
-              borderRadius: '6px',
-              backgroundColor: theme.button.default.background,
-              color: theme.button.default.color,
-              cursor: canEditGraph ? 'pointer' : 'not-allowed',
-              opacity: canEditGraph ? 1 : 0.6,
-              fontSize: '0.8rem',
-            }}
-            title="Appliquer un tag aux nœuds sélectionnés"
-          >
-            Tagger sélection
-          </button>
+          <InactiveAction reason={blockedReason}>
+            <button
+              type="button"
+              onClick={() => setTagDropdownOpen((v) => !v)}
+              style={{
+                padding: '0.35rem 0.7rem',
+                border: `1px solid ${theme.border.primary}`,
+                borderRadius: '6px',
+                backgroundColor: theme.button.default.background,
+                color: theme.button.default.color,
+                fontSize: '0.8rem',
+              }}
+              title="Appliquer un tag aux nœuds sélectionnés"
+            >
+              Tagger sélection
+            </button>
+          </InactiveAction>
           {tagDropdownOpen && (
             <div
               role="listbox"
@@ -161,61 +162,59 @@ export function BatchOperationsMenu({
             </div>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => void onBatchValidateClick()}
-          disabled={!canEditGraph}
-          style={{
-            padding: '0.35rem 0.7rem',
-            border: `1px solid ${theme.border.primary}`,
-            borderRadius: '6px',
-            backgroundColor: theme.button.default.background,
-            color: theme.button.default.color,
-            cursor: canEditGraph ? 'pointer' : 'not-allowed',
-            opacity: canEditGraph ? 1 : 0.6,
-            fontSize: '0.8rem',
-          }}
-          title="Valider les nœuds sélectionnés"
-        >
-          Valider sélection
-        </button>
-        <button
-          type="button"
-          data-testid="batch-generate-from-selection"
-          onClick={onBatchGenerateClick}
-          disabled={!canEditGraph || isBatchGenerating}
-          style={{
-            padding: '0.35rem 0.7rem',
-            border: `1px solid ${theme.border.primary}`,
-            borderRadius: '6px',
-            backgroundColor: theme.button.default.background,
-            color: theme.button.default.color,
-            cursor: canEditGraph && !isBatchGenerating ? 'pointer' : 'not-allowed',
-            opacity: canEditGraph && !isBatchGenerating ? 1 : 0.6,
-            fontSize: '0.8rem',
-          }}
-          title="Générer les choix libres depuis les nœuds sélectionnés"
-        >
-          {isBatchGenerating ? 'Génération…' : 'Générer batch depuis sélection'}
-        </button>
-        <button
-          type="button"
-          onClick={onBatchDeleteClick}
-          disabled={!canEditGraph}
-          style={{
-            padding: '0.35rem 0.7rem',
-            border: `1px solid ${theme.state.error.border}`,
-            borderRadius: '6px',
-            backgroundColor: theme.state.error.background,
-            color: theme.state.error.color,
-            cursor: canEditGraph ? 'pointer' : 'not-allowed',
-            opacity: canEditGraph ? 1 : 0.6,
-            fontSize: '0.8rem',
-          }}
-          title="Supprimer les nœuds sélectionnés"
-        >
-          Supprimer sélection
-        </button>
+        <InactiveAction reason={blockedReason}>
+          <button
+            type="button"
+            onClick={() => void onBatchValidateClick()}
+            style={{
+              padding: '0.35rem 0.7rem',
+              border: `1px solid ${theme.border.primary}`,
+              borderRadius: '6px',
+              backgroundColor: theme.button.default.background,
+              color: theme.button.default.color,
+              fontSize: '0.8rem',
+            }}
+            title="Valider les nœuds sélectionnés"
+          >
+            Valider sélection
+          </button>
+        </InactiveAction>
+        <InactiveAction reason={blockedReason}>
+          <button
+            type="button"
+            data-testid="batch-generate-from-selection"
+            onClick={onBatchGenerateClick}
+            disabled={!blockedReason && isBatchGenerating}
+            style={{
+              padding: '0.35rem 0.7rem',
+              border: `1px solid ${theme.border.primary}`,
+              borderRadius: '6px',
+              backgroundColor: theme.button.default.background,
+              color: theme.button.default.color,
+              fontSize: '0.8rem',
+            }}
+            title="Générer les choix libres depuis les nœuds sélectionnés"
+          >
+            {isBatchGenerating ? 'Génération…' : 'Générer batch depuis sélection'}
+          </button>
+        </InactiveAction>
+        <InactiveAction reason={blockedReason}>
+          <button
+            type="button"
+            onClick={onBatchDeleteClick}
+            style={{
+              padding: '0.35rem 0.7rem',
+              border: `1px solid ${theme.state.error.border}`,
+              borderRadius: '6px',
+              backgroundColor: theme.state.error.background,
+              color: theme.state.error.color,
+              fontSize: '0.8rem',
+            }}
+            title="Supprimer les nœuds sélectionnés"
+          >
+            Supprimer sélection
+          </button>
+        </InactiveAction>
       </div>
     </>
   )

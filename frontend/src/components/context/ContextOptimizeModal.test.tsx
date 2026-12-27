@@ -4,6 +4,7 @@ import { ContextOptimizeModal } from './ContextOptimizeModal'
 import type { ContextOptimizeSource } from './optimize/useContextOptimization'
 import { useContextConfigStore } from '../../store/contextConfigStore'
 import type { OptimizeContextResponse, ContextSelection } from '../../types/api'
+import { networkFailure } from '../../testFixtures/apiErrors'
 
 const emptySel: ContextSelection = {
   characters_full: ['A'],
@@ -39,7 +40,7 @@ const mockResponse: OptimizeContextResponse = {
     tokens_after_by_entity_type: { characters: 100 },
   },
   pre_generation_context_fidelity_proxy_percent: 5,
-  warnings: ['Proxy pré-génération faible'],
+  warnings: ['Tokens gardés : 5 %, sous le seuil de 50 %.'],
   no_op: false,
   budget_respected: true,
 }
@@ -142,7 +143,7 @@ describe('ContextOptimizeModal', () => {
     render(<ContextOptimizeModal source={source} onClose={vi.fn()} onApplied={vi.fn()} />)
     await screen.findByRole('button', { name: 'Accepter' })
 
-    optimizeContextSelectionMock.mockRejectedValue(new Error('Serveur injoignable'))
+    optimizeContextSelectionMock.mockRejectedValue(networkFailure())
     fireEvent.change(screen.getByDisplayValue(/Conservatrice/), { target: { value: 'aggressive' } })
     expect(screen.getByText('Calcul de la proposition…')).toBeInTheDocument()
 

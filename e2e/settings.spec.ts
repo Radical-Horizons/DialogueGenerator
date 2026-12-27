@@ -177,7 +177,7 @@ test.describe('Réglages (story 20.27)', () => {
     })
     await page.route('**/api/v1/gdd-notion-sync/sync?*', (route) =>
       route.fulfill({
-        json: { success: false, message: 'Sync Notion échouée — réseau', updated_entities: 0, partial_errors: [] },
+        json: { success: false, message: 'Synchronisation échouée : Notion ne répond pas. Réessayer.', updated_entities: 0, partial_errors: [] },
       }),
     )
     await page.setViewportSize({ width: 1440, height: 860 })
@@ -185,7 +185,7 @@ test.describe('Réglages (story 20.27)', () => {
     const full = page.getByRole('button', { name: 'Sync complète', exact: true })
     await expect(full).toBeEnabled({ timeout: E2E_MS.graphLoad })
     await full.click()
-    await expect(page.getByText('Sync Notion échouée — réseau')).toBeInViewport({ timeout: E2E_MS.ui })
+    await expect(page.getByText('Synchronisation échouée : Notion ne répond pas. Réessayer.')).toBeInViewport({ timeout: E2E_MS.ui })
     if (process.env.E2E_CAPTURE_DIR) {
       await page.screenshot({ path: `${process.env.E2E_CAPTURE_DIR}/sync-echec.png` })
     }

@@ -1,4 +1,5 @@
 /** Un enregistrement, de son départ à sa réponse : ce qu'il envoie et la scène d'où il vient. */
+import { AuthorError } from '../../types/errors'
 import type { SaveOutcome } from '../../types/graph'
 import { buildSavePayload } from '../../utils/graphSavePayload'
 import type { GraphStore } from '../types/graphState'
@@ -46,9 +47,9 @@ export function startSave(
   const snap = getState()
   const documentId = openDialogueId(snap)
   if (!documentId || snap.document == null) {
-    const message = 'Aucun document canonique chargé'
+    const message = 'Aucune scène chargée.'
     setState({ isSaving: false, lastSaveError: message, syncStatus: 'error' })
-    throw new Error(message)
+    throw new AuthorError(message)
   }
   const isSceneOpen = () => openDialogueId(getState()) === documentId && getState().activeLoadSeq === snap.activeLoadSeq
   return {

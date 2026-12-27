@@ -269,7 +269,7 @@ test.describe('Vue Script (story 20.6)', () => {
     await popover.getByRole('button', { name: 'Ajouter : Test' }).click()
     await popover.getByLabel('Caractéristique').fill('Volonté')
     await popover.getByLabel('Compétence').fill('Commandement')
-    await popover.getByLabel('Difficulté').fill('10')
+    await popover.getByLabel('Difficulté', { exact: true }).fill('10')
     await page.keyboard.press('Escape')
     await expect(popover).toHaveCount(0)
     await expect(add).toBeFocused()

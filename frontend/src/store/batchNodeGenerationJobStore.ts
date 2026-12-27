@@ -115,7 +115,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
       void cancelBatchGenerateFromNodesJob(jobId).catch(() => {
         if (get().jobId !== jobId || !get().isPolling) return
         set({ cancelRequested: false })
-        toastManager.show('L’annulation n’a pas atteint le serveur : le lot continue.', 'error', 8000)
+        toastManager.show("L'annulation n'a pas atteint le serveur : le lot continue. Réessayer l'annulation.", 'error', 8000)
       })
     },
 
@@ -224,7 +224,7 @@ export const useBatchNodeGenerationJobStore = create<BatchNodeGenerationJobState
               pendingApplyReport,
             })
             if (outcome === 'error') {
-              const message = status.error || 'Erreur génération batch'
+              const message = status.error || "Le lot s'est arrêté sur une erreur. Relancer les répliques restantes."
               toastManager.show(
                 kept > 0 ? `${message} — ${kept} nœud(s) déjà générés sont conservés` : message,
                 'error',

@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { apiRefusal } from '../../testFixtures/apiErrors'
 import type { AuthorProfile } from '../../api/authorProfiles'
 import type { SettingsSaveState } from '../../utils/settingsModel'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
@@ -106,7 +107,7 @@ describe('VoiceEditor', () => {
   })
 
   it('échec : NON ENREGISTRÉ avec la raison, saisie gardée, renvoi au blur', async () => {
-    vi.mocked(updateAuthorProfileApi).mockRejectedValueOnce(new Error('Serveur indisponible'))
+    vi.mocked(updateAuthorProfileApi).mockRejectedValueOnce(apiRefusal('Serveur indisponible'))
     const { last } = renderEditor()
     const field = screen.getByTestId('voice-editor-content')
     fireEvent.change(field, { target: { value: 'Autre texte' } })
@@ -139,7 +140,7 @@ describe('VoiceEditor', () => {
   })
 
   it('Supprimer en échec : la raison reste dans la confirmation', async () => {
-    vi.mocked(deleteAuthorProfileApi).mockRejectedValueOnce(new Error('Interdit'))
+    vi.mocked(deleteAuthorProfileApi).mockRejectedValueOnce(apiRefusal('Interdit'))
     const { onDeleted } = renderEditor()
     fireEvent.click(screen.getByTestId('voice-editor-delete'))
     fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
@@ -195,7 +196,7 @@ describe('VoiceEditor', () => {
   })
 
   it('Privée refusée par le serveur : le statut revient à Partagée', async () => {
-    vi.mocked(updateAuthorProfileApi).mockRejectedValueOnce(new Error('Interdit'))
+    vi.mocked(updateAuthorProfileApi).mockRejectedValueOnce(apiRefusal('Interdit'))
     const { last } = renderEditor()
     fireEvent.click(screen.getByTestId('voice-editor-visibility-private'))
     await waitFor(() => expect(last()).toEqual({ status: 'error', reason: 'Interdit' }))
@@ -204,7 +205,7 @@ describe('VoiceEditor', () => {
   })
 
   it('échec puis changement de voix : le texte non enregistré repart au démontage', async () => {
-    vi.mocked(updateAuthorProfileApi).mockRejectedValueOnce(new Error('Serveur indisponible'))
+    vi.mocked(updateAuthorProfileApi).mockRejectedValueOnce(apiRefusal('Serveur indisponible'))
     const { unmount } = render(
       <VoiceEditor profile={VOICE} onChanged={vi.fn()} onDeleted={vi.fn()} />,
     )

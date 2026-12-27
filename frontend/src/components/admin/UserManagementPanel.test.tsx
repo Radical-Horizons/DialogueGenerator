@@ -7,6 +7,7 @@ import { UserManagementPanel } from './UserManagementPanel'
 import * as costsApi from '../../api/costs'
 import * as usersApi from '../../api/users'
 import type { UserResponse } from '../../types/api'
+import { networkFailure } from '../../testFixtures/apiErrors'
 
 const navigateMock = vi.fn()
 vi.mock('react-router-dom', async () => {
@@ -111,7 +112,7 @@ describe('UserManagementPanel', () => {
       writer,
       { ...writer, id: 'parti-id', username: 'parti', is_active: false },
     ])
-    vi.mocked(costsApi.listAccountBudgets).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(costsApi.listAccountBudgets).mockRejectedValueOnce(networkFailure())
     render(<UserManagementPanel />)
 
     expect(await screen.findByText(/quotas des comptes n’ont pas pu être lus/)).toBeInTheDocument()
@@ -150,10 +151,10 @@ describe('UserManagementPanel', () => {
     const { rerender } = render(<UserManagementPanel />)
     expect(await screen.findByText('Aucun utilisateur.')).toBeInTheDocument()
 
-    vi.mocked(usersApi.listUsers).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(usersApi.listUsers).mockRejectedValueOnce(networkFailure())
     rerender(<UserManagementPanel key="error" />)
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Une erreur est survenue. Réessayez.',
+      'Serveur injoignable. Vérifier la connexion, puis réessayer.',
     )
   })
 
@@ -253,9 +254,9 @@ describe('UserManagementPanel', () => {
       response: {
         data: {
           error: {
-            message: 'Erreur de validation des données',
+            message: "Demande refusée : une valeur n'est pas acceptée.",
             details: {
-              username: 'Username invalide',
+              username: "Nom d'utilisateur invalide",
               email: 'Email invalide',
               password: 'Mot de passe invalide',
             },
@@ -271,14 +272,14 @@ describe('UserManagementPanel', () => {
     await interaction.type(screen.getByLabelText('Mot de passe initial'), 'strong-pass-123')
     await interaction.click(screen.getByRole('button', { name: 'Créer le compte' }))
 
-    expect(await screen.findByText('Username invalide')).toBeInTheDocument()
+    expect(await screen.findByText("Nom d'utilisateur invalide")).toBeInTheDocument()
     expect(screen.getByText('Email invalide')).toBeInTheDocument()
     expect(screen.getByText('Mot de passe invalide')).toBeInTheDocument()
 
     await interaction.clear(screen.getByLabelText('Mot de passe initial'))
     await interaction.type(screen.getByLabelText('Mot de passe initial'), 'é'.repeat(40))
     await interaction.click(screen.getByRole('button', { name: 'Créer le compte' }))
-    expect(screen.getByText(/dépasse la limite de 72 octets/)).toBeInTheDocument()
+    expect(screen.getByText(/Mot de passe trop long : le raccourcir/)).toBeInTheDocument()
     expect(usersApi.createUser).toHaveBeenCalledTimes(1)
   })
 

@@ -6,17 +6,15 @@ import { useEffect, useState } from 'react'
 import { getBudget, updateBudget, type BudgetResponse } from '../../api/costs'
 import { selectIsActiveAdmin } from '../../store/authSelectors'
 import { AdminOnlyNote } from '../shared/AdminOnlyNote'
+import { RetryNotice } from '../shared/RetryNotice'
 import { useAuthStore } from '../../store/authStore'
-import { theme } from '../../theme'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
 import { formatCost, formatPercent } from '../../utils/formatCurrency'
 import {
   redesignFont,
   redesignHairline,
   redesignMonoLabelStyle,
-  redesignRadius,
   redesignSpacing,
-  redesignState,
   redesignText,
 } from '../../theme/redesignTokens'
 import type { SettingsSaveState } from '../../utils/settingsModel'
@@ -31,15 +29,19 @@ export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
   const [budget, setBudget] = useState<BudgetResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let alive = true
+    setLoading(true)
     getBudget()
       .then((loaded) => {
-        if (alive) setBudget(loaded)
+        if (!alive) return
+        setBudget(loaded)
+        setLoadError(null)
       })
       .catch((err: unknown) => {
-        if (alive) setLoadError(getErrorMessage(err))
+        if (alive) setLoadError(failureMessage('Budget illisible', err))
       })
       .finally(() => {
         if (alive) setLoading(false)
@@ -47,31 +49,24 @@ export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
     return () => {
       alive = false
     }
-  }, [])
+  }, [attempt])
 
   // Le budget est tenu en dollars côté backend (`DEFAULT_MONTHLY_LLM_QUOTA_USD`).
   const formatUsd = (cost: number) => formatCost(cost, 'USD')
 
-  if (loading) {
+  if (loading && !loadError) {
     return <div style={{ color: redesignText.label }}>Chargement du budget…</div>
   }
 
   return (
     <div>
       {loadError && (
-        <div
-          role="alert"
-          style={{
-            padding: redesignSpacing.sm,
-            marginBottom: redesignSpacing.md,
-            backgroundColor: redesignState.errorTint,
-            border: `1px solid ${theme.state.error.color}`,
-            borderRadius: redesignRadius.control,
-            color: theme.state.error.color,
-          }}
-        >
-          Erreur : {loadError}
-        </div>
+        <RetryNotice
+          message={loadError}
+          onRetry={() => setAttempt((n) => n + 1)}
+          busy={loading}
+          style={{ marginBottom: redesignSpacing.md }}
+        />
       )}
 
       {budget && (
@@ -123,7 +118,7 @@ export function BudgetSettings({ onSaveStateChange }: BudgetSettingsProps) {
           {canChange ? (
             <QuotaField
               label="Quota mensuel (USD)"
-              hint="Plafond mensuel de vos appels LLM. Il s'enregistre seul."
+              hint="Plafond mensuel de vos appels LLM. 0 : aucun plafond."
               initialQuota={budget.quota}
               save={updateBudget}
               onSaved={setBudget}

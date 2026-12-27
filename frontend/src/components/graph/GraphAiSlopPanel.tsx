@@ -14,6 +14,8 @@ import {
   type AiSlopDetectionOptionsState,
 } from '../../utils/slopDetectionSettings'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
+import { InactiveAction } from '../shared/InactiveAction'
+import { EMPTY_SCENE_REASON } from '../../utils/inactiveReasons'
 import { subscribeUserSettingsHydration } from '../../utils/userSettingsSync'
 import { toGraphNodePayloads, toGraphEdgePayloads } from '../../utils/graphPayload'
 
@@ -175,16 +177,18 @@ export function GraphAiSlopPanel({ onClose }: GraphAiSlopPanelProps) {
         </button>
       </section>
 
-      <button
-        type="button"
-        data-testid="graph-ai-slop-detect"
-        disabled={loading || nodes.length === 0}
-        onClick={() => void runDetect()}
-        className="dg-btn-primary"
-        style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
-      >
-        {loading ? 'Détection…' : 'Détecter slop'}
-      </button>
+      <InactiveAction reason={!loading && nodes.length === 0 ? EMPTY_SCENE_REASON : null}>
+        <button
+          type="button"
+          data-testid="graph-ai-slop-detect"
+          disabled={loading}
+          onClick={() => void runDetect()}
+          className="dg-btn-primary"
+          style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
+        >
+          {loading ? 'Détection…' : 'Détecter slop'}
+        </button>
+      </InactiveAction>
 
       {error ? (
         <div

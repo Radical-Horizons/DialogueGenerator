@@ -241,7 +241,7 @@ def test_normalize_generation_response_rejects_free_single_choice(
         ),
     )
 
-    with pytest.raises(ValueError, match="doit avoir entre 2 et 8 choix"):
+    with pytest.raises(ValueError, match="au lieu de 2 à 8"):
         unity_service.normalize_generation_response(response, max_choices=None)
 
 
@@ -367,7 +367,7 @@ async def test_max_choices_none_rejects_0_choices(unity_service: UnityDialogueGe
     
     mock_llm_client.generate_variants = AsyncMock(return_value=[mock_response])
     
-    with pytest.raises(ValueError, match="doit avoir entre 2 et 8 choix"):
+    with pytest.raises(ValueError, match="au lieu de 2 à 8"):
         await unity_service.generate_dialogue_node(
             llm_client=mock_llm_client,
             prompt="Test prompt",
@@ -391,7 +391,7 @@ async def test_max_choices_none_rejects_1_choice(unity_service: UnityDialogueGen
     
     mock_llm_client.generate_variants = AsyncMock(return_value=[mock_response])
     
-    with pytest.raises(ValueError, match="doit avoir entre 2 et 8 choix"):
+    with pytest.raises(ValueError, match="au lieu de 2 à 8"):
         await unity_service.generate_dialogue_node(
             llm_client=mock_llm_client,
             prompt="Test prompt",

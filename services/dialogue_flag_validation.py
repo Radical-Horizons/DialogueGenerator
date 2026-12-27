@@ -8,6 +8,11 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, List, Mapping, Sequence, Tuple
 
 
+def bounds_text(low: float, high: float) -> str:
+    """``0 à 10`` : les bornes d'un compteur ou d'une réputation, sans décimale inutile."""
+    return " à ".join(str(int(bound)) if float(bound).is_integer() else str(bound) for bound in (low, high))
+
+
 def infer_semantic_type(csv_type: str, enum_values: List[str]) -> str:
     """Infère le type fonctionnel FR89 depuis le type CSV enrichi.
 
@@ -55,20 +60,20 @@ def normalize_dialogue_flag_bindings(
     if dialogue_flags_raw is None:
         return []
     if not isinstance(dialogue_flags_raw, list):
-        raise ValueError("dialogueFlags doit être une liste ou être omis.")
+        raise ValueError("Flags du dialogue illisibles : les choisir à nouveau dans « Flags du dialogue ».")
     normalized: Dict[str, Dict[str, Any]] = {}
 
-    for i, raw in enumerate(dialogue_flags_raw):
-        if not isinstance(raw, dict):
-            raise ValueError(f"dialogueFlags[{i}] doit être un objet.")
-        flag_id = str(raw.get("flagId") or "").strip()
+    for raw in dialogue_flags_raw:
+        flag_id = str(raw.get("flagId") or "").strip() if isinstance(raw, dict) else ""
         if not flag_id:
-            raise ValueError(f"dialogueFlags[{i}]: flagId requis.")
+            raise ValueError("Un flag de la scène n'est pas choisi : le choisir ou le retirer.")
         if flag_id in normalized:
-            raise ValueError(f"Flag dupliqué dans dialogueFlags: {flag_id}")
+            raise ValueError(f"Flag « {flag_id} » en double dans « Flags du dialogue » : en retirer un.")
         definition = definitions_by_id.get(flag_id)
         if definition is None:
-            raise ValueError(f"Flag inconnu dans le catalogue: {flag_id}")
+            raise ValueError(
+                f"Flag « {flag_id} » absent du catalogue : le remplacer dans « Flags du dialogue »."
+            )
         semantic = _binding_type(flag_id, raw.get("type"), definition)
         normalized[flag_id] = {
             "flagId": flag_id,
@@ -84,14 +89,13 @@ def _binding_type(flag_id: str, declared: Any, definition: Mapping[str, Any]) ->
     semantic = str(definition["semanticType"])
     if semantic == "unsupported":
         raise ValueError(
-            f"Le flag {flag_id} n'est pas utilisable comme liaison dialogue "
-            "(type catalogue non supporté pour FR89)."
+            f"Flag « {flag_id} » inutilisable dans une scène : le remplacer dans « Flags du dialogue »."
         )
     declared_type = str(declared or "").strip().lower()
     if declared_type and declared_type != semantic:
         raise ValueError(
-            f"Type incohérent pour {flag_id}: document « {declared_type} », "
-            f"catalogue « {semantic} »."
+            f"Flag « {flag_id} » : son type a changé au catalogue. "
+            "Le retirer de « Flags du dialogue », puis l'y remettre."
         )
     return semantic
 
@@ -99,22 +103,22 @@ def _binding_type(flag_id: str, declared: Any, definition: Mapping[str, Any]) ->
 def _initial_bool(flag_id: str, initial: Any, _definition: Mapping[str, Any]) -> bool:
     """Valeur initiale d'un flag vrai ou faux."""
     if not isinstance(initial, bool):
-        raise ValueError(f"Valeur initiale bool attendue pour {flag_id}.")
+        raise ValueError(f"Flag « {flag_id} » : choisir une valeur initiale, vrai ou faux.")
     return initial
 
 
 def _initial_counter(flag_id: str, initial: Any, definition: Mapping[str, Any]) -> int | float:
     """Valeur initiale d'un compteur, dans le type et les bornes du catalogue."""
     if isinstance(initial, bool) or initial is None:
-        raise ValueError(f"Valeur initiale numérique attendue pour {flag_id}.")
+        raise ValueError(f"Compteur « {flag_id} » : donner un nombre comme valeur initiale.")
     number = float if str(definition["type"]).strip().lower() == "float" else int
     try:
         value = number(initial)
     except (TypeError, ValueError) as exc:
-        raise ValueError(f"Valeur initiale numérique invalide pour {flag_id}.") from exc
+        raise ValueError(f"Compteur « {flag_id} » : donner un nombre comme valeur initiale.") from exc
     low, high = number(definition["minValue"]), number(definition["maxValue"])
     if value < low or value > high:
-        raise ValueError(f"Valeur initiale hors bornes pour {flag_id} ([{low}, {high}]).")
+        raise ValueError(f"Compteur « {flag_id} » : valeur initiale hors bornes ({bounds_text(low, high)}).")
     return value
 
 
@@ -124,7 +128,8 @@ def _initial_enum(flag_id: str, initial: Any, definition: Mapping[str, Any]) -> 
     allowed = [str(option) for option in definition["enumValues"]]
     if value not in allowed:
         raise ValueError(
-            f"Valeur enum initiale invalide pour {flag_id}: « {value} » (autorisé: {allowed})."
+            f"Flag « {flag_id} » : valeur initiale « {value} » absente du catalogue. "
+            f"Choisir parmi : {', '.join(allowed)}."
         )
     return value
 

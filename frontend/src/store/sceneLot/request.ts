@@ -1,4 +1,4 @@
-/** Ce que l'aperçu et le lancement d'un lot envoient de la scène ouverte, et ce que dit un refus du serveur. */
+/** Ce que l'aperçu et le lancement d'un lot envoient de la scène ouverte. */
 import type { SceneLotGeneration } from '../../api/sceneLots'
 import {
   buildParentSpec,
@@ -22,13 +22,4 @@ export async function generationBody(parentIds: string[]): Promise<SceneLotGener
   })
   const common = await buildSceneBatchCommonBody(parentIds[0] ?? null)
   return { ...common, dialogue_nodes, parents, busy_slots }
-}
-
-/** `message` : la raison du serveur telle quelle, sans les détails techniques qu'ajoute `getErrorMessage`. */
-export function serverRefusal(error: unknown): { status?: number; code?: string; jobId?: string; message?: string } {
-  const response = (error as {
-    response?: { status?: number; data?: { error?: { code?: string; message?: string; details?: { job_id?: string } } } }
-  })?.response
-  const refusal = response?.data?.error
-  return { status: response?.status, code: refusal?.code, jobId: refusal?.details?.job_id, message: refusal?.message }
 }

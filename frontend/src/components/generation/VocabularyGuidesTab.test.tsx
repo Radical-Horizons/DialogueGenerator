@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import { networkFailure } from '../../testFixtures/apiErrors'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as vocabularyAPI from '../../api/vocabulary'
@@ -69,10 +70,10 @@ describe('VocabularyGuidesTab', () => {
   })
 
   it("dit l'échec de la lecture, sans bloc de statistiques", async () => {
-    vi.mocked(vocabularyAPI.getVocabularyStats).mockRejectedValue(new Error('serveur injoignable'))
+    vi.mocked(vocabularyAPI.getVocabularyStats).mockRejectedValue(networkFailure())
     render(<VocabularyGuidesTab />)
 
-    expect(await screen.findByText(/serveur injoignable/)).toBeInTheDocument()
+    expect(await screen.findByText(/serveur injoignable/i)).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText(/^Total :/)).not.toBeInTheDocument())
   })
 })

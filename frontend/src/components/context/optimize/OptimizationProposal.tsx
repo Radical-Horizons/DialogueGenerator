@@ -50,12 +50,11 @@ export function OptimizationProposal({
       </p>
       {overBudget && (
         <p role="alert" style={{ fontSize: remSize('body'), color: theme.state.error.color, margin: '0 0 0.5rem' }}>
-          Le plafond n’est pas atteint — vous ne pouvez pas appliquer cette proposition tant que des
-          entités restent épinglées ou que le budget est trop bas.
+          Plafond toujours dépassé : retirer une épingle, augmenter le budget ou retirer des fiches.
         </p>
       )}
       <p style={{ fontSize: remSize('body'), margin: '0 0 0.5rem' }}>
-        Proxy pré-génération : {proposal.pre_generation_context_fidelity_proxy_percent} %
+        Tokens gardés : {proposal.pre_generation_context_fidelity_proxy_percent} %
       </p>
       <div style={{ fontSize: remSize('small'), margin: '0 0 0.75rem' }}>
         <strong>Rapport des effets</strong>

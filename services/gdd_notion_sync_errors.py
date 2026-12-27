@@ -32,6 +32,21 @@ class NotionTokenRefusedError(Exception):
 SYNC_FATAL_ERRORS: Tuple[Type[Exception], ...] = (NotionTokenRefusedError, *SYNC_RECOVERABLE_ERRORS)
 
 
+class GddCategoryFileUnreadableError(ValueError):
+    """Le fichier local d'une base est abîmé ; le texte dit quoi faire."""
+
+
+def fatal_sync_message(exc: BaseException) -> str:
+    """Phrase d'une synchronisation arrêtée ; l'adresse et le code HTTP restent au journal."""
+    if isinstance(exc, NotionTokenRefusedError):
+        return f"Sync Notion échouée — {exc}"
+    if isinstance(exc, GddCategoryFileUnreadableError):
+        return f"Synchronisation échouée : {exc}"
+    if isinstance(exc, httpx.HTTPError):
+        return "Synchronisation échouée : Notion ne répond pas. Réessayer."
+    return "Synchronisation échouée. Réessayer ; si l'erreur revient, prévenir l'administrateur."
+
+
 def stop_if_token_refused(exc: BaseException) -> None:
     """Interrompt le run quand l'erreur dit que le jeton n'est plus valable.
 

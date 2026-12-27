@@ -25,6 +25,7 @@ import { useGddImageStore } from '../../../store/gddImageStore'
 import { useAppearanceStore } from '../../../store/appearanceStore'
 import { DEFAULT_APPEARANCE } from '../../../utils/appearance'
 import { redesignText } from '../../../theme/redesignTokens'
+import { apiRefusal } from '../../../testFixtures/apiErrors'
 
 const gddImageApi = vi.hoisted(() => ({
   getGddImageIndex: vi.fn(),
@@ -103,7 +104,8 @@ function renderHome(props: Partial<SceneHomeProps> = {}) {
         <SceneHome
           scenes={SCENES}
           isLoading={false}
-          loadError={false}
+          loadFailure={null}
+          onRetryLoad={vi.fn()}
           canWrite
           onCreateScene={onCreateScene}
           creating={false}
@@ -792,7 +794,8 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
           <SceneHome
             scenes={SCENES.filter((s) => s.filename !== 'korga.json')}
             isLoading={false}
-            loadError={false}
+            loadFailure={null}
+            onRetryLoad={vi.fn()}
             creating={false}
             createError={null}
             onOpenScene={vi.fn()}
@@ -823,8 +826,16 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     expect(dialoguesAPI.validateDocumentSchema).toHaveBeenCalledExactlyOnceWith('forgeron')
   })
 
+  it('liste illisible : cause dite, « Réessayer » la relance', () => {
+    const onRetryLoad = vi.fn()
+    renderHome({ scenes: null, loadFailure: "Les scènes n'ont pas pu être lues : serveur injoignable.", onRetryLoad })
+    expect(screen.getByRole('alert')).toHaveTextContent("Les scènes n'ont pas pu être lues : serveur injoignable.")
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(onRetryLoad).toHaveBeenCalledOnce()
+  })
+
   it('validation du schéma en échec : le panneau dit pourquoi', async () => {
-    vi.mocked(dialoguesAPI.validateDocumentSchema).mockRejectedValue(new Error('serveur muet'))
+    vi.mocked(dialoguesAPI.validateDocumentSchema).mockRejectedValue(apiRefusal('serveur muet'))
     renderHome()
     validateFromMenu()
     await waitFor(() => expect(screen.getByTestId('schema-validation-panel')).toHaveTextContent('serveur muet'))
@@ -833,16 +844,21 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   it('export par lot : une scène en échec est nommée, et se réexporte seule', async () => {
     vi.mocked(dialoguesAPI.batchExportUnityDialogues).mockImplementation(async ({ document_ids: [id] }) =>
       (id === 'korga'
-        ? { exported: [], failed: [{ id, errors: ['validation'] }] }
+        ? { exported: [], failed: [{ id, errors: ["Une réponse n'a pas de texte."], structured_errors: [{ code: 'x', message: "Une réponse n'a pas de texte.", node_id: 'node-7' }] }] }
         : { exported: [`${id}.json`], failed: [] }) as never)
-    renderHome()
+    const onOpenSceneAt = vi.fn()
+    renderHome({ onOpenSceneAt })
     checkRows('Rencontre avec le forgeron itinérant', "Rencontre initiale avec Korga l'Effritée")
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
-    expect(await screen.findByTestId('batch-export-failures-list')).toHaveTextContent('korga')
+    expect(await screen.findByTestId('batch-export-failure-item')).toHaveTextContent(
+      "Une réponse n'a pas de texte.Rencontre initiale avec Korga l'Effritée",
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^aller à « Rencontre initiale/ }))
+    expect(onOpenSceneAt).toHaveBeenCalledWith('korga', 'node-7')
     fireEvent.click(screen.getByTestId('batch-export-retry-failures'))
     await waitFor(() => expect(dialoguesAPI.batchExportUnityDialogues).toHaveBeenCalledTimes(3))
     expect(vi.mocked(dialoguesAPI.batchExportUnityDialogues).mock.lastCall?.[0].document_ids).toEqual(['korga'])
-    expect(await screen.findByTestId('batch-export-failures-list')).toBeInTheDocument()
+    expect(await screen.findByTestId('batch-export-failure-item')).toBeInTheDocument()
   })
 
   it('« Arrêter l’export » : les scènes restantes ne partent pas', async () => {
@@ -900,7 +916,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   })
 
   it('création en échec : message dans le formulaire, rien de créé', async () => {
-    vi.mocked(collectionsAPI.createCollection).mockRejectedValue(new Error('Nom déjà pris'))
+    vi.mocked(collectionsAPI.createCollection).mockRejectedValue(apiRefusal('Nom déjà pris'))
     renderHome()
     const select = screen.getByRole('combobox', { name: 'Collection' })
     const create = await within(select).findByRole('option', { name: 'Nouvelle collection…' })
@@ -933,7 +949,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
 
   it('suppression de collection en échec : message, collection et filtre gardés', async () => {
     vi.mocked(collectionsAPI.listCollections).mockResolvedValue([COLLECTION])
-    vi.mocked(collectionsAPI.deleteCollection).mockRejectedValue(new Error('Refusé'))
+    vi.mocked(collectionsAPI.deleteCollection).mockRejectedValue(apiRefusal('Refusé'))
     useSceneHomeStore.getState().setFilters({ collectionId: 'c1' })
     renderHome()
     const select = screen.getByRole('combobox', { name: 'Collection' })
@@ -969,7 +985,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     checkRows('Rencontre avec le forgeron itinérant', "Rencontre initiale avec Korga l'Effritée")
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
     const report = await screen.findByTestId('batch-validation-modal')
-    fireEvent.click(await within(report).findByRole('button', { name: /korga — invalid/ }))
+    fireEvent.click(await within(report).findByRole('button', { name: /Korga l'Effritée — à corriger/ }))
     expect(onOpenSceneAt).toHaveBeenCalledWith('korga', 'node-7')
   })
 
@@ -991,7 +1007,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   })
 
   it('suppression refusée : toast, ligne gardée, listing non relu', async () => {
-    vi.mocked(unityDialoguesAPI.deleteUnityDialogue).mockRejectedValue(new Error('Accès refusé'))
+    vi.mocked(unityDialoguesAPI.deleteUnityDialogue).mockRejectedValue(apiRefusal('Accès refusé', { status: 403 }))
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const toastSpy = vi.spyOn(toastManager, 'show')
     const onScenesChanged = vi.fn()
@@ -1154,7 +1170,8 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
         <SceneHome
           scenes={scenes}
           isLoading={false}
-          loadError={false}
+          loadFailure={null}
+          onRetryLoad={vi.fn()}
           creating={false}
           createError={null}
           onOpenScene={vi.fn()}

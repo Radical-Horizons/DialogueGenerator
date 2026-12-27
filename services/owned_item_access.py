@@ -150,19 +150,19 @@ class OwnedItemAccessService:
     def require_readable(self, item: ItemT, current_user: Mapping[str, object]) -> ItemT:
         """404 métier si hors visibilité."""
         if not self.can_read(item, current_user):
-            raise ItemAccessNotFoundError(f"Objet {item.id} introuvable")
+            raise ItemAccessNotFoundError("Élément introuvable : il a été supprimé.")
         return self.annotate(item, current_user)
 
     def require_writable(self, item: ItemT, current_user: Mapping[str, object]) -> ItemT:
         """403 si mutation interdite."""
         self.require_readable(item, current_user)
         if not self.can_write(item, current_user):
-            raise ItemAccessForbiddenError(f"Modification refusée pour {item.id}")
+            raise ItemAccessForbiddenError("Seul l'auteur de cet élément peut le modifier.")
         return item
 
     def require_deletable(self, item: ItemT, current_user: Mapping[str, object]) -> ItemT:
         """403 si suppression interdite."""
         self.require_readable(item, current_user)
         if not self.can_delete(item, current_user):
-            raise ItemAccessForbiddenError(f"Suppression refusée pour {item.id}")
+            raise ItemAccessForbiddenError("Seul l'auteur de cet élément peut le supprimer.")
         return item

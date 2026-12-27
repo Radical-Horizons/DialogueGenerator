@@ -84,7 +84,7 @@ async def rate_limit_exception_handler(request: Request, exc: RateLimitExceeded)
         content={
             "error": {
                 "code": "RATE_LIMIT_EXCEEDED",
-                "message": f"Trop de requêtes. Limite : {limit.amount} requêtes par {window_seconds} secondes.",
+                "message": f"Trop de demandes en même temps. Réessayer dans {window_seconds} secondes.",
                 "details": {
                     "limit": limit.amount,
                     "window_seconds": window_seconds,

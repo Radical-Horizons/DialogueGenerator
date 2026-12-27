@@ -3,6 +3,7 @@
  * test, la matrice du quota, la section lue dans l'URL. Lot C : la matrice des
  * réglages de génération des scènes.
  */
+import { expectInactive } from '../../testFixtures/inactiveAction'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -69,6 +70,7 @@ import { useGraphStore } from '../../store/graphStore'
 import { useSceneGenerationSettingsStore } from '../../store/sceneGenerationSettingsStore'
 import { defaultSceneGenerationSettings } from '../../utils/sceneGenerationSettings'
 import { SettingsPage } from './SettingsPage'
+import { apiRefusal } from '../../testFixtures/apiErrors'
 
 const BUDGET = { quota: 100, amount: 10, remaining: 90, percentage: 10 }
 const CHECKPOINT = {
@@ -259,7 +261,7 @@ describe('SettingsPage — Modèles et budget', () => {
   })
 
   it('échec de l’API : NON ENREGISTRÉ avec la raison, valeur gardée', async () => {
-    vi.mocked(updateBudget).mockRejectedValue(new Error('Serveur indisponible'))
+    vi.mocked(updateBudget).mockRejectedValue(apiRefusal('Serveur indisponible'))
     renderPage()
     const input = await screen.findByLabelText(/Quota mensuel/i)
     fireEvent.change(input, { target: { value: '25' } })
@@ -270,7 +272,7 @@ describe('SettingsPage — Modèles et budget', () => {
 
   it('organisation du prompt : enregistrée dans le store', async () => {
     renderPage()
-    fireEvent.change(await screen.findByLabelText(/Mode d.organisation/i), { target: { value: 'narrative' } })
+    fireEvent.change(await screen.findByRole('combobox', { name: /Mode d.organisation/i }), { target: { value: 'narrative' } })
     expect(useContextConfigStore.getState().organization).toBe('narrative')
   })
 
@@ -318,17 +320,17 @@ describe('SettingsPage — Modèles et budget', () => {
 
   it('prévisualisation sans scène ouverte : dit, rien n’est demandé', async () => {
     renderPage()
-    expect(await screen.findByText(/Aucune scène ouverte/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Prévisualiser le contexte' })).toBeDisabled()
+    expect(await screen.findByText(/Aucune scène ouverte : ouvrez une scène/)).toBeInTheDocument()
+    expectInactive(screen.getByRole('button', { name: 'Prévisualiser le contexte' }), 'Aucune scène ouverte.')
     expect(contextActions.getPreview).not.toHaveBeenCalled()
   })
 
   it('prévisualisation refusée : dite en place', async () => {
     openScene()
-    contextActions.getPreview.mockRejectedValue(new Error('Serveur indisponible'))
+    contextActions.getPreview.mockRejectedValue(apiRefusal('Serveur indisponible'))
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Prévisualiser le contexte' }))
-    expect(await screen.findByText('Prévisualisation impossible : Serveur indisponible')).toBeInTheDocument()
+    expect(await screen.findByText('Prévisualisation impossible : serveur indisponible.')).toBeInTheDocument()
   })
 
   it('Prompts, Usage IA et Logs : présents ; un dialogue choisi ouvre ses logs', async () => {
@@ -489,7 +491,7 @@ describe('SettingsPage — génération des scènes (story 20.27 lot C)', () => 
   })
 
   it('échec de l’enregistrement : NON ENREGISTRÉ, saisie gardée', async () => {
-    vi.mocked(putUserSettingsNamespace).mockRejectedValue(new Error('Serveur indisponible'))
+    vi.mocked(putUserSettingsNamespace).mockRejectedValue(apiRefusal('Serveur indisponible'))
     renderPage()
     const rules = await screen.findByLabelText('Règles du jeu')
     fireEvent.change(rules, { target: { value: 'Règle gardée' } })

@@ -29,6 +29,7 @@ import {
   type DialogueRef,
 } from '../store/utils/dialogueOrigin'
 import { getErrorMessage } from '../types/errors'
+import { NOTHING_TO_GENERATE, hasErrorCode } from '../utils/errorCodes'
 import { choiceHasOpenSlot, type SlotChoice } from '../utils/graphChoiceLabels'
 import {
   buildParentSpec,
@@ -359,8 +360,7 @@ export function useBatchGenerateFromNodes(
         } catch (err) {
           keepUnplacedNodes(origin.documentId, received, 'request')
           const message = getErrorMessage(err)
-          const isSkip =
-            /déjà connectés|aucun choix|aucun nœud à générer/i.test(message)
+          const isSkip = hasErrorCode(err, NOTHING_TO_GENERATE)
           collected.push({
             parent_node_id: parentId,
             status: isSkip ? 'skipped' : 'error',
@@ -427,7 +427,7 @@ export function useBatchGenerateFromNodes(
         if (spec) specs.push(spec)
       }
       if (specs.length < 2) {
-        toast('Moins de 2 parents sélectionnés', 'warning')
+        toast('Sélectionner au moins 2 répliques.', 'warning')
         setIsGeneratingLocal(false)
         return
       }

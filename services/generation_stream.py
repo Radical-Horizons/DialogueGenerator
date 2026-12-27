@@ -48,6 +48,7 @@ TRUNCATED_FIXED_LENGTH_MESSAGE = (
     "La réponse du modèle a été coupée avant la fin. Réessayez ou changez de modèle dans les Réglages."
 )
 UNUSABLE_ANSWER_MESSAGE = "La réponse du modèle est inutilisable. Réessayez."
+EMPTY_ANSWER_MESSAGE = "Le modèle n'a rien rendu. Réessayer."
 
 DEFAULT_DRAFT_INTERVAL_SECONDS = 0.15
 """Écart minimal entre deux brouillons publiés : chaque brouillon relit tout le JSON reçu."""

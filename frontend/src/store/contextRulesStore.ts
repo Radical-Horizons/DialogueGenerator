@@ -4,7 +4,7 @@
 import { create } from 'zustand'
 import * as contextAPI from '../api/context'
 import type { ContextRule, CreateRuleRequest } from '../types/api'
-import { getErrorMessage } from '../types/errors'
+import { failureMessage } from '../types/errors'
 
 interface ContextRulesState {
   rules: ContextRule[]
@@ -34,7 +34,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       const response = await contextAPI.getRulesByDialogueType(dialogueType)
       set({ rules: response.rules, source: response.source, isLoading: false })
     } catch (err) {
-      const message = getErrorMessage(err, 'Erreur de chargement des règles')
+      const message = failureMessage('Règles illisibles', err)
       set({ isLoading: false, error: message })
     }
   },
@@ -44,7 +44,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       const created = await contextAPI.createRule(request)
       set(state => ({ rules: [...state.rules, created] }))
     } catch (err) {
-      const message = getErrorMessage(err, 'Erreur lors de la création')
+      const message = failureMessage('Règle non créée', err)
       set({ error: message })
     }
   },
@@ -58,7 +58,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
         rules: state.rules.map(r => (r.id === ruleId ? updated : r)),
       }))
     } catch (err) {
-      const message = getErrorMessage(err, 'Erreur lors du toggle')
+      const message = failureMessage('Règle non modifiée', err)
       set({ error: message })
     }
   },
@@ -77,7 +77,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       )
     } catch (err) {
       // Rollback : restaure l'ordre original si l'API échoue
-      set({ rules, error: getErrorMessage(err, 'Erreur lors du réordonnancement') })
+      set({ rules, error: failureMessage('Ordre non enregistré', err) })
     }
   },
 
@@ -86,7 +86,7 @@ export const useContextRulesStore = create<ContextRulesState>((set, get) => ({
       await contextAPI.deleteRule(ruleId)
       set(state => ({ rules: state.rules.filter(r => r.id !== ruleId) }))
     } catch (err) {
-      const message = getErrorMessage(err, 'Erreur lors de la suppression')
+      const message = failureMessage('Règle non supprimée', err)
       set({ error: message })
     }
   },

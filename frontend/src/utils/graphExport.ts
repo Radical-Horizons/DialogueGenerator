@@ -4,6 +4,7 @@
 
 import { resolveToken } from '../theme/publishTokens'
 import { redesignSurface } from '../theme/redesignTokens'
+import { AuthorError } from '../types/errors'
 import { importWithReload } from './lazyWithReload'
 
 /** Marque un chrome du canvas à laisser hors de l'image (barrette de zoom, carte de la scène). */
@@ -36,6 +37,13 @@ async function releaseCanvasFocus(reactFlowElement: HTMLElement): Promise<void> 
 
 const loadHtmlToImage = () => importWithReload('export-image', () => import('html-to-image'))
 
+/** Le canvas à capturer ; absent quand le Graphe n'est pas la vue affichée. */
+function displayedGraph(): HTMLElement {
+  const canvas = document.querySelector<HTMLElement>('.react-flow')
+  if (!canvas) throw new AuthorError("Le Graphe n'est pas affiché. L'ouvrir, puis réessayer.")
+  return canvas
+}
+
 /**
  * Exporte le graphe visible en PNG.
  * Utilise html-to-image pour capturer le canvas ReactFlow.
@@ -49,11 +57,7 @@ export async function exportGraphToPNG(
     // Import dynamique pour éviter de charger la lib si non utilisée
     const htmlToImage = await loadHtmlToImage()
     
-    // Trouver l'élément ReactFlow dans le DOM
-    const reactFlowElement = document.querySelector('.react-flow') as HTMLElement
-    if (!reactFlowElement) {
-      throw new Error('Élément ReactFlow introuvable dans le DOM')
-    }
+    const reactFlowElement = displayedGraph()
     await releaseCanvasFocus(reactFlowElement)
     
     // Options pour l'export
@@ -89,11 +93,7 @@ export async function exportGraphToSVG(
     // Import dynamique
     const htmlToImage = await loadHtmlToImage()
     
-    // Trouver l'élément ReactFlow
-    const reactFlowElement = document.querySelector('.react-flow') as HTMLElement
-    if (!reactFlowElement) {
-      throw new Error('Élément ReactFlow introuvable dans le DOM')
-    }
+    const reactFlowElement = displayedGraph()
     await releaseCanvasFocus(reactFlowElement)
     
     // Options pour l'export SVG

@@ -84,9 +84,9 @@ describe('SceneHomeSelectionBar', () => {
 
   it('sans collection, l’ajout est inactif ; pendant un lot, les gestes attendent', () => {
     renderBar({ collections: [], busy: true })
-    expect(screen.getByRole('combobox', { name: 'Ajouter à une collection' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Exporter' })).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: 'Ajouter à une collection' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Valider' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Exporter' })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'Désélectionner' })).toBeEnabled()
   })
 

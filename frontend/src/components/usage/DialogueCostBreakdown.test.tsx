@@ -15,6 +15,7 @@ vi.mock('../../api/llmUsage', () => ({
 }))
 
 import { getDialogueCosts } from '../../api/llmUsage'
+import { networkFailure } from '../../testFixtures/apiErrors'
 const mockGetDialogueCosts = getDialogueCosts as ReturnType<typeof vi.fn>
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -258,12 +259,9 @@ describe('DialogueCostBreakdown', () => {
   })
 
   it("affiche un message d'erreur si l'API échoue", async () => {
-    mockGetDialogueCosts.mockRejectedValue(new Error('Network Error'))
+    mockGetDialogueCosts.mockRejectedValue(networkFailure())
     renderComponent('diag_fail')
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toBeInTheDocument()
-      expect(screen.getByText(/impossible de charger/i)).toBeInTheDocument()
-    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Coûts illisibles : serveur injoignable.')
   })
 
   it("n'appelle pas l'API si dialogueId est vide", () => {

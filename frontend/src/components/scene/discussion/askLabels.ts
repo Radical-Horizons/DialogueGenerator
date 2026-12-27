@@ -47,7 +47,7 @@ export const ASK_LABELS = {
   screen: 'ÉCRAN OUVERT',
   newQuestion: 'Nouvelle question',
   fullText: 'Cette question reste lisible. Pour continuer, en poser une nouvelle depuis la palette ou ce tiroir.',
-  previewFailed: 'Les extraits n’ont pas pu être préparés. Rien n’a été envoyé.',
+  previewFailed: "Les extraits n'ont pas pu être préparés. Rien n'a été envoyé.",
   previewFailedCost: 'AUCUN APPEL · EXTRAITS ILLISIBLES',
   typeQuestion: 'TAPEZ LA QUESTION',
   loading: 'RECHERCHE DES EXTRAITS…',

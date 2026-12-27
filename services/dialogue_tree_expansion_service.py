@@ -224,8 +224,10 @@ class _GrowingTree:
                 "Échec expansion parent %s (round %s): %s", parent_id, round_num, exc, exc_info=True
             )
             if not self.allow_partial:
+                title = str(parent.get("title") or "").strip()
+                place = f"à la réplique « {title} »" if title else "à une réplique sans titre"
                 raise TreeExpansionError(
-                    f"Arbre arrêté à la réplique « {parent_id} » : {failure.error}",
+                    f"Arbre arrêté {place} : {failure.error}",
                     failure=failure,
                 ) from exc
             self.failures.append(failure)

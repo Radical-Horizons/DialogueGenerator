@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 import pytest
+from services.dialogue_flag_reference_validation import analyze_dialogue_flag_references
 from services.unity_export_validation_service import validate_unity_export_document
 
 _VALID_NODE = {
@@ -98,3 +99,36 @@ class TestGddThresholdWarnings:
         result = validate_unity_export_document(doc)
         assert result.is_valid is True
         assert any("1000" in w["message"] for w in result.warnings)
+
+
+@pytest.mark.unit
+def test_lowercase_catalog_flag_set_by_a_choice_effect_is_accepted() -> None:
+    """Le geste proposé quand « Flag posé » refuse un flag en minuscules (story 11.3) : export et Santé l'acceptent."""
+    flag_id = "Flag_porte_ouverte"
+    document = _minimal_document(dialogueFlags=[{"flagId": flag_id, "type": "bool", "initialValue": False}])
+    document["nodes"] = [
+        {
+            **_VALID_NODE,
+            "choices": [
+                {
+                    "choiceId": "c1",
+                    "text": "Ouvrir la porte.",
+                    "targetNode": "END",
+                    "choiceEffects": [{"kind": "set_bool", "flagId": flag_id, "value": True}],
+                }
+            ],
+        },
+        {"id": "END", "line": ""},
+    ]
+
+    result = validate_unity_export_document(document)
+    references = analyze_dialogue_flag_references(document, catalog_flag_ids=frozenset({flag_id}))
+
+    assert result.errors_structured == []
+    assert result.is_valid is True
+    assert references.errors == []
+
+    del document["dialogueFlags"]
+    undeclared = analyze_dialogue_flag_references(document, catalog_flag_ids=frozenset({flag_id}))
+    assert validate_unity_export_document(document).is_valid is True
+    assert "Flags du dialogue" in undeclared.errors[0].message

@@ -10,7 +10,7 @@ import { GraphActionsDropdown } from './GraphActionsDropdown'
 function renderMenu(setShowActionsDropdown = vi.fn()) {
   render(
     <GraphActionsDropdown
-      enabled
+      blockedReason={null}
       actionsDropdownRef={createRef<HTMLDivElement>()}
       showActionsDropdown
       setShowActionsDropdown={setShowActionsDropdown}

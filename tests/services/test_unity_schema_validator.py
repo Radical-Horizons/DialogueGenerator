@@ -55,7 +55,9 @@ def test_missing_schema_version_is_refused() -> None:
     del document["schemaVersion"]
     valid, errors = validate_unity_json_structured(document)
     assert not valid
-    assert "schemaVersion" in errors[0]["message"]
+    assert errors[0]["message"] == (
+        "Une valeur de cette scène n'est pas acceptée par Unity (version du format)."
+    )
 
 
 def test_missing_choice_id_has_its_own_code() -> None:
@@ -86,3 +88,43 @@ def test_unreadable_schema_never_validates(schema_path: Path) -> None:
     schema_path.write_text("{", encoding="utf-8")
     with pytest.raises(json.JSONDecodeError):
         validate_unity_json_structured(_document())
+
+
+@pytest.mark.parametrize(
+    ("choice", "sentence"),
+    [
+        ({"text": None}, "Une réponse n'a pas de texte : l'écrire ou la supprimer."),
+        (
+            {"condition": "??"},
+            "Condition non reconnue : « ?? ». Choisir un flag du catalogue, avec NOT devant pour l'inverse.",
+        ),
+        ({"influenceThreshold": -500}, "Valeur trop petite : -500, 0 au moins."),
+        (
+            {"choiceEffects": [{"kind": "x"}]},
+            "Une condition ou un effet de réponse est incomplet : le refaire dans Mécaniques.",
+        ),
+        ({"targetNode": 4}, "Une valeur de cette réplique n'est pas acceptée par Unity (suite d'une réponse)."),
+    ],
+    ids=["sans texte", "condition", "minimum", "effet", "repli"],
+)
+def test_a_schema_error_is_a_sentence(choice: dict[str, Any], sentence: str) -> None:
+    """La phrase vient de la règle et du champ, jamais du texte anglais de jsonschema."""
+    _valid, errors = validate_unity_json_structured(_document(**choice))
+
+    assert [error["message"] for error in errors] == [sentence]
+
+
+def test_two_missing_fields_are_told_apart() -> None:
+    """jsonschema rend une erreur par champ absent du même objet : chacune garde son code."""
+    _valid, errors = validate_unity_json_structured(_document(text=None, choiceId=None))
+
+    by_code = {error["code"]: error["message"] for error in errors}
+    assert set(by_code) == {"missing_choice_id", "validation_error"}
+    assert by_code["validation_error"].startswith("Une réponse n'a pas de texte")
+
+
+def test_an_empty_scene_says_what_to_do() -> None:
+    """Aucune réplique : le geste, pas « [] should be non-empty »."""
+    _valid, errors = validate_unity_json_structured({"schemaVersion": "1.2.0", "nodes": []})
+
+    assert [error["message"] for error in errors] == ["Scène vide : écrire au moins une réplique."]

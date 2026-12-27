@@ -19,7 +19,7 @@ import {
   type DownloadExportOptions,
 } from '../utils/downloadExportOptions'
 import { dialogueDocumentId, normalizeDialogueFilenameKey } from '../utils/formatDialogueTitle'
-import { EXPORT_VALIDATION_BLOCKED_MESSAGE, extractValidationErrors } from '../utils/graphApiErrors'
+import { exportFailureMessage, exportRefusedMessage, refusedExportIssues } from '../utils/graphApiErrors'
 import { downloadAllExportedFiles, downloadPersistedUnityDialogue } from '../utils/unityExportDownload'
 import { useBatchUnityExport, type UseBatchUnityExportResult } from './useBatchUnityExport'
 import { useBatchDialogueValidation, type UseBatchDialogueValidationResult } from './useBatchDialogueValidation'
@@ -92,7 +92,7 @@ export function useDialogueBatchActions({
   const batch = useBatchUnityExport(toast)
   const batchValidation = useBatchDialogueValidation(toast)
   const schemaPanel = useSchemaValidationPanel()
-  const batchPreview = useBatchExportPreview(toast)
+  const batchPreview = useBatchExportPreview()
   const [showValidationReport, setShowValidationReport] = useState(false)
   const [downloadOptions, setDownloadOptionsState] = useState<DownloadExportOptions>(() =>
     loadDownloadExportOptions(),
@@ -183,52 +183,61 @@ export function useDialogueBatchActions({
     saveDownloadExportOptions(options)
   }, [])
 
-  const { showErrors: showSchemaErrors, run: runSchemaValidation } = schemaPanel
+  const { showIssues, showFailure, close: closeSchemaPanel, run: runSchemaValidation } = schemaPanel
   const reportDownloadFailure = useCallback(
-    (err: unknown) => {
-      const refusals = extractValidationErrors(err)
-      if (refusals) {
-        showSchemaErrors(refusals)
-        toast(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
+    (err: unknown, retry: () => void) => {
+      const refusals = refusedExportIssues(err)
+      if (!refusals) {
+        showFailure({ message: exportFailureMessage('Téléchargement impossible', err), onRetry: retry })
         return
       }
-      toast(`Erreur téléchargement : ${getErrorMessage(err)}`, 'error')
+      showIssues(refusals)
+      toast(exportRefusedMessage(refusals.length), 'error')
     },
-    [showSchemaErrors, toast],
+    [showIssues, showFailure, toast],
   )
 
   const downloadAllExported = useCallback(async () => {
     if (!batch.batchSummary || batch.batchSummary.exportedFilenames.length === 0) return
-    try {
-      await downloadAllExportedFiles(batch.batchSummary.exportedFilenames, downloadOptions, setIsBatchDownloading)
-    } catch (err) {
-      reportDownloadFailure(err)
+    const { exportedFilenames } = batch.batchSummary
+    const attempt = async () => {
+      closeSchemaPanel()
+      try {
+        await downloadAllExportedFiles(exportedFilenames, downloadOptions, setIsBatchDownloading)
+      } catch (err) {
+        reportDownloadFailure(err, () => void attempt())
+      }
     }
-  }, [batch.batchSummary, downloadOptions, reportDownloadFailure])
+    await attempt()
+  }, [batch.batchSummary, downloadOptions, reportDownloadFailure, closeSchemaPanel])
 
   const downloadDialogue = useCallback(
     async (dialogue: UnityDialogueMetadata) => {
       const documentId = dialogueDocumentId(dialogue.filename)
-      if (!(await savePendingAmong([documentId]))) return
-      try {
-        await downloadPersistedUnityDialogue(
-          documentId,
-          dialogue.filename,
-          downloadOptions,
-          setIsBatchDownloading,
-          dialogue.title,
-        )
-      } catch (err) {
-        reportDownloadFailure(err)
+      const attempt = async () => {
+        closeSchemaPanel()
+        if (!(await savePendingAmong([documentId]))) return
+        try {
+          await downloadPersistedUnityDialogue(
+            documentId,
+            dialogue.filename,
+            downloadOptions,
+            setIsBatchDownloading,
+            dialogue.title,
+          )
+        } catch (err) {
+          reportDownloadFailure(err, () => void attempt())
+        }
       }
+      await attempt()
     },
-    [downloadOptions, reportDownloadFailure, savePendingAmong],
+    [downloadOptions, reportDownloadFailure, savePendingAmong, closeSchemaPanel],
   )
 
   const validateDocumentSchema = useCallback(
     async (dialogue: UnityDialogueMetadata) => {
       const documentId = dialogueDocumentId(dialogue.filename)
-      if (await savePendingAmong([documentId])) await runSchemaValidation(() => fetchDocumentVerdict(documentId))
+      if (await savePendingAmong([documentId])) await runSchemaValidation(() => fetchDocumentVerdict(documentId), documentId)
     },
     [runSchemaValidation, savePendingAmong],
   )

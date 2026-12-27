@@ -10,6 +10,13 @@ import type { PaletteCommand } from '../../store/commandPaletteStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useGraphViewStore } from '../../store/graphViewStore'
 import { GRAPH_SHORTCUT_KEYS } from '../../utils/graphShortcutKeys'
+import {
+  EMPTY_SCENE_REASON,
+  NO_SCENE_REASON,
+  PHONE_REASON,
+  PHONE_WRITE_REASON,
+  SELECT_LINE_REASON,
+} from '../../utils/inactiveReasons'
 import { manualNodePositionInView } from '../../utils/manualNodePlacement'
 import { usePublishPaletteCommands } from '../scene/palette/paletteCommands'
 import { SCENE_VERSIONS_LABELS } from '../scene/versions/sceneVersionsLabels'
@@ -52,8 +59,9 @@ export interface GraphToolbarMenuItemsParams
     | 'setShowCostBreakdown'
   > {
   hasActiveDialogue: boolean
-  /** Écriture possible (compte, dialogue chargé, pas au téléphone). */
-  canEditGraph: boolean
+  /** Pourquoi le graphe ne s'écrit pas : aucune scène, chargement ; `null` : il s'écrit. */
+  sceneBlocked: string | null
+  phone: boolean
   canvasHidden: boolean
   /** Montre la vue Graphe. */
   revealCanvas: () => void
@@ -91,7 +99,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
 
 function paletteCommands(actions: readonly SceneAction[]): PaletteCommand[] {
   return actions
-    .filter((action) => action.enabled)
+    .filter((action) => action.disabledReason === null)
     .map((action) => ({
       id: `graph.${action.id}`,
       label: action.paletteLabel ?? action.label,
@@ -130,18 +138,21 @@ function addManualNode(reactFlowInstance: GraphToolbarMenuItemsParams['reactFlow
 }
 
 function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
+  const noScene = p.hasActiveDialogue ? null : NO_SCENE_REASON
+  const writeBlocked = p.sceneBlocked ?? (p.phone ? PHONE_WRITE_REASON : null)
+  const nothingToExport = noScene ?? (p.hasNodes ? null : EMPTY_SCENE_REASON)
   const actions: SceneAction[] = [
     {
       id: 'new-node',
       label: 'Nouveau nœud',
       testId: 'btn-new-manual-node',
-      enabled: p.canEditGraph,
+      disabledReason: writeBlocked,
       run: () => addManualNode(p.reactFlowInstance),
     },
     {
       id: 'generate-node',
       label: 'Générer nœud',
-      enabled: p.canEditGraph && Boolean(p.selectedNodeId),
+      disabledReason: writeBlocked ?? (p.selectedNodeId ? null : SELECT_LINE_REASON),
       run: () => {
         if (p.selectedNodeId) useGraphViewStore.getState().requestWriteSlot(p.selectedNodeId)
       },
@@ -151,14 +162,14 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
       label: 'Aller à un nœud (Ctrl+J)',
       paletteLabel: 'Aller à une réplique',
       shortcut: GRAPH_SHORTCUT_KEYS.jumpToNode,
-      enabled: true,
+      disabledReason: null,
       run: () => p.setShowJumpToNodeModal(true),
     },
     {
       id: 'export-image',
       label: 'Exporter en image (PNG/SVG)',
       title: 'Exporter le graphe en image (PNG ou SVG)',
-      enabled: Boolean(p.reactFlowInstance),
+      disabledReason: p.reactFlowInstance ? null : "Le graphe n'est pas encore affiché.",
       whenCanvasHidden: 'omit',
       run: p.handleOpenExportDialog,
     },
@@ -168,7 +179,7 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
       testId: 'btn-export-unity',
       title: 'Exporter le dialogue au format Unity JSON',
       ariaLabel: 'Export Unity',
-      enabled: p.hasNodes,
+      disabledReason: nothingToExport,
       whenCanvasHidden: 'stay',
       run: () => void p.handleExportUnity(),
     },
@@ -178,28 +189,28 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
       testId: 'btn-preview-export',
       title: "Prévisualiser l'export Unity avant téléchargement",
       ariaLabel: 'Prévisualiser export',
-      enabled: p.hasNodes,
+      disabledReason: nothingToExport,
       run: () => void p.handlePreviewExport(),
     },
     {
       id: 'filters',
       label: 'Filtres',
       testId: 'btn-filters-panel',
-      enabled: p.hasActiveDialogue,
+      disabledReason: noScene,
       run: () => p.setShowFiltersPanel((v) => !v),
     },
     {
       id: 'flow-simulation',
       label: 'Simulation flow',
-      enabled: p.hasActiveDialogue,
+      disabledReason: noScene,
       run: () => p.setShowFlowSimulationPanel((v) => !v),
     },
     {
       id: 'game-systems',
       label: 'Systèmes de jeu',
       testId: 'btn-game-systems-integration-panel',
-      title: 'Afficher les systèmes de jeu utilisables dans les dialogues (FR94)',
-      enabled: p.hasActiveDialogue,
+      title: 'Afficher les systèmes de jeu utilisables dans les dialogues',
+      disabledReason: noScene,
       run: () => p.setShowGameSystemsIntegrationPanel((v) => !v),
     },
     {
@@ -207,7 +218,7 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
       label: 'Règles de contexte',
       testId: 'btn-context-rules',
       title: 'Règles de sélection du contexte GDD (fenêtre)',
-      enabled: p.canEditGraph,
+      disabledReason: p.sceneBlocked ?? (p.phone ? PHONE_REASON : null),
       whenCanvasHidden: 'stay',
       run: () => p.setShowContextRulesModal(true),
     },
@@ -218,7 +229,7 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
       label: 'Renommer une mécanique…',
       testId: 'btn-rename-mechanic',
       title: 'Renommer un trait, une compétence ou un flag, dans cette scène ou dans toutes',
-      enabled: p.canEditGraph && p.hasActiveDialogue,
+      disabledReason: p.sceneBlocked,
       whenCanvasHidden: 'stay',
       run: p.onRenameMechanic,
     })
@@ -229,7 +240,7 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
       label: SCENE_VERSIONS_LABELS.title,
       testId: 'btn-scene-versions',
       title: 'Relire, nommer ou restaurer un état précédent de la scène entière',
-      enabled: p.hasActiveDialogue,
+      disabledReason: noScene,
       whenCanvasHidden: 'stay',
       run: p.onSceneVersions,
     })
@@ -238,35 +249,35 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
 }
 
 function qualityTools(p: GraphToolbarMenuItemsParams): GraphMenuItem[] {
-  const enabled = p.hasActiveDialogue
+  const disabledReason = p.hasActiveDialogue ? null : NO_SCENE_REASON
   return [
     {
       id: 'quality-llm',
       label: 'Qualité LLM',
       testId: 'btn-quality-llm',
-      enabled,
+      disabledReason,
       run: () => p.setShowQualityLlmPanel((v) => !v),
     },
     {
       id: 'ai-slop',
       label: 'Anti-slop IA',
       testId: 'btn-ai-slop',
-      enabled,
+      disabledReason,
       run: () => p.setShowAiSlopPanel((v) => !v),
     },
     {
       id: 'context-dropping',
       label: 'Contexte tronqué',
-      enabled,
+      disabledReason,
       run: () => p.setShowContextDroppingPanel((v) => !v),
     },
-    { id: 'schema', label: 'Validation schéma', enabled, run: p.handleToggleSchemaValidation },
+    { id: 'schema', label: 'Validation schéma', disabledReason, run: p.handleToggleSchemaValidation },
     {
       id: 'play',
       label: 'Preview scénario',
       testId: 'btn-dialogue-preview',
       title: 'Preview scénario — ouvre la vue Jouer de la scène (P)',
-      enabled,
+      disabledReason,
       run: p.onOpenPlayView,
     },
     {
@@ -274,7 +285,7 @@ function qualityTools(p: GraphToolbarMenuItemsParams): GraphMenuItem[] {
       label: 'Coûts',
       testId: 'btn-cost-breakdown',
       title: 'Afficher le breakdown des coûts LLM pour ce dialogue',
-      enabled,
+      disabledReason,
       run: () => p.setShowCostBreakdown((v) => !v),
     },
   ]

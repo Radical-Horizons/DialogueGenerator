@@ -17,7 +17,6 @@ from services.dialogue_flag_thresholds import (
 from services.game_systems_reputation import validate_dialogue_flags_do_not_store_rep_palier
 from services.unity_document_format import to_canonical_document
 from services.unity_export_normalizer import normalize_unity_export_document
-from services.unity_schema_error_formatter import format_structured_error_to_french
 
 
 @dataclass
@@ -85,12 +84,12 @@ def _enrich_structured_errors(
     document: Dict[str, Any],
     raw_errors: List[Dict[str, Any]],
 ) -> List[SchemaValidationIssue]:
-    """Enrichit les erreurs structurées avec messages FR et nodeId."""
+    """Rattache chaque erreur à sa réplique."""
     enriched: List[SchemaValidationIssue] = []
     for raw in raw_errors:
         path = str(raw.get("path") or "")
         code = str(raw.get("code") or "validation_error")
-        message = format_structured_error_to_french(raw)
+        message = str(raw.get("message") or "")
         node_id = _resolve_node_id(document, path)
         enriched.append(
             SchemaValidationIssue(code=code, message=message, path=path, node_id=node_id)

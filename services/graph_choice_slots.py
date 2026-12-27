@@ -44,6 +44,12 @@ TARGET_OUTCOME_WITHOUT_TEST = (
 )
 
 
+class NothingToGenerateError(ValueError):
+    """La demande n'a aucune suite à écrire : rien n'est envoyé au modèle, ce n'est pas un échec."""
+
+    code = "NOTHING_TO_GENERATE"
+
+
 def outcome_already_written(outcome: str) -> str:
     """Message du refus d'une issue visée déjà écrite."""
     label = _OUTCOME_LABELS.get(outcome, outcome)

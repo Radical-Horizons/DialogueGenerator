@@ -205,13 +205,13 @@ describe('VersionsDrawer (story 20.17)', () => {
     expect(screen.queryByTestId('versions-discussions')).not.toBeInTheDocument()
   })
 
-  it('chargement puis échec : messages mono, RÉESSAYER relit le journal', () => {
+  it('chargement puis échec : cause dite, « Réessayer » relit le journal', () => {
     setup({ versions: VERSIONS }, { status: 'loading' })
     expect(screen.getByTestId('versions-loading')).toHaveTextContent('CHARGEMENT DES VERSIONS…')
-    act(() => useEditJournalStore.setState({ status: 'error' }))
-    expect(screen.getByTestId('versions-unavailable')).toHaveTextContent('VERSIONS INDISPONIBLES · RÉESSAYER')
+    act(() => useEditJournalStore.setState({ status: 'error', failure: 'Versions indisponibles : serveur injoignable.' }))
+    expect(screen.getByTestId('versions-unavailable')).toHaveTextContent('Versions indisponibles : serveur injoignable.')
     const retry = vi.spyOn(useEditJournalStore.getState(), 'retry').mockResolvedValue(undefined)
-    fireEvent.click(screen.getByTestId('versions-retry'))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(retry).toHaveBeenCalled()
     retry.mockRestore()
   })

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as traitCatalogAPI from '../../api/traitCatalog'
 import { traitCatalogResource } from '../../hooks/useTraitCatalog'
 import { TraitRequirementsEditor, type TraitRequirementValue } from './TraitRequirementsEditor'
+import { networkFailure } from '../../testFixtures/apiErrors'
 
 vi.mock('../../api/traitCatalog', () => ({ getTraitCatalog: vi.fn() }))
 
@@ -134,9 +135,9 @@ describe('TraitRequirementsEditor — catalogue des traits (story 20.19)', () =>
   })
 
   it('catalogue injoignable : saisie libre, avertissement', async () => {
-    vi.mocked(traitCatalogAPI.getTraitCatalog).mockRejectedValue(new Error('réseau'))
+    vi.mocked(traitCatalogAPI.getTraitCatalog).mockRejectedValue(networkFailure())
     await renderReady()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Catalogue indisponible, saisie libre active : réseau')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Catalogue indisponible, saisie libre active : serveur injoignable/i)
     fireEvent.change(traitInput(), { target: { value: 'Empatique' } })
     expect(stored()).toEqual([{ trait: 'Empatique', minValue: 5 }])
   })

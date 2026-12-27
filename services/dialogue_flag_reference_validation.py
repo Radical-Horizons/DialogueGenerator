@@ -294,12 +294,9 @@ def analyze_dialogue_flag_references(
             continue
 
         sug = _best_flag_suggestion(flag_id, declared, catalog_flag_ids)
-        loc = ""
-        if choice_idx is not None:
-            loc = f", choix {choice_idx + 1}"
+        where = f" dans la réponse {choice_idx + 1}" if choice_idx is not None else ""
         msg = (
-            f"Flag « {flag_id} » référencé mais non déclaré dans dialogueFlags pour ce dialogue"
-            f" ({json_path}{loc})."
+            f"Flag « {flag_id} » utilisé{where}, mais non déclaré : l'ajouter dans « Flags du dialogue »."
         )
         errors.append(
             FlagReferenceErrorDetail(
@@ -318,8 +315,8 @@ def analyze_dialogue_flag_references(
             FlagReferenceWarningDetail(
                 flag_id=fid,
                 message=(
-                    f"Flag « {fid} » déclaré dans dialogueFlags mais non utilisé dans des "
-                    "conditions ni effets pour ce dialogue."
+                    f"Flag « {fid} » déclaré dans « Flags du dialogue », mais aucune condition ni aucun "
+                    "effet ne l'utilise."
                 ),
             )
         )

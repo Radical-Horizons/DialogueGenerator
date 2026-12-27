@@ -156,12 +156,6 @@
   color: var(--dg-text-secondary);
 }
 
-.dcb__error {
-  padding: 9px 0;
-  font-size: 12.5px;
-  color: var(--dg-state-error);
-}
-
 /* ── Actions ── */
 .dcb__actions {
   margin-top: 14px;

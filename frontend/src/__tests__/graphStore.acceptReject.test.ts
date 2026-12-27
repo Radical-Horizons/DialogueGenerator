@@ -9,6 +9,7 @@ import * as documentsAPI from '@/api/documents'
 import { markNodeDeleted } from '@/api/llmUsage'
 import { toastManager } from '@/store/toastStore'
 import type { Node } from 'reactflow'
+import { apiRefusal } from '../testFixtures/apiErrors'
 
 vi.mock('@/api/graph', () => ({
   generateNode: vi.fn(),
@@ -124,7 +125,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       const node = useGraphStore.getState().nodes.find((n) => n.id === 'node-1')
       expect(node?.data.status).toBe('pending')
       expect(toastManager.show).toHaveBeenCalledWith(
-        'Impossible de sauvegarder l\u2019acceptation. Réessayez.',
+        "Réplique non gardée : la scène n'a pas pu être enregistrée. Réessayer.",
         'error',
         5000,
       )
@@ -203,7 +204,7 @@ describe('graphStore - Accept/Reject Nodes (Story 1.4)', () => {
       await rejecting
       expect(markNodeDeleted).toHaveBeenCalledExactlyOnceWith('node-1', 'test-dialogue.json')
 
-      vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(new Error('panne'))
+      vi.mocked(documentsAPI.putDocument).mockRejectedValueOnce(apiRefusal('panne', { status: 500 }))
       await useGraphStore.getState().rejectNode('node-2')
       expect(useGraphStore.getState()).toMatchObject({ nodes: [], hasUnsavedChanges: true, lastSaveError: 'panne' })
       expect(markNodeDeleted).toHaveBeenCalledOnce()

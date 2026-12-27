@@ -73,9 +73,10 @@ class TestGetDocumentDownload:
         response = client.get("/api/v1/dialogues/..%5C..%5Cetc%5Cpasswd/download")
         assert response.status_code == 403
 
-    def test_download_without_unity_path_returns_422(self, unity_path_unconfigured):
+    def test_download_without_scenes_folder_returns_503(self, unity_path_unconfigured):
         response = client.get("/api/v1/dialogues/any_doc/download")
-        assert response.status_code == 422
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "SCENES_FOLDER_UNAVAILABLE"
 
     def test_download_corrupt_json_returns_422(self, unity_tmp_path: Path):
         (unity_tmp_path / "corrupt.json").write_text("{not-json", encoding="utf-8")

@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { ContextRulesEditor } from './ContextRulesEditor'
 import { useContextRulesStore } from '../../store/contextRulesStore'
 import { signInAs, signOut } from '../../testFixtures/accounts'
+import { expectInactive } from '../../testFixtures/inactiveAction'
 import type { ContextRule } from '../../types/api'
 
 vi.mock('../../store/contextRulesStore')
@@ -89,7 +90,7 @@ describe('ContextRulesEditor', () => {
     } as ReturnType<typeof useContextRulesStore>)
 
     render(<ContextRulesEditor />)
-    await user.click(screen.getByRole('button', { name: /activer\/d.sactiver lieu/i }))
+    await user.click(screen.getByRole('button', { name: /désactiver lieu/i }))
 
     expect(toggleRule).toHaveBeenCalledWith('rule-1')
   })
@@ -174,7 +175,7 @@ describe('ContextRulesEditor', () => {
 
     render(<ContextRulesEditor />)
     await user.click(screen.getByRole('button', { name: /ajouter r.gle/i }))
-    await user.click(screen.getByRole('button', { name: /sauvegarder/i }))
+    expectInactive(screen.getByRole('button', { name: /sauvegarder/i }), 'Nommer la règle et choisir au moins un type suggéré.')
 
     expect(createRule).not.toHaveBeenCalled()
   })
@@ -191,7 +192,7 @@ describe('ContextRulesEditor', () => {
     await user.click(screen.getByRole('button', { name: /ajouter r.gle/i }))
     await user.type(screen.getByRole('textbox', { name: /nom de la r.gle/i }), 'Ma règle')
     // Aucune checkbox cochée
-    await user.click(screen.getByRole('button', { name: /sauvegarder/i }))
+    expectInactive(screen.getByRole('button', { name: /sauvegarder/i }), 'Nommer la règle et choisir au moins un type suggéré.')
 
     expect(createRule).not.toHaveBeenCalled()
   })

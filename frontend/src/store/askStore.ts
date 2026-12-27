@@ -25,7 +25,8 @@ import {
 } from '../api/aiConversations'
 import { askShortcutsFor } from '../utils/askScreens'
 import { useDrawerStore } from './drawerStore'
-import { classifyTurnFailure, modelRequestError, serverError } from './utils/conversationErrors'
+import { readApiError } from '../types/errors'
+import { classifyTurnFailure, modelRequestError } from './utils/conversationErrors'
 
 export const ASK_ESTIMATE_DELAY_MS = 400
 export const ASK_DEFAULT_MAX_MESSAGES = 40
@@ -189,7 +190,7 @@ export const useAskStore = create<AskState>((set, get) => {
         })
       } catch (error) {
         if (!stillOn(seq) || refresh !== refreshSeq) return
-        if (serverError(error).status === 403) {
+        if (readApiError(error).status === 403) {
           set({ lock: 'reader', previewState: 'idle' })
           return
         }

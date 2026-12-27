@@ -2,7 +2,7 @@
  * Types TypeScript pour l'API.
  */
 
-import type { ValidateSchemaResponse } from './graph'
+import type { SchemaValidationIssue, ValidateSchemaResponse } from './graph'
 import type { GddSearchSelection } from './sceneSearch'
 
 // Flags in-game
@@ -353,6 +353,8 @@ export interface GenerateUnityDialogueRequest extends BasePromptRequest {
 export interface BatchExportFailedItem {
   id: string
   errors: string[]
+  /** Erreurs du schéma, avec la réplique à ouvrir ; vide si le fichier n'a pas été lu. */
+  structured_errors?: SchemaValidationIssue[]
 }
 
 export interface BatchExportRequest {

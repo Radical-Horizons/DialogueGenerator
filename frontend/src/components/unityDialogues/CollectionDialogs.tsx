@@ -302,7 +302,6 @@ function CollectionIconPicker({ value, onChange }: CollectionIconPickerProps) {
               role="radio"
               aria-checked={selected}
               aria-label={option.label}
-              title={option.label}
               data-testid={`collection-icon-option-${option.icon || 'none'}`}
               onClick={() => onChange(option.icon)}
               style={{

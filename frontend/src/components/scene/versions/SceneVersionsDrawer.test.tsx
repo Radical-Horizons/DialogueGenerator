@@ -12,6 +12,7 @@ import { useGraphStore } from '../../../store/graphStore'
 import { restoreSceneVersionInScene } from '../../../store/utils/restoreSceneVersion'
 import type { SceneVersionItem } from '../../../types/sceneVersions'
 import { SceneVersionsDrawer } from './SceneVersionsDrawer'
+import { networkFailure } from '../../../testFixtures/apiErrors'
 
 vi.mock('../../../api/sceneVersions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/sceneVersions')>()),
@@ -215,9 +216,10 @@ describe('SceneVersionsDrawer (story 10.5)', () => {
   })
 
   it('liste injoignable : réessayer', async () => {
-    vi.mocked(listSceneVersions).mockRejectedValueOnce(new Error('coupure'))
+    vi.mocked(listSceneVersions).mockRejectedValueOnce(networkFailure())
     setup()
-    fireEvent.click(await screen.findByRole('button', { name: 'RÉESSAYER' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Versions indisponibles : serveur injoignable.')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await rows()).toHaveLength(4)
   })
 })

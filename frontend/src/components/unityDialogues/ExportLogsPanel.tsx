@@ -5,7 +5,9 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getExportLogs, type ExportLogEntry, type ExportLogStatus } from '../../api/exports'
 import { previewUnityDialogueExport } from '../../api/dialogues'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
+import { exportFailureMessage } from '../../utils/graphApiErrors'
+import { RetryNotice } from '../shared/RetryNotice'
 import { formatBytes } from '../../utils/formatBytes'
 import { formatCostDetail } from '../../utils/formatCurrency'
 import {
@@ -32,7 +34,7 @@ export function ExportLogsPanel({ onClose }: ExportLogsPanelProps) {
   const [selectedEntry, setSelectedEntry] = useState<ExportLogEntry | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewLoading, setPreviewLoading] = useState(false)
-  const [previewError, setPreviewError] = useState<string | null>(null)
+  const [previewError, setPreviewError] = useState<{ message: string; retry: () => void } | null>(null)
   const [singlePreview, setSinglePreview] = useState<ExportPreviewResponse | null>(null)
 
   const queryParams = useMemo(() => {
@@ -44,7 +46,7 @@ export function ExportLogsPanel({ onClose }: ExportLogsPanelProps) {
     }
   }, [period, statusFilter])
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['export-logs', queryParams],
     queryFn: () => getExportLogs(queryParams),
     staleTime: 15_000,
@@ -68,7 +70,10 @@ export function ExportLogsPanel({ onClose }: ExportLogsPanelProps) {
     try {
       setSinglePreview(await previewUnityDialogueExport(entry.dialogue_id))
     } catch (previewErr) {
-      setPreviewError(getErrorMessage(previewErr))
+      setPreviewError({
+        message: exportFailureMessage('Aperçu impossible', previewErr),
+        retry: () => void handleViewJson(entry),
+      })
     } finally {
       setPreviewLoading(false)
     }
@@ -122,7 +127,11 @@ export function ExportLogsPanel({ onClose }: ExportLogsPanelProps) {
   if (isError) {
     return (
       <div className="elp elp--error">
-        Erreur : {getErrorMessage(error)}
+        <RetryNotice
+          message={failureMessage("Journal d'export illisible", error)}
+          onRetry={() => void refetch()}
+          busy={isFetching}
+        />
       </div>
     )
   }

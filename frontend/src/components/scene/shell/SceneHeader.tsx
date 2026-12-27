@@ -145,7 +145,6 @@ export function SceneSearchButton({ compact = false }: { compact?: boolean }) {
       onClick={openPalette}
       aria-keyshortcuts="Control+K"
       aria-label={`${label} CTRL+K`}
-      title={`${label} CTRL+K`}
       data-testid="scene-header-search"
       style={{
         width: SCENE_TOUCH_TARGET_PX,

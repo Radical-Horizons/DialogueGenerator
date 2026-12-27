@@ -55,7 +55,9 @@ def _entry_key(entry_id: str) -> str:
         return normalize_entry_id(entry_id)
     except ValueError as exc:
         raise ValidationException(
-            message="Id de fiche invalide (UUID Notion attendu).",
+            message=(
+                "Cette fiche ne peut pas recevoir d'image : la synchroniser depuis Notion d'abord."
+            ),
             code="INVALID_ENTRY_ID",
         ) from exc
 

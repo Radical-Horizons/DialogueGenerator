@@ -75,6 +75,12 @@ def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
     )
 
 
+def _session_expired(reason: str, request_id: str) -> AuthenticationException:
+    """401 au même texte pour tout jeton refusé ; la raison reste au journal."""
+    logger.debug("%s (request_id: %s)", reason, request_id)
+    return AuthenticationException(message="Session expirée. Se reconnecter.", request_id=request_id)
+
+
 def _delete_refresh_cookie(response: Response) -> None:
     """Supprime le cookie refresh_token.
     
@@ -175,36 +181,24 @@ async def get_current_user(
     request_id = getattr(request.state, "request_id", "unknown")
     
     if credentials is None:
-        raise AuthenticationException(
-            message="Token manquant",
-            request_id=request_id
-        )
+        raise _session_expired("Token manquant", request_id)
     
     token = credentials.credentials
     
     payload = auth_service.verify_token(token, token_type="access")
     if payload is None:
-        raise AuthenticationException(
-            message="Token invalide ou expiré",
-            request_id=request_id
-        )
+        raise _session_expired("Token invalide ou expiré", request_id)
     
     username = payload.get("sub")
     if not isinstance(username, str) or not username:
-        raise AuthenticationException(
-            message="Token invalide",
-            request_id=request_id
-        )
+        raise _session_expired("Token invalide", request_id)
 
     if payload.get("role") == "guest" and username == "guest":
         return auth_service.guest_principal_from_payload(payload)
 
     user = auth_service.get_user_from_payload(payload)
     if user is None:
-        raise AuthenticationException(
-            message="Token invalide ou expiré",
-            request_id=request_id
-        )
+        raise _session_expired("Token invalide ou expiré", request_id)
     
     return user
 
@@ -350,31 +344,19 @@ def refresh_token(
         refresh_token = refresh_data.refresh_token
     
     if not refresh_token:
-        raise AuthenticationException(
-            message="Refresh token manquant",
-            request_id=request_id
-        )
+        raise _session_expired("Refresh token manquant", request_id)
     
     payload = auth_service.verify_token(refresh_token, token_type="refresh")
     if payload is None:
-        raise AuthenticationException(
-            message="Refresh token invalide ou expiré",
-            request_id=request_id
-        )
+        raise _session_expired("Refresh token invalide ou expiré", request_id)
     
     username = payload.get("sub")
     if not isinstance(username, str) or not username:
-        raise AuthenticationException(
-            message="Refresh token invalide",
-            request_id=request_id
-        )
+        raise _session_expired("Refresh token invalide", request_id)
     
     user = auth_service.get_user_from_payload(payload)
     if user is None:
-        raise AuthenticationException(
-            message="Refresh token invalide ou expiré",
-            request_id=request_id
-        )
+        raise _session_expired("Refresh token invalide ou expiré", request_id)
 
     # Créer un nouveau access token
     access_token = auth_service.create_access_token(data=auth_service.account_claims(user))

@@ -67,7 +67,7 @@ describe('useBatchOperations', () => {
     expect(useGraphStore.getState().nodes).toHaveLength(2)
   })
 
-  it('handleBatchDeleteSelection on partial failure shows toast with reasons and keeps failed ids in selection', () => {
+  it('handleBatchDeleteSelection on partial failure says how many were already gone and keeps failed ids in selection', () => {
     const batchDeleteNodesMock = vi.fn().mockReturnValue({
       deleted: ['n1'],
       failed: [
@@ -84,7 +84,7 @@ describe('useBatchOperations', () => {
 
     expect(batchDeleteNodesMock).toHaveBeenCalledWith(['n1', 'n2'])
     expect(toastMock).toHaveBeenCalledWith(
-      '1 nœud supprimé(s), 1 échec(s): n2 (nœud introuvable)',
+      "1 réplique supprimée ; 1 n'était plus dans la scène.",
       'warning',
       5000
     )

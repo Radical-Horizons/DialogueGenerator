@@ -31,13 +31,13 @@ def validate_password(password: str) -> None:
         password_bytes = password.encode("utf-8")
     except UnicodeEncodeError as exc:
         raise PasswordPolicyError(
-            "Le mot de passe contient une séquence Unicode non valide."
+            "Mot de passe : caractère non accepté."
         ) from exc
     if b"\x00" in password_bytes:
         raise PasswordPolicyError(
-            "Le mot de passe ne peut pas contenir de caractère NUL."
+            "Mot de passe : caractère non accepté."
         )
     if len(password_bytes) > MAX_BCRYPT_PASSWORD_BYTES:
         raise PasswordPolicyError(
-            "Le mot de passe dépasse la limite de 72 octets UTF-8 de bcrypt."
+            "Mot de passe trop long : le raccourcir (72 caractères au plus, moins avec des accents)."
         )

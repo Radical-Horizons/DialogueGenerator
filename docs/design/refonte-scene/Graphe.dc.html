@@ -213,7 +213,7 @@
         </sc-for>
 
         <sc-if value="{{pop.open}}" hint-placeholder-val="{{false}}">
-          <section aria-label="Mécaniques de la réponse" style="position: absolute; left: {{pop.x}}px; top: {{pop.y}}px; width: 340px; z-index: 5; box-sizing: border-box; background: #1f1f26; border: 1px solid #4a4a54; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.4), 0 18px 40px rgba(0,0,0,0.45); padding: 14px; display: flex; flex-direction: column; gap: 9px">
+          <section aria-label="Mécaniques de la réponse" style="position: absolute; left: {{pop.x}}px; top: {{pop.y}}px; width: 380px; z-index: 5; box-sizing: border-box; background: #1f1f26; border: 1px solid #4a4a54; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.4), 0 18px 40px rgba(0,0,0,0.45); padding: 14px; display: flex; flex-direction: column; gap: 9px">
             <div style="display: flex; align-items: center; justify-content: space-between">
               <span style="font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.12em; color: #9a9aa4">MÉCANIQUES — RÉPONSE 01, OUVERTURE</span>
               <button type="button" onClick="{{closePop}}" style="border: none; background: transparent; padding: 0; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; color: #9a9aa4; cursor: pointer">ÉCHAP</button>
@@ -411,7 +411,7 @@ class Component extends DCLogic {
       const anchor = root.querySelector('[data-anchor="' + this.state.pop + '"]');
       if (anchor) {
         const a = at(anchor);
-        const x = Math.min(Math.max(12, a.left - 40), W - 352);
+        const x = Math.min(Math.max(12, a.left - 40), W - 392);
         let y = a.bottom + 9;
         if (y + 300 > H) y = Math.max(12, a.top - 9 - 300);
         popXY = { x: Math.round(x), y: Math.round(y) };

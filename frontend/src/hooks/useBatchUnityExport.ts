@@ -8,10 +8,7 @@ import { batchExportUnityDialogues } from '../api/dialogues'
 import type { BatchExportFailedItem } from '../types/api'
 import type { UseToastFn } from '../store/toastStore'
 import { getErrorMessage } from '../types/errors'
-import {
-  UNITY_PATH_UNAVAILABLE_MESSAGE,
-  isUnityPathUnavailableError,
-} from '../utils/graphApiErrors'
+import { exportFailureMessage, isScenesFolderUnavailable } from '../utils/graphApiErrors'
 import { formatBatchExportSummary } from '../utils/batchExportLabels'
 
 export interface BatchExportProgress {
@@ -23,6 +20,8 @@ export interface BatchExportSummaryState {
   exportedCount: number
   failedCount: number
   cancelled: boolean
+  /** Lot arrêté par une panne : phrase à montrer avec « Réessayer », qui reprend les scènes restantes. */
+  failure: string | null
   failed: BatchExportFailedItem[]
   exportedFilenames: string[]
 }
@@ -51,7 +50,7 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
   const [batchProgress, setBatchProgress] = useState<BatchExportProgress | null>(null)
   const [batchSummary, setBatchSummary] = useState<BatchExportSummaryState | null>(null)
   const abortRef = useRef<AbortController | null>(null)
-  const lastFailedRef = useRef<BatchExportFailedItem[]>([])
+  const retryIdsRef = useRef<string[]>([])
 
   const toggleDocumentCheck = useCallback((documentId: string) => {
     setCheckedDocumentIdsState((prev) => {
@@ -96,6 +95,8 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
       const exported: string[] = []
       const failed: BatchExportFailedItem[] = []
       let cancelled = false
+      let failure: string | null = null
+      let notExported: string[] = []
 
       try {
         for (let index = 0; index < documentIds.length; index += 1) {
@@ -123,9 +124,9 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
               cancelled = true
               break
             }
-            if (isUnityPathUnavailableError(err)) {
-              toast(UNITY_PATH_UNAVAILABLE_MESSAGE, 'error')
-              cancelled = true
+            if (isScenesFolderUnavailable(err)) {
+              failure = exportFailureMessage('Export impossible', err)
+              notExported = documentIds.slice(index)
               break
             }
             failed.push({ id: docId, errors: [getErrorMessage(err)] })
@@ -137,16 +138,22 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
         abortRef.current = null
       }
 
-      lastFailedRef.current = failed
+      retryIdsRef.current = [...failed.map((item) => item.id), ...notExported]
       const summary: BatchExportSummaryState = {
         exportedCount: exported.length,
         failedCount: failed.length,
         cancelled,
+        failure,
         failed,
         exportedFilenames: [...exported],
       }
       setBatchSummary(summary)
-      toast(formatBatchExportSummary(summary.exportedCount, summary.failedCount, cancelled), cancelled ? 'warning' : 'success', 5000)
+      if (failure) return
+      toast(
+        formatBatchExportSummary(summary.exportedCount, summary.failedCount, cancelled),
+        cancelled || failed.length > 0 ? 'warning' : 'success',
+        5000,
+      )
     },
     [toast],
   )
@@ -163,7 +170,7 @@ export function useBatchUnityExport(toast: UseToastFn): UseBatchUnityExportResul
   }, [])
 
   const retryFailedExports = useCallback(async () => {
-    const ids = lastFailedRef.current.map((item) => item.id)
+    const ids = retryIdsRef.current
     if (ids.length === 0) {
       return
     }

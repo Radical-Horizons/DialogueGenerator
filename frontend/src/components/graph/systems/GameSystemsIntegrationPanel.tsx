@@ -24,7 +24,7 @@ export function GameSystemsIntegrationPanel({ onClose }: GameSystemsIntegrationP
         if (cancelled) return
         console.warn('[GameSystemsIntegrationPanel] catalog unavailable', err)
         setError(
-          'Catalogue systèmes indisponible : édition locale toujours possible avec la preview simulée.',
+          "Catalogue des systèmes illisible : seul l'exemple est affiché. Rouvrir le panneau pour réessayer.",
         )
       }
     })()

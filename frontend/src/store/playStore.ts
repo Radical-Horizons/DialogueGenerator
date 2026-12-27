@@ -32,8 +32,8 @@ export interface SceneGame {
   flagOverrides: PlayFlagOverrides
   /** Traits du PJ édités dans le rail (nom du trait tel qu'écrit dans `traitRequirements`). */
   traits: Record<string, number>
-  /** Bases éditées dans le rail, par locuteur ; la valeur affichée y ajoute les deltas joués. */
-  relationBase: Record<string, PlayRelationBase>
+  /** Bases des deux jauges, éditées dans le rail ; la valeur affichée y ajoute les deltas joués. */
+  relationBase: PlayRelationBase
   reputationOverrides: PlayReputationOverrides
   /** Points d'effort au départ de la partie ; `null` : ceux de l'état de simulation. */
   effortBase: number | null
@@ -89,8 +89,8 @@ interface PlayState {
   loseStart: (sceneId: string) => void
   /** Règle la valeur d'un trait du PJ pour la suite de la partie. */
   setTrait: (sceneId: string, trait: string, value: number) => void
-  /** Règle la base de respect ou d'influence envers un locuteur. */
-  setRelationBase: (sceneId: string, speaker: string, field: keyof PlayRelationBase, value: number) => void
+  /** Règle la base de respect ou d'influence du PJ possédé. */
+  setRelationBase: (sceneId: string, field: keyof PlayRelationBase, value: number) => void
   /** Remplace les pas par ceux qui restent valides sur le graphe courant. */
   replaceSteps: (sceneId: string, steps: PlayStep[]) => void
   toggleRail: () => void
@@ -103,7 +103,7 @@ export const EMPTY_GAME: SceneGame = {
   tested: {},
   flagOverrides: {},
   traits: {},
-  relationBase: {},
+  relationBase: { respect: 0, influence: 0 },
   reputationOverrides: {},
   effortBase: null,
   forcedIssue: null,
@@ -252,11 +252,8 @@ export const usePlayStore = create<PlayState>((set, get) => {
     loseStart: (sceneId) => write(sceneId, (game) => jumped(game, [], null), true),
     setTrait: (sceneId, trait, value) =>
       write(sceneId, (game) => ({ ...game, traits: { ...game.traits, [trait]: value } })),
-    setRelationBase: (sceneId, speaker, field, value) =>
-      write(sceneId, (game) => {
-        const base = game.relationBase[speaker] ?? { respect: 0, influence: 0 }
-        return { ...game, relationBase: { ...game.relationBase, [speaker]: { ...base, [field]: value } } }
-      }),
+    setRelationBase: (sceneId, field, value) =>
+      write(sceneId, (game) => ({ ...game, relationBase: { ...game.relationBase, [field]: value } })),
     replaceSteps: (sceneId, steps) => write(sceneId, (game) => withSteps(game, steps)),
     toggleRail: () => set((state) => ({ railOpen: !state.railOpen })),
     reset: () => {

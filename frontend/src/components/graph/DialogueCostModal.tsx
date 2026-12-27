@@ -83,7 +83,6 @@ export function DialogueCostModal({ filename, onClose }: DialogueCostModalProps)
               cursor: 'pointer',
             }}
             aria-label="Fermer"
-            title="Fermer"
           >
             ×
           </button>

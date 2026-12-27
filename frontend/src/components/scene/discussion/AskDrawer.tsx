@@ -10,6 +10,7 @@ import type { AIConversationSource } from '../../../api/aiConversations'
 import { ASK_DEFAULT_MAX_MESSAGES, askMessageCount, useAskStore } from '../../../store/askStore'
 import { redesignAccent, redesignHairline, redesignText } from '../../../theme/redesignTokens'
 import { monoCaps } from '../shell/contextDrawerStyles'
+import { RetryNotice } from '../../shared/RetryNotice'
 import { useHelpLinkState } from '../../../hooks/useOpenHelp'
 import { useModalDrawer } from '../../../hooks/useModalDrawer'
 import { ASK_DRAWER_ID, ASK_LABELS as A, extractsLabel, foundLabel, sourceHref } from './askLabels'
@@ -187,9 +188,12 @@ export function AskDrawer({ onClose, inertRootRef }: AskDrawerProps) {
           </p>
         )}
         {failed && (
-          <p role="alert" data-testid="ask-preview-error" style={{ margin: 20, fontSize: '13px', lineHeight: 1.5, color: redesignText.body }}>
-            {A.previewFailed}
-          </p>
+          <RetryNotice
+            testId="ask-preview-error"
+            message={A.previewFailed}
+            onRetry={() => void useAskStore.getState().refreshPreview()}
+            style={{ margin: 20 }}
+          />
         )}
         {showExtracts && <ExtractList mode={mode} sources={sources} screenLabel={generation?.screen_label ?? null} />}
         {firstTurn && (

@@ -29,7 +29,7 @@ export function SceneProfileField({ sheet, readOnly }: { sheet: SceneSheet; read
       note = 'Profil introuvable (supprimé ou privé) : la génération partira sans profil.'
       warning = true
     } else if (status === 'error') {
-      note = 'Profils indisponibles pour le moment.'
+      note = 'Profils illisibles : la génération partira sans profil.'
       warning = true
     } else {
       note = 'Chargement des profils…'

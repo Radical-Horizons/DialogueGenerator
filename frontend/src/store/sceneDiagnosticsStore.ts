@@ -15,6 +15,7 @@ import {
   type SceneDiagnostic,
   type SceneDiagnostics,
 } from '../utils/sceneDiagnostics'
+import type { SchemaValidationIssue } from '../types/graph'
 import { sameJson } from '../utils/sameJson'
 
 export const SCENE_DIAGNOSTICS_DELAY_MS = 300
@@ -23,7 +24,7 @@ export type ExportCheck =
   | { status: 'idle' }
   | { status: 'running' }
   | { status: 'valid'; at: string; stale?: boolean }
-  | { status: 'invalid'; at: string; errors: string[]; stale?: boolean }
+  | { status: 'invalid'; at: string; issues: SchemaValidationIssue[]; stale?: boolean }
   | { status: 'failed'; message: string }
 
 interface SceneDiagnosticsState {

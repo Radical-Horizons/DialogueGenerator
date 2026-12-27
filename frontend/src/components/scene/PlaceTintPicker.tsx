@@ -57,7 +57,6 @@ export function PlaceTintPicker({
               role="radio"
               aria-checked={on}
               aria-label={TINT_LABELS[tint]}
-              title={TINT_LABELS[tint]}
               data-tint={tint}
               tabIndex={on ? 0 : -1}
               onClick={() => onPick(tint)}

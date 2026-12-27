@@ -60,8 +60,11 @@ from services.visibility_condition_validation import VisibilityConditionValidati
 from services.game_systems_social_diagnostics import validate_document_social_systems
 from services.dialogue_access import DialogueAccessDeniedError
 from services.document_persistence_service import DocumentPersistenceService
+from services.flag_catalog_index import CatalogRefusalError
 from services.scene_files import DialogueNotFoundError, DialogueRevisionConflictError, SCENE_KEY
 from services.unity_document_format import to_canonical_document
+from services.unity_export_rendering import export_refused_message
+from services.unity_persisted_document_io import DAMAGED_SCENE_MESSAGE
 from services.scene_version_service import (
     SceneVersion,
     SceneVersionNotFoundError,
@@ -69,6 +72,11 @@ from services.scene_version_service import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: Corps que l'interface n'envoie jamais : un onglet ouvert sur une version ancienne, ou un bug.
+INCOMPLETE_SCENE_MESSAGE = (
+    "Enregistrement refusé : la scène envoyée est incomplète. Recharger la page."
+)
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
@@ -141,9 +149,8 @@ def _check_against_catalogs(
     ):
         try:
             validate(document)
-        except ValueError as exc:
-            message = str(exc)
-            issues.append(_CatalogIssue(field, code, message, message.split(":", 1)[0]))
+        except CatalogRefusalError as exc:
+            issues.append(_CatalogIssue(field, code, str(exc), exc.path))
     return issues, warnings
 
 
@@ -197,11 +204,8 @@ def get_document(
     except AuthorFacingError:
         raise
     except ValueError as e:
-        raise ValidationException(
-            message=f"Scène illisible (ID : {document_id}) : son fichier n'est pas un dialogue JSON",
-            details={"error": str(e)},
-            request_id=request_id,
-        ) from e
+        logger.warning("Scène %s illisible (request_id: %s) : %s", document_id, request_id, e)
+        raise ValidationException(message=DAMAGED_SCENE_MESSAGE, request_id=request_id) from e
     except Exception as e:
         logger.exception(f"Erreur GET document {document_id} (request_id: {request_id})")
         raise InternalServerException(
@@ -651,7 +655,7 @@ def put_document(
             raise APIException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 code="GRAPH_PAYLOAD_NOT_ACCEPTED",
-                message="Seul le document canonique est accepté (schemaVersion, nodes). Payload nodes/edges non accepté.",
+                message=INCOMPLETE_SCENE_MESSAGE,
                 details={"code": "graph_payload_not_accepted"},
                 request_id=request_id,
             )
@@ -665,7 +669,7 @@ def put_document(
             raise APIException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 code="INVALID_SCENE_SHEET",
-                message="La fiche de scène (scene) doit être un objet ou null.",
+                message=INCOMPLETE_SCENE_MESSAGE,
                 details={"field": SCENE_KEY},
                 request_id=request_id,
             )
@@ -702,7 +706,10 @@ def put_document(
         if exporting and not export_validation.is_valid:
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                content={"validationReport": validation_report, "message": "Validation export échouée"},
+                content={
+                    "validationReport": validation_report,
+                    "message": export_refused_message(export_validation.error_count),
+                },
             )
 
         # Mises au format dans le fichier, sans rien retirer ni réécrire de la saisie de l'auteur.
@@ -782,7 +789,11 @@ def delete_document(
     current_user: Annotated[dict[str, object], Depends(get_current_user)],
     request_id: Annotated[str, Depends(get_request_id)],
 ) -> None:
-    """Supprime le document, ses sidecars et son index après autorisation."""
+    """Supprime le document, ses sidecars et son index après autorisation.
+
+    Raises:
+        APIException: 403 ``DIALOGUE_DELETE_DENIED`` pour un co-éditeur, qui a pourtant accès à la scène.
+    """
     try:
         base_dir, resolved_id = resolve_document_base(document_id, config_service, request_id)
         configured_layout_path = config_service.get_unity_layouts_path()
@@ -809,8 +820,13 @@ def delete_document(
             resolved_id,
             request_id,
         )
-    except DialogueAccessDeniedError:
-        _raise_access_denied(document_id)
+    except DialogueAccessDeniedError as e:
+        raise APIException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="DIALOGUE_DELETE_DENIED",
+            message="Seul le propriétaire de la scène ou un administrateur peut la supprimer.",
+            request_id=request_id,
+        ) from e
     except DialogueNotFoundError:
         raise NotFoundException(
             resource_type="Scène",

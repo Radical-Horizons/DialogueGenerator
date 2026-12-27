@@ -12,6 +12,7 @@ from services.configuration_service import ConfigurationService
 from services.unity_export_rendering import (
     UnityExport,
     UnityExportRefusedError,
+    archive_refused_message,
     render_persisted_export,
 )
 
@@ -112,17 +113,13 @@ def build_batch_download_zip(
         ValueError: Nom de fichier invalide ou liste vide.
     """
     if not filenames:
-        raise ValueError("Au moins un filename requis")
+        raise ValueError("Choisir au moins une scène à télécharger.")
     exports = [render_persisted_export(config_service, name, request_id) for name in filenames]
     refused = [export for export in exports if not export.validation.is_valid]
     if refused:
         raise UnityExportRefusedError(
-            f"Archive refusée : {len(refused)} dialogue(s) avec des erreurs de validation",
-            [
-                f"{export.document_id} : {error}"
-                for export in refused
-                for error in export.validation.errors
-            ],
+            archive_refused_message(len(refused)),
+            [error for export in refused for error in export.structured_errors],
         )
     zip_compression = zipfile.ZIP_STORED if compression == "store" else zipfile.ZIP_DEFLATED
     buffer = io.BytesIO()

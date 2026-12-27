@@ -1,4 +1,4 @@
-/** Rail « ÉTAT DE LA PARTIE » : flags, relation au locuteur, traits, scores des tests à venir, trace. */
+/** Rail « ÉTAT DE LA PARTIE » : flags, respect et influence du PJ possédé, traits, scores des tests à venir, trace. */
 import { useCallback, useMemo } from 'react'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { usePlayStore } from '../../../store/playStore'
@@ -6,7 +6,7 @@ import { parseAttributeSkillTest } from '../../../utils/attributeSkillTest'
 import { classifyPlayFlag, counterBounds } from '../../../utils/playFlagKinds'
 import { traitBlockReason } from '../../../utils/scenarioPlaythroughEngine'
 import { pad2, scriptNodeTitle, type ScriptNode } from '../../../utils/scriptPath'
-import { traceSub, upper } from './playModel'
+import { choicesOfNode, traceSub, upper } from './playModel'
 import type {
   PlayRailFlag,
   PlayRailRelation,
@@ -16,6 +16,10 @@ import type {
 } from './PlayRail'
 import type { PlaySimFlag } from './PlaySimulation'
 import type { PlaySession } from './usePlaySession'
+
+/** Une réponse de la scène modifie respect ou influence. */
+const hasRelationDelta = (nodes: PlaySession['nodes']): boolean =>
+  nodes.some((node) => choicesOfNode(node).some((choice) => Boolean(choice.respectDelta || choice.influenceDelta)))
 
 export function usePlayRail({
   sceneId,
@@ -27,7 +31,7 @@ export function usePlayRail({
   replay,
   traitNames,
   traitValues,
-  playerName,
+  possessedName,
 }: PlaySession) {
   const store = usePlayStore.getState
   const { tail } = replay
@@ -105,32 +109,23 @@ export function usePlayRail({
     [store, sceneId],
   )
 
-  // Respect et influence du locuteur de la réplique courante : base éditée + deltas joués.
-  const currentSpeaker = (() => {
-    if (!replay.currentNodeId) return ''
-    const speaker = (nodeById.get(replay.currentNodeId)?.data as ScriptNode | undefined)?.speaker
-    return typeof speaker === 'string' ? speaker.trim() : ''
-  })()
-  const relationBase = currentSpeaker ? game.relationBase[currentSpeaker] : undefined
-  const relationDelta = currentSpeaker ? replay.relations[currentSpeaker] : undefined
+  const { relationBase } = game
+  const relationDelta = replay.relation
   const relation = useMemo<PlayRailRelation | null>(() => {
-    if (!currentSpeaker) return null
-    const base = relationBase ?? { respect: 0, influence: 0 }
-    const delta = relationDelta ?? { respect: 0, influence: 0 }
+    if (!possessedName) return null
     return {
-      label: `${upper(currentSpeaker)} — ENVERS ${playerName}`,
+      label: `${upper(possessedName)} — ENVERS L'ÉTHÉRÉE`,
       rows: [
-        { field: 'respect', name: 'Respect', value: base.respect + delta.respect },
-        { field: 'influence', name: 'Influence', value: base.influence + delta.influence },
+        { field: 'respect', name: 'Respect', value: relationBase.respect + relationDelta.respect },
+        { field: 'influence', name: 'Influence', value: relationBase.influence + relationDelta.influence },
       ],
     }
-  }, [currentSpeaker, relationBase, relationDelta, playerName])
+  }, [possessedName, relationBase, relationDelta])
+  const relationUntracked = useMemo(() => !possessedName && hasRelationDelta(nodes), [possessedName, nodes])
   const setRelation = useCallback(
-    (field: 'respect' | 'influence', shown: number) => {
-      if (!currentSpeaker) return
-      store().setRelationBase(sceneId, currentSpeaker, field, shown - (relationDelta?.[field] ?? 0))
-    },
-    [store, sceneId, currentSpeaker, relationDelta],
+    (field: 'respect' | 'influence', shown: number) =>
+      store().setRelationBase(sceneId, field, shown - relationDelta[field]),
+    [store, sceneId, relationDelta],
   )
 
   const traits = useMemo<PlayRailTrait[]>(
@@ -191,6 +186,7 @@ export function usePlayRail({
     otherFlags,
     setFlag,
     relation,
+    relationUntracked,
     setRelation,
     traits,
     setTrait,

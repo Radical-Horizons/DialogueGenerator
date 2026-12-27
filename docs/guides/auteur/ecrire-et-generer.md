@@ -111,7 +111,7 @@ Barre d'état : **n ERREURS**, **n AVERTISSEMENTS** ou **AUCUN PROBLÈME**. Cliq
 
 ## Export Unity
 
-1. **Actions ▾**, puis **Export Unity**. En cas d'erreur de schéma : export arrêté, erreurs listées dans la vue Graphe.
+1. **Actions ▾**, puis **Export Unity**. En cas d'erreur : export arrêté, erreurs listées avec **aller à**, comme dans la Santé de la scène.
 2. Cliquer sur **Télécharger**.
 
 Fins voulues, versions et état « À VALIDER » absents du JSON Unity.

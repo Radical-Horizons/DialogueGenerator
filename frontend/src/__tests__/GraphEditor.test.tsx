@@ -230,7 +230,7 @@ describe('GraphEditor', () => {
       expect(useWriteSlotStore.getState().graphSlot?.target).toMatchObject({ choiceIndex: 0, outcome: null })
     })
 
-    it('téléphone (20.18 lot A) : ni emplacement de carte ni bascule vers le graphe en lecture, toast « rien à écrire »', () => {
+    it('téléphone (20.18 lot A) : ni emplacement de carte ni bascule vers le graphe en lecture, le toast renvoie au Script', () => {
       const viewport = mockViewportWidth(375)
       try {
         const show = vi.spyOn(toastManager, 'show')
@@ -240,13 +240,13 @@ describe('GraphEditor', () => {
         act(() => useGraphViewStore.getState().requestWriteSlot('START', 0))
         expect(useWriteSlotStore.getState().graphSlot).toBeNull()
         expect(useGraphViewStore.getState().revealGraphRequests).toBe(reveals)
-        expect(show.mock.calls.map(([message]) => message)).toContain('Rien à écrire sur cette réplique')
+        expect(show.mock.calls.map(([message]) => message)).toContain('Le graphe se lit seulement sur téléphone. Écrire depuis le Script.')
       } finally {
         viewport.restore()
       }
     })
 
-    it('rien à écrire : toast, aucun emplacement', () => {
+    it('réplique qui termine la scène : toast, aucun emplacement', () => {
       const show = vi.spyOn(toastManager, 'show')
       useGraphStore.setState({
         documentId: 'forgeron',
@@ -263,10 +263,10 @@ describe('GraphEditor', () => {
       mountGraphEditor()
       act(() => useGraphViewStore.getState().requestWriteSlot('START'))
       expect(useWriteSlotStore.getState().graphSlot).toBeNull()
-      expect(show.mock.calls.map(([message]) => message)).toContain('Rien à écrire sur cette réplique')
+      expect(show.mock.calls.map(([message]) => message)).toContain('Cette réplique termine la scène.')
     })
 
-    it('barre de test aux 4 issues écrites : « Rien à écrire », aucun emplacement de groupe', () => {
+    it('barre de test aux 4 issues écrites : le toast le dit, aucun emplacement de groupe', () => {
       const show = vi.spyOn(toastManager, 'show')
       const written = {
         testCriticalFailureNode: 'node-x',
@@ -290,7 +290,7 @@ describe('GraphEditor', () => {
       mountGraphEditor()
       act(() => useGraphViewStore.getState().requestWriteSlot('START', 0))
       expect(useWriteSlotStore.getState().graphSlot).toBeNull()
-      expect(show.mock.calls.map(([message]) => message)).toContain('Rien à écrire sur cette réplique')
+      expect(show.mock.calls.map(([message]) => message)).toContain('Toutes les réponses ont déjà une suite.')
     })
 
     it('résultat posé : liste des scènes rafraîchie et coûts du dialogue relus', () => {
@@ -356,10 +356,9 @@ describe('GraphEditor', () => {
             isOpen: true,
             isLoading: false,
             isValid: false,
-            errors: ['choices trop long'],
-            errorCount: 1,
+            issues: [{ code: 'validation_error', message: 'choices trop long' }],
             warnings: [],
-            structuredErrors: [],
+            failure: null,
           },
         },
       },

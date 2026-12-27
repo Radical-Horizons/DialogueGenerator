@@ -24,9 +24,12 @@ from api.routers.auth import get_current_user
 from api.services.batch_node_generation_job_manager import BatchNodeGenerationJobManager
 from services.batch_node_generation_service import (
     BatchNodeGenerationReport,
+    BatchNodeGenerationService,
+    BatchParentInput,
     BatchParentResult,
 )
 from services.gdd_context_fingerprint import NotedGddContext
+from services.graph_choice_slots import NothingToGenerateError
 from services.graph_node_orchestrator import GenerationResult
 from services.token_estimation_service import expected_completion_tokens
 
@@ -219,6 +222,21 @@ def test_job_status_and_cancel(
 
 
 @pytest.mark.asyncio
+async def test_a_skip_is_decided_on_the_error_type_not_its_text() -> None:
+    """Le même texte, levé par autre chose que « rien à écrire », reste un échec."""
+    orchestrator = MagicMock()
+    text = "Tous les choix sont déjà connectés. Aucun nœud à générer."
+    orchestrator.generate = AsyncMock(side_effect=[ValueError(text), NothingToGenerateError("Rien.")])
+
+    report = await BatchNodeGenerationService(orchestrator=orchestrator).generate_batch(
+        [BatchParentInput(parent, {"choices": [{"text": "a"}]}, {}) for parent in ("p1", "p2")],
+        llm_client=MagicMock(),
+    )
+
+    assert [item.status for item in report.items] == ["error", "skipped"]
+
+
+@pytest.mark.asyncio
 async def test_service_partial_failure_and_skip() -> None:
     """Échec partiel + skip « déjà connectés »."""
     orchestrator = MagicMock()
@@ -226,7 +244,7 @@ async def test_service_partial_failure_and_skip() -> None:
     async def _gen(**kwargs: Any) -> GenerationResult:
         pid = kwargs["parent_node_id"]
         if pid == "p2":
-            raise ValueError("Tous les choix sont déjà connectés. Aucun nœud à générer.")
+            raise NothingToGenerateError("Tous les choix sont déjà connectés. Aucun nœud à générer.")
         if pid == "p3":
             raise RuntimeError("LLM down")
         return GenerationResult(

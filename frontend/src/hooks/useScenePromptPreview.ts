@@ -5,9 +5,10 @@
  * l'un d'eux ou de l'état des fiches choisies dans le GDD — jamais à la frappe. Les tokens viennent
  * du serveur, rien n'est recompté ici.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { previewPrompt } from '../api/graph'
 import { useGraphStore } from '../store/graphStore'
+import { failureMessage } from '../types/errors'
 import type { PromptPreviewResponse } from '../types/graph'
 import { useSceneFicheStatus } from './useSceneFicheStatus'
 import {
@@ -25,7 +26,16 @@ export interface ScenePromptPreview {
   targetIsOpening: boolean
   data: PromptPreviewResponse | null
   loading: boolean
-  error: boolean
+  /** Phrase de l'échec ; elle reste pendant un réessai, `loading` le dit. */
+  failure: string | null
+  retry: () => void
+}
+
+interface PreviewResult {
+  key: string
+  attempt: number
+  data: PromptPreviewResponse | null
+  failure: string | null
 }
 
 function useTargetNodeId(): { targetId: string | null; isOpening: boolean } {
@@ -50,42 +60,45 @@ export function useScenePromptPreview(): ScenePromptPreview {
     () => requestKey && JSON.stringify([requestKey, [...missing].sort(), [...sectionsGone].sort()]),
     [requestKey, missing, sectionsGone],
   )
-  const [result, setResult] = useState<
-    { key: string; data: PromptPreviewResponse | null; error: boolean } | null
-  >(null)
+  const [result, setResult] = useState<PreviewResult | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
   useEffect(() => {
     if (!key || !requestKey) return
     let cancelled = false
+    const fail = (error: unknown) =>
+      setResult({ key, attempt, data: null, failure: failureMessage('Aperçu indisponible', error) })
     const timer = window.setTimeout(() => {
       const request = buildSceneEstimateRequest(JSON.parse(requestKey) as SceneRequestSpec)
       if (!request) {
-        setResult({ key, data: null, error: true })
+        fail(null)
         return
       }
       previewPrompt(request)
         .then((data) => {
-          if (!cancelled) setResult({ key, data, error: false })
+          if (!cancelled) setResult({ key, attempt, data, failure: null })
         })
-        .catch(() => {
-          if (!cancelled) setResult({ key, data: null, error: true })
+        .catch((error: unknown) => {
+          if (!cancelled) fail(error)
         })
     }, SCENE_ESTIMATE_DEBOUNCE_MS)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [key, requestKey])
+  }, [key, requestKey, attempt])
 
   const current = key && result?.key === key ? result : null
   // Pendant le recalcul, l'aperçu précédent reste affiché : démonter les sections ferait perdre
   // le focus du bouton qui vient de déclencher le recalcul (« retirer », COMPLET/EXTRAIT).
-  const shown = key && result && !result.error ? result.data : null
+  const shown = key && result && !result.failure ? result.data : null
   return {
     targetId,
     targetIsOpening: isOpening,
     data: shown,
-    loading: Boolean(key) && !current,
-    error: current?.error ?? false,
+    loading: Boolean(key) && current?.attempt !== attempt,
+    failure: current?.failure ?? null,
+    retry,
   }
 }

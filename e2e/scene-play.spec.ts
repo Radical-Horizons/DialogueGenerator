@@ -6,7 +6,7 @@
  *
  * Lot B : flag posé par l'ouverture (ligne de début, rail « POSÉ · OUVERTURE ») ; une réponse
  * verrouillée par un trait s'ouvre quand on monte le trait dans le rail, se joue, et les deltas
- * de respect arrivent chez le locuteur ; le trait survit à l'aller-retour Script, le document non.
+ * de respect vont au PJ possédé de la fiche, quel que soit le locuteur (story 11.3) ; le trait survit à l'aller-retour Script, le document non.
  *
  * Lot C : P depuis le Script, « Jouer » de la barre du graphe et « Preview scénario » de
  * Qualités ▾ ouvrent la vue Jouer ; l'issue imposée aux tests à venir donne la branche Échec ;
@@ -154,11 +154,19 @@ test.describe('Vue Jouer (story 20.24)', () => {
     expect(after.document.nodes).toEqual(before.document.nodes)
   })
 
-  test('lot B : flag d’ouverture, réponse à trait déverrouillée depuis le rail, respect du locuteur', async ({ page, request }, testInfo) => {
+  test('lot B : flag d’ouverture, réponse à trait déverrouillée depuis le rail, respect du PJ possédé', async ({ page, request }, testInfo) => {
     const id = uniqueE2EDocumentId('e2e-scene-play', testInfo)
     await seedDocumentWithRetry(request, API_BASE, id, {
       schemaVersion: '1.2.0',
       title: `Jouer lot B e2e ${id}`,
+      scene: {
+        npcs: [{ name: 'Grish', entryId: null }],
+        pc: { name: 'Uresaïr', entryId: null },
+        place: null,
+        linkedEntries: [],
+        brief: '',
+        tones: [],
+      },
       nodes: [
         {
           id: 'START',
@@ -228,6 +236,7 @@ test.describe('Vue Jouer (story 20.24)', () => {
     await page.getByTestId('play-scroller').click({ position: { x: 5, y: 5 } })
     await page.keyboard.press('1')
     await expect(current).toContainText('La cicatrice tient.')
+    await expect(rail.getByTestId('play-relation')).toContainText("URESAÏR — ENVERS L'ÉTHÉRÉE")
     await expect(rail.getByRole('spinbutton', { name: 'Respect' })).toHaveValue('2')
 
     // Aller-retour par le Script : trait et partie intacts.

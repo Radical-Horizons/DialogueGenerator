@@ -11,6 +11,7 @@ import { ContextOptimizeModal } from '../../context/ContextOptimizeModal'
 import { ContextRelevancePanel } from '../../context/ContextRelevancePanel'
 import { ContextUsagePanel } from '../../context/ContextUsagePanel'
 import { ContextRulesEditor } from '../../context/ContextRulesEditor'
+import { useFieldHelp } from '../../help/useFieldHelp'
 import { ModalFocusTrap } from '../../shared/ModalFocusTrap'
 import { SceneDrawerModal } from './SceneDrawerModal'
 import { useSceneOptimizeSource, useSceneSuggestionsSource } from './sceneContextSources'
@@ -34,6 +35,7 @@ export function SceneContextTools({
 }) {
   const suggestions = useSceneSuggestionsSource(generation, true)
   const optimize = useSceneOptimizeSource(generation)
+  const help = useFieldHelp('optimize')
   const [applied, setApplied] = useState(false)
   // Sous une recherche, les modes des fiches viennent d'elle : optimiser n'aurait pas d'effet.
   // Des fiches gardées seules laissent aux fiches de la scène leurs propres modes.
@@ -44,27 +46,31 @@ export function SceneContextTools({
     <section aria-label="Outils du contexte" data-testid="context-drawer-tools" style={sectionStyle}>
       <ContextSuggestionsPanel source={suggestions} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 9 }}>
-        <button
-          type="button"
-          disabled={searched}
-          aria-describedby={searched ? OPTIMIZE_REASON_ID : undefined}
-          style={{
-            ...drawerLinkStyle,
-            ...monoCaps(10, '0.08em', searched ? redesignText.muted : redesignText.body),
-            cursor: searched ? 'default' : 'pointer',
-          }}
-          onClick={() => {
-            setApplied(false)
-            onModalChange('optimize')
-          }}
-        >
-          OPTIMISER
-        </button>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <button
+            type="button"
+            disabled={searched}
+            aria-describedby={searched ? OPTIMIZE_REASON_ID : undefined}
+            style={{
+              ...drawerLinkStyle,
+              ...monoCaps(10, '0.08em', searched ? redesignText.muted : redesignText.body),
+              cursor: searched ? 'default' : 'pointer',
+            }}
+            onClick={() => {
+              setApplied(false)
+              onModalChange('optimize')
+            }}
+          >
+            OPTIMISER
+          </button>
+          {help.button}
+        </span>
         <button type="button" style={drawerLinkStyle} onClick={() => onModalChange('rules')}>
           Règles de contexte
         </button>
         {applied && !searched && <span style={monoCaps(10, '0.06em')}>OPTIMISATION APPLIQUÉE</span>}
       </div>
+      {help.note && <div style={{ marginTop: 5 }}>{help.note}</div>}
       {searched && (
         <p id={OPTIMIZE_REASON_ID} style={{ margin: '5px 0 0', fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>
           Optimiser est inactif : la recherche choisit déjà les fiches et leurs sections.

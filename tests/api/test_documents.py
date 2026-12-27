@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from api.main import app
 from api.dependencies import get_config_service
 from services.unity_document_format import UNITY_SCHEMA_VERSION
+from services.unity_persisted_document_io import DAMAGED_SCENE_MESSAGE
 
 
 @pytest.fixture
@@ -100,7 +101,7 @@ class TestGetDocument:
         response = client.get("/api/v1/documents/nonexistent-id")
 
         assert response.status_code == 404
-        assert response.json()["error"]["message"] == "Scène introuvable (ID : nonexistent-id)"
+        assert response.json()["error"]["message"] == "Scène introuvable."
 
     def test_get_document_accepts_the_file_name(self, client, mock_config_service, tmp_path):
         """L'extension de fichier d'une ancienne adresse ne change pas la scène ouverte."""
@@ -126,16 +127,16 @@ class TestGetDocument:
         assert response.status_code == 422
         error = response.json()["error"]
         assert error["code"] == "VALIDATION_ERROR"
-        assert error["message"].startswith("Scène illisible (ID : abimee)")
+        assert (error["message"], error["details"]) == (DAMAGED_SCENE_MESSAGE, {})
 
     def test_get_document_without_unity_path_is_refused(self, client, mock_config_service):
-        """Dossier Unity non configuré : 422, pas d'erreur serveur."""
+        """Dossier des scènes inaccessible : une panne du serveur, avec son code."""
         mock_config_service.get_unity_dialogues_path.return_value = None
 
         response = client.get("/api/v1/documents/scene")
 
-        assert response.status_code == 422
-        assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "SCENES_FOLDER_UNAVAILABLE"
 
     @pytest.mark.parametrize("document_id", ["%2e%2e", "..%5C..%5Cetc%5Cpasswd"])
     def test_get_document_path_traversal_rejected(self, client, mock_config_service, document_id):
@@ -1068,10 +1069,10 @@ def test_delete_document_removes_every_sidecar(
 def test_delete_document_without_unity_path_is_refused(
     client: TestClient, mock_config_service: MagicMock
 ) -> None:
-    """Dossier Unity non configuré : 422, pas d'erreur serveur."""
+    """Dossier des scènes inaccessible : une panne du serveur, avec son code."""
     mock_config_service.get_unity_dialogues_path.return_value = None
 
     response = client.delete("/api/v1/documents/gone")
 
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "SCENES_FOLDER_UNAVAILABLE"

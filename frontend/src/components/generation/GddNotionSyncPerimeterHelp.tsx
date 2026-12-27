@@ -1,12 +1,11 @@
 /**
- * Aide sur le périmètre des bases à synchroniser : tooltip au survol, dépliage au tactile.
+ * Aide sur le périmètre des bases à synchroniser.
  */
 import type { CSSProperties } from 'react'
-import { useState } from 'react'
 import { theme } from '../../theme'
-import { Tooltip } from '../shared/Tooltip'
+import { useFieldHelp } from '../help/useFieldHelp'
 
-/** Explication du filtre de bases : identique en tooltip (survol) et en dépliage (tactile / clavier). */
+/** Explication du filtre de bases. */
 function DatabasePerimeterHelpText() {
   const em: CSSProperties = { color: theme.text.primary }
   return (
@@ -36,46 +35,14 @@ function DatabasePerimeterHelpText() {
 }
 
 export function DatabasePerimeterHelp() {
-  const [expanded, setExpanded] = useState(false)
+  const { button, note } = useFieldHelp({
+    name: 'périmètre des bases à synchroniser',
+    content: <DatabasePerimeterHelpText />,
+  })
   return (
     <>
-      <Tooltip content={<DatabasePerimeterHelpText />} position="bottom" maxWidth="520px">
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          aria-label="Aide sur le périmètre des bases à synchroniser"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.25rem',
-            minHeight: '28px',
-            padding: '0.1rem 0.5rem',
-            borderRadius: '999px',
-            border: `1px solid ${theme.border.primary}`,
-            backgroundColor: theme.background.secondary,
-            color: theme.text.secondary,
-            fontSize: '0.78rem',
-            cursor: 'help',
-          }}
-        >
-          <span aria-hidden>ⓘ</span> Aide
-        </button>
-      </Tooltip>
-      {expanded ? (
-        <div
-          style={{
-            flexBasis: '100%',
-            padding: '0.6rem 0.7rem',
-            borderRadius: '6px',
-            border: `1px solid ${theme.border.primary}`,
-            backgroundColor: theme.background.secondary,
-            color: theme.text.secondary,
-          }}
-        >
-          <DatabasePerimeterHelpText />
-        </div>
-      ) : null}
+      {button}
+      {note && <div style={{ flexBasis: '100%' }}>{note}</div>}
     </>
   )
 }

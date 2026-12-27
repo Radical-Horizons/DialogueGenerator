@@ -31,9 +31,11 @@ Images : [Images des fiches](fiches-et-contexte.md#images-des-fiches).
 ## Modèles et budget
 
 - Modèle par défaut (aussi **MODÈLE** dans la barre d'état d'une scène).
-- Quota mensuel du compte, en dollars (0 : pas de plafond), réglé par l'administrateur. Dépense remise à zéro chaque mois.
-
-Appel refusé si dépense du mois + coût estimé atteint le quota. Écriture sans IA toujours possible.
+- **BUDGET LLM** : Dépense IA du mois, remise à zéro chaque mois. Génération refusée si la dépense et le coût estimé atteignent le quota. Quota en dollars (0 : aucun plafond), réglé par l'administrateur. Écriture sans IA toujours possible.
+- **ORGANISATION DU PROMPT** : Ordre des champs dans « Prévisualiser le contexte » et dans le calcul d'Optimiser. Les générations de scène utilisent toujours Narratif.
+- **PROMPTS** : Emplacement des fichiers de prompt sur le serveur. Cliquer sur un chemin pour le copier.
+- **USAGE IA** : Appels au modèle de toute l'équipe : durée, échecs et coût, par période, modèle et compte.
+- **LOGS DE GÉNÉRATION** : Prompts envoyés, réponses reçues et coûts d'un dialogue.
 
 Raisonnement : [tiroir Contexte](fiches-et-contexte.md#ce-que-le-modele-saura-le-tiroir-contexte).
 
@@ -44,14 +46,15 @@ Raisonnement : [tiroir Contexte](fiches-et-contexte.md#ce-que-le-modele-saura-le
 - Règles du jeu, envoyées à chaque génération.
 - Prompt système (vide : prompt du serveur).
 - Nombre de réponses par réplique : libre, ou 0 à 8 au maximum.
-- Longueur maximale : AUTO, ou 100 à 128 000 tokens.
+- Longueur maximale : AUTO, ou 100 à 128 000 tokens, raisonnement compris. Trop basse : réponse coupée.
 - **Notes d'intention** (désactivées par défaut) : intention écrite par l'IA avant la réplique, lisible avec **Pourquoi ?**.
 
 ## Notion et GDD
 
 - Synchronisation des fiches (administrateur, token Notion requis). Actualiser une seule fiche : [Fiches du GDD](fiches-et-contexte.md#l-ecran-fiches-du-gdd).
-- **CONTEXTE** et **MÉTADONNÉES** : champs des fiches envoyés à l'IA.
-- **VOCABULAIRE & GUIDES** : termes et guides envoyés à l'IA (choix gardé dans ce navigateur). Synchronisation : administrateur.
+- **CONTEXTE** : Champs des fiches lus par « Prévisualiser le contexte » et Optimiser. Sans effet sur les générations de scène.
+- **MÉTADONNÉES** : Métadonnées des fiches lues par « Prévisualiser le contexte » et Optimiser. Sans effet sur les générations de scène.
+- **VOCABULAIRE & GUIDES** : Lus par le calcul d'Optimiser. Générations de scène : guides toujours envoyés, vocabulaire jamais. Choix gardé dans ce navigateur. Synchronisation : administrateur.
 - **Réinitialiser** : configuration par défaut des champs, de l'organisation du prompt et de l'optimisation du contexte.
 
 ## Sauvegardes

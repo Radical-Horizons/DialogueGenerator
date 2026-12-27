@@ -10,6 +10,7 @@ import { getErrorMessage } from '../../types/errors'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { redesignMonoLabelStyle } from '../../theme/redesignTokens'
+import { FieldHelp } from '../help/FieldHelp'
 import { formatContextScorePercent } from '../../utils/contextRelevanceFormat'
 
 const TYPE_LABELS: Record<string, string> = {
@@ -136,16 +137,11 @@ export function ContextRelevancePanel() {
         backgroundColor: theme.background.secondary,
       }}
     >
-      <div
-        style={{
-          fontSize: remSize('accent'),
-          fontWeight: 700,
-          marginBottom: '0.35rem',
-          color: theme.text.primary,
-        }}
-      >
-        Pertinence contexte
-      </div>
+      <FieldHelp help="relevance" style={{ marginBottom: '0.35rem' }}>
+        <span style={{ fontSize: remSize('accent'), fontWeight: 700, color: theme.text.primary }}>
+          Pertinence du contexte
+        </span>
+      </FieldHelp>
       {loading && (
         <div style={{ fontSize: remSize('body'), color: theme.text.secondary }}>Chargement…</div>
       )}
@@ -186,7 +182,7 @@ export function ContextRelevancePanel() {
             </ul>
           )}
           <div style={{ marginTop: '0.45rem', fontSize: remSize('small'), color: theme.text.secondary }}>
-            Breakdown :
+            Par type :
             {Object.entries(detail.breakdown_by_type).map(([k, v]) => (
               <span key={k} style={{ marginLeft: '0.5rem' }}>
                 {labelForType(k)} {formatContextScorePercent(v)}

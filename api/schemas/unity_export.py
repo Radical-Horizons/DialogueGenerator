@@ -17,6 +17,12 @@ class SchemaValidationIssueDetail(BaseModel):
     node_id: Optional[str] = Field(default=None, description="Identifiant nœud si résolu")
 
 
+class ExportErrorDetail(SchemaValidationIssueDetail):
+    """Erreur du schéma dans un export refusé, avec la scène qui la porte."""
+
+    document_id: str = Field(..., description="Identifiant de la scène (sans extension)")
+
+
 class ValidateSchemaResponse(BaseModel):
     """Verdict du schéma JSON Unity sur la copie d'export d'un dialogue (FR48, FR51)."""
 

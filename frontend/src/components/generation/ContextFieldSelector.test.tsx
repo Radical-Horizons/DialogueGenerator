@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ContextFieldSelector } from './ContextFieldSelector'
 import { fieldPathTreeHierarchy } from './fieldPathTreeHierarchy'
@@ -102,7 +102,8 @@ describe('ContextFieldSelector', () => {
     expect(screen.getByText(/détection des champs en cours/i)).toBeInTheDocument()
   })
 
-  it('devrait afficher une erreur quand error est défini', () => {
+  it('détection en échec : cause dite, « Réessayer » la relance', () => {
+    mockDetectFields.mockResolvedValue(undefined)
     const defaultReturn = {
       availableFields: { character: {} },
       uniqueFieldsByItem: {},
@@ -115,12 +116,15 @@ describe('ContextFieldSelector', () => {
     }
     mockUseContextConfigStore.mockReturnValue({
       ...defaultReturn,
-      error: 'Erreur de test',
+      error: 'Champs non détectés : serveur injoignable.',
     } as ReturnType<typeof useContextConfigStore>)
 
     render(<ContextFieldSelector elementType="character" />)
     
-    expect(screen.getByText(/erreur: erreur de test/i)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Champs non détectés : serveur injoignable.')
+    mockDetectFields.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(mockDetectFields).toHaveBeenCalledExactlyOnceWith('character')
   })
 
   it('devrait appeler detectFields au montage si aucun champ n\'est disponible', async () => {

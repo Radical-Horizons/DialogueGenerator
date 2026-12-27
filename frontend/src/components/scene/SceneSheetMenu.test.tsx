@@ -495,7 +495,7 @@ describe('suppression', () => {
     choose('Supprimer')
 
     expect(confirm).toHaveBeenCalledWith(
-      'Supprimer le dialogue « Rencontre » ? Cette action est irréversible.',
+      'Supprimer le dialogue « Rencontre » ? Récupérable dans Réglages › Sauvegardes si une sauvegarde la contient (chaque nuit à 4 h). Ce qui a été écrit depuis sera perdu.',
     )
     expect(documentsAPI.deleteDocument).not.toHaveBeenCalled()
     expect(useGraphStore.getState().documentId).toBe('forge')

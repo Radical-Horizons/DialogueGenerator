@@ -38,6 +38,7 @@ import { formatChoiceEffectsSummary } from '../../../utils/choiceEffects'
 import type { VisibilityConditionsBlock } from '../../../types/visibilityConditions'
 import type { ChoiceEffect } from '../../../types/choiceEffects'
 import { AnchoredMechanicsPopover, MechanicsRow as Row } from './AnchoredMechanicsPopover'
+import { FieldHelp } from '../../help/FieldHelp'
 import { ChoiceMechanicsForm } from './choiceMechanicsForm'
 import { ChoiceLinkRows } from '../links/ResponseLinkRow'
 import {
@@ -184,21 +185,19 @@ export function ChoiceMechanicsPopover({
     <div style={mechanicsRowsStyle}>
       <ChoiceLinkRows nodeId={nodeId} choiceKey={choiceKey} num={num} choice={choice as SlotChoice} />
       {!showTest && (
-        <>
-          <span style={{ color: redesignText.secondary }}>Test</span>
-          <span style={{ color: redesignText.body }}>aucun</span>
-          <button
-            type="button"
-            aria-label="Ajouter : Test"
-            onClick={() => setTestOpen(true)}
-            style={linkButtonStyle}
-          >
-            + ajouter
-          </button>
-        </>
+        <Row
+          label="Test"
+          help="test"
+          summary="aucun"
+          mono={false}
+          empty
+          open={false}
+          onToggle={() => setTestOpen(true)}
+        />
       )}
       <Row
         label="Trait requis"
+        help="trait"
         summary={traitSummary || 'aucun'}
         mono
         empty={!traitSummary}
@@ -215,6 +214,7 @@ export function ChoiceMechanicsPopover({
       </Row>
       <Row
         label="Respect"
+        help="respect"
         summary={respect === null ? 'aucun' : signedDelta(respect)}
         mono
         empty={respect === null}
@@ -225,6 +225,7 @@ export function ChoiceMechanicsPopover({
       </Row>
       <Row
         label="Influence"
+        help="influence"
         summary={influence === null ? 'aucune' : signedDelta(influence)}
         mono
         empty={influence === null}
@@ -235,6 +236,7 @@ export function ChoiceMechanicsPopover({
       </Row>
       <Row
         label="Condition"
+        help="choiceCondition"
         summary={condition || 'toujours visible'}
         mono={false}
         empty={!condition}
@@ -303,6 +305,9 @@ export function ChoiceMechanicsPopover({
     >
       {showTest && (
         <div data-testid="choice-mechanics-test" style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <FieldHelp help="test">
+            <span style={{ fontSize: '12px', color: redesignText.secondary }}>Test</span>
+          </FieldHelp>
           <AttributeSkillTestEditor
             value={typeof choice.test === 'string' ? choice.test : undefined}
             onChange={(value) => {

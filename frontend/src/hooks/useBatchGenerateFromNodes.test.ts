@@ -7,6 +7,8 @@ import { useBatchGenerateFromNodes } from './useBatchGenerateFromNodes'
 import * as batchApi from '../api/batchNodeGeneration'
 import { SCENE_DEFAULT_INSTRUCTION } from '../utils/sceneSheet'
 import { useLLMStore } from '../store/llmStore'
+import { apiRefusal } from '../testFixtures/apiErrors'
+import { NOTHING_TO_GENERATE } from '../utils/errorCodes'
 
 vi.mock('../api/batchNodeGeneration', async () => {
   const actual = await vi.importActual<typeof import('../api/batchNodeGeneration')>(
@@ -141,6 +143,21 @@ describe('useBatchGenerateFromNodes', () => {
         totalChoices: 2,
       },
     })
+  })
+
+  it('réplique sans suite à écrire : passée sur son code, le lot continue ; son texte seul ne suffit pas', async () => {
+    generateFromNode
+      .mockRejectedValueOnce(apiRefusal('Plus rien ici.', { code: NOTHING_TO_GENERATE }))
+      .mockRejectedValueOnce(apiRefusal('Tous les choix sont déjà connectés.'))
+
+    const { result } = renderHook(() => useBatchGenerateFromNodes(toast))
+    await act(async () => {
+      await result.current.startBatchGenerate(['a', 'c'])
+    })
+    expect(result.current.report?.items.map(({ parent_node_id, status }) => [parent_node_id, status])).toEqual([
+      ['a', 'skipped'],
+      ['c', 'error'],
+    ])
   })
 
   it('no-op when fewer than 2 parents', async () => {

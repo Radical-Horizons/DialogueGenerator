@@ -18,6 +18,7 @@ import { GraphToolbarUndoRedoButtons } from './GraphToolbarUndoRedoButtons'
 import { GraphActionsDropdown } from './GraphActionsDropdown'
 import { SceneLensToggle } from './SceneLensToggle'
 import { useScenePhone } from '../../hooks/useSceneBinderLayout'
+import { NO_SCENE_REASON, PHONE_GRAPH_REASON, SCENE_LOADING_REASON } from '../../utils/inactiveReasons'
 import { useGraphToolbarMenuItems } from './useGraphToolbarMenuItems'
 import { useRenameMechanicStore } from '../../store/renameMechanicStore'
 import { useDrawerStore } from '../../store/drawerStore'
@@ -60,6 +61,7 @@ export function GraphEditorHeader({
   // et les gestes de sélection multiple s'y coupent, depuis toute vue : ils mèneraient au graphe en
   // lecture. Le Script écrit par ses propres gestes (emplacements, « + Réponse »).
   const graphWritable = canEditGraph && !phone
+  const sceneBlocked = canEditGraph ? null : hasActiveDialogue ? SCENE_LOADING_REASON : NO_SCENE_REASON
   const { hasNodes, selectedNodeId, selectedNodeIds, setHighlightedNodes, canUndoNow, canRedoNow } = useGraphStore(
     useShallow((s) => ({
       hasNodes: s.nodes.length > 0,
@@ -104,7 +106,8 @@ export function GraphEditorHeader({
   const { renderActionsMenuItems, renderQualityMenuItems } = useGraphToolbarMenuItems({
     ...toolbar,
     hasActiveDialogue,
-    canEditGraph: graphWritable,
+    sceneBlocked,
+    phone,
     canvasHidden,
     revealCanvas,
     onRenameMechanic: renameAllowed && graphWritable ? () => openRenameMechanic() : undefined,
@@ -133,7 +136,7 @@ export function GraphEditorHeader({
       {!isGuest && (
         <BatchOperationsMenu
           selectedNodeIds={selectedNodeIds}
-          canEditGraph={graphWritable}
+          blockedReason={sceneBlocked ?? (phone ? PHONE_GRAPH_REASON : null)}
           onBatchDeleteClick={handleBatchDeleteSelection}
           onBatchTagApply={onBatchTagApply}
           onBatchValidateClick={handleBatchValidateSelection}
@@ -142,7 +145,8 @@ export function GraphEditorHeader({
         />
       )}
       <GraphToolbarToolsRow
-        canEditGraph={graphWritable}
+        sceneBlocked={sceneBlocked}
+        phone={phone}
         hasActiveDialogue={hasActiveDialogue}
         showSearchBar={showSearchBar}
         setShowSearchBar={setShowSearchBar}
@@ -183,7 +187,7 @@ export function GraphEditorHeader({
             )}
             {!isGuest && (
               <GraphActionsDropdown
-                enabled={canEditGraph}
+                blockedReason={sceneBlocked}
                 actionsDropdownRef={actionsDropdownRef}
                 actionsDropdownBtnRef={actionsDropdownBtnRef}
                 showActionsDropdown={showActionsDropdown}

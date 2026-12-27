@@ -2,7 +2,7 @@
  * « Pourquoi ? » (story 20.21) : actif avec génération rattachée, grisé sinon avec sa raison,
  * « ◆ n », ouverture du tiroir sans appel au modèle, absent au téléphone.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../../api/aiConversations'
@@ -10,6 +10,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { useDiscussionStore } from '../../../store/discussionStore'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { useGraphStore } from '../../../store/graphStore'
+import { expectInactive } from '../../../testFixtures/inactiveAction'
 import { WhyButton } from './WhyButton'
 
 vi.mock('../../../api/aiConversations', async (importOriginal) => ({
@@ -40,22 +41,23 @@ describe('WhyButton (story 20.21)', () => {
     expect(screen.queryByTestId('why-button')).toBeNull()
   })
 
-  it('grisé sans génération rattachée, raison montrée au clic', async () => {
+  it('grisé sans génération rattachée, raison montrée au survol et au clic', async () => {
     useDiscussionStore.setState({ generated: new Set() })
     render(<WhyButton nodeId="START" />)
     const button = screen.getByTestId('why-button')
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription(/AUCUNE GÉNÉRATION RATTACHÉE/)
-    await userEvent.click(button)
-    expect(screen.getByTestId('why-off-note')).toHaveTextContent('19 novembre')
+    fireEvent.pointerEnter(button, { pointerType: 'mouse' })
+    expect(screen.getByRole('note')).toHaveTextContent('AUCUNE GÉNÉRATION RATTACHÉE')
+    fireEvent.pointerLeave(button, { pointerType: 'mouse' })
+    expectInactive(button, '19 novembre')
     expect(useDrawerStore.getState().open).toBeNull()
   })
 
   it('grisé après une trace introuvable dans la session', () => {
     useDiscussionStore.setState({ generated: new Set(['START']), lost: new Set(['START']) })
     render(<WhyButton nodeId="START" />)
-    expect(screen.getByTestId('why-button')).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByTestId('why-off-note')).toHaveTextContent('INTROUVABLE')
+    expectInactive(screen.getByTestId('why-button'), 'INTROUVABLE')
   })
 
   it('actif : ouvre le tiroir sans créer de discussion ni appeler le modèle, « ◆ n »', async () => {

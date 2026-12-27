@@ -60,8 +60,8 @@ test.describe('Survol et focus en CSS', () => {
     const create = page.getByTestId('scene-home-new')
     await expect(create).toBeVisible({ timeout: E2E_MS.graphLoad })
     // Lue pendant que l'Accueil se remonte, la couleur d'un bouton détaché est vide.
-    await expect.poll(() => style(create, 'backgroundColor')).toMatch(/^rgb/)
-    const atRest = await style(create, 'backgroundColor')
+    let atRest = ''
+    await expect.poll(async () => (atRest = await style(create, 'backgroundColor'))).toMatch(/^rgb/)
     await create.hover()
     await expect.poll(() => style(create, 'backgroundColor')).not.toBe(atRest)
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getContextDroppingRules } from '../../api/graph'
 import { useTemplateStore } from '../../store/templateStore'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
 import type { ContextDroppingRules } from '../../types/graph'
 import type { TemplateConfiguration } from '../../types/template'
 import { DEFAULT_CONTEXT_DROPPING_RULES } from '../../utils/contextDroppingOverlay'
@@ -59,7 +59,7 @@ export function useTemplateCreation(snapshot: TemplateConfiguration, onClose: ()
       }
       onClose()
     } catch (error) {
-      toast(getErrorMessage(error, 'Échec de la création du template'), 'error')
+      toast(failureMessage('Template non créé', error), 'error')
     } finally {
       setIsCreating(false)
     }

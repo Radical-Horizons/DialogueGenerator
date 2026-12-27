@@ -48,4 +48,6 @@ export const layer = {
   toolDialog: 11500,
   /** Listes de choix d'un champ et fenêtres du tiroir Contexte : devant tout ce qui les ouvre. */
   top: 12000,
+  /** Raison d'une action inactive, nom d'un bouton à icône : devant le menu ou la liste où ils s'ouvrent. */
+  reason: 12100,
 } as const

@@ -12,6 +12,8 @@ import {
   applyChoiceEffectsToEvalState,
   formatChoiceEffectsSummary,
 } from '../../../utils/choiceEffects'
+import { HELP_TERMS, type HelpTermId } from '../../../utils/helpTerms'
+import { FieldHelp } from '../../help/FieldHelp'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { FlagIdField } from '../../shared/flags/FlagIdField'
 import { useFlagChoices } from '../../shared/flags/useFlagChoices'
@@ -35,6 +37,22 @@ function defaultEffect(kind: ChoiceEffect['kind']): ChoiceEffect {
     default:
       return { kind: 'set_bool', flagId: '', value: true }
   }
+}
+
+const KIND_HELP: Record<ChoiceEffect['kind'], HelpTermId> = {
+  set_bool: 'flagBool',
+  adjust_counter: 'flagCounter',
+  set_enum: 'flagEnum',
+  reputation_delta: 'reputation',
+}
+
+function EffectKind({ kind }: { kind: ChoiceEffect['kind'] }) {
+  const help = KIND_HELP[kind]
+  return (
+    <FieldHelp help={help} style={{ flex: '1 1 auto' }}>
+      <span style={{ fontSize: '0.75rem', color: theme.text.secondary }}>{HELP_TERMS[help].name}</span>
+    </FieldHelp>
+  )
 }
 
 export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEditorProps) {
@@ -111,10 +129,10 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
           }}
         >
           <option value="">+ Ajouter…</option>
-          <option value="set_bool">Bool catalogue</option>
-          <option value="adjust_counter">Compteur (= / += / -=)</option>
-          <option value="set_enum">Enum (valeur cible)</option>
-          <option value="reputation_delta">Réputation (delta)</option>
+          <option value="set_bool">{HELP_TERMS.flagBool.name}</option>
+          <option value="adjust_counter">{HELP_TERMS.flagCounter.name}</option>
+          <option value="set_enum">{HELP_TERMS.flagEnum.name}</option>
+          <option value="reputation_delta">{HELP_TERMS.reputation.name}</option>
         </select>
       </div>
       {summary ? (
@@ -142,7 +160,7 @@ export const EffectEditor = memo(function EffectEditor({ choiceIndex }: EffectEd
               }}
             >
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.7rem', color: theme.text.secondary }}>{kind}</span>
+                {kind && <EffectKind kind={kind} />}
                 <button
                   type="button"
                   disabled={idx === 0}

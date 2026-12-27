@@ -130,7 +130,9 @@ test.describe('Graph — petit dialogue + export Unity', () => {
     await page.getByTestId('btn-export-unity').click()
 
     await expect(page.getByTestId('schema-status-badge')).toContainText('1 erreur', { timeout: E2E_MS.ui })
-    await expect(page.getByTestId('schema-validation-panel')).toContainText('racine')
+    await expect(page.getByTestId('schema-validation-panel')).toContainText(
+      "Une valeur de cette réplique n'est pas acceptée par Unity (identifiant).",
+    )
     await expect(page.getByTestId('export-download-banner')).toHaveCount(0)
     await expect(page.getByText(/Dialogue exporté/i)).toHaveCount(0)
   })

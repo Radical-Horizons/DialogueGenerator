@@ -298,7 +298,7 @@ def test_an_unknown_dialogue_adds_none_of_the_batch(
         json={"document_ids": ["doc-a", *(f"absent-{i}" for i in range(33_000))]},
     )
     assert refused.status_code == 404
-    assert "absent-0" in refused.text
+    assert "n'existe plus" in refused.text and "absent-0" not in refused.text
     assert _members(client, collection_id) == set()
 
 

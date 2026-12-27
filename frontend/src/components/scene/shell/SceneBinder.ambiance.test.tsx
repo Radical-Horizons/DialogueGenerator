@@ -31,7 +31,7 @@ const SCENES = [
 function renderBinder(currentSceneId: string | null = null) {
   return render(
     <MemoryRouter>
-      <SceneBinder scenes={SCENES} isLoading={false} loadError={false} currentSceneId={currentSceneId} onOpenScene={vi.fn()} />
+      <SceneBinder scenes={SCENES} isLoading={false} loadFailure={null} onRetryLoad={vi.fn()} currentSceneId={currentSceneId} onOpenScene={vi.fn()} />
     </MemoryRouter>,
   )
 }

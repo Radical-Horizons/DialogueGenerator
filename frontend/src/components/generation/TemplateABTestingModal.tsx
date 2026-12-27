@@ -12,6 +12,7 @@ import {
 import type { PrebuiltTemplate, Template } from '../../types/template'
 import { prebuiltAbTestId } from '../../utils/abTestCharts'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
+import { RetryNotice } from '../shared/RetryNotice'
 import { ABTestForm } from './ABTestForm'
 import { ABTestHistory } from './ABTestHistory'
 import { ABTestResultPanel } from './ABTestResultPanel'
@@ -131,6 +132,14 @@ export function TemplateABTestingModal({
                 onChange={(patch) => setSettings((current) => ({ ...current, ...patch }))}
                 onLaunch={() => void tests.launch(settings)}
               />
+              {tests.historyError && (
+                <RetryNotice
+                  testId="ab-test-history-error"
+                  message={tests.historyError}
+                  onRetry={() => void tests.loadHistory()}
+                  style={{ marginTop: `${redesignSpacing.md}px` }}
+                />
+              )}
               <ABTestHistory
                 history={tests.history}
                 options={options}

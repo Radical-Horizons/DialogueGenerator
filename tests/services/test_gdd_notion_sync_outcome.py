@@ -217,7 +217,7 @@ async def test_unexpected_error_still_stops_the_run(
 
     assert (result.success, result.message) == (
         False,
-        "Sync Notion échouée — défaut du programme",
+        "Synchronisation échouée. Réessayer ; si l'erreur revient, prévenir l'administrateur.",
     )
 
 

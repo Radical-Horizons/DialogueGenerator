@@ -27,7 +27,6 @@ import { ChoiceMechanicsPopover } from './ChoiceMechanicsPopover'
 import {
   ADD_MECHANIC_ANCHOR,
   ADD_MECHANIC_LABEL,
-  ADD_MECHANIC_TITLE,
   MECHANIC_CHIPS_TOUCH_GAP_PX,
   summaryChipStyle,
 } from './mechanicChipsModel'
@@ -174,7 +173,7 @@ export function MechanicChips({
       aria-label={ariaLabel}
       aria-haspopup="dialog"
       aria-expanded={open?.anchor === anchor}
-      title={title ?? ariaLabel ?? `Mécaniques de la réponse ${num}`}
+      title={anchor === ADD_MECHANIC_ANCHOR ? undefined : (title ?? ariaLabel ?? `Mécaniques de la réponse ${num}`)}
       onClick={toggle(anchor)}
       // ENTRÉE et ESPACE activent le bouton seulement : ni la carte ni le bloc ne les reçoivent.
       onKeyDown={stopPropagation}
@@ -222,7 +221,7 @@ export function MechanicChips({
         )
       })}
       {extra}
-      {editable && canAdd && chipButton(ADD_MECHANIC_ANCHOR, '+', addStyle, ADD_MECHANIC_LABEL, ADD_MECHANIC_TITLE)}
+      {editable && canAdd && chipButton(ADD_MECHANIC_ANCHOR, '+', addStyle, ADD_MECHANIC_LABEL)}
       {open && shown && (
         <ChoiceMechanicsPopover
           // Une autre puce de la rangée : le popover repart, rangée de cette puce dépliée.

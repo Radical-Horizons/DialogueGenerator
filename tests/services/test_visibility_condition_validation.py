@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from services.flag_catalog_index import CatalogRefusalError
 from services.flag_catalog_service import FlagCatalogService
 from services.visibility_condition_validation import (
     VisibilityConditionValidationService,
@@ -44,7 +45,7 @@ def test_bool_wrong_semantic(catalog):
 
     d = _defs(catalog)
     atom = FlagBoolCondition(kind="flag_bool", flagId="VF_INT", equals=True)
-    with pytest.raises(ValueError, match="bool"):
+    with pytest.raises(ValueError, match="type vrai/faux attendu"):
         validate_atom_against_catalog(atom, d, "t")
 
 
@@ -76,7 +77,7 @@ def test_enum_value(catalog):
     bad = FlagEnumCondition(
         kind="flag_enum", flagId="VF_ENUM", operator="=", value="gamma"
     )
-    with pytest.raises(ValueError, match="enum"):
+    with pytest.raises(ValueError, match="état « gamma » absent du catalogue"):
         validate_atom_against_catalog(bad, d, "t")
 
 
@@ -101,8 +102,10 @@ def test_document_walk_invalid_flag(catalog):
             }
         ],
     }
-    with pytest.raises(ValueError, match="inconnu"):
+    with pytest.raises(CatalogRefusalError, match="« UNKNOWN » absent du catalogue") as refused:
         svc.validate_document(doc)
+    assert refused.value.path.startswith("nodes[0].visibilityConditions")
+    assert "nodes" not in str(refused.value)
 
 
 def test_document_choice_round_trip_ok(catalog):

@@ -116,9 +116,8 @@ class DialogueMetadataService:
         try:
             return json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError as exc:
-            raise DialogueMetadataNotFoundError(
-                f"Document dialogue introuvable: {entry.document_id}"
-            ) from exc
+            logger.warning("Scène %s indexée, mais son fichier est absent", entry.document_id)
+            raise DialogueMetadataNotFoundError("Scène introuvable.") from exc
         except (OSError, ValueError) as exc:
             raise DialogueMetadataUnreadableError(entry.document_id) from exc
 
@@ -156,9 +155,7 @@ class DialogueMetadataService:
         """Retourne les métadonnées complètes du dialogue indexé."""
         entry = self._find_entry(document_id)
         if entry is None:
-            raise DialogueMetadataNotFoundError(
-                f"Dialogue non indexé: {document_id}"
-            )
+            raise DialogueMetadataNotFoundError("Scène introuvable.")
 
         document = self._read_document(entry)
         fields = extract_search_fields(document)

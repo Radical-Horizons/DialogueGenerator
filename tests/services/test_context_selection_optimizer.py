@@ -178,7 +178,7 @@ def test_proxy_warning_below_threshold(monkeypatch: pytest.MonkeyPatch) -> None:
         rules=rules,
     )
 
-    assert any("Proxy pré-génération" in w for w in out.warnings)
+    assert any("Tokens gardés" in w for w in out.warnings)
 
 
 def test_budget_respected_false_when_impossible(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -215,4 +215,4 @@ def test_budget_respected_false_when_impossible(monkeypatch: pytest.MonkeyPatch)
 
     assert out.budget_respected is False
     assert out.selection_tokens_after > 500
-    assert any("budget tokens" in w.lower() for w in out.warnings)
+    assert any("budget toujours dépassé" in w.lower() for w in out.warnings)

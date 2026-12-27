@@ -1,6 +1,8 @@
 /**
  * Story 5.2 FR50 — export batch Unity : progression, annulation, échecs.
  */
+import { apiRefusal } from '../testFixtures/apiErrors'
+import { SCENES_FOLDER_UNAVAILABLE } from '../utils/errorCodes'
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useBatchUnityExport } from '../hooks/useBatchUnityExport'
@@ -122,5 +124,28 @@ describe('useBatchUnityExport', () => {
     expect(batchExportMock.mock.calls.length).toBe(2)
     expect(result.current.batchSummary?.cancelled).toBe(true)
     expect(result.current.batchSummary?.exportedCount).toBe(2)
+  })
+  it('dossier des scènes inaccessible : le lot s’arrête, sans « annulé » ni erreur comptée ; « Réessayer » reprend le reste', async () => {
+    batchExportMock
+      .mockResolvedValueOnce({ exported: ['d1.json'], failed: [], success: true })
+      .mockRejectedValueOnce(apiRefusal('Dossier inaccessible', { status: 503, code: SCENES_FOLDER_UNAVAILABLE }))
+      .mockResolvedValue({ exported: ['reste.json'], failed: [], success: true })
+    const { result } = renderHook(() => useBatchUnityExport(toastMock))
+    toastMock.mockClear()
+
+    await act(() => result.current.startBatchExport(['d1', 'd2', 'd3']))
+    expect(toastMock).not.toHaveBeenCalled()
+    expect(result.current.batchSummary).toMatchObject({
+      exportedCount: 1,
+      failedCount: 0,
+      cancelled: false,
+      failure:
+        "Export impossible : le serveur n'accède plus au dossier des scènes. Si l'erreur revient, prévenir l'administrateur.",
+    })
+
+    batchExportMock.mockClear()
+    await act(() => result.current.retryFailedExports())
+    expect(batchExportMock.mock.calls.map(([request]) => request.document_ids)).toEqual([['d2'], ['d3']])
+    expect(result.current.batchSummary?.failure).toBeNull()
   })
 })

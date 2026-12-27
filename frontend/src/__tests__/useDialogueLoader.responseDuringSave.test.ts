@@ -146,6 +146,6 @@ describe('useDialogueLoader — réponse arrivée pendant l’enregistrement ava
     expect(useGraphStore.getState().documentId).toBe('a')
     expect(useGraphStore.getState().nodes.map((n) => n.id)).toContain('SUITE')
     expect(useGraphStore.getState().hasUnsavedChanges).toBe(true)
-    expect(toast).toHaveBeenCalledWith(expect.stringContaining('Impossible de sauvegarder'), 'error')
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining("Scène non enregistrée, l'autre n'a pas été ouverte : "), 'error')
   })
 })

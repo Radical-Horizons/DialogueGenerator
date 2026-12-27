@@ -2,10 +2,11 @@
  * Modal pour changer le mot de passe du compte connecté.
  */
 import { FormEvent, useState, type CSSProperties } from 'react'
-import axios from 'axios'
+
 
 import * as authAPI from '../../api/auth'
 import { theme } from '../../theme'
+import { getErrorMessage } from '../../types/errors'
 import { remSize } from '../../theme/uiTypography'
 import { TOUCH_TARGET_MIN_PX } from '../../constants'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
@@ -18,18 +19,6 @@ export interface ChangePasswordModalProps {
   onClose: () => void
 }
 
-function errorMessage(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    const apiMessage = error.response?.data?.error?.message
-    if (typeof apiMessage === 'string' && apiMessage.trim()) {
-      return apiMessage
-    }
-    if (error.response?.status === 401) {
-      return 'Mot de passe actuel incorrect.'
-    }
-  }
-  return 'Impossible de changer le mot de passe. Réessayez.'
-}
 
 export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProps) {
   const [currentPassword, setCurrentPassword] = useState('')
@@ -62,7 +51,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
       return
     }
     if (newPasswordBytes > 72) {
-      setError('Le nouveau mot de passe dépasse 72 octets UTF-8.')
+      setError('Mot de passe trop long : le raccourcir (72 caractères au plus, moins avec des accents).')
       return
     }
     setIsSubmitting(true)
@@ -76,7 +65,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
       setNewPassword('')
       setConfirmPassword('')
     } catch (submitError) {
-      setError(errorMessage(submitError))
+      setError(getErrorMessage(submitError, 'Mot de passe non modifié'))
     } finally {
       setIsSubmitting(false)
     }

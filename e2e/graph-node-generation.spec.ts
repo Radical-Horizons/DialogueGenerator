@@ -321,7 +321,7 @@ test.describe('Graph Node Generation (Story 0.5.5)', () => {
       await selectSceneCard(page, id)
       await page.getByTestId('btn-actions-dropdown').click()
       await page.getByRole('menuitem', { name: /Générer nœud/i }).click()
-      await expect(page.getByText('Rien à écrire sur cette réplique').last()).toBeVisible({ timeout: E2E_MS.toastUi })
+      await expect(page.getByText('Toutes les réponses ont déjà une suite.').last()).toBeVisible({ timeout: E2E_MS.toastUi })
       await expect(page.getByTestId('card-write-slot')).toHaveCount(0)
     }
     expect(jobs.requests).toHaveLength(2)

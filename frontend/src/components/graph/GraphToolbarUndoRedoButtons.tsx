@@ -1,4 +1,5 @@
-/** ↶ ↷ de la barre de vue d'une scène : boutons cadrés de 28 px (board `Graphe`), 44 sous 1024 px et au doigt. */
+/** ↶ ↷ de la barre de vue d'une scène : boutons cadrés de 28 px (board `Graphe`), 44 sous 1024 px et au doigt.
+ * Rien à annuler : `aria-disabled`, pour que le nom se lise encore au clavier (`IconNames`). */
 import { redesignControl, redesignRadius, redesignText } from '../../theme/redesignTokens'
 import { useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 
@@ -37,10 +38,9 @@ export function GraphToolbarUndoRedoButtons({
       <button
         type="button"
         data-testid="btn-undo"
-        onClick={() => undo()}
-        disabled={!canUndoNow}
+        onClick={() => canUndoNow && undo()}
+        aria-disabled={!canUndoNow}
         style={style(canUndoNow)}
-        title="Annuler (CTRL+Z)"
         aria-label="Annuler CTRL+Z"
       >
         <span aria-hidden>↶</span>
@@ -48,10 +48,9 @@ export function GraphToolbarUndoRedoButtons({
       <button
         type="button"
         data-testid="btn-redo"
-        onClick={() => redo()}
-        disabled={!canRedoNow}
+        onClick={() => canRedoNow && redo()}
+        aria-disabled={!canRedoNow}
         style={style(canRedoNow)}
-        title="Rétablir (CTRL+Y)"
         aria-label="Rétablir CTRL+Y"
       >
         <span aria-hidden>↷</span>

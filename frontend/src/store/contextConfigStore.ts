@@ -6,7 +6,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import * as configAPI from '../api/config'
 import type { ContextPreviewResponse, FieldInfo } from '../types/contextFields'
-import { getErrorMessage } from '../types/errors'
+import { failureMessage } from '../types/errors'
 import { essentialPathsOf, isEnabledFlag, sentFieldConfigs, withEssentials } from '../utils/contextFields'
 import { safeStorage } from '../utils/safeStorage'
 import { USER_SETTING_STORAGE_KEYS } from '../utils/userSettingsRegistry'
@@ -131,7 +131,7 @@ export const useContextConfigStore = create<ContextConfigState>()(
             isLoading: false,
           }))
         } catch (err) {
-          set({ error: getErrorMessage(err, 'Erreur lors de la détection des champs'), isLoading: false })
+          set({ error: failureMessage('Champs non détectés', err), isLoading: false })
           throw err
         }
       },
@@ -197,18 +197,13 @@ export const useContextConfigStore = create<ContextConfigState>()(
 
       getPreview: async (selectedElements, sceneInstruction, maxTokens = 70000) => {
         const { fieldConfigs, essentialFields, organization } = get()
-        try {
-          return await configAPI.previewContext({
-            selected_elements: selectedElements,
-            field_configs: sentFieldConfigs(fieldConfigs, essentialFields),
-            organization_mode: organization,
-            scene_instruction: sceneInstruction,
-            max_tokens: maxTokens,
-          })
-        } catch (err) {
-          set({ error: getErrorMessage(err, 'Erreur lors de la prévisualisation') })
-          throw err
-        }
+        return configAPI.previewContext({
+          selected_elements: selectedElements,
+          field_configs: sentFieldConfigs(fieldConfigs, essentialFields),
+          organization_mode: organization,
+          scene_instruction: sceneInstruction,
+          max_tokens: maxTokens,
+        })
       },
     }),
     {

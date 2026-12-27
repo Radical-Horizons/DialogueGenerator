@@ -4,6 +4,7 @@
  * est qu'une reconstruction.
  */
 import { previewUnityDialogueExport, validateDocumentSchema } from '../../api/dialogues'
+import { AuthorError } from '../../types/errors'
 import type { ExportPreviewResponse, ValidateSchemaResponse } from '../../types/graph'
 import { useGraphStore } from '../graphStore'
 import { saveGraphBeforeLeaving } from './saveGraphBeforeLeaving'
@@ -19,7 +20,7 @@ export async function savePendingText(): Promise<void> {
 
 async function savedDialogueId(): Promise<string> {
   const { documentId } = useGraphStore.getState()
-  if (!documentId) throw new Error('Aucun dialogue ouvert')
+  if (!documentId) throw new AuthorError('Aucune scène chargée.')
   await savePendingText()
   return documentId
 }

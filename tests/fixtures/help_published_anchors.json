@@ -36,7 +36,9 @@
     "ce-que-le-modele-saura-le-tiroir-contexte",
     "citer-une-fiche-dans-le-brief",
     "regles-de-contexte",
-    "demander-au-gdd"
+    "demander-au-gdd",
+    "optimiser-le-contexte",
+    "pertinence-du-contexte"
   ],
   "jouer": [
     "en-bref",
@@ -54,6 +56,18 @@
     "estimation-et-lancement",
     "la-revue-en-serie",
     "selection-multiple-dans-le-graphe"
+  ],
+  "mecaniques": [
+    "en-bref",
+    "ouvrir-les-mecaniques",
+    "poser-un-test",
+    "les-quatre-issues",
+    "trait-requis-respect-et-influence",
+    "conditions-effets-et-flags",
+    "types-de-flag",
+    "reputation",
+    "valeurs-hors-catalogue",
+    "renommer-une-mecanique"
   ],
   "reglages-et-profils": [
     "en-bref",

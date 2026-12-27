@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
 import { useGraphStore } from '../../store/graphStore'
+import { reportFailedCheck } from '../../store/utils/reportFailedCheck'
 import { useGraphViewStore } from '../../store/graphViewStore'
 
 /**
@@ -22,11 +23,11 @@ export function useSceneCheckRequest({
     view.clearSceneCheckRequest(request.seq)
     switch (request.kind) {
       case 'lore':
-        void useGraphStore.getState().validateLoreExplicit()
+        void useGraphStore.getState().validateLoreExplicit().catch(reportFailedCheck)
         setShowValidationPanel(true)
         break
       case 'cycles':
-        void useGraphStore.getState().validateGraph()
+        void useGraphStore.getState().validateGraph().catch(reportFailedCheck)
         setShowValidationPanel(true)
         break
       case 'quality':

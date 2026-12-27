@@ -5,7 +5,9 @@ import type { CSSProperties } from 'react'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import { formatBatchExportSummary } from '../../utils/batchExportLabels'
-import { formatBatchFailuresSummary } from '../../utils/graphApiErrors'
+import { schemaIssues } from '../../utils/graphApiErrors'
+import { SchemaValidationIssueList } from '../graph/SchemaValidationIssueList'
+import { RetryNotice } from '../shared/RetryNotice'
 import type { BatchExportSummaryState } from '../../hooks/useBatchUnityExport'
 
 export interface BatchExportSummaryBannerProps {
@@ -14,7 +16,13 @@ export interface BatchExportSummaryBannerProps {
   onDismiss: () => void
   onRetryFailed: () => void
   onDownloadAll: () => void
+  /** Titre d'une scène refusée. */
+  titleOf: (documentId: string) => string
+  /** « aller à » d'une erreur : ouvre la scène sur la réplique. */
+  onOpenDialogue: (documentId: string, focusNodeId?: string) => void
 }
+
+const MAX_LISTED_ERRORS = 10
 
 export function BatchExportSummaryBanner({
   summary,
@@ -22,13 +30,15 @@ export function BatchExportSummaryBanner({
   onDismiss,
   onRetryFailed,
   onDownloadAll,
+  titleOf,
+  onOpenDialogue,
 }: BatchExportSummaryBannerProps) {
   const headline = formatBatchExportSummary(
     summary.exportedCount,
     summary.failedCount,
     summary.cancelled,
   )
-  const failuresText = formatBatchFailuresSummary(summary.failed)
+  const issues = summary.failed.flatMap((item) => schemaIssues(item, item.id))
 
   return (
     <div
@@ -44,15 +54,24 @@ export function BatchExportSummaryBanner({
         color: theme.text.primary,
       }}
     >
-      <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>{headline}</div>
-      {failuresText && (
-        <div
-          data-testid="batch-export-failures-list"
-          style={{ color: theme.state.error.color, marginBottom: '0.35rem' }}
-        >
-          {failuresText}
-        </div>
+      {summary.failure ? (
+        <RetryNotice
+          testId="batch-export-failure"
+          message={summary.failure}
+          onRetry={onRetryFailed}
+          style={{ marginBottom: '0.35rem' }}
+        />
+      ) : (
+        <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>{headline}</div>
       )}
+      <SchemaValidationIssueList
+        issues={issues}
+        variant="error"
+        max={MAX_LISTED_ERRORS}
+        whereOf={(issue) => (issue.document_id ? titleOf(issue.document_id) : null)}
+        onReveal={(issue) => issue.document_id && onOpenDialogue(issue.document_id, issue.node_id ?? undefined)}
+        testIdPrefix="batch-export-failure"
+      />
       <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
         {summary.exportedCount > 0 && (
           <button
@@ -68,7 +87,7 @@ export function BatchExportSummaryBanner({
         {isDownloading && (
           <span data-testid="batch-export-download-progress">Téléchargement en cours…</span>
         )}
-        {summary.failedCount > 0 && (
+        {summary.failedCount > 0 && !summary.failure && (
           <button
             type="button"
             data-testid="batch-export-retry-failures"

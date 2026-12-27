@@ -3,7 +3,9 @@
  * Réutilisable par d'autres flux Notion similaires (pending / erreur / message).
  */
 import { useCallback, useState } from 'react'
-import { getErrorMessage } from '../types/errors'
+import { failureMessage } from '../types/errors'
+
+const SYNC_FAILED = 'Synchronisation échouée'
 
 export type GddNotionUiPhase = 'idle' | 'loading' | 'success' | 'error'
 
@@ -54,7 +56,7 @@ export function useGddNotionSyncUi(): UseGddNotionSyncUiState {
         if (okFlag === false) {
           setPhase('error')
           setOutcomeTone('error')
-          setUserMessage(msg || 'Sync Notion échouée')
+          setUserMessage(msg || `${SYNC_FAILED}.`)
           return
         }
         setPhase('success')
@@ -63,9 +65,7 @@ export function useGddNotionSyncUi(): UseGddNotionSyncUiState {
       } catch (e) {
         setPhase('error')
         setOutcomeTone('error')
-        const text =
-          getErrorMessage(e, 'Sync Notion échouée — erreur réseau ou serveur')
-        setUserMessage(text.startsWith('Sync Notion') ? text : `Sync Notion échouée — ${text}`)
+        setUserMessage(failureMessage(SYNC_FAILED, e))
       }
     },
     [],

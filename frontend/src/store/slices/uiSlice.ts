@@ -12,7 +12,12 @@ import { nodeTargetDisplayLabel } from '../../utils/nodeTargetLabel'
 import { visibleCycleHighlightNodeIds } from '../../utils/graphValidationSummary'
 import { isTestBarId } from '../../utils/syncDocLayout'
 import { cardIdOf } from '../../utils/textCardGraph'
+import { toastManager } from '../toastStore'
 import { openSceneContext } from './sceneSlice'
+
+const STORAGE_FULL = 'le stockage du navigateur est plein. Vider les données du site, puis réessayer.'
+const CYCLE_NOT_MARKED = `Cycle non marqué : ${STORAGE_FULL}`
+const CYCLE_NOT_UNMARKED = `Marque du cycle non retirée : ${STORAGE_FULL}`
 
 /** Types lore renvoyés par validate-lore-explicit (erreurs + avertissements AC #4). */
 const LORE_VALIDATION_TYPES = new Set<string>([
@@ -271,9 +276,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
       } catch (error) {
         console.error('Erreur lors de la sauvegarde des cycles intentionnels:', error)
         if (error instanceof DOMException && error.name === 'QuotaExceededError') {
-          alert(
-            "Impossible de sauvegarder le marquage intentionnel: l'espace de stockage est plein."
-          )
+          toastManager.show(CYCLE_NOT_MARKED, 'error')
         }
       }
 
@@ -296,9 +299,7 @@ export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, ge
       } catch (error) {
         console.error('Erreur lors de la sauvegarde des cycles intentionnels:', error)
         if (error instanceof DOMException && error.name === 'QuotaExceededError') {
-          alert(
-            "Impossible de sauvegarder le marquage intentionnel: l'espace de stockage est plein."
-          )
+          toastManager.show(CYCLE_NOT_UNMARKED, 'error')
         }
       }
 

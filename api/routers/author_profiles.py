@@ -64,7 +64,7 @@ def get_author_profile(
     Raises:
         404: Profil absent ou hors visibilité.
     """
-    with owned_item_errors("Author profile not found"):
+    with owned_item_errors("Voix introuvable : elle a été supprimée."):
         return access.require_readable(service.get_profile(profile_id), current_user)
 
 
@@ -83,7 +83,7 @@ def update_author_profile(
         404: Profil absent ou hors visibilité.
     """
     require_non_guest(current_user)
-    with owned_item_errors("Author profile not found"):
+    with owned_item_errors("Voix introuvable : elle a été supprimée."):
         existing = service.get_profile(profile_id)
         access.require_writable(existing, current_user)
         if body.visibility is not None and not access.can_change_visibility(
@@ -108,6 +108,6 @@ def delete_author_profile(
         404: Profil absent ou hors visibilité.
     """
     require_non_guest(current_user)
-    with owned_item_errors("Author profile not found"):
+    with owned_item_errors("Voix introuvable : elle a été supprimée."):
         access.require_deletable(service.get_profile(profile_id), current_user)
         service.delete_profile(profile_id)

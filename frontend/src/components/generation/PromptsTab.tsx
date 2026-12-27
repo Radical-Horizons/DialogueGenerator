@@ -21,7 +21,7 @@ export function PromptsTab() {
       setPaths(response)
       setError(null)
     } catch (err) {
-      setError('Erreur lors du chargement des chemins')
+      setError("Chemins illisibles. Rouvrir l'onglet pour réessayer.")
       console.error('Erreur lors du chargement des chemins:', err)
     }
   }

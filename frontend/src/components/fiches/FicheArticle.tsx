@@ -8,6 +8,7 @@
 import { redesignText } from '../../theme/redesignTokens'
 import type { GddFicheDetail, GddFicheSummary } from '../../types/gddFiches'
 import { GddEntityHistoryViewer } from '../context/GddEntityHistoryViewer'
+import { RetryNotice } from '../shared/RetryNotice'
 import { FicheDigits } from './FicheDigits'
 import { FicheHeading } from './FicheHeading'
 import { FicheSections } from './FicheSections'
@@ -19,7 +20,8 @@ export interface FicheArticleProps extends Omit<FicheSyncLineProps, 'fiche'> {
   /** Résumé de la liste : affiché tout de suite, le détail complète. */
   summary: GddFicheSummary
   detail: GddFicheDetail | null
-  detailError: boolean
+  detailFailure: string | null
+  onRetryDetail: () => void
   categoryKey: string
   singular: string
 }
@@ -27,7 +29,8 @@ export interface FicheArticleProps extends Omit<FicheSyncLineProps, 'fiche'> {
 export function FicheArticle({
   summary,
   detail,
-  detailError,
+  detailFailure,
+  onRetryDetail,
   categoryKey,
   singular,
   ...sync
@@ -65,12 +68,8 @@ export function FicheArticle({
 
       <FicheUses uses={fiche.uses} />
 
-      {detailError && (
-        <p role="alert" style={{ marginTop: 34, fontSize: '13px', color: redesignText.secondary }}>
-          Le contenu de la fiche n'a pas pu être lu.
-        </p>
-      )}
-      {!detail && !detailError && (
+      {detailFailure && <RetryNotice message={detailFailure} onRetry={onRetryDetail} style={{ marginTop: 34 }} />}
+      {!detail && !detailFailure && (
         <p style={{ marginTop: 34, fontSize: '13px', color: redesignText.secondary }}>Lecture de la fiche…</p>
       )}
       {detail && detail.sections.length === 0 && (

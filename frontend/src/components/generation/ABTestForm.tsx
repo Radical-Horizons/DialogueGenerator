@@ -1,8 +1,16 @@
 import { theme } from '../../theme'
 import type { ABTestWinnerMode } from '../../types/template'
+import { InactiveAction } from '../shared/InactiveAction'
 import { useAbTestChrome } from './abTestChrome'
 import { TemplateOptions, type TemplateOption } from './TemplateOptions'
 import type { ABTestSettings } from './useAbTests'
+
+function launchReason({ templateAId, templateBId, generationsPerTemplate, maxDepth }: ABTestSettings): string | null {
+  if (!templateAId || !templateBId || templateAId === templateBId) return 'Choisir deux templates différents.'
+  if (!(generationsPerTemplate >= 1 && generationsPerTemplate <= 5)) return "Nombre d'essais : 1 à 5."
+  if (!(maxDepth >= 1 && maxDepth <= 4)) return 'Profondeur : 1 à 4.'
+  return null
+}
 
 /** Réglage d'un essai : les deux templates, le nombre de générations, la profondeur et le critère. */
 export function ABTestForm({
@@ -21,17 +29,6 @@ export function ABTestForm({
   onLaunch: () => void
 }) {
   const { fieldStyle, buttonStyle } = useAbTestChrome()
-  const { templateAId, templateBId, generationsPerTemplate, maxDepth } = settings
-  const canLaunch = Boolean(
-    templateAId &&
-      templateBId &&
-      templateAId !== templateBId &&
-      !busy &&
-      generationsPerTemplate >= 1 &&
-      generationsPerTemplate <= 5 &&
-      maxDepth >= 1 &&
-      maxDepth <= 4,
-  )
 
   return (
     <>
@@ -108,15 +105,17 @@ export function ABTestForm({
         <option value="score_thumbs">Pouces puis score</option>
         <option value="score_cost">Coût puis score</option>
       </select>
-      <button
-        type="button"
-        data-testid="ab-test-launch-btn"
-        disabled={!canLaunch}
-        onClick={() => onLaunch()}
-        style={{ ...buttonStyle, marginTop: 16, width: '100%', fontWeight: 600 }}
-      >
-        Lancer
-      </button>
+      <InactiveAction reason={busy ? null : launchReason(settings)}>
+        <button
+          type="button"
+          data-testid="ab-test-launch-btn"
+          disabled={busy}
+          onClick={() => onLaunch()}
+          style={{ ...buttonStyle, marginTop: 16, width: '100%', fontWeight: 600 }}
+        >
+          Lancer
+        </button>
+      </InactiveAction>
       {error ? (
         <p data-testid="ab-test-error" style={{ color: theme.text.primary }}>
           {error}

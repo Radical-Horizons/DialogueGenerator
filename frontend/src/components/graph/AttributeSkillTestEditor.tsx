@@ -28,6 +28,7 @@ import {
   parseAttributeSkillTest,
   type AttributeSkillTestField,
 } from '../../utils/attributeSkillTest'
+import { useFieldHelp } from '../help/useFieldHelp'
 import { resolveCatalogId, type CatalogResolution } from '../../utils/mechanicsCatalog'
 
 export interface AttributeSkillTestEditorProps {
@@ -50,6 +51,7 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
   onChange,
 }: AttributeSkillTestEditorProps) {
   const baseId = useId()
+  const difficultyHelp = useFieldHelp('difficulty')
   const { attributes: attributeOptions, skills: skillOptions } = useSkillCheckCatalog()
   const parsed = useMemo(() => parseAttributeSkillTest(value), [value])
   const [parts, setParts] = useState(parsed)
@@ -152,13 +154,13 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
       >
         Compétence
       </label>
-      <label
-        htmlFor={`${baseId}-dc`}
+      <span
         className={mechanicalFormClass.sublabel}
-        style={{ ...sublabelStyle, gridColumn: 3, gridRow: 1 }}
+        style={{ ...sublabelStyle, gridColumn: 3, gridRow: 1, display: 'flex', alignItems: 'center' }}
       >
-        Difficulté
-      </label>
+        <label htmlFor={`${baseId}-dc`}>Difficulté</label>
+        {difficultyHelp.button}
+      </span>
 
       <div style={{ gridColumn: 1, gridRow: 2 }} onBlur={() => normalizePart('attribute')}>
         <FuzzyPickerInput
@@ -221,6 +223,7 @@ export const AttributeSkillTestEditor = memo(function AttributeSkillTestEditor({
       <div style={{ gridColumn: 3, gridRow: 3 }}>
         <InlineFieldError message={fieldErrors.dc} />
       </div>
+      {difficultyHelp.note && <div style={{ gridColumn: '1 / -1', gridRow: 4, minWidth: 0 }}>{difficultyHelp.note}</div>}
     </div>
   )
 })

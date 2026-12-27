@@ -8,7 +8,7 @@ import { useAuthStore } from '../store/authStore'
 import { useGraphStore, type GraphState } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
-import { getErrorMessage } from '../types/errors'
+import { failureMessage } from '../types/errors'
 import { API_TIMEOUTS } from '../constants'
 import type { SaveOutcome } from '../types/graph'
 import type { UseToastFn } from '../store/toastStore'
@@ -33,6 +33,8 @@ let journalUnavailableWarned = false
 export function resetJournalUnavailableWarningForTests(): void {
   journalUnavailableWarned = false
 }
+
+const SCENE_NOT_SAVED = 'Scène non enregistrée'
 
 /** Pause de saisie avant de relire la bibliothèque après un renommage. */
 const TITLE_LIST_REFRESH_MS = 1000
@@ -94,7 +96,7 @@ export function useDialogueLoader(
   const eventsRef = useRef(events)
   eventsRef.current = events
   const titleRefreshTimerRef = useRef<number | null>(null)
-  const lastNetworkErrorRef = useRef<{ message: string; timestamp: number } | null>(null)
+
   const saveRetryBlockedUntilRef = useRef<number>(0)
   /** Échec non passager : pas de relance avant une nouvelle modification de ce dialogue. */
   const failedSaveRef = useRef<{ documentId: string; clientSeq: number } | null>(null)
@@ -140,7 +142,7 @@ export function useDialogueLoader(
       return true
     } catch (err) {
       console.error('Erreur sauvegarde avant chargement:', err)
-      toast(`Impossible de sauvegarder avant changement: ${getErrorMessage(err)}`, 'error')
+      toast(failureMessage("Scène non enregistrée, l'autre n'a pas été ouverte", err), 'error')
       return false
     }
   }, [notifySaveOutcome, toast])
@@ -162,7 +164,7 @@ export function useDialogueLoader(
         console.warn('Enregistrement en quittant la scène incomplet :', err)
         // L'indicateur de la scène est démonté : seul un toast peut encore le dire.
         toastRef.current(
-          isDeletedDocumentError(err) ? DELETED_DIALOGUE_MESSAGE : `Sauvegarde automatique échouée: ${getErrorMessage(err)}`,
+          isDeletedDocumentError(err) ? DELETED_DIALOGUE_MESSAGE : failureMessage(SCENE_NOT_SAVED, err),
           'error',
         )
       })
@@ -276,7 +278,7 @@ export function useDialogueLoader(
           return
         }
         setIsLoadingDialogue(false)
-        toast(getErrorMessage(err), 'error')
+        toast(failureMessage('Scène non ouverte', err), 'error')
       }
     }
 
@@ -295,27 +297,7 @@ export function useDialogueLoader(
       }
       // Hors ligne, l'indicateur dit déjà « MODIFICATIONS GARDÉES » : un toast d'erreur le contredirait.
       if (isNetworkSaveError(err)) return
-      const errorMessage = getErrorMessage(err)
-      const isNetworkError =
-        errorMessage.includes('connexion au serveur') ||
-        errorMessage.includes('connecter au serveur')
-      const now = Date.now()
-      const shouldShowToast =
-        !isNetworkError ||
-        !lastNetworkErrorRef.current ||
-        lastNetworkErrorRef.current.message !== errorMessage ||
-        now - lastNetworkErrorRef.current.timestamp > 10000
-      if (!shouldShowToast) return
-      toast(
-        isNetworkError
-          ? 'Sauvegarde automatique suspendue (serveur inaccessible)'
-          : `Sauvegarde automatique échouée: ${errorMessage}`,
-        'error',
-        isNetworkError ? 5000 : undefined,
-      )
-      if (isNetworkError) {
-        lastNetworkErrorRef.current = { message: errorMessage, timestamp: now }
-      }
+      toast(failureMessage(SCENE_NOT_SAVED, err), 'error')
     }
 
     const send = (storeFilename: string) => {
@@ -425,7 +407,7 @@ export function useDialogueLoader(
     } catch (err) {
       const fieldErrorCount = useGraphStore.getState().documentFieldErrors.length
       if (fieldErrorCount === 0) {
-        toast(`Erreur lors de la sauvegarde: ${getErrorMessage(err)}`, 'error')
+        toast(failureMessage(SCENE_NOT_SAVED, err), 'error')
       }
     } finally {
       setIsLoadingDialogue(false)

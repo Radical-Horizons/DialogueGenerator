@@ -20,6 +20,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useToast } from '../../shared'
+import { RetryNotice } from '../../shared/RetryNotice'
 import { useDialogueBatchActions } from '../../../hooks/useDialogueBatchActions'
 import { BatchExportSummaryBanner } from '../../unityDialogues/BatchExportSummaryBanner'
 import { DialogueBatchDialogs } from '../../unityDialogues/DialogueBatchDialogs'
@@ -51,7 +52,8 @@ import { useShownScenes } from './home/useShownScenes'
 export interface SceneHomeProps {
   scenes: UnityDialogueMetadata[] | null
   isLoading: boolean
-  loadError: boolean
+  loadFailure: string | null
+  onRetryLoad: () => void
   /** Absent pour l'invité : ni bouton, ni création. */
   onCreateScene?: () => void
   creating: boolean
@@ -76,7 +78,8 @@ export interface SceneHomeProps {
 export function SceneHome({
   scenes,
   isLoading,
-  loadError,
+  loadFailure,
+  onRetryLoad,
   onCreateScene,
   creating,
   createError,
@@ -109,6 +112,13 @@ export function SceneHome({
       if (useSceneHomeStore.getState().filters.collectionId === collectionId) setFilters({ collectionId: null })
     },
     [setFilters],
+  )
+  const titleOf = useCallback(
+    (documentId: string) => {
+      const scene = scenes?.find(({ filename }) => dialogueDocumentId(filename) === documentId)
+      return scene ? getDialogueDisplayTitle(scene) : documentId
+    },
+    [scenes],
   )
   const openFromReport = useCallback(
     (documentId: string, focusNodeId?: string) => onOpenSceneAt?.(documentId, focusNodeId),
@@ -224,6 +234,8 @@ export function SceneHome({
           onDismiss={actions.batch.dismissSummary}
           onRetryFailed={() => void actions.batch.retryFailedExports()}
           onDownloadAll={() => void actions.downloadAllExported()}
+          titleOf={titleOf}
+          onOpenDialogue={openFromReport}
         />
       )}
       {/* Titre, filtres et sélection restent en place ; REPRENDRE défile avec la liste. Au téléphone,
@@ -250,10 +262,8 @@ export function SceneHome({
           </div>
         )}
         {isLoading && !scenes && <p style={{ ...secondaryText, padding: '20px 0' }}>Chargement des scènes…</p>}
-        {loadError && !scenes && (
-          <p role="alert" style={{ ...secondaryText, padding: '20px 0' }}>
-            Les scènes n'ont pas pu être lues.
-          </p>
+        {loadFailure && !scenes && (
+          <RetryNotice message={loadFailure} onRetry={onRetryLoad} style={{ padding: '20px 0' }} />
         )}
         {hasList && shown.length === 0 && (
           <NoSceneMatches searchPending={searchPending} canCreate={Boolean(onCreateScene)} compact={compact} />
@@ -304,7 +314,7 @@ export function SceneHome({
           onDeleteError={(message) => toast(`Suppression impossible : ${message}`, 'error')}
         />
       )}
-      <DialogueBatchDialogs actions={actions} />
+      <DialogueBatchDialogs actions={actions} titleOf={titleOf} />
     </section>
   )
 }

@@ -4,15 +4,31 @@ import { useHelpLinkState } from '../../hooks/useOpenHelp'
 import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { helpHref } from '../../utils/helpRoute'
+import { srOnlyStyle } from '../../utils/srOnlyStyle'
 
 export interface HelpLinkProps extends Omit<LinkProps, 'to' | 'state'> {
   guideId?: string | null
   sectionId?: string | null
+  /** Depuis un champ : la scène, le popover et la saisie restent en place. */
+  newTab?: boolean
 }
 
-export function HelpLink({ guideId, sectionId, ...rest }: HelpLinkProps) {
+export function HelpLink({ guideId, sectionId, newTab = false, children, ...rest }: HelpLinkProps) {
   const state = useHelpLinkState()
   const isGuest = useAuthStore(selectIsGuest)
   if (isGuest) return null
-  return <Link {...rest} to={helpHref(guideId, sectionId)} state={state} />
+  const to = helpHref(guideId, sectionId)
+  if (newTab) {
+    return (
+      <Link {...rest} to={to} target="_blank" rel="noopener">
+        {children} <span aria-hidden="true">↗</span>
+        <span style={srOnlyStyle}>(nouvel onglet)</span>
+      </Link>
+    )
+  }
+  return (
+    <Link {...rest} to={to} state={state}>
+      {children}
+    </Link>
+  )
 }

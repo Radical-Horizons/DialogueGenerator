@@ -47,6 +47,7 @@ import {
   type MechanicOccurrence,
 } from '../../../utils/mechanicsOccurrences'
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
+import { InactiveAction } from '../../shared/InactiveAction'
 import { focusSceneFallback } from '../focusSceneFallback'
 import { SceneDialog } from '../SceneWindow'
 import { buttonBox, buttonStyle, fieldStyle, monoLabel, rowLabel, rowStyle } from '../sceneStyles'
@@ -131,6 +132,30 @@ function useTargetResolution(kind: MechanicKind, raw: string) {
   }, [raw, status, empty, kind, traitCatalog.traits, skillCatalog.skills, flagIds])
   const loading = status === 'loading' || status === 'idle'
   return { resolution, options, loading, unavailable: !loading && (status === 'error' || empty) }
+}
+
+/** Pourquoi « Appliquer » attend, dans l'ordre où l'auteur remplit la fenêtre. */
+function applyInactiveReason({
+  from,
+  target,
+  unavailable,
+  total,
+  unread,
+}: {
+  from: string
+  target: string | null
+  unavailable: boolean
+  /** Occurrences trouvées, lecture seule comprise. */
+  total: number
+  /** Les autres scènes n'ont pas pu être lues. */
+  unread: boolean
+}): string {
+  if (unavailable) return 'Catalogue injoignable : renommage impossible.'
+  if (!from) return 'Choisir la valeur à renommer.'
+  if (target === null) return 'Choisir la nouvelle mécanique.'
+  if (from === target) return 'Choisir une mécanique différente.'
+  if (total > 0) return 'Toutes les scènes concernées sont en lecture seule.'
+  return unread ? "Les autres scènes n'ont pas pu être lues." : 'Aucune occurrence à renommer.'
 }
 
 export function RenameMechanicWindow() {
@@ -235,6 +260,11 @@ export function RenameMechanicWindow() {
   const writableTotal = groups.filter((group) => group.writable).reduce((sum, group) => sum + group.occurrences.length, 0)
   const waitingPreview = scope === 'all' && target !== null && !sameAsSource && from.trim() !== '' && (previewLoading || (!preview && !previewError))
   const canApply = target !== null && !sameAsSource && writableTotal > 0 && !waitingPreview && !applying
+  const pending = applying || waitingPreview || loading
+  const inactiveReason =
+    canApply || pending
+      ? null
+      : applyInactiveReason({ from: from.trim(), target, unavailable, total, unread: previewError !== null })
 
   const changeKind = (next: MechanicKind) => {
     setKind(next)
@@ -423,16 +453,18 @@ export function RenameMechanicWindow() {
         {summary && <RenameSummary summary={summary} target={target ?? to.trim()} />}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: redesignSpacing.sm }}>
-          <button
-            type="button"
-            data-testid="rename-mechanic-apply"
-            disabled={!canApply}
-            onClick={() => void apply()}
-            className="dg-btn-primary"
-            style={buttonBox}
-          >
-            {applying ? 'Application…' : 'Appliquer'}
-          </button>
+          <InactiveAction reason={inactiveReason}>
+            <button
+              type="button"
+              data-testid="rename-mechanic-apply"
+              disabled={pending}
+              onClick={() => void apply()}
+              className="dg-btn-primary"
+              style={buttonBox}
+            >
+              {applying ? 'Application…' : 'Appliquer'}
+            </button>
+          </InactiveAction>
         </div>
       </div>
     </SceneDialog>

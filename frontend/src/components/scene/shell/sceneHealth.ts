@@ -44,7 +44,7 @@ export function exportCheckLine(check: ExportCheck): string {
     case 'valid':
       return `EXPORT : VALIDATION STRICTE · VALIDE · ${hhmm(check.at)}${staleSuffix(check.stale)}`
     case 'invalid':
-      return `EXPORT : VALIDATION STRICTE · ${count(check.errors.length, 'ERREUR').toLocaleUpperCase('fr-FR')} · ${hhmm(check.at)}${staleSuffix(check.stale)}`
+      return `EXPORT : VALIDATION STRICTE · ${count(check.issues.length, 'ERREUR').toLocaleUpperCase('fr-FR')} · ${hhmm(check.at)}${staleSuffix(check.stale)}`
     case 'failed':
       return 'EXPORT : VÉRIFICATION IMPOSSIBLE'
   }

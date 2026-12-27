@@ -1,6 +1,10 @@
 import { useGraphViewStore, type SceneCheckKind } from '../../../../store/graphViewStore'
 import { useSceneDiagnosticsStore } from '../../../../store/sceneDiagnosticsStore'
 import { redesignHairline, redesignText } from '../../../../theme/redesignTokens'
+import { exportIssueWhere, revealExportIssue } from '../../../../store/utils/exportIssuePlace'
+import type { SceneView } from '../../../../utils/sceneRoute'
+import { SchemaValidationIssueList } from '../../../graph/SchemaValidationIssueList'
+import { RetryNotice } from '../../../shared/RetryNotice'
 import { exportCheckLine } from '../sceneHealth'
 import { popoverLinkStyle, statusColors } from '../statusBarStyles'
 import { checkUnityExport } from './checkUnityExport'
@@ -19,10 +23,12 @@ const OTHER_CHECKS: { kind: SceneCheckKind | 'flags'; label: string }[] = [
 
 /** Pied du popover : les vérifications qui se demandent (relecture, export Unity, et les autres). */
 export function HealthFooter({
+  view,
   canReview,
   onClose,
   onOpenFlags,
 }: {
+  view: SceneView | undefined
   canReview: boolean
   onClose: () => void
   onOpenFlags: () => void
@@ -69,23 +75,25 @@ export function HealthFooter({
       >
         {exportCheckLine(exportCheck)}
       </span>
-      {exportCheck.status === 'invalid' && exportCheck.errors.length > 0 && (
-        <ul
-          data-testid="scene-health-export-errors"
-          style={{ margin: 0, paddingLeft: 14, fontSize: '12px', lineHeight: 1.45, color: redesignText.body }}
-        >
-          {exportCheck.errors.slice(0, MAX_EXPORT_ERRORS).map((message, i) => (
-            <li key={i}>{message}</li>
-          ))}
-          {exportCheck.errors.length > MAX_EXPORT_ERRORS && (
-            <li>{`… et ${exportCheck.errors.length - MAX_EXPORT_ERRORS} autres`}</li>
-          )}
-        </ul>
+      {exportCheck.status === 'invalid' && (
+        <SchemaValidationIssueList
+          issues={exportCheck.issues}
+          variant="error"
+          max={MAX_EXPORT_ERRORS}
+          whereOf={exportIssueWhere}
+          onReveal={(issue) => {
+            revealExportIssue(issue, view)
+            onClose()
+          }}
+          testIdPrefix="scene-health-export-error"
+        />
       )}
       {exportCheck.status === 'failed' && (
-        <span data-testid="scene-health-export-failed" style={{ fontSize: '12px', color: redesignText.secondary }}>
-          {exportCheck.message}
-        </span>
+        <RetryNotice
+          testId="scene-health-export-failed"
+          message={exportCheck.message}
+          onRetry={() => void checkUnityExport()}
+        />
       )}
       <span style={{ ...healthMono, lineHeight: 1.7, color: redesignText.muted }}>
         AUTRES VÉRIFICATIONS :{' '}

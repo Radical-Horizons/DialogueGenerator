@@ -6,6 +6,7 @@ import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useTemplateSessionStore } from '../store/templateSessionStore'
 import type { UserResponse } from '../types/api'
+import { apiRefusal } from '../testFixtures/apiErrors'
 
 const toastMock = vi.fn()
 
@@ -79,7 +80,7 @@ describe('useDialogueLoader', () => {
       position: { x: 0, y: 0 },
       data: { line: 'previous' },
     }
-    const message = 'Scène introuvable (ID : disparue)'
+    const message = 'Scène introuvable.'
     const load = vi.fn().mockRejectedValue({ response: { status: 404, data: { error: { code: 'NOT_FOUND', message } } } })
     useGraphStore.setState({
       nodes: [keepNode],
@@ -98,12 +99,13 @@ describe('useDialogueLoader', () => {
 
     expect(load).toHaveBeenCalledExactlyOnceWith('disparue')
     expect(useGraphStore.getState().nodes).toEqual([keepNode])
-    expect(toastMock).toHaveBeenCalledExactlyOnceWith(message, 'error')
+    expect(toastMock).toHaveBeenCalledExactlyOnceWith('Scène non ouverte : scène introuvable.', 'error')
   })
 
   it('autosave circuit breaker: attempts save when unsaved changes exist', async () => {
+    // Le texte du refus parle de connexion : seul le code compte, l'échec se dit comme un autre.
     const saveDialogueMock = vi.fn().mockRejectedValue(
-      Object.assign(new Error('Forbidden'), { response: { status: 403 } })
+      apiRefusal('Impossible de se connecter au serveur de scènes.', { status: 403 })
     )
     useGraphStore.setState({
       saveDialogue: saveDialogueMock,
@@ -127,15 +129,12 @@ describe('useDialogueLoader', () => {
       { timeout: 500 }
     )
 
-    // After 4xx error, toast was called with autosave error message
-    expect(
-      toastMock.mock.calls.some(
-        (call) =>
-          typeof call[0] === 'string' &&
-          call[0].includes('Sauvegarde automatique') &&
-          call[1] === 'error'
-      )
-    ).toBe(true)
+    await waitFor(() =>
+      expect(toastMock).toHaveBeenCalledWith(
+        'Scène non enregistrée : impossible de se connecter au serveur de scènes.',
+        'error',
+      ),
+    )
   })
 
   it('requestSave : enregistre aussitôt et le dit', async () => {

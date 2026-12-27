@@ -6,6 +6,7 @@ lisibles (plutôt que des centaines de shards bruts).
 from __future__ import annotations
 
 import json
+import logging
 import re
 import unicodedata
 import zipfile
@@ -27,6 +28,8 @@ from services.gdd_relation_resolver import (
 )
 from services.gdd_notion_sync_utils import normalize_notion_id
 
+logger = logging.getLogger(__name__)
+
 _MAX_FILES_DEFAULT = 64
 # NotebookLM : ~500 000 mots / source (~3 M caractères FR) ; marge sous le plafond officiel.
 _MAX_EXPORT_CHARS_PER_PART = 3_000_000
@@ -37,6 +40,12 @@ _MIN_STANDALONE_FILE_CHARS = 120_000
 
 _RE_SPLIT_FICHIER = re.compile(r"(?=\n## Fichier : )")
 _RE_SPLIT_RECORD = re.compile(r"(?=\n## \d+\.\s)")
+
+
+def _export_too_big(reason: str) -> ValueError:
+    """Export au-delà des limites de NotebookLM : le geste à l'écran, le détail au journal."""
+    logger.warning("Export NotebookLM trop gros : %s", reason)
+    return ValueError("Export trop gros : réduire le nombre de bases.")
 
 
 def _fold_stem(stem: str) -> str:
@@ -713,10 +722,7 @@ def _pack_bucket_markdown_files(
     """Découpe un bucket en un ou plusieurs fichiers Markdown sans dépasser ``max_chars``."""
     hdr_budget = max(len(first_header), len(continuation_header))
     if len(first_header) >= max_chars:
-        raise ValueError(
-            f"L'en-tête du bucket {slug!r} (titre + Vision.json éventuel) dépasse la limite "
-            f"max_chars={max_chars}. Réduisez Vision.json ou augmentez max_chars_per_part."
-        )
+        raise _export_too_big(f"en-tête de {slug!r} au-delà de {max_chars} caractères")
     if max_chars <= hdr_budget + 512:
         raise ValueError("max_chars_per_part trop petit pour les en-têtes de bucket")
     max_piece = max(16_384, max_chars - hdr_budget - 128)
@@ -740,10 +746,7 @@ def _pack_bucket_markdown_files(
         nonlocal part_index, current, files
         part_index += 1
         if part_index > _MAX_PARTS_PER_BUCKET:
-            raise ValueError(
-                f"Bucket {slug!r} dépasse {_MAX_PARTS_PER_BUCKET} fichiers découpés ; "
-                "réduisez le périmètre sync ou augmentez la limite côté outil."
-            )
+            raise _export_too_big(f"{slug!r} au-delà de {_MAX_PARTS_PER_BUCKET} fichiers")
         files.append((_bucket_part_filename(slug, part_index), current))
         current = continuation_header
 
@@ -896,10 +899,7 @@ def build_notebooklm_markdown_parts(
         out = [("01-gdd-export.md", readme)]
 
     if len(out) > max_files:
-        raise ValueError(
-            f"L'export nécessiterait {len(out)} fichiers Markdown (> max_files={max_files}). "
-            "Augmentez le paramètre max_files de la requête."
-        )
+        raise _export_too_big(f"{len(out)} fichiers, {max_files} au plus")
     return out
 
 

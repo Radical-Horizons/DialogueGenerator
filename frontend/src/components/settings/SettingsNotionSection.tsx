@@ -13,9 +13,8 @@ import { GddNotionSyncSection } from '../generation/GddNotionSyncSection'
 import { VocabularyGuidesTab } from '../generation/VocabularyGuidesTab'
 import { ErrorBoundary } from '../shared/ErrorBoundary'
 import { StyledSelect } from '../shared/StyledSelect'
-import { InfoIcon } from '../shared/Tooltip'
+import { HELP_TERMS } from '../../utils/helpTerms'
 import { theme } from '../../theme'
-import { remSize } from '../../theme/uiTypography'
 import { redesignAccent, redesignFont, redesignText } from '../../theme/redesignTokens'
 import { SettingsBlock } from './SettingsBlock'
 import { settingsHairline, settingsOutlineButton } from './settingsStyles'
@@ -88,13 +87,13 @@ export function SettingsNotionSection({ notionResumeAvailable }: { notionResumeA
           />
         </ErrorBoundary>
       </SettingsBlock>
-      <SettingsBlock id="context" title="CONTEXTE" hint="Champs des fiches envoyés au modèle dans le contexte narratif.">
+      <SettingsBlock id="context" title={HELP_TERMS.settingsContext.name} hint={HELP_TERMS.settingsContext.definition}>
         <ContextFields onDetectAll={handleDetectAll} showOnlyEssential={false} />
       </SettingsBlock>
-      <SettingsBlock id="metadata" title="MÉTADONNÉES" hint="Champs de métadonnées des fiches envoyés au modèle.">
+      <SettingsBlock id="metadata" title={HELP_TERMS.settingsMetadata.name} hint={HELP_TERMS.settingsMetadata.definition}>
         <ContextFields onDetectAll={handleDetectAll} showOnlyEssential />
       </SettingsBlock>
-      <SettingsBlock id="vocabulary" title="VOCABULAIRE & GUIDES">
+      <SettingsBlock id="vocabulary" title={HELP_TERMS.settingsVocabulary.name} hint={HELP_TERMS.settingsVocabulary.definition}>
         <ErrorBoundary fallback={<LoadError what="du vocabulaire et des guides" />}>
           <VocabularyGuidesTab />
         </ErrorBoundary>
@@ -158,22 +157,9 @@ function ContextFields({ onDetectAll, showOnlyEssential }: { onDetectAll: () => 
             </option>
           ))}
         </StyledSelect>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <button type="button" onClick={onDetectAll} style={buttonStyle}>
-            Détecter automatiquement tous les champs
-          </button>
-          <InfoIcon
-            content={
-              <div>
-                <div style={{ marginBottom: '0.5rem', fontWeight: 'bold' }}>Conseil</div>
-                <div style={{ fontSize: remSize('body') }}>
-                  Utilisez ce bouton pour découvrir automatiquement tous les champs disponibles dans vos fiches GDD.
-                </div>
-              </div>
-            }
-            position="bottom"
-          />
-        </span>
+        <button type="button" onClick={onDetectAll} style={buttonStyle}>
+          Détecter automatiquement tous les champs
+        </button>
         <button
           type="button"
           onClick={() =>

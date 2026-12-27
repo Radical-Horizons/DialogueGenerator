@@ -15,6 +15,7 @@ from services.gdd_image_service import (
 )
 from services.gdd_notion_atomic_io import write_json_atomic
 from services.gdd_notion_manifest import GddNotionManifest, content_digest
+from services.gdd_notion_sync_errors import GddCategoryFileUnreadableError
 from services.gdd_notion_sync_mapper import merge_records_by_nom
 from services.gdd_notion_sync_mirror import resolve_gdd_live_path_for_category_file
 from services.gdd_notion_sync_utils import (
@@ -133,14 +134,14 @@ def _records_on_disk(path: Path) -> List[Dict[str, Any]]:
     """Fiches d'une base tenue en un seul fichier ; aucune si elle n'a jamais été écrite.
 
     Raises:
-        ValueError: Fichier illisible : y fusionner une fiche effacerait toutes les autres.
+        GddCategoryFileUnreadableError: Fichier illisible : y fusionner une fiche effacerait toutes les autres.
     """
     if not path.exists():
         return []
     try:
         records = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
-        raise ValueError(
+        raise GddCategoryFileUnreadableError(
             f"{path.name} est illisible (marques de conflit git ?). "
             "Lancez une synchronisation complète : elle relit toute la base."
         ) from exc

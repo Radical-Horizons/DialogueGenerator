@@ -5,7 +5,7 @@
  */
 import { useState, useCallback } from 'react'
 import { useGraphStore } from '../store/graphStore'
-import { getErrorMessage } from '../types/errors'
+import { failureMessage } from '../types/errors'
 import { removeNodesWithUndoToast } from './useNodeRemovalToast'
 import type { UseToastFn } from '../store/toastStore'
 
@@ -40,11 +40,10 @@ export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn 
     if (selectedNodeIds.length <= 1) return
     const { deleted, failed } = removeNodesWithUndoToast(selectedNodeIds)
     if (failed.length > 0) {
-      const failureDetail = failed
-        .map((f) => (f.reason ? `${f.id} (${f.reason})` : f.id))
-        .join(', ')
       toast(
-        `${deleted.length} nœud${deleted.length > 1 ? 's' : ''} supprimé(s), ${failed.length} échec(s): ${failureDetail}`,
+        `${deleted.length} ${deleted.length > 1 ? 'répliques supprimées' : 'réplique supprimée'} ; ${
+          failed.length > 1 ? `${failed.length} n'étaient plus` : "1 n'était plus"
+        } dans la scène.`,
         'warning',
         5000
       )
@@ -88,7 +87,7 @@ export function useBatchOperations(toast: UseToastFn): UseBatchOperationsReturn 
         notifyBatchOperationApplied(ids.length)
       }
     } catch (err) {
-      toast(`Erreur lors de la validation: ${getErrorMessage(err)}`, 'error')
+      toast(failureMessage('Validation impossible', err), 'error')
     }
   }, [notifyBatchOperationApplied, toast])
 

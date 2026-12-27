@@ -30,7 +30,7 @@ import {
   redesignSurface,
   redesignText,
 } from '../../theme/redesignTokens'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage, getErrorMessage } from '../../types/errors'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
 import { SCENE_BINDER_QUERY_KEY } from '../../utils/sceneBinderQuery'
 import { buildSceneHref } from '../../utils/sceneRoute'
@@ -48,6 +48,7 @@ import {
   type BackupStatus,
   type BackupTone,
 } from './backupsModel'
+import { RetryNotice } from '../shared/RetryNotice'
 import { BackupAlertBlock } from './BackupAlertBlock'
 import { settingsHairline, settingsMonoLabel, settingsOutlineButton } from './settingsStyles'
 
@@ -85,14 +86,11 @@ export function BackupsSettings({ stacked }: BackupsSettingsProps) {
 
   if (!backups) {
     return query.isError ? (
-      <div role="alert" style={{ borderTop: settingsHairline, padding: '14px 0', display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '13px', color: redesignText.body }}>
-          Sauvegardes indisponibles : {getErrorMessage(query.error)}
-        </span>
-        <button type="button" onClick={() => void query.refetch()} style={button}>
-          Réessayer
-        </button>
-      </div>
+      <RetryNotice
+        message={failureMessage('Sauvegardes indisponibles', query.error)}
+        onRetry={() => void query.refetch()}
+        style={{ borderTop: settingsHairline, padding: '14px 0' }}
+      />
     ) : (
       <p role="status" style={{ ...settingsMonoLabel, borderTop: settingsHairline, margin: 0, padding: '14px 0' }}>
         LECTURE DES ARCHIVES…
@@ -386,9 +384,12 @@ function ArchivedScenes({ archiveId, panelId, stacked }: { archiveId: string; pa
         </p>
       )}
       {query.isError && (
-        <p role="alert" style={{ margin: 0, padding: '14px 0', borderTop: settingsHairline, fontSize: '13px', color: redesignState.error }}>
-          {getErrorMessage(query.error)}
-        </p>
+        <RetryNotice
+          message={failureMessage('Scènes de cette sauvegarde illisibles', query.error)}
+          onRetry={() => void query.refetch()}
+          busy={query.isFetching}
+          style={{ padding: '14px 0', borderTop: settingsHairline }}
+        />
       )}
       {query.data && shown.length === 0 && (
         <p style={{ margin: 0, padding: '14px 0', borderTop: settingsHairline, fontSize: '13px', color: redesignText.secondary }}>

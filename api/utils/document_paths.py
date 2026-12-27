@@ -1,4 +1,4 @@
-"""Dossiers des fichiers d'un dialogue (document, disposition, journal), 422 s'ils manquent."""
+"""Dossiers des fichiers d'un dialogue (document, disposition, journal), 503 s'ils manquent."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 from api.exceptions import ValidationException
 from services.configuration_service import ConfigurationService
 from services.document_id_validation import validate_document_id
-from services.unity_persisted_document_io import resolve_unity_dir
+from services.unity_persisted_document_io import ScenesFolderUnavailableError, resolve_unity_dir
 
 
 def require_document_id(document_id: str, request_id: str) -> str:
@@ -25,11 +25,7 @@ def require_document_id(document_id: str, request_id: str) -> str:
 def _sibling_dir(path: str | Path | None, request_id: str) -> Path:
     """Dossier frère de ``Dialogue`` : absent dès que le chemin des dialogues l'est."""
     if not path:
-        raise ValidationException(
-            message="Le chemin Unity dialogues n'est pas configuré.",
-            details={"field": "unity_dialogues_path"},
-            request_id=request_id,
-        )
+        raise ScenesFolderUnavailableError(request_id)
     return Path(path)
 
 
@@ -41,7 +37,8 @@ def resolve_document_base(
     """Valide ``document_id`` et retourne ``(dossier des dialogues, identifiant)``.
 
     Raises:
-        ValidationException: Identifiant invalide ou chemin Unity absent.
+        ValidationException: Identifiant invalide.
+        ScenesFolderUnavailableError: Dossier des scènes inaccessible.
     """
     doc_id = require_document_id(document_id, request_id)
     return resolve_unity_dir(config_service, request_id), doc_id

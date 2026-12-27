@@ -9,14 +9,17 @@ import { useContextConfigStore } from '../../store/contextConfigStore'
 import { useGraphStore } from '../../store/graphStore'
 import { openSceneContext } from '../../store/slices/sceneSlice'
 import { openDialogueId, openDialogueRef } from '../../store/utils/dialogueOrigin'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
 import { CATEGORIES_WITH_MODE, NARRATIVE_CATEGORIES } from '../../utils/sceneSheet'
 import * as unityDialoguesAPI from '../../api/unityDialogues'
 import { ModelSelector } from '../generation/ModelSelector'
 import { PromptsTab } from '../generation/PromptsTab'
 import { ErrorBoundary } from '../shared/ErrorBoundary'
+import { RetryNotice } from '../shared/RetryNotice'
 import { StyledSelect } from '../shared/StyledSelect'
-import { InfoIcon } from '../shared/Tooltip'
+import { HELP_TERMS } from '../../utils/helpTerms'
+import { useFieldHelp } from '../help/useFieldHelp'
+import { InactiveAction } from '../shared/InactiveAction'
 import { UsageDashboard } from '../usage/UsageDashboard'
 import { GenerationLogsPanel } from '../usage/GenerationLogsPanel'
 import { theme } from '../../theme'
@@ -65,7 +68,7 @@ export function SettingsModelsSection({
           <ModelSelector style={{ minHeight: 32 }} />
         </div>
       </SettingsBlock>
-      <SettingsBlock id="budget" title="BUDGET LLM">
+      <SettingsBlock id="budget" title={HELP_TERMS.settingsBudget.name} hint={HELP_TERMS.settingsBudget.definition}>
         <div style={{ maxWidth: 520 }}>
           <BudgetSettings onSaveStateChange={onSaveStateChange} />
         </div>
@@ -77,16 +80,16 @@ export function SettingsModelsSection({
       >
         <SceneGenerationSettings onSaveStateChange={onSaveStateChange} />
       </SettingsBlock>
-      <SettingsBlock id="organization" title="ORGANISATION DU PROMPT">
+      <SettingsBlock id="organization" title={HELP_TERMS.settingsOrganization.name} hint={HELP_TERMS.settingsOrganization.definition}>
         <PromptOrganization />
       </SettingsBlock>
-      <SettingsBlock id="prompts" title="PROMPTS">
+      <SettingsBlock id="prompts" title={HELP_TERMS.settingsPrompts.name} hint={HELP_TERMS.settingsPrompts.definition}>
         <PromptsTab />
       </SettingsBlock>
-      <SettingsBlock id="usage" title="USAGE IA">
+      <SettingsBlock id="usage" title={HELP_TERMS.settingsUsage.name} hint={HELP_TERMS.settingsUsage.definition}>
         <UsageDashboard />
       </SettingsBlock>
-      <SettingsBlock id="logs" title="LOGS DE GÉNÉRATION">
+      <SettingsBlock id="logs" title={HELP_TERMS.settingsLogs.name} hint={HELP_TERMS.settingsLogs.definition}>
         <GenerationLogs />
       </SettingsBlock>
     </>
@@ -104,8 +107,19 @@ function openSceneElements(): Record<string, string[]> {
   return elements
 }
 
+const MODES_HELP = {
+  name: "mode d'organisation",
+  content: (
+    <span>
+      Par défaut : ordre de la configuration. Narratif : identité, caractérisation, voix, histoire, mécaniques.
+      Minimal : champs essentiels seulement.
+    </span>
+  ),
+}
+
 /** Mode d'organisation (persisté par `contextConfigStore`) et prévisualisation du contexte. */
 function PromptOrganization() {
+  const modes = useFieldHelp(MODES_HELP)
   const organization = useContextConfigStore((s) => s.organization)
   const setOrganization = useContextConfigStore((s) => s.setOrganization)
   const getPreview = useContextConfigStore((s) => s.getPreview)
@@ -124,7 +138,7 @@ function PromptOrganization() {
       setPreviewText(response.preview)
       setPreviewTokens(response.tokens)
     } catch (err) {
-      setPreviewError(`Prévisualisation impossible : ${getErrorMessage(err)}`)
+      setPreviewError(failureMessage('Prévisualisation impossible', err))
     } finally {
       setIsLoadingPreview(false)
     }
@@ -137,23 +151,9 @@ function PromptOrganization() {
           <label htmlFor="prompt-organization" style={{ ...redesignMonoLabelStyle, fontSize: '10px', color: redesignText.label }}>
             Mode d&apos;organisation
           </label>
-          <InfoIcon
-            content={
-              <div>
-                <div style={{ marginBottom: '0.5rem', fontWeight: 'bold' }}>Modes d'Organisation</div>
-                <div style={{ fontSize: remSize('body') }}>
-                  <p style={{ margin: '0.25rem 0' }}><strong>Par défaut :</strong> Ordre linéaire selon la configuration</p>
-                  <p style={{ margin: '0.25rem 0' }}><strong>Narratif :</strong> Groupement logique (Identité → Caractérisation → Voix → Background → Mécaniques)</p>
-                  <p style={{ margin: '0.25rem 0' }}><strong>Minimal :</strong> Seulement les champs essentiels pour la génération</p>
-                </div>
-                <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: `1px solid ${theme.border.primary}`, fontSize: remSize('body') }}>
-                  <strong>Conseil :</strong> Le mode "Narratif" améliore la compréhension du LLM en organisant logiquement les informations.
-                </div>
-              </div>
-            }
-            position="right"
-          />
+          {modes.button}
         </div>
+        {modes.note && <div style={{ maxWidth: 640, marginBottom: redesignSpacing.sm }}>{modes.note}</div>}
         <StyledSelect
           id="prompt-organization"
           value={organization}
@@ -168,31 +168,16 @@ function PromptOrganization() {
       </div>
 
       <div style={{ marginBottom: redesignSpacing.lg, display: 'flex', alignItems: 'center', gap: redesignSpacing.sm }}>
-        <button
-          type="button"
-          onClick={() => void handlePreview()}
-          disabled={isLoadingPreview || sceneName === null}
-          style={{
-            ...settingsOutlineButton,
-            cursor: isLoadingPreview || sceneName === null ? 'not-allowed' : 'pointer',
-            opacity: isLoadingPreview || sceneName === null ? 0.6 : 1,
-          }}
-        >
-          {isLoadingPreview ? 'Chargement…' : 'Prévisualiser le contexte'}
-        </button>
-        <InfoIcon
-          content={
-            <div>
-              <div style={{ marginBottom: '0.5rem', fontWeight: 'bold' }}>Conseils</div>
-              <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: remSize('body') }}>
-                <li style={{ marginBottom: '0.25rem' }}>Utilisez "Détecter automatiquement" (Notion et GDD) pour découvrir tous les champs disponibles</li>
-                <li style={{ marginBottom: '0.25rem' }}>Les champs suggérés sont particulièrement pertinents pour le type de génération</li>
-                <li>Utilisez la prévisualisation pour vérifier le contexte avant de générer</li>
-              </ul>
-            </div>
-          }
-          position="right"
-        />
+        <InactiveAction reason={sceneName === null ? 'Aucune scène ouverte.' : null}>
+          <button
+            type="button"
+            onClick={() => void handlePreview()}
+            disabled={isLoadingPreview}
+            style={settingsOutlineButton}
+          >
+            {isLoadingPreview ? 'Chargement…' : 'Prévisualiser le contexte'}
+          </button>
+        </InactiveAction>
       </div>
 
       <p style={{ margin: `0 0 ${redesignSpacing.md}px`, fontSize: '13px', lineHeight: 1.5, color: redesignText.secondary }}>
@@ -236,7 +221,7 @@ function PromptOrganization() {
 /** Logs de génération (US 1-15) : un dialogue choisi, puis liste + détail, export JSON/CSV. */
 function GenerationLogs() {
   const [selectedDialogueId, setSelectedDialogueId] = useState<string>('')
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['unity-dialogues-list'],
     queryFn: () => unityDialoguesAPI.listUnityDialogues(),
     staleTime: 30_000,
@@ -272,11 +257,19 @@ function GenerationLogs() {
           ))}
         </StyledSelect>
       </div>
+      {error && (
+        <RetryNotice
+          message={failureMessage('Scènes illisibles', error)}
+          onRetry={() => void refetch()}
+          busy={isFetching}
+        />
+      )}
       {selectedDialogueId ? (
         <ErrorBoundary
+          key={selectedDialogueId}
           fallback={
             <div style={{ padding: '1rem', color: theme.state.error.color, border: `1px solid ${theme.border.primary}`, borderRadius: 8 }}>
-              Erreur lors du chargement des logs.
+              L'affichage des logs s'est arrêté. Choisir un autre dialogue ou recharger la page.
             </div>
           }
         >

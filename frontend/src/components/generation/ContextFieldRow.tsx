@@ -1,6 +1,7 @@
 import { theme } from '../../theme'
 import type { FieldInfo } from '../../types/contextFields'
 import { isEnabledFlag } from '../../utils/contextFields'
+import { InactiveAction } from '../shared/InactiveAction'
 import type { FieldNode } from './contextFieldTree'
 
 function fieldIndicator(fieldInfo: FieldInfo, suggestedFields: readonly string[]) {
@@ -46,7 +47,6 @@ function fieldIndicator(fieldInfo: FieldInfo, suggestedFields: readonly string[]
 export function ContextFieldLegend() {
   return (
     <div>
-      <div style={{ marginBottom: '0.5rem', fontWeight: 600 }}>Indicateurs Visuels</div>
       <ul style={{ margin: 0, paddingLeft: '1.25rem', listStyle: 'none' }}>
         <li style={{ marginBottom: '0.25rem' }}>
           <span style={{ color: theme.state.error.color }}>✕</span> Rouge : Champ invalide (n'existe pas dans les données GDD)
@@ -132,24 +132,22 @@ export function ContextFieldRow({
         )}
 
         {isLeaf && (
-          <input
-            type="checkbox"
-            checked={isSelected}
-            disabled={isLocked}
-            onChange={(e) => {
-              e.stopPropagation()
-              if (!isLocked) {
+          <InactiveAction reason={isLocked ? 'Champ essentiel (toujours sélectionné)' : null}>
+            <input
+              type="checkbox"
+              checked={isSelected}
+              onChange={(e) => {
+                e.stopPropagation()
                 onToggle(node.path)
-              }
-            }}
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              marginRight: '0.5rem',
-              cursor: isLocked ? 'not-allowed' : 'pointer',
-              opacity: isLocked ? 0.6 : 1,
-            }}
-            title={isLocked ? 'Champ essentiel (toujours sélectionné)' : undefined}
-          />
+              }}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                marginRight: '0.5rem',
+                cursor: isLocked ? 'not-allowed' : 'pointer',
+                opacity: isLocked ? 0.6 : 1,
+              }}
+            />
+          </InactiveAction>
         )}
 
         {indicator && (

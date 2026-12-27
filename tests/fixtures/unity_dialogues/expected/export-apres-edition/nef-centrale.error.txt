@@ -2,10 +2,19 @@ HTTP 422: {
   "error": {
     "code": "VALIDATION_ERROR",
     "details": {
+      "structured_errors": [
+        {
+          "code": "validation_error",
+          "document_id": "nef-centrale",
+          "message": "Une valeur de cette réplique n'est pas acceptée par Unity (identifiant).",
+          "node_id": "01fed77f-c38e-419b-957f-6c1801baf91e",
+          "path": "nodes.0.id"
+        }
+      ],
       "validation_errors": [
-        "Erreur schéma Unity : champ 'id' — '01fed77f-c38e-419b-957f-6c1801baf91e' is not valid under any of the given schemas"
+        "Une valeur de cette réplique n'est pas acceptée par Unity (identifiant)."
       ]
     },
-    "message": "Le dialogue Unity contient des erreurs de validation"
+    "message": "Export refusé : 1 erreur à corriger."
   }
 }

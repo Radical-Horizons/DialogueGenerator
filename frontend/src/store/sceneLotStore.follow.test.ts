@@ -24,6 +24,7 @@ import { useSceneLotStore } from './sceneLotStore'
 import { writeSlotKey, type LotArrival, type LotArrivalOutcome, type WriteSlotTarget } from './writeSlot/model'
 import { useWriteSlotStore } from './writeSlotStore'
 import { loadScene } from '../testFixtures/loadScene'
+import { apiRefusal, networkFailure } from '../testFixtures/apiErrors'
 
 vi.mock('../api/sceneLots', () => ({
   previewSceneLot: vi.fn(),
@@ -141,17 +142,17 @@ describe('suivi du lot', () => {
     await open(running())
     vi.mocked(getSceneLot).mockRejectedValue(http(404))
     await wait(800)
-    expect(store().pollError).toBe('Lot introuvable : expiré ou supprimé côté serveur')
+    expect(store().pollError).toBe("Lot introuvable : le serveur ne le garde qu'une heure. Relancer le lot.")
     await wait(10_000)
     expect(getSceneLot).toHaveBeenCalledTimes(1)
   })
 
   it('serveur absent trop longtemps : le suivi s’arrête et le dit', async () => {
     await open(running())
-    vi.mocked(getSceneLot).mockRejectedValue(new Error('réseau'))
+    vi.mocked(getSceneLot).mockRejectedValue(networkFailure())
     await wait(120_000)
     expect(getSceneLot).toHaveBeenCalledTimes(31)
-    expect(store().pollError).toBe('réseau')
+    expect(store().pollError).toBe('Serveur injoignable. Vérifier la connexion, puis réessayer.')
   })
 
   it('scène quittée pendant une relecture : la réponse, bonne ou mauvaise, n’écrit rien', async () => {
@@ -382,7 +383,7 @@ describe('aperçu', () => {
   it('aperçu refusé : la raison du serveur s’affiche', async () => {
     vi.mocked(previewSceneLot).mockRejectedValue(http(422, 'VALIDATION', 'Contexte trop long'))
     await act(async () => void (await store().refreshPreview()))
-    expect(store()).toMatchObject({ previewLoading: false, previewError: 'Contexte trop long' })
+    expect(store()).toMatchObject({ previewLoading: false, previewError: 'Estimation indisponible : contexte trop long.' })
   })
 
   it('l’ancre ne relance l’aperçu que tiroir ouvert, en réglage, et si elle change', async () => {
@@ -490,7 +491,7 @@ describe('lancer', () => {
 
   it.each(['SCENE_LOT_EXISTS', 'JOB_ALREADY_RUNNING'])('409 %s, lot illisible : l’erreur de lecture se dit', async (code) => {
     vi.mocked(startSceneLot).mockRejectedValue(http(409, code, 'déjà', { job_id: 'lot-1' }))
-    vi.mocked(getSceneLot).mockRejectedValue(new Error('Lecture impossible'))
+    vi.mocked(getSceneLot).mockRejectedValue(apiRefusal('Lecture impossible'))
     await launch()
     expect(store()).toMatchObject({ launching: false, job: null, launchError: { message: 'Lecture impossible' } })
   })
@@ -510,9 +511,9 @@ describe('interrompre et abandonner', () => {
     expect(cancelSceneLot).not.toHaveBeenCalled()
 
     useSceneLotStore.setState({ job: running() })
-    vi.mocked(cancelSceneLot).mockRejectedValueOnce(new Error('Refusé'))
+    vi.mocked(cancelSceneLot).mockRejectedValueOnce(networkFailure())
     await act(async () => void (await store().cancel()))
-    expect(store()).toMatchObject({ pollError: 'Refusé', job: { status: 'running' } })
+    expect(store()).toMatchObject({ pollError: 'Lot non interrompu : serveur injoignable.', job: { status: 'running' } })
     vi.mocked(cancelSceneLot).mockResolvedValue(job({ status: 'cancelled' }))
     await act(async () => void (await store().cancel()))
     expect(store().job?.status).toBe('cancelled')
@@ -537,9 +538,9 @@ describe('interrompre et abandonner', () => {
   it('abandonner : la revue se vide, l’aperçu est relu ; refusé, tout reste', async () => {
     const stopped = job({ status: 'cancelled' })
     useSceneLotStore.setState({ job: stopped, reviewOpen: true, reviewCurrent: 'START|0|-', reviewRejected: new Set(['START|1|-']) })
-    vi.mocked(abandonSceneLot).mockRejectedValueOnce(new Error('Refusé'))
+    vi.mocked(abandonSceneLot).mockRejectedValueOnce(networkFailure())
     await act(async () => void (await store().abandon()))
-    expect(store()).toMatchObject({ pollError: 'Refusé', job: stopped, reviewOpen: true })
+    expect(store()).toMatchObject({ pollError: 'Lot non abandonné : serveur injoignable.', job: stopped, reviewOpen: true })
 
     vi.mocked(abandonSceneLot).mockResolvedValue(undefined as never)
     await act(async () => void (await store().abandon()))

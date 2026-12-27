@@ -35,7 +35,6 @@ export function SceneBinderRail({ onOpen, onCreateScene, creating = false }: Sce
       <button
         type="button"
         aria-label="Ouvrir le classeur"
-        title="Ouvrir le classeur"
         aria-expanded={false}
         data-testid="scene-binder-open"
         onClick={onOpen}
@@ -48,7 +47,6 @@ export function SceneBinderRail({ onOpen, onCreateScene, creating = false }: Sce
           type="button"
           aria-label="Nouvelle scène"
           aria-keyshortcuts="Alt+N"
-          title="Nouvelle scène · ALT+N"
           data-testid="scene-binder-rail-new"
           onClick={onCreateScene}
           disabled={creating}
@@ -61,7 +59,6 @@ export function SceneBinderRail({ onOpen, onCreateScene, creating = false }: Sce
       <span style={{ flex: 1 }} />
       <HelpLink
         aria-label="Aide"
-        title="Aide"
         data-testid="scene-binder-rail-help"
         style={{ ...binderIconButtonStyle(28), textDecoration: 'none', marginBottom: 14 }}
       >

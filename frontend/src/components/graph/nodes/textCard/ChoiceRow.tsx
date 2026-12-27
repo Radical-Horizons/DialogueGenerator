@@ -293,7 +293,6 @@ export function ChoiceRow({
           {...chainStopProps}
           tabIndex={-1}
           aria-label={`Supprimer la réponse ${num}`}
-          title={`Supprimer la réponse ${num}`}
           onClick={() => onRemove(key)}
           style={cardRemoveChoiceButtonStyle(shown, touch)}
         >

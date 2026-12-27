@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { apiRefusal } from '../../testFixtures/apiErrors'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContextRelevancePanel } from './ContextRelevancePanel'
@@ -220,7 +221,7 @@ describe('ContextRelevancePanel', () => {
   })
 
   it('affiche une erreur si l’API échoue (hors 404)', async () => {
-    mockGetNode.mockRejectedValue(new Error('Erreur serveur simulée'))
+    mockGetNode.mockRejectedValue(apiRefusal('Erreur serveur simulée'))
     mockGetHistory.mockResolvedValue({
       entries: [],
       total_count: 0,

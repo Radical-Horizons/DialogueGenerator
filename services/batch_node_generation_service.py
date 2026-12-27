@@ -12,7 +12,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Unio
 from core.llm.llm_client import ILLMClient
 from services.gdd_context_fingerprint import NotedGddContext
 from services.generation_stream import describe_generation_error
-from services.graph_choice_slots import count_open_slots
+from services.graph_choice_slots import NothingToGenerateError, count_open_slots
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
 from services.unity_node_validation_service import ChoicesMode
 
@@ -142,14 +142,9 @@ def _result_from_generation(
     )
 
 
-def _is_skip_error(message: str) -> bool:
-    """Détecte les erreurs métier à traiter comme skip (pas d'échec LLM)."""
-    lowered = message.lower()
-    return (
-        "déjà connectés" in lowered
-        or "aucun choix disponible" in lowered
-        or "aucun nœud à générer" in lowered
-    )
+def _is_skip_error(exc: ValueError) -> bool:
+    """Vrai si le parent n'avait rien à écrire : il est passé, pas en échec."""
+    return isinstance(exc, NothingToGenerateError)
 
 
 class BatchNodeGenerationService:
@@ -277,7 +272,7 @@ class BatchNodeGenerationService:
                 )
             except ValueError as exc:
                 message = describe_generation_error(exc)[0]
-                if _is_skip_error(message):
+                if _is_skip_error(exc):
                     items.append(
                         BatchParentResult(
                             parent_node_id=parent.parent_node_id,

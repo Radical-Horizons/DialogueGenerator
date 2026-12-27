@@ -2,6 +2,7 @@
 import type { StateCreator } from 'zustand'
 import * as graphAPI from '../../api/graph'
 import type { ContextSelection } from '../../types/api'
+import { AuthorError } from '../../types/errors'
 import type { GenerateNodeResponse } from '../../types/graph'
 import { receivedGddNote } from '../../utils/gddContextNote'
 import { placeReplies, receivedNodesOf } from '../../utils/receivedReplies'
@@ -87,7 +88,7 @@ export const createGenerationSlice: StateCreator<GraphState, [], [], GenerationS
     try {
       // Rien n'attend avant les écritures : ce seul contrôle suffit.
       if (!isOriginStillOpen(origin, get())) {
-        throw new Error(
+        throw new AuthorError(
           `Vous avez changé de dialogue : la génération demandée dans « ${origin.label} » n’a pas été appliquée.`,
         )
       }

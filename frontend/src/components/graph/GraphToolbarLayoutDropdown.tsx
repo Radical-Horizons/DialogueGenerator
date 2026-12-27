@@ -1,5 +1,7 @@
 /** Menu « Disposer ▾ » : espacement et direction des cartes de texte. */
 import { theme } from '../../theme'
+import { PHONE_GRAPH_REASON } from '../../utils/inactiveReasons'
+import { InactiveAction } from '../shared/InactiveAction'
 import { graphToolbarChevronStyle, graphToolbarTextEntryStyle } from './graphToolbarTextEntry'
 import type { GraphToolbarToolsRowProps } from './graphToolbarTypes'
 import { redesignShadow } from '../../theme/redesignTokens'
@@ -13,7 +15,8 @@ const DIRECTIONS = [
 ] as const
 
 export function GraphToolbarLayoutDropdown({
-  canEditGraph,
+  sceneBlocked,
+  phone,
   showAutoLayoutDropdown,
   setShowAutoLayoutDropdown,
   autoLayoutDropdownRef,
@@ -23,7 +26,8 @@ export function GraphToolbarLayoutDropdown({
   handleAutoLayout,
 }: Pick<
   GraphToolbarToolsRowProps,
-  | 'canEditGraph'
+  | 'sceneBlocked'
+  | 'phone'
   | 'showAutoLayoutDropdown'
   | 'setShowAutoLayoutDropdown'
   | 'autoLayoutDropdownRef'
@@ -32,18 +36,21 @@ export function GraphToolbarLayoutDropdown({
   | 'setLayoutSpacingMode'
   | 'handleAutoLayout'
 >) {
+  const reason = sceneBlocked ?? (phone ? PHONE_GRAPH_REASON : null)
   return (
     <div ref={autoLayoutDropdownRef} style={{ position: 'relative' }}>
-      <button
-        onClick={() => canEditGraph && setShowAutoLayoutDropdown((v) => !v)}
-        disabled={!canEditGraph}
-        style={graphToolbarTextEntryStyle({ disabled: !canEditGraph, active: showAutoLayoutDropdown })}
-        title="Auto-layout (Dagre) — choisir la direction"
-        aria-label="Auto-layout (Dagre) — choisir la direction"
-      >
-        <span>Disposer</span>
-        <span style={graphToolbarChevronStyle}>▾</span>
-      </button>
+      <InactiveAction reason={reason}>
+        <button
+          type="button"
+          onClick={() => setShowAutoLayoutDropdown((v) => !v)}
+          style={graphToolbarTextEntryStyle({ disabled: reason !== null, active: showAutoLayoutDropdown })}
+          title="Auto-layout (Dagre) — choisir la direction"
+          aria-label="Auto-layout (Dagre) — choisir la direction"
+        >
+          <span>Disposer</span>
+          <span style={graphToolbarChevronStyle}>▾</span>
+        </button>
+      </InactiveAction>
       {showAutoLayoutDropdown && (
         <div
           role="listbox"

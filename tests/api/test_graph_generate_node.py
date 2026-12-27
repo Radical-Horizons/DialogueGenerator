@@ -532,3 +532,24 @@ async def test_generate_node_single_outcome_writes_one_node(client, mock_generat
     assert [c["connection_type"] for c in data["suggested_connections"]] == ["test-failure"]
     kwargs = mock_generation_service.generate_nodes_for_choice_with_test.call_args.kwargs
     assert kwargs["outcomes"] == ["failure"]
+
+
+@pytest.mark.parametrize("asked", [{"generate_all_choices": True}, {"target_choice_index": 0}])
+def test_nothing_to_generate_has_its_own_code(client, asked):
+    """Réplique sans réponse à écrire : l'interface décide sur le code, le texte peut changer."""
+    request_data = {
+        "parent_node_id": "NODE_PARENT_1",
+        "parent_node_content": {"id": "NODE_PARENT_1", "speaker": "PNJ", "line": "Alors ?", "choices": []},
+        "user_instructions": "Test",
+        "context_selections": {},
+        **asked,
+    }
+
+    with patch("factories.llm_factory.LLMClientFactory") as mock_factory:
+        mock_factory.create_client.return_value = MagicMock()
+        response = client.post("/api/v1/unity-dialogues/graph/generate-node", json=request_data)
+
+    assert response.status_code == 422, response.text
+    error = response.json()["error"]
+    assert error["code"] == "NOTHING_TO_GENERATE"
+    assert error["message"].startswith("Aucun choix disponible")

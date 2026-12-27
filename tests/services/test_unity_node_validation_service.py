@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from services.generation_stream import UNUSABLE_ANSWER_MESSAGE
 from services.unity_node_validation_service import (
     UnityNodeValidationError,
     validate_choice_count,
@@ -13,7 +14,7 @@ from services.unity_node_validation_service import (
 
 def test_validate_choice_count_free_rejects_single_choice() -> None:
     """Mode libre : un seul choix doit échouer."""
-    with pytest.raises(UnityNodeValidationError, match="un seul choix"):
+    with pytest.raises(UnityNodeValidationError, match="1 réponse au lieu de 2 à 8"):
         validate_choice_count([{"text": "A"}], max_choices=None, choices_mode="free")
 
 
@@ -28,7 +29,7 @@ def test_validate_enriched_nodes_detects_duplicate_ids() -> None:
         {"id": "A", "line": "x", "choices": [{"text": "c", "targetNode": "END"}]},
         {"id": "A", "line": "y"},
     ]
-    with pytest.raises(UnityNodeValidationError, match="dupliqu"):
+    with pytest.raises(UnityNodeValidationError, match=UNUSABLE_ANSWER_MESSAGE):
         validate_enriched_nodes(nodes)
 
 
@@ -39,7 +40,7 @@ def test_validate_enriched_node_leaf_requires_no_choices() -> None:
         "line": "Fin",
         "choices": [{"text": "x", "targetNode": "END"}],
     }
-    with pytest.raises(UnityNodeValidationError, match="feuille"):
+    with pytest.raises(UnityNodeValidationError, match="1 réponse au lieu de zéro"):
         validate_enriched_node(node, max_choices=0, choices_mode="capped")
 
 

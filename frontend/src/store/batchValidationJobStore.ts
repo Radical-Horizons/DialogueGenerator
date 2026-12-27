@@ -17,6 +17,8 @@ import {
   pollErrorMessage,
 } from './batchJobPolling'
 
+const VALIDATION_INTERRUPTED = 'Validation interrompue : le serveur ne répond plus. La relancer.'
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -84,7 +86,7 @@ export const useBatchValidationJobStore = create<BatchValidationJobState>(
               await sleep(TRANSIENT_POLL_DELAY_MS)
               continue
             }
-            const message = pollErrorMessage(err, 'Erreur polling validation batch')
+            const message = pollErrorMessage(err, VALIDATION_INTERRUPTED)
             set({ isPolling: false, status: 'error', error: message })
             toastManager.show(message, 'error', 8000)
             return
@@ -117,7 +119,7 @@ export const useBatchValidationJobStore = create<BatchValidationJobState>(
               })
               if (status.status === 'error') {
                 toastManager.show(
-                  status.error || 'Erreur validation batch',
+                  status.error || VALIDATION_INTERRUPTED,
                   'error',
                   8000
                 )

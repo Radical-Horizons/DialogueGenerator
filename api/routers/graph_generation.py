@@ -74,6 +74,8 @@ from services.batch_node_generation_service import (
 from services.configuration_service import ConfigurationService
 from services.cost_governance_service import CostGovernanceService
 from services.document_persistence_service import DocumentPersistenceService
+from services.generation_stream import describe_generation_error
+from services.graph_choice_slots import NothingToGenerateError
 from services.graph_node_orchestrator import GenerationResult, GraphNodeOrchestrator
 from services.graph_prompt_context import GraphPromptContextFactory
 from services.gdd_context_fingerprint import NotedGddContext
@@ -420,12 +422,15 @@ async def generate_node(
                 request_id=request_id,
             )
 
+    except NothingToGenerateError as e:
+        logger.info("Rien à générer (request_id: %s) : %s", request_id, e)
+        raise ValidationException(message=str(e), code=e.code, request_id=request_id) from e
     except ValueError as e:
         logger.warning("Validation error lors de generate-node (request_id: %s): %s", request_id, e)
         raise ValidationException(
-            message=str(e),
+            message=describe_generation_error(e)[0],
             request_id=request_id,
-        )
+        ) from e
     except AuthorFacingError:
         raise
     except Exception as e:
@@ -474,7 +479,7 @@ async def start_batch_generate_from_nodes_job(
     if parent_count < BATCH_GENERATE_JOB_MIN:
         raise ValidationException(
             message=(
-                f"Utilisez la boucle client generate-node pour N < {BATCH_GENERATE_JOB_MIN}"
+                "Lot trop petit pour ce mode."
             ),
             details={"count": parent_count},
             request_id=request_id,

@@ -5,7 +5,7 @@
  * fiche, modèle et raisonnement de session se règlent ici et partent avec toute génération.
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { useScenePromptPreview } from '../../../hooks/useScenePromptPreview'
+import { useScenePromptPreview, type ScenePromptPreview } from '../../../hooks/useScenePromptPreview'
 import { useSceneGeneration, useSceneSheet } from '../../../hooks/useSceneSheet'
 import { useContextConfigStore } from '../../../store/contextConfigStore'
 import { useGraphStore } from '../../../store/graphStore'
@@ -24,10 +24,14 @@ import {
   withSceneContextBudget,
   type SceneContextBudget,
 } from '../../../utils/sceneSheet'
+import { EMPTY_SCENE_REASON } from '../../../utils/inactiveReasons'
 import { sceneGddSearch } from '../../../utils/sceneSearch'
 import type { PromptPreviewItem, PromptPreviewResponse } from '../../../types/graph'
 import type { PromptStructure } from '../../../types/prompt'
 import { StructuredPromptView } from '../../generation/StructuredPromptView'
+import { InactiveAction } from '../../shared/InactiveAction'
+import { useFieldHelp } from '../../help/useFieldHelp'
+import { RetryNotice } from '../../shared/RetryNotice'
 import { SceneContextSearch } from './SceneContextSearch'
 import { SceneContextSections, SectionBar } from './SceneContextSections'
 import { SceneContextTools, type ContextToolModal } from './SceneContextTools'
@@ -96,6 +100,12 @@ function useTargetLabel(targetId: string | null, isOpening: boolean): string {
   return speaker ? `SUITE DE LA RÉPLIQUE DE ${speaker.toUpperCase()}` : `SUITE DE ${targetId.toUpperCase()}`
 }
 
+function promptInactiveReason({ targetId, data, loading, failure }: ScenePromptPreview): string | null {
+  if (!targetId) return EMPTY_SCENE_REASON
+  if (data) return null
+  return failure && !loading ? 'Aperçu indisponible : réessayer.' : "L'aperçu se calcule."
+}
+
 export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: SceneContextDrawerProps) {
   const panelRef = useRef<HTMLElement>(null)
   const [toolModal, setToolModal] = useState<ContextToolModal>(null)
@@ -137,13 +147,15 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
   useEffect(() => {
     void useSceneFicheStatusStore.getState().check()
   }, [])
+  const budgetHelp = useFieldHelp('budget')
+  const reasoningHelp = useFieldHelp('reasoning')
   const reasoningOptions = useMemo(() => reasoningEffortOptionsFor(model), [model])
   const shownEffort = reasoningOptions.some((option) => option.value === reasoningEffort)
     ? reasoningEffort
     : DEFAULT_REASONING_EFFORT
 
   const data = preview.data
-  const unavailable = preview.error || !preview.targetId
+  const unavailable = preview.failure !== null || !preview.targetId
 
   return (
     <>
@@ -188,24 +200,35 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
             <span data-testid="context-drawer-target" style={monoCaps(10, '0.06em')}>
               {targetLabel}
             </span>
-            <button
-              type="button"
-              style={{ ...drawerLinkStyle, color: redesignText.body }}
-              disabled={!data}
-              onClick={() => setPromptOpen(true)}
-            >
-              Voir le prompt complet ›
-            </button>
+            <InactiveAction reason={promptInactiveReason(preview)}>
+              <button
+                type="button"
+                style={{ ...drawerLinkStyle, color: redesignText.body }}
+                onClick={() => setPromptOpen(true)}
+              >
+                Voir le prompt complet ›
+              </button>
+            </InactiveAction>
           </div>
         </div>
 
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 20px 9px' }}>
+          {preview.failure && (
+            <RetryNotice
+              testId="context-drawer-unavailable"
+              message={preview.failure}
+              onRetry={preview.retry}
+              busy={preview.loading}
+              style={{ marginBottom: 14 }}
+            />
+          )}
+          {!preview.targetId && (
+            <p data-testid="context-drawer-empty" style={{ margin: '0 0 14px', fontSize: '13px', lineHeight: 1.5, color: redesignText.secondary }}>
+              Aucune réplique : écrire ou générer la première pour voir le contexte envoyé.
+            </p>
+          )}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 9 }}>
-            {unavailable ? (
-              <span data-testid="context-drawer-unavailable" style={monoCaps(11, '0.06em', redesignText.secondary)}>
-                APERÇU INDISPONIBLE
-              </span>
-            ) : data ? (
+            {unavailable ? null : data ? (
               <>
                 <span
                   data-testid="context-drawer-total"
@@ -219,9 +242,15 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
               <span style={monoCaps(11, '0.06em')}>CALCUL…</span>
             )}
             <span style={{ flex: 1 }} />
-            <label style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <span style={monoCaps(10, '0.1em')}>BUDGET</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <label htmlFor="context-drawer-budget" style={monoCaps(10, '0.1em')}>
+                  BUDGET
+                </label>
+                {budgetHelp.button}
+              </span>
               <select
+                id="context-drawer-budget"
                 data-testid="context-drawer-budget"
                 value={String(budget)}
                 onChange={(event) => {
@@ -238,8 +267,9 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
                   </option>
                 ))}
               </select>
-            </label>
+            </span>
           </div>
+          {budgetHelp.note && <div style={{ margin: '9px 0' }}>{budgetHelp.note}</div>}
           {data && !unavailable && <SectionBar sections={data.sections} />}
           <p data-testid="context-drawer-budget-sentence" style={{ margin: data && !unavailable ? 0 : '9px 0 0', fontSize: '12px', lineHeight: 1.45, color: redesignText.secondary }}>
             {budgetSentence(budget, unavailable ? null : cutSentence(data, budget))}
@@ -290,9 +320,15 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
               </select>
             </label>
             {modelHasReasoning(model) && (
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
-                <span style={monoCaps(10, '0.1em')}>RAISONNEMENT</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <label htmlFor="context-drawer-reasoning" style={monoCaps(10, '0.1em')}>
+                    RAISONNEMENT
+                  </label>
+                  {reasoningHelp.button}
+                </span>
                 <select
+                  id="context-drawer-reasoning"
                   data-testid="context-drawer-reasoning"
                   value={shownEffort}
                   onChange={(event) => setReasoningEffort(event.target.value)}
@@ -305,9 +341,10 @@ export function SceneContextDrawer({ onClose, returnFocusRef, inertRootRef }: Sc
                     </option>
                   ))}
                 </select>
-              </label>
+              </div>
             )}
           </div>
+          {modelHasReasoning(model) && reasoningHelp.note}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 9, fontFamily: redesignFont.mono, letterSpacing: '0.05em' }}>
             <span style={monoCaps(10, '0.1em')}>ESTIMATION</span>
             <span style={{ flex: 1 }} />

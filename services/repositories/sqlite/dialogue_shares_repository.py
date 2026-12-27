@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 from dataclasses import dataclass
 import sqlite3
 
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.id_list import IN_ID_LIST, id_list
+
+logger = logging.getLogger(__name__)
+
+_DUPLICATE_ERRORS = (sqlite3.SQLITE_CONSTRAINT_UNIQUE, sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY)
 
 
 @dataclass(frozen=True)
@@ -147,14 +152,10 @@ class DialogueSharesRepository:
                     (document_id, user_id),
                 ).fetchone()
         except sqlite3.IntegrityError as exc:
-            message = str(exc).casefold()
-            if "unique" in message or "primary key" in message:
-                raise ValueError(
-                    f"Partage déjà existant pour {document_id}/{user_id}"
-                ) from exc
-            raise LookupError(
-                f"Partage impossible (références invalides): {document_id}/{user_id}"
-            ) from exc
+            if exc.sqlite_errorcode in _DUPLICATE_ERRORS:
+                raise ValueError("Cette scène est déjà partagée avec ce compte.") from exc
+            logger.warning("Partage refusé (%s, compte %s) : %s", document_id, user_id, exc)
+            raise LookupError("Partage impossible : la scène ou le compte n'existe plus.") from exc
         entry = self._from_row(row)
         if entry is None:
             raise RuntimeError(

@@ -36,7 +36,7 @@ export function CreateUserForm({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (passwordTooLong) {
-      setErrors({ password: 'Le mot de passe dépasse la limite de 72 octets UTF-8 de bcrypt.' })
+      setErrors({ password: 'Mot de passe trop long : le raccourcir (72 caractères au plus, moins avec des accents).' })
       return
     }
     setIsCreating(true)

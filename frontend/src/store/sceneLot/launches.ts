@@ -7,11 +7,11 @@ import {
   startSceneLot,
   type SceneLotCreateRequest,
 } from '../../api/sceneLots'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage, getErrorMessage, readApiError } from '../../types/errors'
 import { isBudgetReached, isQuotaExceededError } from '../../utils/budgetReached'
 import { lotPhase } from '../../utils/sceneLotModel'
 import type { Following } from './following'
-import { generationBody, serverRefusal } from './request'
+import { generationBody } from './request'
 import type { LotClaim, LotRuntime } from './runtime'
 import { clearRefusals, LOT_WILL_WRITE_MESSAGE } from './slotGuard'
 import { emptyReview, isLive, type LotLaunchError, type LotSlot, type LotStore, type SceneLotActions } from './state'
@@ -43,12 +43,13 @@ export function createLaunches(
       if (isHere()) setState({ launchError })
     }
     if (!isHere()) return
-    const refusal = serverRefusal(error)
+    const refusal = readApiError(error)
+    const jobId = typeof refusal.details?.job_id === 'string' ? refusal.details.job_id : undefined
     let existing: string | undefined
     if (refusal.status === 409) {
-      if (refusal.code === 'SCENE_LOT_EXISTS') existing = refusal.jobId
+      if (refusal.code === 'SCENE_LOT_EXISTS') existing = jobId
       // Appel interrompu pas encore arrivé : on continue de suivre le lot, sans erreur.
-      if (refusal.code === 'JOB_ALREADY_RUNNING') existing = refusal.jobId ?? getState().job?.job_id
+      if (refusal.code === 'JOB_ALREADY_RUNNING') existing = jobId ?? getState().job?.job_id
     }
     if (existing) {
       try {
@@ -58,7 +59,7 @@ export function createLaunches(
       }
       return
     }
-    const message = refusal.message ?? getErrorMessage(error)
+    const message = getErrorMessage(error)
     if (isQuotaExceededError(error)) {
       show({ message, budgetQuota: await reachedQuota() })
       return
@@ -113,7 +114,7 @@ export function createLaunches(
         const cancelled = await cancelSceneLot(job.job_id)
         if (getState().dialogueId === dialogueId) setState({ job: cancelled })
       } catch (error) {
-        if (getState().dialogueId === dialogueId) setState({ pollError: getErrorMessage(error) })
+        if (getState().dialogueId === dialogueId) setState({ pollError: failureMessage('Lot non interrompu', error) })
       }
     },
 
@@ -128,7 +129,7 @@ export function createLaunches(
         setState({ job: null, pollError: null, launchError: null, ...emptyReview() })
         void getState().refreshPreview()
       } catch (error) {
-        if (getState().dialogueId === dialogueId) setState({ pollError: getErrorMessage(error) })
+        if (getState().dialogueId === dialogueId) setState({ pollError: failureMessage('Lot non abandonné', error) })
       }
     },
   }

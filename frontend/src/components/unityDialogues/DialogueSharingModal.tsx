@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import * as dialogueSharesAPI from '../../api/dialogueShares'
 import type { DialogueShare } from '../../api/dialogueShares'
+import { RetryNotice } from '../shared/RetryNotice'
 import { theme } from '../../theme'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage, getErrorMessage } from '../../types/errors'
 import { redesignBackdrop, redesignShadow } from '../../theme/redesignTokens'
 import { layer } from '../../theme/layers'
 import { GuestVisibilityField } from './GuestVisibilityField'
@@ -27,13 +28,15 @@ export function DialogueSharingModal({
   const [isLoading, setIsLoading] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [revokingIds, setRevokingIds] = useState<Set<string>>(() => new Set())
+  /** Lecture de la liste : se relance. Les autres échecs se refont par leur propre bouton. */
+  const [loadFailure, setLoadFailure] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const loadGeneration = useRef(0)
 
   const loadShares = useCallback(async () => {
     const requestId = ++loadGeneration.current
     setIsLoading(true)
-    setError(null)
+    setLoadFailure(null)
     try {
       const next = await dialogueSharesAPI.listDialogueShares(documentId)
       if (requestId !== loadGeneration.current) return
@@ -41,7 +44,7 @@ export function DialogueSharingModal({
     } catch (err) {
       if (requestId !== loadGeneration.current) return
       setShares([])
-      setError(getErrorMessage(err))
+      setLoadFailure(failureMessage('Partages illisibles', err))
     } finally {
       if (requestId === loadGeneration.current) {
         setIsLoading(false)
@@ -169,6 +172,7 @@ export function DialogueSharingModal({
           </button>
         </form>
 
+        {loadFailure && <RetryNotice message={loadFailure} onRetry={() => void loadShares()} busy={isLoading} />}
         {error && (
           <p role="alert" style={{ color: theme.state.error.color, marginTop: '0.75rem' }}>
             {error}

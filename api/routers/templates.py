@@ -65,7 +65,7 @@ from services.template_ab_testing_service import (
     TemplateABTestValidationError,
     TemplateABTestingService,
 )
-from services.template_service import TemplateService
+from services.template_service import TEMPLATE_NOT_FOUND_MESSAGE, TemplateService
 from services.owned_item_access import (
     ItemAccessForbiddenError,
     ItemAccessNotFoundError,
@@ -207,7 +207,7 @@ def get_prebuilt_template(
     Raises:
         404: Slug absent.
     """
-    with owned_item_errors("Prebuilt template not found"):
+    with owned_item_errors(TEMPLATE_NOT_FOUND_MESSAGE):
         return template_service.get_prebuilt_template(slug)
 
 
@@ -564,7 +564,7 @@ def list_template_versions(
     access_service: OwnedItemAccessService = Depends(get_item_access_service),
 ) -> List[TemplateVersionSummary]:
     """Snapshots d'un custom (lecture)."""
-    with owned_item_errors("Template not found"):
+    with owned_item_errors(TEMPLATE_NOT_FOUND_MESSAGE):
         access_service.require_readable(
             template_service.get_template(template_id),
             current_user,
@@ -585,7 +585,7 @@ def restore_template_version(
 ) -> TemplateCreateResponse:
     """Restaure un snapshot (owner / can_edit)."""
     require_non_guest(current_user)
-    with owned_item_errors("Template not found"):
+    with owned_item_errors(TEMPLATE_NOT_FOUND_MESSAGE):
         access_service.require_writable(
             template_service.get_template(template_id),
             current_user,
@@ -607,7 +607,7 @@ def validate_template(
     Raises:
         404: Template absent ou hors visibilité.
     """
-    with owned_item_errors("Template not found"):
+    with owned_item_errors(TEMPLATE_NOT_FOUND_MESSAGE):
         access_service.require_readable(
             template_service.get_template(template_id),
             current_user,
@@ -634,7 +634,7 @@ def get_template(
     Raises:
         404: Template absent ou hors visibilité.
     """
-    with owned_item_errors("Template not found"):
+    with owned_item_errors(TEMPLATE_NOT_FOUND_MESSAGE):
         return access_service.require_readable(
             template_service.get_template(template_id),
             current_user,
@@ -660,7 +660,7 @@ def update_template(
         500: Erreur disque.
     """
     require_non_guest(current_user)
-    with owned_item_errors("Template not found"):
+    with owned_item_errors(TEMPLATE_NOT_FOUND_MESSAGE):
         existing = template_service.get_template(template_id)
         access_service.require_writable(existing, current_user)
         # Un destinataire avec droit d'édition modifie le contenu, pas le statut :
@@ -697,7 +697,7 @@ def delete_template(
         403: Destinataire (lecture seule).
     """
     require_non_guest(current_user)
-    with owned_item_errors("Template not found"):
+    with owned_item_errors(TEMPLATE_NOT_FOUND_MESSAGE):
         access_service.require_deletable(
             template_service.get_template(template_id),
             current_user,

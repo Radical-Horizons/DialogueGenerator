@@ -40,6 +40,7 @@ import { NO_USES_TEXT } from './FicheUses'
 import { useGddImageStore } from '../../store/gddImageStore'
 import { useAppearanceStore } from '../../store/appearanceStore'
 import { DEFAULT_APPEARANCE, saveLocalAppearance } from '../../utils/appearance'
+import { apiRefusal, networkFailure } from '../../testFixtures/apiErrors'
 
 const fiche = (id: string, name: string, extra: Partial<GddFicheSummary> = {}): GddFicheSummary => ({
   id,
@@ -245,13 +246,13 @@ describe('GddFichesPage', () => {
   })
 
   it('échec de synchro : message en ligne, fiche intacte', async () => {
-    vi.mocked(syncGddEntity).mockRejectedValue(new Error('Notion injoignable'))
+    vi.mocked(syncGddEntity).mockRejectedValue(apiRefusal('Notion ne répond pas.', { status: 503 }))
     renderPage('/fiches?cat=personnages&fiche=grish')
     await screen.findByText('ESPÈCE')
 
     fireEvent.click(screen.getByRole('button', { name: 'Synchroniser' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("La synchronisation n'a pas abouti : Notion injoignable")
+    expect(await screen.findByRole('alert')).toHaveTextContent('Synchronisation échouée : Notion ne répond pas.')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grish T’vok')
     expect(screen.getByText('ESPÈCE')).toBeInTheDocument()
   })
@@ -309,17 +310,25 @@ describe('GddFichesPage', () => {
     }
   })
 
-  it('liste illisible : message d’erreur', async () => {
-    vi.mocked(listGddFiches).mockRejectedValue(new Error('500'))
+  it('liste illisible : cause dite, « Réessayer » la relit', async () => {
+    vi.mocked(listGddFiches).mockRejectedValueOnce(networkFailure())
     renderPage()
-    expect(await screen.findByRole('alert')).toHaveTextContent("Les fiches du GDD n'ont pas pu être lues.")
+    const notice = await screen.findByRole('alert')
+    expect(notice).toHaveTextContent("Les fiches du GDD n'ont pas pu être lues : serveur injoignable.")
+    fireEvent.click(within(notice).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('détail illisible : message d’erreur, résumé de la liste affiché', async () => {
-    vi.mocked(getGddFiche).mockRejectedValue(new Error('500'))
+  it('détail illisible : cause dite, résumé de la liste affiché, « Réessayer » le relit', async () => {
+    vi.mocked(getGddFiche).mockRejectedValueOnce(networkFailure())
     renderPage('/fiches?cat=personnages&fiche=grish')
-    expect(await screen.findByRole('alert')).toHaveTextContent("Le contenu de la fiche n'a pas pu être lu.")
+    const notice = await screen.findByRole('alert')
+    expect(notice).toHaveTextContent("Le contenu de la fiche n'a pas pu être lu : serveur injoignable.")
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grish T’vok')
+    fireEvent.click(within(notice).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('ESPÈCE')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('synchro de A qui finit pendant celle de B : l’état de B ne bouge pas', async () => {

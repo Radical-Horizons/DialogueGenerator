@@ -15,7 +15,7 @@ import {
 } from '../../api/gddFiches'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { getErrorMessage } from '../../types/errors'
+import { failureMessage } from '../../types/errors'
 import {
   redesignAccent,
   redesignFont,
@@ -30,6 +30,7 @@ import { settingsHref } from '../../utils/settingsModel'
 import { ScenePalette } from '../scene/palette/ScenePalette'
 import { AskDrawerHost } from '../scene/discussion/AskDrawerHost'
 import { openScenePaletteUnlessSelection } from '../scene/palette/paletteCommands'
+import { RetryNotice } from '../shared/RetryNotice'
 import { FicheArticle } from './FicheArticle'
 import { FichesCategoryColumn } from './FichesCategoryColumn'
 import { FichesListColumn } from './FichesListColumn'
@@ -118,7 +119,7 @@ export function GddFichesPage() {
     try {
       const result = await syncGddEntity(selected.name, category.category_file)
       if (!result.success) {
-        settle(`La synchronisation n'a pas abouti : ${result.message}`)
+        settle(result.message)
         return
       }
       await queryClient.invalidateQueries({ queryKey: GDD_FICHES_QUERY_KEY })
@@ -131,7 +132,7 @@ export function GddFichesPage() {
       }
       settle(null)
     } catch (error) {
-      settle(`La synchronisation n'a pas abouti : ${getErrorMessage(error)}`)
+      settle(failureMessage('Synchronisation échouée', error))
     }
   }, [category, queryClient, selected])
 
@@ -232,9 +233,11 @@ export function GddFichesPage() {
           <p style={{ margin: 0, padding: 20, fontSize: '13px', color: redesignText.secondary }}>Lecture des fiches…</p>
         )}
         {listQuery.isError && (
-          <p role="alert" style={{ margin: 0, padding: 20, fontSize: '13px', color: redesignText.secondary }}>
-            Les fiches du GDD n'ont pas pu être lues.
-          </p>
+          <RetryNotice
+            message={failureMessage("Les fiches du GDD n'ont pas pu être lues", listQuery.error)}
+            onRetry={() => void listQuery.refetch()}
+            style={{ flex: 1, alignSelf: 'flex-start', padding: 20 }}
+          />
         )}
         {category && (
           <FichesListColumn
@@ -254,7 +257,8 @@ export function GddFichesPage() {
                   key={selected.id}
                   summary={selected}
                   detail={detailQuery.data ?? null}
-                  detailError={detailQuery.isError}
+                  detailFailure={detailQuery.isError ? failureMessage("Le contenu de la fiche n'a pas pu être lu", detailQuery.error) : null}
+                  onRetryDetail={() => void detailQuery.refetch()}
                   categoryKey={category.key}
                   singular={category.singular}
                   onSync={() => void runSync()}

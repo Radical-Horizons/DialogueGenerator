@@ -160,7 +160,7 @@ test.describe('Aide', () => {
     await popover.getByRole('button', { name: 'Ajouter : Test' }).click()
     await popover.getByLabel('Caractéristique').fill('Intelligence')
     await popover.getByLabel('Compétence').fill('Artisanat')
-    await popover.getByLabel('Difficulté').fill('8')
+    await popover.getByLabel('Difficulté', { exact: true }).fill('8')
     await page.keyboard.press('Escape')
     await expect(popover).toHaveCount(0)
     await expect(card).toContainText('4 ISSUES')

@@ -138,12 +138,12 @@ class NotFoundException(APIException):
         
         Args:
             resource_type: Type de ressource, nommé comme l'interface le nomme ("Scène", "Lieu").
-            resource_id: ID de la ressource non trouvée.
+            resource_id: ID de la ressource non trouvée, gardé au journal : il ne dit rien à l'auteur.
             request_id: ID de la requête.
         """
-        message = f"{resource_type} introuvable"
+        message = f"{resource_type} introuvable."
         if resource_id:
-            message += f" (ID : {resource_id})"
+            logger.warning("%s introuvable : %s (request_id: %s)", resource_type, resource_id, request_id)
         
         super().__init__(
             status_code=status.HTTP_404_NOT_FOUND,

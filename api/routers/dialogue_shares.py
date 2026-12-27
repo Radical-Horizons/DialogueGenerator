@@ -57,7 +57,7 @@ SharingService = Annotated[DialogueSharingService, Depends(get_dialogue_sharing_
 
 @contextmanager
 def _sharing_errors() -> Iterator[None]:
-    """Traduit en réponse HTTP les refus du service de partage."""
+    """Traduit en réponse HTTP les refus du service de partage, dont chaque texte est écrit pour l'écran."""
     try:
         yield
     except DialogueAccessDeniedError as exc:

@@ -16,6 +16,7 @@ from services.gdd_notion_full_sync_checkpoint import (
 from services.gdd_notion_manifest import GddNotionManifest, save_manifest
 from services.gdd_notion_sync_config_store import GddNotionSyncConfigStore
 from services.gdd_notion_sync_errors import (
+    fatal_sync_message,
     SYNC_FATAL_ERRORS,
     SYNC_RECOVERABLE_ERRORS,
     GddNotionSyncUserCancelled,
@@ -434,18 +435,15 @@ class GddNotionSyncService:
                 message="Synchronisation annulée.",
             )
         except SYNC_FATAL_ERRORS as exc:
-            msg = redact_notion_token_from_text(str(exc))
-            result = GddNotionSyncResult(
-                success=False,
-                message=f"Sync Notion échouée — {msg}",
+            logger.warning(
+                "Sync GDD Notion arrêtée (%s) : %s",
+                type(exc).__name__,
+                redact_notion_token_from_text(str(exc)),
             )
+            result = GddNotionSyncResult(success=False, message=fatal_sync_message(exc))
         except Exception as exc:
             logger.exception("Sync GDD Notion: erreur inattendue après retries")
-            msg = redact_notion_token_from_text(str(exc))
-            result = GddNotionSyncResult(
-                success=False,
-                message=f"Sync Notion échouée — {msg}",
-            )
+            result = GddNotionSyncResult(success=False, message=fatal_sync_message(exc))
         finally:
             self.progress.clear()
         write_finished_status(self._status_path, started, result)

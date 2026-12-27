@@ -36,6 +36,7 @@ import {
   type SceneSheet,
 } from '../../../utils/sceneSheet'
 import { speakerKey } from '../../../utils/sceneDramatis'
+import { useFieldHelp } from '../../help/useFieldHelp'
 import { ChosenFicheReason } from './ChosenFicheReason'
 import { DroppedFiches } from './DroppedFiches'
 import { LostFicheRow } from './LostFicheRow'
@@ -393,6 +394,8 @@ export function SceneContextSections({
   const lost = lostFiches(sheet, missing)
   const lostIds = new Set(lost.map(({ element }) => pageKey(element.id)))
 
+  const partHelp = useFieldHelp('sentPart')
+
   return (
     <>
       {sections.map((section, index) => {
@@ -424,6 +427,7 @@ export function SceneContextSections({
                 }}
               />
               <span style={monoCaps(10, '0.1em', redesignText.secondary)}>{sectionLabel(section, rows.length)}</span>
+              {linked && rows.length > 0 && partHelp.button}
               {section.key === 'author_profile' && profileName && (
                 <span style={{ fontSize: '13px', color: redesignText.body }}>{profileName}</span>
               )}
@@ -432,6 +436,7 @@ export function SceneContextSections({
                 ≈ {formatTokens(section.tokens)}
               </span>
             </div>
+            {linked && rows.length > 0 && partHelp.note}
             {description && <p style={descStyle}>{description}</p>}
             {(rows.length > 0 || (linked && lost.length > 0)) && (
               <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>

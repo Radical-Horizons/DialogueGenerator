@@ -5,6 +5,7 @@ Couche pure + service injectable ; les routers restent minces.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Mapping, MutableMapping
 
 from models.visibility_conditions import (
@@ -14,19 +15,24 @@ from models.visibility_conditions import (
     ReputationCondition,
     VisibilityConditionsBlock,
 )
+from services.dialogue_flag_validation import bounds_text
 from services.flag_catalog_index import (
+    CatalogRefusalError,
     counter_bounds,
     definitions_by_id_from_catalog,
     require_enum_value,
     usable_definition,
+    wrong_flag_type,
 )
 from services.flag_catalog_service import FlagCatalogService
 
-# Type du catalogue que chaque atome attend, et son nom dans le refus.
-_EXPECTED_TYPES: Mapping[str, tuple[str, str]] = {
-    "flag_bool": ("bool", "flag bool"),
-    "flag_counter": ("compteur", "compteur"),
-    "flag_enum": ("enum", "enum"),
+logger = logging.getLogger(__name__)
+
+# Type du catalogue que chaque atome attend.
+_EXPECTED_TYPES: Mapping[str, str] = {
+    "flag_bool": "bool",
+    "flag_counter": "compteur",
+    "flag_enum": "enum",
 }
 
 
@@ -40,10 +46,10 @@ def validate_atom_against_catalog(
     Args:
         atom: Atome déjà parsé Pydantic.
         definitions_by_id: Index catalogue.
-        path: Préfixe de chemin pour les messages d'erreur.
+        path: Chemin JSON de l'atome, porté par le refus.
 
     Raises:
-        ValueError: incohérence type / borne / ID inconnu.
+        CatalogRefusalError: incohérence type / borne / ID inconnu.
     """
     if isinstance(atom, ReputationCondition):
         return
@@ -51,17 +57,16 @@ def validate_atom_against_catalog(
     flag_id = atom.flagId.strip()
     definition = usable_definition(definitions_by_id, flag_id, path)
     semantic = definition["semanticType"]
-    expected, expected_label = _EXPECTED_TYPES[atom.kind]
+    expected = _EXPECTED_TYPES[atom.kind]
     if semantic != expected:
-        raise ValueError(
-            f"{path}: attendu {expected_label} catalogue pour {flag_id}, trouvé « {semantic} »."
-        )
+        raise wrong_flag_type(flag_id, expected, semantic, path)
 
     if isinstance(atom, FlagCounterCondition):
         low, high = counter_bounds(definition)
         if not low <= atom.value <= high:
-            raise ValueError(
-                f"{path}: valeur compteur hors bornes pour {flag_id} ([{low}, {high}])."
+            raise CatalogRefusalError(
+                f"Compteur « {flag_id} » : valeur de la condition hors bornes ({bounds_text(low, high)}).",
+                path,
             )
     elif isinstance(atom, FlagEnumCondition):
         require_enum_value(definition, flag_id, atom.value, path)
@@ -76,7 +81,10 @@ def parse_and_validate_block(
     try:
         block = VisibilityConditionsBlock.model_validate(raw)
     except Exception as exc:
-        raise ValueError(f"{path}: bloc visibilityConditions invalide: {exc}") from exc
+        logger.warning("Bloc de conditions illisible (%s) : %s", path, exc)
+        raise CatalogRefusalError(
+            "Une condition est incomplète : la refaire dans Mécaniques.", path
+        ) from exc
 
     for i, atom in enumerate(block.items):
         validate_atom_against_catalog(atom, definitions_by_id, f"{path}.items[{i}]")
@@ -124,6 +132,6 @@ class VisibilityConditionValidationService:
         self._catalog = catalog
 
     def validate_document(self, document: MutableMapping[str, Any]) -> None:
-        """Valide tous les blocs du document ; lève ``ValueError`` si erreur bloquante."""
+        """Valide tous les blocs du document ; lève ``CatalogRefusalError`` si erreur bloquante."""
         definitions_by_id = definitions_by_id_from_catalog(self._catalog)
         validate_document_visibility_conditions(document, definitions_by_id)

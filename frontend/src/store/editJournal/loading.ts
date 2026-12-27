@@ -1,5 +1,6 @@
 /** Lire le journal de la scène ouverte, sans rien perdre de celui qu'on quitte. */
 import { getEditJournal } from '../../api/editJournal'
+import { failureMessage } from '../../types/errors'
 import {
   isWorthRetrying,
   journalOf,
@@ -71,7 +72,7 @@ export function createJournalLoading(store: JournalStore, runtime: JournalRuntim
     } catch (error) {
       if (seq !== runtime.loadSeq) return
       console.warn('Journal d’édition illisible :', error)
-      setState({ status: 'error' })
+      setState({ status: 'error', failure: failureMessage('Versions indisponibles', error) })
       if (!isWorthRetrying(error)) return
       retryTimer = setTimeout(() => {
         retryTimer = null

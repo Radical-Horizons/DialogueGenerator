@@ -126,6 +126,7 @@ const preview = (previewLoading: boolean): Win => (onClose) => (
 const validation = (isValidating: boolean): Win => (onClose) => (
   <BatchValidationModal
     open
+    titleOf={(id) => id}
     isValidating={isValidating}
     progress={isValidating ? { current: 0, total: 2 } : null}
     report={null}

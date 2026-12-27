@@ -11,7 +11,10 @@ import { useSceneLotStore } from '../../../store/sceneLotStore'
 import { useLLMStore } from '../../../store/llmStore'
 import { useGraphStore } from '../../../store/graphStore'
 import type { SceneLotJob, SceneLotPreviewResponse } from '../../../api/sceneLots'
+import { previewSceneLot } from '../../../api/sceneLots'
 import { LOT_LABELS } from '../../../utils/sceneLotModel'
+import { expectInactive } from '../../../testFixtures/inactiveAction'
+import { networkFailure } from '../../../testFixtures/apiErrors'
 
 vi.mock('../../../api/sceneLots', () => ({
   previewSceneLot: vi.fn(),
@@ -78,6 +81,8 @@ function renderDrawer() {
     </>,
   )
 }
+
+const { refreshPreview } = useSceneLotStore.getState()
 
 beforeEach(() => {
   useSceneLotStore.getState().reset()
@@ -157,17 +162,29 @@ describe('SceneLotDrawer — réglage', () => {
     expect(launch).toHaveBeenCalledTimes(1)
   })
 
-  it('aperçu en échec : aucun bouton Générer, la raison à la place', () => {
-    useSceneLotStore.setState({ preview: PREVIEW, previewError: 'Estimation indisponible' })
+  it('estimation en échec : cause dite, pas de Générer ; « Réessayer » la relit et rend le bouton', async () => {
+    vi.mocked(previewSceneLot).mockRejectedValueOnce(networkFailure()).mockResolvedValue(PREVIEW)
+    useSceneLotStore.setState({ refreshPreview })
     renderDrawer()
+    await act(() => refreshPreview())
+    const notice = screen.getByTestId('lot-preview-error')
+    expect(notice).toHaveTextContent('Estimation indisponible : serveur injoignable.')
     expect(screen.queryByTestId('lot-generate')).not.toBeInTheDocument()
-    expect(screen.getByTestId('lot-preview-error')).toBeInTheDocument()
+    fireEvent.click(within(notice).getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('lot-generate')).toBeInTheDocument()
+    expect(screen.queryByTestId('lot-preview-error')).toBeNull()
+    expect(previewSceneLot).toHaveBeenCalledTimes(2)
   })
 
-  it('profondeur : seulement pour niveau et scène', () => {
-    useSceneLotStore.setState({ preview: PREVIEW, settings: { ...useSceneLotStore.getState().settings, scope: 'node' } })
+  it('profondeur : seulement pour niveau et scène, la raison sur la case et les niveaux', () => {
+    const setSettings = vi.fn()
+    useSceneLotStore.setState({ preview: PREVIEW, setSettings, settings: { ...useSceneLotStore.getState().settings, scope: 'node' } })
     renderDrawer()
-    expect(screen.getByTestId('lot-depth-toggle')).toBeDisabled()
+    expectInactive(screen.getByTestId('lot-depth-toggle'), LOT_LABELS.depthReason)
+    for (const level of [0, 1, 2]) {
+      expectInactive(screen.getByRole('radio', { name: LOT_LABELS.depthOption(level) }), LOT_LABELS.depthReason)
+    }
+    expect(setSettings).not.toHaveBeenCalled()
   })
 })
 

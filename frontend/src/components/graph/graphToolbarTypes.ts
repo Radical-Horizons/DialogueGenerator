@@ -8,7 +8,9 @@ import type { GraphLayoutSpacingMode, TextCardLayoutDirection } from '../../util
  * les héberger chez lui créerait un cycle d'import avec chacun d'eux.
  */
 export interface GraphToolbarToolsRowProps {
-  canEditGraph: boolean
+  /** Pourquoi le graphe ne s'écrit pas : aucune scène, chargement ; `null` : il s'écrit. */
+  sceneBlocked: string | null
+  phone: boolean
   hasActiveDialogue: boolean
   showSearchBar: boolean
   setShowSearchBar: Dispatch<SetStateAction<boolean>>

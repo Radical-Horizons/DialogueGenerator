@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+import logging
 import os
 from pathlib import Path
 
@@ -16,8 +17,17 @@ from services.repositories.sqlite.dialogues_index_repository import (
 from services.scene_files import DialogueNotFoundError
 
 
+logger = logging.getLogger(__name__)
+
+
 class DialogueAccessDeniedError(PermissionError):
     """Signale qu'un utilisateur ne possède pas le dialogue demandé."""
+
+
+def _denied(action: str, document_id: str) -> DialogueAccessDeniedError:
+    """Refus dont le texte peut s'afficher ; le geste et la scène vont au journal."""
+    logger.info("%s refusée pour le dialogue %s", action, document_id)
+    return DialogueAccessDeniedError("Droits insuffisants sur cette scène.")
 
 
 @dataclass(frozen=True)
@@ -151,9 +161,7 @@ class DialogueAccess:
         if not capabilities.can_read:
             if is_guest(current_user):
                 raise DialogueNotFoundError(document_id)
-            raise DialogueAccessDeniedError(
-                f"Accès refusé au dialogue {document_id}"
-            )
+            raise _denied("Lecture", document_id)
         return capabilities
 
     def is_registered(self, document_id: str) -> bool:
@@ -169,9 +177,7 @@ class DialogueAccess:
         """Autorise une mutation d'édition (owner/admin/co-éditeur writer)."""
         capabilities = self.require_access(document_id, current_user, document_path)
         if not capabilities.can_edit:
-            raise DialogueAccessDeniedError(
-                f"Écriture refusée pour le dialogue {document_id}"
-            )
+            raise _denied("Écriture", document_id)
         return capabilities
 
     def require_delete(
@@ -183,9 +189,7 @@ class DialogueAccess:
         """Autorise uniquement la suppression (owner/admin, pas co-éditeur)."""
         capabilities = self.require_access(document_id, current_user, document_path)
         if not capabilities.can_delete:
-            raise DialogueAccessDeniedError(
-                f"Suppression refusée pour le dialogue {document_id}"
-            )
+            raise _denied("Suppression", document_id)
         return capabilities
 
     def can_list(

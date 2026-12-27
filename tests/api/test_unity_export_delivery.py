@@ -234,16 +234,18 @@ def test_a_refused_dialogue_is_never_downloaded(client: TestClient, dialogue_dir
 def test_an_archive_with_a_refused_dialogue_is_refused_whole(
     client: TestClient, dialogue_dir: Path
 ) -> None:
-    """Pas d'archive incomplète : chaque erreur nomme le dialogue à corriger."""
+    """Pas d'archive incomplète : chaque erreur porte la scène et la réplique à corriger."""
     _store(dialogue_dir, AUTHORED)
     _store(dialogue_dir, REFUSED, "refuse")
 
     response = _archive_response(client, DOC_ID, "refuse")
 
     assert response.status_code == 422
-    errors = response.json()["error"]["details"]["validation_errors"]
-    assert errors
-    assert all(error.startswith("refuse : ") for error in errors)
+    error = response.json()["error"]
+    assert error["message"] == "Archive refusée : 1 scène à corriger."
+    structured = error["details"]["structured_errors"]
+    assert structured and {found["document_id"] for found in structured} == {"refuse"}
+    assert [found["message"] for found in structured] == error["details"]["validation_errors"]
 
 
 def test_batch_export_has_the_same_verdict(client: TestClient, dialogue_dir: Path) -> None:
@@ -257,7 +259,10 @@ def test_batch_export_has_the_same_verdict(client: TestClient, dialogue_dir: Pat
     ).json()
 
     assert body["exported"] == [f"{DOC_ID}.json"]
-    assert body["failed"] == [{"id": "refuse", "errors": expected}]
+    (failed,) = body["failed"]
+    assert (failed["id"], failed["errors"]) == ("refuse", expected)
+    assert [found["message"] for found in failed["structured_errors"]] == expected
+    assert set(failed["structured_errors"][0]) == {"document_id", "node_id", "code", "message", "path"}
 
 
 @pytest.mark.parametrize("document_id", ["Attends... quoi", "a..b"])

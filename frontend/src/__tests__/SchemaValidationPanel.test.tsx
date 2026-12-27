@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { SchemaValidationPanel } from '../components/graph/SchemaValidationPanel'
 import * as unityDialoguesApi from '../api/unityDialogues'
 
@@ -14,10 +15,9 @@ const DEFAULT_PROPS = {
   isOpen: true,
   isLoading: false,
   isValid: true,
-  errors: [],
-  errorCount: 0,
+  issues: [],
   warnings: [],
-  structuredErrors: [],
+  failure: null,
   onClose: vi.fn(),
 }
 
@@ -38,7 +38,7 @@ describe('SchemaValidationPanel (FR48 / FR51)', () => {
   })
 
   it('renders green badge when schema is valid', () => {
-    render(<SchemaValidationPanel {...DEFAULT_PROPS} isValid={true} errors={[]} errorCount={0} />)
+    render(<SchemaValidationPanel {...DEFAULT_PROPS} isValid={true} />)
 
     const badge = screen.getByTestId('schema-status-badge')
     expect(badge.getAttribute('data-valid')).toBe('true')
@@ -46,7 +46,7 @@ describe('SchemaValidationPanel (FR48 / FR51)', () => {
   })
 
   it('renders error summary and list when schema is invalid', () => {
-    const structuredErrors = [
+    const issues = [
       { code: 'missing_choice_id', message: "Erreur schéma Unity : champ requis 'choiceId' manquant", path: 'nodes.0.choices.0' },
       { code: 'validation_error', message: "Erreur schéma Unity : champ 'line' manquant", path: 'nodes.1.line' },
     ]
@@ -54,9 +54,7 @@ describe('SchemaValidationPanel (FR48 / FR51)', () => {
       <SchemaValidationPanel
         {...DEFAULT_PROPS}
         isValid={false}
-        errors={structuredErrors.map((e) => e.message)}
-        errorCount={2}
-        structuredErrors={structuredErrors}
+        issues={issues}
       />
     )
 
@@ -96,26 +94,41 @@ describe('SchemaValidationPanel (FR48 / FR51)', () => {
     expect(screen.getByTestId('schema-validation-panel')).toBeTruthy()
   })
 
-  it('calls onIssueClick when error item is clicked', () => {
-    const onIssueClick = vi.fn()
-    const issue = {
-      code: 'missing_choice_id',
-      message: "Erreur schéma Unity : champ requis 'choiceId' manquant",
-      path: 'nodes.0.choices.0',
-      node_id: 'node-abc',
-    }
+  it('« aller à » : au clic et au clavier, seulement pour une erreur liée à une réplique', async () => {
+    const user = userEvent.setup()
+    const onReveal = vi.fn()
+    const linked = { code: 'x', message: "Une réponse n'a pas de texte : l'écrire ou la supprimer.", node_id: 'node-abc' }
     render(
       <SchemaValidationPanel
         {...DEFAULT_PROPS}
         isValid={false}
-        errors={[issue.message]}
-        errorCount={1}
-        structuredErrors={[issue]}
-        onIssueClick={onIssueClick}
+        issues={[linked, { code: 'y', message: 'La scène est vide.' }]}
+        onReveal={onReveal}
+        whereOf={(issue) => (issue.node_id ? 'Ouverture' : null)}
       />
     )
-    fireEvent.click(screen.getByTestId('schema-error-item'))
-    expect(onIssueClick).toHaveBeenCalledWith(issue)
+    expect(screen.getAllByTestId('schema-error-item')[0]).toHaveTextContent('Ouverture')
+    const goTo = screen.getByRole('button', { name: `aller à « Ouverture » — ${linked.message}` })
+    await user.click(goTo)
+    goTo.focus()
+    await user.keyboard('{Enter}')
+    expect(onReveal.mock.calls).toEqual([[linked], [linked]])
+    expect(screen.getAllByRole('button', { name: /^aller à/ })).toHaveLength(1)
+  })
+
+  it('panne : la cause et « Réessayer », aucun compte d’erreurs', async () => {
+    const onRetry = vi.fn()
+    render(
+      <SchemaValidationPanel
+        {...DEFAULT_PROPS}
+        isValid={false}
+        failure={{ message: 'Vérification impossible : serveur injoignable.', onRetry }}
+      />
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Vérification impossible : serveur injoignable.')
+    expect(screen.queryByTestId('schema-status-badge')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(onRetry).toHaveBeenCalledOnce()
   })
 
   it('renders loading indicator when isLoading is true', () => {

@@ -35,12 +35,26 @@ Palette (CTRL+K), 2 caractères au minimum : groupe FICHES DU GDD (nom, épithè
 Ouvrir : **CONTEXTE** dans la barre d'état, ou palette (hors téléphone).
 
 - **Voir le prompt complet ›** : prompt de la prochaine suite.
-- **BUDGET** : taille maximale du contexte, en tokens.
+- **BUDGET** : Taille maximale des fiches envoyées, pour cette scène. AUTO : 40 000 tokens. Au-delà, fiches longues coupées, puis retirées.
 - **+ Ajouter une fiche @** : lier une fiche à la scène.
-- **COMPLET** / **EXTRAIT** : fiche entière ou résumé.
-- **RAISONNEMENT** : effort de réflexion du modèle.
+- **COMPLET**, **EXTRAIT**… : Partie de la fiche envoyée. COMPLET : fiche entière ; EXTRAIT : champs longs coupés ; SECTIONS ou PASSAGES : choix de la recherche.
+- **RAISONNEMENT** : Réflexion du modèle avant d'écrire. Plus élevé : plus lent et plus cher. Défaut du modèle : moyen. Vaut pour toutes les scènes.
 
 Budget dépassé : fiches longues coupées par la fin, puis fiches retirées. Priorité au PNJ qui parle, au PJ et au lieu. Fiches coupées ou retirées nommées dans le tiroir.
+
+## Optimiser le contexte
+
+Tiroir Contexte, **OPTIMISER**. Propose de passer des fiches liées de COMPLET à EXTRAIT pour approcher du budget. Calcul sans IA (gratuit) ; rien ne change avant « Accepter ».
+
+- **Stratégie** : types de fiches réduits en premier.
+- **Avertir sous (% de tokens gardés)** : avertissement quand la proposition garde moins de tokens que ce seuil.
+- **Épingler une fiche** : Fiche gardée en COMPLET pendant le calcul. Les autres peuvent passer en EXTRAIT.
+
+Inactif après une recherche de fiches : elle choisit déjà les fiches et leurs sections.
+
+## Pertinence du contexte
+
+Tiroir Contexte, réplique sélectionnée. Part des mots du contexte repris dans la réplique. Un score bas n'indique pas une erreur.
 
 ## Chercher les fiches utiles {#rechercher-les-fiches-utiles}
 
@@ -69,8 +83,6 @@ Taper @ dans le brief, puis le début du nom. La fiche est ajoutée aux fiches l
 ## Règles de contexte
 
 Suggestions de types de fiches selon le type de dialogue (Salutation, Confrontation, Révélation). Ouvrir : tiroir Contexte ou **Actions ▾**, puis **Règles de contexte**. Aucune fiche ajoutée automatiquement. Modification : administrateur.
-
-Champs des fiches envoyés à l'IA : [Notion et GDD](reglages-et-profils.md#notion-et-gdd).
 
 ## Demander au GDD
 

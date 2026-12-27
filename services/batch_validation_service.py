@@ -13,7 +13,13 @@ from services.document_id_validation import validate_document_id
 from services.graph_conversion_service import GraphConversionService
 from services.graph_validation_service import GraphValidationService
 from services.unity_export_rendering import render_persisted_export
-from services.unity_persisted_document_io import read_document_blob, resolve_unity_dir
+from services.unity_persisted_document_io import (
+    DAMAGED_SCENE_MESSAGE,
+    UNREADABLE_SCENE_MESSAGE,
+    ScenesFolderUnavailableError,
+    read_document_blob,
+    resolve_unity_dir,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +97,11 @@ class BatchValidationService:
         *,
         access_allowed: bool,
     ) -> BatchValidationItem:
-        """Valide un dialogue accessible ou renvoie denied/skipped."""
+        """Valide un dialogue accessible ou renvoie denied/skipped.
+
+        Raises:
+            ScenesFolderUnavailableError: Panne du serveur, pas un défaut de cette scène.
+        """
         validated_at = _now_iso()
 
         def not_validated(
@@ -112,11 +122,14 @@ class BatchValidationService:
             return not_validated("denied", "access_denied", "Dialogue inaccessible")
         try:
             document = read_document_blob(resolve_unity_dir(self._config), resolved_id)
+        except ScenesFolderUnavailableError:
+            raise
         except FileNotFoundError:
             return not_validated("skipped", "not_found", "Dialogue introuvable sur le disque")
         except Exception as exc:  # noqa: BLE001 — isolé par item
             logger.warning("Lecture batch-validate échouée pour %s: %s", document_id, exc)
-            return not_validated("skipped", "read_error", f"Lecture impossible: {exc}")
+            message = DAMAGED_SCENE_MESSAGE if isinstance(exc, ValueError) else UNREADABLE_SCENE_MESSAGE
+            return not_validated("skipped", "read_error", message)
 
         issues = [
             *self._graph_issues(resolved_id, document),
@@ -144,7 +157,7 @@ class BatchValidationService:
             return [
                 BatchValidationIssue(
                     type="graph_validation_failed",
-                    message=f"Échec validation graphe: {exc}",
+                    message="Les liens de cette scène n'ont pas pu être vérifiés. Réessayer.",
                     severity="error",
                     source="graph",
                 )
@@ -161,6 +174,8 @@ class BatchValidationService:
         """Constats de l'export Unity ; une panne en est un."""
         try:
             result = render_persisted_export(self._config, document_id).validation
+        except ScenesFolderUnavailableError:
+            raise
         except FileNotFoundError:
             return [
                 BatchValidationIssue(
@@ -175,7 +190,7 @@ class BatchValidationService:
             return [
                 BatchValidationIssue(
                     type="schema_validation_failed",
-                    message=f"Échec validation schéma: {exc}",
+                    message="L'export de cette scène n'a pas pu être vérifié. Réessayer.",
                     severity="error",
                     source="schema",
                 )

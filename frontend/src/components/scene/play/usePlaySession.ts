@@ -14,6 +14,7 @@ import { useGraphViewStore, type PreviewCatalogMap } from '../../../store/graphV
 import { setPlayingAt, usePlayGame, usePlayStore } from '../../../store/playStore'
 import { buildInitialEvalState } from '../../../utils/playInitialState'
 import { replayPlaythrough } from '../../../utils/playthroughReplay'
+import { possessedCharacter } from '../../../utils/sceneDramatis'
 import { traitValueFromAxes } from '../../../utils/traitAxes'
 import { choicesOfNode, upper } from './playModel'
 
@@ -127,6 +128,7 @@ export function usePlaySession(sceneId: string) {
     traitNames,
     traitValues,
     playerName: upper(pcName ?? 'PJ'),
+    possessedName: possessedCharacter(sheet.pc?.name, sheet.npcs.map((npc) => npc.name)),
     place: sheet.place?.name ?? '',
     npcs: sheet.npcs,
     canGoBack: game.steps.length > 0,

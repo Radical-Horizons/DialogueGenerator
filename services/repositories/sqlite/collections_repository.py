@@ -5,9 +5,12 @@ from __future__ import annotations
 from typing import Any
 from dataclasses import dataclass
 import json
+import logging
 
 from services.repositories.sqlite.connection import DatabaseConnection
 from services.repositories.sqlite.id_list import IN_ID_LIST, id_list
+
+logger = logging.getLogger(__name__)
 
 _SELECT_COLLECTIONS = """
     SELECT id, name, description, icon, owner_id, created_at, updated_at,
@@ -193,7 +196,10 @@ class CollectionsRepository:
             }
             missing = next((item for item in document_ids if item not in known), None)
             if missing is not None:
-                raise CollectionDocumentNotFoundError(f"Dialogue introuvable: {missing}")
+                logger.info("Collection %s : scène %s absente de l'index", collection_id, missing)
+                raise CollectionDocumentNotFoundError(
+                    "Une scène de la sélection n'existe plus. Refaire la sélection."
+                )
             connection.executemany(
                 """
                 INSERT OR IGNORE INTO collection_dialogues(collection_id, document_id)

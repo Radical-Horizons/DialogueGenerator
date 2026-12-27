@@ -241,7 +241,7 @@ def require_admin(
             }
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin role required",
+            detail="Réservé aux administrateurs.",
         )
 
     if current_user.get("role") == "admin" and current_user.get("is_active") is True:
@@ -249,7 +249,7 @@ def require_admin(
 
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail="Admin role required",
+        detail="Réservé aux administrateurs.",
     )
 
 
@@ -270,7 +270,7 @@ def require_non_guest(
     if is_guest(current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Mode invité : action non autorisée",
+            detail="Lecture seule en invité. Se connecter pour modifier.",
         )
     return current_user
 

@@ -9,6 +9,7 @@ import { RenameMechanicWindow } from '../shell/sceneParts'
 import { RenameMechanicHost } from './RenameMechanicHost'
 import { CatalogRefusal } from '../../shared/CatalogRefusal'
 import { useGraphStore } from '../../../store/graphStore'
+import { expectInactive } from '../../../testFixtures/inactiveAction'
 import { useRenameMechanicStore } from '../../../store/renameMechanicStore'
 import { documentToGraph } from '../../../utils/documentToGraph'
 import { normalizeTestBars } from '../../../utils/graphNormalizers'
@@ -99,7 +100,7 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     openWindow()
     expect(screen.getByRole('dialog', { name: 'Renommer une mécanique' })).toBeInTheDocument()
     expect(screen.getByTestId('rename-mechanic-from')).toHaveValue('Empatique')
-    expect(apply()).toBeDisabled()
+    expectInactive(apply(), 'Choisir la nouvelle mécanique.')
 
     fireEvent.change(screen.getByTestId('rename-mechanic-to'), { target: { value: 'empathique' } })
     expect(screen.getByTestId('rename-mechanic-count')).toHaveTextContent('2 OCCURRENCES · 1 SCÈNE')
@@ -107,7 +108,7 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     expect(group).toHaveTextContent('La dette')
     expect(group).toHaveTextContent('Réplique « La dette ? » · réponse 1 · trait requis')
     expect(group).toHaveTextContent('Réplique « La dette ? » · réponse 2 · trait requis')
-    expect(apply()).toBeEnabled()
+    expect(apply()).not.toHaveAttribute('aria-disabled')
 
     fireEvent.click(apply())
     await waitFor(() => expect(traitsOf()).toEqual(['Empathique', 'Empathique']))
@@ -128,10 +129,49 @@ describe('RenameMechanicWindow (story 20.19 lot B)', () => {
     fireEvent.blur(to)
     expect(within(windowEl()).getByRole('alert')).toHaveTextContent('Empatiqe')
     expect(within(windowEl()).getByRole('button', { name: 'Empathique' })).toBeInTheDocument()
-    expect(apply()).toBeDisabled()
+    expectInactive(apply(), 'Choisir la nouvelle mécanique.')
     fireEvent.click(within(windowEl()).getByRole('button', { name: 'Empathique' }))
     expect(to).toHaveValue('Empathique')
-    expect(apply()).toBeEnabled()
+    expect(apply()).not.toHaveAttribute('aria-disabled')
+  })
+
+  it.each([
+    ['', 'Empathique', 'Choisir la valeur à renommer.'],
+    ['Empathique', 'empathique', 'Choisir une mécanique différente.'],
+    ['Loyal', 'Empathique', 'Aucune occurrence à renommer.'],
+  ])('Appliquer inactif, de « %s » vers « %s » : %s', (from, to, reason) => {
+    openWindow()
+    fireEvent.change(screen.getByTestId('rename-mechanic-from'), { target: { value: from } })
+    fireEvent.change(screen.getByTestId('rename-mechanic-to'), { target: { value: to } })
+    expectInactive(apply(), reason)
+    expect(traitsOf()).toEqual(['Empatique', 'empatique'])
+  })
+
+  it('toutes les occurrences en lecture seule : Appliquer le dit', async () => {
+    vi.mocked(previewMechanicRename).mockResolvedValue({
+      kind: 'trait',
+      source: 'Loyal',
+      target: 'Empathique',
+      total: 1,
+      documents: [
+        {
+          document_id: 'verrou',
+          title: 'Scène verrouillée',
+          count: 1,
+          revision: 2,
+          writable: false,
+          occurrences: [
+            { node_id: 'START', excerpt: 'Non', choice_index: 0, choice_key: 'c0', field: 'trait', path: 'nodes.0.choices.0.traitRequirements.0.trait', value: 'Loyal' },
+          ],
+        },
+      ],
+    })
+    openWindow({ kind: 'trait', from: 'Loyal' })
+    fireEvent.change(screen.getByTestId('rename-mechanic-to'), { target: { value: 'Empathique' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Toutes les scènes' }))
+    await screen.findByText('Scène verrouillée')
+    expectInactive(apply(), 'Toutes les scènes concernées sont en lecture seule.')
+    expect(applyMechanicRename).not.toHaveBeenCalled()
   })
 
   it('toutes les scènes : autres scènes de l’aperçu, lecture seule dite, révisions envoyées', async () => {

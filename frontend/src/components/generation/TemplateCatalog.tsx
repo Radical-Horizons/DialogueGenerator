@@ -9,6 +9,7 @@ import { migrateLocalBriefsToTemplates } from '../../utils/migrateLocalBriefsToT
 import type { Template, TemplateSuggestionRequest } from '../../types/template';
 import { theme } from '../../theme';
 import { ConfirmDialog } from '../shared';
+import { RetryNotice } from '../shared/RetryNotice';
 import { TemplateEditorModal } from './TemplateEditorModal';
 import { TemplateSuggestionsModal } from './TemplateSuggestionsModal';
 import { TemplateABTestingModal } from './TemplateABTestingModal';
@@ -66,12 +67,12 @@ export function TemplateCatalog() {
   return (
     <div style={{ marginBottom: '1rem' }}>
       {templateError && (
-        <div
-          data-testid="mes-templates-error"
-          style={{ color: theme.state.error.color, marginBottom: '0.5rem', fontSize: '0.875rem' }}
-        >
-          {templateError}
-        </div>
+        <RetryNotice
+          testId="mes-templates-error"
+          message={templateError}
+          onRetry={() => void loadTemplates()}
+          style={{ marginBottom: '0.5rem' }}
+        />
       )}
 
       <div style={{ display: 'flex', flexWrap: isNarrow ? 'wrap' : 'nowrap', gap, alignItems: 'center' }}>
@@ -140,9 +141,11 @@ export function TemplateCatalog() {
         )}
 
         {prebuiltError && (
-          <div data-testid="prebuilt-templates-error" style={{ color: theme.state.error.color }}>
-            {prebuiltError}
-          </div>
+          <RetryNotice
+            testId="prebuilt-templates-error"
+            message={prebuiltError}
+            onRetry={() => void loadPrebuiltTemplates()}
+          />
         )}
 
         {/* Le catalogue fourni arrive après les templates : on montre ce qu'on a déjà

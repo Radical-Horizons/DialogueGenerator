@@ -21,6 +21,7 @@ import {
 } from '../../utils/sceneTemplate'
 import { resolveTemplateReferences } from '../../utils/templateReferences'
 import { useToast } from '../shared'
+import { RetryNotice } from '../shared/RetryNotice'
 import { SceneDialog } from './SceneWindow'
 import { buttonStyle, monoLabel } from './sceneStyles'
 
@@ -98,9 +99,7 @@ export function SceneTemplateApplyWindow({
         le profil d’auteur restent.
       </p>
       {error ? (
-        <p role="alert" style={noteStyle}>
-          {error}
-        </p>
+        <RetryNotice message={error} onRetry={() => void loadTemplates()} style={{ marginBottom: redesignSpacing.sm }} />
       ) : null}
       {templates.length === 0 ? (
         <p style={noteStyle}>
