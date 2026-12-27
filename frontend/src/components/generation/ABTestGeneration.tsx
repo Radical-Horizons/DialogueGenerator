@@ -8,11 +8,9 @@ import { ABTreeReading } from './ABTreeReading'
 /** Une génération d'un essai : son arbre, ses critères et le pouce de l'auteur. */
 export function ABTestGeneration({
   generation,
-  readOnly,
   onRate,
 }: {
   generation: ABTestResult['generations'][number]
-  readOnly: boolean
   onRate: (thumb: 'up' | 'down' | 'none') => void
 }) {
   const { buttonStyle } = useAbTestChrome()
@@ -49,28 +47,24 @@ export function ABTestGeneration({
           ))}
         </ul>
       ) : null}
-      {!readOnly && (
-        <>
-          <button
-            type="button"
-            data-testid={`ab-test-thumb-up-${generation.id}`}
-            onClick={() => onRate(generation.thumb === 'up' ? 'none' : 'up')}
-            aria-pressed={generation.thumb === 'up'}
-            style={thumbButtonStyle(generation.thumb === 'up')}
-          >
-            ✓ Réussie
-          </button>{' '}
-          <button
-            type="button"
-            data-testid={`ab-test-thumb-down-${generation.id}`}
-            onClick={() => onRate(generation.thumb === 'down' ? 'none' : 'down')}
-            aria-pressed={generation.thumb === 'down'}
-            style={thumbButtonStyle(generation.thumb === 'down')}
-          >
-            ✕ Ratée
-          </button>
-        </>
-      )}
+      <button
+        type="button"
+        data-testid={`ab-test-thumb-up-${generation.id}`}
+        onClick={() => onRate(generation.thumb === 'up' ? 'none' : 'up')}
+        aria-pressed={generation.thumb === 'up'}
+        style={thumbButtonStyle(generation.thumb === 'up')}
+      >
+        ✓ Réussie
+      </button>{' '}
+      <button
+        type="button"
+        data-testid={`ab-test-thumb-down-${generation.id}`}
+        onClick={() => onRate(generation.thumb === 'down' ? 'none' : 'down')}
+        aria-pressed={generation.thumb === 'down'}
+        style={thumbButtonStyle(generation.thumb === 'down')}
+      >
+        ✕ Ratée
+      </button>
     </li>
   )
 }

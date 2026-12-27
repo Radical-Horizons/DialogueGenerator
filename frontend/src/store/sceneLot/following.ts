@@ -78,7 +78,6 @@ export function createFollowing({ getState, setState }: LotStore, runtime: LotRu
       runtime.leaveScene()
       setState({ dialogueId, ...emptyScene() })
     }
-    if (options?.guest) return
     try {
       const job = await readLotOf(runtime, dialogueId)
       if (job) await adopt(job, dialogueId)

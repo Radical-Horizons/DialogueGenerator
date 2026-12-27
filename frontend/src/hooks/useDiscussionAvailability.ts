@@ -33,7 +33,7 @@ export function generatedNodeIds(
 
 /**
  * Lit les générations rattachées et les discussions de la scène ouverte ; monté une fois, par la
- * scène, pour un écrivain seulement (un invité ou un lecteur n'appelle rien).
+ * scène, pour un écrivain seulement (un lecteur n'appelle rien).
  */
 export function useDiscussionAvailabilityLoader(enabled: boolean): void {
   const dialogueId = useGraphStore((state) => {

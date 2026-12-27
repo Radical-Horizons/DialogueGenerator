@@ -187,18 +187,20 @@ test.describe('Comparer deux répliques : invité', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
   test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
 
-  test('invité : compare depuis la barre de sélection et depuis le Script', async ({ page, request }, testInfo) => {
+  test('invité : la scène ouverte se lit, sans rien à comparer', async ({ page, request }, testInfo) => {
     const id = await seed(request, testInfo)
     try {
+      const opened = await request.put(`${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/guest-visibility`, {
+        data: { visible: true },
+      })
+      expect(opened.ok(), await opened.text()).toBe(true)
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto(`/scene?scene=${encodeURIComponent(id)}&vue=graphe`)
       await selectTwoCards(page)
-      await page.getByRole('button', { name: 'Comparer', exact: true }).click()
-      await expect(comparison(page)).toBeVisible()
-      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('batch-compare')).toHaveCount(0)
       await page.keyboard.press('Alt+1')
-      await block(page, 'La masse levée').getByRole('button', { name: 'Comparer avec…' }).click()
-      await expect(picker(page).getByRole('option')).toHaveCount(2)
+      await expect(block(page, 'La masse levée')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Comparer avec…' })).toHaveCount(0)
     } finally {
       await remove(request, id)
     }

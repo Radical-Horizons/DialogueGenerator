@@ -17,11 +17,6 @@ export const DISCUSSION_LABELS = {
   whyLostTitle: 'POURQUOI ? INDISPONIBLE · GÉNÉRATION INTROUVABLE',
   whyLostText: 'La génération rattachée à cette réplique n’a pas pu être relue : la discussion ne peut pas la rejouer.',
   paletteCommand: 'Pourquoi cette réplique ?',
-  guestLock: 'LECTURE SEULE · MODE INVITÉ',
-  guestText:
-    'Discuter avec l’IA demande un compte : la discussion rejoue la génération de cette réplique, avec les consignes et le contexte de son auteur.',
-  guestHint: 'Un invité lit la scène ; il n’ouvre pas de discussion.',
-  guestLink: 'Se connecter pour discuter',
   readerLock: 'LECTURE SEULE · SCÈNE PARTAGÉE',
   readerText:
     'Vous pouvez lire cette scène, pas la modifier. Ouvrir une discussion rejoue le prompt de la génération (consignes et contexte de l’auteur) : il faut le droit de modifier la scène.',

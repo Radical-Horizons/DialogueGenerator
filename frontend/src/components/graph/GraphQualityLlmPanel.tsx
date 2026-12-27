@@ -1,10 +1,7 @@
 /**
  * Panneau « Qualité LLM » : évaluation juge + rapport + historique session (FR42).
- * L'évaluation est un appel payant : fermée à l'invité, qui lit pourquoi.
  */
 import { useCallback, useState } from 'react'
-import { selectIsGuest } from '../../store/authSelectors'
-import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { theme } from '../../theme'
 import * as graphAPI from '../../api/graph'
@@ -19,12 +16,7 @@ import {
 import { GraphQualityLlmHistorySparkline } from './GraphQualityLlmHistorySparkline'
 import { GraphQualityLlmCriteriaList } from './GraphQualityLlmCriteriaList'
 import { GraphToolFloatingShell } from './GraphToolFloatingShell'
-import { AccountRequiredNote } from '../shared/AccountRequiredNote'
 import { toGraphNodePayloads, toGraphEdgePayloads } from '../../utils/graphPayload'
-
-export const QUALITY_GUEST_TEXT =
-  'Évaluer la qualité demande un compte : chaque évaluation est un appel au modèle, compté dans le budget.'
-const GUEST_NOTE_ID = 'graph-quality-llm-guest'
 
 interface GraphQualityLlmPanelProps {
   onClose: () => void
@@ -41,7 +33,6 @@ interface HistoryEntry {
 export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
   const nodes = useGraphStore((s) => s.nodes)
   const edges = useGraphStore((s) => s.edges)
-  const isGuest = useAuthStore(selectIsGuest)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,7 +56,7 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
     }
   }, [nodes, edges])
 
-  const evaluateDisabled = isGuest || loading || nodes.length === 0
+  const evaluateDisabled = loading || nodes.length === 0
 
   const band = last ? qualityBandForOverallScore(last.overall_score) : null
   const lowSuggestions =
@@ -95,14 +86,12 @@ export function GraphQualityLlmPanel({ onClose }: GraphQualityLlmPanelProps) {
         type="button"
         data-testid="graph-quality-llm-evaluate"
         disabled={evaluateDisabled}
-        aria-describedby={isGuest ? GUEST_NOTE_ID : undefined}
         onClick={() => void runEvaluate()}
         className="dg-btn-primary"
         style={{ padding: '0.5rem 1rem', borderRadius: 6, marginBottom: '0.75rem' }}
       >
         {loading ? 'Évaluation…' : 'Évaluer la qualité'}
       </button>
-      {isGuest ? <AccountRequiredNote id={GUEST_NOTE_ID}>{QUALITY_GUEST_TEXT}</AccountRequiredNote> : null}
       {error ? (
         <div
           role="alert"

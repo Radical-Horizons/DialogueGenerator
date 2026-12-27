@@ -1,5 +1,5 @@
 /**
- * Écran « Fiches du GDD » (story 20.25, lot B) : groupes, filtre, synchro, invité, fiche inconnue, liens.
+ * Écran « Fiches du GDD » (story 20.25, lot B) : groupes, filtre, synchro, fiche inconnue, liens.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -110,20 +110,13 @@ function renderPage(url = '/fiches') {
   )
 }
 
-function setRole(role: 'writer' | 'guest') {
-  useAuthStore.setState({
-    isAuthenticated: true,
-    user: { id: '1', username: role, role, is_active: true } as never,
-  })
-}
-
 beforeEach(() => {
   vi.mocked(listGddFiches).mockResolvedValue(LIST)
   vi.mocked(getGddFiche).mockImplementation(async (_cat, id) => {
     const all = LIST.categories.flatMap((c) => c.fiches)
     return detailOf(all.find((f) => f.id === id)!)
   })
-  setRole('writer')
+  useAuthStore.setState({ isAuthenticated: true, user: { id: '1', username: 'writer', role: 'writer', is_active: true } as never })
   vi.mocked(listUnityDialogues).mockResolvedValue({
     dialogues: [
       { filename: 'forgeron.json', file_path: '', size_bytes: 0, modified_time: '2026-12-02T09:00:00', title: 'Rencontre avec le forgeron itinérant', reply_count: 19 },
@@ -273,13 +266,6 @@ describe('GddFichesPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Fiche introuvable dans Notion')
   })
 
-  it('invité : lecture, pas de « Synchroniser »', async () => {
-    setRole('guest')
-    renderPage('/fiches?cat=personnages&fiche=grish')
-    await screen.findByText('ESPÈCE')
-    expect(screen.queryByRole('button', { name: 'Synchroniser' })).toBeNull()
-  })
-
   it('colonne gauche : Toutes les scènes, Fiches du GDD courant, Profils d’auteur, Usage et coûts, Réglages CTRL+,', async () => {
     renderPage()
     const nav = await screen.findByRole('navigation', { name: 'Autour des scènes' })
@@ -304,15 +290,6 @@ describe('GddFichesPage', () => {
     await screen.findByRole('navigation', { name: 'Autour des scènes' })
     fireEvent.keyDown(window, { key: ',', ctrlKey: true })
     expect(screen.getByTestId('location')).toHaveTextContent('/reglages?section=modeles')
-  })
-
-  it('invité : ni Usage et coûts ni Réglages dans la colonne, CTRL+, ne fait rien', async () => {
-    setRole('guest')
-    renderPage()
-    const nav = await screen.findByRole('navigation', { name: 'Autour des scènes' })
-    expect(within(nav).queryByRole('link', { name: /Réglages|Usage/ })).toBeNull()
-    fireEvent.keyDown(window, { key: ',', ctrlKey: true })
-    expect(screen.getByTestId('location')).toHaveTextContent(/^\/fiches/)
   })
 
   it('sections plus hautes que 520 px : bornées, « Lire la fiche entière » les déplie', async () => {
@@ -431,15 +408,6 @@ describe('GddFichesPage', () => {
     useGraphStore.getState().resetGraph()
   })
 
-  it('invité : la palette ne propose ni « Nouvelle scène » ni « Usage et coûts »', async () => {
-    setRole('guest')
-    renderPage()
-    await screen.findByText('FICHES DU GDD — 4')
-    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
-
-    const commands = within(screen.getByRole('group', { name: 'COMMANDES' }))
-    expect(commands.getAllByRole('option').map((o) => o.textContent?.replace('↵', ''))).toEqual(["Profils d'auteur"])
-  })
 })
 
 describe('GddFichesPage — image de la fiche (story 20.20 lot B)', () => {
@@ -488,14 +456,6 @@ describe('GddFichesPage — image de la fiche (story 20.20 lot B)', () => {
     await screen.findByTestId('fiche-portrait')
     expect(screen.getByRole('button', { name: 'Image de Valda…' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retirer l’image' })).toBeNull()
-  })
-
-  it('invité : le portrait se lit, aucun bouton d’image', async () => {
-    setRole('guest')
-    renderPage(`/fiches?cat=personnages&fiche=${ID}`)
-    await screen.findByTestId('fiche-portrait')
-    expect(screen.queryByRole('button', { name: 'Image de Valda…' })).toBeNull()
-    expect(screen.queryByTestId('fiche-image-actions')).toBeNull()
   })
 
   it('Réduite : « Image… » reste à l’écrivain ; ni portrait ni requête d’image', async () => {

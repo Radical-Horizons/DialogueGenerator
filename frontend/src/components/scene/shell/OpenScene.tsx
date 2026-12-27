@@ -1,6 +1,8 @@
 /** Scène ouverte : fiche, barre de vue, puis le graphe et, par-dessus lui, le Script, la partie ou la revue. */
 import { useState } from 'react'
 import type { SceneBinderLayout } from '../../../hooks/useSceneBinderLayout'
+import { selectIsGuest } from '../../../store/authSelectors'
+import { useAuthStore } from '../../../store/authStore'
 import { useDrawerStore } from '../../../store/drawerStore'
 import { sceneIdFromFilename, type SceneView } from '../../../utils/sceneRoute'
 import { GraphHistoryAnnouncer } from '../../graph/GraphHistoryAnnouncer'
@@ -52,6 +54,7 @@ export function OpenScene({
   const [noticeSlot, setNoticeSlot] = useState<HTMLDivElement | null>(null)
   const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null)
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null)
+  const isGuest = useAuthStore(selectIsGuest)
   const reading = view === 'script' || view === 'jouer'
   const replyCount = entry?.replyCount ?? null
 
@@ -66,6 +69,7 @@ export function OpenScene({
         view={view}
         onSelectView={views.switchView}
         actionsSlotRef={setViewBarSlot}
+        withActions={!isGuest}
         crumbSlotRef={reading ? setCrumbSlot : undefined}
         toolsSlotRef={reading ? setToolsSlot : undefined}
         compact={layout.compact}

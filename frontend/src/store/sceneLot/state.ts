@@ -45,8 +45,7 @@ export interface SceneLotActions {
   cancel: () => Promise<void>
   resume: () => Promise<void>
   abandon: () => Promise<void>
-  /** `guest` : les lots sont réservés aux comptes, rien n'est demandé au serveur (403). */
-  resumeForDialogue: (dialogueId: string, options?: { readOnly?: boolean; guest?: boolean }) => Promise<void>
+  resumeForDialogue: (dialogueId: string, options?: { readOnly?: boolean }) => Promise<void>
   /** Ouvre la revue sur la première réplique À VALIDER ; ferme le tiroir ouvert. */
   openReview: () => void
   closeReview: () => void

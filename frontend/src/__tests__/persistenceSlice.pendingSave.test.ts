@@ -382,3 +382,22 @@ describe('conflits', () => {
     expect(vi.mocked(documentsAPI.putLayout).mock.calls.map(([, { layout }]) => layout)).toEqual([opening, opening])
   })
 })
+
+describe('session tombée en invité', () => {
+  it('la saisie en attente ne part pas en invité ; reconnecté, son auteur l’enregistre', async () => {
+    const author = useAuthStore.getState().user
+    type('Écrit juste avant.')
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    await expect(state().saveDialogue()).resolves.toMatchObject({ success: false })
+    await expect(state().saveDialogue({ keepalive: true })).resolves.toMatchObject({ success: false })
+    expect(documentsAPI.putDocument).not.toHaveBeenCalled()
+    expect(documentsAPI.putDocumentKeepalive).not.toHaveBeenCalled()
+    expect(state().hasUnsavedChanges).toBe(true)
+    expect(state().lastSaveError).toBeNull()
+
+    useAuthStore.setState({ user: author })
+    await state().saveDialogue()
+    expect(puts()).toHaveLength(1)
+    expect(state().hasUnsavedChanges).toBe(false)
+  })
+})

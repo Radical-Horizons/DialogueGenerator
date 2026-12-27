@@ -2,7 +2,7 @@
  * Réglages › Apparence (story 20.16, board `Reglages` ; bloc Ambiance de la story 20.20, board
  * `Ambiance`, `reglage`) : thème, contraste, ambiance, taille des répliques, mesure de lecture, densité, mouvement réduit, et un
  * aperçu réel (il lit les mêmes variables que le Script). Chaque choix s'applique aussitôt et
- * s'enregistre seul (`appearanceStore`) ; ouvert à l'invité, pour qui il reste sur ce poste.
+ * s'enregistre seul (`appearanceStore`).
  */
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { effectiveTheme, useAppearanceStore } from '../../store/appearanceStore'

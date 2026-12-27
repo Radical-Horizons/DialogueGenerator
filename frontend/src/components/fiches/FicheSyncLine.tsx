@@ -5,8 +5,7 @@ import { formatNotionDate, formatSyncedAt } from './gddFichesModel'
 
 export interface FicheSyncLineProps {
   fiche: GddFicheSummary
-  /** Absent pour l'invité : pas de « Synchroniser ». */
-  onSync?: () => void
+  onSync: () => void
   syncing: boolean
   syncError: string | null
   /** Sous 1024 px : la ligne de synchro passe à la ligne au lieu d'être coupée. */
@@ -72,29 +71,27 @@ export function FicheSyncLine({ fiche, onSync, syncing, syncError, compact }: Fi
             </>
           )}
         </span>
-        {onSync && (
-          <button
-            type="button"
-            onClick={onSync}
-            disabled={syncing}
-            aria-busy={syncing || undefined}
-            style={{
-              height: 24,
-              flex: 'none',
-              padding: '0 9px',
-              borderRadius: redesignRadius.control,
-              border: `1px solid ${redesignControl.border}`,
-              background: 'transparent',
-              color: redesignText.body,
-              fontFamily: redesignFont.sans,
-              fontSize: '12px',
-              letterSpacing: 0,
-              cursor: syncing ? 'progress' : 'pointer',
-            }}
-          >
-            Synchroniser
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onSync}
+          disabled={syncing}
+          aria-busy={syncing || undefined}
+          style={{
+            height: 24,
+            flex: 'none',
+            padding: '0 9px',
+            borderRadius: redesignRadius.control,
+            border: `1px solid ${redesignControl.border}`,
+            background: 'transparent',
+            color: redesignText.body,
+            fontFamily: redesignFont.sans,
+            fontSize: '12px',
+            letterSpacing: 0,
+            cursor: syncing ? 'progress' : 'pointer',
+          }}
+        >
+          Synchroniser
+        </button>
       </div>
       {syncError && (
         <p role="alert" style={{ margin: '9px 0 0', fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>

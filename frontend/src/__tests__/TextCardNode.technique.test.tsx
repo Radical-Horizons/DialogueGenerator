@@ -15,6 +15,7 @@ import { useGraphViewStore } from '../store/graphViewStore'
 import { useAuthStore } from '../store/authStore'
 import { TextCardCanvasHiddenContext } from '../components/graph/nodes/textCardCanvasContext'
 import { flagCatalogResource } from '../hooks/useFlagCatalog'
+import { listFlags } from '../api/flags'
 
 vi.mock('../api/graph', () => ({}))
 vi.mock('../api/flags', () => ({ listFlags: vi.fn().mockResolvedValue({ flags: [], total: 0 }) }))
@@ -338,14 +339,18 @@ describe('TextCardNode — lentille Technique (story 20.9 lot B)', () => {
     expect(field.style.webkitLineClamp).toBe('')
   })
 
-  it('invité : vue technique lisible, ENTRÉE et POSE en texte, aucun popover', () => {
+  it('invité : vue technique lisible, ENTRÉE et POSE en texte, aucun popover ni catalogue demandé', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest' } as never })
+    flagCatalogResource.reset()
+    vi.mocked(listFlags).mockClear()
     setData({ ...baseData, consequences: { flag: 'MET_GRISH' } })
     renderStoreCard()
     expect(screen.getByTestId('text-card-node-id')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^POSE/ })).toBeNull()
     expect(screen.getByTestId('line-flag').tagName).toBe('SPAN')
     expect(screen.getByTestId('line-flag')).toHaveTextContent('MET_GRISH')
+    expect(listFlags).not.toHaveBeenCalled()
+    await act(async () => void (await flagCatalogResource.ensureLoaded()))
   })
 
   it('paliers « lire » et « situer » : la carte reste en vue texte, le popover ouvert se ferme', () => {

@@ -1,12 +1,15 @@
 ---
 description: >-
-  Auth guest-first frontend — initialize hors ProtectedRoute, isLoading, /login.
-  Apply when editing authStore, LoginForm, App routes, auth E2E, or DISABLE_AUTH UX.
+  Auth guest-first — initialize hors ProtectedRoute, isLoading, /login ; ce que l'invité lit et ce qui
+  lui est fermé. Apply when editing authStore, LoginForm, App routes, auth E2E, DISABLE_AUTH UX or guest rights.
 paths:
   - "frontend/src/store/authStore.ts"
   - "frontend/src/components/auth/**"
   - "frontend/src/App.tsx"
   - "e2e/auth*.ts"
+  - "api/authz.py"
+  - "services/{dialogue_access,guest_scene}.py"
+  - "tests/api/test_guest_*.py"
 ---
 # Auth guest-first (frontend)
 
@@ -53,6 +56,19 @@ rend que ce que montrent les scènes ouvertes ; jamais retirer la garde.
   Un champ nouveau de la fiche reste privé tant qu'il n'est pas dans `GUEST_SHEET_FIELDS`.
 - `DialogueListingService` retire les comptes, les coûts, le chemin du serveur et les restes à faire.
 - `GuestShownEntries` borne images et axes de caractère aux personnages et au lieu des scènes ouvertes.
+
+**À l'écran, aucun appel refusé** : `selectIsGuest` (`store/authSelectors.ts`, vrai aussi sans session) ne
+rend pas ce qui est fermé — entrées du classeur et de la palette, tiroirs, Actions ▾, menus d'une carte, liens
+vers une fiche — et les chargements de catalogues, notes, coûts ou journal ne partent pas. Un `403` depuis
+un écran d'invité est un défaut : `refusedCalls` (`e2e/auth.spec.ts`) le cherche.
+
+- **Écran réservé aux comptes** : route sous `AccountRoute` (`App.tsx`), qui rend `AccountRequiredPage`
+  (« Cet écran demande un compte. ») sans monter ni télécharger l'écran. Une route nouvelle y entre, sauf si
+  un visiteur en a besoin pour lire une scène ouverte.
+- **« Connexion »** passe par `LoginLink`, qui retient l'adresse (`loginReturn.ts`) : on y revient connecté.
+- **Changement de compte** : `forgetQueriesOnAccountChange` (`App.tsx`) vide le cache des requêtes ; sinon
+  l'invité voyait encore la liste du compte qui vient de se déconnecter.
+- **Graphe** : verrouillé comme au téléphone (`canvasReadOnly`), ni glisser, ni Suppr, ni menu.
 
 **Seconde barrière** : `require_non_guest(current_user)` reste en première instruction des handlers
 qui écrivent ou facturent ; c'est ce que voient les tests qui surchargent `get_current_user`.

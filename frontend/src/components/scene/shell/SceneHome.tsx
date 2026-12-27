@@ -7,7 +7,7 @@
  * et « REPRENDRE » portent toujours sur toute la liste. Lot C : fonctions de la liste des
  * dialogues (`useDialogueBatchActions`) — case de sélection dans la marge de chaque ligne, barre
  * « n SÉLECTIONNÉES », « Exports ▾ », actions du menu Collection, menu d'une scène (clic droit
- * ou « ⋯ »). Invité : ni case, ni barre, ni écriture de collection.
+ * ou « ⋯ »). Invité : les scènes ouvertes, la recherche, Personnage et Tri ; rien d'autre.
  *
  * Story 20.20 lot C (board `Ambiance`, écran `accueil`) : vue Couvertures par défaut, Liste
  * gardée sur ce poste (`sceneHomeStore.view`). Une carte par scène avec sa couverture
@@ -65,7 +65,7 @@ export interface SceneHomeProps {
   compact?: boolean
   /** Pied de la barre d'état : « TOUTES LES SCÈNES AFFICHÉES » ou « n SUR N AFFICHÉES » ; `null` sans liste. */
   onShownChange?: (label: string | null) => void
-  /** Compte écrivain : cases, barre de sélection, gestes de lot, écriture des collections. */
+  /** Compte : exports, collections, cases, barre de sélection, gestes de lot, menu d'une scène. */
   canWrite?: boolean
   /** Une scène a été supprimée par son menu : le listing se relit. */
   onScenesChanged?: () => unknown
@@ -97,7 +97,7 @@ export function SceneHome({
   const hasList = Boolean(scenes && scenes.length > 0)
   const couvertures = view === 'couvertures'
 
-  const { shown, searchPending, collections, refreshCollections, filterOptions } = useShownScenes(scenes)
+  const { shown, searchPending, collections, refreshCollections, filterOptions } = useShownScenes(scenes, canWrite)
   const covers = useCoverContext(scenes, couvertures)
   const { resumeScene, offered } = useSceneToResume(scenes, homeRef, onResumeScene)
   const { menu, openMenu, closeMenu, refocusOnNextList } = useSceneMenu(scenes, homeRef)
@@ -177,11 +177,13 @@ export function SceneHome({
           hasList && (
             <>
               <SceneHomeViewToggle view={view} compact={compact} onChange={setView} />
-              <SceneHomeExportsMenu
-                compact={compact}
-                onOpenLogs={canWrite ? () => actions.setShowExportLogsPanel(true) : undefined}
-                onOpenDownloadOptions={() => actions.setShowDownloadOptionsPanel(true)}
-              />
+              {canWrite && (
+                <SceneHomeExportsMenu
+                  compact={compact}
+                  onOpenLogs={() => actions.setShowExportLogsPanel(true)}
+                  onOpenDownloadOptions={() => actions.setShowDownloadOptionsPanel(true)}
+                />
+              )}
             </>
           )
         }
@@ -272,9 +274,11 @@ export function SceneHome({
                         }
                       : undefined
                   }
-                  menuOpen={menu?.scene.filename === scene.filename}
-                  onOpenMenu={openMenu}
-                  onCloseMenu={closeMenu}
+                  menu={
+                    canWrite
+                      ? { open: menu?.scene.filename === scene.filename, onOpen: openMenu, onClose: closeMenu }
+                      : undefined
+                  }
                   cover={couvertures ? covers : undefined}
                 />
               )

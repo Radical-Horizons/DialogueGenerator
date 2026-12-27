@@ -108,7 +108,6 @@ export function SceneSheetMenu({
   }, [])
 
   const isOpen = position !== null
-  const hasAccount = Boolean(user && user.role !== 'guest')
   const serverId = dialogueDocumentId(documentId)
   const closeWindow = () => setOpenWindow(null)
 
@@ -186,9 +185,7 @@ export function SceneSheetMenu({
         ]
       : []),
     { label: 'Flags du dialogue', onSelect: () => setOpenWindow('flags') },
-    ...(hasAccount
-      ? [{ label: 'Enregistrer comme template', onSelect: () => void saveAsTemplate() }]
-      : []),
+    { label: 'Enregistrer comme template', onSelect: () => void saveAsTemplate() },
     ...(!readOnly
       ? [{ label: 'Appliquer un template…', onSelect: () => setOpenWindow('apply') }]
       : []),
@@ -196,7 +193,7 @@ export function SceneSheetMenu({
     ...(isOwner || user?.role === 'admin'
       ? [{ label: 'Partager', onSelect: () => setOpenWindow('share') }]
       : []),
-    ...(hasAccount ? [{ label: 'Permissions', onSelect: () => setOpenWindow('permissions') }] : []),
+    { label: 'Permissions', onSelect: () => setOpenWindow('permissions') },
     ...(canDelete
       ? [
           {

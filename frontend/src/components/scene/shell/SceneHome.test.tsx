@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as collectionsAPI from '../../../api/collections'
 import * as dialogueSearchAPI from '../../../api/dialogueSearch'
@@ -15,8 +16,7 @@ import * as batchValidationAPI from '../../../api/batchValidation'
 import { resetSceneHomeStore, useSceneHomeStore } from '../../../store/sceneHomeStore'
 import type { UnityDialogueMetadata } from '../../../types/api'
 import { SCENE_RESUME_STORAGE_KEY, type SceneResume } from '../../../utils/sceneResume'
-import { SCENE_HOME_EMPTY_TEXT } from './home/EmptySceneHome'
-import { SCENE_HOME_READ_ONLY } from './home/NewSceneButton'
+import { SCENE_HOME_EMPTY_TEXT, SCENE_HOME_GUEST_EMPTY_TEXT } from './home/EmptySceneHome'
 import { SceneHome, type SceneHomeProps } from './SceneHome'
 import { castInitials, sceneCast, sceneExcerptView } from './sceneHomeModel'
 import { formatSceneModified } from '../../../utils/sceneRoute'
@@ -98,22 +98,28 @@ function renderHome(props: Partial<SceneHomeProps> = {}) {
   const onResumeScene = vi.fn()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const utils = render(
-    <QueryClientProvider client={client}>
-      <SceneHome
-      scenes={SCENES}
-      isLoading={false}
-      loadError={false}
-      onCreateScene={onCreateScene}
-      creating={false}
-      createError={null}
-      onOpenScene={onOpenScene}
-      onResumeScene={onResumeScene}
-      {...props}
-      />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <SceneHome
+          scenes={SCENES}
+          isLoading={false}
+          loadError={false}
+          canWrite
+          onCreateScene={onCreateScene}
+          creating={false}
+          createError={null}
+          onOpenScene={onOpenScene}
+          onResumeScene={onResumeScene}
+          {...props}
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
   return { onCreateScene, onOpenScene, onResumeScene, ...utils }
 }
+
+/** Ce que l'enveloppe passe à un invité. */
+const AS_GUEST = { canWrite: false, onCreateScene: undefined }
 
 describe('SceneHome', () => {
   it('titre « Scènes », compteur mono, une ligne par scène, la plus récente en haut', () => {
@@ -168,10 +174,13 @@ describe('SceneHome', () => {
     expect(screen.getByRole('button', { name: /Nouvelle scène/ })).toBeInTheDocument()
   })
 
-  it('invité : aucun bouton, la lecture seule est dite', () => {
-    renderHome({ onCreateScene: undefined })
-    expect(screen.queryByRole('button', { name: /Nouvelle scène/ })).toBeNull()
-    expect(screen.getByText(SCENE_HOME_READ_ONLY)).toBeInTheDocument()
+  it('invité sans scène ouverte : une phrase et « Connexion », rien à créer', () => {
+    renderHome({ scenes: [], ...AS_GUEST })
+    expect(screen.getByRole('heading', { name: "Aucune scène pour l'instant." })).toBeInTheDocument()
+    expect(screen.getByText(SCENE_HOME_GUEST_EMPTY_TEXT)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Connexion' })).toHaveAttribute('href', '/login')
+    expect(screen.queryByText(SCENE_HOME_EMPTY_TEXT)).toBeNull()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
   it('échec de création : message dans l’Accueil', () => {
@@ -359,7 +368,7 @@ describe('SceneHome — REPRENDRE (20.26)', () => {
 
   it('invité : la reprise se lit, aucun bouton de création', () => {
     storeResume()
-    renderHome({ scenes: [FORGERON], onCreateScene: undefined })
+    renderHome({ scenes: [FORGERON], ...AS_GUEST })
     expect(screen.getByTestId('scene-home-resume')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nouvelle scène/ })).toBeNull()
   })
@@ -736,7 +745,7 @@ function checkRows(...titles: string[]) {
 
 describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   it('auteur : une case par ligne ; cocher fait paraître « n SÉLECTIONNÉES », « Désélectionner » la retire', () => {
-    renderHome({ canWrite: true })
+    renderHome()
     expect(screen.getAllByTestId('scene-home-item-checkbox')).toHaveLength(4)
     expect(screen.queryByTestId('scene-home-selection')).toBeNull()
 
@@ -752,7 +761,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   })
 
   it('« Tout sélectionner » prend les scènes affichées, filtres compris ; re-clic : aucune', () => {
-    renderHome({ canWrite: true })
+    renderHome()
     fireEvent.change(screen.getByTestId('scene-home-search'), { target: { value: 'rencontre' } })
     expect(screen.getAllByTestId('scene-home-item')).toHaveLength(3)
     checkRows('Rencontre avec le forgeron itinérant')
@@ -763,21 +772,23 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   })
 
   it('une scène qui disparaît du listing quitte la sélection', () => {
-    const { rerender } = renderHome({ canWrite: true })
+    const { rerender } = renderHome()
     checkRows('Rencontre avec le forgeron itinérant', "Rencontre initiale avec Korga l'Effritée")
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     rerender(
-      <QueryClientProvider client={client}>
-        <SceneHome
-          scenes={SCENES.filter((s) => s.filename !== 'korga.json')}
-          isLoading={false}
-          loadError={false}
-          creating={false}
-          createError={null}
-          onOpenScene={vi.fn()}
-          canWrite
-        />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <SceneHome
+            scenes={SCENES.filter((s) => s.filename !== 'korga.json')}
+            isLoading={false}
+            loadError={false}
+            creating={false}
+            createError={null}
+            onOpenScene={vi.fn()}
+            canWrite
+          />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     expect(screen.getByTestId('scene-home-selection-count')).toHaveTextContent('1 SÉLECTIONNÉE')
   })
@@ -793,7 +804,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
       errors: ['line manquant sur START'],
       error_count: 1,
     } as never)
-    renderHome({ canWrite: true })
+    renderHome()
     validateFromMenu()
     await waitFor(() =>
       expect(screen.getByTestId('schema-validation-panel')).toHaveTextContent('line manquant sur START'),
@@ -803,7 +814,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
 
   it('validation du schéma en échec : le panneau dit pourquoi', async () => {
     vi.mocked(dialoguesAPI.validateDocumentSchema).mockRejectedValue(new Error('serveur muet'))
-    renderHome({ canWrite: true })
+    renderHome()
     validateFromMenu()
     await waitFor(() => expect(screen.getByTestId('schema-validation-panel')).toHaveTextContent('serveur muet'))
   })
@@ -813,7 +824,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
       (id === 'korga'
         ? { exported: [], failed: [{ id, errors: ['validation'] }] }
         : { exported: [`${id}.json`], failed: [] }) as never)
-    renderHome({ canWrite: true })
+    renderHome()
     checkRows('Rencontre avec le forgeron itinérant', "Rencontre initiale avec Korga l'Effritée")
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
     expect(await screen.findByTestId('batch-export-failures-list')).toHaveTextContent('korga')
@@ -828,7 +839,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     vi.mocked(dialoguesAPI.batchExportUnityDialogues).mockReturnValue(
       new Promise((resolve) => (finishFirst = () => resolve({ exported: ['forgeron.json'], failed: [] } as never))),
     )
-    renderHome({ canWrite: true })
+    renderHome()
     checkRows(
       'Rencontre avec le forgeron itinérant',
       "Rencontre initiale avec Korga l'Effritée",
@@ -843,13 +854,15 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     expect(screen.queryByTestId('batch-export-stop')).toBeNull()
   })
 
-  it('invité : ni case, ni barre, ni action de collection ; recherche et ouverture marchent', async () => {
-    vi.mocked(collectionsAPI.listCollections).mockResolvedValue([COLLECTION])
-    const { onOpenScene } = renderHome({ onCreateScene: undefined })
+  it('invité : ni case, ni menu, ni export, ni filtre réservé aux comptes ; recherche et ouverture marchent', () => {
+    const { onOpenScene } = renderHome(AS_GUEST)
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
-    const select = screen.getByRole('combobox', { name: 'Collection' })
-    await within(select).findByRole('option', { name: 'Acte I' })
-    expect(within(select).queryByRole('option', { name: 'Nouvelle collection…' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Collection' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Exports|^Plus|À VALIDER|SUITES À ÉCRIRE/ })).toBeNull()
+    fireEvent.contextMenu(screen.getAllByTestId('scene-home-item')[0]!)
+    expect(screen.queryByRole('menu')).toBeNull()
+    // Les collections sont fermées à l'invité : l'écran ne les demande pas.
+    expect(collectionsAPI.listCollections).not.toHaveBeenCalled()
     fireEvent.change(screen.getByTestId('scene-home-search'), { target: { value: 'korga' } })
     fireEvent.click(screen.getByTestId('scene-home-item'))
     expect(onOpenScene).toHaveBeenCalledWith(SCENES[2])
@@ -860,7 +873,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     vi.mocked(collectionsAPI.addDialoguesToCollection).mockResolvedValue(
       undefined as unknown as Awaited<ReturnType<typeof collectionsAPI.addDialoguesToCollection>>,
     )
-    renderHome({ canWrite: true })
+    renderHome()
     checkRows('Rencontre avec le forgeron itinérant', "Rencontre initiale avec Korga l'Effritée")
     const select = screen.getByRole('combobox', { name: 'Collection' })
     const create = await within(select).findByRole('option', { name: 'Nouvelle collection…' })
@@ -877,7 +890,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
 
   it('création en échec : message dans le formulaire, rien de créé', async () => {
     vi.mocked(collectionsAPI.createCollection).mockRejectedValue(new Error('Nom déjà pris'))
-    renderHome({ canWrite: true })
+    renderHome()
     const select = screen.getByRole('combobox', { name: 'Collection' })
     const create = await within(select).findByRole('option', { name: 'Nouvelle collection…' })
     fireEvent.change(select, { target: { value: (create as HTMLOptionElement).value } })
@@ -892,7 +905,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     vi.mocked(collectionsAPI.deleteCollection).mockResolvedValue({ removed_dialogue_count: 1 } as Awaited<
       ReturnType<typeof collectionsAPI.deleteCollection>
     >)
-    renderHome({ canWrite: true })
+    renderHome()
     const select = screen.getByRole('combobox', { name: 'Collection' })
     await within(select).findByRole('option', { name: 'Acte I' })
     expect(within(select).queryByRole('option', { name: 'Supprimer « Acte I »…' })).toBeNull()
@@ -911,7 +924,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     vi.mocked(collectionsAPI.listCollections).mockResolvedValue([COLLECTION])
     vi.mocked(collectionsAPI.deleteCollection).mockRejectedValue(new Error('Refusé'))
     useSceneHomeStore.getState().setFilters({ collectionId: 'c1' })
-    renderHome({ canWrite: true })
+    renderHome()
     const select = screen.getByRole('combobox', { name: 'Collection' })
     const remove = (await within(select).findByRole('option', { name: 'Supprimer « Acte I »…' })) as HTMLOptionElement
     fireEvent.change(select, { target: { value: remove.value } })
@@ -941,7 +954,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
       skipped_count: 0,
     }))
     const onOpenSceneAt = vi.fn()
-    renderHome({ canWrite: true, onOpenSceneAt })
+    renderHome({ onOpenSceneAt })
     checkRows('Rencontre avec le forgeron itinérant', "Rencontre initiale avec Korga l'Effritée")
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
     const report = await screen.findByTestId('batch-validation-modal')
@@ -954,7 +967,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const onScenesChanged = vi.fn().mockResolvedValue(undefined)
     const scenes = SCENES.map((s) => ({ ...s, capabilities: { can_read: true, can_edit: true, can_delete: true, is_owner: true } }))
-    renderHome({ scenes, canWrite: true, onScenesChanged })
+    renderHome({ scenes, onScenesChanged })
     const more = screen.getByRole('button', { name: 'Actions sur « Rencontre avec le forgeron itinérant »' })
     fireEvent.click(more)
     const menu = screen.getByRole('menu', { name: 'Actions sur Rencontre avec le forgeron itinérant' })
@@ -972,7 +985,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     const toastSpy = vi.spyOn(toastManager, 'show')
     const onScenesChanged = vi.fn()
     const scenes = SCENES.map((s) => ({ ...s, capabilities: { can_read: true, can_edit: true, can_delete: true, is_owner: true } }))
-    renderHome({ scenes, canWrite: true, onScenesChanged })
+    renderHome({ scenes, onScenesChanged })
     fireEvent.click(screen.getByRole('button', { name: 'Actions sur « Rencontre avec le forgeron itinérant »' }))
     fireEvent.click(screen.getByTestId('dialogue-list-context-delete'))
     await waitFor(() =>
@@ -997,7 +1010,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   })
 
   it('« Exports ▾ » → journal d’export ; ÉCHAP le referme et rend le focus au bouton', async () => {
-    renderHome({ canWrite: true })
+    renderHome()
     const exportsButton = screen.getByRole('button', { name: /Exports/ })
     fireEvent.click(exportsButton)
     fireEvent.click(screen.getByRole('menuitem', { name: "Journal d'export" }))
@@ -1018,7 +1031,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   })
 
   it('téléphone : case et « ⋯ » de 44 px, « ⋯ » toujours visible', () => {
-    renderHome({ canWrite: true, compact: true })
+    renderHome({ compact: true })
     const more = screen.getAllByTestId('scene-home-item-menu')[0]
     expect(more.style.height).toBe('44px')
     expect(more.style.opacity).toBe('1')
@@ -1026,7 +1039,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   })
 
   it('bureau : « ⋯ » de 24 px, visible au survol et au focus de la ligne', () => {
-    renderHome({ canWrite: true })
+    renderHome()
     const row = screen.getAllByTestId('scene-home-row')[0]
     const more = within(row).getByTestId('scene-home-item-menu')
     expect(more.style.width).toBe('24px')
@@ -1043,7 +1056,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
     vi.mocked(collectionsAPI.listCollections).mockResolvedValue([COLLECTION])
     vi.mocked(collectionsAPI.updateCollection).mockResolvedValue({ ...COLLECTION, name: 'Acte Un' })
     useSceneHomeStore.getState().setFilters({ collectionId: 'c1' })
-    renderHome({ canWrite: true })
+    renderHome()
     const select = screen.getByRole('combobox', { name: 'Collection' })
     const edit = (await within(select).findByRole('option', { name: 'Modifier « Acte I »…' })) as HTMLOptionElement
     fireEvent.change(select, { target: { value: edit.value } })
@@ -1059,7 +1072,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   it('confirmation de suppression : ÉCHAP annule, la collection reste, le focus revient au menu Collection', async () => {
     vi.mocked(collectionsAPI.listCollections).mockResolvedValue([COLLECTION])
     useSceneHomeStore.getState().setFilters({ collectionId: 'c1' })
-    renderHome({ canWrite: true })
+    renderHome()
     const select = screen.getByRole('combobox', { name: 'Collection' })
     const remove = (await within(select).findByRole('option', { name: 'Supprimer « Acte I »…' })) as HTMLOptionElement
     act(() => select.focus())
@@ -1075,7 +1088,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
   })
 
   it('formulaire de collection : ÉCHAP le ferme et rend le focus au menu Collection', async () => {
-    renderHome({ canWrite: true })
+    renderHome()
     const select = screen.getByRole('combobox', { name: 'Collection' })
     const create = (await within(select).findByRole('option', { name: 'Nouvelle collection…' })) as HTMLOptionElement
     act(() => select.focus())
@@ -1088,7 +1101,7 @@ describe('SceneHome — fonctions de la liste (20.26 lot C)', () => {
 
   it('↵ ne reprend aucune scène tant qu’une fenêtre modale est ouverte', () => {
     storeResume()
-    const { onResumeScene } = renderHome({ scenes: [FORGERON], canWrite: true })
+    const { onResumeScene } = renderHome({ scenes: [FORGERON] })
     fireEvent.click(screen.getByRole('button', { name: /Exports/ }))
     fireEvent.click(screen.getByRole('menuitem', { name: "Journal d'export" }))
     act(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -1197,7 +1210,7 @@ describe('SceneHome — vue Couvertures (20.20 lot C)', () => {
   })
 
   it('carte : mêmes gestes que la ligne (ouvrir, case, menu, clic droit)', () => {
-    const { onOpenScene } = renderHome({ canWrite: true })
+    const { onOpenScene } = renderHome()
     const cards = screen.getAllByTestId('scene-home-row')
     expect(cards).toHaveLength(4)
     const first = cards[0]
@@ -1312,7 +1325,7 @@ describe('SceneHome — vue Couvertures (20.20 lot C)', () => {
   })
 
   it('au téléphone, toute la page défile et la barre de sélection reste en haut', () => {
-    renderHome({ scenes: [ILLUSTRATED], compact: true, canWrite: true })
+    renderHome({ scenes: [ILLUSTRATED], compact: true })
     expect(screen.getByTestId('scene-home')).toHaveStyle({ overflowY: 'auto' })
     expect(screen.getByTestId('scene-home-scroll').style.overflowY).toBe('')
     fireEvent.click(screen.getAllByRole('checkbox')[0])

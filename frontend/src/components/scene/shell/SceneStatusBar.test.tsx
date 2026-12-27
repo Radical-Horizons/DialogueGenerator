@@ -631,7 +631,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     usePlayStore.getState().reset()
   })
 
-  it('invité : LECTURE SEULE · CONTEXTE ··· MOTS, aucun appel d’estimation', () => {
+  it('invité : LECTURE SEULE ··· MOTS, sans CONTEXTE ni appel d’estimation', () => {
     vi.useFakeTimers()
     useAuthStore.setState({ user: null, isAuthenticated: false })
     setScene()
@@ -639,7 +639,7 @@ describe('SceneStatusBar (story 20.5, lot B)', () => {
     const bar = footer()
     expect(within(bar).getByTestId('scene-read-only')).toHaveTextContent('LECTURE SEULE')
     expect(bar).not.toHaveTextContent('ENREGISTRÉ')
-    expect(within(bar).getByTestId('scene-context-count')).toHaveTextContent('CONTEXTE · 2 FICHES')
+    expect(within(bar).queryByTestId('scene-context-count')).toBeNull()
     expect(within(bar).getByTestId('scene-word-count')).toBeInTheDocument()
     // Seule l'aide des raccourcis se clique : elle se lit en invité (story 20.14).
     expect(within(bar).getAllByRole('button').map((b) => b.dataset.testid)).toEqual(['scene-shortcuts-button'])

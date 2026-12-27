@@ -33,9 +33,7 @@ export function SceneRow({
   compact,
   onOpen,
   selection,
-  menuOpen,
-  onOpenMenu,
-  onCloseMenu,
+  menu,
   cover,
 }: {
   scene: UnityDialogueMetadata
@@ -43,9 +41,8 @@ export function SceneRow({
   onOpen: () => void
   /** Absent pour l'invité : pas de case. */
   selection?: { checked: boolean; onChange: (checked: boolean) => void }
-  menuOpen: boolean
-  onOpenMenu: (request: SceneMenuRequest) => void
-  onCloseMenu: () => void
+  /** « ⋯ » et clic droit ; absent pour l'invité, qui n'a qu'à ouvrir la scène. */
+  menu?: { open: boolean; onOpen: (request: SceneMenuRequest) => void; onClose: () => void }
   /** Vue Couvertures : une carte au lieu d'une ligne, mêmes gestes. */
   cover?: CoverContext
 }) {
@@ -55,7 +52,7 @@ export function SceneRow({
   const meta = sceneMetaParts(scene)
   const cast = sceneCast(scene)
   const title = getDialogueDisplayTitle(scene)
-  const menuShown = compact || hover || focusWithin || menuOpen
+  const menuShown = compact || hover || focusWithin || menu?.open
   const card = cover !== undefined
   const coverData = cover ? sceneCover(scene, { level: cover.level, index: cover.index }) : null
   const hasCover = coverData !== null && coverData.kind !== 'none'
@@ -70,6 +67,7 @@ export function SceneRow({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false)
       }}
       onContextMenu={(event) => {
+        if (!menu) return
         event.preventDefault()
         // Touche menu ou MAJ+F10 : le menu prend le focus et le rend à l'élément de la ligne.
         let returnFocus: HTMLElement | null = null
@@ -80,7 +78,7 @@ export function SceneRow({
               ? focused
               : event.currentTarget.querySelector<HTMLElement>('[data-testid="scene-home-item"]')
         }
-        onOpenMenu({ scene, clientX: event.clientX, clientY: event.clientY, returnFocus })
+        menu.onOpen({ scene, clientX: event.clientX, clientY: event.clientY, returnFocus })
       }}
       style={
         card
@@ -91,7 +89,7 @@ export function SceneRow({
               ...(compact
                 ? {
                     display: 'grid',
-                    gridTemplateColumns: `${selection ? '44px ' : ''}minmax(0, 1fr) 44px`,
+                    gridTemplateColumns: `${selection ? '44px ' : ''}minmax(0, 1fr)${menu ? ' 44px' : ''}`,
                     alignItems: 'start',
                     columnGap: 5,
                   }
@@ -211,49 +209,51 @@ export function SceneRow({
           )}
         </button>
       )}
-      <button
-        type="button"
-        data-testid="scene-home-item-menu"
-        aria-label={`Actions sur « ${title} »`}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        onMouseDown={(event) => {
-          // Le menu ouvert se ferme au `mousedown` hors de lui : le clic qui suit le rouvrirait.
-          if (menuOpen) event.stopPropagation()
-        }}
-        onClick={(event) => {
-          if (menuOpen) {
-            onCloseMenu()
-            return
-          }
-          const rect = event.currentTarget.getBoundingClientRect()
-          onOpenMenu({ scene, clientX: rect.right - 220, clientY: rect.bottom + 5, returnFocus: event.currentTarget })
-        }}
-        style={{
-          ...(card
-            ? { position: 'absolute', right: 9, top: 9, zIndex: 1 }
-            : compact
-              ? { position: 'relative' }
-              : { position: 'absolute', right: -38, top: 20 }),
-          width: compact ? 44 : 24,
-          height: compact ? 44 : 24,
-          boxSizing: 'border-box',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 0,
-          border: `1px solid ${menuOpen ? redesignControl.border : 'transparent'}`,
-          borderRadius: 6,
-          background: card ? redesignSurface.base : 'transparent',
-          color: redesignText.secondary,
-          fontSize: '15px',
-          lineHeight: 1,
-          cursor: 'pointer',
-          opacity: menuShown ? 1 : 0,
-        }}
-      >
-        <span aria-hidden="true">⋯</span>
-      </button>
+      {menu && (
+        <button
+          type="button"
+          data-testid="scene-home-item-menu"
+          aria-label={`Actions sur « ${title} »`}
+          aria-haspopup="menu"
+          aria-expanded={menu.open}
+          onMouseDown={(event) => {
+            // Le menu ouvert se ferme au `mousedown` hors de lui : le clic qui suit le rouvrirait.
+            if (menu.open) event.stopPropagation()
+          }}
+          onClick={(event) => {
+            if (menu.open) {
+              menu.onClose()
+              return
+            }
+            const rect = event.currentTarget.getBoundingClientRect()
+            menu.onOpen({ scene, clientX: rect.right - 220, clientY: rect.bottom + 5, returnFocus: event.currentTarget })
+          }}
+          style={{
+            ...(card
+              ? { position: 'absolute', right: 9, top: 9, zIndex: 1 }
+              : compact
+                ? { position: 'relative' }
+                : { position: 'absolute', right: -38, top: 20 }),
+            width: compact ? 44 : 24,
+            height: compact ? 44 : 24,
+            boxSizing: 'border-box',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 0,
+            border: `1px solid ${menu.open ? redesignControl.border : 'transparent'}`,
+            borderRadius: 6,
+            background: card ? redesignSurface.base : 'transparent',
+            color: redesignText.secondary,
+            fontSize: '15px',
+            lineHeight: 1,
+            cursor: 'pointer',
+            opacity: menuShown ? 1 : 0,
+          }}
+        >
+          <span aria-hidden="true">⋯</span>
+        </button>
+      )}
     </li>
   )
 }

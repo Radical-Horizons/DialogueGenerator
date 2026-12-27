@@ -98,7 +98,7 @@ const DRAWERS = {
   Discussion: { testId: 'scene-discussion-drawer', open: () => runCommand('scene.why') },
   Demander: {
     testId: 'scene-ask-drawer',
-    open: () => act(() => useAskStore.getState().open({ mode: 'gdd', text: 'Qui forge ?', screen: 'scene.script' }, 'writer')),
+    open: () => act(() => useAskStore.getState().open({ mode: 'gdd', text: 'Qui forge ?', screen: 'scene.script' })),
   },
   'Versions d’une réplique': { testId: 'scene-versions-drawer', open: () => runCommand('scene.versions') },
   'Versions de la scène': {
@@ -358,13 +358,13 @@ describe('qui ouvre quoi', () => {
     }
   }
 
-  it('invité : Discussion et Versions se lisent, ni Contexte ni Lot', async () => {
+  it('invité : aucun tiroir', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
     await renderScene()
-    await expectOpenable([...READING, 'Demander'])
+    await expectOpenable([])
   })
 
-  it('lecteur d’une scène partagée : comme l’invité', async () => {
+  it('lecteur d’une scène partagée : Discussion et Versions se lisent, ni Contexte ni Lot', async () => {
     useGraphStore.setState({ canEditDocument: false })
     await renderScene()
     await expectOpenable([...READING, 'Demander'])

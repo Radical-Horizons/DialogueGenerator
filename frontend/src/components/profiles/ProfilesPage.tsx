@@ -2,15 +2,12 @@
  * Écran « Profils d'auteur » (story 20.27, lot B) : `/profils?section=voix|templates`, dans la
  * coque des Réglages (en-tête 48 px, colonne 252 px, barre d'état 28 px ; README § 13 : pas de
  * board, écran non redessiné). Voix : liste et éditeur qui s'enregistre seul. Templates : le
- * catalogue en mode gestion. Sous 1024 px, les colonnes s'empilent. Invité : tout se lit,
- * rien ne s'écrit, la barre d'état le dit.
+ * catalogue en mode gestion. Sous 1024 px, les colonnes s'empilent.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useAppPageSize } from '../../hooks/useAppPageSize'
-import { useAuthStore } from '../../store/authStore'
-import { selectIsGuest } from '../../store/authSelectors'
 import { useSceneProfileStore } from '../../store/sceneProfileStore'
 import { useTemplateStore } from '../../store/templateStore'
 import { redesignText } from '../../theme/redesignTokens'
@@ -33,7 +30,6 @@ export function ProfilesPage() {
   const section = resolveProfilesSection(searchParams.get(PROFILES_SECTION_PARAM))
   const { stacked, compact } = useAppPageSize()
   const navigate = useNavigate()
-  const isGuest = useAuthStore(selectIsGuest)
 
   useKeyboardShortcuts(
     [
@@ -46,10 +42,9 @@ export function ProfilesPage() {
         key: 'ctrl+,',
         handler: () => navigate(settingsHref()),
         description: 'Ouvrir les réglages',
-        enabled: !isGuest,
       },
     ],
-    [isGuest, navigate],
+    [navigate],
   )
   const paletteCommands = usePageCommands()
 
@@ -87,29 +82,18 @@ export function ProfilesPage() {
       home={{ label: "PROFILS D'AUTEUR", to: profilesHref() }}
       sectionLabel={section.label}
       sectionTestId="profiles-breadcrumb-section"
-      column={
-        <ProfilesSectionsColumn currentId={section.id} subtitles={subtitles} stacked={stacked} showAccountLinks={!isGuest} />
-      }
-      status={
-        isGuest ? (
-          <span data-testid="profiles-guest-state">LECTURE SEULE · INVITÉ</span>
-        ) : (
-          <AppPageSaveState state={saveState} testId="profiles-save-state" />
-        )
-      }
+      column={<ProfilesSectionsColumn currentId={section.id} subtitles={subtitles} stacked={stacked} />}
+      status={<AppPageSaveState state={saveState} testId="profiles-save-state" />}
       commands={paletteCommands}
       askScreen="profils"
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 14 }}>
         <AppPageTitle compact={compact}>{section.label}</AppPageTitle>
         <span style={{ fontSize: '13px', lineHeight: 1.5, color: redesignText.secondary }}>
-          {SECTION_INTRO[section.id]}
-          {!isGuest && ' Tout s’enregistre seul.'}
+          {SECTION_INTRO[section.id]} Tout s’enregistre seul.
         </span>
       </div>
-      {section.id === 'voix' && (
-        <VoicesSection readOnly={isGuest} stacked={stacked} onSaveStateChange={onSaveStateChange} />
-      )}
+      {section.id === 'voix' && <VoicesSection stacked={stacked} onSaveStateChange={onSaveStateChange} />}
       {section.id === 'templates' && <TemplatesSection narrow={compact} />}
     </AppPageShell>
   )

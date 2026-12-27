@@ -1,6 +1,7 @@
 /**
  * Entrées d'« Actions ▾ » et de « Qualités ▾ » (Story 17.9). Une commande s'ajoute à `sceneActions`
  * ou à `qualityTools` ; celles d'Actions ▾ se publient aussi dans la palette CTRL+K (story 20.25).
+ * Invité : les deux menus lui sont fermés, la palette ne lui propose que « Aller à une réplique ».
  */
 import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
 import { selectIsGuest } from '../../store/authSelectors'
@@ -51,7 +52,7 @@ export interface GraphToolbarMenuItemsParams
     | 'setShowCostBreakdown'
   > {
   hasActiveDialogue: boolean
-  /** Écriture possible (pas invité, dialogue chargé, pas au téléphone). */
+  /** Écriture possible (compte, dialogue chargé, pas au téléphone). */
   canEditGraph: boolean
   canvasHidden: boolean
   /** Montre la vue Graphe. */
@@ -60,8 +61,8 @@ export interface GraphToolbarMenuItemsParams
   hasNodes: boolean
   selectedNodeId: string | null
   /**
-   * Fenêtre « Renommer une mécanique… » (story 20.19 lot B) ; absente (invité, lecture seule,
-   * téléphone), l'entrée n'est pas proposée.
+   * Fenêtre « Renommer une mécanique… » (story 20.19 lot B) ; absente (lecture seule, téléphone),
+   * l'entrée n'est pas proposée.
    */
   onRenameMechanic?: () => void
   /** Tiroir « Versions de la scène » (story 10.5) ; absent au téléphone. */
@@ -70,9 +71,8 @@ export interface GraphToolbarMenuItemsParams
 
 export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
   const isGuest = useAuthStore(selectIsGuest)
-  const actions = params.canvasHidden
-    ? withCanvasHidden(sceneActions(params), params.revealCanvas)
-    : sceneActions(params)
+  const offered = isGuest ? sceneActions(params).filter(({ id }) => id === 'jump-to-node') : sceneActions(params)
+  const actions = params.canvasHidden ? withCanvasHidden(offered, params.revealCanvas) : offered
 
   usePublishPaletteCommands(GRAPH_ACTIONS_PALETTE_SOURCE, paletteCommands(actions))
 
@@ -82,7 +82,7 @@ export function useGraphToolbarMenuItems(params: GraphToolbarMenuItemsParams) {
     ),
     renderQualityMenuItems: () => (
       <GraphMenuItems
-        items={qualityTools(params, isGuest)}
+        items={qualityTools(params)}
         closeMenu={() => params.setShowValidationToolsDropdown(false)}
       />
     ),
@@ -207,7 +207,6 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
       label: 'Règles de contexte',
       testId: 'btn-context-rules',
       title: 'Règles de sélection du contexte GDD (fenêtre)',
-      // L'éditeur écrit les règles : jamais pour l'invité (lecture seule).
       enabled: p.canEditGraph,
       whenCanvasHidden: 'stay',
       run: () => p.setShowContextRulesModal(true),
@@ -238,9 +237,9 @@ function sceneActions(p: GraphToolbarMenuItemsParams): SceneAction[] {
   return actions
 }
 
-function qualityTools(p: GraphToolbarMenuItemsParams, isGuest: boolean): GraphMenuItem[] {
+function qualityTools(p: GraphToolbarMenuItemsParams): GraphMenuItem[] {
   const enabled = p.hasActiveDialogue
-  const tools: GraphMenuItem[] = [
+  return [
     {
       id: 'quality-llm',
       label: 'Qualité LLM',
@@ -270,16 +269,13 @@ function qualityTools(p: GraphToolbarMenuItemsParams, isGuest: boolean): GraphMe
       enabled,
       run: p.onOpenPlayView,
     },
-  ]
-  if (!isGuest) {
-    tools.push({
+    {
       id: 'costs',
       label: 'Coûts',
       testId: 'btn-cost-breakdown',
       title: 'Afficher le breakdown des coûts LLM pour ce dialogue',
       enabled,
       run: () => p.setShowCostBreakdown((v) => !v),
-    })
-  }
-  return tools
+    },
+  ]
 }

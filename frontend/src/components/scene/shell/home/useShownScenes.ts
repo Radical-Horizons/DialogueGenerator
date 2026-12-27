@@ -25,7 +25,7 @@ const SEARCH_DEBOUNCE_MS = 300
 /** « Plus longues / plus courtes » : les répliques que montre la ligne. */
 const sceneSize: DialogueSizeAccessor = (scene) => scene.reply_count ?? scene.node_count
 
-/** Collections du compte ; `null` tant qu'elles ne sont pas lues, ou en échec. */
+/** Collections du compte ; `null` tant qu'elles ne sont pas lues, en échec, ou pour l'invité. */
 function useCollections(enabled: boolean) {
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: COLLECTIONS_QUERY_KEY, queryFn: listCollections, enabled, retry: false })
@@ -65,12 +65,13 @@ function useServerSearch(rawQuery: string, enabled: boolean) {
   return { foundIds, pending: query !== '' && (debounced !== query || search.isFetching) }
 }
 
-export function useShownScenes(scenes: UnityDialogueMetadata[] | null) {
+/** `withCollections` : faux pour l'invité, à qui les collections sont fermées. */
+export function useShownScenes(scenes: UnityDialogueMetadata[] | null, withCollections: boolean) {
   const filters = useSceneHomeStore((s) => s.filters)
   const sort = useSceneHomeStore((s) => s.sort)
   const setFilters = useSceneHomeStore((s) => s.setFilters)
   const hasList = Boolean(scenes && scenes.length > 0)
-  const { collections, settled: collectionsSettled, refresh: refreshCollections } = useCollections(hasList)
+  const { collections, settled: collectionsSettled, refresh: refreshCollections } = useCollections(hasList && withCollections)
   const { foundIds, pending: searchPending } = useServerSearch(filters.query, hasList)
 
   const collectionMembers = useMemo(() => {

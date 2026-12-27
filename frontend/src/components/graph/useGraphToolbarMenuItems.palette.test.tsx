@@ -48,7 +48,10 @@ function params(overrides: Partial<GraphToolbarMenuItemsParams> = {}): GraphTool
 const published = () => useCommandPaletteStore.getState().commandSources[GRAPH_ACTIONS_PALETTE_SOURCE] ?? []
 
 describe('useGraphToolbarMenuItems — palette', () => {
-  beforeEach(() => useCommandPaletteStore.setState({ commandSources: {} }))
+  beforeEach(() => {
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
+    useCommandPaletteStore.setState({ commandSources: {} })
+  })
   afterEach(() => vi.clearAllMocks())
 
   it('chaque commande disponible du menu est publiée, avec son raccourci de la table', () => {
@@ -90,23 +93,6 @@ describe('useGraphToolbarMenuItems — palette', () => {
     }
   })
 
-  it('« Coûts » : pour un compte, jamais pour un invité (story 13.1)', () => {
-    const { user, isAuthenticated } = useAuthStore.getState()
-    const costs = (role: 'writer' | 'guest') => {
-      useAuthStore.setState({ isAuthenticated: true, user: { id: role, username: role, role, is_active: true } })
-      const { result } = renderHook(() => useGraphToolbarMenuItems(params()))
-      const { unmount } = render(<div>{result.current.renderQualityMenuItems()}</div>)
-      const shown = screen.queryByTestId('btn-cost-breakdown') !== null
-      unmount()
-      return shown
-    }
-    try {
-      expect([costs('writer'), costs('guest')]).toEqual([true, false])
-    } finally {
-      useAuthStore.setState({ user, isAuthenticated })
-    }
-  })
-
   it('même effet depuis le menu et depuis la palette', () => {
     const p = params()
     const { result } = renderHook(() => useGraphToolbarMenuItems(p))
@@ -138,7 +124,7 @@ describe('useGraphToolbarMenuItems — palette', () => {
     }
   })
 
-  it('invité ou sans sélection : les commandes d’écriture et « Générer nœud » ne sont pas listées', () => {
+  it('sans écriture ou sans sélection : les commandes d’écriture et « Générer nœud » ne sont pas listées', () => {
     renderHook(() => useGraphToolbarMenuItems(params({ canEditGraph: false })))
     expect(published().map((c) => c.id)).not.toContain('graph.new-node')
     expect(published().map((c) => c.id)).not.toContain('graph.generate-node')

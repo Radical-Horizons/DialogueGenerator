@@ -190,14 +190,6 @@ describe('AskDrawer (story 20.22)', () => {
     expect(screen.getByTestId('ask-extracts')).toHaveTextContent('Aucune fiche ne correspond')
   })
 
-  it('invité : verrou, lien de connexion, aucun champ', () => {
-    setup({ lock: 'guest', draft: 'Qui ?' })
-    expect(screen.getByTestId('ask-lock')).toHaveTextContent('LECTURE SEULE · MODE INVITÉ')
-    expect(screen.getByRole('link', { name: 'Se connecter pour demander' })).toHaveAttribute('href', '/login')
-    expect(screen.queryByTestId('ask-field')).toBeNull()
-    expect(screen.queryByTestId('ask-extracts')).toBeNull()
-  })
-
   it('échec de l’aperçu : message, pas d’extraits', () => {
     setup({ draft: 'Qui ?', previewState: 'error' })
     expect(screen.getByTestId('ask-preview-error')).toBeInTheDocument()

@@ -1,7 +1,7 @@
 /**
  * « Comparer avec… » dans l'en-tête d'un bloc du Script (story 12.2, board `Comparer`), après
- * « Pourquoi ? » : ouvre la liste des autres répliques. Lire suffit : invité et lecteur l'ont aussi.
- * Absent au téléphone et sans scène chargée.
+ * « Pourquoi ? » : ouvre la liste des autres répliques. Lire suffit : un lecteur l'a aussi.
+ * Absent au téléphone, pour l'invité et sans scène chargée.
  */
 import { useReplyComparisonStore } from '../../../store/replyComparisonStore'
 import { redesignFont, redesignRadius, redesignText } from '../../../theme/redesignTokens'

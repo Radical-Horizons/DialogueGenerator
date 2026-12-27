@@ -6,8 +6,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getContextDroppingRules } from '../../api/graph'
 import { listTemplateVersionsApi, restoreTemplateVersionApi } from '../../api/templates'
-import { selectIsGuest } from '../../store/authSelectors'
-import { useAuthStore } from '../../store/authStore'
 import { useTemplateStore } from '../../store/templateStore'
 import { getErrorMessage } from '../../types/errors'
 import type { ContextDroppingRules } from '../../types/graph'
@@ -23,7 +21,6 @@ import { useToast } from '../shared'
 
 export const TEMPLATE_TEXT_SAVE_DELAY_MS = 800
 export const TEMPLATE_NAME_REQUIRED = 'Le nom ne peut pas être vide : rien n’est enregistré.'
-export const TEMPLATE_GUEST_TEXT = 'Lecture seule : un invité consulte ce template sans le modifier.'
 
 export interface TemplateDraft {
   name: string
@@ -75,7 +72,6 @@ export function useTemplateEditor({
   const toast = useToast()
   const updateTemplate = useTemplateStore((state) => state.updateTemplate)
   const loadTemplates = useTemplateStore((state) => state.loadTemplates)
-  const readOnly = useAuthStore(selectIsGuest)
 
   const [draft, setDraft] = useState<TemplateDraft | null>(null)
   const [history, setHistory] = useState<Template['history']>([])
@@ -141,7 +137,7 @@ export function useTemplateEditor({
   const saveNow = useCallback(async (): Promise<void> => {
     clearTimer()
     const draft = draftRef.current
-    if (!draft || !templateId || readOnly || restoringRef.current) return
+    if (!draft || !templateId || restoringRef.current) return
     if (!draft.name.trim()) {
       setNameError(true)
       setSaveState({ status: 'error', reason: 'NOM VIDE' })
@@ -188,7 +184,7 @@ export function useTemplateEditor({
     inFlightPromiseRef.current = send
     await send
     if (inFlightPromiseRef.current === send) inFlightPromiseRef.current = null
-  }, [templateId, readOnly, refreshVersions])
+  }, [templateId, refreshVersions])
 
   const saveNowRef = useRef(saveNow)
   saveNowRef.current = saveNow
@@ -240,7 +236,7 @@ export function useTemplateEditor({
     clearTimer()
     const draft = draftRef.current
     // Un nom vide n'est pas envoyé : fermer jetterait le reste de la saisie.
-    if (draft && !readOnly && !draft.name.trim()) {
+    if (draft && !draft.name.trim()) {
       setNameError(true)
       setSaveState({ status: 'error', reason: 'NOM VIDE' })
       return
@@ -248,7 +244,7 @@ export function useTemplateEditor({
     closedRef.current = true
     void saveNow()
     onClose()
-  }, [saveNow, onClose, readOnly])
+  }, [saveNow, onClose])
 
   /** « Personnaliser » : copie des règles globales dans le template, ou des règles par défaut si elles manquent. */
   const customizeRules = async () => {
@@ -266,7 +262,7 @@ export function useTemplateEditor({
   }
 
   const restore = async (versionId: string) => {
-    if (!templateId || restoringRef.current || readOnly) return
+    if (!templateId || restoringRef.current) return
     // La version restaurée l'emporte sur une frappe pas encore partie ; l'envoi en vol finit
     // d'abord, sinon il réécrirait sa copie après la restauration.
     clearTimer()
@@ -293,7 +289,6 @@ export function useTemplateEditor({
   }
 
   return {
-    readOnly,
     draft,
     nameError,
     saveState,

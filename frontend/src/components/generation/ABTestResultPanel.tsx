@@ -8,10 +8,8 @@ import type { AbTests } from './useAbTests'
 /** Essai ouvert : gagnant, scores et coûts, comparaison au run parent, puis chaque génération. */
 export function ABTestResultPanel({
   tests: { result, parentResult, busy, rerun, rate },
-  readOnly,
 }: {
   tests: AbTests
-  readOnly: boolean
 }) {
   const { buttonStyle } = useAbTestChrome()
   if (!result) return <p>Lancez un test ou ouvrez un run dans l’historique.</p>
@@ -63,23 +61,20 @@ export function ABTestResultPanel({
           </p>
         </div>
       ) : null}
-      {!readOnly && (
-        <button
-          type="button"
-          data-testid="ab-test-rerun-btn"
-          disabled={busy || isAbTestActive(result.status)}
-          onClick={() => void rerun()}
-          style={{ ...buttonStyle, marginTop: 12 }}
-        >
-          Relancer
-        </button>
-      )}
+      <button
+        type="button"
+        data-testid="ab-test-rerun-btn"
+        disabled={busy || isAbTestActive(result.status)}
+        onClick={() => void rerun()}
+        style={{ ...buttonStyle, marginTop: 12 }}
+      >
+        Relancer
+      </button>
       <ul style={{ listStyle: 'none', padding: 0, marginTop: 16 }}>
         {result.generations.map((generation) => (
           <ABTestGeneration
             key={generation.id}
             generation={generation}
-            readOnly={readOnly}
             onRate={(thumb) => void rate(generation.id, thumb)}
           />
         ))}

@@ -14,12 +14,15 @@
  * premier PNJ illustré en haut à droite du bandeau (jamais au téléphone). « Image… » à côté de chaque
  * fiche de la distribution et du lieu dans la fiche dépliée : écrivain, quelle que soit l'ambiance.
  * Repliée : `SceneSheetBand`, au téléphone `SceneSheetPhoneBand` ; dépliée : `SceneSheetFields`.
+ * Invité : le bandeau replié seul, sans brief, sans commande et sans rien à vérifier.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSceneAmbiance } from '../../hooks/useSceneAmbiance'
 import { useScenePhone, useSceneTargetHeight } from '../../hooks/useSceneBinderLayout'
 import { useSceneReadOnly } from '../../hooks/useSceneReadOnly'
 import { selectContentNodes, useSceneSheet } from '../../hooks/useSceneSheet'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { useGddRevisionStore } from '../../store/gddRevisionStore'
 import { useGraphStore } from '../../store/graphStore'
 import { useSceneCatalogStore } from '../../store/sceneCatalogStore'
@@ -54,9 +57,10 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
   const isNewScene = useGraphStore((state) => !state.nodes.some(isDialogueGraphNode))
   const documentTitle = useGraphStore((state) => state.document?.title)
   const readOnly = useSceneReadOnly()
+  const isGuest = useAuthStore(selectIsGuest)
   // Sans réplique, la fiche est dépliée tant que l'auteur n'en décide pas autrement.
   const [chosen, setChosen] = useState<boolean | null>(null)
-  const expanded = chosen ?? isNewScene
+  const expanded = !isGuest && (chosen ?? isNewScene)
   // Pliée, dépliée et bandeau de téléphone n'ont pas le même bouton : le focus passe de l'un à l'autre.
   const foldRef = useRef<HTMLButtonElement>(null)
   const refocusFold = useRef(false)
@@ -73,8 +77,8 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
   const gddRevision = useGddRevisionStore((state) => state.revision)
   const loadCatalog = useSceneCatalogStore((state) => state.load)
   useEffect(() => {
-    void loadCatalog(gddRevision)
-  }, [gddRevision, loadCatalog])
+    if (!isGuest) void loadCatalog(gddRevision)
+  }, [gddRevision, loadCatalog, isGuest])
 
   const issues = useGraphStore(
     useMemo(() => derivedSelector(selectContentNodes, (nodes) => findSpeakerIssues(nodes, sheet)), [sheet]),
@@ -96,7 +100,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
     </span>
   ) : null
 
-  const states = (
+  const states = isGuest ? null : (
     <>
       {!expanded ? newSceneLabel : null}
       {isDeduced ? <span style={{ ...monoLabel, color: redesignAccent.text }}>Déduite — vérifier</span> : null}
@@ -155,9 +159,15 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
       {phoneBand ? (
         <SceneSheetPhoneBand
           sheet={sheet}
-          notice={issueCount > 0 ? `${issueCount} à vérifier` : isDeduced ? 'déduite, à vérifier' : null}
-          buttonRef={foldRef}
-          onUnfold={() => fold(true)}
+          unfold={
+            isGuest
+              ? undefined
+              : {
+                  notice: issueCount > 0 ? `${issueCount} à vérifier` : isDeduced ? 'déduite, à vérifier' : null,
+                  buttonRef: foldRef,
+                  onUnfold: () => fold(true),
+                }
+          }
         />
       ) : expanded ? (
         <>
@@ -186,7 +196,7 @@ function SceneSheetPanel({ documentId }: { documentId: string }) {
           />
         </>
       ) : (
-        <SceneSheetBand sheet={sheet} title={title} controls={states} />
+        <SceneSheetBand sheet={sheet} title={title} controls={states} readerOnly={isGuest} />
       )}
     </section>
   )

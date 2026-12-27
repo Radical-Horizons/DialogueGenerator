@@ -390,6 +390,13 @@ sudo systemctl restart dialogue-generator
 curl http://localhost:4242/health
 ```
 
+### Au déploiement qui ferme les scènes aux invités (migration 018)
+
+Toutes les scènes existantes deviennent fermées aux visiteurs sans compte. **Après ce déploiement, ouvrir
+les scènes à montrer, sinon l'invité ne voit rien** : connecté en propriétaire ou en administrateur, ouvrir
+la scène, « fiche de scène ▾ » › Partager, cocher « Visible par les invités ». Vérifier ensuite dans une
+fenêtre de navigation privée : l'Accueil doit lister ces scènes, et elles seules.
+
 ## 🐛 Troubleshooting
 
 ### Le service ne démarre pas

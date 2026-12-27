@@ -3,7 +3,7 @@
  * réplique. Ordre du board : intention déclarée à la génération (story 20.23, seulement si la
  * sortie en porte une) → ce qui a été généré (diff avec la réplique actuelle) → résumé de
  * réflexion → ligne fixe de limite → échanges → champ. Aucun appel au modèle avant Envoyer ou
- * CTRL+↵ ; la conversation n'est créée qu'au premier envoi (`discussionStore`). Invité et lecteur :
+ * CTRL+↵ ; la conversation n'est créée qu'au premier envoi (`discussionStore`). Lecteur :
  * verrou seul, aucun appel. Cadre et en-tête des tiroirs de la scène (`SceneContextDrawer`).
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
@@ -81,10 +81,7 @@ function useOptionLabel(nodeId: string, generation: AIConversationGeneration | n
   return null
 }
 
-const LOCK_TEXTS: Record<'guest' | 'reader', LockTexts> = {
-  guest: { lock: L.guestLock, text: L.guestText, hint: L.guestHint, link: L.guestLink, foot: L.lockedFoot },
-  reader: { lock: L.readerLock, text: L.readerText, hint: L.readerHint, foot: L.lockedFoot },
-}
+const LOCK_TEXTS: LockTexts = { lock: L.readerLock, text: L.readerText, hint: L.readerHint, foot: L.lockedFoot }
 
 function TraceSections({
   nodeId,
@@ -339,7 +336,7 @@ export function DiscussionDrawer({ onClose, inertRootRef }: DiscussionDrawerProp
       />
 
       <DrawerBody>
-        {lock && <LockSection texts={LOCK_TEXTS[lock]} testId="discussion-lock" />}
+        {lock && <LockSection texts={LOCK_TEXTS} testId="discussion-lock" />}
         {loading && (
           <p role="status" style={{ margin: 20, ...monoCaps(10, '0.06em') }}>
             {L.loading}

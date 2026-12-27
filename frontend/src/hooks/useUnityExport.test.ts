@@ -10,18 +10,14 @@ vi.mock('../api/dialogues', () => ({
   previewUnityDialogueExport: vi.fn(),
   validateDocumentSchema: vi.fn(),
 }))
-vi.mock('../utils/unityExportFile', () => ({ downloadUnityExport: vi.fn() }))
 
 import { previewUnityDialogueExport } from '../api/dialogues'
-import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { refusal, renderedExport } from '../testFixtures/unityExport'
 import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
-import { downloadUnityExport } from '../utils/unityExportFile'
 import { useSchemaValidationPanel } from './useSchemaValidationPanel'
 import { useUnityExport } from './useUnityExport'
 
-const initialAuthState = useAuthStore.getState()
 const initialGraphState = useGraphStore.getState()
 const toast = vi.fn()
 const registerSuccessfulExport = vi.fn()
@@ -59,7 +55,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  useAuthStore.setState(initialAuthState, true)
   useGraphStore.setState(initialGraphState, true)
 })
 
@@ -105,7 +100,6 @@ describe('useUnityExport — Export Unity', () => {
     await act(() => result.current.handleExportUnity())
 
     expect(registerSuccessfulExport).not.toHaveBeenCalled()
-    expect(downloadUnityExport).not.toHaveBeenCalled()
     expect(toast).toHaveBeenCalledExactlyOnceWith(EXPORT_VALIDATION_BLOCKED_MESSAGE, 'error')
     expect(result.current.panel).toMatchObject({
       isOpen: true,
@@ -138,18 +132,6 @@ describe('useUnityExport — Export Unity', () => {
 })
 
 describe('useUnityExport — lecture seule', () => {
-  it('invité : même rendu que pour un compte, téléchargé sur-le-champ, rien n’est écrit', async () => {
-    useAuthStore.setState({ user: { role: 'guest' } } as never)
-    openDialogue()
-
-    const result = renderExport()
-    await act(() => result.current.handleExportUnity())
-
-    expect(saveDialogue).not.toHaveBeenCalled()
-    expect(registerSuccessfulExport).toHaveBeenCalledWith(RENDERED.json_content, 'scene_a.json')
-    expect(downloadUnityExport).toHaveBeenCalledExactlyOnceWith(RENDERED.json_content, 'scene_a.json')
-  })
-
   it('dialogue d’un autre auteur : le rendu, sans enregistrement voué au refus', async () => {
     openDialogue({ canEditDocument: false })
     const result = renderExport()

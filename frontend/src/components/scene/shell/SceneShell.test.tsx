@@ -370,12 +370,17 @@ describe('SceneShell (story 20.5, lot A)', () => {
     expect(useNewSceneStore.getState().error).toBeNull()
   })
 
-  it('invité : ni « + » ni bouton, la lecture seule est dite', async () => {
+  it('invité : ni « + » ni bouton', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
     renderShell('/scene')
-    const home = await screen.findByTestId('scene-home')
-    expect(within(home).getByText('Lecture seule : la création de scènes demande un compte.')).toBeInTheDocument()
+    await screen.findByTestId('scene-home')
     expect(screen.queryByRole('button', { name: /Nouvelle scène/ })).toBeNull()
+  })
+
+  it('invité, scène fermée ou absente : le même message, qui propose aussi le compte', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    renderShell('/scene?scene=disparue&vue=graphe')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cette scène est introuvable, ou demande un compte.')
   })
 
   it('scène introuvable : message, classeur, graphe jamais monté (rien chargé ni enregistré)', async () => {
@@ -1267,7 +1272,7 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
     for (const key of shortcuts) expect(table).toContain(key)
   })
 
-  it('invité : ni Réglages, ni Usage et coûts, ni Nouvelle scène, ni Contexte', async () => {
+  it('invité : les vues et la lecture seulement, rien vers un écran fermé', async () => {
     useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
     renderShell('/scene?scene=forgeron&vue=graphe')
     await screen.findByTestId('graph-editor-stub')
@@ -1279,8 +1284,6 @@ describe('SceneShell — palette CTRL+K (story 20.25, lot C)', () => {
       'Vue Jouer',
       'Lentille Technique',
       'Mode focus',
-      'Fiches du GDD',
-      "Profils d'auteur",
     ])
   })
 
@@ -2110,8 +2113,16 @@ describe('SceneShell : Comparer deux répliques (story 12.2)', () => {
   const goTo = async (title: string) =>
     fireEvent.click(await screen.findByRole('button', { name: `Aller à « ${title} »` }))
 
-  it.each(['writer', 'guest'])('palette (%s) : réplique sélectionnée, sinon dernière lue', async (role) => {
-    useAuthStore.setState({ user: { id: 'u', username: 'u', role, is_active: true } as never })
+  it('palette, invité : la comparaison est fermée', async () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } as never })
+    renderShell('/scene?scene=forgeron&vue=script')
+    await screen.findByTestId('script-view')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(within(screen.getByRole('list', { name: 'Commandes de la palette' })).getByText('Vue Script')).toBeInTheDocument()
+    expect(paletteCompare()).toBeUndefined()
+  })
+
+  it('palette : réplique sélectionnée, sinon dernière lue', async () => {
     renderShell('/scene?scene=forgeron&vue=script')
     await screen.findByTestId('script-view')
     act(() => useGraphStore.setState({ selectedNodeId: null }))

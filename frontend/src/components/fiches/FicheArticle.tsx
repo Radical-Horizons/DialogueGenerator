@@ -22,8 +22,6 @@ export interface FicheArticleProps extends Omit<FicheSyncLineProps, 'fiche'> {
   detailError: boolean
   categoryKey: string
   singular: string
-  /** Écrivain (jamais l'invité) : déposer ou retirer l'image de la fiche. */
-  canEditImage: boolean
 }
 
 export function FicheArticle({
@@ -32,7 +30,6 @@ export function FicheArticle({
   detailError,
   categoryKey,
   singular,
-  canEditImage,
   ...sync
 }: FicheArticleProps) {
   const fiche = detail ?? summary
@@ -41,7 +38,7 @@ export function FicheArticle({
       data-testid="fiche-article"
       style={{ maxWidth: 620, margin: '0 auto', padding: '34px 0 60px' }}
     >
-      <FicheHeading fiche={fiche} singular={singular} aliases={detail?.aliases} canEditImage={canEditImage} />
+      <FicheHeading fiche={fiche} singular={singular} aliases={detail?.aliases} />
       <FicheSyncLine fiche={fiche} {...sync} />
 
       {detail && detail.facts.length > 0 && (

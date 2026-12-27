@@ -1,8 +1,8 @@
 /**
  * « Pourquoi ? » (story 20.21, board `Discussion`) : ouvre le tiroir Discussion sur la réplique.
  * Actif quand une génération y est rattachée (« ◆ n » = discussions déjà ouvertes), grisé sinon
- * (`aria-disabled`, bordure pointillée) avec la raison en note, montrée au clic. Invité ou lecteur :
- * actif, il ouvre le verrou du tiroir sans aucun appel. Absent au téléphone.
+ * (`aria-disabled`, bordure pointillée) avec la raison en note, montrée au clic. Lecteur : actif,
+ * il ouvre le verrou du tiroir sans aucun appel. Absent au téléphone et pour l'invité.
  */
 import { useId, useState, type CSSProperties } from 'react'
 import { useDiscussionCount } from '../../../hooks/useDiscussionAvailability'

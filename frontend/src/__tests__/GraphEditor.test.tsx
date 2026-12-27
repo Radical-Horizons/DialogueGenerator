@@ -80,6 +80,7 @@ function mountGraphEditor(
 describe('GraphEditor', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
     useGraphViewStore.setState({ nodeEditRequest: null })
     useGraphStore.getState().resetGraph()
   })

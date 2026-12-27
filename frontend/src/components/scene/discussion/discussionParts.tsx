@@ -129,8 +129,6 @@ export interface LockTexts {
   lock: string
   text: string
   hint: string
-  /** Lien de connexion (invité seulement). */
-  link?: string
   foot: string
 }
 
@@ -159,11 +157,6 @@ export function LockSection({ texts, testId }: { texts: LockTexts; testId: strin
         </span>
         <span style={{ fontSize: '13.5px', lineHeight: 1.55, color: redesignText.body }}>{texts.text}</span>
         <span style={{ fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>{texts.hint}</span>
-        {texts.link && (
-          <Link to="/login" style={{ alignSelf: 'flex-start', fontSize: '12.5px', color: redesignAccent.text, textDecoration: 'none' }}>
-            {texts.link}
-          </Link>
-        )}
       </section>
       <p style={{ margin: '0 20px', fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>{texts.foot}</p>
     </>

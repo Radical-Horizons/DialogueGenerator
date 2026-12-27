@@ -96,14 +96,6 @@ describe('DialogueMetadataPanel', () => {
     expect(screen.getByTestId('permissions-panel')).toBeInTheDocument()
   })
 
-  it('invité : ni coût ni détail des coûts', async () => {
-    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
-    render(<DialogueMetadataPanel documentId="scene" open onClose={() => {}} />)
-    await screen.findByText('Rencontre')
-    expect(screen.queryByTestId('dialogue-metadata-total-cost')).not.toBeInTheDocument()
-    expect(screen.queryByText(/coût/i)).not.toBeInTheDocument()
-  })
-
   it('affiche une erreur de chargement sans planter', async () => {
     mockGetMetadata.mockRejectedValueOnce(new Error('Dialogue introuvable'))
     render(<DialogueMetadataPanel documentId="missing" open onClose={() => {}} />)

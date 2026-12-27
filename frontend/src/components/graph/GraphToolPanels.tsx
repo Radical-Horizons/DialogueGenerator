@@ -1,7 +1,5 @@
 import { useShallow } from 'zustand/react/shallow'
 import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
-import { selectIsGuest } from '../../store/authSelectors'
-import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import { DialogueCostModal } from './DialogueCostModal'
 import { FlowSimulationPanel } from './FlowSimulationPanel'
@@ -20,7 +18,6 @@ export function GraphToolPanels({
   toolbar: UseGraphToolbarReturn
   activeDialogueFilename: string | null
 }) {
-  const isGuest = useAuthStore(selectIsGuest)
   const { validationErrors, loreExplicitSummary, documentId } = useGraphStore(
     useShallow((s) => ({
       validationErrors: s.validationErrors,
@@ -59,7 +56,7 @@ export function GraphToolPanels({
         onClose={toolbar.handleToggleSchemaValidation}
         onIssueClick={toolbar.handleSchemaIssueClick}
       />
-      {toolbar.showCostBreakdown && !isGuest && activeDialogueFilename && (
+      {toolbar.showCostBreakdown && activeDialogueFilename && (
         <DialogueCostModal
           filename={activeDialogueFilename}
           onClose={() => toolbar.setShowCostBreakdown(false)}

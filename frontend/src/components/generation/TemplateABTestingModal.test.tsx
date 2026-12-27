@@ -358,25 +358,6 @@ describe('TemplateABTestingModal', () => {
     meanScoreB: 5,
   }
 
-  it('invité : historique et résultats lisibles, ni « Lancer », ni « Relancer », ni pouces', async () => {
-    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
-    mockList.mockResolvedValue([historyItem])
-    render(
-      <TemplateABTestingModal
-        isOpen
-        onClose={vi.fn()}
-        templates={[template('tpl-a', 'Alpha'), template('tpl-b', 'Beta')]}
-        prebuiltTemplates={[]}
-      />,
-    )
-    expect(screen.queryByTestId('ab-test-launch-btn')).not.toBeInTheDocument()
-    expect(screen.getByTestId('ab-test-guest')).toBeInTheDocument()
-    fireEvent.click(await screen.findByTestId('ab-test-history-item-test-1'))
-    expect(await screen.findByTestId('ab-test-winner')).toHaveTextContent('Alpha')
-    expect(screen.queryByTestId('ab-test-rerun-btn')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('ab-test-thumb-up-gen-1')).not.toBeInTheDocument()
-  })
-
   /** Essai dont l'arbre porte une réponse simple, une réponse testée et un renvoi. */
   const TREE = {
     schemaVersion: '1.2.0',
@@ -465,10 +446,4 @@ describe('TemplateABTestingModal', () => {
     expect(mockCreateNewScene).toHaveBeenCalledWith({ document: TREE, title: 'Alpha #1' })
   })
 
-  it('invité : l’arbre se lit, sans « Garder comme scène »', async () => {
-    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
-    const tree = await openTree()
-    expect(tree.getByText('Alors entre.')).toBeInTheDocument()
-    expect(screen.queryByTestId('ab-test-keep-gen-1')).not.toBeInTheDocument()
-  })
 })

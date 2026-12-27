@@ -597,7 +597,7 @@ describe('invité', () => {
     await reloadPage()
     const editor = mountEditor()
     await settle()
-    expect(optionLines()).toEqual(['Un.'])
+    expect(reply()).toBeUndefined()
     expect(displacedTexts()).toEqual([])
 
     act(() => useAuthStore.setState({ user: MARC }))
@@ -642,30 +642,38 @@ describe('invité', () => {
     editor.unmount()
   })
 
-  it('coûts retirés du journal servi à l’invité : la connexion les relit avant d’écrire', async () => {
+  it('journal réservé aux comptes : l’invité ne le demande pas, la connexion le lit avant d’écrire', async () => {
     await withOptions('Un.', 'Deux.')
     const complete = cloneJson(server.journal)
     useAuthStore.setState({ user: GUEST })
-    vi.mocked(getEditJournal).mockImplementationOnce(async () => {
-      const served = servedJournal()
-      const { variants, provenance } = served.journal.entries['gen-1']
-      for (const priced of [...variants!.options, provenance!]) delete (priced as Partial<typeof priced>).costUsd
-      return served
-    })
     await reloadPage()
+    vi.mocked(getEditJournal).mockClear()
     const editor = mountEditor()
     await settle()
-    expect(reply().options[0].costUsd).toBeUndefined()
+    expect(getEditJournal).not.toHaveBeenCalled()
 
     act(() => useAuthStore.setState({ user: MARC }))
     await openScene()
     await settle()
     show(0)
     await saveJournal()
+    expect(serverVariants().options.map(({ line }) => line)).toEqual(['Un.', 'Deux.'])
     expect(serverVariants().options.map(({ costUsd }) => costUsd)).toEqual(
       complete.entries['gen-1'].variants!.options.map(({ costUsd }) => costUsd),
     )
-    expect(server.journal.entries['gen-1'].provenance!.costUsd).toBe(0.02)
+    editor.unmount()
+  })
+
+  it('déconnexion sur la scène : le journal du compte ne part plus au nom de l’invité', async () => {
+    await withOptions('Un.', 'Deux.')
+    const editor = mountEditor()
+    await settle()
+    show(0)
+    act(() => useAuthStore.setState({ user: GUEST }))
+    await settle()
+    vi.mocked(putEditJournal).mockClear()
+    await saveJournal()
+    expect(putEditJournal).not.toHaveBeenCalled()
     editor.unmount()
   })
 })

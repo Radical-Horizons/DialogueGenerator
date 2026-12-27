@@ -1,9 +1,49 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const documentUrl = (id: string) => `${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`
+
+type Headers = Record<string, string>
+
+async function adminHeaders(request: APIRequestContext): Promise<Headers> {
+  const login = await request.post(`${API_BASE}/api/v1/auth/login`, { data: { username: 'admin', password: 'admin123' } })
+  return { Authorization: `Bearer ${(await login.json()).access_token}` }
+}
+
+/** Scène à deux répliques, fermée aux invités comme toute nouvelle scène. */
+async function createScene(request: APIRequestContext, headers: Headers, id: string, title: string) {
+  const document = {
+    schemaVersion: '1.2.0',
+    title,
+    nodes: [
+      { id: 'START', title: 'Ouverture', speaker: 'Grish', line: `${title}, première réplique.`, nextNode: 'SUITE' },
+      { id: 'SUITE', title: 'Suite', speaker: 'Grish', line: 'Approchez.', nextNode: 'END' },
+    ],
+  }
+  expect((await request.put(documentUrl(id), { data: { document, revision: 1 }, headers })).ok()).toBe(true)
+}
+
+async function openToGuests(request: APIRequestContext, headers: Headers, id: string) {
+  const url = `${API_BASE}/api/v1/dialogues/${encodeURIComponent(id)}/guest-visibility`
+  expect((await request.put(url, { data: { visible: true }, headers })).ok()).toBe(true)
+}
+
+/** Appels de la page que le serveur refuse faute de droit : un écran d'invité n'en envoie aucun. */
+function refusedCalls(page: Page): string[] {
+  const refused: string[] = []
+  page.on('response', (response) => {
+    if (response.status() === 403) refused.push(`${response.request().method()} ${new URL(response.url()).pathname}`)
+  })
+  return refused
+}
+
+async function signIn(page: Page) {
+  await page.getByLabel(/nom d'utilisateur/i).fill('admin')
+  await page.getByLabel(/mot de passe/i).fill('admin123')
+  await page.getByRole('button', { name: /se connecter/i }).click()
+}
 
 test.describe('Authentification', { tag: '@smoke' }, () => {
   test('cold /login : bouton Se connecter actif (pas coincé sur Connexion...)', async ({ page }) => {
@@ -33,9 +73,7 @@ test.describe('Authentification', { tag: '@smoke' }, () => {
       timeout: E2E_MS.ui,
     })
 
-    await page.getByLabel(/nom d'utilisateur/i).fill('admin')
-    await page.getByLabel(/mot de passe/i).fill('admin123')
-    await page.getByRole('button', { name: /se connecter/i }).click()
+    await signIn(page)
     await expect(page).toHaveURL(/\/scene(\?|$)/, { timeout: E2E_MS.authRedirect })
 
     const userMenuButton = page.getByRole('button', { name: /menu utilisateur admin/i })
@@ -83,9 +121,7 @@ test.describe('Authentification, jetons exigés comme en production', () => {
   test('avec un compte : une scène créée et écrite est toujours là après rechargement', async ({ page, request }) => {
     await page.goto('/login')
     await expect(page.getByRole('button', { name: /se connecter/i })).toBeEnabled({ timeout: E2E_MS.ui })
-    await page.getByLabel(/nom d'utilisateur/i).fill('admin')
-    await page.getByLabel(/mot de passe/i).fill('admin123')
-    await page.getByRole('button', { name: /se connecter/i }).click()
+    await signIn(page)
 
     await page.getByTestId('scene-home').getByRole('button', { name: 'Nouvelle scène' }).click()
     await expect(page).toHaveURL(/\/scene\?scene=scene_[0-9a-f]{8}/, { timeout: E2E_MS.ui })
@@ -109,32 +145,91 @@ test.describe('Authentification, jetons exigés comme en production', () => {
     }
   })
 
-  test('scène ouverte en invité, puis connexion : elle se relit et s’écrit sans recharger', async ({ page, request }) => {
+  test('invité : il lit la scène qu’on lui a ouverte, et rien ne dit qu’une autre existe', async ({ page, request }) => {
     test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
-    const login = await request.post(`${API_BASE}/api/v1/auth/login`, { data: { username: 'admin', password: 'admin123' } })
-    const headers = { Authorization: `Bearer ${(await login.json()).access_token}` }
+    const headers = await adminHeaders(request)
+    const stamp = Date.now().toString(36)
+    const [open, closed] = [`e2e-invite-ouverte-${stamp}`, `e2e-invite-fermee-${stamp}`]
+    const [openTitle, closedTitle] = [`Forge ouverte ${stamp}`, `Forge close ${stamp}`]
+    await createScene(request, headers, open, openTitle)
+    await createScene(request, headers, closed, closedTitle)
+    await openToGuests(request, headers, open)
+    const refused = refusedCalls(page)
+    try {
+      await page.goto('/')
+      const home = page.getByTestId('scene-home')
+      await expect(home.getByTestId('scene-home-item').filter({ hasText: openTitle })).toBeVisible({ timeout: E2E_MS.sceneList })
+      await expect(home.getByTestId('scene-home-item').filter({ hasText: closedTitle })).toHaveCount(0)
+
+      await home.getByTestId('scene-home-item').filter({ hasText: openTitle }).click()
+      await expect(page.getByTestId('scene-read-only-note')).toBeVisible({ timeout: E2E_MS.graphLoad })
+      const line = `${openTitle}, première réplique.`
+      for (const vue of ['script', 'graphe', 'jouer']) {
+        await page.goto(`/scene?scene=${open}&vue=${vue}`)
+        await expect(page.getByText(line).filter({ visible: true }).first()).toBeVisible({ timeout: E2E_MS.graphLoad })
+      }
+      await page.keyboard.press('Control+k')
+      await page.getByRole('combobox', { name: 'Chercher ou aller à' }).fill('Forge')
+      await expect(page.getByRole('option', { name: new RegExp(openTitle) }).first()).toBeVisible({ timeout: E2E_MS.ui })
+      await expect(page.getByRole('option', { name: new RegExp(closedTitle) })).toHaveCount(0)
+
+      const missing: string[] = []
+      for (const id of [closed, `e2e-jamais-ecrite-${stamp}`]) {
+        await page.goto(`/scene?scene=${id}`)
+        const alert = page.getByRole('alert').filter({ hasText: 'introuvable' })
+        await expect(alert).toBeVisible({ timeout: E2E_MS.graphLoad })
+        missing.push(await alert.innerText())
+      }
+      expect(missing[0]).toBe(missing[1])
+      await expect(page.getByText(closedTitle)).toHaveCount(0)
+      expect(refused).toEqual([])
+
+      const token = await page.evaluate(() => localStorage.getItem('access_token'))
+      const asGuest = { headers: { Authorization: `Bearer ${token}` } }
+      expect((await request.get(documentUrl(open), asGuest)).status()).toBe(200)
+      expect((await request.get(documentUrl(closed), asGuest)).status()).toBe(404)
+      const listing = await (await request.get(`${API_BASE}/api/v1/unity-dialogues`, asGuest)).text()
+      expect(listing).toContain(openTitle)
+      expect(listing).not.toContain(closed)
+    } finally {
+      for (const id of [open, closed]) await request.delete(documentUrl(id), { headers })
+    }
+  })
+
+  test('invité sur un écran réservé aux comptes : une phrase, et la connexion y ramène', async ({ page }) => {
+    const refused = refusedCalls(page)
+    for (const path of ['/fiches', '/reglages', '/profils', '/aide', '/admin', '/usage']) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { name: 'Cet écran demande un compte.' })).toBeVisible({ timeout: E2E_MS.ui })
+    }
+    expect(refused).toEqual([])
+
+    await page.getByRole('link', { name: 'Connexion' }).click()
+    await signIn(page)
+    await expect(page).toHaveURL(/\/usage$/, { timeout: E2E_MS.authRedirect })
+    await expect(page.getByTestId('account-required')).toHaveCount(0)
+  })
+
+  test('scène lue en invité, puis connexion : retour à la scène, qui s’écrit sans recharger', async ({ page, request }) => {
+    test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+    const headers = await adminHeaders(request)
     const id = `e2e-invite-puis-compte-${Date.now().toString(36)}`
     const title = `Lue puis écrite ${id.slice(-6)}`
-    const document = {
-      schemaVersion: '1.2.0',
-      title,
-      nodes: [{ id: 'START', title: 'Ouverture', speaker: 'Grish', line: 'Approchez.', nextNode: 'END' }],
-    }
-    expect((await request.put(documentUrl(id), { data: { document, revision: 1 }, headers })).ok()).toBe(true)
+    await createScene(request, headers, id, title)
+    await openToGuests(request, headers, id)
     try {
       await page.goto(`/scene?scene=${id}&vue=script`)
-      const sheet = page.getByTestId('scene-sheet')
-      await expect(sheet.getByText('Lecture seule')).toBeVisible({ timeout: E2E_MS.graphLoad })
+      const note = page.getByTestId('scene-read-only-note')
+      await expect(note).toBeVisible({ timeout: E2E_MS.graphLoad })
 
       // Navigation interne jusqu'au bout : un rechargement masquerait le défaut.
       await page.evaluate(() => Object.assign(window, { samePage: true }))
-      await page.getByTestId('header-login-button').click()
-      await page.getByLabel(/nom d'utilisateur/i).fill('admin')
-      await page.getByLabel(/mot de passe/i).fill('admin123')
-      await page.getByRole('button', { name: /se connecter/i }).click()
-      await page.getByTestId('scene-home-item').filter({ hasText: title }).click()
+      await note.getByRole('link').click()
+      await signIn(page)
+      await expect(page).toHaveURL(new RegExp(`/scene\\?scene=${id}&vue=script$`), { timeout: E2E_MS.authRedirect })
+      const sheet = page.getByTestId('scene-sheet')
       await expect(sheet).toContainText(title, { timeout: E2E_MS.graphLoad })
-      await expect(sheet.getByText('Lecture seule')).toHaveCount(0)
+      await expect(note).toHaveCount(0)
       expect(await page.evaluate(() => 'samePage' in window)).toBe(true)
 
       await sheet.getByRole('button', { name: /déplier la fiche/ }).click()
@@ -144,6 +239,35 @@ test.describe('Authentification, jetons exigés comme en production', () => {
           timeout: E2E_MS.graphLoad,
         })
         .toBe('Écrite après connexion')
+    } finally {
+      await request.delete(documentUrl(id), { headers })
+    }
+  })
+
+  test('déconnexion sur une scène fermée : son texte quitte l’écran, la connexion la rend', async ({ page, request }) => {
+    test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+    const headers = await adminHeaders(request)
+    const id = `e2e-deconnexion-${Date.now().toString(36)}`
+    const title = `Fermée ${id.slice(-6)}`
+    await createScene(request, headers, id, title)
+    const line = page.getByText(`${title}, première réplique.`).filter({ visible: true })
+    try {
+      await page.goto('/login')
+      await signIn(page)
+      await expect(page).not.toHaveURL(/\/login/, { timeout: E2E_MS.authRedirect })
+      await page.goto(`/scene?scene=${id}&vue=script`)
+      await expect(line.first()).toBeVisible({ timeout: E2E_MS.graphLoad })
+
+      const refused = refusedCalls(page)
+      await page.getByRole('button', { name: /menu utilisateur admin/i }).click()
+      await page.getByRole('menuitem', { name: 'Déconnexion' }).click()
+      await expect(page.getByRole('alert').filter({ hasText: 'demande un compte' })).toBeVisible({ timeout: E2E_MS.graphLoad })
+      await expect(page.getByText(title).filter({ visible: true })).toHaveCount(0)
+      expect(refused).toEqual([])
+
+      await page.getByRole('link', { name: 'Connexion' }).first().click()
+      await signIn(page)
+      await expect(line.first()).toBeVisible({ timeout: E2E_MS.graphLoad })
     } finally {
       await request.delete(documentUrl(id), { headers })
     }

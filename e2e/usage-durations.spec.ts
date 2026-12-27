@@ -169,18 +169,21 @@ test.describe('Usage et coûts — durées', () => {
 test.describe('Usage et coûts — invité', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 
-  test('ni entrée ni lecture ; par l’URL, « réservé aux comptes »', async ({ page }) => {
+  test('ni entrée ni lecture ; par l’URL, « Cet écran demande un compte. »', async ({ page }) => {
     const reads: string[] = []
     page.on('request', (request) => {
       if (/\/api\/v1\/(llm-usage|costs)\//.test(request.url())) reads.push(request.url())
     })
     await page.goto('/scene')
     await expect(page.getByTestId('scene-home')).toBeVisible({ timeout: E2E_MS.graphLoad })
-    await expect(page.getByRole('link', { name: "Profils d'auteur" })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Usage et coûts' })).toHaveCount(0)
+    // Le pied du classeur porte ces entrées pour un compte : la connexion prend leur place.
+    await expect(page.getByRole('link', { name: 'Connexion' }).first()).toBeVisible()
+    for (const entry of ["Profils d'auteur", 'Usage et coûts']) {
+      await expect(page.getByRole('link', { name: entry })).toHaveCount(0)
+    }
 
     await page.goto('/usage')
-    await expect(page.getByTestId('usage-guest')).toContainText("réservé aux comptes", { timeout: E2E_MS.ui })
+    await expect(page.getByRole('heading', { name: 'Cet écran demande un compte.' })).toBeVisible({ timeout: E2E_MS.ui })
     expect(reads).toEqual([])
   })
 })

@@ -6,6 +6,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { useAuthStore } from '../../store/authStore'
 import { ShortcutsSheet } from './ShortcutsSheet'
 import {
   GENERAL_SHORTCUTS,
@@ -79,7 +80,7 @@ describe('ShortcutsSheet — raccourcis annoncés', () => {
       { key: 'ctrl+0', description: 'Ajuster la vue (doublon)' },
     ])
     expect(merged.filter((s) => s.keys.includes('alt+n'))).toEqual([
-      { context: 'Partout', keys: ['alt+n'], description: 'Nouvelle scène' },
+      { context: 'Partout', keys: ['alt+n'], description: 'Nouvelle scène', account: true },
     ])
     expect(merged.filter((s) => s.keys.includes('ctrl+0'))).toHaveLength(1)
   })
@@ -94,6 +95,21 @@ describe('ShortcutsSheet — raccourcis annoncés', () => {
 })
 
 describe('Feuille des raccourcis — recherche et groupes', () => {
+  it('invité : ni les gestes d’écriture, ni les écrans fermés', () => {
+    const { user } = useAuthStore.getState()
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    try {
+      renderHelp()
+      const groups = screen.getAllByTestId('shortcuts-group').map((g) => g.getAttribute('aria-label'))
+      expect(groups).toEqual(['Partout', 'Scène', 'Script', 'Graphe', 'Jouer'])
+      const text = screen.getAllByTestId('shortcuts-group').map((g) => g.textContent).join('\n')
+      expect(text).toContain('Ouvrir la palette de commandes')
+      expect(text).not.toMatch(/Nouvelle scène|réglages|Générer|Supprimer|Annuler/)
+    } finally {
+      useAuthStore.setState({ user })
+    }
+  })
+
   it('groupée par contexte, dans l’ordre de la table', () => {
     renderHelp()
     const groups = screen.getAllByTestId('shortcuts-group').map((g) => g.getAttribute('aria-label'))

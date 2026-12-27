@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { selectIsGuest } from '../../../store/authSelectors'
 import { useAuthStore } from '../../../store/authStore'
 import { useCommandPaletteStore } from '../../../store/commandPaletteStore'
 import { useGraphStore } from '../../../store/graphStore'
@@ -51,6 +52,8 @@ import { whenIdle } from '../../../utils/whenIdle'
 export { SCENE_BINDER_QUERY_KEY }
 
 export const MISSING_SCENE_MESSAGE = 'Cette scène est introuvable ou a été supprimée.'
+/** Scène fermée ou absente, le serveur n'en dit pas plus ; une session expirée tombe aussi ici. */
+export const GUEST_MISSING_SCENE_MESSAGE = 'Cette scène est introuvable, ou demande un compte.'
 
 export function SceneShell() {
   const queryClient = useQueryClient()
@@ -94,8 +97,7 @@ export function SceneShell() {
   const views = useSceneViews()
   const { switchView } = views
 
-  // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
-  const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
+  const isGuest = useAuthStore(selectIsGuest)
   // Story 20.27 : les réglages sont un écran, plus une modale par-dessus la scène.
   const { openSettings } = useOpenSettings()
   const paletteOpen = useCommandPaletteStore((s) => s.isOpen)
@@ -129,17 +131,16 @@ export function SceneShell() {
   useSceneShortcuts({ view, switchView, sceneOpen, isGuest, openSettings })
   useDropStaleEditRequest()
 
-  // Droits, par sorte de tiroir. Au téléphone et sans scène chargée : aucun. Un invité et un lecteur
-  // lisent les Versions et voient la Discussion verrouillée ; ils ne règlent ni le Contexte ni le Lot.
-  const readingDrawersAllowed = sceneOpen && !layout.compact
-  const contextDrawerAllowed = readingDrawersAllowed && !sceneReadOnly
-  const lotDrawerAllowed = contextDrawerAllowed && !isGuest
+  // Droits, par sorte de tiroir. Au téléphone, sans scène chargée et pour l'invité : aucun. Un lecteur
+  // lit les Versions et voit la Discussion verrouillée ; il ne règle ni le Contexte ni le Lot.
+  const readingDrawersAllowed = sceneOpen && !layout.compact && !isGuest
+  const writingDrawersAllowed = readingDrawersAllowed && !sceneReadOnly
 
   const discussionAccess = useDiscussionAccess()
   useDiscussionAvailabilityLoader(readingDrawersAllowed && discussionAccess === 'writer')
 
-  // Revue en série (20.12 lot C) : mêmes droits que le tiroir (ni invité, ni lecture seule, ni téléphone).
-  const { reviewShown, closeReview } = useSceneReview(sceneId, lotDrawerAllowed, views.selectView)
+  // Revue en série (20.12 lot C) : mêmes droits que le tiroir.
+  const { reviewShown, closeReview } = useSceneReview(sceneId, writingDrawersAllowed, views.selectView)
   useSceneFocusKeys(canOpenScene && !reviewShown && !layout.compact)
   useEffect(() => {
     useReplyComparisonStore.getState().close()
@@ -170,7 +171,7 @@ export function SceneShell() {
   useEffect(() => {
     if (sceneOpen) return whenIdle(() => void preloadSceneExtras())
   }, [sceneOpen])
-  useLotAnchor(sceneId, view, lotDrawerAllowed)
+  useLotAnchor(sceneId, view, writingDrawersAllowed)
 
   const binderProps = {
     isLoading: scenesLoading,
@@ -240,7 +241,7 @@ export function SceneShell() {
               loaded={storeHoldsScene}
               layout={layout}
               focus={{ active: focusActive, toggle: toggleFocus }}
-              lotAllowed={lotDrawerAllowed}
+              lotAllowed={writingDrawersAllowed}
               reviewShown={reviewShown}
               onCloseReview={closeReview}
               onDialogueListChanged={refreshBinder}
@@ -258,7 +259,7 @@ export function SceneShell() {
                 createError={newScene.error}
                 onOpenScene={address.openSceneFromHome}
                 onResumeScene={address.resumeScene}
-                notice={sceneMissing ? MISSING_SCENE_MESSAGE : null}
+                notice={sceneMissing ? (isGuest ? GUEST_MISSING_SCENE_MESSAGE : MISSING_SCENE_MESSAGE) : null}
                 compact={layout.compact}
                 onShownChange={setHomeShown}
                 canWrite={!isGuest}
@@ -269,29 +270,29 @@ export function SceneShell() {
           )}
         </main>
       </div>
-      {sceneOpen && !layout.compact && <SceneFicheStatusChecker />}
+      {readingDrawersAllowed && <SceneFicheStatusChecker />}
       {sceneOpen && sceneId && <SceneResumeRecorder key={sceneId} sceneId={sceneId} view={view} />}
       <SceneStatusBar
         hasScene={canOpenScene && storeHoldsScene}
         compact={layout.compact}
-        contextDrawerAllowed={contextDrawerAllowed}
+        contextDrawerAllowed={writingDrawersAllowed}
         contextButtonRef={contextButtonRef}
         view={view}
         homeShown={homeShown}
         focusActive={focusActive}
-        lotDrawerAllowed={lotDrawerAllowed}
+        lotDrawerAllowed={writingDrawersAllowed}
         lotButtonRef={lotButtonRef}
       />
       </div>
       <SceneDrawers
         readingAllowed={readingDrawersAllowed}
-        contextAllowed={contextDrawerAllowed}
-        lotAllowed={lotDrawerAllowed}
+        contextAllowed={writingDrawersAllowed}
+        lotAllowed={writingDrawersAllowed}
         inertRootRef={envelopeRef}
         contextButtonRef={contextButtonRef}
         lotButtonRef={lotButtonRef}
       />
-      <RenameMechanicHost allowed={lotDrawerAllowed} />
+      <RenameMechanicHost allowed={writingDrawersAllowed} />
       <ReplyComparisonHost allowed={readingDrawersAllowed} onGoTo={views.goToReply} />
       {layout.drawerOpen && (
         <SceneBinderDrawer
@@ -319,8 +320,8 @@ export function SceneShell() {
         canCreateScene={newScene.canCreate}
         createNewScene={newScene.createNewScene}
         readingDrawersAllowed={readingDrawersAllowed}
-        contextDrawerAllowed={contextDrawerAllowed}
-        lotDrawerAllowed={lotDrawerAllowed}
+        contextDrawerAllowed={writingDrawersAllowed}
+        lotDrawerAllowed={writingDrawersAllowed}
       />
     </div>
   )

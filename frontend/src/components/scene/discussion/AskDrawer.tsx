@@ -2,8 +2,7 @@
  * Tiroir « Demander » (story 20.22, board `Discussion`, état `gdd`) : une question au GDD ou sur
  * l'outil, ouverte depuis la palette. Ordre du board : en-tête (genre, question, sujet · extraits ·
  * modèle) → extraits envoyés au modèle → échanges (puces SOURCES) → champ. Aucun appel au modèle
- * avant Envoyer ou CTRL+↵ ; la conversation naît au premier envoi (`askStore`). Invité : verrou
- * seul, aucun appel. Cadre, messages et champ partagés avec la Discussion (`discussionParts`).
+ * avant Envoyer ou CTRL+↵ ; la conversation naît au premier envoi (`askStore`). Cadre, messages et champ partagés avec la Discussion (`discussionParts`).
  */
 import { useEffect, useRef, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
@@ -32,10 +31,7 @@ export interface AskDrawerProps {
   inertRootRef?: RefObject<HTMLElement>
 }
 
-const LOCK_TEXTS: Record<'guest' | 'reader', LockTexts> = {
-  guest: { lock: A.guestLock, text: A.guestText, hint: A.guestHint, link: A.guestLink, foot: A.lockedFoot },
-  reader: { lock: A.readerLock, text: A.readerText, hint: A.readerHint, foot: A.lockedFoot },
-}
+const LOCK_TEXTS: LockTexts = { lock: A.readerLock, text: A.readerText, hint: A.readerHint, foot: A.lockedFoot }
 
 function ExtractList({ mode, sources, screenLabel }: { mode: 'gdd' | 'ui'; sources: readonly AIConversationSource[]; screenLabel: string | null }) {
   const labels = A[mode]
@@ -182,7 +178,7 @@ export function AskDrawer({ onClose, inertRootRef }: AskDrawerProps) {
       />
 
       <DrawerBody>
-        {lock && <LockSection texts={LOCK_TEXTS[lock]} testId="ask-lock" />}
+        {lock && <LockSection texts={LOCK_TEXTS} testId="ask-lock" />}
         {loading && (
           <p role="status" style={{ margin: 20, ...monoCaps(10, '0.06em') }}>
             {A.loading}

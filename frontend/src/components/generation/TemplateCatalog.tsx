@@ -19,16 +19,12 @@ import { CatalogueNoMatch } from './catalog/CatalogueNoMatch';
 import { useCatalogChrome } from './catalog/catalogChrome';
 import { useCatalogueFilters } from './catalog/useCatalogueFilters';
 import { useTemplateRowActions } from './catalog/useTemplateRowActions';
-import { useAuthStore } from '../../store/authStore';
 import { useGraphStore } from '../../store/graphStore';
 import { effectiveSceneSheet } from '../../store/slices/sceneSlice';
 import { sceneSuggestionRequest } from '../../utils/templateSuggestionRequest';
 
 export function TemplateCatalog() {
   const { isNarrow, chrome, gap, buttonStyle, labelStyle } = useCatalogChrome();
-  // Un invité consulte : proposer une action que le serveur refusera serait une
-  // promesse que l'écran ne peut pas tenir.
-  const readOnly = useAuthStore((s) => s.user?.role === 'guest');
   const {
     templates,
     prebuiltTemplates,
@@ -178,7 +174,6 @@ export function TemplateCatalog() {
                 key={item.key}
                 item={item}
                 chrome={chrome}
-                readOnly={readOnly}
                 onToggleVisibility={(template) => void toggleVisibility(template)}
                 onEdit={setEditing}
                 onDelete={askDelete}

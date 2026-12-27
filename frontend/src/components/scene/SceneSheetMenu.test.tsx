@@ -254,12 +254,6 @@ describe('entrées et droits', () => {
       ['Flags du dialogue', 'Enregistrer comme template', 'Métadonnées', 'Permissions'],
     ],
     [
-      'invité',
-      'guest',
-      { can_edit: false, can_delete: false, is_owner: false },
-      ['Flags du dialogue', 'Métadonnées'],
-    ],
-    [
       'admin non propriétaire',
       'admin',
       { can_edit: true, can_delete: true, is_owner: false },
@@ -273,13 +267,25 @@ describe('entrées et droits', () => {
     expect(entryLabels()).toEqual(expected)
   })
 
+  it('invité : aucun menu', async () => {
+    signIn('guest')
+    render(<Harness />)
+    await open({ can_edit: false, can_delete: false, is_owner: false })
+    expect(screen.queryByRole('button', { name: 'fiche de scène ▾' })).toBeNull()
+  })
+
   it('« Versions de la scène » en tête dès que le tiroir est permis, lecteur compris (story 10.5)', async () => {
     useDrawerStore.getState().setAllowed('versions', true)
     try {
-      signIn('guest')
       render(<Harness />)
       await open({ can_edit: false, can_delete: false, is_owner: false })
-      expect(entryLabels()).toEqual(['Versions de la scène', 'Flags du dialogue', 'Métadonnées'])
+      expect(entryLabels()).toEqual([
+        'Versions de la scène',
+        'Flags du dialogue',
+        'Enregistrer comme template',
+        'Métadonnées',
+        'Permissions',
+      ])
       fireEvent.click(screen.getByRole('menuitem', { name: 'Versions de la scène' }))
       expect(useDrawerStore.getState().open).toEqual({ kind: 'versions', nodeId: null })
     } finally {

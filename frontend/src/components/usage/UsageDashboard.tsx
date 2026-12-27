@@ -2,11 +2,9 @@
  * Usage et coûts (stories 13.1 et 13.2, board `Usage`) : durées, échecs et coût des appels au modèle de
  * toute l'équipe, leur évolution et leur export, sur un même jeu d'appels filtré. Écran `/usage` et bloc
  * de Réglages.
- * Invité : le serveur refuse ces lectures (403) ; l'écran le dit, sans envoyer aucune requête.
  */
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 import {
   exportUsage,
   getUsageHistory,
@@ -15,11 +13,9 @@ import {
   type UsageSort,
 } from '../../api/llmUsage'
 import { getBudget } from '../../api/costs'
-import { selectIsGuest } from '../../store/authSelectors'
 import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
-import { settingsOutlineButton } from '../settings/settingsStyles'
 import { StyledSelect } from '../shared/StyledSelect'
 import { UsageDurationTables } from './UsageDurationTables'
 import { UsageEvolution } from './UsageEvolution'
@@ -28,17 +24,15 @@ import { UsageBudgetRow, UsageFigures } from './UsageSummary'
 import { defaultPeriod, USAGE_PAGE_SIZE } from './usageModel'
 import './UsageDashboard.css'
 
-export const USAGE_GUEST_TEXT = "Le suivi d'utilisation est réservé aux comptes"
 export const USAGE_EMPTY_TEXT = 'Aucun appel pour cette période, ce modèle et ce compte.'
 
 export function UsageDashboard() {
-  const isGuest = useAuthStore(selectIsGuest)
   const reader = useAuthStore((state) => state.user?.id ?? '')
   return (
     <div className="usage" role="region" aria-label="Usage et coûts">
       <div className="usage__inner">
         {/* `key` : `keepPreviousData` garderait sinon les lignes du compte précédent. */}
-        {isGuest ? <UsageGuestNotice /> : <UsageContent key={reader} reader={reader} />}
+        <UsageContent key={reader} reader={reader} />
       </div>
     </div>
   )
@@ -53,30 +47,13 @@ function UsageHeading() {
   )
 }
 
-function UsageGuestNotice() {
-  const navigate = useNavigate()
-  return (
-    <>
-      <div className="usage__header">
-        <UsageHeading />
-      </div>
-      <div className="usage__section usage__guest" data-testid="usage-guest">
-        <p>{USAGE_GUEST_TEXT}. Les scènes et les fiches restent lisibles sans compte.</p>
-        <button type="button" onClick={() => navigate('/login')} style={settingsOutlineButton}>
-          Connexion
-        </button>
-      </div>
-    </>
-  )
-}
-
 interface UsageView {
   filters: UsageFilters
   sort: UsageSort
   page: number
 }
 
-/** @param reader Compte connecté : le cache des requêtes survit à une déconnexion. */
+/** @param reader Compte connecté, dans les clés de requête : chacun lit ses propres appels. */
 function UsageContent({ reader }: { reader: string }) {
   const [view, setView] = useState<UsageView>(() => {
     const { start, end } = defaultPeriod()

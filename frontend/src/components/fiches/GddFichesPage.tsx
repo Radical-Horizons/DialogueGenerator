@@ -1,6 +1,6 @@
 /**
  * Écran « Fiches du GDD » (story 20.25, lot B ; board `Fiches`) : `/fiches?cat=<dossier>&fiche=<id>`.
- * Lecture seule ; « Synchroniser » relit une fiche depuis Notion (écrivain seulement).
+ * Lecture seule ; « Synchroniser » relit une fiche depuis Notion.
  * Sous 1024 px, les trois colonnes s'empilent.
  */
 import { useCallback, useRef, useState } from 'react'
@@ -15,7 +15,6 @@ import {
 } from '../../api/gddFiches'
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { useAuthStore } from '../../store/authStore'
 import { getErrorMessage } from '../../types/errors'
 import {
   redesignAccent,
@@ -51,7 +50,6 @@ export function GddFichesPage() {
   const stacked = !useMediaQuery(FICHES_WIDE_QUERY)
   const compact = useMediaQuery(FICHES_COMPACT_QUERY)
   const navigate = useNavigate()
-  const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
 
   useKeyboardShortcuts(
     [
@@ -65,10 +63,9 @@ export function GddFichesPage() {
         key: 'ctrl+,',
         handler: () => navigate(settingsHref()),
         description: 'Ouvrir les réglages',
-        enabled: !isGuest,
       },
     ],
-    [isGuest, navigate],
+    [navigate],
   )
   // Pas de scène ici : ni répliques, ni commandes du graphe ou de la scène.
   const paletteCommands = usePageCommands()
@@ -230,7 +227,6 @@ export function GddFichesPage() {
           categories={categories}
           currentKey={category?.key ?? categoryKey}
           stacked={stacked}
-          showAccountLinks={!isGuest}
         />
         {listQuery.isLoading && (
           <p style={{ margin: 0, padding: 20, fontSize: '13px', color: redesignText.secondary }}>Lecture des fiches…</p>
@@ -261,8 +257,7 @@ export function GddFichesPage() {
                   detailError={detailQuery.isError}
                   categoryKey={category.key}
                   singular={category.singular}
-                  onSync={isGuest ? undefined : () => void runSync()}
-                  canEditImage={!isGuest}
+                  onSync={() => void runSync()}
                   syncing={syncState.running}
                   syncError={syncState.error}
                   compact={stacked}

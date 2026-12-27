@@ -12,6 +12,7 @@ vi.mock('../store/authStore', () => ({
     },
     {
       getState: () => ({ initialize }),
+      subscribe: () => () => {},
     },
   ),
 }))

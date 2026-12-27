@@ -7,7 +7,7 @@ type TextKey = 'name' | 'description' | 'category' | 'icon' | 'instructions'
 
 /** Nom, description, catégorie, icône et instructions du template. */
 export function TemplateTextFields({ draft, editor }: { draft: TemplateDraft; editor: TemplateEditor }) {
-  const { nameError, readOnly, changeText, saveNow } = editor
+  const { nameError, changeText, saveNow } = editor
   const { chrome, inputStyle } = useTemplateEditorChrome()
   const field = (key: TextKey) => ({
     id: `template-edit-${key}`,
@@ -15,7 +15,6 @@ export function TemplateTextFields({ draft, editor }: { draft: TemplateDraft; ed
     value: draft[key],
     onChange: (event: { target: { value: string } }) => changeText({ [key]: event.target.value }),
     onBlur: () => void saveNow(),
-    readOnly,
   })
 
   return (

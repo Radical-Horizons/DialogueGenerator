@@ -109,8 +109,8 @@ export const GraphEditor = memo(function GraphEditor({
   useSceneCheckRequest(toolbar)
 
   const isGuest = useAuthStore((s) => s.user?.role === 'guest')
-  const canOpenGraphActions = hasActiveDialogue && !isLoading
-  const canEditGraph = canOpenGraphActions && !isGuest
+  const graphReady = hasActiveDialogue && !isLoading
+  const canEditGraph = graphReady && !isGuest
 
   // P, « Jouer » et « Preview scénario » ouvrent la vue Jouer : l'enveloppe sert la demande. Invité compris.
   const openPlayView = useCallback(() => useGraphViewStore.getState().requestPlayView(), [])
@@ -136,11 +136,11 @@ export const GraphEditor = memo(function GraphEditor({
         key: 'p',
         handler: () => openPlayView(),
         description: 'Vue Jouer de la scène',
-        enabled: canOpenGraphActions && sceneView !== 'jouer',
+        enabled: graphReady && sceneView !== 'jouer',
         preventDefault: true,
       },
     ],
-    [openPlayView, canOpenGraphActions, sceneView],
+    [openPlayView, graphReady, sceneView],
   )
 
   const {
@@ -197,7 +197,6 @@ export const GraphEditor = memo(function GraphEditor({
           isBatchGenerating={isBatchGenerating}
           handleBatchDeleteSelection={handleBatchDeleteSelection}
           canEditGraph={canEditGraph}
-          canOpenGraphActions={canOpenGraphActions}
           onOpenPlayView={openPlayView}
           viewBarSlot={sceneViewBarSlot}
           canvasHidden={canvasHidden}

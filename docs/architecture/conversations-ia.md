@@ -163,7 +163,7 @@ tiroir à la fois, `store/drawerStore.ts` ; absent au téléphone), décision A1
   404 ⇒ trace introuvable (aussi à la création), 409 ⇒ plein, 429 `QUOTA_EXCEEDED` ⇒ bandeau de
   budget, autre ⇒ « Réessayer » avec la question remise. Fermer le tiroir n'interrompt pas un tour :
   rouvert, il garde le champ verrouillé et reçoit la réponse.
-- **Invité / lecteur** : le tiroir s'ouvre verrouillé, aucun appel.
+- **Lecteur** : le tiroir s'ouvre verrouillé, aucun appel. **Invité** : ni entrée ni tiroir.
 - Code : `store/discussionStore.ts`, `hooks/useDiscussionAvailability.ts`,
   `components/scene/discussion/`, client `api/aiConversations.ts`. E2E sur client factice :
   `e2e/scene-discussion.spec.ts`, `e2e/helpers/discussion.ts`.
@@ -196,7 +196,7 @@ tiroir « Demander » (`AskDrawer`, mêmes composants que la Discussion : `discu
 - **Coût et appels** : rien avant CTRL+↵ / Envoyer ; aperçu (`preview`, extraits et estimation en
   €) relu 400 ms après la frappe tant que la conversation n'existe pas ; elle naît au premier
   envoi avec la question telle que tapée, ses extraits figés. Modèle : `default_model` (pas de
-  génération d'origine). Invité : `403` sur les 4 routes d'écriture, tiroir verrouillé côté front.
+  génération d'origine). Invité : `403` sur toutes les routes, pas de tiroir.
 - Code : `store/askStore.ts`, `store/utils/conversationErrors.ts` (erreurs partagées avec la
   Discussion), `components/scene/discussion/AskDrawer*.tsx`, `components/help/`. E2E
   sur client factice : `e2e/scene-ask.spec.ts`, `e2e/helpers/ask.ts`.

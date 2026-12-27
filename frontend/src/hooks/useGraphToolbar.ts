@@ -6,6 +6,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import type { RefObject } from 'react'
 import type { ReactFlowInstance } from 'reactflow'
 import { useShallow } from 'zustand/react/shallow'
+import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import { useGraphViewStore } from '../store/graphViewStore'
 import { useScenePhone } from './useSceneBinderLayout'
@@ -266,8 +267,10 @@ export function useGraphToolbar(
   }, [reactFlowInstance, activeDialogueFilename, toast])
 
   const PAN_DELTA = 50
-  // Graphe d'une scène au téléphone : en lecture (story 20.18 lot A), ni Suppr ni CTRL+G.
-  const cardsReadOnly = useScenePhone()
+  // Invité, ou graphe d'une scène au téléphone (story 20.18 lot A) : en lecture, ni Suppr ni CTRL+G.
+  const phone = useScenePhone()
+  const isGuest = useAuthStore((s) => s.user?.role === 'guest')
+  const cardsReadOnly = phone || isGuest
 
   useKeyboardShortcuts(
     silencedWhen(canvasHidden, [

@@ -3,6 +3,7 @@ import { render, screen, act, waitFor } from '@testing-library/react'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { useAuthStore } from '../store/authStore'
 import type { GraphState } from '../store/graphStore'
 import { useGraphStore } from '../store/graphStore'
 import { openScene } from '../testFixtures/openScene'
@@ -89,6 +90,7 @@ function renderGraphEditor() {
 describe('GraphEditor multi-selection toolbar (Story 2.10)', () => {
   beforeEach(() => {
     toastMock.mockReset()
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
     useGraphStore.getState().resetGraph()
     openScene({
       nodes: [

@@ -127,6 +127,8 @@ export interface SceneViewBarProps {
   onSelectView: (view: SceneView) => void
   /** Reçoit l'élément où la vue active rend ses commandes (portail). */
   actionsSlotRef: (element: HTMLDivElement | null) => void
+  /** Faux pour l'invité, sans Actions ▾ : ni filet, ni rangée vide au téléphone. */
+  withActions?: boolean
   /** Vues Script et Jouer : emplacement du fil d'Ariane, entre les onglets et ↶ ↷. */
   crumbSlotRef?: (element: HTMLDivElement | null) => void
   /** Vue Script : « FIL ▾ » ; vue Jouer : revenir, rejouer, ouvrir dans le script. */
@@ -143,6 +145,7 @@ export function SceneViewBar({
   view,
   onSelectView,
   actionsSlotRef,
+  withActions = true,
   crumbSlotRef,
   toolsSlotRef,
   compact = false,
@@ -158,6 +161,7 @@ export function SceneViewBar({
         view={view}
         onSelectView={onSelectView}
         actionsSlotRef={actionsSlotRef}
+        withActions={withActions}
         crumbSlotRef={crumbSlotRef}
         toolsSlotRef={toolsSlotRef}
       />
@@ -220,7 +224,9 @@ export function SceneViewBar({
           style={{ minWidth: 0, flex: view === 'jouer' ? '1 1 auto' : '0 1 auto', overflow: 'hidden' }}
         />
       )}
-      <span aria-hidden style={{ flex: 'none', width: 1, height: 20, background: redesignHairline.strong }} />
+      {(withActions || view === 'jouer') && (
+        <span aria-hidden style={{ flex: 'none', width: 1, height: 20, background: redesignHairline.strong }} />
+      )}
       <div
         ref={actionsSlotRef}
         data-testid="scene-view-bar-actions"
@@ -256,11 +262,12 @@ function PhoneViewBar({
   view,
   onSelectView,
   actionsSlotRef,
+  withActions,
   crumbSlotRef,
   toolsSlotRef,
 }: Pick<
   SceneViewBarProps,
-  'view' | 'onSelectView' | 'actionsSlotRef' | 'crumbSlotRef' | 'toolsSlotRef'
+  'view' | 'onSelectView' | 'actionsSlotRef' | 'withActions' | 'crumbSlotRef' | 'toolsSlotRef'
 >) {
   return (
     <div
@@ -306,39 +313,41 @@ function PhoneViewBar({
           })}
         </nav>
       </div>
-      <div
-        data-testid="scene-view-bar-row"
-        style={{
-          minHeight: SCENE_TOUCH_TARGET_PX,
-          boxSizing: 'border-box',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14,
-          padding: '0 14px',
-          // Défiler coupe aussi les menus ancrés (Actions ▾) : seulement cette rangée, qui déborde.
-          overflowX: 'auto',
-          overflowY: 'hidden',
-          borderTop: `1px solid ${redesignHairline.standard}`,
-        }}
-      >
+      {(withActions || crumbSlotRef) && (
         <div
-          ref={actionsSlotRef}
-          data-testid="scene-view-bar-actions"
-          style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 'none' }}
-        />
-        {crumbSlotRef && (
-          // Jamais réduit à « S… » (story 20.18 lot B) : sous sa largeur minimale, la rangée défile.
+          data-testid="scene-view-bar-row"
+          style={{
+            minHeight: SCENE_TOUCH_TARGET_PX,
+            boxSizing: 'border-box',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            padding: '0 14px',
+            // Défiler coupe aussi les menus ancrés (Actions ▾) : seulement cette rangée, qui déborde.
+            overflowX: 'auto',
+            overflowY: 'hidden',
+            borderTop: `1px solid ${redesignHairline.standard}`,
+          }}
+        >
           <div
-            ref={crumbSlotRef}
-            data-testid="scene-view-bar-crumb"
-            style={{ minWidth: PHONE_CRUMB_MIN_WIDTH_PX, flex: `1 1 ${PHONE_CRUMB_MIN_WIDTH_PX}px`, overflow: 'hidden' }}
+            ref={actionsSlotRef}
+            data-testid="scene-view-bar-actions"
+            style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 'none' }}
           />
-        )}
-        {!crumbSlotRef && <span style={{ flex: 1 }} />}
-        {toolsSlotRef && (
-          <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
-        )}
-      </div>
+          {crumbSlotRef && (
+            // Jamais réduit à « S… » (story 20.18 lot B) : sous sa largeur minimale, la rangée défile.
+            <div
+              ref={crumbSlotRef}
+              data-testid="scene-view-bar-crumb"
+              style={{ minWidth: PHONE_CRUMB_MIN_WIDTH_PX, flex: `1 1 ${PHONE_CRUMB_MIN_WIDTH_PX}px`, overflow: 'hidden' }}
+            />
+          )}
+          {!crumbSlotRef && <span style={{ flex: 1 }} />}
+          {toolsSlotRef && (
+            <div ref={toolsSlotRef} data-testid="scene-view-bar-tools" style={{ display: 'flex', alignItems: 'center', flex: 'none' }} />
+          )}
+        </div>
+      )}
     </div>
   )
 }

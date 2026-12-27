@@ -5,11 +5,9 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { TemplateEditorModal } from '../components/generation/TemplateEditorModal'
 import {
-  TEMPLATE_GUEST_TEXT,
   TEMPLATE_NAME_REQUIRED,
   TEMPLATE_TEXT_SAVE_DELAY_MS,
 } from '../components/generation/useTemplateEditor'
-import { useAuthStore } from '../store/authStore'
 import { useTemplateStore } from '../store/templateStore'
 import type { Template } from '../types/template'
 import * as graphAPI from '../api/graph'
@@ -88,7 +86,6 @@ describe('TemplateEditorModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer' } as never })
     mockUpdateTemplate.mockResolvedValue({ warnings: [] })
     mockListVersions.mockResolvedValue([])
     mockGetContextDroppingRules.mockResolvedValue({
@@ -363,20 +360,6 @@ describe('TemplateEditorModal', () => {
     })
     await waitFor(() => expect(mockUpdateTemplate).toHaveBeenCalledTimes(2))
     expect(mockUpdateTemplate).toHaveBeenLastCalledWith('tpl-001', expect.objectContaining({ name: 'Deux' }))
-  })
-
-  it('invité : la fenêtre le dit, aucun champ éditable ni bouton d’écriture', () => {
-    useAuthStore.setState({ user: { id: 'g', username: 'invité', role: 'guest' } as never })
-    render(
-      <TemplateEditorModal isOpen template={sampleTemplate} onClose={mockOnClose} />
-    )
-    expect(screen.getByTestId('template-editor-guest')).toHaveTextContent(TEMPLATE_GUEST_TEXT)
-    for (const id of ['template-edit-name', 'template-edit-description', 'template-edit-category', 'template-edit-icon', 'template-edit-instructions']) {
-      expect(screen.getByTestId(id)).toHaveAttribute('readonly')
-    }
-    expect(screen.queryByTestId('template-editor-customize-rules-btn')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('template-editor-save-state')).not.toBeInTheDocument()
-    expect(screen.getByText('LECTURE SEULE · INVITÉ')).toBeInTheDocument()
   })
 
   it('ferme le modal sur Escape', () => {

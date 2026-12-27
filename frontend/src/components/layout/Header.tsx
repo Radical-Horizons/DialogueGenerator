@@ -38,11 +38,9 @@ const headerMonoLinkStyle: CSSProperties = {
 }
 
 export function Header() {
-  const { user, isAuthenticated } = useAuthStore()
+  const { isAuthenticated } = useAuthStore()
   const openPalette = useCommandPaletteStore((s) => s.open)
   const { openSettings } = useOpenSettings()
-  // Même règle que la pastille de compte : sans session écrivain, pas de réglages.
-  const canOpenSettings = Boolean(isAuthenticated && user && user.role !== 'guest')
   useKeyboardShortcuts(
     [
       {
@@ -55,10 +53,10 @@ export function Header() {
         key: 'ctrl+,',
         handler: openSettings,
         description: 'Ouvrir les réglages',
-        enabled: canOpenSettings,
+        enabled: isAuthenticated,
       },
     ],
-    [canOpenSettings, openSettings, isAuthenticated]
+    [openSettings, isAuthenticated]
   )
 
   return (
@@ -114,22 +112,6 @@ export function Header() {
             <span style={{ color: redesignAccent.base, fontStyle: 'italic' }}>Generator</span>
           </Link>
         </h1>
-        {user?.role === 'guest' && (
-          <span
-            data-testid="guest-mode-banner"
-            role="status"
-            style={{
-              fontFamily: redesignFont.mono,
-              fontSize: '10px',
-              letterSpacing: '0.09em',
-              textTransform: 'uppercase',
-              color: redesignText.label,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            Invité — lecture seule
-          </span>
-        )}
         {/* Horodatage de build : en info-bulle seulement, il n'a pas sa place dans le chrome. */}
         <span
           title={`Date de compilation : ${new Date(__BUILD_DATE__).toLocaleString('fr-FR')}`}
@@ -178,7 +160,7 @@ export function Header() {
       {/* Section droite : Reglages, Utilisateur. Base `auto`, sinon le contenu deborde par-dessus
           le titre en dessous de ~400 px. */}
       <div style={{ flex: '1 1 auto', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexWrap: 'wrap' }}>
-        {canOpenSettings && (
+        {isAuthenticated && (
           <Link
             to={settingsHref()}
             data-testid="header-settings-link"

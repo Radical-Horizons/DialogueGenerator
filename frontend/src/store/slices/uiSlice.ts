@@ -6,6 +6,7 @@ import type { GraphState } from '../types/graphState'
 import type { GraphLayoutSpacingMode } from '../../utils/textCardLayout'
 import { initialState } from '../types/graphState'
 import * as graphAPI from '../../api/graph'
+import { useAuthStore } from '../authStore'
 import { useGraphViewStore } from '../graphViewStore'
 import { nodeTargetDisplayLabel } from '../../utils/nodeTargetLabel'
 import { visibleCycleHighlightNodeIds } from '../../utils/graphValidationSummary'
@@ -53,6 +54,8 @@ export type UISlice = Pick<
 
 export const createUISlice: StateCreator<GraphState, [], [], UISlice> = (set, get) => ({
   validateGraph: async () => {
+    // L'invité ne corrige rien : la vérification du serveur lui est fermée.
+    if (useAuthStore.getState().user?.role === 'guest') return
     try {
       const state = get()
       const response = await graphAPI.validateGraph({

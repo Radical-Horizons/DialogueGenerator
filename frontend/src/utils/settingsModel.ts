@@ -1,7 +1,7 @@
 /**
  * Écran « Réglages » (story 20.27, lot A ; board `Reglages`) : `/reglages?section=<id>`.
  * Source unique des sections et des liens qui y mènent. L'id d'une section est aussi son
- * slug d'URL. Apparence (20.16) en tête, ouverte à l'invité ; Profils d'auteur a son écran (lot B).
+ * slug d'URL. Apparence (20.16) en tête ; Profils d'auteur a son écran (lot B).
  */
 import { formatCurrency } from './formatCurrency'
 
@@ -33,14 +33,6 @@ export function resolveSettingsSection(raw: string | null | undefined): Settings
     SETTINGS_SECTIONS.find((s) => s.id === DEFAULT_SETTINGS_SECTION) ??
     SETTINGS_SECTIONS[0]
   )
-}
-
-/** Sections lisibles sans compte : rien de partagé n'y est écrit. */
-export const GUEST_OPEN_SETTINGS_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(['apparence', 'raccourcis'])
-
-/** Sections de la colonne : l'invité n'a pas accès aux archives, qui portent les scènes de tous. */
-export function visibleSettingsSections(isGuest: boolean): readonly SettingsSection[] {
-  return isGuest ? SETTINGS_SECTIONS.filter((s) => s.id !== 'sauvegardes') : SETTINGS_SECTIONS
 }
 
 /** Phrase sous le titre ; aucune pour les raccourcis, qui ne se règlent pas. */

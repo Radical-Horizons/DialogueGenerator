@@ -20,7 +20,7 @@ function formatHistoryDate(isoString: string): string {
 
 /** Historique du template et ses versions restaurables. */
 export function TemplateHistoryBlock({
-  editor: { readOnly, history, versions, restoring, restore },
+  editor: { history, versions, restoring, restore },
 }: {
   editor: TemplateEditor
 }) {
@@ -70,25 +70,23 @@ export function TemplateHistoryBlock({
               <span>
                 {version.name} — {formatHistoryDate(version.at)}
               </span>
-              {!readOnly && (
-                <button
-                  type="button"
-                  data-testid={`template-version-restore-${version.id}`}
-                  disabled={restoring}
-                  onClick={() => {
-                    void restore(version.id)
-                  }}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    color: redesignAccent.text,
-                    cursor: restoring ? 'progress' : 'pointer',
-                    minHeight: isNarrow ? TOUCH_TARGET_MIN_PX : undefined,
-                  }}
-                >
-                  Restaurer
-                </button>
-              )}
+              <button
+                type="button"
+                data-testid={`template-version-restore-${version.id}`}
+                disabled={restoring}
+                onClick={() => {
+                  void restore(version.id)
+                }}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  color: redesignAccent.text,
+                  cursor: restoring ? 'progress' : 'pointer',
+                  minHeight: isNarrow ? TOUCH_TARGET_MIN_PX : undefined,
+                }}
+              >
+                Restaurer
+              </button>
             </div>
           ))}
         </div>

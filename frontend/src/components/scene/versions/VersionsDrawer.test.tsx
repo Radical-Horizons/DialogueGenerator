@@ -112,13 +112,11 @@ describe('VersionsDrawer (story 20.17)', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('jamais générée : « Voir le prompt » désactivé, avec la raison ; invité : absent', () => {
+  it('jamais générée : « Voir le prompt » désactivé, avec la raison', () => {
     setup(undefined)
     act(() => useDiscussionStore.getState().setGenerated('forgeron', new Set()))
     expect(screen.getByRole('button', { name: 'Voir le prompt' })).toBeDisabled()
     expect(screen.getByTestId('versions-prompt')).toHaveTextContent('Aucune génération enregistrée')
-    act(() => useAuthStore.setState({ user: { id: 2, username: 'invite', role: 'guest' } as never }))
-    expect(screen.queryByTestId('versions-prompt')).not.toBeInTheDocument()
   })
 
   it('restaurer une version : la réplique la reprend, une version « Restaurée » s’ajoute, aucune ne part', () => {
@@ -199,12 +197,11 @@ describe('VersionsDrawer (story 20.17)', () => {
     open.mockRestore()
   })
 
-  it('invité : pas de section Discussions', () => {
-    useAuthStore.setState({ isAuthenticated: false, user: null })
+  it('lecteur : pas de section Discussions', () => {
     useDiscussionStore.setState({
       discussions: { START: [{ id: 'c', subject: {} as never, title: 'T', model_name: 'm', message_count: 1, created_at: '', updated_at: '' }] },
     })
-    setup({ versions: VERSIONS })
+    setup({ versions: VERSIONS }, { canEdit: false })
     expect(screen.queryByTestId('versions-discussions')).not.toBeInTheDocument()
   })
 

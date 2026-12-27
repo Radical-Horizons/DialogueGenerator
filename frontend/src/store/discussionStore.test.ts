@@ -122,9 +122,7 @@ describe('discussionStore (story 20.21)', () => {
     expect(store().estimate).toEqual(estimate)
   })
 
-  it('invité ou lecteur : verrou seul, aucun appel', async () => {
-    await store().open('START', 'guest')
-    expect(store().lock).toBe('guest')
+  it('lecteur : verrou seul, aucun appel', async () => {
     await store().open('START', 'reader')
     expect(store().lock).toBe('reader')
     expect(api.previewAIConversation).not.toHaveBeenCalled()

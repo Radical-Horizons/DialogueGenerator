@@ -1,5 +1,5 @@
 /**
- * En-tête des pages hors scène (Usage, Admin, connexion) : le lien « Réglages » et les raccourcis
+ * En-tête des pages hors scène (Usage, Admin) : le lien « Réglages » et les raccourcis
  * que l'en-tête annonce, CTRL+, et CTRL+K.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -14,7 +14,7 @@ vi.mock('../auth/ChangePasswordModal', () => ({
   ChangePasswordModal: () => null,
 }))
 
-function signInAs(role: 'writer' | 'guest' | null) {
+function signInAs(role: 'writer' | null) {
   vi.mocked(useAuthStore).mockReturnValue({
     user: role ? { id: 2, username: role, role, email: null } : null,
     isAuthenticated: role !== null,
@@ -53,25 +53,16 @@ describe('Header — raccourcis annoncés', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/reglages?section=modeles'))
   })
 
-  it('CTRL+, : un invité reste où il est, sans lien Réglages', async () => {
-    signInAs('guest')
-    renderHeader()
-    expect(screen.queryByTestId('header-settings-link')).toBeNull()
-
-    fireEvent.keyDown(window, { key: ',', ctrlKey: true })
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.getByTestId('location')).toHaveTextContent(/^\/usage$/)
-  })
-
   it('CTRL+K ouvre la palette que l’en-tête annonce', () => {
     renderHeader()
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     expect(useCommandPaletteStore.getState().isOpen).toBe(true)
   })
 
-  it('sans session, CTRL+K reste sans effet', () => {
+  it('sans session, ni lien Réglages ni CTRL+K', () => {
     signInAs(null)
     renderHeader()
+    expect(screen.queryByTestId('header-settings-link')).toBeNull()
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     expect(useCommandPaletteStore.getState().isOpen).toBe(false)
   })

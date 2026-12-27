@@ -302,8 +302,8 @@ B, C de 18.3.
 enfichables (`dialogue_node` d'abord), instantané de la génération (contexte, sortie, résumé de réflexion quand OpenAI
 le fournit), nœud tel qu'il est aujourd'hui, budget, 40 messages, tours en série ; un invité ne peut ni ouvrir ni
 lire une discussion (`require_non_guest`, discussions privées à leur auteur), et ouvrir une discussion exige le droit
-de modifier le dialogue (403 sinon) : le tiroir rend ces deux cas verrouillés (états `invite` et `lecture` du board
-`Discussion.dc.html`). Limite
+de modifier le dialogue (403 sinon) : le tiroir rend ce cas verrouillé (état `lecture` du board
+`Discussion.dc.html`) ; l'invité n'a pas d'entrée vers lui. Limite
 mesurée : l'IA ne relit pas son raisonnement brut ; une explication après coup est une reconstruction.
 
 **Décision front.** Une seule surface, le **tiroir Discussion** (tiroir temporaire de 380 px, même famille que

@@ -2,7 +2,6 @@
  * Page d'aide `/aide?guide=…#section` (story 20.22) : un guide d'auteur de la liste blanche
  * (`docs/guides/auteur/`) en lecture, dans la coque des Réglages (en-tête 48 px, colonne 252 px,
  * barre d'état 28 px). C'est là que mènent les puces SOURCES d'une question sur l'outil.
- * Invité compris : la lecture est ouverte à tous.
  */
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'

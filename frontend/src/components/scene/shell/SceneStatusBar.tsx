@@ -1,7 +1,7 @@
 /**
  * Barre d'état d'une scène, 28 px, 44 sous 1024 px et au doigt (boards `Main`, `Problemes`, `Etats`), story 20.5 :
  * ENREGISTRÉ · PROBLÈMES · CONTEXTE · TOKENS / RÉPLIQUE · MODÈLE ··· MOTS · LECTURE · ? RACCOURCIS.
- * Invité : LECTURE SEULE · CONTEXTE ··· MOTS · LECTURE, rien d'autre et aucune estimation.
+ * Invité : LECTURE SEULE ··· MOTS · LECTURE, rien d'autre.
  * Écrivain : CONTEXTE ouvre le tiroir de génération (story 20.25) ; un seul tiroir ou popover de la
  * barre à la fois.
  * Sous 768 px (`compact`, lot D) : ENREGISTRÉ · PROBLÈMES · MODÈLE ··· ? ; vue Graphe : ENREGISTRÉ ·
@@ -22,6 +22,7 @@
  * seulement dans une scène teintée ; ni au téléphone, ni en mode Focus, ni en Ambiance Aucune.
  */
 import { useCallback, useEffect, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { selectIsGuest } from '../../../store/authSelectors'
 import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useSceneSearchStore } from '../../../store/sceneSearchStore'
@@ -106,8 +107,7 @@ export function SceneStatusBar({
   focusActive = false,
 }: SceneStatusBarProps) {
   const filename = useGraphStore((s) => s.dialogueMetadata?.filename || s.documentId || null)
-  // Même règle que `SceneShell` : sans session écrivain, lecture seule.
-  const isGuest = useAuthStore((s) => !(s.isAuthenticated && s.user && s.user.role !== 'guest'))
+  const isGuest = useAuthStore(selectIsGuest)
 
   const touch = useSceneTouchTargets()
   const belowWide = useSceneNarrowerThan(SCENE_WIDE_QUERY)
@@ -176,7 +176,7 @@ export function SceneStatusBar({
         <>
           {/* ↶ ↷ écrivent encore depuis cette vue : l'état d'enregistrement et le lot restent. */}
           {writer && <GraphSaveStatusIndicator activeDialogueFilename={filename} />}
-          {full && <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />}
+          {writer && full && <SceneLotStatus drawerAllowed={lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />}
           <span data-testid="scene-graph-phone-notice" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {GRAPH_PHONE_STATUS_LABEL}
           </span>
@@ -219,7 +219,7 @@ export function SceneStatusBar({
               view={view}
             />
           )}
-          {!full ? null : shown && !compact && writer && contextDrawerAllowed ? (
+          {!(writer && full && !compact) ? null : contextDrawerAllowed ? (
             <button
               ref={contextButtonRef}
               type="button"
@@ -242,7 +242,7 @@ export function SceneStatusBar({
               {contextOpen && <span aria-hidden="true" style={{ color: redesignText.muted }}>▸</span>}
             </button>
           ) : (
-            shown && !compact && <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>
+            <span data-testid="scene-context-count">{formatContextFiches(ficheCount)}</span>
           )}
           {writer && full && !belowWide && tokensPerReply !== null && (
             <span data-testid="scene-tokens-per-reply">{formatTokensPerReply(tokensPerReply)}</span>
@@ -255,8 +255,8 @@ export function SceneStatusBar({
               compact={compact}
             />
           )}
-          {shown && full && (
-            <SceneLotStatus drawerAllowed={writer && lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />
+          {writer && full && (
+            <SceneLotStatus drawerAllowed={lotDrawerAllowed} buttonRef={lotButtonRef} onBeforeToggle={close} />
           )}
           {/* De largeur nulle au départ : l'information cède sa place avant les libellés des commandes. */}
           <span style={{ flex: '1 1 0', minWidth: 0, display: 'flex', gap: 20 }}>

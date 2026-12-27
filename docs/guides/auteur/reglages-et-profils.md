@@ -4,7 +4,7 @@ Les réglages et les profils d'auteur s'enregistrent seuls, au fil de la saisie 
 
 ## Ouvrir les réglages
 
-CTRL+, ouvre les réglages depuis la scène, l'écran Fiches ou l'Accueil ; le lien « Réglages » du classeur et la palette aussi. Un invité n'a pas de réglages, sauf la liste des raccourcis.
+CTRL+, ouvre les réglages depuis la scène, l'écran Fiches ou l'Accueil ; le lien « Réglages » du classeur et la palette aussi. Les réglages demandent un compte ; un invité garde la liste des raccourcis de lecture, touche « ? ».
 
 ## Modèles et budget
 

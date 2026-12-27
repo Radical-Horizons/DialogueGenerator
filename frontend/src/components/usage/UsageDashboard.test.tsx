@@ -9,7 +9,7 @@ import type { LLMUsageRecord } from '../../api/llmUsage'
 import { triggerBlobDownload } from '../../utils/downloadBlob'
 import { consumePendingValidationFocus } from '../../utils/pendingValidationFocus'
 import { USAGE_EMPTY_TEXT } from './UsageDashboard'
-import { renderUsage, setUsageRole, STATISTICS, usageDay } from './usageTestUtils'
+import { renderUsage, setUsageAccount, STATISTICS, usageDay } from './usageTestUtils'
 
 vi.mock('../../api/llmUsage', () => ({ getUsageStatistics: vi.fn(), getUsageHistory: vi.fn(), exportUsage: vi.fn() }))
 vi.mock('../../utils/downloadBlob', () => ({ triggerBlobDownload: vi.fn() }))
@@ -47,7 +47,7 @@ const lastHistoryCall = () => vi.mocked(usageAPI.getUsageHistory).mock.calls.at(
 beforeEach(() => {
   vi.clearAllMocks()
   consumePendingValidationFocus()
-  setUsageRole('writer')
+  setUsageAccount()
   vi.mocked(costsAPI.getBudget).mockResolvedValue({ quota: 50, amount: 18.4, percentage: 36.8, remaining: 31.6 })
   vi.mocked(usageAPI.getUsageStatistics).mockResolvedValue(STATISTICS)
   vi.mocked(usageAPI.getUsageHistory).mockImplementation(async (_filters, { page, pageSize }) => ({
@@ -197,7 +197,7 @@ describe('Usage et coûts', () => {
     vi.mocked(costsAPI.getBudget).mockReturnValue(never)
     vi.mocked(usageAPI.getUsageStatistics).mockReturnValue(never)
     vi.mocked(usageAPI.getUsageHistory).mockReturnValue(never)
-    act(() => setUsageRole('writer', '2'))
+    act(() => setUsageAccount('2'))
     expect(screen.getByText('Chargement…')).toBeInTheDocument()
     expect(screen.queryByText(/Titre réservé/)).toBeNull()
     expect(screen.queryByText(/18,40/)).toBeNull()

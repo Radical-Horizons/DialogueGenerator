@@ -11,9 +11,11 @@ export interface EditJournalState extends LocalJournal {
   /** Document dont le journal est tenu (`documentId` du graphe). */
   dialogueId: string | null
   status: EditJournalStatus
-  /** Faux pour un invité ou en lecture seule : rien n'est écrit au serveur. */
+  /** Faux en lecture seule, ou une fois déconnecté : rien n'est écrit au serveur. */
   canWrite: boolean
   load: (dialogueId: string, options: { canWrite: boolean }) => Promise<void>
+  /** Déconnexion : plus aucun envoi, et le prochain `load` d'un compte relit le journal. */
+  stopWriting: () => void
   /** Relit le journal après un échec (« RÉESSAYER »). */
   retry: () => Promise<void>
   /** Ajoute une version à la réplique ; `before` : texte d'avant, à garder s'il n'est consigné nulle part. */

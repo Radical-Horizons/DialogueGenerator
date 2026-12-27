@@ -44,7 +44,7 @@ export function createJournalLoading(store: JournalStore, runtime: JournalRuntim
   const load: EditJournalState['load'] = async (dialogueId, { canWrite }) => {
     const previous = getState()
     const isOpen = previous.dialogueId === dialogueId && (previous.status === 'loading' || previous.status === 'ready')
-    // Droit d'écrire obtenu (connexion) : un invité a lu un journal sans ses coûts, il se relit.
+    // Droit d'écrire obtenu (reconnexion) : un autre compte a pu écrire entre-temps, le journal se relit.
     if (isOpen && (previous.canWrite || !canWrite)) {
       setState({ canWrite })
       saving.schedule()

@@ -3,8 +3,9 @@
  * Collection, Personnage, « Plus ▾ » (Date, Auteur), puces ÉTAT, Tri. Les menus sont des
  * `<select>` natifs sous un habillage de bouton : clavier et tactile du système. Une ligne de
  * 48 px au bureau ; au téléphone la barre passe à la ligne et chaque cible fait 44 px.
- * Lot C : le menu Collection porte aussi, hors invité, « Nouvelle collection… » et, sur la
- * collection filtrée, « Modifier « X »… » et « Supprimer « X »… » (fenêtres de `CollectionDialogs`).
+ * Lot C : le menu Collection porte aussi « Nouvelle collection… » et, sur la collection filtrée,
+ * « Modifier « X »… » et « Supprimer « X »… » (fenêtres de `CollectionDialogs`).
+ * Invité : recherche, Personnage et Tri seulement.
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CollectionWritePayload, DialogueCollection } from '../../../api/collections'
@@ -53,7 +54,7 @@ export interface SceneHomeFilterBarProps {
   /** Comptes des puces, sur toute la liste. */
   counts: { pending: number; openSlots: number }
   compact?: boolean
-  /** Écriture des collections ; absent pour l'invité (lecture et filtre seulement). */
+  /** Écriture des collections ; absent pour l'invité, qui ne filtre ni par collection, ni par auteur, ni par état. */
   collectionActions?: SceneHomeCollectionActions
 }
 
@@ -460,37 +461,39 @@ export function SceneHomeFilterBar({
           }}
         />
       </label>
-      <MenuSelect
-        label="Collection"
-        valueLabel={collectionName ?? 'toutes'}
-        value={collectionName ? (filters.collectionId ?? '') : ''}
-        onChange={onCollectionChange}
-        testId="scene-home-collection"
-        compact={compact}
-      >
-        <option value="">toutes</option>
-        {collections && collections.length === 0 && (
-          <option value="__none" disabled>
-            {SCENE_HOME_NO_COLLECTION}
-          </option>
-        )}
-        {(collections ?? []).map((collection) => (
-          <option key={collection.id} value={collection.id}>
-            {collection.name}
-          </option>
-        ))}
-        {collectionActions && collections && (
-          <optgroup label="Gérer">
-            <option value={COLLECTION_ACTION.create}>{SCENE_HOME_NEW_COLLECTION}</option>
-            {activeCollection && (
-              <option value={COLLECTION_ACTION.edit}>{`Modifier « ${activeCollection.name} »…`}</option>
-            )}
-            {activeCollection && (
-              <option value={COLLECTION_ACTION.delete}>{`Supprimer « ${activeCollection.name} »…`}</option>
-            )}
-          </optgroup>
-        )}
-      </MenuSelect>
+      {collectionActions && (
+        <MenuSelect
+          label="Collection"
+          valueLabel={collectionName ?? 'toutes'}
+          value={collectionName ? (filters.collectionId ?? '') : ''}
+          onChange={onCollectionChange}
+          testId="scene-home-collection"
+          compact={compact}
+        >
+          <option value="">toutes</option>
+          {collections && collections.length === 0 && (
+            <option value="__none" disabled>
+              {SCENE_HOME_NO_COLLECTION}
+            </option>
+          )}
+          {(collections ?? []).map((collection) => (
+            <option key={collection.id} value={collection.id}>
+              {collection.name}
+            </option>
+          ))}
+          {collections && (
+            <optgroup label="Gérer">
+              <option value={COLLECTION_ACTION.create}>{SCENE_HOME_NEW_COLLECTION}</option>
+              {activeCollection && (
+                <option value={COLLECTION_ACTION.edit}>{`Modifier « ${activeCollection.name} »…`}</option>
+              )}
+              {activeCollection && (
+                <option value={COLLECTION_ACTION.delete}>{`Supprimer « ${activeCollection.name} »…`}</option>
+              )}
+            </optgroup>
+          )}
+        </MenuSelect>
+      )}
       <MenuSelect
         label="Personnage"
         valueLabel={characterName ?? 'tous'}
@@ -506,37 +509,41 @@ export function SceneHomeFilterBar({
           </option>
         ))}
       </MenuSelect>
-      <MoreFilters authors={authors} compact={compact} />
-      <span aria-hidden="true" style={{ width: 1, height: 16, margin: '0 5px', background: redesignHairline.strong }} />
-      <span
-        style={{
-          flex: 'none',
-          fontFamily: redesignFont.mono,
-          fontSize: '10px',
-          letterSpacing: '0.1em',
-          color: redesignText.label,
-        }}
-      >
-        ÉTAT
-      </span>
-      <StateChip
-        label="À VALIDER"
-        count={counts.pending}
-        on={filters.pending}
-        dot={redesignState.pending}
-        onToggle={() => setFilters({ pending: !filters.pending })}
-        testId="scene-home-chip-pending"
-        compact={compact}
-      />
-      <StateChip
-        label="SUITES À ÉCRIRE"
-        count={counts.openSlots}
-        on={filters.openSlots}
-        dot={redesignText.label}
-        onToggle={() => setFilters({ openSlots: !filters.openSlots })}
-        testId="scene-home-chip-open-slots"
-        compact={compact}
-      />
+      {collectionActions && (
+        <>
+          <MoreFilters authors={authors} compact={compact} />
+          <span aria-hidden="true" style={{ width: 1, height: 16, margin: '0 5px', background: redesignHairline.strong }} />
+          <span
+            style={{
+              flex: 'none',
+              fontFamily: redesignFont.mono,
+              fontSize: '10px',
+              letterSpacing: '0.1em',
+              color: redesignText.label,
+            }}
+          >
+            ÉTAT
+          </span>
+          <StateChip
+            label="À VALIDER"
+            count={counts.pending}
+            on={filters.pending}
+            dot={redesignState.pending}
+            onToggle={() => setFilters({ pending: !filters.pending })}
+            testId="scene-home-chip-pending"
+            compact={compact}
+          />
+          <StateChip
+            label="SUITES À ÉCRIRE"
+            count={counts.openSlots}
+            on={filters.openSlots}
+            dot={redesignText.label}
+            onToggle={() => setFilters({ openSlots: !filters.openSlots })}
+            testId="scene-home-chip-open-slots"
+            compact={compact}
+          />
+        </>
+      )}
       <span style={{ flex: 1 }} />
       <MenuSelect
         label="Tri"

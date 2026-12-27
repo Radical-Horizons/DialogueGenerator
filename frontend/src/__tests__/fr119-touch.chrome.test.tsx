@@ -17,13 +17,14 @@ function expectInlineMinTouch(el: HTMLElement, label: string) {
   expect(el.style.minWidth, `${label} minWidth`).toBe(`${TOUCH_TARGET_MIN_PX}px`)
 }
 
-vi.mock('../store/authStore', () => ({
-  useAuthStore: vi.fn(() => ({
-    user: { username: 'testuser' },
-    isAuthenticated: true,
-    logout: vi.fn(),
-  })),
-}))
+vi.mock('../store/authStore', () => {
+  const state = { user: { username: 'testuser', role: 'writer' }, isAuthenticated: true, logout: vi.fn() }
+  const useAuthStore = Object.assign(
+    (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
+    { getState: () => state, setState: () => {} },
+  )
+  return { useAuthStore }
+})
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

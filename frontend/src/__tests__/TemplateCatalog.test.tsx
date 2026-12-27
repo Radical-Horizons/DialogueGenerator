@@ -453,15 +453,6 @@ describe('TemplateCatalog', () => {
   });
 
   describe('Suggestions et A/B', () => {
-    it('invité : les deux restent, sans statut, édition ni suppression', () => {
-      authState.user = { id: 'g', username: 'invité', role: 'guest' };
-      render(<TemplateCatalog />);
-      expect(screen.getByTestId('suggestions-open-btn')).toBeInTheDocument();
-      expect(screen.getByTestId('ab-test-open-btn')).toBeInTheDocument();
-      expect(screen.queryByTestId('template-item-edit-btn')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('template-item-delete-btn')).not.toBeInTheDocument();
-    });
-
     it('les suggestions portent sur la fiche de la scène ouverte', async () => {
       useGraphStore.setState({
         scene: {

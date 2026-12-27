@@ -1,7 +1,7 @@
 /**
  * Menu d'opérations batch sur la sélection multiple (Story 2.11 FR32).
  * Affiche "Supprimer sélection", "Tagger sélection", "Valider sélection" quand selectedNodeIds.length > 1.
- * Deux répliques exactement : « Comparer » (story 12.2), seul bouton ouvert à l'invité et au lecteur.
+ * Deux répliques exactement : « Comparer » (story 12.2), seul bouton ouvert au lecteur.
  */
 import { useState, useRef, useEffect } from 'react'
 import { theme } from '../../theme'

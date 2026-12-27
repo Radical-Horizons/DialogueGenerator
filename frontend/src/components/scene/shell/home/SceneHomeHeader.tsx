@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { redesignFont, redesignText } from '../../../../theme/redesignTokens'
 import { ErrorLine, NoticeLine } from './ErrorLine'
 import { HomeBackupAlert } from './HomeBackupAlert'
-import { homeGutter, secondaryText } from './homeStyles'
-import { NewSceneButton, SCENE_HOME_READ_ONLY } from './NewSceneButton'
+import { homeGutter } from './homeStyles'
+import { NewSceneButton } from './NewSceneButton'
 
 /** Titre, totaux de toute la liste et bouton « Nouvelle scène », puis ce qu'il faut dire d'abord. */
 export function SceneHomeHeader({
@@ -20,6 +20,7 @@ export function SceneHomeHeader({
   /** À gauche de « Nouvelle scène » : affichage et exports. */
   tools: ReactNode
   notice?: string | null
+  /** Absent pour l'invité. */
   onCreateScene?: () => void
   creating: boolean
   createError: string | null
@@ -74,11 +75,7 @@ export function SceneHomeHeader({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 20 }}>
           {tools}
-          {onCreateScene ? (
-            <NewSceneButton onClick={onCreateScene} creating={creating} />
-          ) : (
-            <p style={{ ...secondaryText, fontSize: '12.5px' }}>{SCENE_HOME_READ_ONLY}</p>
-          )}
+          {onCreateScene && <NewSceneButton onClick={onCreateScene} creating={creating} />}
         </div>
       </div>
       {createError && <ErrorLine message={createError} />}

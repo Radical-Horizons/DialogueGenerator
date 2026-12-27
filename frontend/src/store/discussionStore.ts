@@ -34,11 +34,11 @@ import { openDialogueId } from './utils/dialogueOrigin'
 export const DISCUSSION_ESTIMATE_DELAY_MS = 400
 export const DEFAULT_MAX_MESSAGES = 40
 
-/** Qui ouvre le tiroir : un invité ou un lecteur ne voit que le verrou, sans aucun appel. */
-export type DiscussionAccess = 'writer' | 'guest' | 'reader'
+/** Qui ouvre le tiroir : un lecteur ne voit que le verrou, sans aucun appel. */
+export type DiscussionAccess = 'writer' | 'reader'
 
 /** Pourquoi le tiroir ne peut pas (ou plus) envoyer de question. */
-export type DiscussionLock = 'guest' | 'reader' | null
+export type DiscussionLock = 'reader' | null
 
 interface DiscussionState {
   /** Dialogue (identifiant d'usage, sans `.json`) dont le store garde l'état. */

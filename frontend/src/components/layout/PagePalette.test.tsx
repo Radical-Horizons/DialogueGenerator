@@ -88,10 +88,10 @@ describe('PagePalette', () => {
     expect(commandLabels()).toContain('Toutes les scènes')
   })
 
-  it('invité : ni création, ni usage, ni réglages', () => {
+  it('invité : les scènes, aucun écran fermé', () => {
     signInAs('guest')
     openPaletteOn('/admin')
-    expect(commandLabels()).toEqual(['Toutes les scènes', 'Fiches du GDD', "Profils d'auteur"])
+    expect(commandLabels()).toEqual(['Toutes les scènes'])
   })
 
   it('CTRL+K s’ouvre aussi quand du texte de la page est sélectionné', () => {

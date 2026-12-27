@@ -239,7 +239,7 @@ function richerOption({ mine, theirs }: OptionPair): ReplyOption {
       ? mine.callId === null
       : isRetouched(theirs) && !isRetouched(mine)
   const [kept, other] = isTheirs ? [theirs, mine] : [mine, theirs]
-  // Lue en invité, une option n'a pas son coût : l'autre côté le rend.
+  // Un coût connu d'un seul côté n'est pas perdu.
   return { ...kept, costUsd: kept.costUsd ?? other.costUsd }
 }
 

@@ -7,6 +7,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
+import { LOGIN_PATH, useLoginReturn } from '../auth/loginReturn'
 import { theme } from '../../theme'
 import { remSize } from '../../theme/uiTypography'
 import {
@@ -41,6 +42,7 @@ const menuItemStyle: CSSProperties = {
 export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
   const { user, isAuthenticated, logout } = useAuthStore()
   const navigate = useNavigate()
+  const loginReturn = useLoginReturn()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -86,7 +88,7 @@ export function AccountMenu({ variant = 'header' }: AccountMenuProps) {
       <button
         type="button"
         data-testid="header-login-button"
-        onClick={() => navigate('/login')}
+        onClick={() => navigate(LOGIN_PATH, { state: loginReturn })}
         style={{
           display: 'flex',
           alignItems: 'center',

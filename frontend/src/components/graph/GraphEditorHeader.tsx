@@ -1,11 +1,14 @@
 /**
  * Barre du graphe d'une scène : outils, gestes de la sélection multiple et badge santé. ↶ ↷,
- * Actions ▾ et la lentille se rendent dans la barre de vue de l'enveloppe, par un portail.
+ * Actions ▾ et la lentille se rendent dans la barre de vue de l'enveloppe, par un portail. Invité :
+ * les outils de lecture et la lentille seulement.
  */
 import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { theme } from '../../theme'
 import { redesignHairline } from '../../theme/redesignTokens'
+import { selectIsGuest } from '../../store/authSelectors'
+import { useAuthStore } from '../../store/authStore'
 import { useGraphStore } from '../../store/graphStore'
 import type { UseGraphToolbarReturn } from '../../hooks/useGraphToolbar'
 import { BatchOperationsMenu } from './BatchOperationsMenu'
@@ -28,8 +31,6 @@ export interface GraphEditorHeaderProps {
   isBatchGenerating: boolean
   handleBatchDeleteSelection: () => void
   canEditGraph: boolean
-  /** Ouverture du menu Actions (export), même en lecture seule invité. */
-  canOpenGraphActions: boolean
   /** « Jouer » de la barre et « Preview scénario » de Qualités ▾. */
   onOpenPlayView: () => void
   /** Emplacement de la barre de vue ; `null` tant que l'enveloppe ne l'a pas monté. */
@@ -48,12 +49,12 @@ export function GraphEditorHeader({
   isBatchGenerating,
   handleBatchDeleteSelection,
   canEditGraph,
-  canOpenGraphActions,
   onOpenPlayView,
   viewBarSlot,
   canvasHidden,
   revealCanvas,
 }: GraphEditorHeaderProps) {
+  const isGuest = useAuthStore(selectIsGuest)
   const phone = useScenePhone()
   // Au téléphone, le graphe se lit (story 20.18 lot A, README § 12). Créer, générer, disposer
   // et les gestes de sélection multiple s'y coupent, depuis toute vue : ils mèneraient au graphe en
@@ -129,15 +130,17 @@ export function GraphEditorHeader({
         backgroundColor: theme.background.panelHeader,
       }}
     >
-      <BatchOperationsMenu
-        selectedNodeIds={selectedNodeIds}
-        canEditGraph={graphWritable}
-        onBatchDeleteClick={handleBatchDeleteSelection}
-        onBatchTagApply={onBatchTagApply}
-        onBatchValidateClick={handleBatchValidateSelection}
-        onBatchGenerateClick={handleBatchGenerateSelection}
-        isBatchGenerating={isBatchGenerating}
-      />
+      {!isGuest && (
+        <BatchOperationsMenu
+          selectedNodeIds={selectedNodeIds}
+          canEditGraph={graphWritable}
+          onBatchDeleteClick={handleBatchDeleteSelection}
+          onBatchTagApply={onBatchTagApply}
+          onBatchValidateClick={handleBatchValidateSelection}
+          onBatchGenerateClick={handleBatchGenerateSelection}
+          isBatchGenerating={isBatchGenerating}
+        />
+      )}
       <GraphToolbarToolsRow
         canEditGraph={graphWritable}
         hasActiveDialogue={hasActiveDialogue}
@@ -161,10 +164,12 @@ export function GraphEditorHeader({
         onOpenPlayView={onOpenPlayView}
       />
       <div aria-hidden style={{ flex: 1, minWidth: 0 }} />
-      <GraphHealthBadge
-        showValidationPanel={showValidationPanel}
-        setShowValidationPanel={setShowValidationPanel}
-      />
+      {!isGuest && (
+        <GraphHealthBadge
+          showValidationPanel={showValidationPanel}
+          setShowValidationPanel={setShowValidationPanel}
+        />
+      )}
       {viewBarSlot &&
         createPortal(
           <>
@@ -176,15 +181,17 @@ export function GraphEditorHeader({
                 redo={redo}
               />
             )}
-            <GraphActionsDropdown
-              enabled={canOpenGraphActions}
-              actionsDropdownRef={actionsDropdownRef}
-              actionsDropdownBtnRef={actionsDropdownBtnRef}
-              showActionsDropdown={showActionsDropdown}
-              setShowActionsDropdown={setShowActionsDropdown}
-              renderMenuItems={renderActionsMenuItems}
-              fixedMenu
-            />
+            {!isGuest && (
+              <GraphActionsDropdown
+                enabled={canEditGraph}
+                actionsDropdownRef={actionsDropdownRef}
+                actionsDropdownBtnRef={actionsDropdownBtnRef}
+                showActionsDropdown={showActionsDropdown}
+                setShowActionsDropdown={setShowActionsDropdown}
+                renderMenuItems={renderActionsMenuItems}
+                fixedMenu
+              />
+            )}
             {/* Vue Graphe seulement : la vue Script garde ↶ ↷ et Actions ▾, pas de lentille. Au
                 téléphone, le graphe se lit sans lentille (story 20.18 lot A). */}
             {!canvasHidden && !phone && <SceneLensToggle />}

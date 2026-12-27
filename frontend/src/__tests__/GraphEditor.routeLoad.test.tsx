@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { useAuthStore } from '../store/authStore'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { useGraphStore } from '../store/graphStore'
 import { previewUnityDialogueExport } from '../api/dialogues'
@@ -83,6 +84,7 @@ function renderGraphEditor(props?: Partial<React.ComponentProps<typeof GraphEdit
 describe('GraphEditor, dialogue désigné par l’adresse (scène)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
     toastMock.mockReset()
     useGraphStore.getState().resetGraph()
   })

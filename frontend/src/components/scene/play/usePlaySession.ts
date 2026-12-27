@@ -8,6 +8,7 @@ import type { Node } from 'reactflow'
 import { getTraitAxes, traitAxesQueryKey } from '../../../api/gddFiches'
 import { useFlagCatalog } from '../../../hooks/useFlagCatalog'
 import { useSceneSheet } from '../../../hooks/useSceneSheet'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore, type PreviewCatalogMap } from '../../../store/graphViewStore'
 import { setPlayingAt, usePlayGame, usePlayStore } from '../../../store/playStore'
@@ -41,8 +42,9 @@ export function usePlaySession(sceneId: string) {
   const game = usePlayGame(sceneId)
 
   // Catalogue des flags : nature (compteur, énumération) et bornes des compteurs. Sans lui, la
-  // nature d'un flag se déduit de sa liaison ou de sa valeur.
-  const { flags: flagCatalog } = useFlagCatalog()
+  // nature d'un flag se déduit de sa liaison ou de sa valeur : c'est le cas de l'invité, à qui il est fermé.
+  const isGuest = useAuthStore((s) => s.user?.role === 'guest')
+  const { flags: flagCatalog } = useFlagCatalog(!isGuest)
   useEffect(() => {
     if (flagCatalog.length === 0) return
     const map: PreviewCatalogMap = Object.fromEntries(flagCatalog.map((flag) => [flag.id, flag]))

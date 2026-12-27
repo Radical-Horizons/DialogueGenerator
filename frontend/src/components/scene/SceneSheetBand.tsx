@@ -33,7 +33,18 @@ function useElementWidth(element: HTMLElement | null): number | null {
   return width
 }
 
-export function SceneSheetBand({ sheet, title, controls }: { sheet: SceneSheet; title: string; controls: ReactNode }) {
+interface SummaryProps {
+  sheet: SceneSheet
+  /** Invité : ni brief, ni « à préciser ». */
+  readerOnly: boolean
+}
+
+export function SceneSheetBand({
+  sheet,
+  title,
+  controls,
+  readerOnly,
+}: SummaryProps & { title: string; controls: ReactNode }) {
   // Filigrane du bandeau (lot B) : celui du premier PNJ illustré ; Pleine seulement.
   const imageIndex = useGddImageIndex(sheet.npcs.some((npc) => gddImageKey(npc.entryId) !== null))
   const filigraneEntryId =
@@ -104,12 +115,12 @@ export function SceneSheetBand({ sheet, title, controls }: { sheet: SceneSheet; 
           {controls}
         </div>
       </div>
-      <SceneSheetSummary sheet={sheet} />
+      <SceneSheetSummary sheet={sheet} readerOnly={readerOnly} />
     </>
   )
 }
 
-function SceneSheetSummary({ sheet }: { sheet: SceneSheet }) {
+function SceneSheetSummary({ sheet, readerOnly }: SummaryProps) {
   const ambiance = useSceneAmbiance()
   const large = ambiance.shown
   const placeName = sheet.place?.name.trim() ? sheet.place.name : null
@@ -150,14 +161,14 @@ function SceneSheetSummary({ sheet }: { sheet: SceneSheet }) {
             large={large}
           />
         ))}
-        {sheet.npcs.length === 0 ? <span>PNJ à préciser</span> : null}
+        {sheet.npcs.length === 0 && !readerOnly ? <span>PNJ à préciser</span> : null}
         {sheet.pc?.name ? (
           <DistributionChip name={sheet.pc.name} entryId={sheet.pc.entryId} role="PJ" color={null} large={large} />
-        ) : (
+        ) : readerOnly ? null : (
           <span>PJ à préciser</span>
         )}
       </span>
-      {placeName || large ? (
+      {placeName || (large && !readerOnly) ? (
         <PlaceChip
           name={placeName}
           entryId={sheet.place?.entryId ?? null}
@@ -165,17 +176,21 @@ function SceneSheetSummary({ sheet }: { sheet: SceneSheet }) {
           large={large}
           inferred={sheet.place?.inferred === true}
         />
-      ) : (
+      ) : readerOnly ? null : (
         <span style={{ ...ellipsis, flex: '0 1 auto', color: redesignText.secondary }}>lieu à préciser</span>
       )}
-      <span
-        aria-hidden="true"
-        style={{ width: 1, height: 16, flex: 'none', background: redesignHairline.strong }}
-      />
-      <span style={chipMono('0.1em')}>BRIEF</span>
-      <span style={{ ...ellipsis, flex: '1 1 0', color: brief ? redesignText.secondary : redesignText.muted }}>
-        {brief || 'sans brief'}
-      </span>
+      {!readerOnly && (
+        <>
+          <span
+            aria-hidden="true"
+            style={{ width: 1, height: 16, flex: 'none', background: redesignHairline.strong }}
+          />
+          <span style={chipMono('0.1em')}>BRIEF</span>
+          <span style={{ ...ellipsis, flex: '1 1 0', color: brief ? redesignText.secondary : redesignText.muted }}>
+            {brief || 'sans brief'}
+          </span>
+        </>
+      )}
     </div>
   )
 }

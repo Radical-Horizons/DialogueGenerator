@@ -1,7 +1,6 @@
 /**
  * Colonne gauche du board `Fiches` (252 px) : catégories comptées, source, navigation
- * « Autour des scènes ». Réglages (`/reglages`, 20.27 lot A) pour un compte ; Profils d'auteur
- * arrive avec 20.27 lot B.
+ * « Autour des scènes ».
  */
 import { Link } from 'react-router-dom'
 import type { CSSProperties } from 'react'
@@ -18,8 +17,6 @@ export interface FichesCategoryColumnProps {
   categories: GddFicheCategory[]
   currentKey: string
   stacked: boolean
-  /** Faux pour l'invité : les réglages sont en écriture. */
-  showAccountLinks?: boolean
 }
 
 const navLinkStyle: CSSProperties = {
@@ -31,13 +28,7 @@ const navLinkStyle: CSSProperties = {
   textDecoration: 'none',
 }
 
-export function FichesCategoryColumn({
-  total,
-  categories,
-  currentKey,
-  stacked,
-  showAccountLinks = false,
-}: FichesCategoryColumnProps) {
+export function FichesCategoryColumn({ total, categories, currentKey, stacked }: FichesCategoryColumnProps) {
   return (
     <aside
       aria-label="Catégories de fiches"
@@ -120,17 +111,13 @@ export function FichesCategoryColumn({
         <Link to={profilesHref()} data-testid="fiches-profiles-link" style={navLinkStyle}>
           Profils d'auteur
         </Link>
-        {showAccountLinks && (
-          <Link to="/usage" style={navLinkStyle}>
-            Usage et coûts
-          </Link>
-        )}
-        {showAccountLinks && (
-          <Link to={settingsHref()} aria-keyshortcuts="Control+," data-testid="fiches-settings-link" style={navLinkStyle}>
-            Réglages
-            <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
-          </Link>
-        )}
+        <Link to="/usage" style={navLinkStyle}>
+          Usage et coûts
+        </Link>
+        <Link to={settingsHref()} aria-keyshortcuts="Control+," data-testid="fiches-settings-link" style={navLinkStyle}>
+          Réglages
+          <span style={{ fontFamily: redesignFont.mono, fontSize: '10px', color: redesignText.label }}>CTRL+,</span>
+        </Link>
       </nav>
     </aside>
   )

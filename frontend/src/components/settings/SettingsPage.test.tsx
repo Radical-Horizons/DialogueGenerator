@@ -1,6 +1,6 @@
 /**
  * Écran Réglages (story 20.27, lot A) : une fonction déplacée de l'ancienne modale Options par
- * test, la matrice du quota, la section lue dans l'URL et l'invité. Lot C : la matrice des
+ * test, la matrice du quota, la section lue dans l'URL. Lot C : la matrice des
  * réglages de génération des scènes.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -68,7 +68,7 @@ import { defaultGameRules } from '../../utils/defaultGameRules'
 import { useGraphStore } from '../../store/graphStore'
 import { useSceneGenerationSettingsStore } from '../../store/sceneGenerationSettingsStore'
 import { defaultSceneGenerationSettings } from '../../utils/sceneGenerationSettings'
-import { SettingsPage, SETTINGS_GUEST_TEXT } from './SettingsPage'
+import { SettingsPage } from './SettingsPage'
 
 const BUDGET = { quota: 100, amount: 10, remaining: 90, percentage: 10 }
 const CHECKPOINT = {
@@ -121,10 +121,10 @@ function renderPage(url = '/reglages') {
   )
 }
 
-function setUser(role: 'writer' | 'admin' | 'guest', is_active = true) {
+function setUser(role: 'writer' | 'admin', is_active = true) {
   useAuthStore.setState({
     isAuthenticated: true,
-    user: { id: '1', username: role === 'guest' ? 'invité' : 'marc', role, is_active } as never,
+    user: { id: '1', username: 'marc', role, is_active } as never,
     logout: vi.fn().mockResolvedValue(undefined),
   })
 }
@@ -603,40 +603,5 @@ describe('SettingsPage — Sauvegardes (story 10.3)', () => {
     expect(await screen.findByTestId('settings-backups')).toBeInTheDocument()
   })
 
-  it('invité : absente de la colonne ; par l’URL, rien n’est lu', async () => {
-    setUser('guest')
-    renderPage('/reglages?section=sauvegardes')
-    expect(await screen.findByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeInTheDocument()
-    expect(screen.queryByTestId('settings-nav-sauvegardes')).toBeNull()
-    expect(getSceneBackups).not.toHaveBeenCalled()
-  })
 })
 
-describe('SettingsPage — invité', () => {
-  it('par l’URL : « Les réglages demandent un compte » avec Connexion ; rien n’est lu', async () => {
-    setUser('guest')
-    renderPage('/reglages?section=modeles')
-    expect(await screen.findByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeInTheDocument()
-    expect(screen.queryByLabelText(/Quota mensuel/i)).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Usage et coûts' })).toBeNull()
-    expect(getBudget).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Connexion' }))
-    expect(location()).toBe('/login')
-  })
-
-  it('story 20.16 : Apparence reste ouverte, réglage local seulement', async () => {
-    setUser('guest')
-    renderPage('/reglages?section=apparence')
-    expect(await screen.findByTestId('settings-appearance')).toBeInTheDocument()
-    expect(screen.queryByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeNull()
-    expect(screen.getByTestId('settings-nav-apparence-sub')).toHaveTextContent(/^(NUIT|PAPIER) · AMBIANCE (PLEINE|RÉDUITE|AUCUNE)$/)
-    expect(screen.getByText('INVITÉ · APPARENCE GARDÉE SUR CE POSTE')).toBeInTheDocument()
-  })
-
-  it('Raccourcis reste lisible', async () => {
-    setUser('guest')
-    renderPage('/reglages?section=raccourcis')
-    expect(await screen.findAllByTestId('settings-shortcut')).toHaveLength(GENERAL_SHORTCUTS.length)
-    expect(screen.queryByText(new RegExp(SETTINGS_GUEST_TEXT))).toBeNull()
-  })
-})

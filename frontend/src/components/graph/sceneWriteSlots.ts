@@ -91,6 +91,12 @@ export function useSceneWriteSlots({
     if (loading || !dialogueId) return
     // Au montage, le store peut encore porter la scène quittée : attendre celle demandée.
     if (filename && !sameDialogue(filename, dialogueId)) return
+    // Journal, jobs, lots et recherches sont réservés aux comptes : rien ne se lit en invité, et ce que
+    // tenait le compte qui vient de se déconnecter ne part plus.
+    if (isGuest) {
+      useEditJournalStore.getState().stopWriting()
+      return
+    }
     // Journal d'édition (story 20.17) : versions, options et provenance d'un document enregistré.
     if (useGraphStore.getState().documentId === dialogueId) {
       void useEditJournalStore.getState().load(dialogueId, { canWrite: !readOnly })
@@ -98,7 +104,7 @@ export function useSceneWriteSlots({
     useWriteSlotStore.getState().resumeJobs(dialogueId)
     // Lot de la scène (story 20.12 lot B) : son suivi reprend ; ses résultats en attente ne sont
     // posés qu'en écriture (lecture seule : l'avancement seul, dans la barre d'état).
-    void useSceneLotStore.getState().resumeForDialogue(dialogueId, { readOnly, guest: isGuest })
+    void useSceneLotStore.getState().resumeForDialogue(dialogueId, { readOnly })
     // Recherche de fiches (story 15.4) arrivée pendant que la scène était fermée.
     useSceneSearchStore.getState().poseReceived(dialogueId)
   }, [loading, dialogueId, filename, readOnly, isGuest])

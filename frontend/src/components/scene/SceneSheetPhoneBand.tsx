@@ -15,6 +15,17 @@ const FACE_SIZE = 20
 /** Chevauchement du board : 14 px repris sur les 9 px d'écart. */
 const FACE_OVERLAP = -14
 
+const bandStyle: CSSProperties = {
+  width: '100%',
+  height: SCENE_TOUCH_TARGET_PX,
+  boxSizing: 'border-box',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 9,
+  padding: '0 14px',
+  textAlign: 'left',
+}
+
 function Face({ name, entryId, color, style }: { name: string; entryId: string | null; color: string | null; style?: CSSProperties }) {
   const initials = (
     <span
@@ -41,41 +52,27 @@ function Face({ name, entryId, color, style }: { name: string; entryId: string |
 
 export function SceneSheetPhoneBand({
   sheet,
-  notice,
-  buttonRef,
-  onUnfold,
+  unfold,
 }: {
   sheet: SceneSheet
-  /** Ce qui attend l'auteur dans la fiche (« 2 à vérifier ») ; prend la place de « fiche de scène ». */
-  notice: string | null
-  buttonRef: Ref<HTMLButtonElement>
-  onUnfold: () => void
+  /** Absent pour l'invité : la ligne se lit, elle ne s'ouvre pas. */
+  unfold?: {
+    /** Ce qui attend l'auteur dans la fiche (« 2 à vérifier ») ; prend la place de « fiche de scène ». */
+    notice: string | null
+    buttonRef: Ref<HTMLButtonElement>
+    onUnfold: () => void
+  }
 }) {
   const [firstNpc, ...otherNpcs] = sheet.npcs
-  const placeName = sheet.place?.name.trim()
-  const rest = [...otherNpcs.map((npc) => npc.name), sheet.pc?.name || 'PJ à préciser', placeName || 'lieu à préciser']
-  return (
-    <button
-      ref={buttonRef}
-      type="button"
-      data-testid="scene-sheet-phone-band"
-      aria-expanded={false}
-      onClick={onUnfold}
-      style={{
-        width: '100%',
-        height: SCENE_TOUCH_TARGET_PX,
-        boxSizing: 'border-box',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 9,
-        padding: '0 14px',
-        border: 'none',
-        background: 'transparent',
-        textAlign: 'left',
-        fontFamily: 'inherit',
-        cursor: 'pointer',
-      }}
-    >
+  const toFill = (label: string) => (unfold ? label : null)
+  const [first, ...rest] = [
+    firstNpc?.name ?? toFill('PNJ à préciser'),
+    ...otherNpcs.map((npc) => npc.name),
+    sheet.pc?.name || toFill('PJ à préciser'),
+    sheet.place?.name.trim() || toFill('lieu à préciser'),
+  ].filter((name) => name !== null)
+  const content = (
+    <>
       {firstNpc && (
         <Face name={firstNpc.name} entryId={firstNpc.entryId} color={chipColor(firstNpc.name, sheet.npcs)} />
       )}
@@ -88,9 +85,29 @@ export function SceneSheetPhoneBand({
         />
       )}
       <span style={{ ...ellipsis, flex: 1, fontSize: '13px', color: redesignText.secondary }}>
-        <span style={{ color: redesignText.body }}>{firstNpc?.name ?? 'PNJ à préciser'}</span>
-        {` · ${rest.join(' · ')}`}
+        <span style={{ color: redesignText.body }}>{first}</span>
+        {rest.map((name) => ` · ${name}`).join('')}
       </span>
+    </>
+  )
+  if (!unfold) {
+    return (
+      <div data-testid="scene-sheet-phone-band" style={bandStyle}>
+        {content}
+      </div>
+    )
+  }
+  const { notice, buttonRef, onUnfold } = unfold
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      data-testid="scene-sheet-phone-band"
+      aria-expanded={false}
+      onClick={onUnfold}
+      style={{ ...bandStyle, border: 'none', background: 'transparent', fontFamily: 'inherit', cursor: 'pointer' }}
+    >
+      {content}
       <span style={{ flex: 'none', fontSize: '12px', color: notice ? redesignAccent.text : redesignText.secondary }}>
         {`${notice ?? 'fiche de scène'} ▾`}
       </span>

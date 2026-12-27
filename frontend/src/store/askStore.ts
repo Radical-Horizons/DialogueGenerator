@@ -5,10 +5,10 @@
  * Mémoire de session, une question à la fois. Ouvrir ne crée rien : l'aperçu (extraits que le
  * serveur enverrait et coût du premier tour) est relu 400 ms après la frappe tant que la
  * conversation n'existe pas ; elle naît au premier envoi, avec la question telle que tapée, et
- * ses extraits sont figés. Rien n'appelle le modèle avant `send`. Invité : tiroir verrouillé,
- * aucun appel. Erreurs du tour partagées avec la Discussion (`conversationErrors.ts`). Ce store ne
- * dépend pas du graphe : la palette l'ouvre depuis tous ses écrans. Fermer le tiroir (`drawerStore`)
- * oublie la question, sauf pendant un tour.
+ * ses extraits sont figés. Rien n'appelle le modèle avant `send`. Réservé aux comptes. Erreurs du
+ * tour partagées avec la Discussion (`conversationErrors.ts`). Ce store ne dépend pas du graphe : la
+ * palette l'ouvre depuis tous ses écrans. Fermer le tiroir (`drawerStore`) oublie la question, sauf
+ * pendant un tour.
  */
 import { create } from 'zustand'
 import {
@@ -32,8 +32,7 @@ export const ASK_DEFAULT_MAX_MESSAGES = 40
 
 /** `gdd` : au GDD (fiches) ; `ui` : sur l'outil (guides et écran ouvert). */
 export type AskMode = 'gdd' | 'ui'
-export type AskAccess = 'writer' | 'guest'
-export type AskLock = 'guest' | 'reader' | null
+export type AskLock = 'reader' | null
 
 export interface AskRequest {
   mode: AskMode
@@ -60,7 +59,7 @@ interface AskState {
   budgetBlocked: boolean
   estimate: AIConversationTurnEstimate | null
 
-  open: (request: AskRequest, access: AskAccess) => void
+  open: (request: AskRequest) => void
   /** Nouvelle question du même genre : la conversation part, le champ se vide. */
   newQuestion: () => void
   setDraft: (text: string) => void
@@ -146,14 +145,13 @@ export const useAskStore = create<AskState>((set, get) => {
     screen: 'accueil',
     ...perQuestion,
 
-    open: ({ mode, text, screen }, access) => {
+    open: ({ mode, text, screen }) => {
       if (!useDrawerStore.getState().openDrawer({ kind: 'ask' })) return
       // Une question à la fois : pendant un tour, le tiroir se rouvre sur elle.
       if (get().sending) return
       questionSeq++
       clearRefreshTimer()
-      set({ mode, screen, ...perQuestion, draft: text, lock: access === 'guest' ? 'guest' : null })
-      if (access === 'guest') return
+      set({ mode, screen, ...perQuestion, draft: text })
       void get().refreshPreview()
     },
 

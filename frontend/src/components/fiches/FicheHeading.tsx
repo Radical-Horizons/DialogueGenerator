@@ -11,12 +11,10 @@ export function FicheHeading({
   fiche,
   singular,
   aliases,
-  canEditImage,
 }: {
   fiche: GddFicheSummary
   singular: string
   aliases?: string | null
-  canEditImage: boolean
 }) {
   const imagesShown = useAmbianceLevel().level === 'pleine'
   return (
@@ -70,11 +68,9 @@ export function FicheHeading({
       >
         {fiche.name}
       </h1>
-      {canEditImage ? (
-        <div data-testid="fiche-image-actions" style={{ marginTop: 9 }}>
-          <GddImageButton entryId={fiche.id} name={fiche.name} allowRemove />
-        </div>
-      ) : null}
+      <div data-testid="fiche-image-actions" style={{ marginTop: 9 }}>
+        <GddImageButton entryId={fiche.id} name={fiche.name} allowRemove />
+      </div>
       {fiche.epithet && (
         <p
           style={{

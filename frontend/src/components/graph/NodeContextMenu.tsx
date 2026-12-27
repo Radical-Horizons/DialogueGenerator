@@ -27,7 +27,7 @@ interface NodeContextMenuProps {
   onRegenerate?: (nodeId: string) => void
   /** « Versions » ouvre le tiroir Versions de la réplique (story 20.17). */
   onOpenVersions?: (nodeId: string) => void
-  /** Scène : « Comparer avec… » demande la seconde réplique (story 12.2) ; invité et lecteur compris. */
+  /** Scène : « Comparer avec… » demande la seconde réplique (story 12.2) ; lecteur compris. */
   onCompareWith?: (nodeId: string) => void
 }
 
@@ -61,8 +61,7 @@ export function NodeContextMenu({
 
   const node = getNode(id)
   const isDialogueNode = node?.type === 'dialogueNode'
-  const promptAvailability = useNodePromptAvailability(id)
-  const promptAvailable = promptAvailability === 'available'
+  const promptAvailable = useNodePromptAvailability(id) === 'available'
 
   const handleGenerate = useCallback(() => {
     // Emplacement à écrire sur la première cible ouverte de la réplique (story 20.11 lot D).
@@ -177,23 +176,21 @@ export function NodeContextMenu({
               <span>{COMPARISON_LABELS.compareWith}</span>
             </button>
           )}
-          {promptAvailability !== 'absent' && (
-            <button
-              type="button"
-              role="menuitem"
-              disabled={!promptAvailable}
-              title={promptAvailable ? undefined : NO_PROMPT_REASON}
-              onClick={(e) => {
-                e.stopPropagation()
-                useGraphViewStore.getState().openPromptViewer(id)
-                onClose()
-              }}
-              className="dg-menu-item"
-              style={MENU_ITEM_SIZE}
-            >
-              <span>Voir le prompt</span>
-            </button>
-          )}
+          <button
+            type="button"
+            role="menuitem"
+            disabled={!promptAvailable}
+            title={promptAvailable ? undefined : NO_PROMPT_REASON}
+            onClick={(e) => {
+              e.stopPropagation()
+              useGraphViewStore.getState().openPromptViewer(id)
+              onClose()
+            }}
+            className="dg-menu-item"
+            style={MENU_ITEM_SIZE}
+          >
+            <span>Voir le prompt</span>
+          </button>
         </>
       )}
 

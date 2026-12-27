@@ -4,7 +4,7 @@
  * S'enregistre seul (story 20.27 lot B, principe « jamais de bouton Sauvegarder ») : les champs
  * de texte 800 ms après la dernière frappe et au blur, la configuration, les règles et
  * « Restaurer » au changement. « Fermer » (et ÉCHAP) enregistre ce qui reste. Un nom vide est
- * dit en place, sans envoi. Invité : lecture seule, dite dans la fenêtre.
+ * dit en place, sans envoi.
  *
  * Le brouillon et ses envois sont dans `useTemplateEditor`.
  */
@@ -21,7 +21,7 @@ import { useTemplateEditorChrome } from './templateEditorChrome'
 import { TemplateHistoryBlock } from './TemplateHistoryBlock'
 import { TemplateRulesBlock } from './TemplateRulesBlock'
 import { TemplateTextFields } from './TemplateTextFields'
-import { TEMPLATE_GUEST_TEXT, useTemplateEditor } from './useTemplateEditor'
+import { useTemplateEditor } from './useTemplateEditor'
 
 export interface TemplateEditorModalProps {
   isOpen: boolean
@@ -44,7 +44,7 @@ const saveStateStyle: CSSProperties = {
 export function TemplateEditorModal({ isOpen, template, onClose, onSaved }: TemplateEditorModalProps) {
   const { isNarrow, chrome, type } = useTemplateEditorChrome()
   const editor = useTemplateEditor({ isOpen, template, onClose, onSaved })
-  const { draft, readOnly, saveState, close } = editor
+  const { draft, saveState, close } = editor
 
   if (!isOpen || !template || !draft) {
     return null
@@ -89,16 +89,8 @@ export function TemplateEditorModal({ isOpen, template, onClose, onSaved }: Temp
               fontSize: `${type.titleFontRem}rem`,
             }}
           >
-            {readOnly ? 'Template' : 'Éditer le template'}
+            Éditer le template
           </h3>
-          {readOnly && (
-            <p
-              data-testid="template-editor-guest"
-              style={{ margin: '0 0 0.75rem', fontSize: `${chrome.labelFontRem}rem`, color: theme.text.secondary }}
-            >
-              {TEMPLATE_GUEST_TEXT}
-            </p>
-          )}
 
           <TemplateTextFields draft={draft} editor={editor} />
           <TemplateContextPreview configuration={draft.configuration} />
@@ -114,27 +106,23 @@ export function TemplateEditorModal({ isOpen, template, onClose, onSaved }: Temp
               justifyContent: 'space-between',
             }}
           >
-            {readOnly ? (
-              <span style={saveStateStyle}>LECTURE SEULE · INVITÉ</span>
-            ) : (
-              <span role="status" data-testid="template-editor-save-state" style={saveStateStyle}>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: 99,
-                    background:
-                      saveState.status === 'error'
-                        ? redesignState.error
-                        : saveState.status === 'saving'
-                          ? redesignAccent.base
-                          : redesignState.ok,
-                  }}
-                />
-                {settingsSaveLabel(saveState)}
-              </span>
-            )}
+            <span role="status" data-testid="template-editor-save-state" style={saveStateStyle}>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 99,
+                  background:
+                    saveState.status === 'error'
+                      ? redesignState.error
+                      : saveState.status === 'saving'
+                        ? redesignAccent.base
+                        : redesignState.ok,
+                }}
+              />
+              {settingsSaveLabel(saveState)}
+            </span>
             <button
               type="button"
               data-testid="template-editor-close-btn"

@@ -7,7 +7,7 @@
  *
  * Lot B : « Relire la scène · ≈ x € » lance une passe de relecture (un appel LLM, estimation du
  * serveur en euros) ; ses notes forment le groupe RELECTURE, daté, jamais compté dans le résumé ni
- * dans la barre d'état. Invité, lecture seule, téléphone : ni bouton ni correctif.
+ * dans la barre d'état. Lecture seule, téléphone : ni bouton ni correctif ; invité : rien.
  *
  * Groupes et pied : `health/`. Fermé, seuls le libellé et le ton du bouton suivent la scène : le
  * contenu n'existe qu'ouvert.

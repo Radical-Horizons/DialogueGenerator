@@ -112,10 +112,10 @@ implémenté deux fois.
 
 ---
 
-## Invité : lecture seule
+## Invité : écrans fermés
 
-Le mode invité sert à montrer l'application sans créer de compte. Il ne peut **rien écrire**.
-Détail, obligations et pièges : `.claude/rules/guest_first_auth.md`.
+Un invité lit les scènes qu'on lui a ouvertes, et rien d'autre : ni templates, ni voix d'auteur, même
+partagés. Détail, obligations et pièges : `.claude/rules/guest_first_auth.md`.
 
 ---
 
@@ -190,8 +190,7 @@ est relu avant chaque génération (`sceneProfileStore`).
   seul — nom, description, catégorie, icône et instructions à 800 ms et au blur ; configuration,
   règles et Restaurer au changement. Plus de bouton Enregistrer ni Annuler : « Fermer » envoie ce
   qui reste. État mono dans la fenêtre (« ENREGISTRÉ · HH:MM »).
-- **Invité** : listes et textes lisibles, aucun champ ni bouton d'écriture, ni « Lancer » ni
-  « Garder comme scène » dans l'essai A/B ; barre d'état « LECTURE SEULE · INVITÉ ».
+- **Invité** : « Cet écran demande un compte. », rien ne se charge.
 
 ### Migration depuis le navigateur
 
@@ -234,7 +233,7 @@ est suivi dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
 | Sujet | Fichier |
 |---|---|
 | Visibilité et ACL (API) | `tests/api/test_templates_visibility.py`, `tests/api/test_author_profiles.py` |
-| Invité en lecture seule | `tests/api/test_guest_read_only.py` |
+| Fermé à l'invité, lecture et écriture | `tests/api/test_guest_deny_by_default.py`, `tests/api/test_guest_read_only.py` |
 | Câblage du container | `tests/api/test_container_wiring.py` |
 | Suggestions et relation `team` | `tests/api/test_templates_suggestions.py` |
 | A/B | `tests/api/test_templates_ab_test.py` |

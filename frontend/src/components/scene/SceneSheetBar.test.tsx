@@ -31,7 +31,6 @@ vi.mock('../../api/authorProfiles', () => ({
   listPrebuiltAuthorProfilesApi: vi.fn().mockResolvedValue([]),
 }))
 
-const INITIAL_AUTH = useAuthStore.getState()
 
 function node(id: string, speaker: string) {
   return {
@@ -51,7 +50,7 @@ function setAmbiance(ambiance: 'pleine' | 'reduite' | 'aucune') {
 }
 
 beforeEach(() => {
-  useAuthStore.setState(INITIAL_AUTH, true)
+  useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
   // Les cas d'avant la story 20.20 décrivent le board `Main`, qui est l'Ambiance Aucune.
   setAmbiance('aucune')
   useGraphStore.getState().resetGraph()
@@ -365,7 +364,7 @@ describe('SceneSheetBar', () => {
     view.unmount()
 
     setAmbiance('pleine')
-    useAuthStore.setState({ user: { role: 'guest' } } as never)
+    useGraphStore.setState({ canEditDocument: false })
     render(<SceneSheetBar />)
     expand()
     expect(screen.queryByRole('radiogroup', { name: 'Teinte' })).toBeNull()
@@ -493,11 +492,22 @@ describe('SceneSheetBar', () => {
     expect(screen.getByText(/Pour en ajouter une : @ dans le brief, ou le tiroir Contexte/)).toBeInTheDocument()
   })
 
-  it.each([
-    ['invité', () => useAuthStore.setState({ user: { role: 'guest' } } as never)],
-    ['sans droit d’écriture', () => useGraphStore.setState({ canEditDocument: false })],
-  ])('lecture seule : %s', (_label, restrict) => {
-    restrict()
+  it('invité : la distribution se lit ; ni fiche à déplier, ni menu, ni catalogue demandé', () => {
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    const { load } = useSceneCatalogStore.getState()
+    const loadCatalog = vi.fn()
+    useSceneCatalogStore.setState({ load: loadCatalog })
+    render(<SceneSheetBar />)
+    useSceneCatalogStore.setState({ load })
+    const sheet = screen.getByTestId('scene-sheet')
+    expect(sheet).toHaveTextContent("Grish T'vok")
+    expect(within(sheet).queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryByText('Lecture seule')).toBeNull()
+    expect(loadCatalog).not.toHaveBeenCalled()
+  })
+
+  it('lecture seule : sans droit d’écriture', () => {
+    useGraphStore.setState({ canEditDocument: false })
     render(<SceneSheetBar />)
     expand()
 
@@ -617,9 +627,9 @@ describe('SceneSheetBar — images des fiches (story 20.20 lot B)', () => {
     },
   )
 
-  it('invité : aucun « Image… »', () => {
+  it('lecteur : aucun « Image… »', () => {
     setAmbiance('pleine')
-    useAuthStore.setState({ user: { role: 'guest' } } as never)
+    useGraphStore.setState({ canEditDocument: false })
     render(<SceneSheetBar />)
     expand()
     expect(screen.queryByRole('button', { name: /^Image de / })).toBeNull()

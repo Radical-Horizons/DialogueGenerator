@@ -1,13 +1,15 @@
 import { redesignFont, redesignText } from '../../../../theme/redesignTokens'
+import { LoginLink } from '../../../auth/LoginLink'
 import { ErrorLine, NoticeLine } from './ErrorLine'
 import { HomeBackupAlert } from './HomeBackupAlert'
 import { secondaryText } from './homeStyles'
-import { NewSceneButton, SCENE_HOME_READ_ONLY } from './NewSceneButton'
+import { NewSceneButton } from './NewSceneButton'
 
 export const SCENE_HOME_EMPTY_TEXT =
   "Une scène réunit un PNJ, un PJ et ce qui doit se passer ; le dialogue s'écrit ensuite, à la main ou avec le modèle."
+export const SCENE_HOME_GUEST_EMPTY_TEXT = "Aucune n'est ouverte aux invités."
 
-/** Accueil sans aucune scène (board `Etats` 06) : il dit ce qu'est une scène et ne propose qu'un geste. */
+/** Accueil sans aucune scène (board `Etats` 06) : ce qu'est une scène et un seul geste ; pour l'invité, « Connexion ». */
 export function EmptySceneHome({
   notice,
   onCreateScene,
@@ -16,6 +18,7 @@ export function EmptySceneHome({
   compact,
 }: {
   notice?: string | null
+  /** Absent pour l'invité. */
   onCreateScene?: () => void
   creating: boolean
   createError: string | null
@@ -48,11 +51,16 @@ export function EmptySceneHome({
       >
         Aucune scène pour l'instant.
       </h1>
-      <p style={{ ...secondaryText, margin: '0 0 20px', maxWidth: 320 }}>{SCENE_HOME_EMPTY_TEXT}</p>
+      <p style={{ ...secondaryText, margin: '0 0 20px', maxWidth: 320 }}>
+        {onCreateScene ? SCENE_HOME_EMPTY_TEXT : SCENE_HOME_GUEST_EMPTY_TEXT}
+      </p>
       {onCreateScene ? (
         <NewSceneButton onClick={onCreateScene} creating={creating} />
       ) : (
-        <p style={secondaryText}>{SCENE_HOME_READ_ONLY}</p>
+        <LoginLink
+          className="dg-btn-primary"
+          style={{ alignSelf: 'flex-start', padding: '9px 14px', borderRadius: 6, fontSize: '13px' }}
+        />
       )}
       {createError && (
         <div style={{ marginTop: 9 }}>

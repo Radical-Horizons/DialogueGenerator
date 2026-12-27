@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { useNodePrompt, useNodePromptAvailability } from './useNodePrompt'
 import { getNodePrompt } from '../api/graph'
-import { useAuthStore } from '../store/authStore'
 import { useDiscussionStore } from '../store/discussionStore'
 import { useEditJournalStore } from '../store/editJournalStore'
 import { useGraphStore } from '../store/graphStore'
@@ -82,13 +81,11 @@ beforeEach(() => {
   useWriteSlotStore.getState().reset()
   useEditJournalStore.getState().reset()
   useDiscussionStore.getState().reset('forge')
-  useAuthStore.setState({ isAuthenticated: true, user: { id: 1, username: 'marc', role: 'admin' } as never })
 })
 
 afterEach(() => {
   useWriteSlotStore.getState().reset()
   useEditJournalStore.getState().reset()
-  useAuthStore.setState({ isAuthenticated: false, user: null })
 })
 
 describe('useNodePrompt', () => {
@@ -152,12 +149,6 @@ describe('useNodePrompt', () => {
 
 describe('useNodePromptAvailability', () => {
   const availability = () => renderHook(() => useNodePromptAvailability('gen-1')).result.current
-
-  it('invité : absente', () => {
-    useAuthStore.setState({ user: { id: 2, username: 'invite', role: 'guest' } as never })
-    showOptions([option('Non.')], 0)
-    expect(availability()).toBe('absent')
-  })
 
   it('historique lu, aucune génération : « none »', () => {
     useDiscussionStore.getState().setGenerated('forge', new Set(['START']))

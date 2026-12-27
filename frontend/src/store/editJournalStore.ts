@@ -5,7 +5,7 @@
  * Chargé avec la scène (`load`, appelé par `useSceneWriteSlots`), il s'enregistre seul 800 ms après
  * la dernière modification, à `pagehide` (keepalive) et quand un autre dialogue s'ouvre. Sa
  * révision est la sienne : un 409 réunit les deux états (`mergeWithServer`) et relance une fois.
- * Invité ou lecture seule : jamais de `PUT`. Journal illisible : la scène reste ouverte sans lui, le
+ * Lecture seule : jamais de `PUT` ; invité : ni lecture ni `PUT`. Journal illisible : la scène reste ouverte sans lui, le
  * tiroir Versions le dit et il se relit seul, de plus en plus lentement. Quitter la scène avant garde
  * ce qui s'y est ajouté : fusionné au retour, ou dès que le serveur répond (20.29).
  *
@@ -59,6 +59,7 @@ export const useEditJournalStore = create<EditJournalState>((set, get, store) =>
 
     load: loading.load,
     retry: loading.retry,
+    stopWriting: () => set({ canWrite: false }),
 
     recordVersion: (dialogueId, nodeId, version, options) => {
       mutate(dialogueId, nodeId, (entry) => appendVersionAfter(entry, version, options))

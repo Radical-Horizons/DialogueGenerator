@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Node } from 'reactflow'
+import { listFlags } from '../../../api/flags'
 import { getTraitAxes } from '../../../api/gddFiches'
 import { flagCatalogResource } from '../../../hooks/useFlagCatalog'
+import { useAuthStore } from '../../../store/authStore'
 import { useGraphStore } from '../../../store/graphStore'
 import { useGraphViewStore } from '../../../store/graphViewStore'
 import { usePlayStore } from '../../../store/playStore'
@@ -620,6 +622,19 @@ describe('PlayView — parité avec l’aperçu, J/G, téléphone (story 20.24, 
     fireEvent.change(field, { target: { value: '9' } })
     expect(game().flagOverrides[0]).toEqual({ Visites: 3 })
     expect(field).toHaveValue(3)
+  })
+
+  it('invité : la partie se joue sans demander le catalogue des flags, réservé aux comptes', async () => {
+    const { user } = useAuthStore.getState()
+    useAuthStore.setState({ user: { id: 'g', username: 'guest', role: 'guest', is_active: true } })
+    try {
+      renderPlay()
+      press('1', 'Digit1')
+      expect(await screen.findByTestId('play-current')).toBeInTheDocument()
+      expect(listFlags).not.toHaveBeenCalled()
+    } finally {
+      useAuthStore.setState({ user })
+    }
   })
 
   it('historique : Effacer masque les lignes ; revenir avant l’effacement les rend', () => {

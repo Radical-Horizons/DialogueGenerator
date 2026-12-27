@@ -2,7 +2,7 @@
  * Tiroir « Versions de la scène » (story 10.5, board `Versions`, états `scene` à `entree`) : versions
  * de la scène entière, de la plus récente à la plus ancienne, ce qui a changé depuis celle choisie,
  * « Nommer… » (↵ ou sortie du champ) et « Restaurer cette version » (une étape d'annulation, puis
- * l'enregistrement ordinaire). Invité ou lecteur : tout se lit, rien ne s'écrit.
+ * l'enregistrement ordinaire). Lecteur : tout se lit, rien ne s'écrit.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { useSceneReadOnly } from '../../../hooks/useSceneReadOnly'

@@ -39,7 +39,6 @@ vi.mock('../../utils/graphJournal', async (importOriginal) => ({
 // L'historique d'une fiche n'est pas demandé ici, mais le composant l'importe.
 vi.mock('../context/GddEntityHistoryViewer', () => ({ GddEntityHistoryViewer: () => null }))
 
-const INITIAL_AUTH = useAuthStore.getState()
 const GRISH = 'Grish T’vok'
 
 function node(id: string, speaker: string) {
@@ -89,7 +88,7 @@ function renderExpanded() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  useAuthStore.setState(INITIAL_AUTH, true)
+  useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
   useGraphStore.getState().resetGraph()
   useSceneProfileStore.setState({ voices: [], status: 'idle' })
   useSceneCatalogStore.setState({

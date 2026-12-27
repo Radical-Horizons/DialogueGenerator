@@ -9,6 +9,7 @@ import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { ReactFlowProvider, type Node } from 'reactflow'
+import { useAuthStore } from '../store/authStore'
 import { GraphEditor } from '../components/graph/GraphEditor'
 import { GraphValidationPanel } from '../components/graph/GraphValidationPanel'
 import { NodeContextMenu } from '../components/graph/NodeContextMenu'
@@ -90,6 +91,7 @@ vi.mock('../components/graph/BatchOperationsMenu', () => ({
 }))
 
 beforeEach(() => {
+  useAuthStore.setState({ isAuthenticated: true, user: { id: 'w', username: 'marc', role: 'writer', is_active: true } })
   editorRenders.mockClear()
   headerRenders.mockClear()
   useGraphStore.getState().resetGraph()

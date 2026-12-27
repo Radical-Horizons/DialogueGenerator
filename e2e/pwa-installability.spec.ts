@@ -76,7 +76,12 @@ test.describe('morceau retiré par un déploiement', () => {
     let loads = 0
     page.on('load', () => (loads += 1))
 
+    // L'Aide demande un compte : la connexion y ramène, et c'est là que le morceau manque.
     await page.goto('/aide')
+    await page.getByRole('link', { name: 'Connexion' }).click()
+    await page.getByLabel(/nom d'utilisateur/i).fill('admin')
+    await page.getByLabel(/mot de passe/i).fill('admin123')
+    await page.getByRole('button', { name: /se connecter/i }).click()
     await expect(page.getByRole('alert').getByText("Cet écran n'a pas pu être chargé")).toBeVisible({ timeout: 30_000 })
     expect({ loads, requests }).toEqual({ loads: 2, requests: 2 })
 

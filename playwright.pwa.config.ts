@@ -38,6 +38,8 @@ export default defineConfig({
         HEALTH_CHECK_LLM_PING: 'false',
         RELOAD: 'false',
         DISABLE_AUTH: 'true',
+        // Compte des écrans fermés à l'invité.
+        ADMIN_PASSWORD: 'admin123',
         AUTH_RATE_LIMIT_ENABLED: 'false',
         // Archives de scènes : jamais dans le dossier de l'auteur, jamais envoyées.
         SCENE_BACKUP_DIR: path.join(os.tmpdir(), 'dialogue-generator-e2e-backups-4243'),

@@ -1,5 +1,4 @@
 import { theme } from '../../theme'
-import { redesignText } from '../../theme/redesignTokens'
 import type { ABTestWinnerMode } from '../../types/template'
 import { useAbTestChrome } from './abTestChrome'
 import { TemplateOptions, type TemplateOption } from './TemplateOptions'
@@ -10,7 +9,6 @@ export function ABTestForm({
   settings,
   options,
   busy,
-  readOnly,
   error,
   onChange,
   onLaunch,
@@ -18,7 +16,6 @@ export function ABTestForm({
   settings: ABTestSettings
   options: readonly TemplateOption[]
   busy: boolean
-  readOnly: boolean
   error: string | null
   onChange: (patch: Partial<ABTestSettings>) => void
   onLaunch: () => void
@@ -111,21 +108,15 @@ export function ABTestForm({
         <option value="score_thumbs">Pouces puis score</option>
         <option value="score_cost">Coût puis score</option>
       </select>
-      {readOnly ? (
-        <p data-testid="ab-test-guest" style={{ marginTop: 16, color: redesignText.secondary }}>
-          Lecture seule : lancer un essai demande un compte.
-        </p>
-      ) : (
-        <button
-          type="button"
-          data-testid="ab-test-launch-btn"
-          disabled={!canLaunch}
-          onClick={() => onLaunch()}
-          style={{ ...buttonStyle, marginTop: 16, width: '100%', fontWeight: 600 }}
-        >
-          Lancer
-        </button>
-      )}
+      <button
+        type="button"
+        data-testid="ab-test-launch-btn"
+        disabled={!canLaunch}
+        onClick={() => onLaunch()}
+        style={{ ...buttonStyle, marginTop: 16, width: '100%', fontWeight: 600 }}
+      >
+        Lancer
+      </button>
       {error ? (
         <p data-testid="ab-test-error" style={{ color: theme.text.primary }}>
           {error}

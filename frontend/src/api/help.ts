@@ -1,7 +1,6 @@
 /**
  * Guides d'auteur (story 20.22) : `GET /api/v1/help/guides/{id}`. Seuls les guides de la liste
- * blanche `docs/guides/auteur/` sont servis ; tout autre identifiant répond 404. Lecture ouverte
- * à tous, invité compris.
+ * blanche `docs/guides/auteur/` sont servis ; tout autre identifiant répond 404.
  */
 import apiClient from './client'
 

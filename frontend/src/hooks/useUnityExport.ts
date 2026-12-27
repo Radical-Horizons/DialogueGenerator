@@ -3,14 +3,12 @@
  * enregistré : le verdict porte sur le texte montré, et ce texte est celui qui part au jeu.
  */
 import { useCallback, useState } from 'react'
-import { useAuthStore } from '../store/authStore'
 import { useGraphStore } from '../store/graphStore'
 import type { UseToastFn } from '../store/toastStore'
 import { renderSavedDialogue } from '../store/utils/savedDialogueRender'
 import { getErrorMessage } from '../types/errors'
 import type { ExportPreviewResponse } from '../types/graph'
 import { EXPORT_VALIDATION_BLOCKED_MESSAGE } from '../utils/graphApiErrors'
-import { downloadUnityExport } from '../utils/unityExportFile'
 import type { SchemaValidationPanelControls } from './useSchemaValidationPanel'
 import type { UseUnityExportDownloadResult } from './useUnityExportDownload'
 
@@ -58,9 +56,6 @@ export function useUnityExport(
   const deliver = useCallback(
     (rendered: ExportPreviewResponse) => {
       registerSuccessfulExport(rendered.json_content, rendered.filename)
-      if (useAuthStore.getState().user?.role === 'guest') {
-        void downloadUnityExport(rendered.json_content, rendered.filename)
-      }
       toast(`Dialogue exporté : ${rendered.filename}`, 'success', 3000)
     },
     [toast, registerSuccessfulExport],

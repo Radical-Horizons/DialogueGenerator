@@ -517,14 +517,13 @@ describe('SceneContextDrawer (story 20.25, lot A)', () => {
     )
   })
 
-  it('invité : CONTEXTE en texte, pas de tiroir, aucun appel', () => {
+  it('invité : ni CONTEXTE ni tiroir, aucun appel', () => {
     useAuthStore.setState({
       user: { id: 'g', username: 'guest', role: 'guest', is_active: true },
       isAuthenticated: true,
     })
     render(<SceneStatusBar hasScene />)
-    const context = screen.getByTestId('scene-context-count')
-    expect(context.tagName).toBe('SPAN')
+    expect(screen.queryByTestId('scene-context-count')).toBeNull()
     elapseDebounce()
     expect(graphAPI.previewPrompt).not.toHaveBeenCalled()
     expect(graphAPI.estimateCost).not.toHaveBeenCalled()

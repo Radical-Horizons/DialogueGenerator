@@ -2,7 +2,9 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MainLayout } from './components/layout/MainLayout'
+import { AccountRequiredPage } from './components/auth/AccountRequiredPage'
 import { LoginForm } from './components/auth/LoginForm'
+import { LOGIN_PATH, useLoginReturn } from './components/auth/loginReturn'
 import { RootRedirect } from './components/scene/shell/RootRedirect'
 import { SceneShell } from './components/scene/shell/SceneShell'
 import { SceneLoading } from './components/scene/shell/SceneLoading'
@@ -11,6 +13,7 @@ import { buildSceneHref } from './utils/sceneRoute'
 import { SETTINGS_PATH } from './utils/settingsModel'
 import { HELP_PATH } from './components/help/helpModel'
 import { PROFILES_PATH } from './components/profiles/profilesModel'
+import { selectIsGuest } from './store/authSelectors'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/shared'
 import { AppErrorBoundary } from './components/shared/AppErrorBoundary'
@@ -30,6 +33,7 @@ const AdminPanel = lazyPage('administration', () => import('./components/admin/A
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading, initialize } = useAuthStore()
+  const loginReturn = useLoginReturn()
 
   useEffect(() => {
     void initialize().catch((error) => {
@@ -59,7 +63,20 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
       {children}
     </>
   ) : (
-    <Navigate to="/login" replace />
+    <Navigate to={LOGIN_PATH} state={loginReturn} replace />
+  )
+}
+
+function GuestStop({ children }: { children: React.ReactNode }) {
+  return useAuthStore(selectIsGuest) ? <AccountRequiredPage /> : <>{children}</>
+}
+
+/** Écran réservé aux comptes : rien n'en est monté pour un invité, donc rien n'est demandé au serveur. */
+function AccountRoute({ children }: { children: React.ReactNode }) {
+  return (
+    <ProtectedRoute>
+      <GuestStop>{children}</GuestStop>
+    </ProtectedRoute>
   )
 }
 
@@ -99,7 +116,11 @@ export function AdminRoute({ children }: { children: React.ReactNode }) {
       </>
     )
   }
-  return <Navigate to={SCENE_HOME_HREF} replace />
+  return (
+    <GuestStop>
+      <Navigate to={SCENE_HOME_HREF} replace />
+    </GuestStop>
+  )
 }
 
 function AppRoutes() {
@@ -107,7 +128,7 @@ function AppRoutes() {
     <>
       <Routes>
         <Route
-          path="/login"
+          path={LOGIN_PATH}
           element={
             <MainLayout>
               <div style={{ padding: '2rem' }}>
@@ -129,11 +150,11 @@ function AppRoutes() {
         <Route
           path="/usage"
           element={
-            <ProtectedRoute>
+            <AccountRoute>
               <MainLayout>
                 <UsageDashboard />
               </MainLayout>
-            </ProtectedRoute>
+            </AccountRoute>
           }
         />
         {/* Story 20.7, lot B : le graphe d'un dialogue n'a plus qu'une porte, sa scène. */}
@@ -150,36 +171,36 @@ function AppRoutes() {
         <Route
           path="/fiches"
           element={
-            <ProtectedRoute>
+            <AccountRoute>
               <GddFichesPage />
-            </ProtectedRoute>
+            </AccountRoute>
           }
         />
         {/* Story 20.27, lot A : les réglages de l'ancienne modale Options. */}
         <Route
           path={SETTINGS_PATH}
           element={
-            <ProtectedRoute>
+            <AccountRoute>
               <SettingsPage />
-            </ProtectedRoute>
+            </AccountRoute>
           }
         />
         {/* Story 20.27, lot B : voix d'écriture et templates. */}
         <Route
           path={PROFILES_PATH}
           element={
-            <ProtectedRoute>
+            <AccountRoute>
               <ProfilesPage />
-            </ProtectedRoute>
+            </AccountRoute>
           }
         />
         {/* Story 20.22 : guides d'auteur, cités par les réponses « Demander comment faire ». */}
         <Route
           path={HELP_PATH}
           element={
-            <ProtectedRoute>
+            <AccountRoute>
               <HelpPage />
-            </ProtectedRoute>
+            </AccountRoute>
           }
         />
         <Route
@@ -212,6 +233,16 @@ function PageLoading() {
 
 const queryClient = new QueryClient()
 
+/** Ce qu'un compte a lu ne se montre pas au suivant, ni à l'invité : les listes en cache repartent de zéro. */
+function forgetQueriesOnAccountChange(): () => void {
+  let reader = useAuthStore.getState().user?.id
+  return useAuthStore.subscribe(({ user }) => {
+    if (!user || user.id === reader) return
+    if (reader !== undefined) void queryClient.resetQueries()
+    reader = user.id
+  })
+}
+
 /** « Précédent » sort d'un écran qui n'a pas pu être téléchargé. */
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   return <AppErrorBoundary resetKey={useLocation().key}>{children}</AppErrorBoundary>
@@ -224,6 +255,7 @@ function App() {
       console.error('[App] Erreur lors de l\'initialisation auth:', error)
     })
     initLogging()
+    return forgetQueriesOnAccountChange()
   }, [])
 
   return (

@@ -44,14 +44,19 @@ export interface ShortcutHelpEntry {
   keys: readonly string[]
   description: string
   context: ShortcutContext | typeof SCREEN_SHORTCUTS_CONTEXT
+  /** Geste ou écran fermé à l'invité : son aide « ? » ne le dit pas. */
+  account?: true
 }
+
+/** Gestes réservés aux comptes d'un bout à l'autre. */
+const ACCOUNT_CONTEXTS: ReadonlySet<string> = new Set<ShortcutContext>(['Revue en série', 'Réécriture', 'Discussion'])
 
 export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
   // Partout
   { context: 'Partout', keys: ['ctrl+k'], description: 'Ouvrir la palette de commandes' },
   { context: 'Partout', keys: ['?'], description: 'Afficher les raccourcis, hors d’un champ' },
-  { context: 'Partout', keys: ['ctrl+,'], description: 'Ouvrir les réglages' },
-  { context: 'Partout', keys: ['alt+n'], description: 'Nouvelle scène' },
+  { context: 'Partout', keys: ['ctrl+,'], description: 'Ouvrir les réglages', account: true },
+  { context: 'Partout', keys: ['alt+n'], description: 'Nouvelle scène', account: true },
   { context: 'Partout', keys: ['escape'], description: 'Fermer la fenêtre, le panneau, le popover ou le menu ouvert' },
   // Scène
   { context: 'Scène', keys: ['alt+1'], description: 'Vue Script de la scène' },
@@ -62,18 +67,20 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
     keys: ['ctrl+\\'],
     description: 'Mode focus (classeur, fiche et fil masqués, en-tête atténué)',
   },
-  { context: 'Scène', keys: ['ctrl+enter'], description: 'Emplacement à écrire : générer la réplique avec l’IA' },
+  { context: 'Scène', keys: ['ctrl+enter'], description: 'Emplacement à écrire : générer la réplique avec l’IA', account: true },
   {
     context: 'Scène',
     keys: ['ctrl+shift+enter'],
     description: 'Générer en lot (écrivain, hors téléphone) : ouvrir ou fermer le tiroir Lot',
+    account: true,
   },
-  { context: 'Scène', keys: ['ctrl+z'], description: 'Annuler, même dans un champ de la scène' },
-  { context: 'Scène', keys: ['ctrl+y', 'ctrl+shift+z'], description: 'Rétablir' },
+  { context: 'Scène', keys: ['ctrl+z'], description: 'Annuler, même dans un champ de la scène', account: true },
+  { context: 'Scène', keys: ['ctrl+y', 'ctrl+shift+z'], description: 'Rétablir', account: true },
   {
     context: 'Scène',
     keys: ['tab', 'shift+tab'],
     description: 'Dans une carte ou un bloc : champ ou bouton suivant ; avant le locuteur, retour à la carte',
+    account: true,
   },
   {
     context: 'Scène',
@@ -91,6 +98,7 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
     context: 'Graphe',
     keys: ['enter', 'space'],
     description: 'Sur une carte : la sélectionner et écrire sa réplique, curseur en fin',
+    account: true,
   },
   {
     context: 'Graphe',
@@ -98,11 +106,11 @@ export const GENERAL_SHORTCUTS: readonly ShortcutHelpEntry[] = [
     description:
       'Carte suivante ou précédente dans l’ordre du flux (rang depuis l’ouverture, puis par position), amenée en vue, puis sortie du canvas',
   },
-  { context: 'Graphe', keys: ['clic'], description: 'Dans le texte d’une carte : écrire' },
-  { context: 'Graphe', keys: ['glisser'], description: 'Par l’en-tête d’une carte : la déplacer' },
+  { context: 'Graphe', keys: ['clic'], description: 'Dans le texte d’une carte : écrire', account: true },
+  { context: 'Graphe', keys: ['glisser'], description: 'Par l’en-tête d’une carte : la déplacer', account: true },
   { context: 'Graphe', keys: ['l'], description: 'Lentille Technique (bascule TEXTE / TECHNIQUE)' },
   { context: 'Graphe', keys: ['ctrl+j'], description: 'Aller à une réplique' },
-  { context: 'Graphe', keys: ['delete'], description: 'Supprimer la réplique sélectionnée, délier le fil sélectionné' },
+  { context: 'Graphe', keys: ['delete'], description: 'Supprimer la réplique sélectionnée, délier le fil sélectionné', account: true },
   { context: 'Graphe', keys: ['w', 'a', 's', 'd'], description: 'Déplacer la vue (comme les flèches)' },
   // Jouer
   { context: 'Jouer', keys: ['1'], description: 'Choisir une réponse (touches 1 à 9)' },
@@ -158,6 +166,11 @@ export function collectHelpShortcuts(
     result.push({ context: SCREEN_SHORTCUTS_CONTEXT, keys: [shortcut.key], description: shortcut.description })
   }
   return result
+}
+
+/** Ce que l'aide montre à un invité. */
+export function openToGuests(entry: ShortcutHelpEntry): boolean {
+  return !entry.account && !ACCOUNT_CONTEXTS.has(entry.context)
 }
 
 /** Groupes de l'aide, dans l'ordre des contextes, filtrés par la recherche (touche, action ou contexte). */

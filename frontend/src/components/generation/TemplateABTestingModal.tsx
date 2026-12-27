@@ -1,8 +1,4 @@
-/**
- * Modal plein écran A/B testing de templates (Story 6.7).
- * Invité (story 20.27 lot B) : historique, résultats et arbres se lisent ; ni « Lancer », ni
- * « Relancer », ni pouces, ni « Garder comme scène » (écritures refusées par le serveur).
- */
+/** Modal plein écran A/B testing de templates (Story 6.7). */
 import { useMemo, useState } from 'react'
 import { theme } from '../../theme'
 import { layer } from '../../theme/layers'
@@ -13,8 +9,6 @@ import {
   redesignSpacing,
   redesignSurface,
 } from '../../theme/redesignTokens'
-import { selectIsGuest } from '../../store/authSelectors'
-import { useAuthStore } from '../../store/authStore'
 import type { PrebuiltTemplate, Template } from '../../types/template'
 import { prebuiltAbTestId } from '../../utils/abTestCharts'
 import { ModalFocusTrap } from '../shared/ModalFocusTrap'
@@ -38,7 +32,6 @@ export function TemplateABTestingModal({
   templates,
   prebuiltTemplates,
 }: TemplateABTestingModalProps) {
-  const readOnly = useAuthStore(selectIsGuest)
   const { isNarrow, type, buttonStyle } = useAbTestChrome()
   // Tenus ici et non dans les blocs : fermer la fenêtre garde le réglage pour la prochaine ouverture.
   const [settings, setSettings] = useState<ABTestSettings>({
@@ -134,7 +127,6 @@ export function TemplateABTestingModal({
                 settings={settings}
                 options={options}
                 busy={tests.busy}
-                readOnly={readOnly}
                 error={tests.error}
                 onChange={(patch) => setSettings((current) => ({ ...current, ...patch }))}
                 onLaunch={() => void tests.launch(settings)}
@@ -148,7 +140,7 @@ export function TemplateABTestingModal({
               />
             </div>
             <div style={{ flex: '2 1 480px', minWidth: 0 }}>
-              <ABTestResultPanel tests={tests} readOnly={readOnly} />
+              <ABTestResultPanel tests={tests} />
             </div>
           </div>
         </div>

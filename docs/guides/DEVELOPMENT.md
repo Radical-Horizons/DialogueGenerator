@@ -30,7 +30,7 @@ main (`.\scripts\activate-venv.ps1`, ou `source .venv/bin/activate`).
 
 | Variable | Effet |
 |---|---|
-| `ADMIN_PASSWORD` | crée le compte `admin` au premier démarrage ; sans elle, seule la session invité (lecture seule) est possible |
+| `ADMIN_PASSWORD` | crée le compte `admin` au premier démarrage ; sans elle, seule la session invité est possible, et elle ne voit que les scènes qu'un compte a ouvertes |
 | `OPENAI_API_KEY` | vraies générations ; tant qu'elle reste commentée, un modèle factice répond |
 
 - Une variable déjà définie dans l'environnement l'emporte sur `.env`, sans avertir.
