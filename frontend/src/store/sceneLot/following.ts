@@ -8,29 +8,22 @@ import {
 } from '../batchJobPolling'
 import { applyResults } from './arrivals'
 import type { LotRuntime } from './runtime'
-import { clearRefusals, LOT_READING_MESSAGE } from './slotGuard'
 import { emptyScene, isLive, type LotStore, type SceneLotActions } from './state'
 
 const POLL_INTERVAL_MS = 800
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Lot de la scène, relu après une coupure passagère ; jusque-là, aucune suite ne part seule. */
+/** Lot de la scène, relu après une coupure passagère. */
 async function readLotOf(runtime: LotRuntime, dialogueId: string): Promise<SceneLotJob | null> {
-  runtime.readingLotOf = dialogueId
-  try {
-    for (let failures = 0; ; failures += 1) {
-      try {
-        return await getSceneLotForDialogue(dialogueId)
-      } catch (error) {
-        const stillOpen = runtime.readingLotOf === dialogueId
-        if (!stillOpen || !isTransientPollError(error) || failures >= MAX_TRANSIENT_POLL_FAILURES) throw error
-        await sleep(TRANSIENT_POLL_DELAY_MS)
-      }
+  for (let failures = 0; ; failures += 1) {
+    try {
+      return await getSceneLotForDialogue(dialogueId)
+    } catch (error) {
+      const stillOpen = runtime.reading?.dialogueId === dialogueId
+      if (!stillOpen || !isTransientPollError(error) || failures >= MAX_TRANSIENT_POLL_FAILURES) throw error
+      await sleep(TRANSIENT_POLL_DELAY_MS)
     }
-  } finally {
-    if (runtime.readingLotOf === dialogueId) runtime.readingLotOf = null
-    clearRefusals(LOT_READING_MESSAGE)
   }
 }
 
@@ -78,12 +71,19 @@ export function createFollowing({ getState, setState }: LotStore, runtime: LotRu
       runtime.leaveScene()
       setState({ dialogueId, ...emptyScene() })
     }
+    // Jusqu'à la fin de la lecture, une génération demandée attend : le lot écrit peut-être sa suite.
+    const endReading = runtime.startReading(dialogueId)
     try {
       const job = await readLotOf(runtime, dialogueId)
-      if (job) await adopt(job, dialogueId)
-      else if (getState().dialogueId === dialogueId) setState({ job: null })
+      if (job) {
+        const adopting = adopt(job, dialogueId)
+        endReading()
+        await adopting
+      } else if (getState().dialogueId === dialogueId) setState({ job: null })
     } catch {
       // Lot inconnu ou serveur absent : rien à reprendre.
+    } finally {
+      endReading()
     }
   }
 

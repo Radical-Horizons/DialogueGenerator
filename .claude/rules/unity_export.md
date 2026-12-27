@@ -11,6 +11,9 @@ paths:
   - "frontend/src/utils/unity{Export*,SchemaVersion}.ts"
   - "tests/fixtures/unity_dialogues/**"
   - "e2e/graph-small-dialogue-unity-export.spec.ts"
+  - "services/json_renderer/**"
+  - "services/unity_schema_validator.py"
+  - "services/graph_choice_slots.py"
 ---
 # Export Unity
 

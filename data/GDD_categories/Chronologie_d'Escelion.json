@@ -1,5 +1,19 @@
 [
   {
+    "Nom": "Décroissance des Maisons humaines",
+    "values": {
+      "Date de début": "2700",
+      "Description": "À partir du 27e siècle AG, les maisons humaines urbaines de la Vieille Ville cessent majoritairement de rechercher la croissance démographique : la transmission par apprentissage, l'adoption et l'alliance domestique y remplacent la multiplication des naissances, sous la pression des droits de Seuil, des loyers et des séquestres successoraux de l'Indivis devenus quasi infranchissables après la Banqueroute de l'Œuf (2694 AG). La bascule emblématique est actée en 2696 AG à la maison Orshem, imprimeurs des Quartiers de la Lanterne, dont l'atelier passe aux apprentis plutôt qu'au sang. Les lignées humaines y survivent biologiquement tout en s'y dissolvant comme communautés distinctes ; l'expression « imprimer ses héritiers » en date.",
+      "Espèces": "1a16e4d2-1b45-80d7-a920-c3f40e49246b",
+      "Importance": "Modéré",
+      "Lieux": "1a96e4d2-1b45-80bd-aaa6-c4a7f1b6fc6b, 26e08862-0f92-4e6a-8366-dc7091966fdb, 36e6e4d2-1b45-807a-ac6c-ec253f792406, 166982c7-3cf0-4947-85c5-0a6df03ff80d",
+      "Type d'événement": "Période",
+      "Ère": "Âge des Singularités"
+    },
+    "sections": {},
+    "notion_page_id": "74503e23-b4e0-45c5-b489-81c9ed7cc587"
+  },
+  {
     "Nom": "La première Halte de Crêtes",
     "values": {
       "Date de début": "3032",

@@ -18,10 +18,11 @@ import {
 } from '../api/sceneLots'
 import { DOC, job, PREVIEW, SCENE, SLOTS } from '../testFixtures/sceneLot'
 import { useDrawerStore } from './drawerStore'
+import { useGraphStore } from './graphStore'
 import { useReceivedTextsStore } from './receivedTexts'
-import { LOT_READING_MESSAGE, LOT_WILL_WRITE_MESSAGE } from './sceneLot/slotGuard'
+import { LOT_WILL_WRITE_MESSAGE } from './sceneLot/slotGuard'
 import { useSceneLotStore } from './sceneLotStore'
-import { writeSlotKey, type LotArrival, type LotArrivalOutcome, type WriteSlotTarget } from './writeSlot/model'
+import { TARGET_CHANGED_MESSAGE, writeSlotKey, type LotArrival, type LotArrivalOutcome, type WriteSlotTarget } from './writeSlot/model'
 import { useWriteSlotStore } from './writeSlotStore'
 import { loadScene } from '../testFixtures/loadScene'
 import { apiRefusal, networkFailure } from '../testFixtures/apiErrors'
@@ -287,23 +288,98 @@ describe('suites que le lot va écrire', () => {
     expect(Object.values(useWriteSlotStore.getState().blocked)).not.toContain(LOT_WILL_WRITE_MESSAGE)
   })
 
-  it('lot pas encore lu : aucune suite ne part ; une coupure passagère prolonge l’attente', async () => {
-    vi.mocked(getSceneLotForDialogue).mockRejectedValueOnce(http(503)).mockResolvedValue(null)
-    const reading = store().resumeForDialogue(SCENE)
-    await wait()
-    expect(await refusalAt(0)).toBe(LOT_READING_MESSAGE)
-    await wait(1500)
-    await reading
-    expect(getSceneLotForDialogue).toHaveBeenCalledTimes(2)
-    expect(useWriteSlotStore.getState().blocked).toEqual({})
-  })
+  describe('demandées avant que le lot soit lu', () => {
+    const slot = () => useWriteSlotStore.getState()
+    const key = writeSlotKey(SCENE, target(0))
+    const ask = () => act(async () => void slot().generate(target(0)))
 
-  it('lecture refusée pour de bon : l’attente cesse, sans lot', async () => {
-    vi.mocked(getSceneLotForDialogue).mockRejectedValue(http(403))
-    await act(async () => void (await store().resumeForDialogue(SCENE)))
-    expect(getSceneLotForDialogue).toHaveBeenCalledTimes(1)
-    expect(store().job).toBeNull()
-    expect(await refusalAt(0)).not.toBe(LOT_READING_MESSAGE)
+    /** Scène ouverte, lot en cours de lecture ; `finish` rend sa réponse. */
+    async function openReading() {
+      const answer = deferred<SceneLotJob | null>()
+      vi.mocked(getSceneLotForDialogue).mockReturnValueOnce(answer.promise).mockResolvedValue(null)
+      const reading = store().resumeForDialogue(SCENE)
+      await wait()
+      return async (lot: SceneLotJob | null) => {
+        answer.resolve(lot)
+        await act(async () => void (await reading))
+        await wait()
+      }
+    }
+
+    it('retenue, puis lancée une seule fois à la fin de la lecture, avec la consigne écrite', async () => {
+      const finish = await openReading()
+      slot().setInstructions(key, 'Il refuse.')
+      await ask()
+      await ask()
+      expect(slot().held).toEqual({ [key]: true })
+      expect(slot().blocked).toEqual({})
+      expect(createGenerateNodeJob).not.toHaveBeenCalled()
+
+      await finish(null)
+      expect(slot().held).toEqual({})
+      expect(createGenerateNodeJob).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(createGenerateNodeJob).mock.calls[0][0]).toMatchObject({ user_instructions: 'Il refuse.' })
+    })
+
+    it('une coupure passagère prolonge l’attente ; une lecture refusée pour de bon la finit, sans lot', async () => {
+      vi.mocked(getSceneLotForDialogue).mockRejectedValueOnce(http(503)).mockRejectedValue(http(403))
+      const reading = store().resumeForDialogue(SCENE)
+      await wait()
+      await ask()
+      await wait(1400)
+      expect(slot().held).toEqual({ [key]: true })
+      expect(createGenerateNodeJob).not.toHaveBeenCalled()
+      await wait(100)
+      await reading
+      await wait()
+      expect(getSceneLotForDialogue).toHaveBeenCalledTimes(2)
+      expect(createGenerateNodeJob).toHaveBeenCalledTimes(1)
+    })
+
+    it('le lot lu écrit cette suite : refusée, jamais payée deux fois', async () => {
+      const finish = await openReading()
+      await ask()
+      await finish(running())
+      expect(createGenerateNodeJob).not.toHaveBeenCalled()
+      expect(slot().held).toEqual({})
+      expect(slot().blocked[key]).toBe(LOT_WILL_WRITE_MESSAGE)
+    })
+
+    it('annulée : rien ne part ; redemandée pendant la même lecture : un seul appel', async () => {
+      const finish = await openReading()
+      await ask()
+      act(() => slot().cancelHeld(key))
+      expect(slot().held).toEqual({})
+      await ask()
+      act(() => slot().cancelHeld(key))
+      await ask()
+      await finish(null)
+      expect(createGenerateNodeJob).toHaveBeenCalledTimes(1)
+    })
+
+    it('annulée pour de bon : la fin de la lecture ne lance rien', async () => {
+      const finish = await openReading()
+      await ask()
+      act(() => slot().cancelHeld(key))
+      await finish(null)
+      expect(createGenerateNodeJob).not.toHaveBeenCalled()
+    })
+
+    it('scène quittée ou réponse changée entre-temps : rien ne part', async () => {
+      const finish = await openReading()
+      await ask()
+      await load(DOC, 'autre')
+      await finish(null)
+      expect(createGenerateNodeJob).not.toHaveBeenCalled()
+
+      await load()
+      const finishAgain = await openReading()
+      await ask()
+      act(() => useGraphStore.getState().removeChoice('START', 'c-a'))
+      await finishAgain(null)
+      expect(createGenerateNodeJob).not.toHaveBeenCalled()
+      expect(slot().blocked[key]).toBe(TARGET_CHANGED_MESSAGE)
+    })
   })
 
   it('scène quittée pendant la lecture : le lot lu n’est pas adopté, et une coupure ne se retente pas', async () => {

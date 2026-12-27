@@ -4,6 +4,9 @@ paths:
   - "services/gdd_notion_*.py"
   - "data/gdd_notion_sync/settings.json"
   - "scripts/build_gdd_notion_settings_from_notion.py"
+  - "services/layered_config.py"
+  - "frontend/src/components/generation/GddNotionSync*.tsx"
+  - "frontend/src/hooks/useGddNotionSync*.ts"
 ---
 - Après modification du script de construction des sources ou d’une logique qui impose un `settings.json` aligné sur le workspace Notion (filtres page/database, compact tables, etc.) : exécuter **sans attendre** une demande explicite :  
   `node scripts/getPythonPath.js -m scripts.build_gdd_notion_settings_from_notion`  

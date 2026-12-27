@@ -16,6 +16,11 @@ paths:
   - "tests/services/test_graph_continuation_prompt.py"
   - "scripts/llm_probes/intent_notes_experiment.py"
   - "docs/architecture/conversations-ia.md"
+  - "core/prompt/**"
+  - "services/{prompt_builder,token_estimation_service,sibling_tasks,llm_cost_estimation,opening_request}.py"
+  - "api/middleware/cost_governance.py"
+  - "frontend/src/hooks/{useEstimation,useSceneReplyEstimate}.ts"
+  - "frontend/src/components/scene/slot/useWriteSlotEstimate.ts"
 ---
 # Générer dans le graphe
 

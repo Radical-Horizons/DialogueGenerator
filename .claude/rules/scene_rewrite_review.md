@@ -15,6 +15,9 @@ paths:
   - "api/routers/{graph_rewrite,graph_scene_review}.py"
   - "docs/design/refonte-scene/raccourcis-navigateurs.md"
   - "e2e/scene-{rewrite,health}.spec.ts"
+  - "api/schemas/graph_rewrite.py"
+  - "frontend/src/components/scene/script/ScriptReviewNote.tsx"
+  - "frontend/src/components/graph/GraphHealthBadge.tsx"
 ---
 # Réécriture, diagnostics et raccourcis
 

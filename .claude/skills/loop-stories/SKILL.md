@@ -1,6 +1,6 @@
 ---
 name: loop-stories
-description: Enchaîner des stories BMAD depuis Claude Desktop, une session visible par story (bmad-build, tests, PR), cette conversation vérifiant et fusionnant entre deux. Alternative à bmad-loop avec suivi en direct. À utiliser quand l'utilisateur tape /loop-stories ou demande d'enchaîner, dérouler ou faire les prochaines stories d'un epic, de lancer la boucle de stories, ou de reprendre la boucle ("continue la boucle", "où en est la boucle ?"). Pas pour coder une seule story ici même (bmad-build).
+description: Enchaîner des stories BMAD depuis Claude Desktop, une session visible par story (bmad-agent-dev, tests, PR), cette conversation vérifiant et fusionnant entre deux. Alternative à bmad-loop avec suivi en direct. À utiliser quand l'utilisateur tape /loop-stories ou demande d'enchaîner, dérouler ou faire les prochaines stories d'un epic, de lancer la boucle de stories, ou de reprendre la boucle ("continue la boucle", "où en est la boucle ?"). Pas pour coder une seule story ici même (bmad-agent-dev).
 ---
 
 # Boucle de stories
@@ -21,8 +21,8 @@ et s'arrêter ; ne pas se rabattre sur des sous-agents.
   nombre : toutes les stories restantes de l'epic.** Une story se compte entière :
   découpée, elle ne vaut un qu'avec son dernier lot (« Story découpée »).
 - `epic=N` : par défaut le premier epic `in-progress` de l'arbre de tickets.
-- `auto` : l'utilisateur approuve d'avance les plans sans question ouverte. Sans ce mot,
-  chaque plan attend son accord.
+- `auto` : l'utilisateur approuve d'avance les approches sans question ouverte. Sans ce mot,
+  chaque session propose son approche et attend son accord avant de coder.
 
 Invoquer ce skill vaut demande de sessions séparées (`initiation: "user_asked"`),
 commits, push, PR, fusion dans `main` d'une PR vérifiée dont la CI est verte, et mise à
@@ -43,8 +43,8 @@ sa **référence** `<epic>.<entrée>` (`20.12`) : c'est la clé du journal. Les 
 |---|---|
 | `$B journal` | état de la boucle (partagé entre sessions et worktrees) |
 | `$B journal <clé> champ=valeur …` | écrire ; `champ=` efface |
-| `$B queue --ref <ref> [--epic N] [--limit N]` | prochaines stories prêtes, dans l'ordre de build de l'arbre (`next` : `key`, `title`, `branch`, `notes`) ; `waiting` : prérequis pas faits ; `interrupted` : plan `in-progress`, `blocked`, `built` ou `in-review` |
-| `$B verify <branche> <clé> --base origin/main` | contrôle de livraison (plan du ticket `done` et dans le diff, code hors `_bmad-output`, branche poussée), code 1 si incomplet ; `--lot-intermediaire` : plan attendu `in-progress` |
+| `$B queue --ref <ref> [--epic N] [--limit N]` | prochaines stories prêtes, dans l'ordre de build de l'arbre (`next` : `key`, `title`, `branch`, `notes`) ; `waiting` : prérequis pas faits ; `interrupted` : story `in-progress`, `blocked`, `built` ou `in-review` |
+| `$B verify <branche> <clé> --base origin/main` | contrôle de livraison (story `done`, son fichier `-result.md` ou `-plan.md` dans le diff, code hors `_bmad-output`, branche poussée), code 1 si incomplet ; `--lot-intermediaire` : story attendue `in-progress` |
 | `$B ci <n° de PR>` | CI du dernier commit : `verte`, `rouge`, `en-cours` ou `absente` |
 | `$B ci <n° de PR> --attendre` | relit la CI chaque minute et se termine quand elle n'est plus `en-cours` (à lancer en arrière-plan) |
 
@@ -108,14 +108,14 @@ réponse. **Pas de carte `own_initiative`** : une carte ignore `source_branch` e
 
 ## Story découpée
 
-Une story découpée (par `bmad-build`, avec l'accord de l'utilisateur) se livre **en
+Une story découpée (sur proposition de sa session, avec l'accord de l'utilisateur) se livre **en
 entier** : un lot par session et par PR, l'un après l'autre, jusqu'au dernier. Le nombre
 demandé n'arrête jamais la boucle entre deux lots ; seul l'utilisateur peut en abandonner.
 
 - Au découpage : noter `lot=A lots_restants=B,C` et le dire à la session en cours.
-- Tant qu'il reste des lots : `verify … --lot-intermediaire` (le plan reste `in-progress`),
+- Tant qu'il reste des lots : `verify … --lot-intermediaire` (la story reste `in-progress`),
   « story suivante » veut dire « lot suivant » et `faites` ne bouge pas. Le dernier lot
-  passe le plan à `done` et compte un.
+  passe la story à `done` et compte un.
 - Lot suivant : une fois le précédent `fusionnee`, ou `a-fusionner` et la nouvelle session
   empilée sur sa branche. Dans ce second cas, recopier d'abord sa `pr`, sa `branche` et sa
   `session` sous la clé `<clé>#<lot>` avec `etat=a-fusionner`.
@@ -127,8 +127,8 @@ demandé n'arrête jamais la boucle entre deux lots ; seul l'utilisateur peut en
 
 Le rapport de la session est une affirmation, pas une preuve.
 
-**Question ou approbation en attente** (plan à valider, question ouverte, arrêt de
-`bmad-build`) : lire la fin de la session (`list_events`), présenter la question ici avec
+**Question ou approbation en attente** (approche à valider, question ouverte, arrêt de
+`bmad-agent-dev`) : lire la fin de la session (`list_events`), présenter la question ici avec
 ses options, et terminer le tour. Transmettre la réponse avec `SendMessage` en citant les
 mots de l'utilisateur. Lui dire de répondre ici plutôt que dans la session fille : s'il
 répond là-bas, l'application ne te réveillera pas et il devra écrire « continue la
@@ -141,7 +141,7 @@ apprend rien (demandé le 2026-12-18) : on ne lui parle qu'au réveil qui apport
 (question, livraison, blocage, CI, fusion).
 
 **Aucune des lignes `PRÊT` / `QUESTION` / `BLOQUÉ`** (session interrompue, limite d'usage,
-arrêt interne de `bmad-build`) : lire la fin de la session. Travail à finir : le lui
+arrêt interne de `bmad-agent-dev`) : lire la fin de la session. Travail à finir : le lui
 demander (compte comme une correction). Cause hors de sa portée : le dire et s'arrêter.
 
 **Livraison annoncée** :
@@ -149,7 +149,8 @@ demander (compte comme une correction). Cause hors de sa portée : le dire et s'
 1. `git fetch origin`, noter `branche` et `pr` au journal, puis
    `verify <branche> <clé> --base <base du journal>` : la base de départ, sinon le travail
    de la story du dessous compterait pour celle-ci.
-2. Lire dans le plan (`plan` de `verify`) le journal de revue et le diff `--stat`. Relever
+2. Lire dans le fichier de résultat (`plan` de `verify`) la preuve par critère (une ligne
+   `NOT VERIFIED` se demande à la session), la revue (`## Review`) et le diff `--stat`. Relever
    ce qui a été reporté dans `_bmad-output/initiative-dialoguegenerator/deferred-work.md`.
    Le fichier ne garde que les reports ouverts ; un report livré y est clos comme le dit son
    en-tête (ligne `status:`, puis `scripts/archive_deferred_work.py`), jamais retiré à la main.

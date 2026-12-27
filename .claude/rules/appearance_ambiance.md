@@ -14,6 +14,8 @@ paths:
   - "api/routers/gdd_images.py"
   - "e2e/scene-{appearance,ambiance,contrast}.spec.ts"
   - "e2e/helpers/contrast.ts"
+  - "frontend/src/components/scene/SceneSheetBand.tsx"
+  - "frontend/src/theme.ts"
 ---
 # Apparence et ambiance
 

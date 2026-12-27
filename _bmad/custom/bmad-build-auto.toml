@@ -1,6 +1,6 @@
-# Surcharge projet DialogueGenerator pour bmad-build-auto (BMAD 7, plugin bmad-method), le build
-# non supervisé lancé par un orchestrateur. Renommée depuis bmad-dev-auto.toml par `bmad setup` 7.
-# Mêmes consignes que bmad-build.toml ; elles sont dans .claude/rules/ui_refonte_scene.md (« Coder une story »).
+# Surcharge projet DialogueGenerator pour bmad-build-auto (BMAD 7, plugin bmad-method), déprécié en 7.3 au
+# profit de bmad-agent-dev : gardée pour bmad-loop, qui ne connaît que ce nom.
+# Mêmes sources que bmad-agent-dev.toml ; les consignes sont dans .claude/rules/ui_refonte_scene.md (« Coder une story »).
 
 [workflow]
 

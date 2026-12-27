@@ -5,3 +5,7 @@
 #
 # [agents.bmad-agent-pm]
 # description = "Prefers short, bulleted PRDs over narrative drafts."
+
+[core]
+# Sans cette clé, les skills écrivent leurs fichiers hors ticket (spec, reports) à la racine de _bmad-output.
+active_initiative = "initiative-dialoguegenerator"

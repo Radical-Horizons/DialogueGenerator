@@ -232,3 +232,211 @@ def test_regles_citees_par_claude_md_existent() -> None:
     assert cited <= present, f"règles citées mais absentes : {sorted(cited - present)}"
     conditional = present - ALWAYS_ACTIVE
     assert conditional <= cited, f"règles sans ligne de routage : {sorted(conditional - cited)}"
+
+
+#: Au-delà, une règle conditionnelle mêle plusieurs sujets : la découper par `paths`.
+RULE_MAX_BYTES = 14_000
+
+#: Code que les règles décrivent ; les tests qu'elles citent sont des preuves, pas des lieux.
+_CODE_ROOTS = ("api/", "services/", "core/", "models/", "factories/", "frontend/src/")
+_CODE_FILE = re.compile(r"\.(?:py|tsx?|css)$")
+_TEST_FILE = re.compile(r"\.test\.tsx?$|/(?:__tests__|test|testFixtures)/")
+
+#: Fichiers que beaucoup de règles nomment sans rien en dire de propre.
+CARREFOURS = frozenset(
+    {
+        "api/container.py",
+        "api/main.py",
+        "frontend/src/App.tsx",
+        "frontend/src/components/graph/BudgetReachedNotice.tsx",
+        "frontend/src/components/graph/GraphCanvas.tsx",
+        "frontend/src/components/graph/GraphEditor.tsx",
+        "frontend/src/components/scene/shell/SceneShell.tsx",
+        "frontend/src/store/drawerStore.ts",
+        "frontend/src/store/graphStore.ts",
+        "frontend/src/types/api.ts",
+    }
+)
+
+#: Simples renvois : la règle nomme ce fichier, mais ce qu'il faut en savoir est ailleurs.
+RENVOIS: dict[str, frozenset[str]] = {
+    "ai_conversations.md": frozenset(
+        {
+            "frontend/src/components/shared/LineDiff.tsx",
+            "frontend/src/hooks/useDrawerHost.ts",
+            "frontend/src/hooks/useModalDrawer.ts",
+            "frontend/src/utils/wordDiff.ts",
+        }
+    ),
+    "backend_api.md": frozenset({"services/llm_cost_estimation.py"}),
+    "frontend_testing.md": frozenset(
+        {
+            "frontend/src/api/documents.ts",
+            "frontend/src/hooks/useNarrowInlineSize.ts",
+            "frontend/src/hooks/useViewportMode.ts",
+        }
+    ),
+    "game_systems_integration.md": frozenset({"frontend/src/types/dialogueFlags.ts"}),
+    "graph_editor.md": frozenset(
+        {
+            "frontend/src/components/scene/shell/OpenScene.tsx",
+            "frontend/src/components/scene/shell/SceneDrawerModal.tsx",
+            "frontend/src/hooks/useDialogueLoader.ts",
+            "frontend/src/store/slices/edgeSlice.ts",
+            "frontend/src/store/slices/layoutSlice.ts",
+            "frontend/src/store/slices/nodeSlice.ts",
+            "frontend/src/store/slices/persistenceSlice.ts",
+            "frontend/src/store/slices/undoSlice.ts",
+            "frontend/src/utils/scriptPath.ts",
+        }
+    ),
+    "graph_generation.md": frozenset({"frontend/src/store/writeSlot/model.ts", "frontend/src/utils/graphLinks.ts"}),
+    "graph_store.md": frozenset(
+        {
+            "frontend/src/store/writeSlot/replyOptions.ts",
+            "frontend/src/utils/dialogueFlagBindings.ts",
+            "frontend/src/utils/documentValidationFieldErrors.ts",
+        }
+    ),
+    "guest_first_auth.md": frozenset(
+        {
+            "frontend/src/components/scene/shell/sceneCoverModel.ts",
+            "frontend/src/store/gddImageStore.ts",
+        }
+    ),
+    "mechanics_catalog.md": frozenset({"frontend/src/store/writeSlot/optionHistory.ts"}),
+    "prompt_structure.md": frozenset({"frontend/src/components/scene/shell/SceneContextDrawer.tsx"}),
+    "scene_home.md": frozenset(
+        {
+            "frontend/src/components/generation/ABTreeReading.tsx",
+            "frontend/src/components/scene/shell/SceneStatusBar.tsx",
+        }
+    ),
+    "scene_keyboard.md": frozenset({"frontend/src/components/graph/nodes/TextCardNode.tsx"}),
+    "scene_lots.md": frozenset(
+        {
+            "frontend/src/components/graph/sceneWriteSlots.ts",
+            "frontend/src/components/scene/DialogueChoiceField.tsx",
+            "frontend/src/components/scene/DialogueLineField.tsx",
+            "frontend/src/components/scene/intendedEnd.tsx",
+            "frontend/src/components/scene/shell/useSceneShortcuts.ts",
+        }
+    ),
+    "scene_mechanics.md": frozenset(
+        {
+            "frontend/src/components/graph/nodes/TextCardNode.tsx",
+            "frontend/src/components/scene/InSituTextField.tsx",
+            "frontend/src/components/scene/intendedEnd.tsx",
+            "frontend/src/components/scene/shell/useSceneShortcuts.ts",
+            "frontend/src/components/shared/DialogueLineText.tsx",
+            "frontend/src/hooks/useSkillCheckCatalog.ts",
+        }
+    ),
+    "scene_mobile.md": frozenset({"frontend/src/hooks/useSceneReadOnly.ts"}),
+    "scene_play.md": frozenset({"frontend/src/store/scriptPathStore.ts"}),
+    "scene_rewrite_review.md": frozenset(
+        {
+            "frontend/src/components/scene/InSituTextField.tsx",
+            "frontend/src/components/shared/DialogueLineText.tsx",
+        }
+    ),
+    "scene_versions.md": frozenset({"frontend/src/store/writeSlotStore.ts"}),
+    "settings_profiles_templates.md": frozenset(
+        {
+            "frontend/src/hooks/useDialogueLoader.ts",
+            "frontend/src/store/batchJobPolling.ts",
+        }
+    ),
+    "storage.md": frozenset({"api/dependencies.py"}),
+    "subagents.md": frozenset({"api/routers/graph_generation_stream.py"}),
+    "tests.md": frozenset({"core/context/context_builder.py"}),
+    "ui_charter.md": frozenset({"frontend/src/utils/createScene.ts"}),
+    "write_slot.md": frozenset(
+        {
+            "frontend/src/store/sceneLotStore.ts",
+            "frontend/src/store/slices/undoSlice.ts",
+            "frontend/src/utils/wordDiff.ts",
+            "services/unity_dialogue_search_fields.py",
+        }
+    ),
+}
+
+
+def _glob_regex(pattern: str) -> re.Pattern[str]:
+    """Sémantique de `paths:` : `**` traverse les dossiers, `*` non."""
+    out = ""
+    for part in re.split(r"(\*\*/|\*\*|\*|\?)", pattern):
+        out += {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}.get(part, re.escape(part))
+    return re.compile(out)
+
+
+def _loads(rule: Path) -> list[re.Pattern[str]]:
+    return [
+        _glob_regex(variant)
+        for pattern in _frontmatter(rule).get("paths") or []
+        for variant in _expand_braces(pattern)
+    ]
+
+
+def _code_index(repo_files: list[str]) -> dict[str, set[str]]:
+    """Fichier par nom, par fin de chemin et, si le nom est composé, sans extension."""
+    index: dict[str, set[str]] = {}
+    for file in repo_files:
+        if not (file.startswith(_CODE_ROOTS) and _CODE_FILE.search(file)) or _TEST_FILE.search(file):
+            continue
+        parts = file.split("/")
+        for start in range(len(parts)):
+            suffix = "/".join(parts[start:])
+            index.setdefault(suffix, set()).add(file)
+            stem = _CODE_FILE.sub("", suffix)
+            if "/" in stem or re.search(r"[a-z][A-Z]", stem):
+                index.setdefault(stem, set()).add(file)
+    return index
+
+
+def _named_files(rule: Path, index: dict[str, set[str]]) -> set[str]:
+    """Fichiers que la règle nomme entre accents graves, quand le nom n'en désigne qu'un."""
+    body = FRONTMATTER_RE.sub("", rule.read_text(encoding="utf-8"), count=1)
+    named: set[str] = set()
+    for code in re.findall(r"`([^`\n]+)`", body):
+        for variant in _expand_braces(code):
+            for token in re.findall(r"[\w./-]+", variant):
+                files = index.get(token, set())
+                if len(files) == 1:
+                    named |= files
+    return named
+
+
+@pytest.mark.p0
+def test_une_regle_se_charge_sur_les_fichiers_qu_elle_nomme(repo_files: list[str]) -> None:
+    """Un fait sur un fichier que `paths` ne couvre pas n'est jamais lu par qui l'ouvre."""
+    index = _code_index(repo_files)
+    oublis: dict[str, list[str]] = {}
+    perimes: dict[str, list[str]] = {}
+    for rule in _rule_files():
+        patterns = _loads(rule)
+        if not patterns:
+            continue
+        uncovered = {f for f in _named_files(rule, index) if not any(p.fullmatch(f) for p in patterns)}
+        renvois = RENVOIS.get(rule.name, frozenset())
+        if reste := sorted(uncovered - CARREFOURS - renvois):
+            oublis[rule.name] = reste
+        if inutiles := sorted(renvois - uncovered):
+            perimes[rule.name] = inutiles
+    assert not oublis, (
+        f"fichiers nommés par une règle qui ne se charge pas sur eux : {oublis}. "
+        "Élargir son `paths:`, ou l'inscrire dans RENVOIS si ce n'est qu'un renvoi."
+    )
+    assert not perimes, f"RENVOIS à retirer, la règle les couvre ou ne les nomme plus : {perimes}"
+    assert RENVOIS.keys() <= {p.name for p in _rule_files()}
+
+
+@pytest.mark.p0
+def test_une_regle_conditionnelle_reste_courte() -> None:
+    """Une règle lourde se paie à chaque fichier ouvert de son thème."""
+    lourdes = {
+        rule.name: size
+        for rule in _rule_files()
+        if rule.name not in ALWAYS_ACTIVE and (size := len(rule.read_bytes())) > RULE_MAX_BYTES
+    }
+    assert not lourdes, f"règles au-dessus de {RULE_MAX_BYTES} octets, à découper : {lourdes}"

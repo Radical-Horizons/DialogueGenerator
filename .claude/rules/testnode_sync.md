@@ -2,7 +2,10 @@
 description: Synchronisation bidirectionnelle TestNode ↔ choix parent
 paths:
   - "frontend/src/utils/testNodeSync.ts"
-  - "frontend/src/components/graph/**"
+  - "frontend/src/utils/{textCardGraph,graphEdgeBuilders,graphLinks,documentToGraph}.ts"
+  - "frontend/src/store/slices/{edgeSlice,nodeMechanicsSlice}.ts"
+  - "services/{graph_choice_slots,graph_conversion_service}.py"
+  - "frontend/src/types/testNode.ts"
 ---
 - **Source of Truth** : Le choix parent (JSON Unity) est la source de vérité. Un TestNode est un nœud du store (`type: 'testNode'`), dérivé du choix : aucun composant ne le dessine.
 - **Synchronisation bidirectionnelle** : toute modification TestNode → choix parent, toute modification choix → TestNode. Utiliser `testNodeSync.ts` pour toute logique de sync.

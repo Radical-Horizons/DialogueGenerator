@@ -12,6 +12,8 @@ paths:
   - "frontend/src/store/contextConfigStore.ts"
   - "frontend/src/store/utils/contextConfigSettings.ts"
   - "frontend/src/utils/contextFields.ts"
+  - "services/{gdd_sections_split,gdd_context_precompile,selected_context_service,scene_search_context}.py"
+  - "services/context_serializer/**"
 ---
 # Classification des champs GDD
 

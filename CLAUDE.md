@@ -29,19 +29,33 @@ correspondant est lu — c'est le mécanisme natif de `.claude/rules/`. Le table
 index de lecture pour l'humain, et un moyen d'aller chercher une règle **avant** d'ouvrir le
 premier fichier. Voir `.claude/rules/claude_harness_authoring.md`.
 
+⚠️ Seul l'outil **Read** charge à coup sûr une règle : Grep, Glob et une commande enchaînée ou avec un pipe n'en
+chargent aucune, et un fichier créé la reçoit après l'écriture. **Avant de modifier ou de créer un fichier, lire
+avec Read un fichier voisin du même thème.**
+
 | Tu touches à… | Règle chargée |
 |---|---|
 | `api/**/*.py` (routers, schemas) | `.claude/rules/backend_api.md` |
 | `services/repositories/**`, base SQLite, migration, nouvel état enregistré | `.claude/rules/storage.md` |
 | `api/schemas/**`, validation Unity, erreurs inline graphe | `.claude/rules/api_validation_errors.md` |
 | `frontend/**` (général) | `.claude/rules/frontend.md` |
-| **Refonte UI 2026** — tout écran de la maquette (1c, 2a–2e), branche `refonte-ui-2026` | `.claude/rules/ui_redesign_2026.md` — ⚠️ **lire le HTML de `docs/design/refonte-ui-2026/` avant de coder** |
+| Tout composant ou style : bouton plein, fenêtre modale, menu, survol, couches, chiffres, espacements, tokens, raccourcis, arbre exponentiel | `.claude/rules/ui_charter.md` |
+| **Refonte UI 2026**, remplacée par la refonte Scène ; seul l'écran 2b sert encore | `.claude/rules/ui_redesign_2026.md` — ⚠️ **lire le HTML de `docs/design/refonte-ui-2026/` avant de coder** |
 | **Refonte « Scène »** (validée 2026-11-20, **Epic 20 close le 2026-12-23**) — scène, vue Script, graphe à texte, barre d'état, ambiance, discussion avec l'IA | `.claude/rules/ui_refonte_scene.md` — remplace la maquette 2026 écran par écran ; lire `docs/design/refonte-scene/README.md` avant de coder |
 | `frontend/**/*.{ts,tsx,css}` — layout, mobile, tactile | `.claude/rules/responsive_frontend.md` + skill `dialogue-frontend` |
-| `frontend/src/components/graph/**`, `graphStore.ts`, `*Slice.ts` | `.claude/rules/graph_editor.md` |
-| Autosave, journal local, journal d'édition, versions d'une réplique ou de la scène | `.claude/rules/scene_saving.md` |
+| Écrans, coque de la scène, tiroirs, palette, toasts, erreurs d'affichage | `.claude/rules/frontend_shell.md` |
+| `frontend/src/components/graph/*` : canvas, vue, sélection, panneaux | `.claude/rules/graph_editor.md` |
+| `graphStore.ts`, `*Slice.ts`, document ↔ graphe, undo, nouveau champ d'une réplique | `.claude/rules/graph_store.md` |
+| Positions des cartes, « Disposer ▾ », glisser, tracé des fils | `.claude/rules/graph_layout.md` |
+| Réponses, issues d'un test, relier et délier, fin voulue | `.claude/rules/graph_links.md` |
+| Puces et popovers de mécaniques, lentille Technique | `.claude/rules/scene_mechanics.md` |
+| Ouvrir et enregistrer une scène : autosave, conflit et fusion, journal local | `.claude/rules/scene_saving.md` |
+| Journal d'édition, versions d'une réplique ou de la scène | `.claude/rules/scene_versions.md` |
 | `services/scene_backup_*.py`, Réglages › Sauvegardes | `.claude/rules/scene_backups.md` |
-| Cartes de texte, vue Script, champs écrits sur place, clavier, suppression | `.claude/rules/scene_cards.md` |
+| Cartes de texte du graphe : zones, ports, hauteur, suppression | `.claude/rules/scene_cards.md` |
+| Champs écrits sur place (carte et Script), annuler dans un champ | `.claude/rules/scene_fields.md` |
+| Clavier de la scène, TAB, focus, anneau | `.claude/rules/scene_keyboard.md` |
+| Vue Script, chemin lu, graphe masqué | `.claude/rules/scene_script.md` |
 | Vue Jouer (`components/scene/play/**`, `playStore.ts`) | `.claude/rules/scene_play.md` |
 | Scène au téléphone ou au doigt | `.claude/rules/scene_mobile.md` |
 | Accueil des scènes, listing `unity-dialogues`, anciennes adresses | `.claude/rules/scene_home.md` |
@@ -121,7 +135,7 @@ Pour **sync GDD**, **contexte**, **documents**, **graphe** ou toute action backe
 
 1. **Cookbook d'abord** : `.claude/skills/api-runbook/references/cookbook.md` — si la tâche y figure, **exécute immédiatement** (pas de recherche de code, pas de curl).
 2. Invocation unique : `npm run api:invoke -- -Method … -Path …`
-3. Sync personnages (Uresaïr, Valkazer…) : health → `POST /api/v1/gdd-notion-sync/sync?category_file=Personnages.json` → `GET …/status` — **3 commandes max**.
+3. Sync d'une fiche (Uresaïr, Valkazer…) : `npm run api:invoke -- -Method POST -Path /api/v1/gdd-notion-sync/sync-entity -BodyJson '{"name":"Uresaïr"}'`, une commande par fiche, sans `status`. Jamais `sync?category_file=…` pour une fiche : c'est la base entière.
 4. Commande `/api-runbook` · subagent **`api-operator`**.
 
 ## Subagents
@@ -153,20 +167,20 @@ Spécialistes dans `.claude/agents/`. Invocables via l'outil `Agent` avec leur `
 
 | Source | Version | Ce qu'on en utilise |
 |---|---|---|
-| Plugins utilisateur `bmad-core-tools`, `bmad-method`, `bmad-toolsmith` (portée globale) | 7.2.1 | **`bmad-method:bmad-build`** (coder une story), `bmad-build-auto`, `bmad-code-review`, `bmad-walkthrough`, `bmad-retrospective`, les agents (Sofia `bmad-agent-po` remplace sprint-planning, create-epics-and-stories, correct-course, spec), `bmad-core-tools:bmad` (aide, setup, doctor, migrate), Toolsmith (remplace BMB) |
-| `_bmad/` (scripts partagés, `method/scripts`, config) | 7.2.1 | Écrit par `bmad setup` ; `render_skill.py` est le lanceur de tous les skills 7 |
+| Plugins utilisateur `bmad-core-tools`, `bmad-method`, `bmad-toolsmith` (portée globale) | 7.3.0 | **`bmad-method:bmad-agent-dev`** (Amelia : coder une story, déboguer, simplifier ; `bmad-build` et `bmad-build-auto` sont dépréciés), `bmad-code-review`, `bmad-walkthrough`, `bmad-retrospective`, les agents (Sofia `bmad-agent-po` remplace sprint-planning, create-epics-and-stories, correct-course, spec), `bmad-core-tools:bmad` (aide, setup, doctor, migrate), Toolsmith (remplace BMB) |
+| `_bmad/` (scripts partagés, `method/scripts`, config) | 7.3.0 | Écrit par `bmad setup` ; `render_skill.py` est le lanceur de tous les skills 7 |
 | `.claude/skills/` du dépôt, installation classique | 6.10.1-next.20 | TEA (`bmad-tea`, `bmad-testarch-*`), CIS (`bmad-cis-*`), WDS (`wds-*`) ; `bmad-loop` 0.13.2 (portée projet) |
 
-- **Suivi = arbre de tickets** : initiative `_bmad-output/initiative-dialoguegenerator/` (PRD, architecture, UX, `tickets/epic-<slug>/` avec enveloppe, `tickets/tickets.toml` et un plan `story-<slug>-plan.md` par story construite) ; `backlog/` pour les specs isolées. Lecture et statuts : `uv run _bmad/method/scripts/tickets.py --project-root <racine> status|next|find 20.12|mark 20.12 done` — **toujours `--project-root`** : sans lui, dans un worktree, il lit l'arbre du dossier principal. `sprint-status.yaml`, `epics/` et les fichiers de build v6 sont dans `archive-v6/`, en lecture seule. Seule initiative de premier niveau, donc aucune initiative active à configurer.
-- **Story d'epic → `bmad-method:bmad-build 20.12`** (la référence suffit) : il lit le ticket par `tickets.py find`, écrit le plan à côté de l'entrée et s'arrête à `built` ; le passage à `done` (`tickets.py mark`) est posé par la session (brief de `/loop-stories`). Découper, réordonner, ajouter une story : Sofia (`bmad-agent-po`), pas une édition à la main de `tickets.toml`.
+- **Suivi = arbre de tickets** : initiative `_bmad-output/initiative-dialoguegenerator/` (PRD, architecture, UX, `tickets/epic-<slug>/` avec enveloppe, `tickets/tickets.toml` et un fichier par story construite : `story-<slug>-result.md`, ou `-plan.md` avant la 7.3) ; `backlog/` pour les specs isolées. Lecture et statuts : `uv run _bmad/method/scripts/tickets.py --project-root <racine> status|next|find 20.12|mark 20.12 done` — **toujours `--project-root`** : sans lui, dans un worktree, il lit l'arbre du dossier principal. `sprint-status.yaml`, `epics/` et les fichiers de build v6 sont dans `archive-v6/`, en lecture seule. Initiative active : `_bmad/custom/config.toml`.
+- **Story d'epic → `bmad-method:bmad-agent-dev 20.12`** (la référence suffit) : il lit le ticket par `tickets.py find`, code, fait relire, écrit la preuve dans `-result.md` à côté de l'entrée et s'arrête à `built`, commit local compris. Il ne fait pas approuver de plan ; le passage à `done` (`tickets.py mark`) est posé par la session (brief de `/loop-stories`). Découper, réordonner, ajouter une story : Sofia (`bmad-agent-po`), pas une édition à la main de `tickets.toml`.
 - **Mettre à jour / diagnostiquer** : skill `bmad-core-tools:bmad` (« bmad setup », « bmad status »), ou directement `uv run --no-cache <bmad-core-tools>/skills/bmad/scripts/setup.py --project-root <racine> --skill <…/skills/bmad> --root <racine>/.claude/skills --root <cache plugin>/<module>/<version>/skills …` avec `--status` (lecture seule). Les `--root` des plugins sont obligatoires, sinon il ne voit pas les modules. Pas de `WinError 183` en 7 (vérifié le 2026-12-16). Un plugin se met à jour par sa marketplace ; `setup` ne fait que rafraîchir `_bmad/`.
 - ⚠️ **Ne pas lancer le nettoyage v6** (`migrate_v6.py --clean`) : il supprime `_bmad/_config/`, `_bmad/bmm/`, `_bmad/core/*.yaml`, que lisent encore `bmad-loop-setup` et des skills 6.10. Ce sont les seuls restes v6 de `_bmad/`.
-- Boucle **avec suivi en direct** : skill **`/loop-stories [N]`** (Claude Desktop, une session par story, `bmad-build` 7, vérification et fusion par la conversation cheffe ; journal dans le `.git` commun). `loop.py` lit la file et vérifie le plan `done` par `tickets.py`, sur l'arbre extrait de la ref (`git archive`) ; une story s'y nomme par sa référence (`20.12`).
+- Boucle **avec suivi en direct** : skill **`/loop-stories [N]`** (Claude Desktop, une session par story, `bmad-agent-dev`, vérification et fusion par la conversation cheffe ; journal dans le `.git` commun). `loop.py` lit la file et vérifie par `tickets.py` que la story est `done`, sur l'arbre extrait de la ref (`git archive`) ; une story s'y nomme par sa référence (`20.12`).
 - **bmad-loop (boucle non supervisée) : hors service en 7.** Il ne cherche son skill de dev (`bmad-build-auto`, sinon `bmad-dev-auto`) que dans `.claude/skills/`, jamais dans un plugin, et en 7 il exige un arbre de tickets. `bmad-dev-auto` 6.10 a été retiré par `bmad setup`. Artefacts migrés le 2026-12-16 ; reste, pour le relancer, à installer le module method en portée projet. Ses hooks `bmad-loop.exe relay` ont été retirés de `.claude/settings.json` le 2026-12-26 : `bmad-loop init` les repose. Le reste de sa doc tient : `psmux` ≥ 3.4.0, `pwsh` 7.3+, `.bmad-loop/policy.toml` gitignoré, worktree propre.
 - **Équivalents 7 non installés** : TEA existe en plugin `bmad-tea`, CIS en plugin `bmad-creative` (catalogue `bmad setup`) ; WDS n'en a pas. Les copies 6.10 du dépôt restent utilisées tant que ces plugins ne sont pas ajoutés.
-- ⚠️ Le cache du plugin garde `bmad-method/6.13.0-next` et `bmad-toolbox/6.13.0-next` : ne jamais en lire un skill à la main si le lanceur 7 échoue, c'est ce qui a fait tourner les stories 20.10 → 20.27 en 6.13. Relancer `bmad setup` à la place.
+- ⚠️ Le cache du plugin garde ses anciennes versions : si le lanceur échoue, ne jamais y lire un skill à la main (les stories 20.10 → 20.27 ont ainsi tourné en 6.13), relancer `bmad setup`. Un message « scripts missing or out of date » dit que `_bmad/` et le plugin n'ont pas la même version.
 
-⚠️ Ne jamais écrire à la main sous `_bmad/` : `bmad setup` en est propriétaire (seul `_bmad/render/`, gitignoré, est son cache de rendu). Les surcharges durables vont dans `_bmad/custom/` (un fichier `<nom-du-skill>.toml` par skill surchargé). Epic 20 : `bmad-build.toml` et `bmad-build-auto.toml` chargent la même règle `ui_refonte_scene.md`.
+⚠️ Ne jamais écrire à la main sous `_bmad/` : `bmad setup` en est propriétaire (seul `_bmad/render/`, gitignoré, est son cache de rendu). Les surcharges durables vont dans `_bmad/custom/` (un fichier `<nom-du-skill>.toml` par skill surchargé). `bmad-agent-dev.toml` (`[agent]`) et `bmad-build-auto.toml` (`[workflow]`) renvoient à `ui_refonte_scene.md`.
 
 **Brownfield** : pytest, Vitest et Playwright couvrent déjà l'essentiel du dépôt. La contrainte « ne pas regénérer de tests déjà couverts » est injectée via `_bmad/custom/bmad-testarch-automate.toml` (`persistent_facts`) — elle remplace l'ancienne règle `tea_automate_brownfield.md`, devenue caduque quand les workflows TEA sont passés en skills.
 
@@ -209,11 +223,11 @@ Chaque fait appris vit dans la règle de son thème (tableau de routage ci-dessu
 | un appel LLM | contexte d'action, inscription par `record_off_loop`, provenance s'il crée des nœuds | `llm_usage.md`, `graph_generation.md` |
 | une génération dans une scène | `openSceneGeneration` / `useSceneGeneration`, réglages par `currentGraphGenerationSettings`, droits par `require_generation_rights` | `graph_generation.md`, `settings_profiles_templates.md` |
 | une route qui reçoit `context_selections` | contexte par `build_scene_context`, ligne dans `tests/api/test_scene_search_inventory.py` | `scene_gdd_search.md` |
-| un champ enregistré avec la scène | `buildSavePayload`, seule source du PUT et du journal local | `scene_saving.md` |
+| un champ enregistré avec la scène | `buildSavePayload`, seule source du PUT et du journal local ; champ d'éditeur : `EDITOR_ONLY_*_FIELDS`, sinon l'export Unity est refusé ; champ de tête : `MergeableScene`, sinon la fusion le perd | `scene_saving.md`, `unity_export.md`, `graph_store.md` |
 | une table, une colonne, un fichier d'état dans `data/` | migration neuve (jamais une ancienne modifiée), écriture par `write_text_atomic`, `.gitignore` | `storage.md` |
 | un fichier à côté d'une scène | `scene_companion_paths`, sinon ni archivé ni récupéré | `scene_backups.md` |
 | un résultat payé gardé en mémoire | `wouldLoseText()`, sinon un rechargement le perd | `frontend_loading.md` |
-| un écran, une vue, un tiroir | import différé, `ViewErrorBoundary` ou `DrawerErrorBoundary`, `drawerStore` | `frontend.md` |
+| un écran, une vue, un tiroir | import différé, `ViewErrorBoundary` ou `DrawerErrorBoundary`, `drawerStore` | `frontend_shell.md` |
 | une couleur, une durée | token de `theme/tokenValues.ts`, jamais en dur | `appearance_ambiance.md` |
 
 - **Worktrees d'agents** : leurs `node_modules`/`.venv` sont des jonctions vers le dépôt principal. Avant `git worktree remove`, retirer chaque jonction avec `cmd /c rmdir <jonction>` (supprime le lien, pas la cible) — une suppression récursive pourrait suivre la jonction et vider les vraies dépendances.

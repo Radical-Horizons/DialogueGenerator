@@ -31,8 +31,6 @@ from services.template_service import TemplateService
 
 logger = logging.getLogger(__name__)
 
-TEST_NOT_FOUND_MESSAGE = "Test introuvable."
-
 PREBUILT_ID_PREFIX = "prebuilt:"
 AB_TEST_USAGE_ENDPOINT = TEMPLATE_TEST_ENDPOINT
 DEFAULT_GENERATIONS = 3
@@ -134,11 +132,11 @@ class TemplateABTestingService:
             )
         if not MIN_GENERATIONS <= generations_per_template <= MAX_GENERATIONS:
             raise TemplateABTestValidationError(
-                f"Entre {MIN_GENERATIONS} et {MAX_GENERATIONS} générations par template."
+                f"generationsPerTemplate doit être entre {MIN_GENERATIONS} et {MAX_GENERATIONS}"
             )
         if not MIN_MAX_DEPTH <= max_depth <= MAX_MAX_DEPTH:
             raise TemplateABTestValidationError(
-                f"Profondeur entre {MIN_MAX_DEPTH} et {MAX_MAX_DEPTH}."
+                f"maxDepth doit être entre {MIN_MAX_DEPTH} et {MAX_MAX_DEPTH}"
             )
 
     def validate_launch(
@@ -286,7 +284,9 @@ class TemplateABTestingService:
     ) -> None:
         """404 si le test n'appartient pas à l'acteur (sauf admin)."""
         if not self._is_visible(payload, owner_key=owner_key, is_admin=is_admin):
-            raise TemplateABTestNotFoundError(TEST_NOT_FOUND_MESSAGE)
+            raise TemplateABTestNotFoundError(
+                f"Test {payload.get('testId')} introuvable"
+            )
 
     @staticmethod
     def _is_visible(
@@ -329,7 +329,7 @@ class TemplateABTestingService:
             TemplateABTestValidationError: Valeur de pouce invalide.
         """
         if thumb not in ("up", "down", "none"):
-            raise TemplateABTestValidationError("Avis non reconnu. Recharger la page.")
+            raise TemplateABTestValidationError("thumb doit être up, down ou none")
         payload = self._read_results(test_id)
         if payload.get("status") in ACTIVE_STATUSES:
             raise TemplateABTestValidationError(
@@ -342,7 +342,7 @@ class TemplateABTestingService:
                 found = True
                 break
         if not found:
-            raise TemplateABTestNotFoundError("Génération introuvable.")
+            raise TemplateABTestNotFoundError(f"Génération {generation_id} introuvable")
         payload["totals"] = self._compute_totals(payload)
         payload["winnerTemplateId"] = self._winner_id(payload)
         self._write_results(test_id, payload)
@@ -572,7 +572,7 @@ class TemplateABTestingService:
         try:
             canonical = str(UUID(test_id))
         except ValueError as exc:
-            raise TemplateABTestNotFoundError(TEST_NOT_FOUND_MESSAGE) from exc
+            raise TemplateABTestNotFoundError(f"Test {test_id} introuvable") from exc
         return self._storage_dir / canonical / "results.json"
 
     def _write_results(self, test_id: str, payload: Dict[str, Any]) -> None:
@@ -595,13 +595,13 @@ class TemplateABTestingService:
         """
         path = self._results_path(test_id)
         if not path.exists():
-            raise TemplateABTestNotFoundError(TEST_NOT_FOUND_MESSAGE)
+            raise TemplateABTestNotFoundError(f"Test {test_id} introuvable")
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
-            raise TemplateABTestNotFoundError(TEST_NOT_FOUND_MESSAGE) from exc
+            raise TemplateABTestNotFoundError(f"Test {test_id} introuvable") from exc
         if not isinstance(payload, dict):
-            raise TemplateABTestNotFoundError(TEST_NOT_FOUND_MESSAGE)
+            raise TemplateABTestNotFoundError(f"Test {test_id} introuvable")
         return payload
 
     def _history_item(self, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -696,13 +696,13 @@ class TemplateABTestingService:
         usage_service: Optional[LLMUsageService],
         started_at: datetime,
     ) -> float:
-        """Somme USD des usages A/B depuis ``started_at`` (endpoint dédié)."""
+        """Somme USD des usages A/B depuis ``started_at`` (endpoint dédié), rangés au jour UTC."""
         if usage_service is None:
             return 0.0
-        # Le journal d'usage est rangé par jour UTC, et un essai peut passer minuit.
-        last_day = datetime.now(timezone.utc).date()
         try:
-            records = usage_service.repository.get_by_date_range(started_at.date(), last_day)
+            records = usage_service.repository.get_by_date_range(
+                started_at.astimezone(timezone.utc).date(), datetime.now(timezone.utc).date()
+            )
         except Exception as exc:  # noqa: BLE001
             logger.warning("Lecture usage A/B impossible: %s", exc)
             return 0.0

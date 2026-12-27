@@ -2,14 +2,14 @@
   {
     "Nom": "Prudente ↔ Imprudente",
     "values": {
-      "Personnage": "1996e4d2-1b45-80a5-a7ae-e9d43372323f",
+      "Personnage": "1996e4d2-1b45-80fa-97db-fe99255e6c0c",
       "Pôle +100": "7276d412-f7dc-4dad-88e4-6f50786f5f14",
       "Pôle -100": "900c5b21-775f-49f3-aa27-e466a64b805e",
       "Statut": "À calibrer",
-      "Valeur": "70"
+      "Valeur": "-20"
     },
     "sections": {},
-    "notion_page_id": "d34141f9-1861-4db4-b88a-b74bea28d60b"
+    "notion_page_id": "6ffc9beb-d78a-4873-880e-646b02131bf1"
   },
   {
     "Nom": "Patiente ↔ Impatiente",
@@ -38,14 +38,14 @@
   {
     "Nom": "Empathique ↔ Insensible",
     "values": {
-      "Personnage": "1996e4d2-1b45-80c4-9c73-ddac6322e9bd",
+      "Personnage": "1996e4d2-1b45-80fa-97db-fe99255e6c0c",
       "Pôle +100": "b2b73b31-7b3d-4474-abf4-d295ecb4fd2a",
       "Pôle -100": "8adf6e71-e871-4072-9c52-e2ab002a3d20",
       "Statut": "À calibrer",
       "Valeur": "20"
     },
     "sections": {},
-    "notion_page_id": "18e55440-7a40-461b-8192-3246b482b10a"
+    "notion_page_id": "c00cdaf6-4533-4718-b464-42c558a4ce1a"
   },
   {
     "Nom": "Persévérante ↔ Défaitiste",
@@ -62,14 +62,14 @@
   {
     "Nom": "Courageuse ↔ Lâche",
     "values": {
-      "Personnage": "1996e4d2-1b45-80c4-9c73-ddac6322e9bd",
+      "Personnage": "1996e4d2-1b45-80fa-97db-fe99255e6c0c",
       "Pôle +100": "91e340b1-0b83-4c41-ae79-85420ac189d4",
       "Pôle -100": "4457284a-321b-4113-961e-367d81fef071",
       "Statut": "À calibrer",
-      "Valeur": "-10"
+      "Valeur": "40"
     },
     "sections": {},
-    "notion_page_id": "96e54f9a-1ff2-4269-a86d-6e7b3165fe37"
+    "notion_page_id": "bf07468b-0b97-40dd-b983-f47a6882ebe4"
   },
   {
     "Nom": "Idéaliste ↔ Cynique",
@@ -86,14 +86,14 @@
   {
     "Nom": "Posée ↔ Instable",
     "values": {
-      "Personnage": "1996e4d2-1b45-80c4-9c73-ddac6322e9bd",
+      "Personnage": "1996e4d2-1b45-80a5-a7ae-e9d43372323f",
       "Pôle +100": "28f45b3a-580f-468e-97d3-a593c81d2e01",
       "Pôle -100": "2146ebdc-4f7b-4965-bb70-c223f76ca997",
       "Statut": "À calibrer",
       "Valeur": "-20"
     },
     "sections": {},
-    "notion_page_id": "d6c6a35d-a887-444c-ae34-4d0c6906a2fe"
+    "notion_page_id": "12abc43e-17a1-4157-bf6a-d3bb784bb91b"
   },
   {
     "Nom": "Discrète ↔ Indiscrète",
@@ -108,6 +108,18 @@
     "notion_page_id": "6a270c12-3a53-4ced-985f-775db3ca60ff"
   },
   {
+    "Nom": "Prudente ↔ Imprudente",
+    "values": {
+      "Personnage": "1996e4d2-1b45-80a5-a7ae-e9d43372323f",
+      "Pôle +100": "7276d412-f7dc-4dad-88e4-6f50786f5f14",
+      "Pôle -100": "900c5b21-775f-49f3-aa27-e466a64b805e",
+      "Statut": "À calibrer",
+      "Valeur": "70"
+    },
+    "sections": {},
+    "notion_page_id": "d34141f9-1861-4db4-b88a-b74bea28d60b"
+  },
+  {
     "Nom": "Ingénieuse ↔ Incompétent",
     "values": {
       "Personnage": "1996e4d2-1b45-80a5-a7ae-e9d43372323f",
@@ -120,6 +132,18 @@
     "notion_page_id": "2376c837-c553-4bc7-9eba-daca64656159"
   },
   {
+    "Nom": "Posée ↔ Instable",
+    "values": {
+      "Personnage": "1996e4d2-1b45-80c4-9c73-ddac6322e9bd",
+      "Pôle +100": "28f45b3a-580f-468e-97d3-a593c81d2e01",
+      "Pôle -100": "2146ebdc-4f7b-4965-bb70-c223f76ca997",
+      "Statut": "À calibrer",
+      "Valeur": "-20"
+    },
+    "sections": {},
+    "notion_page_id": "d6c6a35d-a887-444c-ae34-4d0c6906a2fe"
+  },
+  {
     "Nom": "Humble ↔ Orgueilleuse",
     "values": {
       "Personnage": "1996e4d2-1b45-80c4-9c73-ddac6322e9bd",
@@ -130,6 +154,30 @@
     },
     "sections": {},
     "notion_page_id": "c2c729f2-4e32-4c18-8a24-1e9a38a65084"
+  },
+  {
+    "Nom": "Courageuse ↔ Lâche",
+    "values": {
+      "Personnage": "1996e4d2-1b45-80c4-9c73-ddac6322e9bd",
+      "Pôle +100": "91e340b1-0b83-4c41-ae79-85420ac189d4",
+      "Pôle -100": "4457284a-321b-4113-961e-367d81fef071",
+      "Statut": "À calibrer",
+      "Valeur": "-10"
+    },
+    "sections": {},
+    "notion_page_id": "96e54f9a-1ff2-4269-a86d-6e7b3165fe37"
+  },
+  {
+    "Nom": "Empathique ↔ Insensible",
+    "values": {
+      "Personnage": "1996e4d2-1b45-80c4-9c73-ddac6322e9bd",
+      "Pôle +100": "b2b73b31-7b3d-4474-abf4-d295ecb4fd2a",
+      "Pôle -100": "8adf6e71-e871-4072-9c52-e2ab002a3d20",
+      "Statut": "À calibrer",
+      "Valeur": "20"
+    },
+    "sections": {},
+    "notion_page_id": "18e55440-7a40-461b-8192-3246b482b10a"
   },
   {
     "Nom": "Rigoureuse ↔ Négligente",
@@ -154,53 +202,5 @@
     },
     "sections": {},
     "notion_page_id": "1cbd87cc-21e2-4df1-abca-9a74e9989586"
-  },
-  {
-    "Nom": "Prudente ↔ Imprudente",
-    "values": {
-      "Personnage": "1996e4d2-1b45-80fa-97db-fe99255e6c0c",
-      "Pôle +100": "7276d412-f7dc-4dad-88e4-6f50786f5f14",
-      "Pôle -100": "900c5b21-775f-49f3-aa27-e466a64b805e",
-      "Statut": "À calibrer",
-      "Valeur": "-20"
-    },
-    "sections": {},
-    "notion_page_id": "6ffc9beb-d78a-4873-880e-646b02131bf1"
-  },
-  {
-    "Nom": "Empathique ↔ Insensible",
-    "values": {
-      "Personnage": "1996e4d2-1b45-80fa-97db-fe99255e6c0c",
-      "Pôle +100": "b2b73b31-7b3d-4474-abf4-d295ecb4fd2a",
-      "Pôle -100": "8adf6e71-e871-4072-9c52-e2ab002a3d20",
-      "Statut": "À calibrer",
-      "Valeur": "20"
-    },
-    "sections": {},
-    "notion_page_id": "c00cdaf6-4533-4718-b464-42c558a4ce1a"
-  },
-  {
-    "Nom": "Courageuse ↔ Lâche",
-    "values": {
-      "Personnage": "1996e4d2-1b45-80fa-97db-fe99255e6c0c",
-      "Pôle +100": "91e340b1-0b83-4c41-ae79-85420ac189d4",
-      "Pôle -100": "4457284a-321b-4113-961e-367d81fef071",
-      "Statut": "À calibrer",
-      "Valeur": "40"
-    },
-    "sections": {},
-    "notion_page_id": "bf07468b-0b97-40dd-b983-f47a6882ebe4"
-  },
-  {
-    "Nom": "Posée ↔ Instable",
-    "values": {
-      "Personnage": "1996e4d2-1b45-80a5-a7ae-e9d43372323f",
-      "Pôle +100": "28f45b3a-580f-468e-97d3-a593c81d2e01",
-      "Pôle -100": "2146ebdc-4f7b-4965-bb70-c223f76ca997",
-      "Statut": "À calibrer",
-      "Valeur": "-20"
-    },
-    "sections": {},
-    "notion_page_id": "12abc43e-17a1-4157-bf6a-d3bb784bb91b"
   }
 ]

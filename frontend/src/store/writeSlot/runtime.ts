@@ -21,8 +21,12 @@ export interface StartingGroup {
   outcomes: TestOutcomeHandle[]
 }
 
-/** Raison de refuser une génération isolée, si le lot en cours doit encore écrire cette suite. */
-export type LotSlotGuard = (slot: SlotIdentity) => string | null
+export interface LotSlotGuard {
+  /** Raison de refuser une génération isolée, si le lot en cours doit encore écrire cette suite. */
+  refusal: (slot: SlotIdentity) => string | null
+  /** Lecture en cours du lot de ce dialogue : jusqu'à sa fin, `refusal` ne sait pas répondre. */
+  reading: (dialogueId: string) => Promise<void> | null
+}
 
 export function createSlotRuntime() {
   const streams = new Map<string, JobStream>()
@@ -45,7 +49,7 @@ export function createSlotRuntime() {
     /** Dernier avertissement « Budget atteint à … ». */
     budgetWarnedAt: Number.NEGATIVE_INFINITY,
     budgetRequest: null as Promise<void> | null,
-    lotGuard: (() => null) as LotSlotGuard,
+    lotGuard: { refusal: () => null, reading: () => null } as LotSlotGuard,
     nextRunId: (): number => {
       runId += 1
       return runId

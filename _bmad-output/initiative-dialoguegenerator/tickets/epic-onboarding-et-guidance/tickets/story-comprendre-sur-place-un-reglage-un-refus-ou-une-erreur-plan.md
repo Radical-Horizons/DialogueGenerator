@@ -151,7 +151,7 @@ Chemins et lignes : inventaire. Points d'appui (`frontend/src/`) :
 - [x] `utils/dialogueDeletion.ts` + test -- texte vrai.
 - [x] `docs/guides/auteur/` -- sections « Types de flag », « Réputation », « Optimiser le contexte » ; échelles ; EXTRAIT ; étape 1 d'« Export Unity » ; ancres ajoutées à `tests/fixtures/help_published_anchors.json`.
 - [x] `e2e/scene-understand.spec.ts` -- vérification du ticket au clavier, à la souris et au doigt ; export refusé depuis Santé puis depuis Actions ; pannes et reprise ; captures.
-- [x] `deferred-work.md` -- trois entrées closes, dont `test_unknown_archive_is_not_found`, déjà réglé par `tests/conftest.py` ; texte de règle proposé pour `.claude/rules/frontend.md`. Trois entrées neuves : le rebranchement des quatre réglages (preuves ci-dessous) ; 976 flags du catalogue sur 984 refusés par le schéma dans `consequences.flag` ; Optimiser, dont le calcul compte PNJ et lieu alors qu'« Accepter » n'applique que les fiches liées.
+- [x] `deferred-work.md` -- trois entrées closes, dont `test_unknown_archive_is_not_found`, déjà réglé par `tests/conftest.py` ; texte de règle proposé pour `.claude/rules/ui_charter.md`. Trois entrées neuves : le rebranchement des quatre réglages (preuves ci-dessous) ; 976 flags du catalogue sur 984 refusés par le schéma dans `consequences.flag` ; Optimiser, dont le calcul compte PNJ et lieu alors qu'« Accepter » n'applique que les fiches liées.
 
 **Acceptance Criteria:**
 - R3: WHEN une définition change dans l'app sans changer dans le guide, the system shall le dire par un test en échec.

@@ -25,6 +25,7 @@ import { useWriteSlotGeneration, useWriteSlotStore } from '../../../store/writeS
 import {
   ACTIVE_STATUSES,
   generatedCostLabel,
+  LOT_READING_MESSAGE,
   openingSlotKey,
   writeSlotKey,
   type WriteSlotGeneration,
@@ -236,6 +237,7 @@ export function WriteSlot({
   const generation = useWriteSlotGeneration(key)
   const instructions = useWriteSlotStore((state) => (key ? state.instructions[key] ?? '' : ''))
   const blocked = useWriteSlotStore((state) => (key ? state.blocked[key] ?? null : null))
+  const held = useWriteSlotStore((state) => key !== null && state.held[key] === true)
   const reachedBudget = useWriteSlotStore((state) => state.reachedBudget)
   const atRest = generation === null
   const graphEstimate = useWriteSlotEstimate(target, instructions, atRest && !readOnly && !opening)
@@ -265,6 +267,7 @@ export function WriteSlot({
         if (opening) void store.generateOpening(target.speaker, { expectedTokens })
         else void store.generate(target, { expectedTokens })
       },
+      cancelHeld: () => key && store.cancelHeld(key),
       interrupt: () => key && void store.interrupt(key),
       keep: () => key && void store.keepWritten(key),
       discard: () => key && store.discard(key),
@@ -290,6 +293,12 @@ export function WriteSlot({
         event.preventDefault()
         event.stopPropagation()
         actions.interrupt()
+        return
+      }
+      if (atRest && held) {
+        event.preventDefault()
+        event.stopPropagation()
+        actions.cancelHeld()
         return
       }
       if (atRest && onClose) {
@@ -345,7 +354,7 @@ export function WriteSlot({
       aria-label={highlight ? `${label} · ${highlight.rank} sur ${highlight.total}` : label}
       aria-busy={generation ? ACTIVE_STATUSES.has(generation.status) : undefined}
       data-testid={card ? 'card-write-slot' : 'script-slot'}
-      data-slot-status={status ?? 'rest'}
+      data-slot-status={status ?? (held ? 'held' : 'rest')}
       data-tab-target={highlight ? true : undefined}
       className={card ? 'dg-focus-panel nodrag nowheel nopan' : 'dg-focus-panel'}
       onKeyDown={onKeyDown}
@@ -414,8 +423,9 @@ export function WriteSlot({
                   ? `≈ ${formatNumber(estimate.result.prompt_tokens + estimate.result.completion_tokens)} TOKENS · ${formatCost(estimate.result.estimated_cost_eur, 'EUR', { approx: true })}${group ? ` · ${groupSize} ISSUES` : card || phone ? '' : ` · ${modelLabel} · 1 OPTION`}`
                   : null
               }
+              onCancelHeld={held ? actions.cancelHeld : null}
               reason={
-                reachedBudget ? null : blocked ?? (overBudget ? ESTIMATE_OVER_BUDGET_MESSAGE : null)
+                reachedBudget ? null : held ? LOT_READING_MESSAGE : blocked ?? (overBudget ? ESTIMATE_OVER_BUDGET_MESSAGE : null)
               }
             />
           )}
@@ -447,6 +457,7 @@ function RestBody({
   autoFocus,
   estimateLine,
   reason,
+  onCancelHeld,
   phone = false,
 }: {
   opening: boolean
@@ -461,6 +472,8 @@ function RestBody({
   autoFocus: boolean
   estimateLine: string | null
   reason: string | null
+  /** Génération retenue le temps de lire le lot : « Annuler » y renonce. */
+  onCancelHeld: (() => void) | null
   /** Script au téléphone : cibles de 44 px, estimation dans le bouton. */
   phone?: boolean
 }) {
@@ -619,6 +632,16 @@ function RestBody({
         <p role="status" data-testid="write-slot-blocked" style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5, color: redesignText.secondary }}>
           {reason}
         </p>
+      )}
+      {onCancelHeld && (
+        <button
+          type="button"
+          data-testid="write-slot-cancel-held"
+          onClick={onCancelHeld}
+          style={{ ...secondaryButtonFor(phone), alignSelf: 'flex-start' }}
+        >
+          Annuler{!phone && <span style={keyHint}>ÉCHAP</span>}
+        </button>
       )}
     </>
   )

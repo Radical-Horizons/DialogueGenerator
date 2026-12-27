@@ -16,7 +16,7 @@ describe('createSlotRuntime', () => {
   it('reset : flux refermés, tout oublié, sauf la garde du lot et la suite des identifiants', () => {
     const runtime = createSlotRuntime()
     const close = vi.fn()
-    const guard = () => 'le lot l’écrit'
+    const guard = { refusal: () => 'le lot l’écrit', reading: () => null }
     const used = runtime.nextRunId()
     runtime.lotGuard = guard
     runtime.setStream('k', () => ({ close }))

@@ -21,7 +21,7 @@ Ce skill couvre :
 - Régression responsive (320px–1024px, colonnes et tiroirs de la scène)
 - Tests Vitest / RTL / preuve UI après changement visible
 
-**Règles complémentaires (lire si besoin)** : `.claude/rules/frontend.md`, `.claude/rules/responsive_frontend.md`, `.claude/rules/frontend_testing.md`, `.claude/rules/graph_editor.md`, `.claude/rules/workflow.md`
+**Règles complémentaires (lire si besoin)** : `.claude/rules/frontend.md`, `.claude/rules/responsive_frontend.md`, `.claude/rules/frontend_testing.md`, `.claude/rules/ui_charter.md`, `.claude/rules/frontend_shell.md`, `.claude/rules/graph_editor.md`, `.claude/rules/workflow.md`
 
 ⚠️ **Refonte UI 2026** — si la tâche touche un écran de la maquette (1c, 2a–2e) : lire d'abord
 `.claude/rules/ui_redesign_2026.md` et **relever les valeurs dans le HTML** de

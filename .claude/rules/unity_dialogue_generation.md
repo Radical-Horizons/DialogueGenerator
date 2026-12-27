@@ -3,6 +3,7 @@ description: Génération dialogues Unity — modèles Pydantic, champs techniqu
 paths:
   - "models/dialogue_structure/**"
   - "services/unity_dialogue_generation_service.py"
+  - "services/graph_node_orchestrator.py"
 ---
 - **Modèles Pydantic** (`models/dialogue_structure/unity_dialogue_node.py`) : Ne jamais exposer les champs techniques à l'IA. L'IA génère uniquement le contenu créatif (displayName, text, speaker, line, test, traitRequirements, etc.). `choice.condition` (ancien format libre) n’est plus demandé au modèle : la scène ne sait que le lire et le retirer.
 - **displayName** : champ créatif obligatoire côté produit ; le LLM doit le fournir. `enrich_with_ids()` / `resolve_generated_display_name()` complètent en secours (title → première ligne de `line` → id).

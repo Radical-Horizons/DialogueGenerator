@@ -6,6 +6,9 @@ paths:
   - "services/unity_schema_validator.py"
   - "services/unity_export_validation_service.py"
   - "frontend/src/utils/documentValidationFieldErrors.ts"
+  - "frontend/src/store/persistence/saveErrors.ts"
+  - "frontend/src/utils/sceneGenerationSettings.ts"
+  - "frontend/src/components/settings/SceneGenerationSettings.tsx"
 ---
 # Validation API explicite
 

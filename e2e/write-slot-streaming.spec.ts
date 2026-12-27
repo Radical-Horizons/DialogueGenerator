@@ -100,7 +100,7 @@ test.describe('Génération — streaming dans l’emplacement à écrire', () =
   })
 
   /** Scène ouverte, emplacement de START ouvert (Actions ▾ › « Générer nœud »), consigne, CTRL+↵. */
-  async function startGeneration(page: Page) {
+  async function askGeneration(page: Page) {
     await gotoSceneGraphAndWaitForDocument(page, fixtureId)
     const card = await showCardAtFullZoom(page, 'START')
     await card.getByTestId('text-card-header').click()
@@ -110,9 +110,57 @@ test.describe('Génération — streaming dans l’emplacement à écrire', () =
     await expect(slot).toBeVisible({ timeout: E2E_MS.control })
     await slot.getByTestId('write-slot-instructions').fill(BRIEF)
     await slot.getByTestId('write-slot-instructions').press('Control+Enter')
-    await expect(slot).toHaveAttribute('data-slot-status', 'streaming', { timeout: E2E_MS.ui })
     return { card, slot }
   }
+
+  async function startGeneration(page: Page) {
+    const asked = await askGeneration(page)
+    await expect(asked.slot).toHaveAttribute('data-slot-status', 'streaming', { timeout: E2E_MS.ui })
+    return asked
+  }
+
+  /** Lecture du lot de la scène tenue jusqu'à l'appel de la fonction rendue. */
+  async function holdLotReading(page: Page): Promise<() => void> {
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    await page.route(
+      (url) => url.pathname.endsWith('/graph/scene-lots') && url.searchParams.get('dialogue_id') === fixtureId,
+      async (route) => {
+        await released
+        await route.continue()
+      },
+    )
+    return release
+  }
+
+  test('CTRL+↵ avant que le lot de la scène soit lu : la demande est gardée, puis part seule', async ({ page }) => {
+    const release = await holdLotReading(page)
+    const { slot } = await askGeneration(page)
+    await expect(slot).toHaveAttribute('data-slot-status', 'held', { timeout: E2E_MS.ui })
+    await expect(slot.getByTestId('write-slot-blocked')).toContainText('la génération part dès qu’elle est finie')
+    await slot.getByTestId('write-slot-instructions').press('Control+Enter')
+    expect(jobs.requests).toHaveLength(0)
+
+    release()
+    await expect(slot).toHaveAttribute('data-slot-status', 'streaming', { timeout: E2E_MS.ui })
+    expect(jobs.requests).toHaveLength(1)
+    expect(String(jobs.requests[0].user_instructions)).toContain(BRIEF)
+  })
+
+  test('ÉCHAP pendant la lecture du lot : la demande est retirée, la consigne reste', async ({ page }) => {
+    const release = await holdLotReading(page)
+    const { slot } = await askGeneration(page)
+    await expect(slot).toHaveAttribute('data-slot-status', 'held', { timeout: E2E_MS.ui })
+    await slot.getByTestId('write-slot-instructions').press('Escape')
+    await expect(slot).toHaveAttribute('data-slot-status', 'rest')
+
+    const read = page.waitForResponse((response) => response.url().includes('/graph/scene-lots?'))
+    release()
+    await read
+    await page.waitForTimeout(E2E_MS.viewSettle)
+    expect(jobs.requests).toHaveLength(0)
+    await expect(slot.getByTestId('write-slot-instructions')).toHaveValue(BRIEF)
+  })
 
   test('AC#1: le brouillon s’écrit au fil du flux, la trace se déplie, puis le résultat devient la réplique', async ({
     page,

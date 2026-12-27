@@ -3,6 +3,7 @@ description: "Stockage — ce qui vit dans la base SQLite, ce qui vit en fichier
 paths:
   - "services/repositories/**"
   - "services/atomic_io.py"
+  - "frontend/src/utils/userSettingsRegistry.ts"
 ---
 # Stockage : une base SQLite et des fichiers
 

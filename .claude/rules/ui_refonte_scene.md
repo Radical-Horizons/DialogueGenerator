@@ -5,12 +5,6 @@ paths:
   - "docs/architecture/refonte-scene-architecture.md"
   - "_bmad-output/initiative-dialoguegenerator/tickets/epic-refonte-scene-une-scene-un-texte-trois/**"
   - "_bmad-output/initiative-dialoguegenerator/archive-v6/epics/epic-20.md"
-  - "frontend/src/components/layout/**"
-  - "frontend/src/components/graph/**"
-  - "frontend/src/components/generation/**"
-  - "frontend/src/theme/**"
-  - "frontend/src/utils/**"
-  - "frontend/src/store/**"
 ---
 # Refonte « Scène »
 
@@ -19,7 +13,7 @@ paths:
 **Validée le 2026-11-20 ; l'epic 20 est prioritaire et passe devant les autres.** Pour chaque écran qu'elle couvre,
 la refonte Scène remplace la maquette 2026 (`docs/design/refonte-ui-2026/`, règle `ui_redesign_2026.md`), dont la
 charte (couleurs, polices, filets, un seul bouton bleu) reste valable. Un écran pas encore repris par une story livrée
-garde son code actuel. Ne pas implémenter un écran Scène hors d'une story Epic 20 menée par `bmad-build`
+garde son code actuel. Ne pas implémenter un écran Scène hors d'une story Epic 20 menée par `bmad-agent-dev`
 (voir « Coder une story » ci-dessous).
 Epic 18 est intégrée à l'epic 20 (18.4, 18.8, 18.5a en tranche 1 bis ; 18.5b, 18.6, 18.7, 18.9, 18.11 en
 tranche 2) ; Epic 19 est remplacée. Seuils de mesure : section « Seuils de mesure » d'`epic-20.md` (ADR-008).
@@ -33,9 +27,10 @@ les deux versions. Un écart se cherche **avant** d'écrire la spec.
 
 ## Coder une story
 
-- **Une session par story, un seul skill** : `bmad-build` (BMAD 7, plugin `bmad-method`) reçoit la référence du
-  ticket (`20.12`), le lit par `tickets.py find`, écrit son plan à côté de l'entrée (`story-<slug>-plan.md` de l'epic),
-  le fait approuver, implémente et relit ; le passage du plan de `built` à `done` (`tickets.py mark`) reste à la
+- **Une session par story, un seul skill** : `bmad-agent-dev` (BMAD 7.3, plugin `bmad-method`) reçoit la référence du
+  ticket (`20.12`), le lit par `tickets.py find`, code, teste, fait relire et écrit la preuve de chaque critère dans
+  `story-<slug>-result.md`, à côté de l'entrée (les stories d'avant ont un `-plan.md`). Il code sans faire approuver de
+  plan : l'approche se propose à l'auteur avant, sauf s'il en a dispensé ; le passage de `built` à `done` (`tickets.py mark`) reste à la
   charge de la session (brief de `/loop-stories`). `sprint-status.yaml` est archivé depuis la migration v7. Il n'y a plus de fichier de story préparé à part : `bmad-create-story` et `bmad-dev-story` sont
   retirés. Détail : section BMAD de `CLAUDE.md`.
 - **La spec UX de `_bmad-output/initiative-dialoguegenerator/ux-design-specification/` est remplacée** pour l'epic 20 et les
@@ -44,8 +39,8 @@ les deux versions. Un écart se cherche **avant** d'écrire la spec.
 - **Avant d'écrire la spec** : vérifier dans le code ce qui est déjà livré (ex. 18.4 : regroupement des frappes,
   commit `61462f0a8`, `frontend/src/__tests__/graphStore.updateNodeUndo.test.ts`) et partir du plan de test
   `_bmad-output/test-artifacts/test-design-epic-20.md` (couverture existante, risques, P0).
-- Ces consignes sont injectées dans `bmad-build` et `bmad-build-auto` par `_bmad/custom/<skill>.toml`
-  (`persistent_facts`, qui chargent ce fichier).
+- `_bmad/custom/bmad-agent-dev.toml` (`[agent] persistent_facts`) fait lire ce fichier au skill quand le travail touche
+  la scène ; `bmad-build-auto.toml` fait de même pour `bmad-loop`.
 
 ## Sources de vérité
 
@@ -72,16 +67,10 @@ Ouvrir les prototypes : configuration `design-refonte-scene` de `.claude/launch.
   points : largeur de carte (360 px au lieu de 280), D3 (texte lisible hors sélection par paliers de zoom) et la
   hauteur maximale de carte (réplique bornée à 12 lignes, réponses jamais coupées) — écarts au § 14 du README,
   tranchés par la story 20.2 (preuve de perf) ; si elle échoue, **plan B** : 280 px et D3 inchangée.
-- **Raccourcis en CTRL**, jamais ⌘ (utilisateur sous Windows). Le README du design system écrit encore ⌘ : traduire.
-  Ni ALT seul (menus du navigateur sous Windows : la lentille est sur L), ni CTRL+1–9 (onglets : les vues sont sur
-  ALT+1/2/3), ni CTRL+N (nouvelle fenêtre : nouvelle scène sur ALT+N).
 - **Aucun chiffre inventé** dans une maquette : les chiffres réels de la scène de démonstration sont dans le README § 5 ;
   ce qui est un exemple est dit en pied de board.
-- **Le modèle de dialogue est un arbre exponentiel** (réponses uniques, test = 4 issues, pas de « continuer ») ; ne
-  jamais généraliser à partir de `voknir_latelier_du_cartographe.json`, import Notion hors modèle.
-- **Un arbre qui n'est pas une scène ne passe pas par le store du graphe** : celui d'un essai A/B se lit dans sa
-  fenêtre (`ABTreeReading`, chemin en état local) et ne devient éditable que par « Garder comme scène »
-  (`createScene({ document, title })`). Les fiches d'une scène viennent de sa fiche seule : la palette ouvre `/fiches`, l'aperçu des Réglages lit `openSceneContext`.
+
+Raccourcis, modèle de dialogue et arbre hors d'une scène : `.claude/rules/ui_charter.md`.
 
 ## Pièges des prototypes `.dc.html` (runtime `support.js`)
 
