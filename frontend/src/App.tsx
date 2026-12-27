@@ -15,6 +15,8 @@ import { HELP_PATH } from './components/help/helpModel'
 import { PROFILES_PATH } from './components/profiles/profilesModel'
 import { selectIsGuest } from './store/authSelectors'
 import { useAuthStore } from './store/authStore'
+import { useGddImageStore } from './store/gddImageStore'
+import { useSceneHomeStore } from './store/sceneHomeStore'
 import { ToastContainer } from './components/shared'
 import { AppErrorBoundary } from './components/shared/AppErrorBoundary'
 import { NewVersionBanner } from './components/shared/NewVersionBanner'
@@ -233,12 +235,19 @@ function PageLoading() {
 
 const queryClient = new QueryClient()
 
-/** Ce qu'un compte a lu ne se montre pas au suivant, ni à l'invité : les listes en cache repartent de zéro. */
-function forgetQueriesOnAccountChange(): () => void {
+/**
+ * Ce qu'un lecteur a lu ne vaut pas pour le suivant, invité compris : les listes en cache, l'index des images,
+ * que le serveur réduit pour l'invité, et les filtres de l'Accueil, dont l'invité n'a pas tous les contrôles.
+ */
+function forgetReaderOnAccountChange(): () => void {
   let reader = useAuthStore.getState().user?.id
   return useAuthStore.subscribe(({ user }) => {
     if (!user || user.id === reader) return
-    if (reader !== undefined) void queryClient.resetQueries()
+    if (reader !== undefined) {
+      void queryClient.resetQueries()
+      useGddImageStore.getState().reset()
+      useSceneHomeStore.getState().clearFilters()
+    }
     reader = user.id
   })
 }
@@ -255,7 +264,7 @@ function App() {
       console.error('[App] Erreur lors de l\'initialisation auth:', error)
     })
     initLogging()
-    return forgetQueriesOnAccountChange()
+    return forgetReaderOnAccountChange()
   }, [])
 
   return (

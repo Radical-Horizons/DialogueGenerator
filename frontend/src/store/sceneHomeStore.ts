@@ -1,6 +1,7 @@
 /**
  * Filtres et tri de l'Accueil des scènes (story 20.26 lot B). Les filtres vivent le temps de la
- * session (ils survivent à l'aller-retour dans une scène, pas au rechargement) ; le tri est gardé
+ * session (ils survivent à l'aller-retour dans une scène, pas au rechargement ni à un changement de
+ * compte) ; le tri est gardé
  * sur ce poste, sous une clé propre à l'Accueil, comme la vue Couvertures / Liste (story 20.20
  * lot C). Rien n'est écrit dans un document.
  */

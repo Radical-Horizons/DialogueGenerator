@@ -66,8 +66,11 @@ un écran d'invité est un défaut : `refusedCalls` (`e2e/auth.spec.ts`) le cher
   (« Cet écran demande un compte. ») sans monter ni télécharger l'écran. Une route nouvelle y entre, sauf si
   un visiteur en a besoin pour lire une scène ouverte.
 - **« Connexion »** passe par `LoginLink`, qui retient l'adresse (`loginReturn.ts`) : on y revient connecté.
-- **Changement de compte** : `forgetQueriesOnAccountChange` (`App.tsx`) vide le cache des requêtes ; sinon
-  l'invité voyait encore la liste du compte qui vient de se déconnecter.
+- **Changement de compte** : `forgetReaderOnAccountChange` (`App.tsx`) vide le cache des requêtes, l'index des
+  images (`gddImageStore`) et les filtres de l'Accueil. Un store qui garde une réponse réduite pour l'invité s'y
+  ajoute : le site s'ouvre en invité, l'auteur qui se connecte n'avait que les portraits des scènes ouvertes
+  jusqu'au rechargement.
+- **`/login` porte l'en-tête des pages** (`Header`) : un invité le voit, donc aucune entrée vers un écran fermé.
 - **Graphe** : verrouillé comme au téléphone (`canvasReadOnly`), ni glisser, ni Suppr, ni menu.
 
 **Seconde barrière** : `require_non_guest(current_user)` reste en première instruction des handlers

@@ -1,9 +1,17 @@
+import { randomBytes } from 'node:crypto'
+
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { E2E_MS, E2E_TEST_TIMEOUT_MS } from './timeouts'
 
 const API_BASE = process.env.API_BASE ?? 'http://127.0.0.1:4243'
 const documentUrl = (id: string) => `${API_BASE}/api/v1/documents/${encodeURIComponent(id)}`
+
+/** Un pixel suffit : le serveur en tire un portrait de 192 px. */
+const PORTRAIT_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+)
 
 type Headers = Record<string, string>
 
@@ -12,11 +20,12 @@ async function adminHeaders(request: APIRequestContext): Promise<Headers> {
   return { Authorization: `Bearer ${(await login.json()).access_token}` }
 }
 
-/** Scène à deux répliques, fermée aux invités comme toute nouvelle scène. */
-async function createScene(request: APIRequestContext, headers: Headers, id: string, title: string) {
+/** Scène à deux répliques, fermée aux invités comme toute nouvelle scène ; `npcId` : fiche liée de son PNJ. */
+async function createScene(request: APIRequestContext, headers: Headers, id: string, title: string, npcId?: string) {
   const document = {
     schemaVersion: '1.2.0',
     title,
+    ...(npcId && { scene: { npcs: [{ name: 'Grish', entryId: npcId }] } }),
     nodes: [
       { id: 'START', title: 'Ouverture', speaker: 'Grish', line: `${title}, première réplique.`, nextNode: 'SUITE' },
       { id: 'SUITE', title: 'Suite', speaker: 'Grish', line: 'Approchez.', nextNode: 'END' },
@@ -241,6 +250,48 @@ test.describe('Authentification, jetons exigés comme en production', () => {
         .toBe('Écrite après connexion')
     } finally {
       await request.delete(documentUrl(id), { headers })
+    }
+  })
+
+  test('Accueil lu en invité, puis avec un compte, puis en invité : images et filtres suivent le lecteur', async ({ page, request }) => {
+    test.setTimeout(E2E_TEST_TIMEOUT_MS.graphHeavy)
+    const headers = await adminHeaders(request)
+    const stamp = Date.now().toString(36)
+    const [open, closed] = [`e2e-portrait-ouverte-${stamp}`, `e2e-portrait-fermee-${stamp}`]
+    const npcIds = [randomBytes(16).toString('hex'), randomBytes(16).toString('hex')]
+    const imageUrl = (entryId: string) => `${API_BASE}/api/v1/gdd-images/${entryId}`
+    const portraitOf = (id: string) =>
+      page.getByTestId('scene-home-row').filter({ hasText: `Portrait ${id}` }).getByTestId('scene-cover-portrait')
+    try {
+      for (const [i, id] of [open, closed].entries()) {
+        await createScene(request, headers, id, `Portrait ${id}`, npcIds[i])
+        const file = { name: 'portrait.png', mimeType: 'image/png', buffer: PORTRAIT_PNG }
+        expect((await request.put(imageUrl(npcIds[i]!), { headers, multipart: { file } })).ok()).toBe(true)
+      }
+      await openToGuests(request, headers, open)
+      const refused = refusedCalls(page)
+      await page.goto('/')
+      await expect(portraitOf(open)).toHaveJSProperty('naturalWidth', 192, { timeout: E2E_MS.sceneList })
+
+      // Navigation interne jusqu'au bout : un rechargement masquerait le défaut.
+      await page.evaluate(() => Object.assign(window, { samePage: true }))
+      await page.getByTestId('header-login-button').click()
+      await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+      await expect(page.getByTestId('header-settings-link')).toHaveCount(0)
+      await signIn(page)
+      await expect(portraitOf(closed)).toHaveJSProperty('naturalWidth', 192, { timeout: E2E_MS.sceneList })
+
+      await page.getByTestId('scene-home-chip-pending').click()
+      await page.getByRole('button', { name: /menu utilisateur admin/i }).click()
+      await page.getByRole('menuitem', { name: 'Déconnexion' }).click()
+      await expect(page.getByTestId('header-login-button')).toBeVisible({ timeout: E2E_MS.sceneList })
+      await expect(portraitOf(open)).toHaveJSProperty('naturalWidth', 192, { timeout: E2E_MS.sceneList })
+      await expect(portraitOf(closed)).toHaveCount(0)
+      expect(await page.evaluate(() => 'samePage' in window)).toBe(true)
+      expect(refused).toEqual([])
+    } finally {
+      for (const entryId of npcIds) await request.delete(imageUrl(entryId), { headers })
+      for (const id of [open, closed]) await request.delete(documentUrl(id), { headers })
     }
   })
 
