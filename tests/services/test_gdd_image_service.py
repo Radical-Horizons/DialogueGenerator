@@ -15,8 +15,6 @@ from PIL import Image
 
 from services.gdd_image_service import (
     COVER_SIZE,
-    FILIGRANE_MAX_OPACITY,
-    FILIGRANE_SIZE,
     MAX_UPLOAD_BYTES,
     MAX_WEBP_BYTES,
     PORTRAIT_SIZE,
@@ -60,11 +58,11 @@ def _open(path: Path) -> Image.Image:
     return image
 
 
-def test_trois_webp_aux_bonnes_tailles_et_sous_200_ko(root: Path) -> None:
-    """Un dépôt écrit portrait 192², couverture 960 × 540 et filigrane 520 × 112, chacun ≤ 200 Ko."""
+def test_deux_webp_aux_bonnes_tailles_et_sous_200_ko(root: Path) -> None:
+    """Un dépôt écrit portrait 192² et couverture 960 × 540, chacun ≤ 200 Ko."""
     service = GddImageService(root)
     meta = service.save(ENTRY, _noise_png((1400, 1000)))
-    expected = {"portrait": PORTRAIT_SIZE, "cover": COVER_SIZE, "filigrane": FILIGRANE_SIZE}
+    expected = {"portrait": PORTRAIT_SIZE, "cover": COVER_SIZE}
     for variant, size in expected.items():
         path = service.variant_path(ENTRY, variant)  # type: ignore[arg-type]
         assert path is not None and path.parent.name == ENTRY_KEY
@@ -98,16 +96,6 @@ def test_portrait_recadre_le_tiers_haut(root: Path) -> None:
     portrait = _open(service.variant_path(ENTRY, "portrait")).convert("RGB")  # type: ignore[arg-type]
     r, _g, b = portrait.getpixel((96, 96))
     assert r > b
-
-
-def test_filigrane_fondu_transparent_a_gauche(root: Path) -> None:
-    """Le fondu est intégré au fichier : alpha nul à gauche, ≈ 0,55 à droite."""
-    service = GddImageService(root)
-    service.save(ENTRY, _png((800, 600)))
-    filigrane = _open(service.variant_path(ENTRY, "filigrane")).convert("RGBA")  # type: ignore[arg-type]
-    assert filigrane.getpixel((0, 50))[3] <= 3
-    right = filigrane.getpixel((FILIGRANE_SIZE[0] - 1, 50))[3]
-    assert abs(right - 255 * FILIGRANE_MAX_OPACITY) <= 4
 
 
 def test_version_change_avec_l_image_et_index(root: Path) -> None:

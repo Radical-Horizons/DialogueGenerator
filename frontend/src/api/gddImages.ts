@@ -7,7 +7,7 @@
 import { API_TIMEOUTS } from '../constants'
 import apiClient from './client'
 
-export type GddImageVariant = 'portrait' | 'cover' | 'filigrane'
+export type GddImageVariant = 'portrait' | 'cover'
 
 export interface GddImageEntry {
   /** Change avec l'image : clé du cache et `?v=` de l'URL. */

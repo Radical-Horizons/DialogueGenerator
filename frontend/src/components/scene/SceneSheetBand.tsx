@@ -15,6 +15,20 @@ import { chipColor } from './script/scriptMarginModel'
 
 const TITLE_ROW_GAP = 20
 
+/**
+ * Filigrane : cadrage du board `Ambiance` (287 × 112), réduit pour finir avant les libellés de la
+ * ligne du brief. Aucun de ses bords ne tombe sur un bord du bandeau, sauf le haut : les trois
+ * autres se fondent, sinon l'image paraît coupée. Le fondu finit à 97 % et `clipPath` ôte
+ * la marge vide : à une densité d'écran de 1,25, la dernière colonne de l'image échappe au masque.
+ */
+const FILIGRANE_WIDTH = 184
+const FILIGRANE_HEIGHT = 72
+const FILIGRANE_OPACITY = 0.55
+const FILIGRANE_FADE = [
+  'linear-gradient(to right, transparent 0, #000 45%, #000 70%, transparent 97%)',
+  'linear-gradient(to bottom, #000 55%, transparent 97%)',
+].join(', ')
+
 /** Largeur d'un élément, suivie par `ResizeObserver` ; `null` tant qu'il n'est pas mesuré. */
 function useElementWidth(element: HTMLElement | null): number | null {
   const [width, setWidth] = useState<number | null>(null)
@@ -54,7 +68,7 @@ export function SceneSheetBand({
           return key !== null && imageIndex[key] !== undefined
         })?.entryId ?? null)
       : null
-  const filigrane = useGddImage(filigraneEntryId, 'filigrane')
+  const filigrane = useGddImage(filigraneEntryId, 'portrait')
   // Le filigrane s'arrête avant les commandes de la ligne de titre : posées sur l'image, elles
   // tombaient sous 4,5:1 (mesuré en 20.20 lot C : 2,1:1 en Nuit, 4,4:1 en Papier). Seul le titre,
   // gros texte (3:1), peut encore le croiser, comme sur le board.
@@ -67,17 +81,25 @@ export function SceneSheetBand({
         <img
           src={filigrane}
           alt=""
-          width={260}
-          height={56}
+          width={FILIGRANE_WIDTH}
+          height={FILIGRANE_HEIGHT}
           decoding="async"
           data-testid="scene-sheet-filigrane"
           style={{
             position: 'absolute',
             right: SHEET_BAND_PADDING_X + controlsWidth + TITLE_ROW_GAP,
             top: 0,
-            width: 260,
-            height: 56,
+            width: FILIGRANE_WIDTH,
+            height: FILIGRANE_HEIGHT,
             objectFit: 'cover',
+            // Le visage est dans le haut du portrait.
+            objectPosition: '50% 25%',
+            opacity: FILIGRANE_OPACITY,
+            WebkitMaskImage: FILIGRANE_FADE,
+            maskImage: FILIGRANE_FADE,
+            WebkitMaskComposite: 'source-in',
+            maskComposite: 'intersect',
+            clipPath: 'inset(0 2px 2px 0)',
             display: 'block',
             pointerEvents: 'none',
           }}
