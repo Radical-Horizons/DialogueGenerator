@@ -165,7 +165,7 @@ Total clics : ≃ 6.
 
 ## 6. Build & déploiement
 
-- **Langage** : Python 3.12 recommandé.
+- **Langage** : Python 3.13 recommandé.
 
 - **Packaging** : PyInstaller `--onefile --noconsole` (≈ 80 MiB) ou **.NET 8 + pythonnet** si UI Avalonia.
 

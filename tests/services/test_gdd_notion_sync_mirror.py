@@ -187,17 +187,18 @@ def test_restoring_an_archive_without_sync_dates_keeps_them(tmp_path: Path) -> N
 
     Une base relue depuis l'archive ne garde pas sa date récente, son contenu n'est plus celui-là.
     """
-    snap = tmp_path / ".archive" / "20261219T100000Z_aaaaaaaa"
+    gdd = tmp_path / "gdd"
+    snap = gdd / ".archive" / "20261219T100000Z_aaaaaaaa"
     (snap / "personnages").mkdir(parents=True)
     (snap / "personnages" / "a.json").write_text('{"Nom":"A"}', encoding="utf-8")
     before, after = "2026-08-15T16:17:19+00:00", "2026-12-26T17:25:47+00:00"
-    dates = tmp_path / SYNC_DATES_FILE
+    dates = gdd / SYNC_DATES_FILE
     dates.write_text(
         json.dumps({"objets": {"base": before}, "personnages": {"base": before, "a": after}}),
         encoding="utf-8",
     )
 
-    restore_gdd_from_archive(tmp_path, snap, backup_current=False)
+    restore_gdd_from_archive(gdd, snap, backup_current=False)
 
     assert read_sync_dates(dates) == {
         "objets": {"base": before},
